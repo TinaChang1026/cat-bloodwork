@@ -7,6 +7,7 @@ async function viewSettings() {
   const persisted = navigator.storage?.persisted ? await navigator.storage.persisted() : null;
   const dbxHTML = await dropboxCardHTML();
   const lastExport = await dbGet('kv', 'lastExport').catch(() => null);
+  const eng = (await dbGet('kv', 'ocrEngine').catch(() => null)) || 'p6s';
   const est = navigator.storage?.estimate ? await navigator.storage.estimate().catch(() => null) : null;
   const mb = n => n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + ' MB';
   const rows = GROUPS.map(g => {
@@ -36,6 +37,9 @@ async function viewSettings() {
       <div class="muted small" style="margin-top:8px">上次手動匯出：${lastExport ? new Date(lastExport).toLocaleString('zh-TW', { hour12: false }) : '還沒有'}${est?.usage != null ? `<br>這個 app 目前使用 ${mb(est.usage)}${est.quota ? `（可用約 ${mb(est.quota)}）` : ''}` : ''}${persisted ? '<br>已設定為不會被系統自動清除' : ''}</div>
       ${persisted === false ? `<div class="note">提示：從主畫面圖示開啟本 app，資料比較不會被系統清除。</div>` : ''}
     </div>
+    <div class="card"><h2>照片辨識引擎</h2>
+      <select id="ocrEng" class="kindsel" style="width:100%;margin-top:4px">${Object.entries(OCR_ENGINES).map(([k, l]) => `<option value="${k}" ${k === eng ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <div class="muted small" style="margin-top:8px">在手機上辨識，照片不會上傳。辨識元件第一次使用時下載，之後離線也能用。如果手機記憶體不足而辨識失敗，會自動改用下一個引擎。</div></div>
     <div class="card"><h2>預設參考範圍</h2>
       <div class="muted">新報告會帶入這裡的範圍（下限／上限）。已存的報告不受影響。留空的項目各儀器差異大，會以報告上的範圍為準（自動辨識時會一併讀入）。</div></div>
     ${rows}
@@ -57,6 +61,7 @@ async function viewSettings() {
     const row = $(`.irow[data-key="${CSS.escape(i.key)}"]`);
     return row && $('.lo', row) ? { ...i, lo: numOrNull($('.lo', row).value.trim()), hi: numOrNull($('.hi', row).value.trim()) } : i;
   });
+  $('#ocrEng').onchange = async e => { await tx('kv', 'readwrite', t => t.objectStore('kv').put(e.target.value, 'ocrEngine'), { quiet: true }); toast('已切換辨識引擎'); };
   $('#saveR').onclick = async () => { await dbPut('kv', collect(), 'items'); toast('已儲存'); };
   $('#reset').onclick = async () => {
     if (!confirm('把內建項目的參考範圍還原成預設值？（自訂項目會保留）')) return;

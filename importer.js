@@ -7,7 +7,68 @@ const LIB = {
   pdf: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs',
   pdfWorker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs',
   tess: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',
+  // PaddleOCR.js（瀏覽器版 PaddleOCR，ONNX Runtime Web 執行；模型從 PaddlePaddle 官方伺服器下載）
+  paddle: 'https://cdn.jsdelivr.net/npm/@paddleocr/paddleocr-js@0.4.2/+esm',
+  ort: 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.26.0/dist/',
 };
+// 可選的 PaddleOCR 模型（det = 找文字位置、rec = 認字）
+const PADDLE_MODELS = {
+  p6s: ['PP-OCRv6_small_det', 'PP-OCRv6_small_rec'],
+  p6t: ['PP-OCRv6_tiny_det', 'PP-OCRv6_tiny_rec'],
+  p5m: ['PP-OCRv5_mobile_det', 'PP-OCRv5_mobile_rec'],
+};
+const _paddle = {};
+function getPaddle(model) {
+  return _paddle[model] ||= (async () => {
+    _progress('下載文字辨識模型（第一次會比較久）…');
+    const { PaddleOCR } = await import(LIB.paddle);
+    const [det, rec] = PADDLE_MODELS[model];
+    return PaddleOCR.create({
+      textDetectionModelName: det, textRecognitionModelName: rec,
+      ortOptions: { backend: 'wasm', wasmPaths: LIB.ort, numThreads: Math.min(4, navigator.hardwareConcurrency || 2) },
+    });
+  })().catch(e => { delete _paddle[model]; throw e; });
+}
+// PaddleOCR 的結果是一個個文字框（座標＋文字＋信心分數），依高度排成一列一列
+function paddleRows(items) {
+  const boxes = items.filter(it => it.text && it.text.trim()).map(it => {
+    const xs = it.poly.map(p => p[0]), ys = it.poly.map(p => p[1]);
+    const y0 = Math.min(...ys), y1 = Math.max(...ys);
+    return { t: it.text.trim(), x: Math.min(...xs), x1: Math.max(...xs), y: (y0 + y1) / 2, h: y1 - y0, s: it.score };
+  }).sort((a, b) => a.y - b.y);
+  const rows = [];
+  for (const b of boxes) {
+    const r = rows.find(r => Math.abs(r.y - b.y) < Math.min(r.h, b.h) * 0.5);
+    if (r) { r.bs.push(b); r.y = (r.y * (r.bs.length - 1) + b.y) / r.bs.length; r.h = Math.max(r.h, b.h); } else rows.push({ y: b.y, h: b.h, bs: [b] });
+  }
+  return rows.sort((a, b) => a.y - b.y).map(r => r.bs.sort((a, b) => a.x - b.x));
+}
+// 回傳排好的文字；信心分數低的文字框另外記下來，畫面上請使用者核對
+let _lowConf = [];
+async function paddleCanvas(canvas, model) {
+  const ocr = await getPaddle(model);
+  _progress('辨識文字中…');
+  const [res] = await ocr.predict(canvas);
+  const rows = paddleRows(res.items);
+  rows.flat().forEach(b => { if (b.s < 0.9 && /\d/.test(b.t)) _lowConf.push(b.t); });
+  return rows.map(r => r.map(b => b.t).join('  ')).join('\n');
+}
+// 辨識引擎：預設 PaddleOCR small；下載或執行失敗時依序改用 tiny、Tesseract
+const OCR_ENGINES = {
+  p6s: '高準確（PaddleOCR v6 small，第一次下載約 45 MB）',
+  p6t: '快速（PaddleOCR v6 tiny，第一次下載約 20 MB）',
+  tess: '舊版（Tesseract，準確率較低）',
+};
+let ocrEngine = 'p6s', _usedEngine = '';
+async function ocrWithFallback(canvas, mode) {
+  const chain = ocrEngine === 'tess' ? ['tess'] : ocrEngine === 'p6t' ? ['p6t', 'tess'] : ['p6s', 'p6t', 'tess'];
+  let lastErr;
+  for (const eng of chain) {
+    try { const t = await ocrCanvas(canvas, mode, eng); _usedEngine = eng; return t; }
+    catch (e) { console.warn('OCR 引擎失敗', eng, e); lastErr = e; if (eng !== 'tess') _progress('改用另一個辨識引擎…'); }
+  }
+  throw lastErr;
+}
 let _pdfjs, _tess, _progress = () => {};
 const _workers = {};
 
@@ -60,7 +121,13 @@ function wordsToRows(data) {
   return rows.sort((a, b) => a.y - b.y).map(r => r.ws.sort((a, b) => a.x - b.x).map(w => w.t).join(' ')).join('\n');
 }
 // mode：'blood' = 院內血檢（英文縮寫＋數字）；'zh' = 外送檢驗、PCR（中文項目、表格）
-async function ocrCanvas(canvas, mode = 'blood') {
+async function ocrCanvas(canvas, mode = 'blood', engine = 'tess') {
+  if (PADDLE_MODELS[engine]) return paddleCanvas(canvas, engine);
+  if (Math.max(canvas.width, canvas.height) < 3000) {   // Tesseract 字要夠大：放大到長邊 3000（最多 3 倍）
+    const k = Math.min(3, 3000 / Math.max(canvas.width, canvas.height)), c2 = document.createElement('canvas');
+    c2.width = Math.round(canvas.width * k); c2.height = Math.round(canvas.height * k);
+    c2.getContext('2d').drawImage(canvas, 0, 0, c2.width, c2.height); canvas = c2;
+  }
   _progress('下載文字辨識元件（第一次會比較久）…');
   if (mode === 'zh') {
     const w = await getWorker('chi_tra+eng', '4');
@@ -151,7 +218,9 @@ const isPdf = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
 const isImage = f => (f.type || '').startsWith('image/') || /\.(jpe?g|png|heic|heif|webp|gif|bmp)$/i.test(f.name || '');
 
 // 回傳 { att: 要附在報告上的檔案, text: 讀到的文字或 null }
-async function processFile(file, autoRead, onProgress, mode = 'blood') {
+async function processFile(file, autoRead, onProgress, mode = 'blood', engine = 'auto') {
+  _lowConf = []; _usedEngine = '';
+  const run = (c, m) => engine === 'auto' ? ocrWithFallback(c, m) : ocrCanvas(c, m, engine);
   _progress = onProgress || (() => {});
   const name = file.name || '';
   if (isPdf(file)) {
@@ -181,18 +250,18 @@ async function processFile(file, autoRead, onProgress, mode = 'blood') {
             const g2 = oc.getContext('2d'); g2.fillStyle = '#fff'; g2.fillRect(0, 0, oc.width, oc.height);
             await page.render({ canvasContext: g2, viewport: v2 }).promise;
           }
-          t = await ocrCanvas(oc, mode); usedOcr = true;
+          t = await run(oc, mode); usedOcr = true;
         }
         text += t + '\n';
       }
     }
-    return { att: { kind: 'pdf', name, blob: new Blob([file], { type: 'application/pdf' }), previews }, text: autoRead ? text : null, ocr: usedOcr };
+    return { att: { kind: 'pdf', name, blob: new Blob([file], { type: 'application/pdf' }), previews }, text: autoRead ? text : null, ocr: usedOcr, low: _lowConf, engine: _usedEngine };
   }
   if (isImage(file)) {
     _progress('處理照片…');
     const blob = await compressImage(file);
-    const text = autoRead ? await ocrCanvas(await imageToCanvas(file, 3000, true), mode) : null;
-    return { att: { kind: 'image', name, blob }, text, ocr: true };
+    const text = autoRead ? await run(await imageToCanvas(file, 2400), mode) : null;
+    return { att: { kind: 'image', name, blob }, text, ocr: true, low: _lowConf, engine: _usedEngine };
   }
   const text = await file.text();
   return { att: { kind: 'file', name, blob: new Blob([file], { type: file.type || 'text/plain' }) }, text: autoRead ? text : null };
@@ -238,6 +307,12 @@ function normalizeLine(s) {
     .replace(/(\d),(\d)/g, '$1.$2');           // 2,6 → 2.6
 }
 function findDate(text) {
+  // 先找有標示的那一行（檢驗日期、ProCyte…），再找一般的行；生日、製造日期不算
+  const lines = String(text).split(/\r?\n/).filter(l => !/生日|出生|BIRTH|MFG|年齡/i.test(l));
+  const tagged = lines.filter(l => /檢驗日期|檢測日期|採檢|送檢日期|報告日期|病歷日期|就診日期|TEST\s*DATE|PROCYTE|CATALYST|SEDIVUE/i.test(l));
+  return findDateIn(tagged.join('\n')) || findDateIn(lines.join('\n'));
+}
+function findDateIn(text) {
   const t = normalizeLine(text), now = today(), c = [];
   for (const m of t.matchAll(/(20\d{2})\s*[\/\-.年]\s*(\d{1,2})\s*[\/\-.月]\s*(\d{1,2})/g)) c.push([+m[1], +m[2], +m[3]]);
   for (const m of t.matchAll(/(?:^|\D)(1[01]\d)\s*[\/年]\s*(\d{1,2})\s*[\/月]\s*(\d{1,2})/g)) c.push([+m[1] + 1911, +m[2], +m[3]]);
@@ -426,10 +501,10 @@ function parseReport(text, items, opts = {}) {
 /* ---------- 外送檢驗、PCR、快篩：一列「項目 … 陰性／陽性」 ---------- */
 // 不同檢驗所寫法不同，用關鍵字對到同一個名稱，方便跨報告追蹤
 const PATHOGENS = [
-  { name: '血巴東體 M. haemofelis（俄亥俄州型）', kw: ['HAEMOFELIS', '俄亥俄', '俄州型', 'MHF'] },
+  { name: '血巴東體 M. haemofelis（俄亥俄州型）', kw: ['HAEMOFELIS', '俄亥俄', '亥俄州', '俄州型', 'MHF'] },
   { name: '血巴東體 M. haemominutum（加州型）', kw: ['HAEMOMINUTUM', '加州型', 'CMHM'] },
   { name: '血巴東體 M. turicensis', kw: ['TURICENSIS', 'CMT'] },
-  { name: '貓巴貝氏蟲 Babesia', kw: ['巴貝', '貝氏蟲', 'BABESIA'] },
+  { name: '貓巴貝氏蟲 Babesia', kw: ['巴貝', '貝氏蟲', '巴貝氏蟲', 'BABESIA'] },
   { name: '萊姆病 Borrelia', kw: ['萊姆', '姆病', 'BORRELIA', 'LYME'] },
   { name: '庫姆氏檢測 Coombs', kw: ['庫姆', '姆氏檢', 'COOMBS'] },
   { name: '貓瘟 FPV', kw: ['貓瘟', 'PANLEUKOPENIA', 'FPV', 'PARVO'] },
@@ -460,27 +535,46 @@ function normalizeResult(r) {
   if (u === 'NORMAL') return '正常';
   return '陰性';
 }
+// 項目名稱的關鍵字：完全包含，或 4 個字以上的中文差 1 個字也算（OCR 錯字）
+function kwHit(U, kw) {
+  if (U.includes(kw)) return true;
+  if (kw.length < 4 || !/[一-鿿]/.test(kw)) return false;
+  for (let i = 0; i + kw.length <= U.length; i++) if (editDist(U.slice(i, i + kw.length), kw) <= 1) return true;
+  return false;
+}
+const EX_FIX = { 猫: '貓', 莱: '萊', 蠢: '蟲', 毒: '蟲', 检: '檢', 测: '測', 验: '驗', 东: '東', 钱: '俄', 疯: '瘟', 搜: '滋' };
+const RES_STRONG = /(弱陽性|陽性|陰性|NOT\s*DETECTED|DETECTED|[N\\|\/]?E[GQ]AT[I1L!]VE|P?OS[I1L!]T[I1L!]VE|NEG|POS)(?![A-Z])/i;
+const RES_WEAK = /(異常|正常|ABNORMAL|NORMAL)(?![A-Z])/i;
+const EX_JUNK = s => /[:：]/.test(s) || /^\d/.test(s) || /^[<>≤≥]?\s*[\d.,]+\s*([xX×*]\s*10\S*)?\s*%?$/.test(s) || /^[ACGT]\s*\/\s*[ACGT]$/.test(s)
+  || /^(抗原|抗體|全血|血清|血漿|糞便|尿液|N|Z|CT|單位|結果|參考值)$/i.test(s) || /^[<>≤≥]\s*\d/.test(s) || SPECIMEN.test(s) && s.length <= 4;
 function parseExtras(text) {
   const out = [], seen = new Set();
   for (const raw of text.split(/\r?\n/)) {
-    // 中文字之間的空白、OCR 雜訊
-    let line = normalizeLine(raw).replace(/[_~]/g, ' ').replace(/([一-鿿])\s+(?=[一-鿿])/g, '$1').trim();
-    if (line.length > 90 || /若為|表示|僅提供|不作為|請勿/.test(line)) continue;   // 說明文字
-    const m = line.match(RESULT_RE);
-    if (!m) continue;
-    const result = normalizeResult(m[1]);
-    const before = line.slice(0, m.index);
-    const U = before.toUpperCase();
-    const pg = PATHOGENS.find(p => p.kw.some(k => U.includes(k)));
+    let line = normalizeLine(raw).replace(/[_~]/g, ' ').replace(/./g, c => EX_FIX[c] || ZH_FIX[c] || c).trim();
+    const cols = /\S\s{2,}\S/.test(line);              // PaddleOCR：欄位之間是兩個空白
+    if (!cols) line = line.replace(/([一-鿿])\s+(?=[一-鿿])/g, '$1');   // Tesseract：中文字之間的空白
+    if (line.length > 110 || /若為|表示|僅提供|不作為|請勿|說明|偏限|侷限/.test(line)) continue;   // 說明文字
+    // 欄位：PaddleOCR 用兩個空白分開；其他來源用「|」或一個空白
+    const segs = (cols ? line.split(/\s{2,}|[|｜]/) : line.split(/\s+|[|｜]/)).map(x => x.trim()).filter(Boolean);
+    let r = segs.findIndex(x => RES_STRONG.test(x) && x.replace(/\s/g, '').length <= 16), weak = false;
+    if (r < 0) { r = segs.findIndex(x => RES_WEAK.test(x) && x.length <= 8); weak = true; }
+    if (r <= 0) continue;
+    const before = segs.slice(0, r).join(' '), U = before.toUpperCase();
+    const pg = PATHOGENS.find(p => p.kw.some(k => kwHit(U, k)));
+    if (weak && !pg) continue;                         // 「正常」只有在檢驗項目認得時才算（理學檢查的「視力 正常」不要）
+    let result = normalizeResult(segs[r].match(weak ? RES_WEAK : RES_STRONG)[1]);
+    if (weak) result = result === '陽性' ? '陽性' : '陰性';   // 快篩寫「正常」＝陰性
     let name = pg?.name;
     if (!name) {
-      // 不在字典裡：取「項目名稱」那一段（檢體欄位之前、去掉代碼與表格符號）
-      name = before.split(/[|｜]/)[0].split(SPECIMEN)[0].replace(/^[\[\]【】|!Il\s]*/, '').replace(/^[A-Z]{0,3}\d{1,5}([-.]\d)?\s*/i, '').replace(/[\[\]|]/g, '').trim();
-      if (!name || name.length < 2 || /^\d/.test(name) || /^(檢驗結果|結果|RESULT)$/i.test(name)) continue;
+      // 不在字典裡：結果前面的欄位，去掉代碼、檢體、Ct 值、基因型等
+      name = segs.slice(0, r).filter(x => !EX_JUNK(x)).join(' ').split(SPECIMEN)[0]
+        .replace(/^[\[\]【】|!Il\s]*/, '').replace(/^[A-Z]{0,3}\d{2,5}([-.]\d)?\s*/i, '').replace(/[\[\]|]/g, '').trim();
+      if (!name || name.length < 2 || /^\d/.test(name) || /^(檢驗結果|結果|RESULT|陰性|陽性)/i.test(name) || RES_STRONG.test(name)) continue;
     }
     if (seen.has(name)) continue;
     seen.add(name);
-    const ct = before.match(/(?:^|\s|\|)([<>≤≥]\s*\d{1,2}(?:\.\d+)?|\d{1,2}\.\d{1,2})(?=\s|\||$)/);
+    const ct = segs.slice(0, r).map(x => x.match(/^([<>≤≥]\s*\d{1,2}(?:\.\d+)?|\d{1,2}\.\d{1,2})$/)).find(Boolean)
+      || !cols && before.match(/(?:^|\s|\|)([<>≤≥]\s*\d{1,2}(?:\.\d+)?|\d{1,2}\.\d{1,2})(?=\s|\||$)/);
     out.push({ name, result, detail: ct ? `Ct ${ct[1].replace(/\s/g, '')}` : '', item: pg?.item, auto: true });
   }
   return out;
@@ -515,6 +609,124 @@ function suspectParsed(res, items) {
   }
   return out;
 }
+/* ---------- 一列一列的報告（PaddleOCR 依座標排好的列）----------
+   每列是「名稱 數值 單位 參考範圍 … 上次結果」：只取名稱後面第一個數值，和緊接在後的範圍，右邊的上次結果不要。
+   名稱：先找英文縮寫；沒有縮寫時看下一行是不是只有「(縮寫)」（名稱換行），再查中文名稱。 */
+const ZH_ITEMS = {
+  RBC: ['紅血球', '紅血球數'], WBC: ['白血球', '白血球數'], HCT: ['血球容積比', '血比容', '紅血球容積比'], HGB: ['血紅素', '血色素'],
+  MCV: ['平均紅血球體積'], MCH: ['平均紅血球血紅素量'], MCHC: ['平均紅血球血紅素濃度'], RDW: ['紅血球分布寬度'],
+  RETIC: ['網織球', '網狀紅血球'], RETHGB: ['網織球血紅素', '網狀紅血球血紅素'],
+  NEUP: ['嗜中性球百分比'], LYMP: ['淋巴球百分比'], MONOP: ['單核球百分比'], EOSP: ['嗜酸性球百分比'], BASOP: ['嗜鹼性球百分比'],
+  NEU: ['嗜中性球'], LYM: ['淋巴球'], MONO: ['單核球'], EOS: ['嗜酸性球'], BASO: ['嗜鹼性球'],
+  PLT: ['血小板'], MPV: ['平均血小板體積'], PCT: ['血小板容積比'],
+  GLU: ['血糖'], CREA: ['肌酸酐'], BUN: ['血中尿素氮', '尿素氮'], PHOS: ['磷離子', '無機磷'], CA: ['鈣離子'], TP: ['總蛋白'],
+  ALB: ['白蛋白'], GLOB: ['球蛋白'], AG: ['白蛋白/球蛋白'], ALT: ['丙胺酸轉胺酶'], AST: ['天門冬胺酸轉胺酶'], ALKP: ['鹼性磷酸酶'],
+  TBIL: ['總膽紅素'], CHOL: ['膽固醇'], TRIG: ['三酸甘油酯'], CK: ['肌酸磷酸激酶'], NA: ['鈉離子'], K: ['鉀離子'], CL: ['氯離子'],
+  NAK: ['鈉離子/鉀離子'], NH3: ['氨'], AMYL: ['澱粉酶'], LIPA: ['脂肪酶'],
+};
+// 兩個字串差幾個字（OCR 常錯一個字：單核球→軍核球）
+function editDist(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+// 辨識常出現的簡體字、形近字 → 報告上的繁體字
+const ZH_FIX = { 红: '紅', 杠: '紅', 钠: '鈉', 钾: '鉀', 总: '總', 单: '單', 軍: '單', 网: '網', 织: '織', 胆: '膽', 钙: '鈣', 碱: '鹼', 触: '鹼', 嘴: '嗜', 曙: '嗜', 喝: '嗜', 电: '嗜', 积: '積', 精: '積', 体: '體', 镇: '積', 馈: '體', 宽: '寬', 寞: '寬', 育: '寬', 浓: '濃', 满: '濃', 爽: '素', 漏: '濃', 来: '素', 案: '素', 离: '離', 转: '轉' };
+// 中文名稱查項目：差 1～2 個字也算（依名稱長度），同分時用單位決定；都對不上時，找單位相同、長度相近、有兩個字相同、還沒填的那一項
+function zhItem(name, unit, items, filled) {
+  const n = name.replace(/[\s()（）:：.*·•\]|]/g, '').replace(/./g, c => ZH_FIX[c] || c);
+  if (!n || n.length < 2) return null;
+  const normU = u => String(u || '').toUpperCase().replace(/[ΜµΜ]/g, 'U').replace(/\s/g, '');
+  const U = normU(unit), unitOf = k => normU(items.find(i => i.key === k)?.unit);
+  let best = null, bs = 9, tie = false;
+  for (const [key, names] of Object.entries(ZH_ITEMS)) for (const zh of names) {
+    const d = editDist(n, zh), lim = zh.length >= 6 ? 2 : zh.length >= 4 ? 1 : 0;
+    if (d > lim) continue;
+    const sc = d - (U && unitOf(key) === U ? 0.5 : 0);
+    if (sc < bs) { best = key; bs = sc; tie = false; } else if (sc === bs && key !== best) tie = true;
+  }
+  if (best && !tie) return best;
+  if (!U || n.length < 4) return null;
+  const cands = Object.entries(ZH_ITEMS).filter(([key, names]) => !filled[key] && unitOf(key) === U
+    && names.some(zh => Math.abs(zh.length - n.length) <= 1 && [...new Set(zh)].filter(c => n.includes(c)).length >= 2));
+  return cands.length === 1 ? cands[0][0] : null;
+}
+// 照片／PDF 辨識結果的解析入口：一列一列的規則為主，沒讀到的項目才用舊規則補
+function parseOcrText(text, items) {
+  const rows = parseRows(text, items), old = parseReport(text, items, { ocr: true });
+  const values = { ...rows.values }, ranges = { ...rows.ranges };
+  // 列裡看過這一項（例如寫「--.-」沒有結果）就不要用舊規則補
+  for (const k of Object.keys(old.values)) if (values[k] == null && !rows.seen.has(k)) { values[k] = old.values[k]; if (old.ranges[k]) ranges[k] = old.ranges[k]; }
+  return { values, ranges, warnings: old.warnings.filter(k => !(k in rows.values)), date: findDate(text) };
+}
+function parseRows(text, items) {
+  const { re, lookup } = aliasMatcher(items);
+  const values = {}, ranges = {}, seen = new Set();
+  const prep = l => normalizeLine(l).toUpperCase()
+    .replace(/([一-鿿)）])\s*(?=[<>≤≥*]?\d)/g, '$1 ')        // 「血紅素量13.6」「(PCT)0.60」
+    .replace(/(^|\s)O(?=\s*(U\/L|MG|G\/|%))/g, '$10')                    // 「OU/L」＝ 0 U/L
+    .replace(/[*·•\]|]\s*(?=[.\d])/g, '')                                     // 「* 5.47」：IDEXX 的註記
+    .replace(/(^|\s)\.(\d)/g, '$10.$2');                               // 「.49」
+  const lines = text.split(/\r?\n/).map(prep).filter(l => l.trim());
+  // 只有縮寫的一行：「(MCV)」「度(MCHC)」「(%NEU)」「NEU)」
+  const abbrOnly = l => {
+    if (!l) return null;
+    const m = re.exec(l.startsWith('(') ? l : '(' + l.replace(/^[^A-Z%(]*/, ''));
+    if (!m) return null;
+    const rest = l.replace(m[1], '');
+    if (/\d/.test(rest) || l.replace(/[^一-鿿]/g, '').length > 2) return null;
+    return { key: lookup.get(m[1].replace(/\s+/g, ' ')), pct: /%/.test(l) };
+  };
+  const NUM = /^([<>≤≥]?)\s*(\d+(?:\.\d+)?)/;
+  for (let i = 0; i < lines.length; i++) {
+    const U = lines[i];
+    if (/[:：]/.test(U) && !/\d\s*[:：]\s*\d/.test(U)) continue;                    // 表頭（飼主：…）
+    if (abbrOnly(U)) continue;                                                     // 已經和上一行一起處理
+    let key = null, pct = false, rest;
+    const mm = re.exec(U);
+    if (mm && !isLegendLine(U, mm, re)) {
+      key = lookup.get(mm[1].replace(/\s+/g, ' '));
+      const before = U.slice(0, mm.index + mm[0].length - mm[1].length);
+      pct = /%\s*$/.test(before) || mm[0].startsWith('%') || /百分比/.test(before);
+      rest = U.slice(mm.index + mm[0].length).replace(/^[\s)）!|\]}]+/, ' ');
+    } else {
+      const lead = U.match(/^([^\d<>≤≥]*?)\s*(?=[<>≤≥]?\d|-+\s*[.,]?\s*-|$)/);
+      const name = lead ? lead[1] : '';
+      rest = U.slice(name.length);
+      const nx = abbrOnly(lines[i + 1]);
+      if (nx) { key = nx.key; pct = nx.pct || /\(\s*%|百分比/.test(name); i++; }
+      else if (/[一-鿿]/.test(name)) key = zhItem(name.replace(/\(\s*%.*$/, ''), (rest.match(/^\s*[<>≤≥]?\d+(?:\.\d+)?\s*([^\d\s]+)/) || [])[1], items, values);
+      if (!key) continue;
+      if (/\(\s*%|百分比/.test(name) && !nx) pct = true;
+    }
+    if (!key) continue;
+    if (pct && !key.endsWith('P')) { key = PCT_KEY[key]; if (!key) continue; }
+    const itm = items.find(it => it.key === key);
+    if (!itm || itm.qual) continue;
+    seen.add(key);
+    rest = rest.replace(/^[\s:：]+/, '').replace(/^[一-鿿\s]+(?=\d)/, '');   // 縮寫後面還有中文名稱（「fProBNP 前腦排鈉利尿胜肽 50.00」）
+    if (/^-+\s*[.,]?\s*-*\s*(%|[A-Z]|$)/.test(rest)) continue;                                   // 「--.-」：沒有結果
+    const vm = rest.match(NUM);
+    if (!vm) continue;
+    let after = rest.slice(vm[0].length), v = vm[2];
+    if (/^\s*[-–~～]\s*\d/.test(after)) continue;                                   // 第一個數字是範圍，不是結果
+    // 小數點讀成空白（「34 0 %」）或不見（「06 %」）
+    const sp = !v.includes('.') && after.match(/^ (\d)(?=\s*(%|[A-Z]))/);
+    if (sp) { v += '.' + sp[1]; after = after.slice(sp[0].length); }
+    else if (/^0\d+$/.test(v)) v = '0.' + v.slice(1);
+    if (values[key] == null) values[key] = vm[1] + v;
+    // 範圍要緊接在數值（和單位、高低標記）後面，中間不能再有別的數字
+    const rm = after.match(/^\s*[^\d\s]*(?:\s+[^\d\s]+)*?\s*(\d+(?:\.\d+)?)\s*[-–~～]\s*(\d+(?:\.\d+)?)/);
+    if (rm && !ranges[key] && +rm[1] <= +rm[2]) ranges[key] = [+rm[1], +rm[2]];
+  }
+  return { values, ranges, seen };
+}
+
 /* ---------- iPhone「原況文字」等貼上的文字：一格一行 ----------
    拷貝出來常常是「名稱／數值／範圍」各一行（生化），或整欄名稱、整欄數值、整欄範圍分開（血球）。
    做法：名稱、數值、範圍各排成佇列，依出現順序配對；遇到新區段（ProCyte、Catalyst、換頁）重新開始。 */

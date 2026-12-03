@@ -58,6 +58,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const ctx = await loadCat(r.catId);
   if (!ctx) return (location.hash = '#/');
   const items = ctx.items, archive = q.get('archive') === '1';
+  ocrEngine = (await dbGet('kv', 'ocrEngine').catch(() => null)) || 'p6s';
   const oldPhotos = id ? await dbByIdx('photos', 'reportId', id) : [];
   if (!id) r.clinic = ctx.reports[ctx.reports.length - 1]?.clinic || '';
   const removed = new Set(), added = [];
@@ -269,7 +270,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
         }
         else if (x.type === 'unit') { msg = `報告單位是 ${esc(x.unit)}，平常是 ${esc(it.unit)}，數值不能直接比較。存檔時會記下這個單位，這次不放進趨勢圖。`; act = `<button type="button" class="btn sm" data-rv="sameunit">單位其實一樣</button>`; }
         else if (x.type === 'suspect') msg = '數值或參考範圍和常見值差很多，可能對錯列或單位不同';
-        else msg = '照片辨識結果，請對照原始報告';
+        else msg = x.low ? '這一格辨識信心較低，請對照原始報告' : '照片辨識結果，請對照原始報告';
         return `<div class="rvrow" data-k="${esc(k)}">
           <div class="rvt"><b>${esc(it.abbr)}</b><small>${esc(it.name)}${it.unit ? ' · ' + esc(it.unit) : ''}</small><span class="rvv">${esc(cur)}</span></div>
           <div class="rvmsg">${msg}</div>
@@ -344,7 +345,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     const files = [...e.target.files]; e.target.value = '';
     if (!files.length || busy) return;
     const auto = inp.dataset.auto === '1', mode = blood() ? 'blood' : 'zh';
-    let found = [], exFound = [], dateFound = null, failed = [];
+    let found = [], exFound = [], dateFound = null, failed = [], srcEngine = '';
     setBusy(true);
     try {
       for (const [fi, f] of files.entries()) {
@@ -354,7 +355,8 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
           added.push({ id: uid(), ...res.att });
           drawPhotos();
           if (res.text) {
-            const pr = parseReport(res.text, items, { ocr: res.ocr });
+            const pr = parseOcrText(res.text, items);
+            if (res.engine) srcEngine = res.engine;
             // 外送／PCR 報告：一列「項目 … 陰性／陽性」
             parseExtras(res.text).forEach(x => {
               if (x.item && !pr.values[x.item]) { pr.values[x.item] = x.result; return; }   // FIV、FeLV 放進內建項目
@@ -363,6 +365,12 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
             });
             found = found.concat(applyParsed(pr));
             reviewParsed(pr, pr.warnings);
+            // 辨識信心較低的文字框裡的數值：列入待核對
+            const low = (res.low || []).map(t => normalizeLine(t).replace(/\s/g, ''));
+            Object.entries(pr.values).forEach(([k, v]) => {
+              const re = new RegExp(`(^|[^\\d.])${String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\d.]*\\d)`);
+              if (/\d/.test(v) && low.some(t => re.test(t))) addReview(k, { type: 'check', low: true });
+            });
             checkUnits(res.text, pr);
             dateFound ||= pr.date;
           }
@@ -381,7 +389,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     let msg = total ? '' : '找不到可辨識的內容，檔案已附上。可以手動輸入，或直接儲存只留存檔案。';
     if (failed.length) msg += `<div class="w">失敗：${failed.map(esc).join('、')}。可以再選一次重新辨識。</div>`;
     setStatus(msg);
-    finishImport('OCR', found.length);
+    finishImport({ p6s: 'PaddleOCR', p6t: 'PaddleOCR（快速）', tess: 'Tesseract' }[srcEngine] || 'OCR', found.length);
   });
   // 貼上的文字（iPhone 原況文字）：先用「一格一行」規則，再用一般規則補沒抓到的項目
   $('#pasteclip').onclick = async () => {
