@@ -93,17 +93,17 @@ const WEIGHT_ITEM = { key: 'WEIGHT', abbr: '體重', name: '體重', unit: 'kg',
 const CHART_GROUPS = [...GROUPS, '體重'];
 
 const EVENT_TYPES = [
-  { k: 'diet', label: '飲食', icon: '🍽️' },
-  { k: 'water', label: '飲水', icon: '🚰' },
-  { k: 'stool', label: '排便', icon: '💩' },
-  { k: 'urine', label: '排尿', icon: '🚽' },
-  { k: 'weight', label: '體重', icon: '⚖️' },
-  { k: 'symptom', label: '症狀', icon: '🤒' },
-  { k: 'med', label: '用藥', icon: '💊' },
-  { k: 'visit', label: '看診', icon: '🏥' },
-  { k: 'vaccine', label: '疫苗／驅蟲', icon: '💉' },
-  { k: 'treatment', label: '治療', icon: '💧' },
-  { k: 'other', label: '其他', icon: '📝' },
+  { k: 'diet', label: '飲食', icon: 'fork' },
+  { k: 'water', label: '飲水', icon: 'glass' },
+  { k: 'stool', label: '排便', icon: 'stool' },
+  { k: 'urine', label: '排尿', icon: 'drops' },
+  { k: 'weight', label: '體重', icon: 'scale' },
+  { k: 'symptom', label: '症狀', icon: 'thermo' },
+  { k: 'med', label: '用藥', icon: 'pill' },
+  { k: 'visit', label: '看診', icon: 'hospital' },
+  { k: 'vaccine', label: '疫苗／驅蟲', icon: 'syringe' },
+  { k: 'treatment', label: '治療', icon: 'bandage' },
+  { k: 'other', label: '其他', icon: 'doc' },
 ];
 const evType = k => EVENT_TYPES.find(t => t.k === k) || EVENT_TYPES[EVENT_TYPES.length - 1];
 

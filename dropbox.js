@@ -150,15 +150,15 @@ function agoTxt(ts) {
 async function dropboxCardHTML() {
   const s = await dbxState();
   if (s.refresh) {
-    return `<div class="card" id="dbxcard"><h2>☁️ Dropbox 自動備份</h2>
-      <div>✅ 已連結${s.lastBackupAt ? ` · 上次備份 <b>${agoTxt(s.lastBackupAt)}</b>（${new Date(s.lastBackupAt).toLocaleString('zh-TW', { hour12: false })}）` : ' · 尚未備份'}</div>
-      ${s.error ? `<div class="note" style="color:var(--critical)">⚠️ ${esc(s.error)}</div>` : ''}
+    return `<div class="card" id="dbxcard"><h2>${ic('cloud', 'ic-s')} Dropbox 自動備份</h2>
+      <div>${ic('check', 'ic-s')} 已連結${s.lastBackupAt ? ` · 上次備份 <b>${agoTxt(s.lastBackupAt)}</b>（${new Date(s.lastBackupAt).toLocaleString('zh-TW', { hour12: false })}）` : ' · 尚未備份'}</div>
+      ${s.error ? `<div class="note" style="color:var(--critical)">${esc(s.error)}</div>` : ''}
       <div class="muted small" style="margin-top:6px">打開 app 或資料有變動時會自動上傳到 Dropbox 的「應用程式」資料夾，每天一份、保留最近 30 天。</div>
       <div class="btnrow"><button id="dbxnow" class="btn primary">立即備份</button><button id="dbxres" class="btn">從 Dropbox 還原</button></div>
       <div class="btnrow" style="margin-top:6px"><button id="dbxoff" class="btn sm">中斷連結</button></div>
     </div>`;
   }
-  return `<div class="card" id="dbxcard"><h2>☁️ Dropbox 自動備份</h2>
+  return `<div class="card" id="dbxcard"><h2>${ic('cloud', 'ic-s')} Dropbox 自動備份</h2>
     <div class="muted">連結後，打開 app 或資料有變動就會自動備份到你的 Dropbox，不用再手動匯出。</div>
     <label class="field" style="margin-top:12px"><span>App key</span><input id="dbxkey" value="${esc(s.appKey || '')}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="在 Dropbox 開發者網站取得"></label>
     <button id="dbxgo" class="btn primary block">① 前往 Dropbox 授權</button>
@@ -181,18 +181,18 @@ function bindDropboxCard() {
       const hasLocal = (await dbAll('cats')).length > 0;
       const remote = await dbxBackupList().catch(() => []);
       if (!hasLocal) {
-        alert(remote.length ? `✅ 已連結 Dropbox。
-Dropbox 裡有 ${remote.length} 份備份（最新：${fmtDate(remote[0].name.slice(7, 17))}），接著請按「從 Dropbox 還原」把資料載入這支手機。` : '✅ 已連結 Dropbox。之後新增資料就會自動備份。');
+        alert(remote.length ? `已連結 Dropbox。
+Dropbox 裡有 ${remote.length} 份備份（最新：${fmtDate(remote[0].name.slice(7, 17))}），接著請按「從 Dropbox 還原」把資料載入這支手機。` : '已連結 Dropbox。之後新增資料就會自動備份。');
       } else {
         toast('已連結 Dropbox，開始備份…');
-        await dbxAutoBackup(true); toast('✅ 第一次備份完成');
+        await dbxAutoBackup(true); toast('第一次備份完成');
       }
       viewSettings();
     } catch (e) { alert('連結失敗：' + e.message + '\n\n授權碼只能用一次；如果失敗，請重新按「① 前往 Dropbox 授權」取得新的授權碼。'); }
   });
   on('dbxnow', async () => {
     const b = $('#dbxnow'); b.disabled = true; b.textContent = '備份中…';
-    try { await dbxAutoBackup(true); toast('✅ 已備份到 Dropbox'); } catch (e) { alert('備份失敗：' + e.message); }
+    try { await dbxAutoBackup(true); toast('已備份到 Dropbox'); } catch (e) { alert('備份失敗：' + e.message); }
     viewSettings();
   });
   on('dbxres', async () => {
@@ -216,7 +216,7 @@ Dropbox 裡有 ${remote.length} 份備份（最新：${fmtDate(remote[0].name.sl
       const st = $('#dbxst', ov);
       try {
         st.hidden = false;
-        const ok = await dbxRestore(b.dataset.p, m => { st.textContent = '⏳ ' + m; });
+        const ok = await dbxRestore(b.dataset.p, m => { st.textContent = m; });
         if (ok) { close(); toast('還原完成'); location.hash = '#/'; } else st.hidden = true;
       } catch (err) { st.textContent = '還原失敗：' + err.message; }
     });

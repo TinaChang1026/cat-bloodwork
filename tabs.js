@@ -14,7 +14,7 @@ function tabCharts(ctx, q) {
   const evs = showEv ? ctx.events.filter(e => e.type !== 'weight' && (!from || (e.isRange ? (e.endDate || today()) >= from : e.date >= from))) : [];
   const evToggle = `<label class="check" style="margin:8px 0 0"><input type="checkbox" id="ev" ${showEv ? 'checked' : ''}> 在圖上標出日曆事件</label>`;
   const noRangeHint = !ctx.events.some(e => e.isRange)
-    ? `<div class="note">💡 在日曆新增「一段期間」的事件，例如開始吃處方飼料、皮下點滴療程，就會以色帶顯示在圖上，方便比較治療前後的變化。
+    ? `<div class="note">${ic('bulb', 'ic-s')} 在日曆新增「一段期間」的事件，例如開始吃處方飼料、皮下點滴療程，就會以色帶顯示在圖上，方便比較治療前後的變化。
         <a class="btn sm" style="margin-top:8px" href="#/event/new?cat=${id}&type=treatment&range=1">＋ 新增期間事件</a></div>` : '';
   const bindEv = () => { $('#ev').onchange = e => location.replace(catURL(id, { tab: 'charts', ...keep, mode, ev: e.target.checked ? '' : '0' })); };
 
@@ -127,20 +127,21 @@ function tabCalendar(ctx, q) {
     const icons = [];
     x?.r.forEach(r => icons.push(repKind(r).icon));
     x?.e.forEach(e => icons.push(evType(e.type).icon));
-    if (ds === due) icons.push('⏰');
+    if (ds === due) icons.push('clock');
     const inr = ctx.events.some(e => e.isRange && e.date < ds && ds <= (e.endDate || t));
     cells += `<a class="day ${ds === sel ? 'sel' : ''} ${ds === t ? 'today' : ''} ${inr ? 'inr' : ''}" href="${catURL(id, { tab: 'calendar', month, day: ds })}">
-      <span class="dn">${d}</span><span class="dic">${[...new Set(icons)].slice(0, 3).join('')}</span></a>`;
+      <span class="dn">${d}</span><span class="dic">${[...new Set(icons)].slice(0, 3).map(n => icOf(n)).join('')}</span></a>`;
   }
   const dx = byDay[sel] || { r: [], e: [] };
   const desc = [...ctx.reports].reverse();
-  const dayList = dx.r.map(r => `<a class="evrow" href="${catURL(id, { tab: 'reports', view: 'paged', i: desc.indexOf(r) })}"><span class="evi">${repKind(r).icon}</span>
+  const dayList = dx.r.map(r => `<a class="evrow" href="${catURL(id, { tab: 'reports', view: 'paged', i: desc.indexOf(r) })}"><span class="evi">${icOf(repKind(r).icon)}</span>
       <div><b>${esc(repTitle(r))}</b><div class="muted">${[esc(r.clinic), reportSummary(r).txt].filter(Boolean).join(' · ')}</div></div></a>`).join('')
     + ctx.events.filter(e => e.date === sel || (e.isRange && e.date <= sel && sel <= (e.endDate || t)))
       .map(e => e.isRange && e.date !== sel ? eventRow(e).replace('</b>', `</b> <span class="badge muted">第 ${daysBetween(e.date, sel) + 1} 天</span>`) : eventRow(e)).join('')
-    + (sel === due ? `<div class="evrow"><span class="evi">⏰</span><div><b>建議血檢日</b><div class="muted">依每 ${ctx.cat.recheckMonths} 個月計算</div></div></div>` : '');
+    + (sel === due ? `<div class="evrow"><span class="evi">${ic('clock')}</span><div><b>建議血檢日</b><div class="muted">依每 ${ctx.cat.recheckMonths} 個月計算</div></div></div>` : '');
   const monthEvents = ctx.events.filter(e => e.date.startsWith(month) || (e.isRange && e.date <= `${month}-31` && (e.endDate || t) >= `${month}-01`));
-  const legend = EVENT_TYPES.map(t => `${t.icon} ${t.label}`).join('　') + '　🩸 血檢　🧬 PCR　🧪 尿／糞　🩻 影像　⏰ 建議血檢日　▁ 期間進行中';
+  const legend = [...EVENT_TYPES, ...REPORT_KINDS.filter(k => ctx.reports.some(r => (r.kind || 'blood') === k.k)), { icon: 'clock', label: '建議血檢日' }]
+    .map(t => `<span class="lg">${icOf(t.icon, 'ic-s')} ${t.label}</span>`).join('') + '<span class="lg">▁ 期間進行中</span>';
   return {
     html: `<div class="card cal">
         <div class="row-between calhead">

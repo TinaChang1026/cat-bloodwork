@@ -47,7 +47,7 @@ async function tabWeight(ctx, q) {
   const pct = (a, b) => ((a - b) / b) * 100;
   let summary;
   if (!last) {
-    summary = `<div class="card wsum"><div class="empty" style="padding:16px 0"><div class="big">⚖️</div>還沒有體重紀錄<br>按「＋ 記錄體重」開始</div></div>`;
+    summary = `<div class="card wsum"><div class="empty" style="padding:16px 0"><div class="big">${ic('scale')}</div>還沒有體重紀錄<br>按「＋ 記錄體重」開始</div></div>`;
   } else {
     const d1 = prev ? last.value - prev.value : null, p6 = half ? pct(last.value, half.value) : null;
     const sign = n => (n > 0 ? '↑' : n < 0 ? '↓' : '＝');
@@ -59,7 +59,7 @@ async function tabWeight(ctx, q) {
         <div><span class="muted small">${half ? `比 ${half.date.slice(0, 7).replace('-', '/')}` : '比半年前'}</span><b>${p6 == null ? '—' : `${sign(p6)} ${Math.abs(p6).toFixed(1)}%`}</b></div>
         <div><span class="muted small">紀錄</span><b>${all.length} 筆</b></div>
       </div>
-      ${p6 != null && p6 <= -5 ? `<div class="note warnnote">⚠️ 從 ${fmtDate(half.date)} 到 ${fmtDate(last.date)}，體重下降 ${Math.abs(p6).toFixed(1)}%。貓咪體重持續下降值得留意，可以和獸醫討論。</div>` : ''}
+      ${p6 != null && p6 <= -5 ? `<div class="note warnnote">從 ${fmtDate(half.date)} 到 ${fmtDate(last.date)}，體重下降 ${Math.abs(p6).toFixed(1)}%。貓咪體重持續下降值得留意，可以和獸醫討論。</div>` : ''}
     </div>`;
   }
   const unitSeg = `<div class="unitseg" role="group" aria-label="單位">${Object.entries(W_UNITS).map(([k, v]) =>
@@ -72,7 +72,7 @@ async function tabWeight(ctx, q) {
     const d = p ? e.value - p.value : null;
     return `<button type="button" class="wrow" data-id="${e.id}">
       <div><div class="wval">${wFmt(e.value, u)}<small>${U.label}</small></div>
-        <div class="muted small">${fmtDate(e.date)}${e.temp ? ` · 🌡️ ${e.temp} °C` : ''}${e.note ? ` · ${esc(e.note)}` : ''}</div></div>
+        <div class="muted small">${fmtDate(e.date)}${e.temp ? ` · 體溫 ${e.temp} °C` : ''}${e.note ? ` · ${esc(e.note)}` : ''}</div></div>
       <div class="wright">${ageAt(ctx.cat.birthday, e.date) ? `<span class="agepill">${ageAt(ctx.cat.birthday, e.date)}</span>` : ''}
         ${d != null ? `<span class="muted small">${d > 0 ? '↑' : d < 0 ? '↓' : '＝'} ${W_UNITS[u].from(Math.abs(d)).toFixed(U.dp)}</span>` : ''}</div>
     </button>`;
@@ -152,7 +152,7 @@ async function openWeightSheet(catId, existing) {
     ev.catId = cur; ev.date = f.elements.date.value; ev.value = kg; ev.note = f.elements.note.value.trim();
     ev.temp = numOf(f.elements.temp.value);
     if (ev.temp != null && (ev.temp < 35 || ev.temp > 42) && !confirm(`體溫 ${ev.temp} °C 看起來不太對，確定嗎？`)) return;
-    if (ev.temp >= 39.5) alert('⚠️ 體溫偏高（貓正常約 38–39.2 °C），若同時精神或食慾差，建議就醫。');
+    if (ev.temp >= 39.5) alert('體溫偏高（貓正常約 38–39.2 °C），若同時精神或食慾差，建議就醫。');
     await dbPut('events', ev);
     close(); toast('已儲存');
     const target = catURL(cur, { tab: 'weight' });

@@ -41,8 +41,8 @@ function itemCardHTML(ctx, r, i) {
     </div>
     <div class="row-between ic-meta"><span class="muted small">${d ? '比上次 ' + d : ''}${cmpOf(raw) ? `${d ? ' · ' : ''}檢測界限值` : ''}${otherUnit(r, i) ? '單位和平常不同，未列入趨勢比較' : ''}</span><span class="badge ${statusCls(st)}">${FLAG_TXT[st]}</span></div>
     ${g ? `<div class="ic-what">${esc(g.what)}</div>` : ''}
-    ${why?.length ? `<div class="ic-why">ⓘ ${f === 'P' ? '陽性代表' : f === 'L' ? '偏低常見原因' : '偏高常見原因'}：${esc(why.slice(0, 3).join('；'))}</div>` : ''}
-    ${f ? `<div class="ic-care"><b>日常照護建議</b><div>${esc(careOf(i.key, f))}</div></div>` : ''}
+    ${why?.length ? `<div class="ic-why">ⓘ ${f === 'P' ? '陽性代表' : f === 'L' ? '偏低常見原因' : '偏高常見原因'}：${esc(why.slice(0, 3).map(x => x.replace(/^⚠️ ?/, '')).join('；'))}</div>` : ''}
+    ${f ? `<div class="ic-care"><b>日常照護建議</b><div>${esc(careOf(i.key, f)).replace(/⚠️ ?/g, ic('warn', 'ic-s warnic') + ' ')}</div></div>` : ''}
   </div>`;
 }
 function reportCardsHTML(ctx, r, onlyAbn) {
@@ -65,7 +65,7 @@ function reportCardsHTML(ctx, r, onlyAbn) {
       <div class="row-between ic-meta"><span class="muted small">${esc(x.detail || '')}</span><span class="badge ${statusCls(statusOf(x.result))}">${FLAG_TXT[statusOf(x.result)]}</span></div>
       ${f ? `<div class="ic-care"><b>日常照護建議</b><div>請帶著這份報告和獸醫討論治療方式，以及需不需要和其他貓隔離。</div></div>` : ''}</div>`; }).join('');
   if (!total) return { html: '<div class="empty" style="padding:20px">這份報告只留存檔案，沒有輸入數值</div>', total, abnTotal };
-  if (!body) body = '<div class="empty" style="padding:20px">🎉 這份報告沒有需要注意的項目</div>';
+  if (!body) body = '<div class="empty" style="padding:20px">這份報告沒有需要注意的項目</div>';
   return { html: body, total, abnTotal };
 }
 
@@ -73,7 +73,7 @@ async function tabReports(ctx, q) {
   const id = ctx.cat.id, view = q.get('view') || 'list';
   const segH = seg([['list', '報告列表'], ['paged', '報告詳情'], ['all', '歷次比較']], view, v => catURL(id, { tab: 'reports', view: v }));
   const desc = [...ctx.reports].reverse();
-  if (!desc.length) return { html: segH + `<div class="empty"><div class="big">🩸</div>還沒有血檢報告</div>` };
+  if (!desc.length) return { html: segH + `<div class="empty"><div class="big">${ic('drop')}</div>還沒有血檢報告</div>` };
 
   if (view === 'list') {
     // 年份分組＋類型篩選、搜尋、只看異常（在畫面上直接篩，不重新載入）
@@ -185,15 +185,15 @@ async function tabReports(ctx, q) {
   return {
     html: segH + nav + `<div id="page">
       <div class="card"><div class="row-between">
-        <div><h2>${fmtDate(r.date)}</h2><div class="muted">${repKind(r).icon} ${esc(repTitle(r))}${r.clinic ? ' · ' + esc(r.clinic) : ''}</div></div>${badgeHTML(r)}</div>
+        <div><h2>${fmtDate(r.date)}</h2><div class="muted">${icOf(repKind(r).icon, 'ic-s')} ${esc(repTitle(r))}${r.clinic ? ' · ' + esc(r.clinic) : ''}</div></div>${badgeHTML(r)}</div>
         ${r.note ? `<div style="margin-top:8px;white-space:pre-wrap">${esc(r.note)}</div>` : ''}
       </div>
       ${photos.length ? `<div class="card"><h3>原始報告</h3>
-        ${firstImg ? `<div class="bigphoto" data-id="${firstImg.id}"><img src="${blobURL(firstImg.kind === 'pdf' ? firstImg.previews[0] : firstImg.blob)}" alt="報告照片"><span class="zoom">🔍 點擊放大</span></div>` : ''}
+        ${firstImg ? `<div class="bigphoto" data-id="${firstImg.id}"><img src="${blobURL(firstImg.kind === 'pdf' ? firstImg.previews[0] : firstImg.blob)}" alt="報告照片"><span class="zoom">${ic('zoom', 'ic-s')} 點擊放大</span></div>` : ''}
         ${photos.length > (firstImg ? 1 : 0) ? `<div class="photos" style="margin-top:8px">${photos.filter(p => p !== firstImg).map(p => attThumb(p)).join('')}</div>` : ''}</div>` : ''}
       ${cards.total ? `<div class="row-between" style="margin:4px 0 10px;gap:8px">
         <div class="unitseg"><a class="${style === 'card' ? 'on' : ''}" href="${pu({ style: 'card' })}">卡片</a><a class="${style === 'table' ? 'on' : ''}" href="${pu({ style: 'table', only: '' })}">表格</a></div>
-        ${style === 'card' ? `<div class="unitseg"><a class="${!onlyAbn ? 'on' : ''}" href="${pu({ only: '' })}">全部</a><a class="${onlyAbn ? 'on' : ''}" href="${pu({ only: '1' })}">⚠ 需注意 ${cards.abnTotal}</a></div>` : ''}
+        ${style === 'card' ? `<div class="unitseg"><a class="${!onlyAbn ? 'on' : ''}" href="${pu({ only: '' })}">全部</a><a class="${onlyAbn ? 'on' : ''}" href="${pu({ only: '1' })}">需注意 ${cards.abnTotal}</a></div>` : ''}
       </div>` : ''}
       ${style === 'table' ? reportTablesHTML(ctx, r) : cards.html}
       ${cards.total ? `<div class="sumbar"><div><b>${cards.total}</b><span>檢測項目</span></div><div><b class="${cards.abnTotal ? 'flag-H' : ''}">${cards.abnTotal}</b><span>需注意</span></div><div><b>${fmtDate(r.date).slice(2)}</b><span>報告日期</span></div></div>

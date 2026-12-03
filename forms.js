@@ -11,7 +11,7 @@ async function viewEventForm(id, catId, date, type, isRange) {
   render(`<form id="f" class="card">
     <label class="field"><span id="dlabel">日期 *</span><input name="date" type="date" required value="${esc(e.date)}"></label>
     <div class="field"><span class="muted small">類型</span><div class="typegrid">
-      ${EVENT_TYPES.map(t => `<label class="typebtn"><input type="radio" name="type" value="${t.k}" ${t.k === e.type ? 'checked' : ''}><span>${t.icon}<br>${t.label}</span></label>`).join('')}
+      ${EVENT_TYPES.map(t => `<label class="typebtn"><input type="radio" name="type" value="${t.k}" ${t.k === e.type ? 'checked' : ''}><span>${icOf(t.icon)}<br>${t.label}</span></label>`).join('')}
     </div></div>
     <div id="rangebox"><label class="check"><input type="checkbox" name="isRange" ${e.isRange ? 'checked' : ''}> 這是一段期間（例如：吃處方飼料、打皮下點滴、用藥療程）</label>
       <div id="rf" class="field"><span class="muted small">結束日期</span>

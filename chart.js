@@ -75,7 +75,7 @@ function drawChart(el, item, pts, opts = {}) {
     let best = targets[0];
     for (const t of targets) if (Math.abs(t.x - x) < Math.abs(best.x - x)) best = t;
     xh.setAttribute('x1', best.x); xh.setAttribute('x2', best.x); xh.setAttribute('visibility', 'visible');
-    const sameDay = d => events.filter(e => e.date === d).map(e => `${evType(e.type).icon} ${esc(e.title || evType(e.type).label)}`);
+    const sameDay = d => events.filter(e => e.date === d).map(e => `${icOf(evType(e.type).icon, 'ic-s')} ${esc(e.title || evType(e.type).label)}`);
     let html, ty;
     if (best.p) {
       const p = best.p, f = flagP(p);
@@ -172,7 +172,7 @@ function drawCompare(el, panels, events = [], opts = {}) {
   ranges.forEach((e, j) => {
     const y = axisY + 24 + j * laneH, x0 = X(T(e.date)), x1 = Math.max(X(T(endOf(e))), x0 + 6);
     s += `<rect x="${x0}" y="${y}" width="${x1 - x0}" height="8" rx="4" fill="${RANGE_COLORS[j % 6]}"/>`;
-    const label = `${evType(e.type).icon} ${e.title || evType(e.type).label}${e.endDate ? '' : '（持續中）'}`;
+    const label = `${e.title || evType(e.type).label}${e.endDate ? '' : '（持續中）'}`;
     const rightRoom = W - m.r - x0 > 150;
     s += `<text class="lanelbl" x="${rightRoom ? x0 : x1}" y="${y + 19}" text-anchor="${rightRoom ? 'start' : 'end'}">${esc(label)}</text>`;
   });
@@ -199,8 +199,8 @@ function drawCompare(el, panels, events = [], opts = {}) {
       const f = flagOf(v.raw, v.range || [p.item.lo, p.item.hi]);
       return `${esc(p.item.abbr)} <b>${esc(v.raw)}</b>${f === 'H' ? ' ▲' : f === 'L' ? ' ▼' : ''}`;
     }).filter(Boolean);
-    const active = ranges.filter(e => e.date <= best && best <= endOf(e)).map(e => `${evType(e.type).icon} ${esc(e.title || evType(e.type).label)} 第 ${daysBetween(e.date, best) + 1} 天`);
-    const pe = points.filter(e => e.date === best).map(e => `${evType(e.type).icon} ${esc(e.title || evType(e.type).label)}`);
+    const active = ranges.filter(e => e.date <= best && best <= endOf(e)).map(e => `${icOf(evType(e.type).icon, 'ic-s')} ${esc(e.title || evType(e.type).label)} 第 ${daysBetween(e.date, best) + 1} 天`);
+    const pe = points.filter(e => e.date === best).map(e => `${icOf(evType(e.type).icon, 'ic-s')} ${esc(e.title || evType(e.type).label)}`);
     tip.innerHTML = `${fmtDate(best)}<br>${lines.concat(active, pe).join('<br>')}`;
     tip.style.left = Math.min(Math.max(px / k, 85), r.width - 85) + 'px';
     tip.style.top = titleH / k + "px";

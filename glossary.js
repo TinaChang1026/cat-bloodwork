@@ -99,7 +99,7 @@ async function openGlossary(key, catId) {
         ${pts.length > 1 ? `<a class="btn sm block" style="margin-top:8px" href="${catURL(catId, { tab: 'charts', item: key })}" data-close>看趨勢圖 ›</a>` : ''}</div>`;
     }
   }
-  const list = (arr, cls) => arr?.length ? `<ul class="gl ${cls}">${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+  const list = (arr, cls) => arr?.length ? `<ul class="gl ${cls}">${arr.map(x => `<li>${esc(x).replace(/^⚠️ ?/, ic('warn', 'ic-s warnic') + ' ')}</li>`).join('')}</ul>` : '';
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
   ov.innerHTML = `<div class="sheet" role="dialog" aria-label="${esc(it.abbr)} 說明">
@@ -107,9 +107,9 @@ async function openGlossary(key, catId) {
     <div class="row-between"><div><h2 style="margin:0">${esc(it.abbr)}</h2><div class="muted">${esc(it.name)}${it.unit ? ` · ${esc(it.unit)}` : ''}${rangeTxt([it.lo, it.hi]) ? ` · 參考 ${rangeTxt([it.lo, it.hi])}` : ''}</div></div>
       <button type="button" class="btn sm" data-close>關閉</button></div>
     ${g ? `<p class="glwhat">${esc(g.what)}</p>
-      ${g.hi?.length ? `<div class="glh flag-H">${g.qual ? '⚠ 陽性代表' : '▲ 偏高的常見原因'}</div>${list(g.hi)}` : ''}
+      ${g.hi?.length ? `<div class="glh flag-H">${g.qual ? '陽性代表' : '▲ 偏高的常見原因'}</div>${list(g.hi)}` : ''}
       ${g.lo?.length ? `<div class="glh flag-L">▼ 偏低的常見原因</div>${list(g.lo)}` : ''}
-      ${g.tip ? `<div class="note">💡 ${esc(g.tip)}</div>` : ''}`
+      ${g.tip ? `<div class="note">${ic('bulb', 'ic-s')} ${esc(g.tip)}</div>` : ''}`
     : `<p class="muted">這是自訂項目，沒有內建說明。</p>`}
     ${recent}
     <p class="muted small" style="margin-top:14px">以上為一般衛教資訊，幫助你看診前先了解；實際原因需要獸醫綜合症狀、病史和其他檢查判斷。</p>

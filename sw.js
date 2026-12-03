@@ -1,9 +1,9 @@
-const CACHE = 'catlab-v33';
+const CACHE = 'catlab-v34';
 // 辨識元件（pdf.js、Tesseract 與語言檔、PaddleOCR 與模型）放在獨立快取，改版時不刪，離線也能辨識
 const LIB_CACHE = 'catlab-libs-v1';
 const LIB_HOSTS = ['cdn.jsdelivr.net', 'tessdata.projectnaptha.com', 'paddle-model-ecology.bj.bcebos.com'];
 const ASSETS = [
-  './', './index.html', './style.css', './app.js', './chart.js', './importer.js', './supplies.js', './weight.js', './glossary.js', './log.js', './dropbox.js', './db.js', './items.js', './core.js', './views.js', './reports.js', './tabs.js', './forms.js', './settings.js', './manifest.webmanifest',
+  './', './index.html', './style.css', './app.js', './icons.js', './chart.js', './importer.js', './supplies.js', './weight.js', './glossary.js', './log.js', './dropbox.js', './db.js', './items.js', './core.js', './views.js', './reports.js', './tabs.js', './forms.js', './settings.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'
 ];
 

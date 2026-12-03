@@ -19,13 +19,13 @@ async function viewHome() {
       </div><span class="cr-chev" aria-hidden="true">›</span></a>`);
   }
   const dbx = await dbxState();
-  const dbxCard = dbx.refresh && dbx.error ? `<a class="card alertcard" href="#/settings"><b>☁️ Dropbox 備份出了問題</b><div class="muted small">${esc(dbx.error)}　點這裡處理 ›</div></a>` : '';
+  const dbxCard = dbx.refresh && dbx.error ? `<a class="card alertcard" href="#/settings"><b>${ic('cloud', 'ic-s')} Dropbox 備份出了問題</b><div class="muted small">${esc(dbx.error)}　點這裡處理 ›</div></a>` : '';
   const al = await supplyAlerts();
   const alertCard = al.bad.length || al.warn.length ? `<a class="card alertcard" href="#/supplies">
-      <div class="row-between"><b>📦 用品提醒</b><span>查看 ›</span></div>
-      <div class="muted">${[al.bad.length ? `⛔ ${al.bad.length} 項過期或開封太久` : '', al.warn.length ? `⏳ ${al.warn.length} 項快到期或該補貨` : ''].filter(Boolean).join('　')}</div>
+      <div class="row-between"><b>${ic('box', 'ic-s')} 用品提醒</b><span>查看 ›</span></div>
+      <div class="muted">${[al.bad.length ? `${al.bad.length} 項過期或開封太久` : '', al.warn.length ? `${al.warn.length} 項快到期或該補貨` : ''].filter(Boolean).join('　')}</div>
     </a>` : '';
-  render(await draftBannerHTML() + dbxCard + alertCard + (cards.length ? `<div class="catlist">${cards.join('')}</div>` : `<div class="empty"><div class="big">🐱</div>還沒有貓咪資料</div>`)
+  render(await draftBannerHTML() + dbxCard + alertCard + (cards.length ? `<div class="catlist">${cards.join('')}</div>` : `<div class="empty"><div class="big">${ic('cat')}</div>還沒有貓咪資料</div>`)
     + `<a class="addcat" href="#/cat/new">＋ 新增貓咪</a>`, { title: '貓咪' });
 }
 
@@ -36,7 +36,7 @@ async function viewCatForm(id) {
   let photo = c.photo || null;
   render(`<form id="f" class="card">
     <div class="avatarpick"><div id="av"></div>
-      <div><label class="btn sm">📷 選大頭照<input type="file" accept="image/*" hidden id="avf"></label>
+      <div><label class="btn sm">${ic('camera', 'ic-s')} 選大頭照<input type="file" accept="image/*" hidden id="avf"></label>
       <button type="button" class="btn sm" id="avadj">調整位置</button>
       <button type="button" class="btn sm" id="avx">移除照片</button></div></div>
     <label class="field"><span>名字 *</span><input name="name" required value="${esc(c.name)}"></label>
@@ -120,7 +120,7 @@ function tabOverview(ctx) {
   const { cat, reports, events } = ctx, last = reports.filter(isBloodReport).pop() || reports[reports.length - 1];
   let h = '';
   if (!last) {
-    h += `<div class="empty"><div class="big">🩸</div>還沒有血檢報告<br>按「新增報告」輸入第一份</div>`;
+    h += `<div class="empty"><div class="big">${ic('drop')}</div>還沒有血檢報告<br>按「新增報告」輸入第一份</div>`;
   } else {
     const abn = ctx.items.filter(i => flagOf(last.values?.[i.key], last.ranges?.[i.key]));
     h += `<a class="card" href="#/report/${encodeURIComponent(last.id)}">
@@ -168,26 +168,6 @@ function tabOverview(ctx) {
 
 // iPhone「捷徑」的名稱：app 用這個名字打開捷徑
 const SHORTCUT_NAME = '貓咪報告辨識';
-
-/* ---------- 線條圖示（SF Symbols 風格） ---------- */
-const IC = {
-  bolt: '<path d="M13 3 5 14h6l-1 7 8-11h-6l1-7z"/>',
-  viewfinder: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M8 9h8M8 12h8M8 15h5"/>',
-  more: '<circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 12h.01M16 12h.01" stroke-width="2.6"/>',
-  camera: '<path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.5"/>',
-  photo: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.5"/><path d="m21 15-4.5-4.5L8 19"/>',
-  folder: '<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"/>',
-  download: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14"/>',
-  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>',
-  chev: '<path d="m6 9 6 6 6-6"/>',
-  back: '<path d="m15 5-7 7 7 7"/>',
-  paste: '<rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4V3h6v1M9 10h6M9 14h6"/>',
-  clip: '<path d="M20 11.5 12.5 19a5 5 0 0 1-7-7L13 4.5a3.5 3.5 0 0 1 5 5L10.5 17a2 2 0 0 1-3-3L14 7.5"/>',
-  pencil: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  check: '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/>',
-};
-const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 
 // 新增報告草稿（kv 'draft'）：只有一份，正式儲存後清除；不觸發自動備份
 const clearDraft = () => tx('kv', 'readwrite', t => t.objectStore('kv').delete('draft'), { quiet: true }).catch(() => {});

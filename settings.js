@@ -24,8 +24,8 @@ async function viewSettings() {
     <div class="card"><h2>桌面提醒</h2>
       <div class="muted">網頁 app 無法做 iOS 桌面小工具，改用這兩個方法在不打開 app 時也看得到提醒：</div>
       <div class="btnrow" style="flex-direction:column">
-        <button id="icsall" class="btn primary">📅 把所有倒數加入 iPhone 行事曆</button>
-        <button id="badge" class="btn">🔴 在 App 圖示顯示提醒數字</button></div>
+        <button id="icsall" class="btn primary">${ic('calendar')} 把所有倒數加入 iPhone 行事曆</button>
+        <button id="badge" class="btn">${ic('bell')} 在 App 圖示顯示提醒數字</button></div>
       <div class="note">• 行事曆：會加入下次血檢、用品到期、週期處理日，並提前提醒。加入後，iPhone 內建的「行事曆」桌面小工具和鎖定畫面小工具就能看到倒數。日期變動後可以再加入一次（舊的可在行事曆裡刪除）。<br>
         • 圖示數字：顯示「需要注意的用品＋7 天內要血檢」的數量，需要 iOS 16.4 以上並從主畫面圖示開啟本 app。</div>
     </div>

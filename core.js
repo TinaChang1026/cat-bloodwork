@@ -56,7 +56,7 @@ function statusOf(raw, range) {
 }
 // 需要注意的狀態（異常、陽性、疑似）；沒有範圍或無法判定的不算異常，但也不會顯示成「正常」
 function flagOf(raw, range) { const s = statusOf(raw, range); return s && 'HLPQ'.includes(s) ? s : ''; }
-const FLAG_TXT = { H: '▲ 偏高', L: '▼ 偏低', P: '⚠ 陽性／異常', Q: '？ 疑似／待確認', N: '正常', X: '無參考範圍', U: '未判定', '': '' };
+const FLAG_TXT = { H: '▲ 偏高', L: '▼ 偏低', P: '! 陽性／異常', Q: '？ 疑似／待確認', N: '正常', X: '無參考範圍', U: '未判定', '': '' };
 const statusTxt = (raw, range) => FLAG_TXT[statusOf(raw, range)];
 const statusCls = s => s === 'L' ? 'low' : s && 'HPQ'.includes(s) ? 'bad' : s === 'N' ? 'ok' : 'muted';   // 偏低藍色、偏高紅色
 // 單位：報告的單位和項目預設單位屬於不同系統（mg/dL 與 mmol/L、g/dL 與 g/L）時，數值不能直接比較
@@ -64,7 +64,7 @@ const unitFam = u => { const U = String(u || '').toUpperCase().replace(/[μµ]/g
 const unitDiffers = (u, base) => { const a = unitFam(u), b = unitFam(base); return !!(a && b && a !== b); };
 // 這份報告這個項目用了和平常不同的單位（舊資料沒有 units 欄位，視為相同）
 const otherUnit = (r, item) => { const u = item && r.units?.[item.key]; return u && unitDiffers(u, item.unit) ? u : ''; };
-const flagMark = f => f === 'H' ? ' ▲' : f === 'L' ? ' ▼' : f === 'P' ? ' ⚠' : f === 'Q' ? ' ？' : '';
+const flagMark = f => f === 'H' ? ' ▲' : f === 'L' ? ' ▼' : f === 'P' ? ' !' : f === 'Q' ? ' ？' : '';
 function rangeTxt(r) {
   if (!r) return '';
   const [lo, hi] = r;
@@ -104,26 +104,24 @@ function render(html, { title = '貓咪', back = null } = {}) {
 }
 // 貓咪大頭照；沒有照片時用名字第一個字，顏色固定跟著這隻貓
 const AVATAR_COLORS = ['#257de0', '#f47230', '#00b894', '#d28e05', '#e24d8b', '#008a17', '#6a4ce2', '#ec4647'];
-// 沒有照片時的預設圖示：依貓咪固定用黑貓或橘貓
-const CAT_EMOJI = ['🐈', '🐈‍⬛'];
 function avatarHTML(c, size = 44, face = false) {
   if (c.photo) return `<img class="avatar" style="width:${size}px;height:${size}px" src="${blobURL(c.photo)}" alt="">`;
-  if (face) return `<span class="avatar face" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.4)}px">${CAT_EMOJI[[...c.id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 0) % 2]}</span>`;
+  if (face) return `<span class="avatar face" style="width:${size}px;height:${size}px;">${ic('cat')}</span>`;
   let hsh = 0; for (const ch of c.id) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
   return `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.45)}px;background:${AVATAR_COLORS[hsh % 8]}">${esc([...(c.name || '?')][0])}</span>`;
 }
 // 報告類型：舊資料只有 blood／pcr／urine／imaging／other，新增的類型放在後面也不影響舊資料
 // num: true 的類型主要是數值項目（和血液檢查一樣先顯示數值欄、照片用血檢的辨識方式）
 const REPORT_KINDS = [
-  { k: 'blood', label: '血液檢查', icon: '🩸', desc: 'CBC、血液生化、電解質', num: true },
-  { k: 'heart', label: '心臟檢驗', icon: '🫀', desc: 'NT-proBNP、fTnI、心臟快篩', num: true },
-  { k: 'special', label: '特殊檢驗', icon: '🔬', desc: '庫姆氏試驗、fPL、T4、SDMA', num: true },
-  { k: 'pcr', label: 'PCR／傳染病', icon: '🦠', desc: '病原 PCR、FIV、FeLV、傳染病快篩' },
-  { k: 'gene', label: '基因檢測', icon: '🧬', desc: 'PKD、HCM、遺傳疾病基因檢測' },
-  { k: 'urine', label: '尿液／糞便', icon: '🧪', desc: '尿液分析、UPC、寄生蟲檢查' },
-  { k: 'imaging', label: '影像檢查', icon: '🩻', desc: 'X 光、超音波、心臟超音波、CT、MRI' },
-  { k: 'physio', label: '生理檢查', icon: '📈', desc: '血壓、心電圖' },
-  { k: 'other', label: '其他', icon: '📄', desc: '其他未分類檢驗報告' },
+  { k: 'blood', label: '血液檢查', icon: 'drop', desc: 'CBC、血液生化、電解質', num: true },
+  { k: 'heart', label: '心臟檢驗', icon: 'heart', desc: 'NT-proBNP、fTnI、心臟快篩', num: true },
+  { k: 'special', label: '特殊檢驗', icon: 'flask', desc: '庫姆氏試驗、fPL、T4、SDMA', num: true },
+  { k: 'pcr', label: 'PCR／傳染病', icon: 'virus', desc: '病原 PCR、FIV、FeLV、傳染病快篩' },
+  { k: 'gene', label: '基因檢測', icon: 'dna', desc: 'PKD、HCM、遺傳疾病基因檢測' },
+  { k: 'urine', label: '尿液／糞便', icon: 'tube', desc: '尿液分析、UPC、寄生蟲檢查' },
+  { k: 'imaging', label: '影像檢查', icon: 'xray', desc: 'X 光、超音波、心臟超音波、CT、MRI' },
+  { k: 'physio', label: '生理檢查', icon: 'pulse', desc: '血壓、心電圖' },
+  { k: 'other', label: '其他', icon: 'doc', desc: '其他未分類檢驗報告' },
 ];
 const repKind = r => REPORT_KINDS.find(k => k.k === (r.kind || 'blood')) || REPORT_KINDS[0];
 const repTitle = r => r.title || repKind(r).label;
@@ -185,14 +183,14 @@ async function allReminders() {
   const out = [], t = today();
   for (const c of await dbAll('cats')) {
     const ctx = await loadCat(c.id), due = nextDue(ctx);
-    if (due && due >= t) out.push({ uid: `due-${c.id}-${due}`, title: `🩸 ${c.name} 血檢`, date: due, alarmDays: 3 });
+    if (due && due >= t) out.push({ uid: `due-${c.id}-${due}`, title: `${c.name} 血檢`, date: due, alarmDays: 3 });
   }
   for (const s of await dbAll('supplies')) {
     if (typeof isDone === 'function' && isDone(s)) continue;
-    if (s.expiry && s.expiry >= t) out.push({ uid: `exp-${s.id}-${s.expiry}`, title: `⏳ ${s.name} 到期`, date: s.expiry, alarmDays: 7 });
+    if (s.expiry && s.expiry >= t) out.push({ uid: `exp-${s.id}-${s.expiry}`, title: `${s.name} 到期`, date: s.expiry, alarmDays: 7 });
     const nx = nextCycle(s);
-    if (nx) out.push({ uid: `cyc-${s.id}-${nx}`, title: `🔁 ${s.name}`, date: nx < t ? t : nx, alarmDays: 1 });
-    if (s.openedAt && s.openDays) { const d = addDays(s.openedAt, +s.openDays); if (d >= t) out.push({ uid: `open-${s.id}-${d}`, title: `⏳ ${s.name} 開封期限`, date: d, alarmDays: 1 }); }
+    if (nx) out.push({ uid: `cyc-${s.id}-${nx}`, title: `${s.name}`, date: nx < t ? t : nx, alarmDays: 1 });
+    if (s.openedAt && s.openDays) { const d = addDays(s.openedAt, +s.openDays); if (d >= t) out.push({ uid: `open-${s.id}-${d}`, title: `${s.name} 開封期限`, date: d, alarmDays: 1 }); }
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -263,8 +261,8 @@ function eventRow(e) {
   const t = evType(e.type);
   const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : `href="${e.type === 'weight' ? catURL(e.catId, { tab: 'weight', edit: e.id }) : `#/event/${e.id}/edit`}"`;
   const sm = evSummary(e), abn = isAbnEvent(e);
-  return `<a class="evrow" ${attrs}><span class="evi" aria-hidden="true">${t.icon}</span>
-    <div><b>${esc(['diet', 'med', 'visit', 'vaccine', 'treatment', 'other'].includes(e.type) && e.title ? e.title : t.label)}</b>${abn ? ' <span class="badge bad">⚠ 異常</span>' : ''}
+  return `<a class="evrow" ${attrs}><span class="evi" aria-hidden="true">${icOf(t.icon)}</span>
+    <div><b>${esc(['diet', 'med', 'visit', 'vaccine', 'treatment', 'other'].includes(e.type) && e.title ? e.title : t.label)}</b>${abn ? ' <span class="badge bad">異常</span>' : ''}
     <div class="muted">${e.isRange ? `${fmtDate(e.date)} – ${e.endDate ? fmtDate(e.endDate) : '持續中'}` : fmtDate(e.date) + (e.time ? ' ' + e.time : '')} · ${t.label}${sm && !(['diet', 'med'].includes(e.type) && sm === e.title) ? ` · ${esc(sm)}` : ''}</div>
     ${e.note ? `<div class="muted clamp">${esc(e.note)}</div>` : ''}</div></a>`;
 }
@@ -274,7 +272,7 @@ function attThumb(p, removable) {
   p.kind ||= 'image';
   const img = p.kind === 'pdf' ? p.previews?.[0] : p.kind === 'image' ? p.blob : null;
   return `<div class="ph" data-id="${p.id}">
-    ${img ? `<img src="${blobURL(img)}" alt="">` : `<div class="fileic">📄<small>${esc(p.name || '檔案')}</small></div>`}
+    ${img ? `<img src="${blobURL(img)}" alt="">` : `<div class="fileic">${ic('doc')}<small>${esc(p.name || '檔案')}</small></div>`}
     ${p.kind === 'pdf' ? '<span class="tag">PDF</span>' : ''}
     ${removable ? `<button type="button" class="rm" aria-label="移除">✕</button>` : ''}</div>`;
 }

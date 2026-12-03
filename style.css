@@ -724,3 +724,38 @@ details.group > summary .small { margin-left: auto; margin-right: 10px; font-wei
   }
   .seg.segc button.on, .kindsel, .tabs a.on { background: #3A3A3C; }
 }
+
+/* v34 全 App 線條圖示（取代 Emoji）：藍色圖案＋低飽和淡藍底；未選取灰、選取藍 */
+:root { --icon-bg: #e8f0fb; }
+@media (prefers-color-scheme: dark) { :root { --icon-bg: #1b2738; } }
+.ic-s { width: 16px; height: 16px; vertical-align: -3px; }
+.ic-txt { font-style: normal; }
+#settings .ic, .iconbtn .ic { width: 24px; height: 24px; }
+.bottomnav a .ic { display: block; width: 25px; height: 25px; margin: 0 auto 3px; color: var(--text-2); }
+.bottomnav a.on .ic { color: var(--accent-ink); }
+.evi { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 10px; background: var(--icon-bg); color: var(--accent-ink); }
+.evi .ic { width: 20px; height: 20px; }
+.supic { background: var(--icon-bg); color: var(--accent-ink); }
+.supic .ic { width: 55%; height: 55%; }
+.quickrow button, .ltypes button { border-color: transparent; }
+.quickrow button span, .ltypes button span { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: var(--icon-bg); color: var(--accent-ink); }
+.ltypes button span { width: 34px; height: 34px; }
+.quickrow button span .ic { width: 22px; height: 22px; }
+.ltypes button.on { border-color: var(--accent); }
+.typebtn span .ic { width: 24px; height: 24px; color: var(--accent-ink); }
+.empty .big .ic { width: 48px; height: 48px; color: var(--text-2); stroke-width: 1.5; }
+.avatar.face { background: var(--icon-bg); color: var(--accent-ink); }
+.avatar.face .ic { width: 52%; height: 52%; }
+.dic .ic { width: 12px; height: 12px; color: var(--accent-ink); }
+.fileic .ic { width: 32px; height: 32px; display: block; margin: 0 auto 4px; color: var(--text-2); }
+.warnic { color: var(--critical); }
+.lg { display: inline-flex; align-items: center; gap: 3px; margin-right: 10px; white-space: nowrap; }
+.chipbtn .ic-s, .chipradio .ic-s, .modeseg .ic-s { margin-right: 2px; }
+/* 展開／收合統一用上下箭頭 */
+details.group > summary::after, details.opt > summary::after { content: ""; width: 8px; height: 8px; border: solid var(--text-2); border-width: 0 1.8px 1.8px 0; transform: rotate(45deg); margin-top: -4px; flex: none; }
+details.group[open] > summary::after, details.opt[open] > summary::after { content: ""; transform: rotate(-135deg); margin-top: 4px; }
+details.opt > summary::after { right: 6px; top: 22px; }
+details.group > summary { align-items: center; }
+.sumt { display: flex; align-items: center; gap: 8px; }
+.sumt .ic { color: var(--accent-ink); }
+.typebtn input:checked + span .ic { color: #fff; }

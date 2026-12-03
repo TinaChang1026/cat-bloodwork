@@ -43,7 +43,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
     <div class="row-between"><h2 style="margin:0">${existing ? '編輯紀錄' : '新增紀錄'}</h2>
       ${existing ? '<button type="button" class="btn sm danger" data-a="del">刪除</button>' : ''}</div>
     ${cats.length > 1 ? `<div class="sheetcats">${cats.map(c => `<button type="button" data-cat="${c.id}" class="${c.id === e.catId ? 'on' : ''}">${avatarHTML(c, 42)}<span>${esc(c.name)}</span></button>`).join('')}</div>` : ''}
-    <div class="ltypes">${types.map(t => `<button type="button" data-t="${t.k}" class="${t.k === e.type ? 'on' : ''}"><span>${t.icon}</span>${t.label}</button>`).join('')}</div>
+    <div class="ltypes">${types.map(t => `<button type="button" data-t="${t.k}" class="${t.k === e.type ? 'on' : ''}"><span>${icOf(t.icon)}</span>${t.label}</button>`).join('')}</div>
     <div class="grid2" style="margin-top:10px">
       <label class="field" style="margin:0"><span>日期</span><input type="date" name="date" required value="${e.date}"></label>
       <label class="field" style="margin:0"><span>時間</span><input type="time" name="time" value="${e.time || ''}"></label>
@@ -100,7 +100,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
       if (v === '正常') e.tags = e.tags.includes('正常') ? [] : ['正常'];
       else { e.tags = e.tags.filter(x => x !== '正常'); e.tags = e.tags.includes(v) ? e.tags.filter(x => x !== v) : e.tags.concat(v); }
       $$('[data-tag]', ov).forEach(b => b.classList.toggle('on', e.tags.includes(b.dataset.tag)));
-      if (v === '尿不出來' && e.tags.includes(v)) alert('⚠️ 貓（尤其公貓）一直蹲砂盆卻尿不出來，可能是尿道阻塞，會在短時間內危及生命，請立即就醫！');
+      if (v === '尿不出來' && e.tags.includes(v)) alert('貓（尤其公貓）一直蹲砂盆卻尿不出來，可能是尿道阻塞，會在短時間內危及生命，請立即就醫！');
     }
     if (qk) { el('value').value = fmtNum((numOf(el('value').value) || 0) + +qk.dataset.q); }
   });
@@ -145,12 +145,12 @@ async function viewLog(q) {
   const todayEv = events.filter(e => e.date === today() && (!cat || e.catId === cat));
   const water = todayEv.filter(e => e.type === 'water').reduce((s, e) => s + (e.value || 0), 0);
   const count = k => todayEv.filter(e => e.type === k).length;
-  const sum = [water ? `🚰 飲水 ${fmtNum(water)} ml` : '', count('diet') ? `🍽️ 飲食 ${count('diet')} 次` : '', count('stool') ? `💩 排便 ${count('stool')} 次` : '',
-    count('urine') ? `🚽 排尿 ${count('urine')} 次` : '', todayEv.some(isAbnEvent) ? '⚠️ 有異常紀錄' : ''].filter(Boolean);
+  const sum = [water ? `飲水 ${fmtNum(water)} ml` : '', count('diet') ? `飲食 ${count('diet')} 次` : '', count('stool') ? `排便 ${count('stool')} 次` : '',
+    count('urine') ? `排尿 ${count('urine')} 次` : '', todayEv.some(isAbnEvent) ? '有異常紀錄' : ''].filter(Boolean);
 
   const dow = d => '日一二三四五六'[new Date(d + 'T00:00').getDay()];
   let h = `<div class="quickrow">${QUICK_TYPES.map(k => { const t = evType(k);
-    return `<button type="button" data-logadd="${k}" data-cat="${cat || (cats.length === 1 ? cats[0].id : '')}"><span>${t.icon}</span>${t.label}</button>`; }).join('')}</div>
+    return `<button type="button" data-logadd="${k}" data-cat="${cat || (cats.length === 1 ? cats[0].id : '')}"><span>${icOf(t.icon)}</span>${t.label}</button>`; }).join('')}</div>
     ${sum.length ? `<div class="card todaysum"><b>今天${cat ? '・' + esc(catsById[cat]?.name || '') : ''}</b><div>${sum.join('　')}</div></div>` : ''}
     <div class="sec" style="margin-top:6px">歷史紀錄</div>
     <div class="filt3">
@@ -158,7 +158,7 @@ async function viewLog(q) {
       <label><span>類型</span><select id="ft"><option value="">全部</option><option value="report" ${type === 'report' ? 'selected' : ''}>檢驗報告</option>${EVENT_TYPES.map(t => `<option value="${t.k}" ${t.k === type ? 'selected' : ''}>${t.icon} ${t.label}</option>`).join('')}</select></label>
       <label><span>日期</span><select id="fr">${[['7', '近 7 天'], ['30', '近 30 天'], ['90', '近 3 個月'], ['all', '全部']].map(([v, l]) => `<option value="${v}" ${v === range ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     </div>`;
-  if (!list.length) h += `<div class="empty"><div class="big">📝</div>${events.length || reports.length ? '這段期間沒有符合的紀錄' : '還沒有紀錄<br>點上面的按鈕，快速記下今天的飲食、喝水、排便…'}</div>`;
+  if (!list.length) h += `<div class="empty"><div class="big">${ic('list')}</div>${events.length || reports.length ? '這段期間沒有符合的紀錄' : '還沒有紀錄<br>點上面的按鈕，快速記下今天的飲食、喝水、排便…'}</div>`;
   let lastDate = '';
   for (const x of list) {
     if (x.date !== lastDate) {
@@ -170,15 +170,15 @@ async function viewLog(q) {
     const chip = cats.length > 1 ? `<span class="catchip">${avatarHTML(c, 18)}${esc(c.name)}</span>` : '';
     if (x.kind === 'r') {
       const r = x.r, n = Object.keys(r.values || {}).length + (r.extras || []).length, ab = abnormalKeys(r).length;
-      h += `<a class="logrow" href="#/report/${r.id}"><span class="evi">${repKind(r).icon}</span><div class="lmain">
+      h += `<a class="logrow" href="#/report/${r.id}"><span class="evi">${icOf(repKind(r).icon)}</span><div class="lmain">
         <div class="row-between"><b>${esc(repTitle(r))} ${chip}</b><span class="muted small"></span></div>
         <div class="muted">${n ? `${n} 項指標` : '留存檔案'}${ab ? ` · <span class="flag-H">${ab} 項異常</span>` : ''}</div></div></a>`;
     } else {
       const e = x.e, t = evType(e.type), abn = isAbnEvent(e);
       const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : e.type === 'weight' ? `href="${catURL(e.catId, { tab: 'weight', edit: e.id })}"` : `href="#/event/${e.id}/edit"`;
-      h += `<a class="logrow ${abn ? 'abn' : ''}" ${attrs}><span class="evi">${t.icon}</span><div class="lmain">
+      h += `<a class="logrow ${abn ? 'abn' : ''}" ${attrs}><span class="evi">${icOf(t.icon)}</span><div class="lmain">
         <div class="row-between"><b>${t.label}紀錄 ${chip}</b><span class="muted small">${e.time || ''}</span></div>
-        <div>${esc(evSummary(e)) || '<span class="muted">—</span>'}${abn ? ' <span class="badge bad">⚠ 異常</span>' : ''}${e.isRange ? `<span class="muted small"> · 到 ${e.endDate ? fmtDate(e.endDate) : '持續中'}</span>` : ''}</div>
+        <div>${esc(evSummary(e)) || '<span class="muted">—</span>'}${abn ? ' <span class="badge bad">異常</span>' : ''}${e.isRange ? `<span class="muted small"> · 到 ${e.endDate ? fmtDate(e.endDate) : '持續中'}</span>` : ''}</div>
         ${e.note ? `<div class="muted small clamp">${esc(e.note)}</div>` : ''}</div></a>`;
     }
   }
