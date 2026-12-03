@@ -111,6 +111,8 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 
 → v44 底部選單圖示換成使用者提供的樣式（坐姿貓 `catsit`、記事本＋鉛筆 `notebook`、膠帶紙箱 `parcel`，也加進 `IC`），選取藍、其他灰。整個 app 不能縮放：viewport `maximum-scale=1`、body `touch-action: pan-x pan-y`、`overflow-x: clip`、app.js 擋 `gesturestart`；可左右捲的區塊（`HSCROLL`，core.js）`overscroll-behavior-x: contain`、隱藏捲軸，報告翻頁滑動從這些區塊開始時不翻頁。看照片改用自己的縮放 `enableZoom`（core.js）：雙指縮放 1–5 倍、點兩下放大 2.5 倍／還原、放大後單指拖曳；點圖片不再關閉，只能按「關閉」或（未放大時）點背景。
 
+→ v45 底部選單三個圖示改成依使用者提供的圖（坐姿貓、筆記、用品方塊）逐條描線疊圖校正，線寬照原圖比例各自設定（path 上的 `stroke-width`：貓 1.35、筆記 1.7、方塊 1.85）。
+
 ## 目前待辦／已知限制
 
 - Dropbox 只用模擬伺服器測過，使用者尚未實際連結（需要使用者自己在 Dropbox 開發者網站建立 App folder 型 app、勾選 files.metadata.read／files.content.write／files.content.read，再把 App key 貼進 app 設定）。
