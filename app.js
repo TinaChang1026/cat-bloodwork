@@ -262,6 +262,10 @@ const abnormalKeys = r => Object.keys(r.values || {}).filter(k => flagOf(r.value
   .concat((r.extras || []).filter(x => flagOf(x.result)).map(x => 'x:' + x.name));
 const hasData = r => Object.keys(r.values || {}).length + (r.extras || []).length > 0;
 const badgeHTML = r => { const n = abnormalKeys(r).length; return n ? `<span class="badge bad">▲▼ ${n} 項異常</span>` : hasData(r) ? `<span class="badge ok">✓ 全部正常</span>` : `<span class="badge muted">📎 留存檔案</span>`; };
+// 換頁；網址和現在一樣時 hashchange 不會觸發，要自己重畫（否則畫面會卡在舊內容）
+function goReplace(url) {
+  if (location.hash === url) route(); else location.replace(url);
+}
 function catURL(id, params = {}) {
   const q = new URLSearchParams();
   Object.entries(params).forEach(([k, v]) => { if (v != null && v !== '') q.set(k, v); });
@@ -803,7 +807,7 @@ async function tabReports(ctx, q) {
       $$('.photos .ph, .bigphoto').forEach(el => el.onclick = () => openAttachment(photos.find(p => p.id === el.dataset.id)));
       $('#del').onclick = async () => {
         if (!confirm(`確定刪除 ${fmtDate(r.date)} 的報告？`)) return;
-        await deleteReport(r.id); toast('已刪除'); location.replace(catURL(id, { tab: 'reports', view: 'paged', i: Math.max(0, i - 1) }));
+        await deleteReport(r.id); toast('已刪除'); goReplace(catURL(id, { tab: 'reports', view: 'list' }));
       };
       // 左右滑動翻頁
       let sx = null, sy = null;
