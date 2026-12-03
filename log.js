@@ -155,7 +155,7 @@ async function viewLog(q) {
     <div class="sec" style="margin-top:6px">歷史紀錄</div>
     <div class="filt3">
       <label><span>貓咪</span><select id="fc"><option value="">全部</option>${cats.map(c => `<option value="${c.id}" ${c.id === cat ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
-      <label><span>類型</span><select id="ft"><option value="">全部</option><option value="report" ${type === 'report' ? 'selected' : ''}>檢驗報告</option>${EVENT_TYPES.map(t => `<option value="${t.k}" ${t.k === type ? 'selected' : ''}>${t.icon} ${t.label}</option>`).join('')}</select></label>
+      <label><span>類型</span><select id="ft"><option value="">全部</option><option value="report" ${type === 'report' ? 'selected' : ''}>檢驗報告</option>${EVENT_TYPES.map(t => `<option value="${t.k}" ${t.k === type ? 'selected' : ''}>${t.label}</option>`).join('')}</select></label>
       <label><span>日期</span><select id="fr">${[['7', '近 7 天'], ['30', '近 30 天'], ['90', '近 3 個月'], ['all', '全部']].map(([v, l]) => `<option value="${v}" ${v === range ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     </div>`;
   if (!list.length) h += `<div class="empty"><div class="big">${ic('list')}</div>${events.length || reports.length ? '這段期間沒有符合的紀錄' : '還沒有紀錄<br>點上面的按鈕，快速記下今天的飲食、喝水、便便…'}</div>`;
@@ -163,11 +163,10 @@ async function viewLog(q) {
   for (const x of list) {
     if (x.date !== lastDate) {
       lastDate = x.date;
-      const dd = daysBetween(x.date, today());
-      h += `<div class="logdate">${fmtDate(x.date).slice(5)}（${dow(x.date)}）${dd === 0 ? '今天' : dd === 1 ? '昨天' : ''}</div>`;
+      h += `<div class="logdate">${fmtDate(x.date).slice(5)}（${dow(x.date)}）</div>`;
     }
     const c = catsById[(x.e || x.r).catId];
-    const chip = cats.length > 1 ? `<span class="catchip">${avatarHTML(c, 18)}${esc(c.name)}</span>` : '';
+    const chip = cats.length > 1 ? `<span class="catchip">${avatarHTML(c, 22)}${esc(c.name)}</span>` : '';
     if (x.kind === 'r') {
       const r = x.r, n = Object.keys(r.values || {}).length + (r.extras || []).length, ab = abnormalKeys(r).length;
       h += `<a class="logrow" href="#/report/${r.id}"><span class="evi">${icOf(repKind(r).icon)}</span><div class="lmain">
