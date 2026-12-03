@@ -67,10 +67,49 @@ async function ocrCanvas(canvas, mode = 'blood') {
     const { data } = await w.recognize(cleanForOcr(canvas), {}, { blocks: true });
     return wordsToRows(data);
   }
+  // 血檢報告：手機拍的照片常有陰影、光線不均，先做「自適應黑白化」，用兩種強度各辨識一次再合併
+  // （實測 IDEXX 報告照片：辨識到的項目從 4／15 項提升到 11／16 項）
   // 6 = 當成一整塊文字，表格的同一列比較不會被拆開
   const w = await getWorker('eng', '6');
-  const { data } = await w.recognize(canvas);
-  return data.text;
+  let text = '';
+  for (const [i, t] of [0.15, 0.10].entries()) {
+    _progress(`辨識文字中（第 ${i + 1}/2 次）…`);
+    text += (await w.recognize(adaptiveBinarize(canvas, t))).data.text + '\n';
+  }
+  // 日期常用中文寫（2025年7月31日），英文辨識讀不出來：沒找到日期時，只用中文辨識報告上方 40%
+  if (!findDate(text)) {
+    _progress('尋找報告日期…');
+    const top = document.createElement('canvas');
+    top.width = canvas.width; top.height = Math.round(canvas.height * 0.4);
+    top.getContext('2d').drawImage(canvas, 0, 0);
+    const wz = await getWorker('chi_tra+eng', '6');
+    const d = findDate((await wz.recognize(top)).data.text);
+    if (d) text += `\n報告日期 ${d}\n`;
+  }
+  return text;
+}
+// 自適應黑白化（Bradley）：每個點和周圍區域的平均亮度比較，陰影、光線不均也能分出文字
+function adaptiveBinarize(src, t = 0.15) {
+  const W = src.width, H = src.height, c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  g.drawImage(src, 0, 0);
+  // 用 Uint8／Uint32 省記憶體（3000×2250 約 60 MB；總和最大約 17 億，在 Uint32 範圍內）
+  const d = g.getImageData(0, 0, W, H), a = d.data, gray = new Uint8Array(W * H), I = new Uint32Array((W + 1) * (H + 1));
+  for (let i = 0; i < W * H; i++) gray[i] = 0.299 * a[i * 4] + 0.587 * a[i * 4 + 1] + 0.114 * a[i * 4 + 2];
+  for (let y = 0; y < H; y++) { let row = 0; for (let x = 0; x < W; x++) { row += gray[y * W + x]; I[(y + 1) * (W + 1) + x + 1] = I[y * (W + 1) + x + 1] + row; } }
+  const h = Math.round(W / 16) >> 1;
+  for (let y = 0; y < H; y++) {
+    const y0 = Math.max(0, y - h), y1 = Math.min(H - 1, y + h);
+    for (let x = 0; x < W; x++) {
+      const x0 = Math.max(0, x - h), x1 = Math.min(W - 1, x + h), cnt = (x1 - x0 + 1) * (y1 - y0 + 1);
+      const sum = I[(y1 + 1) * (W + 1) + x1 + 1] - I[y0 * (W + 1) + x1 + 1] - I[(y1 + 1) * (W + 1) + x0] + I[y0 * (W + 1) + x0];
+      const k = (y * W + x) * 4;
+      a[k] = a[k + 1] = a[k + 2] = gray[y * W + x] * cnt < sum * (1 - t) ? 0 : 255;
+    }
+  }
+  g.putImageData(d, 0, 0);
+  return c;
 }
 function loadImage(file) {
   return new Promise((res, rej) => {
@@ -162,7 +201,8 @@ async function processFile(file, autoRead, onProgress, mode = 'blood') {
 /* ---------- 從文字找出項目與數值 ---------- */
 // 各檢驗所的寫法不同，這裡列出常見別名（大寫）
 const ALIASES = {
-  RBC: ['RBC'], HCT: ['HCT', 'PCV'], HGB: ['HGB', 'HB'], MCV: ['MCV'], MCH: ['MCH'], MCHC: ['MCHC'],
+  // 後面幾個是 OCR 常見誤讀（MCT＝HCT、NCH＝MCH），都不是其他真正的檢驗項目
+  RBC: ['RBC'], HCT: ['HCT', 'PCV', 'MCT', 'HCI'], HGB: ['HGB', 'HB'], MCV: ['MCV'], MCH: ['MCH', 'NCH'], MCHC: ['MCHC', 'NCHC'],
   RETIC: ['RETIC', 'RETIC#', 'RET', 'RET#', 'RETICULOCYTES'], WBC: ['WBC'],
   NEU: ['NEU', 'NEU#', 'NEUT', 'NEUT#', 'GRAN', 'GRAN#', 'NEUTROPHILS'],
   LYM: ['LYM', 'LYM#', 'LYMPH', 'LYMPH#', 'LYMPHOCYTES'], MONO: ['MONO', 'MONO#', 'MON', 'MON#', 'MONOCYTES'],
@@ -223,18 +263,28 @@ function parseReport(text, items, opts = {}) {
   }
   pairs.sort((a, b) => b[0].length - a[0].length);
   const lookup = new Map(pairs.map(([a, k]) => [a, k]));
-  const re = new RegExp(`(?:^|[^A-Z0-9#.\\-])(${pairs.map(p => reEsc(p[0]).replace(/ /g, '\\s+')).join('|')})(?=[\\s:：(（]|$)`);
+  // 縮寫前面不能接英數或「/」（避免 BUN/CREA 這種比值被當成 CREA）；後面可以接空白、冒號、括號
+  const re = new RegExp(`(?:^|[^A-Z0-9#.\\-/])(${pairs.map(p => reEsc(p[0]).replace(/ /g, '\\s+')).join('|')})(?=[\\s:：(（)）!|\\]}]|$)`);   // OCR 常把「)」讀成「! | ] }」
   const values = {}, ranges = {}, warnings = [];
+  let prev = null;   // 上一行：有數字但沒有項目名稱（報告把縮寫換到下一行，例如「43.7 fL」＋「(MCV)」）
   for (const raw of text.split(/\r?\n/)) {
     const U = normalizeLine(raw).toUpperCase();
     const mm = re.exec(U);
-    if (!mm) continue;
+    if (!mm) { prev = /\d/.test(U) ? U : null; continue; }
     let key = lookup.get(mm[1].replace(/\s+/g, ' '));
-    if (!key) continue;
-    let rest = U.slice(mm.index + mm[0].length);
+    if (!key) { prev = null; continue; }
+    let rest = U.slice(mm.index + mm[0].length).replace(/^[\s)）!|\]}]+/, ' ');
+    // 只有短短一個「(MCV)」的行，才去接上一行的數值
+    let joinedPct = false;
+    if (!/\d/.test(rest) && prev && U.trim().length <= mm[1].length + 6) {
+      joinedPct = /\(\s*%/.test(prev);
+      rest += ' ' + (joinedPct ? prev.split(/\(\s*%/).pop() : prev);   // 「(%」前面是中文名稱的亂碼，不要
+    }
+    prev = null;
+    const shortAlias = mm[1].replace(/[^A-Z]/g, '').length <= 2;   // K、P、IP、NA… 容易和雜訊撞
     const itm = items.find(i => i.key === key);
-    // NEU%、%NEU 這種寫法是百分比
-    let pct = mm[0].startsWith('%') || /^\s*%/.test(rest);
+    // NEU%、%NEU、「嗜中性球百分比 (% 61.0%」＋下一行「NEU)」這些寫法是百分比
+    let pct = mm[0].startsWith('%') || /^\s*%/.test(rest) || joinedPct || /\(\s*%\s*$/.test(U.slice(0, mm.index + mm[0].length - mm[1].length));
     rest = rest.replace(/^\s*%/, ' ');
     // 陰性／陽性、Normal／Abnormal 的文字結果
     if (itm?.qual || itm?.snap) {
@@ -247,6 +297,7 @@ function parseReport(text, items, opts = {}) {
       if (itm.qual) continue;
     }
     rest = rest.replace(/[(（]?\s*(X\s*)?10\s*[\^*]\s*\d+\s*\/\s*[A-ZΜµ]+\s*[)）]?/g, ' UNIT/ ')  // 10^3/µL
+      .replace(/(\d)(MG|G\/|U\/|MMOL|PMOL|ΜMOL|µMOL|UMOL|FL|PG|K\/|M\/|%)/g, '$1 $2')       // 29pmol → 29 pmol
       .replace(/\s*[-–~～]\s*/g, '-').replace(/[:：]/g, ' ');
     const toks = rest.split(/\s+/).filter(Boolean);
     // 找「後面接單位或參考範圍」的數字當結果
@@ -262,10 +313,16 @@ function parseReport(text, items, opts = {}) {
       if (sc > bestScore) { best = j; bestScore = sc; }
     });
     if (best < 0) continue;
-    if (itm?.unit !== '%' && /^%/.test(toks[best + 1] || '')) pct = true;
+    if (shortAlias && bestScore < 2) continue;   // 短縮寫一定要有單位或參考範圍佐證
+    // 數值後面接「%」：有百分比項目（NEU%…）才當百分比；其他項目多半是 OCR 把單位讀錯，照收
+    if (itm?.unit !== '%' && /^%/.test(toks[best + 1] || '') && PCT_KEY[key]) pct = true;
     if (pct && itm?.unit !== '%') { if (!PCT_KEY[key]) continue; key = PCT_KEY[key]; }
-    if (values[key] != null) continue;
     const valStr = toks[best];
+    if (values[key] != null) {
+      // 同一項讀到兩次（兩種黑白化各辨識一次）：只差小數點時（26 vs 2.6），留有小數點的
+      const a = values[key];
+      if (!(valStr.includes('.') && !a.includes('.') && valStr.replace('.', '') === a)) continue;
+    }
     const it = items.find(i => i.key === key), def = DEFAULT_ITEMS.find(i => i.key === key) || it;
     values[key] = valStr;
     // 參考範圍
