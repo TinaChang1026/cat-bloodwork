@@ -537,3 +537,6 @@ details.group > summary .small { margin-left: auto; margin-right: 10px; font-wei
 #updbar span { flex: 1; }
 #updbar .btn { padding: 8px 16px; }
 #updbar .x { border: 0; background: none; color: var(--text-2); font-size: 18px; cursor: pointer; padding: 4px 6px; }
+.pastebox { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.pastebox > summary { cursor: pointer; font-weight: 700; color: var(--accent-ink); }
+.pastebox textarea { min-height: 110px; font-size: 14px; }

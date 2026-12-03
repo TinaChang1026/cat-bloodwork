@@ -206,7 +206,7 @@ const ALIASES = {
   RETIC: ['RETIC', 'RETIC#', 'RET', 'RET#', 'RETICULOCYTES'], WBC: ['WBC'],
   NEU: ['NEU', 'NEU#', 'NEUT', 'NEUT#', 'GRAN', 'GRAN#', 'NEUTROPHILS'],
   LYM: ['LYM', 'LYM#', 'LYMPH', 'LYMPH#', 'LYMPHOCYTES'], MONO: ['MONO', 'MONO#', 'MON', 'MON#', 'MONOCYTES'],
-  EOS: ['EOS', 'EOS#', 'EOSINOPHILS'], BASO: ['BASO', 'BASO#', 'BAS', 'BAS#', 'BASOPHILS'], PLT: ['PLT', 'PLATELETS'],
+  EOS: ['EOS', 'EOS#', 'EOSINOPHILS'], BASO: ['BASO', 'BASO#', 'BAS', 'BAS#', 'BASOPHILS', 'BASD'], PLT: ['PLT', 'PLATELETS'],
   BUN: ['BUN', 'UREA NITROGEN'], CREA: ['CREA', 'CRE', 'CREAT', 'CREATININE'], SDMA: ['SDMA'],
   PHOS: ['PHOS', 'IP', 'PHOSPHORUS', 'P'], ALT: ['ALT', 'GPT', 'SGPT', 'ALT/GPT'], AST: ['AST', 'GOT', 'SGOT', 'AST/GOT'],
   ALKP: ['ALKP', 'ALP', 'ALK-P', 'ALK PHOS'], GGT: ['GGT', 'Γ-GT', 'GAMMA-GT', 'R-GT'],
@@ -255,7 +255,7 @@ function fixDecimal(x, str, ref) {
   if (ref > 0 && !str.includes('.')) { const r = x / ref; if (r >= 7 && r <= 14) return x / 10; }
   return x;
 }
-function parseReport(text, items, opts = {}) {
+function aliasMatcher(items) {
   const pairs = [];
   for (const it of items) {
     const al = new Set((ALIASES[it.key] || []).concat([it.abbr.toUpperCase()]));
@@ -265,6 +265,10 @@ function parseReport(text, items, opts = {}) {
   const lookup = new Map(pairs.map(([a, k]) => [a, k]));
   // 縮寫前面不能接英數或「/」（避免 BUN/CREA 這種比值被當成 CREA）；後面可以接空白、冒號、括號
   const re = new RegExp(`(?:^|[^A-Z0-9#.\\-/])(${pairs.map(p => reEsc(p[0]).replace(/ /g, '\\s+')).join('|')})(?=[\\s:：(（)）!|\\]}]|$)`);   // OCR 常把「)」讀成「! | ] }」
+  return { re, lookup };
+}
+function parseReport(text, items, opts = {}) {
+  const { re, lookup } = aliasMatcher(items);
   const values = {}, ranges = {}, warnings = [];
   let prev = null;   // 上一行：有數字但沒有項目名稱（報告把縮寫換到下一行，例如「43.7 fL」＋「(MCV)」）
   for (const raw of text.split(/\r?\n/)) {
@@ -411,4 +415,71 @@ function parseExtras(text) {
     out.push({ name, result, detail: ct ? `Ct ${ct[1].replace(/\s/g, '')}` : '', item: pg?.item, auto: true });
   }
   return out;
+}
+
+/* ---------- iPhone「原況文字」等貼上的文字：一格一行 ----------
+   拷貝出來常常是「名稱／數值／範圍」各一行（生化），或整欄名稱、整欄數值、整欄範圍分開（血球）。
+   做法：名稱、數值、範圍各排成佇列，依出現順序配對；遇到新區段（ProCyte、Catalyst、換頁）重新開始。 */
+// 報告上有、但本 app 沒有的項目：仍要佔位置，後面的數值才不會錯位
+const CN_NAMES = [
+  { re: /^紅血球\.?$/, key: 'RBC' },
+  { re: /^白血球\.?$/, key: 'WBC' },
+  { re: /^網.{1,2}球血紅素$/, key: '_RETHGB', range: true },
+];
+function parseColumnText(text, items) {
+  const { re, lookup } = aliasMatcher(items);
+  const values = {}, ranges = {};
+  let needValue = [], needRange = [], pendValue = [], pendRange = [], pctNext = false;
+  const reset = () => { needValue = []; needRange = []; pendValue = []; pendRange = []; pctNext = false; };
+  const setValue = (it, v) => { if (!it.key.startsWith('_') && values[it.key] == null) values[it.key] = v; };
+  const setRange = (it, r) => { if (!it.key.startsWith('_') && !ranges[it.key]) ranges[it.key] = r; };
+  const addName = (key, pct, hasRange, inlineValue) => {
+    if (pct) key = PCT_KEY[key] || '_PCT_' + key;
+    const it = { key };
+    if (inlineValue != null) setValue(it, inlineValue);
+    else if (pendValue.length) setValue(it, pendValue.shift());
+    else needValue.push(it);
+    if (hasRange && !pct) { if (pendRange.length) setRange(it, pendRange.shift()); else needRange.push(it); }
+  };
+  const firstNum = s => (s.match(/[<>≤≥]?\s*\d+(?:\.\d+)?/) || [''])[0].replace(/\s/g, '');
+  for (const raw of text.split(/\r?\n/)) {
+    let U = normalizeLine(raw).trim().toUpperCase()
+      .replace(/\(\s*96(?=[A-Z])/g, '(%').replace(/\(\s*%6/g, '(%').replace(/\(\s*%\s*(?=\d)/g, '(% ');
+    if (!U) continue;
+    if (/PROCYTE|CATALYST|SEDIVUE|已列印|頁數|PAGE\s*\d/.test(U)) { reset(); continue; }   // 新區段
+    if (/[:：]/.test(U)) continue;                                                          // 飼主、體重等表頭
+    // 參考範圍：「74-159」「0.0 - 0.9」
+    const rg = U.match(/^(\d+(?:\.\d+)?)\s*[-–~～]\s*(\d+(?:\.\d+)?)$/);
+    if (rg) {
+      const r = [+rg[1], +rg[2]];
+      if (r[0] <= r[1]) { if (needRange.length) setRange(needRange.shift(), r); else pendRange.push(r); }
+      continue;
+    }
+    // 比值（BUN/CREA）：佔位置、沒有範圍
+    if (/\(\s*[A-Z]+\s*\/\s*[A-Z]+\s*\)/.test(U) && !re.exec(U)) { addName('_RATIO', false, false, null); continue; }
+    const mm = re.exec(U);
+    const cn = !mm && !/\d/.test(U) && CN_NAMES.find(c => c.re.test(U.replace(/\s/g, '')));
+    if (mm || cn) {
+      const key = mm ? lookup.get(mm[1].replace(/\s+/g, ' ')) : cn.key;
+      const before = mm ? U.slice(0, mm.index + mm[0].length - mm[1].length) : '';
+      const pct = pctNext || /%\s*$/.test(before) || (mm && mm[0].startsWith('%'));
+      pctNext = false;
+      const rest = mm ? U.slice(mm.index + mm[0].length).replace(/^[\s)）!|\]}]+/, '') : '';
+      const inline = /^\d/.test(rest) ? firstNum(rest) : null;
+      const noRange = ['AG', 'NAK'].includes(key);
+      addName(key, pct, cn ? (cn.range ?? true) : !noRange, inline);
+      continue;
+    }
+    // 不認得的「(縮寫)」：佔位置（例如 PCT）
+    if (/\(\s*[A-Z]{2,6}\s*\)/.test(U)) { addName('_UNK', false, true, null); continue; }
+    // 「嗜中性球百分比（%」：縮寫換到下一行，標記下一個名稱是百分比
+    if (/\(\s*%/.test(U)) { pctNext = true; }
+    // 數值：「142 mg/dL」「43.7 %6」「28.6 96」「平均紅血球血紅素濃度 33.2g/dL」
+    const vm = U.match(/(?:^|[^\dA-Z.])([<>≤≥]?\s*\d+(?:\.\d+)?)(?=\s*[A-ZΜµ%/]|\s*$|\s+\d)/);
+    if (vm && U.replace(/[^\u4e00-\u9fff]/g, '').length < 15 && !/^\d{3,}[-\s]\d/.test(U)) {
+      const v = vm[1].replace(/\s/g, '');
+      if (needValue.length) setValue(needValue.shift(), v); else pendValue.push(v);
+    }
+  }
+  return { values, ranges };
 }

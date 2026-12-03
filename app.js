@@ -1047,6 +1047,12 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       <div class="muted small" id="archhint">${archive ? '只想留存報告：上傳檔案後直接按「儲存報告」就好，不用輸入任何數值。' : ''}</div>
       <div id="status" class="note" hidden></div>
       <div class="photos" id="phs" style="margin-top:10px"></div>
+      <details class="pastebox" ${id ? '' : 'open'}>
+        <summary>📋 貼上報告文字（用 iPhone「原況文字」，最準確）</summary>
+        <div class="muted small" style="margin:6px 0">在「照片」打開報告照片 → 點右下角的「原況文字」圖示 → 長按文字選「全選」→「拷貝」，再貼到下面。兩頁可以接著一起貼。照片可以另外用上面的按鈕附上（不必再勾自動辨識）。</div>
+        <textarea id="pastetxt" placeholder="在這裡貼上報告文字" autocomplete="off"></textarea>
+        <div class="btnrow" style="margin-top:6px"><button type="button" class="btn" id="pasteclip">從剪貼簿貼上</button><button type="button" class="btn primary" id="pastego">辨識貼上的文字</button></div>
+      </details>
     </div>
     <div class="card">
       <label class="field"><span>檢驗日期 *</span><input name="date" type="date" required value="${esc(r.date)}"></label>
@@ -1171,6 +1177,32 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     if (failed.length) msg += `<br>⚠️ 失敗：${failed.map(esc).join('、')}`;
     setStatus(msg, total ? 'ok' : '');
   });
+  // 貼上的文字（iPhone 原況文字）：先用「一格一行」規則，再用一般規則補沒抓到的項目
+  $('#pasteclip').onclick = async () => {
+    try { $('#pastetxt').value = await navigator.clipboard.readText(); }
+    catch { alert('無法讀取剪貼簿，請在文字框長按選「貼上」。'); }
+  };
+  $('#pastego').onclick = () => {
+    const text = $('#pastetxt').value;
+    if (!text.trim()) return alert('請先貼上報告文字');
+    const col = parseColumnText(text, items), row = parseReport(text, items, {});
+    const res = { values: { ...row.values, ...col.values }, ranges: { ...row.ranges, ...col.ranges } };
+    const exFound = [];
+    parseExtras(text).forEach(x => {
+      if (x.item) { if (!res.values[x.item]) res.values[x.item] = x.result; return; }
+      exFound.push(x.name); addExtra(x);
+    });
+    const found = applyParsed(res), date = findDate(text);
+    if (date && !id) $('input[name=date]').value = date;
+    const nm = k => items.find(i => i.key === k)?.abbr || k;
+    const total = found.length + exFound.length;
+    setStatus(total
+      ? `✅ 從貼上的文字辨識到 ${total} 項：${found.map(nm).concat(exFound).map(esc).join('、')}${date ? `<br>日期：${fmtDate(date)}` : '<br>⚠️ <b>沒有讀到報告日期，請確認「檢驗日期」。</b>'}<br><b>黃色是自動填入的，請對照報告檢查一次。</b>`
+      : '找不到可辨識的項目。請確認貼上的是報告上的文字。', total ? 'ok' : '');
+    $('#pastetxt').value = '';   // 貼上的文字含飼主個資，用完就清掉、不保存
+    $('.pastebox').open = false;
+    status.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
   $('#showR').onchange = e => $('#groups').classList.toggle('show-ranges', e.target.checked);
   $('#onlyFilled').onchange = e => {
     $('#groups').classList.toggle('only-filled', e.target.checked);
