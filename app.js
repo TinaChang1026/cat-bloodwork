@@ -680,11 +680,35 @@ async function tabReports(ctx, q) {
   const desc = [...ctx.reports].reverse();
   if (!desc.length) return { html: segH + `<div class="empty"><div class="big">🩸</div>還沒有血檢報告</div>` };
 
+  // 清單：每份報告可以直接改日期、編輯、刪除
   if (view === 'list') {
     return {
-      html: segH + desc.map((r, i) => `<a class="card" href="${catURL(id, { tab: 'reports', view: 'paged', i })}"><div class="row-between">
-        <div><h2>${fmtDate(r.date)}</h2><div class="muted">${repKind(r).icon} ${esc(repTitle(r))}${r.clinic ? ' · ' + esc(r.clinic) : ''}</div></div>
-        ${badgeHTML(r)}</div></a>`).join(''),
+      html: segH + desc.map((r, i) => `<div class="card rl" data-id="${esc(r.id)}">
+        <a class="row-between rlhead" href="${catURL(id, { tab: 'reports', view: 'paged', i })}">
+          <div><h2>${fmtDate(r.date)}</h2><div class="muted">${repKind(r).icon} ${esc(repTitle(r))}${r.clinic ? ' · ' + esc(r.clinic) : ''}</div></div>
+          ${badgeHTML(r)}</a>
+        <div class="rlact">
+          <label class="rldate"><span>📅</span><input type="date" class="rdate" value="${esc(r.date)}" max="${today()}" aria-label="報告日期"></label>
+          <a class="btn sm" href="#/report/${esc(r.id)}/edit">✏️ 編輯</a>
+          <button type="button" class="btn sm danger rdel">刪除</button>
+        </div></div>`).join('')
+        + `<p class="muted small" style="margin-bottom:90px">點日期可以直接修改；點報告看完整內容。</p>`,
+      after() {
+        $$('.rl').forEach(el => {
+          const r = desc.find(x => x.id === el.dataset.id);
+          $('.rdate', el).onchange = async e => {
+            const d = e.target.value;
+            if (!d) { e.target.value = r.date; return; }
+            if (d === r.date) return;
+            await dbPut('reports', { ...r, date: d });
+            toast(`日期已改為 ${fmtDate(d)}`); route();
+          };
+          $('.rdel', el).onclick = async () => {
+            if (!confirm(`確定刪除 ${fmtDate(r.date)} 的${repTitle(r)}？附上的照片和檔案也會一起刪除，無法復原。`)) return;
+            await deleteReport(r.id); toast('已刪除'); route();
+          };
+        });
+      },
     };
   }
 
@@ -1053,13 +1077,14 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
         <label class="btn">🖼️<br>相簿<input type="file" accept="image/*" multiple hidden class="pick"></label>
         <label class="btn">📁<br>檔案<input type="file" accept="image/*,application/pdf,.pdf,.txt,.csv,text/plain,text/csv" multiple hidden class="pick"></label>
       </div>
+      <div class="muted small" style="margin-top:8px">報告有好幾頁：在相簿一次選多張，或拍完一頁再拍下一頁，結果會合併。</div>
       <label class="check" style="margin:10px 0 0"><input type="checkbox" id="autoRead" ${id || archive ? '' : 'checked'}> 自動辨識報告內容（需要網路）</label>
       <div class="muted small" id="archhint">${archive ? '只想留存報告：上傳檔案後直接按「儲存報告」就好，不用輸入任何數值。' : ''}</div>
       <div id="status" class="note" hidden></div>
       <div class="photos" id="phs" style="margin-top:10px"></div>
       <details class="pastebox" ${id ? '' : 'open'}>
         <summary>📋 貼上報告文字（用 iPhone「原況文字」，最準確）</summary>
-        <div class="muted small" style="margin:6px 0">在「照片」打開報告照片 → 點右下角的「原況文字」圖示 → 長按文字選「全選」→「拷貝」，再貼到下面。兩頁可以接著一起貼。照片可以另外用上面的按鈕附上（不必再勾自動辨識）。</div>
+        <div class="muted small" style="margin:6px 0">在「照片」打開報告照片 → 點右下角的「原況文字」圖示 → 長按文字選「全選」→「拷貝」，再貼到下面。報告有好幾頁：可以一次貼兩頁，或辨識完一頁再貼下一頁，結果會合併。照片可以另外用上面的按鈕附上（不必再勾自動辨識）。</div>
         <textarea id="pastetxt" placeholder="在這裡貼上報告文字" autocomplete="off"></textarea>
         <div class="btnrow" style="margin-top:6px"><button type="button" class="btn" id="pasteclip">從剪貼簿貼上</button><button type="button" class="btn primary" id="pastego">辨識貼上的文字</button></div>
       </details>
@@ -1152,9 +1177,10 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     if (!files.length) return;
     const auto = $('#autoRead').checked, mode = blood() ? 'blood' : 'zh';
     let found = [], exFound = [], dateFound = null, failed = [], warn = [];
-    for (const f of files) {
+    for (const [fi, f] of files.entries()) {
       try {
-        const res = await processFile(f, auto, msg => setStatus(`⏳ ${esc(f.name || '照片')}：${esc(msg)}`), mode);
+        const tag = files.length > 1 ? `第 ${fi + 1}/${files.length} 張` : esc(f.name || '照片');
+        const res = await processFile(f, auto, msg => setStatus(`⏳ ${tag}：${esc(msg)}`), mode);
         added.push({ id: uid(), ...res.att });
         drawPhotos();
         if (res.text) {
@@ -1186,13 +1212,19 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     if (auto && total && !dateFound && !id) msg += `<br>⚠️ <b>沒有讀到報告日期，請確認上方的「檢驗日期」（目前是今天）。</b>`;
     if (warn.length) msg += `<br>⚠️ <b>這些數值可能少了小數點、對錯列或單位不同，請特別確認：${warn.map(k => `${nm(k)} ${esc($(`.irow[data-key="${CSS.escape(k)}"] .val`).value)}`).join('、')}</b>`;
     if (failed.length) msg += `<br>⚠️ 失敗：${failed.map(esc).join('、')}`;
+    if (auto && files.length > 1) msg = `📄 ${files.length} 張照片合併辨識<br>` + msg;
+    if (auto) msg += `<div class="btnrow" style="margin-top:8px"><button type="button" class="btn sm" id="morecam">📷 再拍下一頁</button><button type="button" class="btn sm" id="morealb">🖼️ 從相簿加一頁</button></div>`;
     setStatus(msg, total ? 'ok' : '');
+    $('#morecam')?.addEventListener('click', () => $$('.pick')[0].click());
+    $('#morealb')?.addEventListener('click', () => $$('.pick')[1].click());
   });
   // 貼上的文字（iPhone 原況文字）：先用「一格一行」規則，再用一般規則補沒抓到的項目
   $('#pasteclip').onclick = async () => {
-    try { $('#pastetxt').value = await navigator.clipboard.readText(); }
+    try { const t = await navigator.clipboard.readText(), ta = $('#pastetxt'); ta.value = ta.value.trim() ? ta.value + '\n' + t : t; }
     catch { alert('無法讀取剪貼簿，請在文字框長按選「貼上」。'); }
   };
+  let pasteRound = 0;
+  const pastedKeys = new Set();
   $('#pastego').onclick = () => {
     const text = $('#pastetxt').value;
     if (!text.trim()) return alert('請先貼上報告文字');
@@ -1212,16 +1244,18 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       exFound.push(x.name); addExtra(x);
     });
     const found = applyParsed(res), date = findDate(text);
+    pasteRound++; found.forEach(k => pastedKeys.add(k));
     suspect.forEach(k => $(`.irow[data-key="${CSS.escape(k)}"]`)?.classList.add('warn'));
     if (date && !id) $('input[name=date]').value = date;
     const nm = k => items.find(i => i.key === k)?.abbr || k;
     const total = found.length + exFound.length;
     setStatus(total
-      ? `✅ 從貼上的文字辨識到 ${total} 項：${found.map(nm).concat(exFound).map(esc).join('、')}${date ? `<br>日期：${fmtDate(date)}` : '<br>⚠️ <b>沒有讀到報告日期，請確認「檢驗日期」。</b>'}<br><b>黃色是自動填入的，請對照報告檢查一次。</b>`
+      ? `${pasteRound > 1 ? `📄 第 ${pasteRound} 次貼上，目前共 ${pastedKeys.size} 項<br>` : ''}✅ 這次辨識到 ${total} 項：${found.map(nm).concat(exFound).map(esc).join('、')}${date ? `<br>日期：${fmtDate(date)}` : '<br>⚠️ <b>沒有讀到報告日期，請確認「檢驗日期」。</b>'}<br><b>黃色是自動填入的，請對照報告檢查一次。</b>`
       + (suspect.length ? `<br>⚠️ <b>這些項目的數值或參考範圍和常見值差很多，可能對錯列或單位不同，請逐項對照報告：${suspect.map(nm).map(esc).join('、')}</b>` : '')
       : '找不到可辨識的項目。請確認貼上的是報告上的文字。', total ? 'ok' : '');
     $('#pastetxt').value = '';   // 貼上的文字含飼主個資，用完就清掉、不保存
-    $('.pastebox').open = false;
+    $('#pastego').textContent = '辨識下一頁';
+    $('#pastetxt').placeholder = '報告還有下一頁？複製下一頁的文字貼在這裡，結果會合併';
     status.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
   $('#showR').onchange = e => $('#groups').classList.toggle('show-ranges', e.target.checked);
