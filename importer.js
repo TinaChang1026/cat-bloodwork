@@ -270,6 +270,39 @@ function aliasMatcher(items) {
   const re = new RegExp(`(?:^|[^A-Z0-9#.\\-/])(${pairs.map(p => reEsc(p[0]).replace(/ /g, '\\s+')).join('|')})(?=[\\s:：(（)）!|\\]}]|$)`);   // OCR 常把「)」讀成「! | ] }」
   return { re, lookup };
 }
+// 辨識完的整理：小數點不見（「680」→ 6.80、「98-162」→ 9.8–16.2、「06%」→ 0.6）。回傳改過的項目，畫面上要標出來請使用者核對
+function repairDecimals(res, items) {
+  const fixed = new Set(), def = k => items.find(i => i.key === k);
+  const shift = (s, n) => { s = String(s); const m = s.match(/^([<>≤≥]?)(\d+)$/); if (!m || m[2].length <= n) return null; return m[1] + m[2].slice(0, -n) + '.' + m[2].slice(-n); };
+  const mid = r => (r[0] + r[1]) / 2;
+  for (const k of Object.keys(res.ranges)) {
+    const d = def(k), r = res.ranges[k];
+    if (!d || d.lo == null || d.hi == null || !r || !Number.isInteger(r[0]) || !Number.isInteger(r[1])) continue;
+    const ratio = mid(r) / mid([d.lo, d.hi]);
+    for (const n of [10, 100]) if (ratio / n > 0.6 && ratio / n < 1.6) { res.ranges[k] = [r[0] / n, r[1] / n]; fixed.add(k); break; }
+  }
+  for (const k of Object.keys(res.values)) {
+    const v = String(res.values[k]).trim(), d = def(k);
+    if (!/^\d+$/.test(v) || !d || d.qual) continue;
+    if (/^0\d$/.test(v)) { res.values[k] = '0.' + v.slice(1); fixed.add(k); continue; }
+    const r = res.ranges[k] || (d.lo != null && d.hi != null ? [d.lo, d.hi] : null);
+    if (!r || r[1] <= 0 || Number.isInteger(r[0]) && Number.isInteger(r[1])) continue;   // 範圍本來就是整數的項目，數值不會有小數
+    if (+v < r[1] * 3) continue;
+    for (const n of [1, 2]) { const s = shift(v, n); if (s && +s >= r[0] * 0.5 && +s <= r[1] * 2) { res.values[k] = s; fixed.add(k); break; } }
+  }
+  // 白血球分類百分比加起來應該約 100
+  const P = ['NEUP', 'LYMP', 'MONOP', 'EOSP', 'BASOP'].filter(k => res.values[k] != null);
+  const sum = () => P.reduce((a, k) => a + (parseFloat(res.values[k]) || 0), 0);
+  if (P.length >= 4 && sum() > 105) {
+    for (const k of P) {
+      const s = shift(res.values[k], 1); if (!s) continue;
+      const old = res.values[k]; res.values[k] = s;
+      if (Math.abs(sum() - 100) < 3) { fixed.add(k); break; }
+      res.values[k] = old;
+    }
+  }
+  return [...fixed];
+}
 function parseReport(text, items, opts = {}) {
   const { re, lookup } = aliasMatcher(items);
   const values = {}, ranges = {}, warnings = [];
@@ -461,8 +494,8 @@ const CN_NAMES = [
 function parseColumnText(text, items) {
   const { re, lookup } = aliasMatcher(items);
   const values = {}, ranges = {};
-  let needValue = [], needRange = [], pendValue = [], pendRange = [], pctNext = false, orphan = null;
-  const reset = () => { needValue = []; needRange = []; pendValue = []; pendRange = []; pctNext = false; };
+  let needValue = [], needRange = [], pendValue = [], pendRange = [], pctNext = false, orphan = null, history = false;
+  const reset = () => { needValue = []; needRange = []; pendValue = []; pendRange = []; pctNext = false; history = false; };
   const setValue = (it, v) => { if (!it.key.startsWith('_') && values[it.key] == null) values[it.key] = v; };
   const setRange = (it, r) => { if (!it.key.startsWith('_') && !ranges[it.key]) ranges[it.key] = r; };
   const addName = (key, pct, hasRange, inlineValue) => {
@@ -479,8 +512,17 @@ function parseColumnText(text, items) {
       .replace(/\(\s*96(?=[A-Z]|\s*$)/g, '(%').replace(/\(\s*%6/g, '(%').replace(/\(\s*%\s*(?=\d)/g, '(% ');
     if (!U) continue;
     const orph = orphan; orphan = null;   // 上一行是「中文名 數值 範圍」但沒有縮寫的整列
-    if (/PROCYTE|CATALYST|SEDIVUE|已列印|頁數|PAGE\s*\d/.test(U)) { reset(); continue; }   // 新區段
+    if (/PROCYTE|CATALYST|SEDIVUE|[已己巳]列印|頁數|PAGE\s*\d/.test(U)) { reset(); continue; }   // 新區段
+    // 單獨一行日期（「2026/5/19」）：報告右邊的「上次結果」欄，到下一個區段前都略過
+    if (/^20\d{2}\s*[\/.-]\s*\d{1,2}\s*[\/.-]\s*\d{1,2}$/.test(U)) { history = true; continue; }
+    if (history) continue;
     if (/[:：]/.test(U)) continue;                                                          // 飼主、體重等表頭
+    if (/^\(?0\d{1,3}\)?[-\s]?\d{3,4}[-\s]\d{3,4}$/.test(U)) continue;                     // 電話
+    // 範圍的小數點被讀成空白：「28 1 - 35.8」「0.92 - 6 88」「0 17-1.57」
+    if (/^[\d.\s\-–~～]+$/.test(U) && !/^(\d+(?:\.\d+)?\s*[-–~～]\s*\d+(?:\.\d+)?\s*)+$/.test(U)) {
+      const U2 = U.replace(/(^|[^\d.])(\d+) (\d+)(?![\d.])/g, '$1$2.$3');
+      if (/^(\d+(?:\.\d+)?\s*[-–~～]\s*\d+(?:\.\d+)?\s*)+$/.test(U2)) U = U2;
+    }
     // 參考範圍：「74-159」「0.0 - 0.9」
     const RG = /(\d+(?:\.\d+)?)\s*[-–~～]\s*(\d+(?:\.\d+)?)/g;
     if (/^(\d+(?:\.\d+)?\s*[-–~～]\s*\d+(?:\.\d+)?\s*)+$/.test(U)) {
@@ -524,7 +566,8 @@ function parseColumnText(text, items) {
     // 「嗜中性球百分比（%」：縮寫換到下一行，標記下一個名稱是百分比
     if (/\(\s*%/.test(U)) { pctNext = true; }
     // 數值：「142 mg/dL」「43.7 %6」「28.6 96」「平均紅血球血紅素濃度 33.2g/dL」
-    const vm = U.match(/(?:^|[^\dA-Z.])([<>≤≥]?\s*\d+(?:\.\d+)?)(?=\s*[A-ZΜµ%/]|\s*$|\s+\d)/);
+    const vm = U.match(/(?:^|[^\dA-Z.])([<>≤≥]?\s*\d+(?:\.\d+)?)(?=\s*[A-ZΜµ%/]|\s*$|\s+\d)/)
+      || U.match(/^([<>≤≥]?\d+(?:\.\d+)?)\s*[^\d\s]{1,3}$/);   // 單位讀成亂碼：「161亿」
     if (vm && U.replace(/[^\u4e00-\u9fff]/g, '').length < 15 && !/^\d{3,}[-\s]\d/.test(U)) {
       const v = vm[1].replace(/\s/g, '');
       if (needValue.length) setValue(needValue.shift(), v); else pendValue.push(v);

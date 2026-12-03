@@ -1220,6 +1220,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
             if (x.item) return;
             exFound.push(x.name); addExtra(x);
           });
+          repairDecimals(pr, items).forEach(k => { if (!pr.warnings.includes(k)) pr.warnings.push(k); });
           found = found.concat(applyParsed(pr));
           suspectParsed(pr, items).forEach(k => { if (!pr.warnings.includes(k)) pr.warnings.push(k); });
           pr.warnings.forEach(k => { warn.push(k); $(`.irow[data-key="${CSS.escape(k)}"]`)?.classList.add('warn'); });
@@ -1279,6 +1280,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       res.values[k] = row.values[k];
       if (row.ranges[k]) res.ranges[k] = row.ranges[k]; else delete res.ranges[k];
     });
+    const fixedDec = repairDecimals(res, items);
     const suspect = suspectParsed(res, items);
     const exFound = [];
     parseExtras(text).forEach(x => {
@@ -1287,12 +1289,13 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     });
     const found = applyParsed(res), date = findDate(text);
     pasteRound++; found.forEach(k => pastedKeys.add(k));
-    suspect.forEach(k => $(`.irow[data-key="${CSS.escape(k)}"]`)?.classList.add('warn'));
+    suspect.concat(fixedDec).forEach(k => $(`.irow[data-key="${CSS.escape(k)}"]`)?.classList.add('warn'));
     if (date && !id) $('input[name=date]').value = date;
     const nm = k => items.find(i => i.key === k)?.abbr || k;
     const total = found.length + exFound.length;
     setStatus(total
       ? `${pasteRound > 1 ? `📄 第 ${pasteRound} 次貼上，目前共 ${pastedKeys.size} 項<br>` : ''}✅ 這次辨識到 ${total} 項：${found.map(nm).concat(exFound).map(esc).join('、')}${date ? `<br>日期：${fmtDate(date)}` : '<br>⚠️ <b>沒有讀到報告日期，請確認「檢驗日期」。</b>'}<br><b>黃色是自動填入的，請對照報告檢查一次。</b>`
+      + (fixedDec.length ? `<br>🔧 <b>這些數值或範圍的小數點好像沒讀到，已自動補上，請對照報告確認：${fixedDec.map(nm).map(esc).join('、')}</b>` : '')
       + (suspect.length ? `<br>⚠️ <b>這些項目的數值或參考範圍和常見值差很多，可能對錯列或單位不同，請逐項對照報告：${suspect.map(nm).map(esc).join('、')}</b>` : '')
       : '找不到可辨識的項目。請確認貼上的是報告上的文字。', total ? 'ok' : '');
     $('#pastetxt').value = '';   // 貼上的文字含飼主個資，用完就清掉、不保存
