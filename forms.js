@@ -100,7 +100,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     </div>`;
   const mode0 = archive ? 'file' : 'sc';
   render(`<form id="f" class="rform">
-    <label class="kindrow"><span>報告類型</span><select name="kind">${REPORT_KINDS.map(k => `<option value="${k.k}" ${k.k === (r.kind || 'blood') ? 'selected' : ''}>${k.label}</option>`).join('')}</select></label>
+    <label class="kindrow"><span>報告類型</span><span class="kindsel"><select name="kind">${REPORT_KINDS.map(k => `<option value="${k.k}" ${k.k === (r.kind || 'blood') ? 'selected' : ''}>${k.label}</option>`).join('')}</select>${ic('chev')}</span></label>
     <section id="step1" ${id ? 'hidden' : ''}>
       <div id="draftbar"></div>
       <button type="button" class="linkbtn" id="tores" ${id ? '' : 'hidden'}>${ic('back')}回到確認結果</button>
