@@ -1,7 +1,7 @@
 'use strict';
 
 /* ================= 資料庫（IndexedDB，資料只存在這支手機） ================= */
-const DB_NAME = 'catlab', DB_VER = 2;
+const DB_NAME = 'catlab', DB_VER = 3;
 let dbPromise;
 function db() {
   if (!dbPromise) dbPromise = new Promise((res, rej) => {
@@ -13,6 +13,7 @@ function db() {
       if (!has('photos')) d.createObjectStore('photos', { keyPath: 'id' }).createIndex('reportId', 'reportId');
       if (!has('kv')) d.createObjectStore('kv');
       if (!has('events')) d.createObjectStore('events', { keyPath: 'id' }).createIndex('catId', 'catId');
+      if (!has('supplies')) d.createObjectStore('supplies', { keyPath: 'id' });
     };
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
@@ -166,6 +167,24 @@ function render(html, { title = '貓咪血檢紀錄', back = null } = {}) {
   const b = $('#back');
   if (back) { b.hidden = false; b.href = back; } else b.hidden = true;
   $('#app').innerHTML = html;
+  const h = location.hash;
+  $$('.bottomnav a').forEach(a => a.classList.toggle('on',
+    a.dataset.nav === 'supplies' ? /^#\/suppl/.test(h) : !/^#\/(suppl|settings)/.test(h)));
+}
+// 貓咪大頭照；沒有照片時用名字第一個字，顏色固定跟著這隻貓
+const AVATAR_COLORS = ['#257de0', '#f47230', '#00b894', '#d28e05', '#e24d8b', '#008a17', '#6a4ce2', '#ec4647'];
+function avatarHTML(c, size = 44) {
+  if (c.photo) return `<img class="avatar" style="width:${size}px;height:${size}px" src="${blobURL(c.photo)}" alt="">`;
+  let hsh = 0; for (const ch of c.id) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
+  return `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.45)}px;background:${AVATAR_COLORS[hsh % 8]}">${esc([...(c.name || '?')][0])}</span>`;
+}
+function cropSquare(file, size = 512) {
+  return loadImage(file).then(img => {
+    const m = Math.min(img.naturalWidth, img.naturalHeight);
+    const c = document.createElement('canvas'); c.width = c.height = size;
+    c.getContext('2d').drawImage(img, (img.naturalWidth - m) / 2, (img.naturalHeight - m) / 2, m, m, 0, 0, size, size);
+    return canvasToBlob(c, 0.85);
+  });
 }
 const abnormalKeys = r => Object.keys(r.values || {}).filter(k => flagOf(r.values[k], r.ranges?.[k]));
 const badgeHTML = r => { const n = abnormalKeys(r).length; return n ? `<span class="badge bad">▲▼ ${n} 項異常</span>` : `<span class="badge ok">✓ 全部正常</span>`; };
@@ -296,7 +315,10 @@ async function route() {
     if (p[0] === 'report' && p[1] === 'new') return await viewReportForm(null, q.get('cat'));
     if (p[0] === 'report' && p[2] === 'edit') return await viewReportForm(p[1]);
     if (p[0] === 'report') return await gotoReport(p[1]);
-    if (p[0] === 'event' && p[1] === 'new') return await viewEventForm(null, q.get('cat'), q.get('date'));
+    if (p[0] === 'event' && p[1] === 'new') return await viewEventForm(null, q.get('cat'), q.get('date'), q.get('type'));
+    if (p[0] === 'supplies') return await viewSupplies(q);
+    if (p[0] === 'supply' && p[1] === 'new') return await viewSupplyForm(null, q);
+    if (p[0] === 'supply' && p[2] === 'edit') return await viewSupplyForm(p[1], q);
     if (p[0] === 'event' && p[2] === 'edit') return await viewEventForm(p[1]);
     if (p[0] === 'settings') return await viewSettings();
     location.hash = '#/';
@@ -321,14 +343,21 @@ async function viewHome() {
   for (const c of cats) {
     const ctx = await loadCat(c.id);
     const last = ctx.reports[ctx.reports.length - 1], due = nextDue(ctx);
-    cards.push(`<a class="card" href="${catURL(c.id)}">
+    const w = ctx.events.filter(e => e.type === 'weight' && e.value != null).pop();
+    cards.push(`<a class="card catcard" href="${catURL(c.id)}">${avatarHTML(c, 56)}<div style="flex:1;min-width:0">
       <div class="row-between"><h2>${esc(c.name)}</h2>${last ? badgeHTML(last) : ''}</div>
-      <div class="muted">${[c.sex, ageTxt(c.birthday), c.breed].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</div>
+      ${[c.sex, ageTxt(c.birthday), c.breed].some(Boolean) ? `<div class="muted">${[c.sex, ageTxt(c.birthday), c.breed].filter(Boolean).map(esc).join(' · ')}</div>` : ''}
       <div class="muted">${ctx.reports.length ? `${ctx.reports.length} 份報告，最近 ${fmtDate(last.date)}` : '尚無報告'}</div>
+      ${w ? `<div class="muted">⚖️ ${esc(w.value)} kg（${fmtDate(w.date)}）</div>` : ''}
       ${due ? `<div class="muted">⏰ 下次血檢 ${fmtDate(due)}（${dueTxt(due)}）</div>` : ''}
-    </a>`);
+    </div></a>`);
   }
-  render(cards.length ? cards.join('') : `<div class="empty"><div class="big">🐱</div>還沒有貓咪資料<br>按下方「新增貓咪」開始</div>`);
+  const al = await supplyAlerts();
+  const alertCard = al.bad.length || al.warn.length ? `<a class="card alertcard" href="#/supplies">
+      <div class="row-between"><b>📦 用品提醒</b><span>查看 ›</span></div>
+      <div class="muted">${[al.bad.length ? `⛔ ${al.bad.length} 項過期或開封太久` : '', al.warn.length ? `⏳ ${al.warn.length} 項快到期或該補貨` : ''].filter(Boolean).join('　')}</div>
+    </a>` : '';
+  render(alertCard + (cards.length ? cards.join('') : `<div class="empty"><div class="big">🐱</div>還沒有貓咪資料<br>按下方「新增貓咪」開始</div>`));
   $('#app').insertAdjacentHTML('beforeend', `<a class="fab" href="#/cat/new">＋ 新增貓咪</a>`);
 }
 
@@ -336,7 +365,11 @@ async function viewHome() {
 async function viewCatForm(id) {
   const c = id ? await dbGet('cats', id) : { id: uid(), name: '', birthday: '', sex: '', breed: '', note: '', recheckMonths: '6' };
   if (!c) return (location.hash = '#/');
+  let photo = c.photo || null;
   render(`<form id="f" class="card">
+    <div class="avatarpick"><div id="av"></div>
+      <div><label class="btn sm">📷 選大頭照<input type="file" accept="image/*" hidden id="avf"></label>
+      <button type="button" class="btn sm" id="avx">移除照片</button></div></div>
     <label class="field"><span>名字 *</span><input name="name" required value="${esc(c.name)}"></label>
     <label class="field"><span>生日</span><input name="birthday" type="date" value="${esc(c.birthday)}"></label>
     <label class="field"><span>性別</span><select name="sex">
@@ -351,10 +384,19 @@ async function viewCatForm(id) {
     <button class="btn primary block">儲存</button>
     ${id ? `<div class="btnrow"><button type="button" id="del" class="btn danger">刪除這隻貓和所有資料</button></div>` : ''}
   </form>`, { title: id ? '編輯貓咪' : '新增貓咪', back: id ? catURL(id) : '#/' });
+  const drawAv = () => {
+    $('#av').innerHTML = avatarHTML({ ...c, name: $('input[name=name]').value || c.name || '?', photo }, 96);
+    $('#avx').hidden = !photo;
+  };
+  drawAv();
+  $('input[name=name]').oninput = drawAv;
+  $('#avf').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) { photo = await cropSquare(f); drawAv(); } };
+  $('#avx').onclick = () => { photo = null; drawAv(); };
   $('#f').onsubmit = async e => {
     e.preventDefault();
     const fd = new FormData(e.target);
     for (const k of ['name', 'birthday', 'sex', 'breed', 'note', 'recheckMonths']) c[k] = String(fd.get(k) || '').trim();
+    c.photo = photo;
     await dbPut('cats', c);
     location.hash = catURL(c.id);
   };
@@ -371,7 +413,11 @@ async function viewCat(id, q) {
   const tab = q.get('tab') || 'overview';
   const c = ctx.cat;
   const tabs = [['overview', '總覽'], ['reports', '報告'], ['charts', '圖表'], ['calendar', '日曆']];
-  const head = `<div class="cathead"><div><div class="muted">${[c.sex, ageTxt(c.birthday), c.breed].filter(Boolean).map(esc).join(' · ')}</div></div>
+  const allCats = (await dbAll('cats')).sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
+  const strip = allCats.length > 1 ? `<nav class="catstrip" aria-label="切換貓咪">${allCats.map(o =>
+    `<a href="${catURL(o.id, { tab })}" class="${o.id === id ? 'on' : ''}">${avatarHTML(o, 44)}<span>${esc(o.name)}</span></a>`).join('')}</nav>` : '';
+  const head = strip + `<div class="cathead">${allCats.length > 1 ? '' : avatarHTML(c, 44)}
+      <div style="flex:1"><div class="muted">${[c.sex, ageTxt(c.birthday), c.breed].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</div></div>
       <a href="#/cat/${id}/edit">編輯資料</a></div>
     <nav class="tabs">${tabs.map(([k, l]) => `<a href="${catURL(id, { tab: k })}" class="${tab === k ? 'on' : ''}">${l}</a>`).join('')}</nav>`;
   const fab = tab === 'calendar'
@@ -411,6 +457,12 @@ function tabOverview(ctx) {
       }).join('')}</div><div class="muted small" style="margin-top:6px">小字是和上一次相比的變化</div>` : ''}
     </a>`;
   }
+  const ws = seriesOf(ctx, 'WEIGHT'), lw = ws[ws.length - 1], pw = ws[ws.length - 2];
+  h += `<div class="card"><div class="row-between"><div><div class="muted">體重</div>
+      ${lw ? `<h2>${esc(lw.raw)} kg <small class="muted" style="font-weight:400;font-size:14px">${pw ? deltaTxt(lw.num - pw.num) + ' kg' : ''}</small></h2>
+      <div class="muted small">${fmtDate(lw.date)}${ws.length > 1 ? ` · <a href="${catURL(cat.id, { tab: 'charts', item: 'WEIGHT' })}">看體重趨勢 ›</a>` : ''}</div>`
+      : '<div class="muted">還沒有體重紀錄</div>'}</div>
+    <a class="btn" href="#/event/new?cat=${cat.id}&type=weight">＋ 記錄體重</a></div></div>`;
   const due = nextDue(ctx);
   h += `<div class="card"><div class="muted">下次血檢</div>${due
     ? `<div class="row-between"><div><h2>${fmtDate(due)}</h2><div class="muted">${dueTxt(due)}（每 ${cat.recheckMonths} 個月）</div></div>
@@ -684,8 +736,8 @@ function tabCalendar(ctx, q) {
 }
 
 /* ================= 事件表單 ================= */
-async function viewEventForm(id, catId, date) {
-  const e = id ? await dbGet('events', id) : { id: uid(), catId, date: date || today(), type: 'visit', title: '', note: '', value: null };
+async function viewEventForm(id, catId, date, type) {
+  const e = id ? await dbGet('events', id) : { id: uid(), catId, date: date || today(), type: evType(type).k === type ? type : 'visit', title: '', note: '', value: null };
   if (!e) return (location.hash = '#/');
   const c = await dbGet('cats', e.catId);
   if (!c) return (location.hash = '#/');
@@ -939,9 +991,11 @@ const blobToDataURL = b => new Promise(res => { const fr = new FileReader(); fr.
 const dataURLToBlob = async u => (await fetch(u)).blob();
 async function exportBackup() {
   toast('準備備份檔…');
-  const [cats, reports, events, photos, items] = await Promise.all([dbAll('cats'), dbAll('reports'), dbAll('events'), dbAll('photos'), dbGet('kv', 'items')]);
+  const [cats0, reports, events, photos, items, supplies0] = await Promise.all([dbAll('cats'), dbAll('reports'), dbAll('events'), dbAll('photos'), dbGet('kv', 'items'), dbAll('supplies')]);
+  const withPhoto = list => Promise.all(list.map(async o => ({ ...o, photo: o.photo ? await blobToDataURL(o.photo) : null })));
+  const [cats, supplies] = await Promise.all([withPhoto(cats0), withPhoto(supplies0)]);
   const data = {
-    app: 'catlab', version: 2, exportedAt: new Date().toISOString(), cats, reports, events, items: items || null,
+    app: 'catlab', version: 3, exportedAt: new Date().toISOString(), cats, reports, events, supplies, items: items || null,
     photos: await Promise.all(photos.map(async p => ({
       id: p.id, reportId: p.reportId, kind: p.kind || 'image', name: p.name || '',
       data: await blobToDataURL(p.blob),
@@ -955,14 +1009,17 @@ async function importBackup(file) {
   try { data = JSON.parse(await file.text()); } catch { return alert('檔案格式不對'); }
   if (data.app !== 'catlab') return alert('這不是本 app 的備份檔');
   const events = data.events || [];
-  if (!confirm(`匯入 ${data.cats.length} 隻貓、${data.reports.length} 份報告、${events.length} 個事件？\n相同的資料會被備份檔覆蓋，其他資料保留。`)) return;
+  const unPhoto = list => Promise.all((list || []).map(async o => ({ ...o, photo: typeof o.photo === 'string' && o.photo.startsWith('data:') ? await dataURLToBlob(o.photo) : null })));
+  const cats = await unPhoto(data.cats), supplies = await unPhoto(data.supplies);
+  if (!confirm(`匯入 ${cats.length} 隻貓、${data.reports.length} 份報告、${events.length} 個事件、${supplies.length} 筆用品？\n相同的資料會被備份檔覆蓋，其他資料保留。`)) return;
   const photos = await Promise.all((data.photos || []).map(async p => ({
     id: p.id, reportId: p.reportId, kind: p.kind || 'image', name: p.name || '',
     blob: await dataURLToBlob(p.data),
     previews: p.previews ? await Promise.all(p.previews.map(dataURLToBlob)) : undefined,
   })));
-  await tx(['cats', 'reports', 'photos', 'events', 'kv'], 'readwrite', t => {
-    data.cats.forEach(c => t.objectStore('cats').put(c));
+  await tx(['cats', 'reports', 'photos', 'events', 'supplies', 'kv'], 'readwrite', t => {
+    cats.forEach(c => t.objectStore('cats').put(c));
+    supplies.forEach(x => t.objectStore('supplies').put(x));
     data.reports.forEach(r => t.objectStore('reports').put(r));
     events.forEach(e => t.objectStore('events').put(e));
     photos.forEach(p => t.objectStore('photos').put(p));
