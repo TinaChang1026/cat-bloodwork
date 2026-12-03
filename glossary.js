@@ -95,7 +95,7 @@ async function openGlossary(key, catId) {
     if (pts.length) {
       recent = `<div class="glrecent"><div class="muted small">${esc(ctx.cat.name)} 最近的數值</div>
         ${pts.slice(-3).reverse().map(p => { const f = flagOf(p.raw, p.range || [it.lo, it.hi]);
-          return `<div class="row-between"><span>${fmtDate(p.date)}</span><b class="${f ? 'flag-' + f : ''}">${esc(p.raw)} ${esc(it.unit)} ${f ? FLAG_TXT[f] : ''}</b></div>`; }).join('')}
+          return `<div class="row-between"><span>${fmtDate(p.date)}</span><b class="${f ? 'flag-' + f : ''}">${esc(p.raw)} ${esc(it.unit)} ${statusTxt(p.raw, p.range || [it.lo, it.hi])}</b></div>`; }).join('')}
         ${pts.length > 1 ? `<a class="btn sm block" style="margin-top:8px" href="${catURL(catId, { tab: 'charts', item: key })}" data-close>看趨勢圖 ›</a>` : ''}</div>`;
     }
   }

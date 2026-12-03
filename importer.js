@@ -303,6 +303,27 @@ function repairDecimals(res, items) {
   }
   return [...fixed];
 }
+// 小數點建議：不直接改，回傳 [{ key, value, range }] 讓使用者確認
+function suggestDecimals(res, items) {
+  const c = { values: { ...res.values }, ranges: { ...res.ranges } };
+  return repairDecimals(c, items).map(key => ({
+    key,
+    value: c.values[key] !== res.values[key] ? c.values[key] : null,
+    range: c.ranges[key] !== res.ranges[key] ? c.ranges[key] : null,
+  }));
+}
+// 貼上／捷徑文字的共用解析入口：「一格一行」（原況文字、捷徑）＋「同一行」兩套規則合併，錯位時改用同一行的結果
+function parseReportText(text, items) {
+  const col = parseColumnText(text, items), row = parseReport(text, items, {});
+  const res = { values: { ...row.values, ...col.values }, ranges: { ...row.ranges, ...col.ranges } };
+  const rowBad = new Set(suspectParsed(row, items));
+  suspectParsed(res, items).forEach(k => {
+    if (row.values[k] == null || rowBad.has(k)) return;
+    res.values[k] = row.values[k];
+    if (row.ranges[k]) res.ranges[k] = row.ranges[k]; else delete res.ranges[k];
+  });
+  return res;
+}
 function parseReport(text, items, opts = {}) {
   const { re, lookup } = aliasMatcher(items);
   const values = {}, ranges = {}, warnings = [];
