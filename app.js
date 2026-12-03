@@ -20,7 +20,7 @@ function db() {
   });
   return dbPromise;
 }
-async function tx(stores, mode, fn) {
+async function tx(stores, mode, fn, opts = {}) {
   const d = await db();
   const t = d.transaction(stores, mode);
   const done = new Promise((res, rej) => { t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); });
@@ -29,6 +29,7 @@ async function tx(stores, mode, fn) {
     ? await new Promise((res, rej) => { out.onsuccess = () => res(out.result); out.onerror = () => rej(out.error); })
     : out;
   await done;
+  if (mode === 'readwrite' && !opts.quiet && typeof markDirty === 'function') markDirty();   // 觸發自動備份
   return val;
 }
 const dbGet = (s, k) => tx(s, 'readonly', t => t.objectStore(s).get(k));
@@ -453,12 +454,14 @@ async function viewHome() {
       ${due ? `<div class="muted">⏰ 下次血檢 ${fmtDate(due)}（${dueTxt(due)}）</div>` : ''}
     </div></a>`);
   }
+  const dbx = await dbxState();
+  const dbxCard = dbx.refresh && dbx.error ? `<a class="card alertcard" href="#/settings"><b>☁️ Dropbox 備份出了問題</b><div class="muted small">${esc(dbx.error)}　點這裡處理 ›</div></a>` : '';
   const al = await supplyAlerts();
   const alertCard = al.bad.length || al.warn.length ? `<a class="card alertcard" href="#/supplies">
       <div class="row-between"><b>📦 用品提醒</b><span>查看 ›</span></div>
       <div class="muted">${[al.bad.length ? `⛔ ${al.bad.length} 項過期或開封太久` : '', al.warn.length ? `⏳ ${al.warn.length} 項快到期或該補貨` : ''].filter(Boolean).join('　')}</div>
     </a>` : '';
-  render(alertCard + (cards.length ? cards.join('') : `<div class="empty"><div class="big">🐱</div>還沒有貓咪資料<br>按下方「新增貓咪」開始</div>`));
+  render(dbxCard + alertCard + (cards.length ? cards.join('') : `<div class="empty"><div class="big">🐱</div>還沒有貓咪資料<br>按下方「新增貓咪」開始</div>`));
   $('#app').insertAdjacentHTML('beforeend', `<a class="fab" href="#/cat/new">＋ 新增貓咪</a>`);
 }
 
@@ -1211,6 +1214,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
 async function viewSettings() {
   const items = await getItems();
   const persisted = navigator.storage?.persisted ? await navigator.storage.persisted() : null;
+  const dbxHTML = await dropboxCardHTML();
   const rows = GROUPS.map(g => {
     const gi = items.filter(i => i.group === g);
     return `<details class="group"><summary>${g}（${gi.length}）</summary><div class="items settings-items">
@@ -1230,7 +1234,8 @@ async function viewSettings() {
       <div class="note">• 行事曆：會加入下次血檢、用品到期、週期處理日，並提前提醒。加入後，iPhone 內建的「行事曆」桌面小工具和鎖定畫面小工具就能看到倒數。日期變動後可以再加入一次（舊的可在行事曆裡刪除）。<br>
         • 圖示數字：顯示「需要注意的用品＋7 天內要血檢」的數量，需要 iOS 16.4 以上並從主畫面圖示開啟本 app。</div>
     </div>
-    <div class="card"><h2>備份</h2>
+    ${dbxHTML}
+    <div class="card"><h2>手動備份</h2>
       <div class="muted">資料只存在這支手機的這個 app 裡。換手機、刪除 app 或清除 Safari 資料都會不見，請定期匯出備份（存到「檔案」或 iCloud Drive）。</div>
       <div class="btnrow"><button id="exp" class="btn primary">匯出備份</button>
       <label class="btn">匯入備份<input id="imp" type="file" accept=".json,application/json" hidden></label></div>
@@ -1279,6 +1284,7 @@ async function viewSettings() {
     await dbPut('kv', cur, 'items'); toast('已新增'); viewSettings();
   };
   $('#exp').onclick = exportBackup;
+  bindDropboxCard();
   $('#icsall').onclick = async () => {
     const list = await allReminders();
     if (!list.length) return alert('目前沒有未來的提醒日期。\n先在貓咪資料設定血檢間隔，或幫用品填有效期限／週期。');
@@ -1296,30 +1302,40 @@ async function viewSettings() {
 
 const blobToDataURL = b => new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); });
 const dataURLToBlob = async u => (await fetch(u)).blob();
-async function exportBackup() {
-  toast('準備備份檔…');
+// 備份資料：inlinePhotos = true 時把報告照片一起放進檔案（手動匯出用）；false 時只放照片清單（Dropbox 照片另外上傳）
+async function photoToJSON(p) {
+  return { id: p.id, reportId: p.reportId, kind: p.kind || 'image', name: p.name || '',
+    data: await blobToDataURL(p.blob), previews: p.previews ? await Promise.all(p.previews.map(blobToDataURL)) : undefined };
+}
+async function buildBackupData(inlinePhotos = true) {
   const [cats0, reports, events, photos, items, supplies0] = await Promise.all([dbAll('cats'), dbAll('reports'), dbAll('events'), dbAll('photos'), dbGet('kv', 'items'), dbAll('supplies')]);
   const withPhoto = list => Promise.all(list.map(async o => ({ ...o, photo: o.photo ? await blobToDataURL(o.photo) : null })));
   const [cats, supplies] = await Promise.all([withPhoto(cats0), withPhoto(supplies0)]);
-  const data = {
+  return {
     app: 'catlab', version: 3, exportedAt: new Date().toISOString(), cats, reports, events, supplies, items: items || null,
-    photos: await Promise.all(photos.map(async p => ({
-      id: p.id, reportId: p.reportId, kind: p.kind || 'image', name: p.name || '',
-      data: await blobToDataURL(p.blob),
-      previews: p.previews ? await Promise.all(p.previews.map(blobToDataURL)) : undefined,
-    }))),
+    photos: inlinePhotos ? await Promise.all(photos.map(photoToJSON)) : photos.map(p => ({ id: p.id, reportId: p.reportId })),
   };
-  await shareOrDownload(new File([JSON.stringify(data)], `貓咪血檢備份-${today()}.json`, { type: 'application/json' }));
+}
+async function exportBackup() {
+  toast('準備備份檔…');
+  const data = await buildBackupData(true);
+  const stamp = new Date().toTimeString().slice(0, 5).replace(':', '');
+  await shareOrDownload(new File([JSON.stringify(data)], `貓咪血檢備份-${today()}-${stamp}.json`, { type: 'application/json' }));
 }
 async function importBackup(file) {
   let data;
   try { data = JSON.parse(await file.text()); } catch { return alert('檔案格式不對'); }
-  if (data.app !== 'catlab') return alert('這不是本 app 的備份檔');
+  if (await importBackupData(data)) { toast('匯入完成'); location.hash = '#/'; }
+}
+// 回傳 true = 已匯入
+async function importBackupData(data) {
+  if (data.app !== 'catlab') { alert('這不是本 app 的備份檔'); return false; }
   const events = data.events || [];
   const unPhoto = list => Promise.all((list || []).map(async o => ({ ...o, photo: typeof o.photo === 'string' && o.photo.startsWith('data:') ? await dataURLToBlob(o.photo) : null })));
   const cats = await unPhoto(data.cats), supplies = await unPhoto(data.supplies);
-  if (!confirm(`匯入 ${cats.length} 隻貓、${data.reports.length} 份報告、${events.length} 個事件、${supplies.length} 筆用品？\n相同的資料會被備份檔覆蓋，其他資料保留。`)) return;
-  const photos = await Promise.all((data.photos || []).map(async p => ({
+  const when = data.exportedAt ? new Date(data.exportedAt).toLocaleString('zh-TW', { hour12: false }) : '';
+  if (!confirm(`備份時間：${when}\n內容：${cats.length} 隻貓、${data.reports.length} 份報告、${events.length} 筆紀錄、${supplies.length} 筆用品、${(data.photos || []).length} 個報告檔案\n\n相同的資料會以備份為準，手機上其他資料保留。要匯入嗎？`)) return false;
+  const photos = await Promise.all((data.photos || []).filter(p => p.data).map(async p => ({
     id: p.id, reportId: p.reportId, kind: p.kind || 'image', name: p.name || '',
     blob: await dataURLToBlob(p.data),
     previews: p.previews ? await Promise.all(p.previews.map(dataURLToBlob)) : undefined,
@@ -1332,7 +1348,7 @@ async function importBackup(file) {
     photos.forEach(p => t.objectStore('photos').put(p));
     if (data.items) t.objectStore('kv').put(data.items, 'items');
   });
-  toast('匯入完成'); location.hash = '#/';
+  return true;
 }
 
 /* ================= 啟動 ================= */
