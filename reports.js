@@ -1,7 +1,7 @@
 'use strict';
-/* 報告：列表／報告明細／歷次比較（原本都在 app.js；依 index.html 的順序載入，共用全域函式） */
+/* 報告：列表／報告詳情／歷次比較（原本都在 app.js；依 index.html 的順序載入，共用全域函式） */
 
-/* ---------- 報告：列表 / 報告明細 / 歷次比較 ---------- */
+/* ---------- 報告：列表 / 報告詳情 / 歷次比較 ---------- */
 function reportTablesHTML(ctx, r) {
   let body = '';
   for (const g of GROUPS) {
@@ -71,7 +71,7 @@ function reportCardsHTML(ctx, r, onlyAbn) {
 
 async function tabReports(ctx, q) {
   const id = ctx.cat.id, view = q.get('view') || 'list';
-  const segH = seg([['list', '報告列表'], ['paged', '報告明細'], ['all', '歷次比較']], view, v => catURL(id, { tab: 'reports', view: v }));
+  const segH = seg([['list', '報告列表'], ['paged', '報告詳情'], ['all', '歷次比較']], view, v => catURL(id, { tab: 'reports', view: v }));
   const desc = [...ctx.reports].reverse();
   if (!desc.length) return { html: segH + `<div class="empty"><div class="big">🩸</div>還沒有血檢報告</div>` };
 

@@ -11,7 +11,7 @@ async function weightUnit() {
   if (!_wUnit) _wUnit = (await dbGet('kv', 'weightUnit')) || 'kg';
   return W_UNITS[_wUnit] ? _wUnit : 'kg';
 }
-const wFmt = (kg, u) => W_UNITS[u].from(kg).toFixed(W_UNITS[u].dp);
+const wFmt = (kg, u) => W_UNITS[u].from(+kg).toFixed(W_UNITS[u].dp);
 
 // 指定日期時的年齡：1 歲 4 個月；未滿一歲顯示到天
 function ageAt(bd, date) {

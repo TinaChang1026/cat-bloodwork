@@ -73,6 +73,8 @@ function rangeTxt(r) {
   if (lo != null) return `≥ ${fmtNum(lo)}`;
   return '';
 }
+// 性別顯示：「公（已結紮）」→「公・已結紮」（存的值不變）
+const sexTxt = s => (s || '').replace(/（(.+)）/, '・$1');
 function ageTxt(bd) {
   if (!bd) return '';
   const b = new Date(bd), n = new Date();

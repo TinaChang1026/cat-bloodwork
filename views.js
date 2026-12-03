@@ -9,7 +9,7 @@ async function viewHome() {
   for (const c of cats) {
     const ctx = await loadCat(c.id), due = nextDue(ctx);
     const w = ctx.events.filter(e => e.type === 'weight' && e.value != null && !isNaN(+e.value)).pop();
-    const sex = (c.sex || '').replace(/（(.+)）/, '・$1');
+    const sex = sexTxt(c.sex);
     const dd = due ? daysBetween(today(), due) : null;
     // 方案 B：上面基本資料，下面年齡／體重兩欄；只有快到或超過回診時間才多一行提醒
     cards.push(`<a class="card catcard2" href="${catURL(c.id)}">
@@ -99,7 +99,7 @@ async function viewCat(id, q) {
   const strip = allCats.length > 1 ? `<nav class="catstrip" aria-label="切換貓咪">${allCats.map(o =>
     `<a href="${catURL(o.id, { tab })}" class="${o.id === id ? 'on' : ''}">${avatarHTML(o, 44)}<span>${esc(o.name)}</span></a>`).join('')}</nav>` : '';
   const head = strip + `<div class="cathead">${allCats.length > 1 ? '' : avatarHTML(c, 44)}
-      <div style="flex:1"><div class="muted">${[c.sex, ageTxt(c.birthday), c.breed].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</div></div>
+      <div style="flex:1"><div class="muted">${[sexTxt(c.sex), ageTxt(c.birthday), c.breed].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</div></div>
       <a href="#/cat/${id}/edit">編輯資料</a></div>
     <nav class="tabs">${tabs.map(([k, l]) => `<a href="${catURL(id, { tab: k })}" class="${tab === k ? 'on' : ''}">${l}</a>`).join('')}</nav>`;
   const fab = tab === 'calendar'
