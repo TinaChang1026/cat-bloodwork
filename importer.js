@@ -1,0 +1,225 @@
+'use strict';
+/* 從照片／PDF／文字檔讀出血檢數值。
+   PDF 用 pdf.js 讀文字；照片和掃描的 PDF 用 Tesseract.js 做文字辨識（OCR）。
+   兩個函式庫第一次使用時才從網路下載。 */
+
+const LIB = {
+  pdf: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs',
+  pdfWorker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs',
+  tess: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',
+};
+let _pdfjs, _tess, _worker, _progress = () => {};
+
+function loadScript(src) {
+  return new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = res; s.onerror = () => rej(new Error('無法下載辨識元件，請確認有網路'));
+    document.head.appendChild(s);
+  });
+}
+function loadPdfjs() {
+  return _pdfjs ||= import(LIB.pdf).then(m => { m.GlobalWorkerOptions.workerSrc = LIB.pdfWorker; return m; })
+    .catch(e => { _pdfjs = null; throw new Error('無法下載 PDF 元件，請確認有網路'); });
+}
+function loadTess() {
+  return _tess ||= loadScript(LIB.tess).then(() => window.Tesseract).catch(e => { _tess = null; throw e; });
+}
+async function ocrCanvas(canvas) {
+  _progress('下載文字辨識元件（第一次會比較久）…');
+  const T = await loadTess();
+  if (!_worker) {
+    _worker = await T.createWorker('eng', 1, {
+      logger: m => { if (m.status === 'recognizing text') _progress(`辨識文字中… ${Math.round(m.progress * 100)}%`); },
+    });
+    // 6 = 當成一整塊文字，表格的同一列比較不會被拆開
+    await _worker.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
+  }
+  const { data } = await _worker.recognize(canvas);
+  return data.text;
+}
+function loadImage(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); res(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('無法開啟這張圖片')); };
+    img.src = url;
+  });
+}
+async function imageToCanvas(file, max, upscale = false) {
+  const img = await loadImage(file);
+  const s0 = max / Math.max(img.naturalWidth, img.naturalHeight), s = upscale ? Math.min(s0, 3) : Math.min(1, s0);
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
+const canvasToBlob = (c, q = 0.82) => new Promise(res => c.toBlob(res, 'image/jpeg', q));
+async function compressImage(file, max = 1600, q = 0.82) {
+  try { return await canvasToBlob(await imageToCanvas(file, max), q); } catch { return file; }
+}
+
+// PDF 文字依座標排成一行一行
+function pdfItemsToLines(items) {
+  const rows = [];
+  for (const it of items) {
+    if (!it.str || !it.str.trim()) continue;
+    const x = it.transform[4], y = it.transform[5];
+    let row = rows.find(r => Math.abs(r.y - y) < 3);
+    if (!row) { row = { y, parts: [] }; rows.push(row); }
+    row.parts.push({ x, s: it.str });
+  }
+  rows.sort((a, b) => b.y - a.y);
+  return rows.map(r => r.parts.sort((a, b) => a.x - b.x).map(p => p.s).join('  ')).join('\n');
+}
+
+const isPdf = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
+const isImage = f => (f.type || '').startsWith('image/') || /\.(jpe?g|png|heic|heif|webp|gif|bmp)$/i.test(f.name || '');
+
+// 回傳 { att: 要附在報告上的檔案, text: 讀到的文字或 null }
+async function processFile(file, autoRead, onProgress) {
+  _progress = onProgress || (() => {});
+  const name = file.name || '';
+  if (isPdf(file)) {
+    _progress('讀取 PDF…');
+    const pdfjs = await loadPdfjs();
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    const n = Math.min(doc.numPages, 8), previews = [];
+    let usedOcr = false;
+    let text = '';
+    for (let p = 1; p <= n; p++) {
+      _progress(`讀取 PDF 第 ${p}/${n} 頁…`);
+      const page = await doc.getPage(p);
+      const vp1 = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: Math.min(3, 1600 / vp1.width) });
+      const c = document.createElement('canvas');
+      c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: g, viewport: vp }).promise;
+      previews.push(await canvasToBlob(c));
+      if (autoRead) {
+        let t = pdfItemsToLines((await page.getTextContent()).items);
+        if (t.replace(/\s/g, '').length < 20) { t = await ocrCanvas(c); usedOcr = true; } // 掃描的 PDF 沒有文字層
+        text += t + '\n';
+      }
+    }
+    return { att: { kind: 'pdf', name, blob: new Blob([file], { type: 'application/pdf' }), previews }, text: autoRead ? text : null, ocr: usedOcr };
+  }
+  if (isImage(file)) {
+    _progress('處理照片…');
+    const blob = await compressImage(file);
+    const text = autoRead ? await ocrCanvas(await imageToCanvas(file, 3000, true)) : null;
+    return { att: { kind: 'image', name, blob }, text, ocr: true };
+  }
+  const text = await file.text();
+  return { att: { kind: 'file', name, blob: new Blob([file], { type: file.type || 'text/plain' }) }, text: autoRead ? text : null };
+}
+
+/* ---------- 從文字找出項目與數值 ---------- */
+// 各檢驗所的寫法不同，這裡列出常見別名（大寫）
+const ALIASES = {
+  RBC: ['RBC'], HCT: ['HCT', 'PCV'], HGB: ['HGB', 'HB'], MCV: ['MCV'], MCH: ['MCH'], MCHC: ['MCHC'],
+  RETIC: ['RETIC', 'RETIC#', 'RET', 'RET#', 'RETICULOCYTES'], WBC: ['WBC'],
+  NEU: ['NEU', 'NEU#', 'NEUT', 'NEUT#', 'GRAN', 'GRAN#', 'NEUTROPHILS'],
+  LYM: ['LYM', 'LYM#', 'LYMPH', 'LYMPH#', 'LYMPHOCYTES'], MONO: ['MONO', 'MONO#', 'MON', 'MON#', 'MONOCYTES'],
+  EOS: ['EOS', 'EOS#', 'EOSINOPHILS'], BASO: ['BASO', 'BASO#', 'BAS', 'BAS#', 'BASOPHILS'], PLT: ['PLT', 'PLATELETS'],
+  BUN: ['BUN', 'UREA NITROGEN'], CREA: ['CREA', 'CRE', 'CREAT', 'CREATININE'], SDMA: ['SDMA'],
+  PHOS: ['PHOS', 'IP', 'PHOSPHORUS', 'P'], ALT: ['ALT', 'GPT', 'SGPT', 'ALT/GPT'], AST: ['AST', 'GOT', 'SGOT', 'AST/GOT'],
+  ALKP: ['ALKP', 'ALP', 'ALK-P', 'ALK PHOS'], GGT: ['GGT', 'Γ-GT', 'GAMMA-GT', 'R-GT'],
+  TBIL: ['TBIL', 'T-BIL', 'TBILI', 'T.BIL', 'T-BILI', 'TOTAL BILIRUBIN'], TP: ['TP', 'TPRO', 'T-PRO', 'TOTAL PROTEIN'],
+  ALB: ['ALB', 'ALBUMIN'], GLOB: ['GLOB', 'GLOBULIN'], NA: ['NA', 'NA+', 'SODIUM'], K: ['K', 'K+', 'POTASSIUM'],
+  CL: ['CL', 'CL-', 'CHLORIDE'], CA: ['CA', 'CA2+', 'CALCIUM'], GLU: ['GLU', 'GLUCOSE'],
+  CHOL: ['CHOL', 'TCHO', 'T-CHO', 'CHOLESTEROL'], T4: ['T4', 'TT4', 'TOTAL T4'], FPL: ['FPL', 'SPEC FPL'],
+  AMYL: ['AMYL', 'AMY', 'AMYLASE'], LIPA: ['LIPA', 'LIP', 'LIPASE'],
+};
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\\/-]/g, '\\$&');
+function normalizeLine(s) {
+  return s.replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .replace(/　/g, ' ')
+    .replace(/(\d),(\d{3})(?!\d)/g, '$1$2')   // 1,400 → 1400
+    .replace(/(\d),(\d)/g, '$1.$2');           // 2,6 → 2.6
+}
+function findDate(text) {
+  const t = normalizeLine(text), now = today(), c = [];
+  for (const m of t.matchAll(/(20\d{2})\s*[\/\-.年]\s*(\d{1,2})\s*[\/\-.月]\s*(\d{1,2})/g)) c.push([+m[1], +m[2], +m[3]]);
+  for (const m of t.matchAll(/(?:^|\D)(1[01]\d)\s*[\/年]\s*(\d{1,2})\s*[\/月]\s*(\d{1,2})/g)) c.push([+m[1] + 1911, +m[2], +m[3]]);
+  for (const m of t.matchAll(/(?:^|\D)(\d{1,2})\/(\d{1,2})\/(20\d{2})/g)) c.push([+m[3], +m[1], +m[2]]);
+  for (const [y, mo, d] of c) {
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) continue;
+    const s = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    if (s <= now) return s;
+  }
+  return null;
+}
+const FLAG_TOKEN = /^(H|L|HH|LL|HIGH|LOW|\*+|↑|↓|▲|▼|N|NORMAL)$/;
+const UNIT_TOKEN = /(\/|%|^FL$|^PG$|^U\/L|^IU|^MG|^G\/|^MMOL|^MEQ|^ΜG|^µG|^UG|^K\/)/;
+const isNumTok = t => /^[<>≤≥]?\d+(\.\d+)?$/.test(t);
+// 少了小數點的數字：08 → 0.8；或比預期大約 10 倍
+function fixDecimal(x, str, ref) {
+  if (/^0\d/.test(str)) return +('0.' + str.slice(1));
+  if (ref > 0 && !str.includes('.')) { const r = x / ref; if (r >= 7 && r <= 14) return x / 10; }
+  return x;
+}
+function parseReport(text, items, opts = {}) {
+  const pairs = [];
+  for (const it of items) {
+    const al = new Set((ALIASES[it.key] || []).concat([it.abbr.toUpperCase()]));
+    al.forEach(a => pairs.push([a, it.key]));
+  }
+  pairs.sort((a, b) => b[0].length - a[0].length);
+  const lookup = new Map(pairs.map(([a, k]) => [a, k]));
+  const re = new RegExp(`(?:^|[^A-Z0-9%#.\\-])(${pairs.map(p => reEsc(p[0]).replace(/ /g, '\\s+')).join('|')})(?=[\\s:：(（]|$)`);
+  const values = {}, ranges = {}, warnings = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const U = normalizeLine(raw).toUpperCase();
+    const mm = re.exec(U);
+    if (!mm) continue;
+    const key = lookup.get(mm[1].replace(/\s+/g, ' '));
+    if (!key || values[key] != null) continue;
+    let rest = U.slice(mm.index + mm[0].length);
+    if (/^\s*%/.test(rest)) continue;                         // NEU% 之類的百分比，略過
+    rest = rest.replace(/[(（]?\s*(X\s*)?10\s*[\^*]\s*\d+\s*\/\s*[A-ZΜµ]+\s*[)）]?/g, ' UNIT/ ')  // 10^3/µL
+      .replace(/\s*[-–~～]\s*/g, '-').replace(/[:：]/g, ' ');
+    const toks = rest.split(/\s+/).filter(Boolean);
+    // 找「後面接單位或參考範圍」的數字當結果
+    let best = -1, bestScore = -1;
+    toks.forEach((t, j) => {
+      if (!isNumTok(t)) return;
+      if (j + 1 < toks.length && /^%/.test(toks[j + 1]) && key !== 'HCT') return;
+      let k = j + 1; while (k < toks.length && FLAG_TOKEN.test(toks[k])) k++;
+      const nx = toks[k] || '';
+      let sc = 0;
+      if (UNIT_TOKEN.test(nx)) sc = 3;
+      else if (/^\d+(\.\d+)?-\d+(\.\d+)?$/.test(nx)) sc = 2;
+      else if (!nx) sc = 1;
+      if (sc > bestScore) { best = j; bestScore = sc; }
+    });
+    if (best < 0) continue;
+    const valStr = toks[best];
+    const it = items.find(i => i.key === key), def = DEFAULT_ITEMS.find(i => i.key === key) || it;
+    values[key] = valStr;
+    // 參考範圍
+    const after = toks.slice(best + 1).join(' ');
+    const rm = after.match(/(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)/);
+    let rg = null;
+    // 報告上的單位和內建單位相同 → 數量級應該和內建範圍一樣
+    const normU = u => String(u || '').toUpperCase().replace(/[ΜµΜ]/g, 'U').replace(/\s/g, '');
+    const unitTok = toks.slice(best + 1).find(t => !FLAG_TOKEN.test(t)) || '';
+    const unitMatch = !!def?.unit && normU(unitTok) === normU(def.unit);
+    if (rm) {
+      let lo = +rm[1], hi = +rm[2];
+      if (opts.ocr && def) {
+        const v = numOf(valStr), dh = def.hi || null;
+        const valNormalScale = v != null && dh && v / dh < 6;   // 數值本身和預設同一個數量級
+        if (unitMatch || valNormalScale) { lo = fixDecimal(lo, rm[1], def.lo); hi = fixDecimal(hi, rm[2], def.hi); }
+      }
+      if (lo <= hi) rg = [lo, hi];
+    }
+    if (rg) ranges[key] = rg;
+    if (opts.ocr && def?.hi) {
+      const v = numOf(valStr), refHi = (rg || [def.lo, def.hi])[1];
+      if (v != null && !valStr.includes('.') && refHi && v / refHi >= 4 && v / refHi <= 15 && refHi < 20) warnings.push(key);
+    }
+  }
+  return { values, ranges, warnings, date: findDate(text) };
+}

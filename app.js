@@ -1,17 +1,18 @@
 'use strict';
 
 /* ================= 資料庫（IndexedDB，資料只存在這支手機） ================= */
-const DB_NAME = 'catlab', DB_VER = 1;
+const DB_NAME = 'catlab', DB_VER = 2;
 let dbPromise;
 function db() {
   if (!dbPromise) dbPromise = new Promise((res, rej) => {
     const r = indexedDB.open(DB_NAME, DB_VER);
     r.onupgradeneeded = () => {
-      const d = r.result;
-      d.createObjectStore('cats', { keyPath: 'id' });
-      d.createObjectStore('reports', { keyPath: 'id' }).createIndex('catId', 'catId');
-      d.createObjectStore('photos', { keyPath: 'id' }).createIndex('reportId', 'reportId');
-      d.createObjectStore('kv');
+      const d = r.result, has = n => d.objectStoreNames.contains(n);
+      if (!has('cats')) d.createObjectStore('cats', { keyPath: 'id' });
+      if (!has('reports')) d.createObjectStore('reports', { keyPath: 'id' }).createIndex('catId', 'catId');
+      if (!has('photos')) d.createObjectStore('photos', { keyPath: 'id' }).createIndex('reportId', 'reportId');
+      if (!has('kv')) d.createObjectStore('kv');
+      if (!has('events')) d.createObjectStore('events', { keyPath: 'id' }).createIndex('catId', 'catId');
     };
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
@@ -21,9 +22,7 @@ function db() {
 async function tx(stores, mode, fn) {
   const d = await db();
   const t = d.transaction(stores, mode);
-  const done = new Promise((res, rej) => {
-    t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
-  });
+  const done = new Promise((res, rej) => { t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); });
   const out = fn(t);
   const val = out instanceof IDBRequest
     ? await new Promise((res, rej) => { out.onsuccess = () => res(out.result); out.onerror = () => rej(out.error); })
@@ -35,6 +34,7 @@ const dbGet = (s, k) => tx(s, 'readonly', t => t.objectStore(s).get(k));
 const dbAll = s => tx(s, 'readonly', t => t.objectStore(s).getAll());
 const dbByIdx = (s, i, v) => tx(s, 'readonly', t => t.objectStore(s).index(i).getAll(v));
 const dbPut = (s, v, k) => tx(s, 'readwrite', t => k === undefined ? t.objectStore(s).put(v) : t.objectStore(s).put(v, k));
+const dbDel = (s, k) => tx(s, 'readwrite', t => t.objectStore(s).delete(k));
 
 async function deleteReport(id) {
   const photos = await dbByIdx('photos', 'reportId', id);
@@ -44,9 +44,12 @@ async function deleteReport(id) {
   });
 }
 async function deleteCat(id) {
-  const reports = await dbByIdx('reports', 'catId', id);
+  const [reports, events] = await Promise.all([dbByIdx('reports', 'catId', id), dbByIdx('events', 'catId', id)]);
   for (const r of reports) await deleteReport(r.id);
-  await tx('cats', 'readwrite', t => t.objectStore('cats').delete(id));
+  await tx(['cats', 'events'], 'readwrite', t => {
+    t.objectStore('cats').delete(id);
+    events.forEach(e => t.objectStore('events').delete(e.id));
+  });
 }
 
 /* ================= 檢驗項目與預設參考範圍 ================= */
@@ -90,6 +93,19 @@ const DEFAULT_ITEMS = [
   ['AMYL', '澱粉酶', 'U/L', 500, 1500, '其他'],
   ['LIPA', '脂肪酶', 'U/L', 100, 1400, '其他'],
 ].map(([abbr, name, unit, lo, hi, group]) => ({ key: abbr.toUpperCase(), abbr, name, unit, lo, hi, group }));
+const WEIGHT_ITEM = { key: 'WEIGHT', abbr: '體重', name: '體重', unit: 'kg', lo: null, hi: null, group: '體重' };
+const CHART_GROUPS = [...GROUPS, '體重'];
+
+const EVENT_TYPES = [
+  { k: 'visit', label: '看診', icon: '🏥' },
+  { k: 'med', label: '用藥', icon: '💊' },
+  { k: 'symptom', label: '症狀', icon: '🤒' },
+  { k: 'diet', label: '飲食', icon: '🍽️' },
+  { k: 'weight', label: '體重', icon: '⚖️' },
+  { k: 'vaccine', label: '疫苗／驅蟲', icon: '💉' },
+  { k: 'other', label: '其他', icon: '📝' },
+];
+const evType = k => EVENT_TYPES.find(t => t.k === k) || EVENT_TYPES[EVENT_TYPES.length - 1];
 
 async function getItems() {
   const saved = await dbGet('kv', 'items');
@@ -108,6 +124,9 @@ const fmtDate = s => s ? s.replace(/-/g, '/') : '';
 const numOf = raw => { const n = parseFloat(String(raw ?? '').replace(/[<>≤≥,\s]/g, '')); return Number.isFinite(n) ? n : null; };
 const numOrNull = v => (v === '' || v == null) ? null : (Number.isFinite(+v) ? +v : null);
 const fmtNum = n => n == null ? '' : String(+(+n).toFixed(3));
+function addMonths(s, n) { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1 + n, d)).toISOString().slice(0, 10); }
+function addYears(s, n) { return addMonths(s, 12 * n); }
+const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 function flagOf(raw, range) {
   const n = numOf(raw); if (n == null || !range) return '';
   const [lo, hi] = range;
@@ -116,6 +135,7 @@ function flagOf(raw, range) {
   return '';
 }
 const FLAG_TXT = { H: '▲ 偏高', L: '▼ 偏低', '': '正常' };
+const flagMark = f => f === 'H' ? ' ▲' : f === 'L' ? ' ▼' : '';
 function rangeTxt(r) {
   if (!r) return '';
   const [lo, hi] = r;
@@ -140,36 +160,126 @@ function toast(msg) {
 let objectURLs = [];
 function blobURL(b) { const u = URL.createObjectURL(b); objectURLs.push(u); return u; }
 function render(html, { title = '貓咪血檢紀錄', back = null } = {}) {
-  objectURLs.forEach(u => URL.revokeObjectURL(u)); objectURLs = [];
+  const old = objectURLs; objectURLs = [];
+  setTimeout(() => old.forEach(u => URL.revokeObjectURL(u)), 5000);  // 等舊圖片不再載入再釋放
   $('#title').textContent = title;
   const b = $('#back');
   if (back) { b.hidden = false; b.href = back; } else b.hidden = true;
   $('#app').innerHTML = html;
 }
-function abnormalCount(r) {
-  return Object.keys(r.values || {}).filter(k => flagOf(r.values[k], r.ranges?.[k])).length;
+const abnormalKeys = r => Object.keys(r.values || {}).filter(k => flagOf(r.values[k], r.ranges?.[k]));
+const badgeHTML = r => { const n = abnormalKeys(r).length; return n ? `<span class="badge bad">▲▼ ${n} 項異常</span>` : `<span class="badge ok">✓ 全部正常</span>`; };
+function catURL(id, params = {}) {
+  const q = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => { if (v != null && v !== '') q.set(k, v); });
+  return `#/cat/${id}?${q}`;
 }
-function compressImage(file, max = 1600, q = 0.8) {
-  return new Promise(res => {
-    const url = URL.createObjectURL(file), img = new Image();
-    img.onload = () => {
-      const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-      const c = document.createElement('canvas');
-      c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url);
-      c.toBlob(b => res(b || file), 'image/jpeg', q);
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); res(file); };
-    img.src = url;
-  });
+function seg(options, cur, hrefOf) {
+  return `<nav class="seg">${options.map(([k, l]) => `<a href="${hrefOf(k)}" class="${k === cur ? 'on' : ''}">${l}</a>`).join('')}</nav>`;
 }
-function showPhoto(blob) {
+async function shareOrDownload(file) {
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: file.name }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+const icsEsc = s => String(s || '').replace(/[\\;,]/g, m => '\\' + m).replace(/\n/g, '\\n');
+function downloadICS(title, date, desc) {
+  const d = date.replace(/-/g, ''), e = addMonths(date, 0);
+  const end = new Date(Date.parse(e) + 864e5).toISOString().slice(0, 10).replace(/-/g, '');
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//catlab//TW', 'BEGIN:VEVENT',
+    `UID:${uid()}@catlab`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
+    `DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${end}`, `SUMMARY:${icsEsc(title)}`, `DESCRIPTION:${icsEsc(desc)}`,
+    'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEsc(title)}`, 'TRIGGER:-P3D', 'END:VALARM',
+    'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+  a.download = 'reminder.ics'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+/* ---------- 單隻貓的資料 ---------- */
+async function loadCat(id) {
+  const [cat, reports, events, items] = await Promise.all([
+    dbGet('cats', id), dbByIdx('reports', 'catId', id), dbByIdx('events', 'catId', id), getItems()]);
+  if (!cat) return null;
+  reports.sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt || '').localeCompare(b.createdAt || ''));
+  events.sort((a, b) => a.date.localeCompare(b.date));
+  return { cat, reports, events, items };
+}
+const itemByKey = (ctx, k) => k === 'WEIGHT' ? WEIGHT_ITEM : ctx.items.find(i => i.key === k);
+function seriesOf(ctx, key, from) {
+  let pts = key === 'WEIGHT'
+    ? ctx.events.filter(e => e.type === 'weight' && numOf(e.value) != null).map(e => ({ date: e.date, raw: String(e.value), num: numOf(e.value), range: null }))
+    : ctx.reports.map(r => ({ date: r.date, raw: r.values?.[key], num: numOf(r.values?.[key]), range: r.ranges?.[key] })).filter(p => p.num != null);
+  if (from) pts = pts.filter(p => p.date >= from);
+  return pts;
+}
+function itemsWithData(ctx, from) {
+  const list = ctx.items.filter(i => seriesOf(ctx, i.key, from).length);
+  if (seriesOf(ctx, 'WEIGHT', from).length) list.push(WEIGHT_ITEM);
+  return list;
+}
+// 與上一次（較早一份有這個項目的報告）相比
+function deltaOf(ctx, key, r) {
+  const idx = ctx.reports.indexOf(r), cur = numOf(r.values?.[key]);
+  if (cur == null) return null;
+  for (let i = idx - 1; i >= 0; i--) {
+    const p = numOf(ctx.reports[i].values?.[key]);
+    if (p != null) return cur - p;
+  }
+  return null;
+}
+function deltaTxt(d) {
+  if (d == null) return '';
+  if (Math.abs(d) < 1e-9) return '＝';
+  return (d > 0 ? '↑' : '↓') + fmtNum(Math.abs(d));
+}
+function nextDue(ctx) {
+  const last = ctx.reports[ctx.reports.length - 1];
+  return last && ctx.cat.recheckMonths ? addMonths(last.date, +ctx.cat.recheckMonths) : null;
+}
+function dueTxt(due) {
+  const d = daysBetween(today(), due);
+  return d > 0 ? `還有 ${d} 天` : d === 0 ? '就是今天' : `已超過 ${-d} 天`;
+}
+function rangeFrom(range) {
+  const m = { '1y': 1, '2y': 2, '3y': 3 }[range];
+  return m ? addYears(today(), -m) : null;
+}
+function eventRow(e) {
+  const t = evType(e.type);
+  return `<a class="evrow" href="#/event/${e.id}/edit"><span class="evi" aria-hidden="true">${t.icon}</span>
+    <div><b>${esc(e.title || t.label)}</b><div class="muted">${fmtDate(e.date)} · ${t.label}${e.type === 'weight' && e.value != null ? ` · ${esc(e.value)} kg` : ''}</div>
+    ${e.note ? `<div class="muted clamp">${esc(e.note)}</div>` : ''}</div></a>`;
+}
+
+/* ---------- 附件顯示 ---------- */
+function attThumb(p, removable) {
+  p.kind ||= 'image';
+  const img = p.kind === 'pdf' ? p.previews?.[0] : p.kind === 'image' ? p.blob : null;
+  return `<div class="ph" data-id="${p.id}">
+    ${img ? `<img src="${blobURL(img)}" alt="">` : `<div class="fileic">📄<small>${esc(p.name || '檔案')}</small></div>`}
+    ${p.kind === 'pdf' ? '<span class="tag">PDF</span>' : ''}
+    ${removable ? `<button type="button" class="rm" aria-label="移除">✕</button>` : ''}</div>`;
+}
+function openAttachment(p) {
+  p.kind ||= 'image';
+  const pages = p.kind === 'pdf' ? (p.previews || []) : p.kind === 'image' ? [p.blob] : [];
   const v = document.createElement('div');
   v.className = 'viewer';
-  const u = URL.createObjectURL(blob);
-  v.innerHTML = `<img src="${u}" alt="報告照片">`;
-  v.onclick = () => { URL.revokeObjectURL(u); v.remove(); };
+  const urls = pages.map(b => URL.createObjectURL(b));
+  v.innerHTML = `<div class="vbar"><button class="btn" data-a="close">✕ 關閉</button>
+      ${p.kind !== 'image' ? `<button class="btn" data-a="share">分享／開啟原檔</button>` : ''}</div>
+    <div class="vpages">${urls.map(u => `<img src="${u}" alt="">`).join('') || `<p style="color:#fff">${esc(p.name)}</p>`}</div>`;
+  v.onclick = async e => {
+    const a = e.target.dataset.a;
+    if (a === 'share') { await shareOrDownload(new File([p.blob], p.name || 'report', { type: p.blob.type })); return; }
+    if (a === 'close' || e.target === v || e.target.tagName === 'IMG') { urls.forEach(u => URL.revokeObjectURL(u)); v.remove(); }
+  };
   document.body.appendChild(v);
 }
 
@@ -182,10 +292,12 @@ async function route() {
     if (!p.length) return await viewHome();
     if (p[0] === 'cat' && p[1] === 'new') return await viewCatForm(null);
     if (p[0] === 'cat' && p[2] === 'edit') return await viewCatForm(p[1]);
-    if (p[0] === 'cat') return await viewCat(p[1], q.get('tab') || 'reports', q.get('item'));
+    if (p[0] === 'cat') return await viewCat(p[1], q);
     if (p[0] === 'report' && p[1] === 'new') return await viewReportForm(null, q.get('cat'));
     if (p[0] === 'report' && p[2] === 'edit') return await viewReportForm(p[1]);
-    if (p[0] === 'report') return await viewReport(p[1]);
+    if (p[0] === 'report') return await gotoReport(p[1]);
+    if (p[0] === 'event' && p[1] === 'new') return await viewEventForm(null, q.get('cat'), q.get('date'));
+    if (p[0] === 'event' && p[2] === 'edit') return await viewEventForm(p[1]);
     if (p[0] === 'settings') return await viewSettings();
     location.hash = '#/';
   } catch (e) {
@@ -193,29 +305,36 @@ async function route() {
     render(`<p class="err">發生錯誤：${esc(e.message)}</p>`, { back: '#/' });
   }
 }
+async function gotoReport(id) {
+  const r = await dbGet('reports', id);
+  if (!r) return location.replace('#/');
+  const ctx = await loadCat(r.catId);
+  const i = ctx.reports.length - 1 - ctx.reports.findIndex(x => x.id === id);
+  location.replace(catURL(r.catId, { tab: 'reports', view: 'paged', i }));
+}
 
 /* ================= 首頁：貓咪列表 ================= */
 async function viewHome() {
-  const [cats, reports] = await Promise.all([dbAll('cats'), dbAll('reports')]);
+  const cats = await dbAll('cats');
   cats.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
-  const cards = cats.map(c => {
-    const rs = reports.filter(r => r.catId === c.id).sort((a, b) => b.date.localeCompare(a.date));
-    const last = rs[0];
-    const ab = last ? abnormalCount(last) : 0;
-    return `<a class="card" href="#/cat/${c.id}">
-      <div class="row-between"><h2>${esc(c.name)}</h2>
-      ${last ? (ab ? `<span class="badge bad">▲▼ ${ab} 項異常</span>` : `<span class="badge ok">✓ 最近一次正常</span>`) : ''}</div>
+  const cards = [];
+  for (const c of cats) {
+    const ctx = await loadCat(c.id);
+    const last = ctx.reports[ctx.reports.length - 1], due = nextDue(ctx);
+    cards.push(`<a class="card" href="${catURL(c.id)}">
+      <div class="row-between"><h2>${esc(c.name)}</h2>${last ? badgeHTML(last) : ''}</div>
       <div class="muted">${[c.sex, ageTxt(c.birthday), c.breed].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</div>
-      <div class="muted">${rs.length ? `${rs.length} 份報告，最近 ${fmtDate(last.date)}` : '尚無報告'}</div>
-    </a>`;
-  }).join('');
-  render(cats.length ? cards : `<div class="empty"><div class="big">🐱</div>還沒有貓咪資料<br>按下方「新增貓咪」開始</div>`);
+      <div class="muted">${ctx.reports.length ? `${ctx.reports.length} 份報告，最近 ${fmtDate(last.date)}` : '尚無報告'}</div>
+      ${due ? `<div class="muted">⏰ 下次血檢 ${fmtDate(due)}（${dueTxt(due)}）</div>` : ''}
+    </a>`);
+  }
+  render(cards.length ? cards.join('') : `<div class="empty"><div class="big">🐱</div>還沒有貓咪資料<br>按下方「新增貓咪」開始</div>`);
   $('#app').insertAdjacentHTML('beforeend', `<a class="fab" href="#/cat/new">＋ 新增貓咪</a>`);
 }
 
 /* ================= 貓咪資料表單 ================= */
 async function viewCatForm(id) {
-  const c = id ? await dbGet('cats', id) : { id: uid(), name: '', birthday: '', sex: '', breed: '', note: '' };
+  const c = id ? await dbGet('cats', id) : { id: uid(), name: '', birthday: '', sex: '', breed: '', note: '', recheckMonths: '6' };
   if (!c) return (location.hash = '#/');
   render(`<form id="f" class="card">
     <label class="field"><span>名字 *</span><input name="name" required value="${esc(c.name)}"></label>
@@ -224,213 +343,398 @@ async function viewCatForm(id) {
       ${['', '公（已結紮）', '公', '母（已結紮）', '母'].map(s => `<option ${s === c.sex ? 'selected' : ''} value="${s}">${s || '未填'}</option>`).join('')}
     </select></label>
     <label class="field"><span>品種</span><input name="breed" value="${esc(c.breed)}"></label>
+    <label class="field"><span>血檢間隔（用來算下次血檢日）</span><select name="recheckMonths">
+      ${[['', '不提醒'], ['1', '每 1 個月'], ['2', '每 2 個月'], ['3', '每 3 個月'], ['6', '每 6 個月'], ['12', '每年']]
+        .map(([v, l]) => `<option value="${v}" ${String(c.recheckMonths || '') === v ? 'selected' : ''}>${l}</option>`).join('')}
+    </select></label>
     <label class="field"><span>備註（病史、用藥等）</span><textarea name="note">${esc(c.note)}</textarea></label>
     <button class="btn primary block">儲存</button>
-    ${id ? `<div class="btnrow"><button type="button" id="del" class="btn danger">刪除這隻貓和所有報告</button></div>` : ''}
-  </form>`, { title: id ? '編輯貓咪' : '新增貓咪', back: id ? `#/cat/${id}` : '#/' });
+    ${id ? `<div class="btnrow"><button type="button" id="del" class="btn danger">刪除這隻貓和所有資料</button></div>` : ''}
+  </form>`, { title: id ? '編輯貓咪' : '新增貓咪', back: id ? catURL(id) : '#/' });
   $('#f').onsubmit = async e => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    for (const k of ['name', 'birthday', 'sex', 'breed', 'note']) c[k] = String(fd.get(k) || '').trim();
+    for (const k of ['name', 'birthday', 'sex', 'breed', 'note', 'recheckMonths']) c[k] = String(fd.get(k) || '').trim();
     await dbPut('cats', c);
-    location.hash = `#/cat/${c.id}`;
+    location.hash = catURL(c.id);
   };
   if (id) $('#del').onclick = async () => {
-    if (!confirm(`確定刪除「${c.name}」和牠的所有報告？無法復原。`)) return;
+    if (!confirm(`確定刪除「${c.name}」和牠的所有報告、事件？無法復原。`)) return;
     await deleteCat(id); toast('已刪除'); location.hash = '#/';
   };
 }
 
-/* ================= 貓咪頁：報告列表 / 趨勢 ================= */
-async function viewCat(id, tab, itemKey) {
-  const c = await dbGet('cats', id);
-  if (!c) return (location.hash = '#/');
-  const reports = (await dbByIdx('reports', 'catId', id)).sort((a, b) => b.date.localeCompare(a.date));
-  const head = `<div class="card"><div class="row-between">
-      <div><h2>${esc(c.name)}</h2><div class="muted">${[c.sex, ageTxt(c.birthday), c.breed].filter(Boolean).map(esc).join(' · ')}</div></div>
-      <a class="btn" href="#/cat/${id}/edit">編輯</a></div>
-      ${c.note ? `<div class="muted" style="margin-top:8px;white-space:pre-wrap">${esc(c.note)}</div>` : ''}
-    </div>
-    <nav class="tabs"><a href="#/cat/${id}" class="${tab === 'reports' ? 'on' : ''}">報告</a>
-    <a href="#/cat/${id}?tab=trend" class="${tab === 'trend' ? 'on' : ''}">趨勢</a></nav>`;
-  const fab = `<a class="fab" href="#/report/new?cat=${id}">＋ 新增報告</a>`;
-
-  if (tab !== 'trend') {
-    const list = reports.map(r => {
-      const ab = abnormalCount(r), n = Object.keys(r.values || {}).length;
-      return `<a class="card" href="#/report/${r.id}"><div class="row-between">
-        <div><h2>${fmtDate(r.date)}</h2><div class="muted">${esc(r.clinic) || '&nbsp;'} · ${n} 項</div></div>
-        ${ab ? `<span class="badge bad">▲▼ ${ab} 項異常</span>` : `<span class="badge ok">✓ 全部正常</span>`}
-      </div></a>`;
-    }).join('');
-    render(head + (list || `<div class="empty"><div class="big">🩸</div>還沒有血檢報告</div>`) + fab, { title: c.name, back: '#/' });
-    return;
-  }
-
-  // 趨勢
-  const items = await getItems();
-  const asc = [...reports].reverse();
-  const used = items.filter(i => asc.some(r => numOf(r.values?.[i.key]) != null));
-  if (!used.length) {
-    render(head + `<div class="empty">至少要有一份報告才能看趨勢</div>` + fab, { title: c.name, back: '#/' });
-    return;
-  }
-  const prefer = ['CREA', 'SDMA', 'BUN', 'PHOS', 'HCT', 'ALT', 'T4', 'GLU'];
-  let sel = used.find(i => i.key === itemKey) ||
-    prefer.map(k => used.find(i => i.key === k)).find(i => i && asc.filter(r => numOf(r.values?.[i.key]) != null).length >= 2) ||
-    used[0];
-  const cols = asc.filter(r => Object.keys(r.values || {}).length);
-  let rowsHTML = '';
-  for (const g of GROUPS) {
-    const gi = used.filter(i => i.group === g);
-    if (!gi.length) continue;
-    rowsHTML += `<tr><th class="sticky muted" colspan="1" style="font-size:12px;cursor:default">${g}</th>${cols.map(() => '<td></td>').join('')}</tr>`;
-    rowsHTML += gi.map(i => `<tr data-key="${esc(i.key)}" class="${i.key === sel.key ? 'sel' : ''}">
-      <th class="sticky">${esc(i.abbr)}<small>${esc(i.unit)}</small></th>
-      ${cols.map(r => {
-        const raw = r.values?.[i.key]; const f = flagOf(raw, r.ranges?.[i.key]);
-        return `<td class="${f ? 'flag-' + f : ''}">${raw != null && raw !== '' ? esc(raw) + (f === 'H' ? ' ▲' : f === 'L' ? ' ▼' : '') : '<span class="muted">–</span>'}</td>`;
-      }).join('')}</tr>`).join('');
-  }
-  render(head + `
-    <div class="card">
-      <h3>${esc(sel.abbr)} ${esc(sel.name)}（${esc(sel.unit)}）<br><span style="font-weight:400;font-size:13px">參考範圍 ${rangeTxt(asc.filter(r => numOf(r.values?.[sel.key]) != null).pop()?.ranges?.[sel.key] || [sel.lo, sel.hi]) || '未設定'}</span></h3>
-      <div class="chart-wrap" id="chart"></div>
-      <div class="muted" style="margin-top:6px">淺色區塊為參考範圍；紅點表示超出範圍。點圖表可看數值。</div>
-    </div>
-    <div class="card" style="padding:8px 6px">
-      <h3 style="padding:4px 10px 0">歷次數值（點項目切換圖表）</h3>
-      <div class="matrix-wrap" id="mw"><table class="matrix">
-        <thead><tr><th class="sticky">項目</th>${cols.map(r => `<th>${fmtDate(r.date)}</th>`).join('')}</tr></thead>
-        <tbody>${rowsHTML}</tbody></table></div>
-    </div>` + fab, { title: c.name, back: '#/' });
-
-  const mw = $('#mw'); mw.scrollLeft = mw.scrollWidth;
-  $$('.matrix tbody tr[data-key]').forEach(tr => tr.onclick = () => {
-    history.replaceState(null, '', `#/cat/${id}?tab=trend&item=${encodeURIComponent(tr.dataset.key)}`);
-    const keep = window.scrollY; route().then(() => window.scrollTo(0, keep));
-  });
-  const pts = asc.map(r => ({ date: r.date, raw: r.values?.[sel.key], num: numOf(r.values?.[sel.key]), range: r.ranges?.[sel.key] }))
-    .filter(p => p.num != null);
-  drawChart($('#chart'), sel, pts);
+/* ================= 貓咪頁 ================= */
+async function viewCat(id, q) {
+  const ctx = await loadCat(id);
+  if (!ctx) return (location.hash = '#/');
+  const tab = q.get('tab') || 'overview';
+  const c = ctx.cat;
+  const tabs = [['overview', '總覽'], ['reports', '報告'], ['charts', '圖表'], ['calendar', '日曆']];
+  const head = `<div class="cathead"><div><div class="muted">${[c.sex, ageTxt(c.birthday), c.breed].filter(Boolean).map(esc).join(' · ')}</div></div>
+      <a href="#/cat/${id}/edit">編輯資料</a></div>
+    <nav class="tabs">${tabs.map(([k, l]) => `<a href="${catURL(id, { tab: k })}" class="${tab === k ? 'on' : ''}">${l}</a>`).join('')}</nav>`;
+  const fab = tab === 'calendar'
+    ? `<a class="fab" href="#/event/new?cat=${id}&date=${q.get('day') || today()}">＋ 新增事件</a>`
+    : `<a class="fab" href="#/report/new?cat=${id}">＋ 新增報告</a>`;
+  const fn = { overview: tabOverview, reports: tabReports, charts: tabCharts, calendar: tabCalendar }[tab] || tabOverview;
+  const body = await fn(ctx, q);
+  render(head + body.html + fab, { title: c.name, back: '#/' });
+  body.after?.();
 }
 
-/* ================= 趨勢圖（SVG，單一數列 + 參考範圍帶） ================= */
-function niceStep(x) {
-  const e = Math.pow(10, Math.floor(Math.log10(x))), f = x / e;
-  return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * e;
+/* ---------- 總覽 ---------- */
+function miniCard(ctx, item, from) {
+  const pts = seriesOf(ctx, item.key, from), last = pts[pts.length - 1];
+  const f = last ? flagOf(last.raw, last.range || [item.lo, item.hi]) : '';
+  return `<a class="mini" href="${catURL(ctx.cat.id, { tab: 'charts', item: item.key })}">
+    <div class="row-between"><b>${esc(item.abbr)}</b><span class="${f ? 'flag-' + f : ''}">${last ? esc(last.raw) + flagMark(f) : ''}</span></div>
+    <div class="muted small">${esc(item.unit)} · ${pts.length} 次</div>
+    <div class="mchart" data-key="${esc(item.key)}"></div></a>`;
 }
-function drawChart(el, item, pts) {
-  const W = Math.max(300, el.clientWidth || 340), H = 230;
-  const m = { l: 44, r: 52, t: 14, b: 30 };
-  const last = pts[pts.length - 1];
-  const [lo, hi] = last.range || [item.lo, item.hi];
-  const vs = pts.map(p => p.num).concat([lo, hi].filter(v => v != null));
-  let y0 = Math.min(...vs), y1 = Math.max(...vs);
-  if (y0 === y1) { y0 -= Math.abs(y0) * 0.2 || 1; y1 += Math.abs(y1) * 0.2 || 1; }
-  const pad = (y1 - y0) * 0.12; y0 -= pad; y1 += pad;
-  if (y0 < 0 && Math.min(...pts.map(p => p.num)) >= 0) y0 = 0;
-  const step = niceStep((y1 - y0) / 4);
-  y0 = Math.floor(y0 / step) * step; y1 = Math.ceil(y1 / step) * step;
-  const ts = pts.map(p => new Date(p.date).getTime());
-  const t0 = Math.min(...ts), t1 = Math.max(...ts);
-  const X = t => t1 === t0 ? (m.l + W - m.r) / 2 : m.l + (t - t0) / (t1 - t0) * (W - m.l - m.r);
-  const Y = v => m.t + (y1 - v) / (y1 - y0) * (H - m.t - m.b);
-  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(item.abbr)} 趨勢圖">`;
-  // 參考範圍帶
-  if (lo != null || hi != null) {
-    const top = Y(hi != null ? Math.min(hi, y1) : y1), bot = Y(lo != null ? Math.max(lo, y0) : y0);
-    s += `<rect class="band" x="${m.l}" y="${top}" width="${W - m.l - m.r}" height="${Math.max(0, bot - top)}"/>`;
+function drawMinis(ctx, from) {
+  $$('.mchart').forEach(el => { const it = itemByKey(ctx, el.dataset.key); drawChart(el, it, seriesOf(ctx, it.key, from), { compact: true }); });
+}
+function tabOverview(ctx) {
+  const { cat, reports, events } = ctx, last = reports[reports.length - 1];
+  let h = '';
+  if (!last) {
+    h += `<div class="empty"><div class="big">🩸</div>還沒有血檢報告<br>按「新增報告」輸入第一份</div>`;
+  } else {
+    const abn = ctx.items.filter(i => flagOf(last.values?.[i.key], last.ranges?.[i.key]));
+    h += `<a class="card" href="${catURL(cat.id, { tab: 'reports', view: 'paged', i: 0 })}">
+      <div class="row-between"><div><div class="muted">最近一次血檢</div><h2>${fmtDate(last.date)}</h2>
+      <div class="muted">${esc(last.clinic)}</div></div>${badgeHTML(last)}</div>
+      ${abn.length ? `<div class="chips">${abn.map(i => {
+        const f = flagOf(last.values[i.key], last.ranges?.[i.key]), d = deltaTxt(deltaOf(ctx, i.key, last));
+        return `<span class="chip flag-${f}">${esc(i.abbr)} ${esc(last.values[i.key])}${flagMark(f)}${d ? `<small>${d}</small>` : ''}</span>`;
+      }).join('')}</div><div class="muted small" style="margin-top:6px">小字是和上一次相比的變化</div>` : ''}
+    </a>`;
   }
-  for (let v = y0; v <= y1 + step / 2; v += step) {
-    s += `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}"/>`;
-    s += `<text class="ax" x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${fmtNum(v)}</text>`;
-  }
-  // 日期標籤（頭、尾）
-  const xl = pts.length === 1 ? [[pts[0], 'middle']] : [[pts[0], 'start'], [last, 'end']];
-  xl.forEach(([p, a]) => { s += `<text class="ax" x="${X(new Date(p.date).getTime())}" y="${H - 8}" text-anchor="${a}">${fmtDate(p.date)}</text>`; });
-  s += `<line class="xh" id="xh" y1="${m.t}" y2="${H - m.b}" x1="-10" x2="-10" visibility="hidden"/>`;
-  if (pts.length > 1) s += `<path class="ln" d="${pts.map((p, i) => `${i ? 'L' : 'M'}${X(ts[i])},${Y(p.num)}`).join('')}"/>`;
-  pts.forEach((p, i) => {
-    const f = flagOf(p.raw, p.range || [item.lo, item.hi]);
-    s += `<circle class="pt ${f ? 'out' : ''}" cx="${X(ts[i])}" cy="${Y(p.num)}" r="5"/>`;
-  });
-  s += `<text class="endlbl" x="${X(ts[ts.length - 1]) + 9}" y="${Y(last.num) + 4}">${esc(last.raw)}</text>`;
-  s += `<rect id="hit" x="0" y="0" width="${W}" height="${H}" fill="transparent"/></svg><div class="tip" id="tip"></div>`;
-  el.innerHTML = s;
-
-  const svg = $('svg', el), tip = $('#tip', el), xh = $('#xh', el);
-  const show = ev => {
-    const r = svg.getBoundingClientRect(), k = W / r.width;
-    const x = (ev.clientX - r.left) * k;
-    let bi = 0; ts.forEach((t, i) => { if (Math.abs(X(t) - x) < Math.abs(X(ts[bi]) - x)) bi = i; });
-    const p = pts[bi], f = flagOf(p.raw, p.range || [item.lo, item.hi]);
-    const px = X(ts[bi]);
-    xh.setAttribute('x1', px); xh.setAttribute('x2', px); xh.setAttribute('visibility', 'visible');
-    tip.innerHTML = `${fmtDate(p.date)}<br><b>${esc(p.raw)} ${esc(item.unit)}</b> · ${FLAG_TXT[f]}`;
-    const left = Math.min(Math.max(px / k, 70), r.width - 70);
-    tip.style.left = left + 'px'; tip.style.top = (Y(p.num) / k) + 'px';
-    tip.classList.add('on');
+  const due = nextDue(ctx);
+  h += `<div class="card"><div class="muted">下次血檢</div>${due
+    ? `<div class="row-between"><div><h2>${fmtDate(due)}</h2><div class="muted">${dueTxt(due)}（每 ${cat.recheckMonths} 個月）</div></div>
+       <button class="btn" id="ics">加入行事曆</button></div>`
+    : `<div class="muted">${reports.length ? '到「編輯資料」設定血檢間隔，就會自動算出下次日期' : '輸入報告後會顯示'}</div>`}</div>`;
+  const keys = ['CREA', 'SDMA', 'BUN', 'PHOS', 'HCT', 'ALT', 'T4', 'GLU', 'WEIGHT'];
+  let avail = keys.map(k => itemByKey(ctx, k)).filter(i => i && seriesOf(ctx, i.key).length >= 2);
+  // 曾經異常的項目也放進來
+  ctx.items.forEach(i => { if (!avail.includes(i) && seriesOf(ctx, i.key).length >= 2 && reports.some(r => flagOf(r.values?.[i.key], r.ranges?.[i.key]))) avail.push(i); });
+  avail = avail.slice(0, 8);
+  if (avail.length) h += `<div class="sec row-between"><span>重點項目趨勢</span><a href="${catURL(cat.id, { tab: 'charts', mode: 'multi' })}">全部項目 ›</a></div>
+    <div class="multi">${avail.map(i => miniCard(ctx, i)).join('')}</div>`;
+  const upcoming = events.filter(e => e.date > today()).slice(0, 3);
+  const recent = events.filter(e => e.date <= today()).slice(-5).reverse();
+  h += `<div class="card"><div class="row-between"><h3 style="margin:0">事件</h3><a href="${catURL(cat.id, { tab: 'calendar' })}">看日曆 ›</a></div>
+    ${upcoming.length ? `<div class="muted small" style="margin-top:8px">即將到來</div>${upcoming.map(eventRow).join('')}` : ''}
+    ${recent.length ? `<div class="muted small" style="margin-top:8px">最近</div>${recent.map(eventRow).join('')}`
+      : (upcoming.length ? '' : `<div class="muted" style="margin-top:8px">還沒有事件。可以在日曆記錄看診、用藥、症狀、體重等。</div>`)}
+  </div>`;
+  return {
+    html: h,
+    after() {
+      drawMinis(ctx);
+      const b = $('#ics'); if (b) b.onclick = () => downloadICS(`${cat.name} 血檢`, due, '貓咪血檢紀錄提醒');
+    },
   };
-  const hide = () => { tip.classList.remove('on'); xh.setAttribute('visibility', 'hidden'); };
-  svg.addEventListener('pointermove', show);
-  svg.addEventListener('pointerdown', show);
-  svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hide(); });
 }
 
-/* ================= 報告檢視 ================= */
-async function viewReport(id) {
-  const r = await dbGet('reports', id);
-  if (!r) return (location.hash = '#/');
-  const [c, items, photos] = await Promise.all([dbGet('cats', r.catId), getItems(), dbByIdx('photos', 'reportId', id)]);
+/* ---------- 報告：逐份 / 全部 / 清單 ---------- */
+function reportTablesHTML(ctx, r) {
   let body = '';
   for (const g of GROUPS) {
-    const gi = items.filter(i => i.group === g && r.values?.[i.key] != null && r.values[i.key] !== '');
+    const gi = ctx.items.filter(i => i.group === g && r.values?.[i.key] != null && r.values[i.key] !== '');
     if (!gi.length) continue;
     body += `<div class="card"><h3>${g}</h3><table class="rtable">
-      <colgroup><col style="width:46%"><col style="width:26%"><col style="width:28%"></colgroup>
-      <tr><th>項目</th><th style="text-align:right">數值</th><th style="text-align:right">參考範圍</th></tr>
+      <colgroup><col style="width:36%"><col style="width:23%"><col style="width:17%"><col style="width:24%"></colgroup>
+      <tr><th>項目</th><th class="ra">數值</th><th class="ra">比上次</th><th class="ra">參考範圍</th></tr>
       ${gi.map(i => {
         const f = flagOf(r.values[i.key], r.ranges?.[i.key]);
         return `<tr class="${f ? 'abn-' + f : ''}"><td class="nm">${esc(i.abbr)}<small>${esc(i.name)}</small></td>
-          <td class="v ${f ? 'flag-' + f : ''}">${esc(r.values[i.key])} ${f === 'H' ? '▲' : f === 'L' ? '▼' : ''}<br><small class="muted" style="font-weight:400">${esc(i.unit)}</small></td>
+          <td class="v ${f ? 'flag-' + f : ''}">${esc(r.values[i.key])}${flagMark(f)}<small>${esc(i.unit)}</small></td>
+          <td class="d">${deltaTxt(deltaOf(ctx, i.key, r))}</td>
           <td class="r">${rangeTxt(r.ranges?.[i.key])}</td></tr>`;
       }).join('')}</table></div>`;
   }
-  const ab = abnormalCount(r);
-  render(`<div class="card"><div class="row-between">
-      <div><h2>${fmtDate(r.date)}</h2><div class="muted">${esc(c?.name)}${r.clinic ? ' · ' + esc(r.clinic) : ''}</div></div>
-      ${ab ? `<span class="badge bad">▲▼ ${ab} 項異常</span>` : `<span class="badge ok">✓ 全部正常</span>`}</div>
-      ${r.note ? `<div style="margin-top:8px;white-space:pre-wrap">${esc(r.note)}</div>` : ''}
-    </div>
-    ${body || '<div class="empty">這份報告沒有填任何數值</div>'}
-    ${photos.length ? `<div class="card"><h3>報告照片</h3><div class="photos">${photos.map(p => `<div class="ph" data-id="${p.id}"><img src="${blobURL(p.blob)}" alt="報告照片"></div>`).join('')}</div></div>` : ''}
-    <div class="btnrow"><a class="btn primary" href="#/report/${id}/edit">編輯</a><button id="del" class="btn danger">刪除</button></div>
-  `, { title: '血檢報告', back: `#/cat/${r.catId}` });
-  $$('.photos .ph').forEach(el => el.onclick = () => showPhoto(photos.find(p => p.id === el.dataset.id).blob));
-  $('#del').onclick = async () => {
-    if (!confirm(`確定刪除 ${fmtDate(r.date)} 的報告？`)) return;
-    await deleteReport(id); toast('已刪除'); location.hash = `#/cat/${r.catId}`;
+  // 不在項目清單裡的數值（例如已刪除的自訂項目）
+  const known = new Set(ctx.items.map(i => i.key));
+  const extra = Object.keys(r.values || {}).filter(k => !known.has(k));
+  if (extra.length) body += `<div class="card"><h3>其他</h3>${extra.map(k => `<div>${esc(k.replace(/^C_/, ''))}：${esc(r.values[k])}</div>`).join('')}</div>`;
+  return body || '<div class="empty">這份報告沒有填任何數值</div>';
+}
+async function tabReports(ctx, q) {
+  const id = ctx.cat.id, view = q.get('view') || 'paged';
+  const segH = seg([['paged', '逐份'], ['all', '全部'], ['list', '清單']], view, v => catURL(id, { tab: 'reports', view: v }));
+  const desc = [...ctx.reports].reverse();
+  if (!desc.length) return { html: segH + `<div class="empty"><div class="big">🩸</div>還沒有血檢報告</div>` };
+
+  if (view === 'list') {
+    return {
+      html: segH + desc.map((r, i) => `<a class="card" href="${catURL(id, { tab: 'reports', view: 'paged', i })}"><div class="row-between">
+        <div><h2>${fmtDate(r.date)}</h2><div class="muted">${esc(r.clinic) || '&nbsp;'} · ${Object.keys(r.values || {}).length} 項</div></div>
+        ${badgeHTML(r)}</div></a>`).join(''),
+    };
+  }
+
+  if (view === 'all') {
+    const onlyAbn = q.get('abn') === '1', grp = q.get('grp') || '';
+    const cols = ctx.reports.filter(r => Object.keys(r.values || {}).length);
+    let used = ctx.items.filter(i => cols.some(r => r.values?.[i.key] != null && r.values[i.key] !== ''));
+    if (onlyAbn) used = used.filter(i => cols.some(r => flagOf(r.values?.[i.key], r.ranges?.[i.key])));
+    if (grp) used = used.filter(i => i.group === grp);
+    let rows = '';
+    for (const g of GROUPS) {
+      const gi = used.filter(i => i.group === g);
+      if (!gi.length) continue;
+      rows += `<tr class="gh"><th class="sticky">${g}</th>${cols.map(() => '<td></td>').join('')}</tr>`;
+      rows += gi.map(i => `<tr data-key="${esc(i.key)}"><th class="sticky">${esc(i.abbr)}<small>${esc(i.unit)}</small></th>
+        ${cols.map(r => {
+          const raw = r.values?.[i.key], f = flagOf(raw, r.ranges?.[i.key]);
+          return `<td class="${f ? 'flag-' + f : ''}">${raw != null && raw !== '' ? esc(raw) + flagMark(f) : '<span class="muted">–</span>'}</td>`;
+        }).join('')}</tr>`).join('');
+    }
+    return {
+      html: segH + `<div class="filters">
+          <label class="check"><input type="checkbox" id="abn" ${onlyAbn ? 'checked' : ''}> 只看曾經異常的項目</label>
+          <select id="grp"><option value="">全部分類</option>${GROUPS.map(g => `<option ${g === grp ? 'selected' : ''}>${g}</option>`).join('')}</select>
+        </div>
+        <div class="card" style="padding:8px 6px">
+          <div class="matrix-wrap" id="mw"><table class="matrix">
+            <thead><tr><th class="sticky">項目</th>${cols.map((r, ci) => `<th><a href="${catURL(id, { tab: 'reports', view: 'paged', i: cols.length - 1 - ci })}">${fmtDate(r.date)}</a></th>`).join('')}</tr></thead>
+            <tbody>${rows || `<tr><td class="muted" style="text-align:left">沒有符合的項目</td></tr>`}</tbody></table></div>
+          <div class="muted small" style="padding:6px 10px">點項目看折線圖，點日期看那一份報告。左右滑動看更多日期。</div>
+        </div>
+        <button class="btn block" id="csv">匯出 CSV（可用 Excel／Numbers 開）</button>`,
+      after() {
+        const mw = $('#mw'); mw.scrollLeft = mw.scrollWidth;
+        const upd = () => location.replace(catURL(id, { tab: 'reports', view: 'all', abn: $('#abn').checked ? '1' : '', grp: $('#grp').value }));
+        $('#abn').onchange = upd; $('#grp').onchange = upd;
+        $$('.matrix tbody tr[data-key] th').forEach(th => th.onclick = () => { location.hash = catURL(id, { tab: 'charts', item: th.parentElement.dataset.key }); });
+        $('#csv').onclick = () => {
+          const cell = s => `"${String(s ?? '').replace(/"/g, '""')}"`;
+          const lines = [['項目', '名稱', '單位', ...cols.map(r => r.date)].map(cell).join(',')];
+          used.forEach(i => lines.push([i.abbr, i.name, i.unit, ...cols.map(r => r.values?.[i.key] ?? '')].map(cell).join(',')));
+          shareOrDownload(new File(['﻿' + lines.join('\r\n')], `${ctx.cat.name}-血檢-${today()}.csv`, { type: 'text/csv' }));
+        };
+      },
+    };
+  }
+
+  // 逐份
+  const i = Math.min(Math.max(+q.get('i') || 0, 0), desc.length - 1), r = desc[i];
+  const nav = `<div class="pager">
+    ${i < desc.length - 1 ? `<a class="btn" href="${catURL(id, { tab: 'reports', view: 'paged', i: i + 1 })}">‹ 較舊</a>` : '<span class="btn ghost">‹ 較舊</span>'}
+    <span class="muted">${i + 1} / ${desc.length}</span>
+    ${i > 0 ? `<a class="btn" href="${catURL(id, { tab: 'reports', view: 'paged', i: i - 1 })}">較新 ›</a>` : '<span class="btn ghost">較新 ›</span>'}
+  </div>`;
+  const photos = await dbByIdx('photos', 'reportId', r.id);
+  return {
+    html: segH + nav + `<div id="page">
+      <div class="card"><div class="row-between">
+        <div><h2>${fmtDate(r.date)}</h2><div class="muted">${esc(r.clinic) || '&nbsp;'}</div></div>${badgeHTML(r)}</div>
+        ${r.note ? `<div style="margin-top:8px;white-space:pre-wrap">${esc(r.note)}</div>` : ''}
+      </div>
+      ${reportTablesHTML(ctx, r)}
+      ${photos.length ? `<div class="card"><h3>報告照片／檔案</h3><div class="photos">${photos.map(p => attThumb(p)).join('')}</div></div>` : ''}
+      <div class="btnrow"><a class="btn primary" href="#/report/${r.id}/edit">編輯</a><button id="del" class="btn danger">刪除</button></div>
+      </div>`,
+    after() {
+      $$('.photos .ph').forEach(el => el.onclick = () => openAttachment(photos.find(p => p.id === el.dataset.id)));
+      $('#del').onclick = async () => {
+        if (!confirm(`確定刪除 ${fmtDate(r.date)} 的報告？`)) return;
+        await deleteReport(r.id); toast('已刪除'); location.replace(catURL(id, { tab: 'reports', view: 'paged', i: Math.max(0, i - 1) }));
+      };
+      // 左右滑動翻頁
+      let sx = null, sy = null;
+      const pg = $('#page');
+      pg.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+      pg.addEventListener('touchend', e => {
+        if (sx == null) return;
+        const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+        if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+        const ni = dx < 0 ? i + 1 : i - 1;   // 往左滑 = 較舊
+        if (ni >= 0 && ni < desc.length) location.replace(catURL(id, { tab: 'reports', view: 'paged', i: ni }));
+      });
+    },
+  };
+}
+
+/* ---------- 圖表：單項 / 多項並列 ---------- */
+function tabCharts(ctx, q) {
+  const id = ctx.cat.id, mode = q.get('mode') || 'single', range = q.get('range') || 'all', from = rangeFrom(range);
+  const showEv = q.get('ev') !== '0';
+  const all = itemsWithData(ctx);
+  const segH = seg([['single', '單項折線圖'], ['multi', '多項並列']], mode, v => catURL(id, { tab: 'charts', mode: v, range, item: q.get('item') }));
+  const rangeH = `<div class="chips-nav">${[['all', '全部'], ['3y', '近3年'], ['2y', '近2年'], ['1y', '近1年']]
+    .map(([k, l]) => `<a class="chipbtn ${k === range ? 'on' : ''}" href="${catURL(id, { tab: 'charts', mode, range: k, item: q.get('item'), abn: q.get('abn'), ev: q.get('ev') })}">${l}</a>`).join('')}</div>`;
+  if (!all.length) return { html: segH + `<div class="empty">至少要有一份報告（或一筆體重）才能畫圖</div>` };
+
+  if (mode === 'multi') {
+    const onlyAbn = q.get('abn') === '1';
+    let list = itemsWithData(ctx, from);
+    if (onlyAbn) list = list.filter(i => seriesOf(ctx, i.key, from).some(p => flagOf(p.raw, p.range || [i.lo, i.hi])));
+    let h = '';
+    for (const g of CHART_GROUPS) {
+      const gi = list.filter(i => i.group === g);
+      if (gi.length) h += `<div class="sec">${g}</div><div class="multi">${gi.map(i => miniCard(ctx, i, from)).join('')}</div>`;
+    }
+    return {
+      html: segH + rangeH + `<label class="check"><input type="checkbox" id="abn" ${onlyAbn ? 'checked' : ''}> 只看曾經異常的項目</label>`
+        + (h || '<div class="empty">這段期間沒有數值</div>'),
+      after() {
+        drawMinis(ctx, from);
+        $('#abn').onchange = e => location.replace(catURL(id, { tab: 'charts', mode, range, abn: e.target.checked ? '1' : '' }));
+      },
+    };
+  }
+
+  const prefer = ['CREA', 'SDMA', 'BUN', 'PHOS', 'HCT', 'ALT', 'T4', 'GLU'];
+  const sel = all.find(i => i.key === q.get('item'))
+    || prefer.map(k => all.find(i => i.key === k)).find(i => i && seriesOf(ctx, i.key).length >= 2) || all[0];
+  const pts = seriesOf(ctx, sel.key, from);
+  const evs = showEv ? ctx.events.filter(e => (!from || e.date >= from) && e.type !== 'weight') : [];
+  const nums = pts.map(p => p.num);
+  const outN = pts.filter(p => flagOf(p.raw, p.range || [sel.lo, sel.hi])).length;
+  const lastRange = pts.length ? (pts[pts.length - 1].range || [sel.lo, sel.hi]) : [sel.lo, sel.hi];
+  const opts = CHART_GROUPS.map(g => {
+    const gi = all.filter(i => i.group === g);
+    return gi.length ? `<optgroup label="${g}">${gi.map(i => `<option value="${esc(i.key)}" ${i === sel ? 'selected' : ''}>${esc(i.abbr)} ${esc(i.name !== i.abbr ? i.name : '')}</option>`).join('')}</optgroup>` : '';
+  }).join('');
+  const descPts = [...pts].reverse();
+  return {
+    html: segH + `<select id="item" aria-label="選擇項目">${opts}</select>` + rangeH + `
+      <div class="card">
+        <h3>${esc(sel.abbr)} ${sel.name !== sel.abbr ? esc(sel.name) : ''}（${esc(sel.unit)}）
+          ${rangeTxt(lastRange) ? `<br><span class="small" style="font-weight:400">參考範圍 ${rangeTxt(lastRange)}</span>` : ''}</h3>
+        <div class="chart-wrap" id="chart"></div>
+        <div class="muted small" style="margin-top:6px">淺色區塊是參考範圍，紅點表示超出範圍${evs.length ? '，底部◆是事件' : ''}。點圖表看數值。</div>
+        <label class="check" style="margin:8px 0 0"><input type="checkbox" id="ev" ${showEv ? 'checked' : ''}> 在圖上標出日曆事件</label>
+      </div>
+      ${pts.length ? `<div class="stats">
+        <div><span class="muted">最新</span><b>${esc(pts[pts.length - 1].raw)}</b></div>
+        <div><span class="muted">最高</span><b>${fmtNum(Math.max(...nums))}</b></div>
+        <div><span class="muted">最低</span><b>${fmtNum(Math.min(...nums))}</b></div>
+        <div><span class="muted">超出範圍</span><b>${outN} / ${pts.length}</b></div></div>` : ''}
+      <div class="card"><table class="rtable">
+        <tr><th>日期</th><th class="ra">數值</th><th class="ra">比上次</th><th class="ra">狀態</th></tr>
+        ${descPts.map((p, k) => {
+          const f = flagOf(p.raw, p.range || [sel.lo, sel.hi]), prev = descPts[k + 1];
+          return `<tr><td>${fmtDate(p.date)}</td><td class="v ${f ? 'flag-' + f : ''}">${esc(p.raw)}</td>
+            <td class="d">${prev ? deltaTxt(p.num - prev.num) : ''}</td><td class="r ${f ? 'flag-' + f : ''}">${FLAG_TXT[f]}</td></tr>`;
+        }).join('')}
+      </table></div>`,
+    after() {
+      drawChart($('#chart'), sel, pts, { events: evs });
+      $('#item').onchange = e => location.replace(catURL(id, { tab: 'charts', mode, range, item: e.target.value, ev: q.get('ev') }));
+      $('#ev').onchange = e => location.replace(catURL(id, { tab: 'charts', mode, range, item: sel.key, ev: e.target.checked ? '' : '0' }));
+    },
+  };
+}
+
+/* ---------- 日曆 ---------- */
+function tabCalendar(ctx, q) {
+  const id = ctx.cat.id, t = today();
+  const sel = q.get('day') || t;
+  const month = q.get('month') || sel.slice(0, 7);
+  const [y, m] = month.split('-').map(Number);
+  const startDow = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+  const nDays = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const prevM = new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
+  const nextM = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7);
+  const due = nextDue(ctx);
+  const byDay = {};
+  const add = (d, k, v) => { (byDay[d] ||= { r: [], e: [] })[k].push(v); };
+  ctx.reports.forEach(r => add(r.date, 'r', r));
+  ctx.events.forEach(e => add(e.date, 'e', e));
+  let cells = '';
+  for (let i = 0; i < startDow; i++) cells += '<span></span>';
+  for (let d = 1; d <= nDays; d++) {
+    const ds = `${month}-${String(d).padStart(2, '0')}`, x = byDay[ds];
+    const icons = [];
+    if (x?.r.length) icons.push('🩸');
+    x?.e.forEach(e => icons.push(evType(e.type).icon));
+    if (ds === due) icons.push('⏰');
+    cells += `<a class="day ${ds === sel ? 'sel' : ''} ${ds === t ? 'today' : ''}" href="${catURL(id, { tab: 'calendar', month, day: ds })}">
+      <span class="dn">${d}</span><span class="dic">${[...new Set(icons)].slice(0, 3).join('')}</span></a>`;
+  }
+  const dx = byDay[sel] || { r: [], e: [] };
+  const desc = [...ctx.reports].reverse();
+  const dayList = dx.r.map(r => `<a class="evrow" href="${catURL(id, { tab: 'reports', view: 'paged', i: desc.indexOf(r) })}"><span class="evi">🩸</span>
+      <div><b>血檢報告</b><div class="muted">${[esc(r.clinic), abnormalKeys(r).length ? `${abnormalKeys(r).length} 項異常` : '全部正常'].filter(Boolean).join(' · ')}</div></div></a>`).join('')
+    + dx.e.map(eventRow).join('')
+    + (sel === due ? `<div class="evrow"><span class="evi">⏰</span><div><b>建議血檢日</b><div class="muted">依每 ${ctx.cat.recheckMonths} 個月計算</div></div></div>` : '');
+  const monthEvents = ctx.events.filter(e => e.date.startsWith(month));
+  const legend = EVENT_TYPES.map(t => `${t.icon} ${t.label}`).join('　') + '　🩸 血檢　⏰ 建議血檢日';
+  return {
+    html: `<div class="card cal">
+        <div class="row-between calhead">
+          <a class="btn" href="${catURL(id, { tab: 'calendar', month: prevM, day: sel })}" aria-label="上個月">‹</a>
+          <b>${y} 年 ${m} 月</b>
+          <a class="btn" href="${catURL(id, { tab: 'calendar', month: nextM, day: sel })}" aria-label="下個月">›</a>
+        </div>
+        <div class="grid7 dow">${['日', '一', '二', '三', '四', '五', '六'].map(d => `<span>${d}</span>`).join('')}</div>
+        <div class="grid7">${cells}</div>
+        ${month !== t.slice(0, 7) ? `<div style="text-align:center;margin-top:8px"><a href="${catURL(id, { tab: 'calendar' })}">回到今天</a></div>` : ''}
+      </div>
+      <div class="card"><h3 style="margin:0">${fmtDate(sel)}</h3>
+        ${dayList || '<div class="muted" style="margin-top:8px">這天沒有紀錄</div>'}</div>
+      ${monthEvents.length ? `<div class="card"><h3>本月事件（${monthEvents.length}）</h3>${monthEvents.map(eventRow).join('')}</div>` : ''}
+      <div class="muted small" style="line-height:1.9">${legend}</div>`,
+  };
+}
+
+/* ================= 事件表單 ================= */
+async function viewEventForm(id, catId, date) {
+  const e = id ? await dbGet('events', id) : { id: uid(), catId, date: date || today(), type: 'visit', title: '', note: '', value: null };
+  if (!e) return (location.hash = '#/');
+  const c = await dbGet('cats', e.catId);
+  if (!c) return (location.hash = '#/');
+  const back = catURL(e.catId, { tab: 'calendar', day: e.date });
+  render(`<form id="f" class="card">
+    <label class="field"><span>日期 *</span><input name="date" type="date" required value="${esc(e.date)}"></label>
+    <div class="field"><span class="muted small">類型</span><div class="typegrid">
+      ${EVENT_TYPES.map(t => `<label class="typebtn"><input type="radio" name="type" value="${t.k}" ${t.k === e.type ? 'checked' : ''}><span>${t.icon}<br>${t.label}</span></label>`).join('')}
+    </div></div>
+    <label class="field" id="wf"><span>體重（kg）</span><input name="value" inputmode="decimal" value="${e.value ?? ''}"></label>
+    <label class="field"><span>標題</span><input name="title" value="${esc(e.title)}" placeholder="例如：開始吃腎臟處方飼料、嘔吐、回診"></label>
+    <label class="field"><span>備註</span><textarea name="note">${esc(e.note)}</textarea></label>
+    <button class="btn primary block">儲存</button>
+    ${id ? `<div class="btnrow"><button type="button" id="del" class="btn danger">刪除事件</button></div>` : ''}
+  </form>`, { title: `${c.name} · ${id ? '編輯事件' : '新增事件'}`, back });
+  const syncW = () => { $('#wf').hidden = $('input[name=type]:checked').value !== 'weight'; };
+  $$('input[name=type]').forEach(r => r.onchange = syncW); syncW();
+  $('#f').onsubmit = async ev => {
+    ev.preventDefault();
+    const fd = new FormData(ev.target);
+    e.date = fd.get('date'); e.type = fd.get('type');
+    e.title = String(fd.get('title') || '').trim(); e.note = String(fd.get('note') || '').trim();
+    e.value = e.type === 'weight' ? numOf(fd.get('value')) : null;
+    if (e.type === 'weight' && e.value == null) return alert('請輸入體重');
+    await dbPut('events', e); toast('已儲存');
+    location.hash = catURL(e.catId, { tab: 'calendar', day: e.date });
+  };
+  if (id) $('#del').onclick = async () => {
+    if (!confirm('刪除這個事件？')) return;
+    await dbDel('events', id); toast('已刪除'); location.hash = back;
   };
 }
 
 /* ================= 報告表單 ================= */
 async function viewReportForm(id, catId) {
-  const r = id ? await dbGet('reports', id) : { id: uid(), catId, date: today(), clinic: '', note: '', values: {}, ranges: {} };
+  const r = id ? await dbGet('reports', id) : { id: uid(), catId, date: today(), clinic: '', note: '', values: {}, ranges: {}, createdAt: new Date().toISOString() };
   if (!r) return (location.hash = '#/');
-  const [c, items, oldPhotos, prevClinic] = await Promise.all([
-    dbGet('cats', r.catId), getItems(), id ? dbByIdx('photos', 'reportId', id) : [],
-    id ? null : dbByIdx('reports', 'catId', r.catId).then(rs => rs.sort((a, b) => b.date.localeCompare(a.date))[0]?.clinic || ''),
-  ]);
-  if (!c) return (location.hash = '#/');
-  if (!id && prevClinic) r.clinic = prevClinic;
-  const removed = new Set(); const added = [];
+  const ctx = await loadCat(r.catId);
+  if (!ctx) return (location.hash = '#/');
+  const items = ctx.items;
+  const oldPhotos = id ? await dbByIdx('photos', 'reportId', id) : [];
+  if (!id) r.clinic = ctx.reports[ctx.reports.length - 1]?.clinic || '';
+  const removed = new Set(), added = [];
 
   const groupsHTML = GROUPS.map(g => {
     const gi = items.filter(i => i.group === g);
     if (!gi.length) return '';
     const filled = gi.filter(i => r.values[i.key] != null && r.values[i.key] !== '').length;
-    return `<details class="group" ${!id || filled ? 'open' : ''}><summary>${g}</summary><div class="items">
+    return `<details class="group" data-g="${g}" ${!id || filled ? 'open' : ''}><summary>${g}</summary><div class="items">
       ${gi.map(i => {
         const rg = r.ranges?.[i.key] || [i.lo, i.hi], v = r.values[i.key] ?? '';
         return `<div class="irow ${v !== '' ? 'filled' : ''}" data-key="${esc(i.key)}">
@@ -445,58 +749,119 @@ async function viewReportForm(id, catId) {
 
   render(`<form id="f">
     <div class="card">
+      <h3>報告照片或檔案</h3>
+      <div class="btn3">
+        <label class="btn">📷<br>拍照<input type="file" accept="image/*" capture="environment" hidden class="pick"></label>
+        <label class="btn">🖼️<br>相簿<input type="file" accept="image/*" multiple hidden class="pick"></label>
+        <label class="btn">📁<br>檔案<input type="file" accept="image/*,application/pdf,.pdf,.txt,.csv,text/plain,text/csv" multiple hidden class="pick"></label>
+      </div>
+      <label class="check" style="margin:10px 0 0"><input type="checkbox" id="autoRead" ${id ? '' : 'checked'}> 自動辨識報告上的數值（需要網路）</label>
+      <div id="status" class="note" hidden></div>
+      <div class="photos" id="phs" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
       <label class="field"><span>檢驗日期 *</span><input name="date" type="date" required value="${esc(r.date)}"></label>
       <label class="field"><span>醫院／檢驗所</span><input name="clinic" value="${esc(r.clinic)}"></label>
       <label class="field"><span>備註（醫生說明、症狀、用藥）</span><textarea name="note">${esc(r.note)}</textarea></label>
     </div>
-    <div class="card">
-      <h3>報告照片</h3>
-      <div class="photos" id="phs"></div>
-      <label class="btn block" style="margin-top:10px">📷 拍照或選照片<input id="pick" type="file" accept="image/*" multiple hidden></label>
-    </div>
-    <label class="check"><input type="checkbox" id="showR"> 修改這份報告的參考範圍（各檢驗所不同）</label>
-    <div class="muted" style="margin-bottom:10px">只要填報告上有的項目，其他留空即可。可以輸入「&lt;0.1」這類數值。</div>
+    <label class="check"><input type="checkbox" id="onlyFilled"> 只顯示已填的項目</label>
+    <label class="check"><input type="checkbox" id="showR"> 顯示／修改這份報告的參考範圍</label>
+    <div class="muted small" style="margin-bottom:10px">只要填報告上有的項目，其他留空。可以輸入「&lt;0.1」這類數值。</div>
     <div id="groups">${groupsHTML}</div>
     <div class="note">報告上的項目這裡沒有？到右上角「⚙︎ 設定」新增自訂項目。</div>
     <button class="btn primary block">儲存報告</button>
-  </form>`, { title: `${c.name} · ${id ? '編輯報告' : '新增報告'}`, back: id ? `#/report/${id}` : `#/cat/${r.catId}` });
+  </form>`, { title: `${ctx.cat.name} · ${id ? '編輯報告' : '新增報告'}`, back: id ? `#/report/${id}` : catURL(r.catId) });
 
-  const phs = $('#phs');
+  const phs = $('#phs'), status = $('#status');
+  const setStatus = (html, cls = '') => { status.hidden = !html; status.className = 'note ' + cls; status.innerHTML = html; };
   const drawPhotos = () => {
-    phs.innerHTML = oldPhotos.filter(p => !removed.has(p.id)).map(p => `<div class="ph"><img src="${blobURL(p.blob)}" alt=""><button type="button" class="rm" data-old="${p.id}">✕</button></div>`).join('')
-      + added.map((b, i) => `<div class="ph"><img src="${blobURL(b)}" alt=""><button type="button" class="rm" data-new="${i}">✕</button></div>`).join('');
-    $$('.rm', phs).forEach(b => b.onclick = () => {
-      if (b.dataset.old) removed.add(b.dataset.old); else added.splice(+b.dataset.new, 1);
-      drawPhotos();
+    const list = oldPhotos.filter(p => !removed.has(p.id)).concat(added);
+    phs.innerHTML = list.map(p => attThumb(p, true)).join('');
+    $$('.ph', phs).forEach(el => {
+      const p = list.find(x => x.id === el.dataset.id);
+      el.querySelector('img, .fileic')?.addEventListener('click', () => openAttachment(p));
+      el.querySelector('.rm').onclick = () => {
+        if (oldPhotos.includes(p)) removed.add(p.id); else added.splice(added.indexOf(p), 1);
+        drawPhotos();
+      };
     });
   };
   drawPhotos();
-  $('#pick').onchange = async e => {
-    for (const f of e.target.files) added.push(await compressImage(f));
-    e.target.value = ''; drawPhotos();
+
+  const applyParsed = res => {
+    const keys = Object.keys(res.values);
+    keys.forEach(k => {
+      const row = $(`.irow[data-key="${CSS.escape(k)}"]`);
+      if (!row) return;
+      $('.val', row).value = res.values[k];
+      row.classList.add('filled', 'auto');
+      if (res.ranges[k]) { $('.lo', row).value = fmtNum(res.ranges[k][0]); $('.hi', row).value = fmtNum(res.ranges[k][1]); }
+      row.closest('details').open = true;
+    });
+    return keys;
   };
+  $$('.pick').forEach(inp => inp.onchange = async e => {
+    const files = [...e.target.files]; e.target.value = '';
+    if (!files.length) return;
+    const auto = $('#autoRead').checked;
+    let found = [], dateFound = null, failed = [], warn = [];
+    for (const f of files) {
+      try {
+        const res = await processFile(f, auto, msg => setStatus(`⏳ ${esc(f.name || '照片')}：${esc(msg)}`));
+        added.push({ id: uid(), ...res.att });
+        drawPhotos();
+        if (res.text) {
+          const pr = parseReport(res.text, items, { ocr: res.ocr });
+          found = found.concat(applyParsed(pr));
+          pr.warnings.forEach(k => { warn.push(k); $(`.irow[data-key="${CSS.escape(k)}"]`)?.classList.add('warn'); });
+          dateFound ||= pr.date;
+        }
+      } catch (err) {
+        console.error(err); failed.push(`${f.name || '照片'}（${err.message}）`);
+      }
+    }
+    if (dateFound && !id) $('input[name=date]').value = dateFound;
+    found = [...new Set(found)];
+    const nm = k => items.find(i => i.key === k)?.abbr || k;
+    let msg = '';
+    if (auto) msg = found.length
+      ? `✅ 辨識到 ${found.length} 項：${found.map(nm).join('、')}${dateFound ? `<br>日期：${fmtDate(dateFound)}` : ''}<br><b>黃色欄位是自動填入的，請對照報告檢查一次。</b>`
+      : '找不到可辨識的數值，檔案已附上，請手動輸入。拍照時盡量正對、光線充足、只拍表格部分，辨識會比較準。';
+    else msg = '已附上檔案。';
+    if (warn.length) msg += `<br>⚠️ <b>這些數值可能少了小數點，請特別確認：${warn.map(k => `${nm(k)} ${esc($(`.irow[data-key="${CSS.escape(k)}"] .val`).value)}`).join('、')}</b>`;
+    if (failed.length) msg += `<br>⚠️ 失敗：${failed.map(esc).join('、')}`;
+    setStatus(msg, found.length ? 'ok' : '');
+  });
   $('#showR').onchange = e => $('#groups').classList.toggle('show-ranges', e.target.checked);
-  $$('.irow .val').forEach(inp => inp.oninput = () => inp.closest('.irow').classList.toggle('filled', inp.value.trim() !== ''));
+  $('#onlyFilled').onchange = e => {
+    $('#groups').classList.toggle('only-filled', e.target.checked);
+    $$('#groups details').forEach(d => { d.hidden = e.target.checked && !d.querySelector('.irow.filled'); if (e.target.checked) d.open = true; });
+  };
+  $$('.irow .val').forEach(inp => inp.oninput = () => {
+    const row = inp.closest('.irow');
+    row.classList.toggle('filled', inp.value.trim() !== ''); row.classList.remove('auto', 'warn');
+  });
 
   $('#f').onsubmit = async e => {
     e.preventDefault();
     const fd = new FormData(e.target);
     r.date = fd.get('date'); r.clinic = String(fd.get('clinic') || '').trim(); r.note = String(fd.get('note') || '').trim();
     r.values = {}; r.ranges = {};
-    let bad = [];
+    const bad = [];
     $$('.irow').forEach(row => {
-      const v = $('.val', row).value.trim().replace(/,/g, '.').replace(/，/g, '.');
+      const v = $('.val', row).value.trim().replace(/[,，]/g, '.');
       if (!v) return;
       if (numOf(v) == null) bad.push(row.dataset.key);
       r.values[row.dataset.key] = v;
       r.ranges[row.dataset.key] = [numOrNull($('.lo', row).value.trim()), numOrNull($('.hi', row).value.trim())];
     });
+    if (!Object.keys(r.values).length && !added.length && !oldPhotos.length && !confirm('沒有填任何數值，也沒有附檔，仍要儲存嗎？')) return;
     if (bad.length && !confirm(`這些項目不是數字：${bad.join('、')}\n仍要儲存嗎？（不會畫進趨勢圖）`)) return;
     r.updatedAt = new Date().toISOString();
     await tx(['reports', 'photos'], 'readwrite', t => {
       t.objectStore('reports').put(r);
       removed.forEach(pid => t.objectStore('photos').delete(pid));
-      added.forEach(b => t.objectStore('photos').put({ id: uid(), reportId: r.id, blob: b }));
+      added.forEach(p => t.objectStore('photos').put({ ...p, reportId: r.id }));
     });
     toast('已儲存');
     location.hash = `#/report/${r.id}`;
@@ -527,6 +892,7 @@ async function viewSettings() {
     <div class="card"><h2>預設參考範圍</h2>
       <div class="muted">新報告會帶入這裡的範圍（下限／上限）。已存的報告不受影響。</div></div>
     ${rows}
+    <div class="btnrow" style="margin-bottom:16px"><button id="saveR" class="btn primary">儲存範圍修改</button><button id="reset" class="btn">還原預設範圍</button></div>
     <div class="card"><h2>新增自訂項目</h2>
       <form id="addf">
         <label class="field"><span>縮寫 *（例：SAA）</span><input name="abbr" required></label>
@@ -537,8 +903,7 @@ async function viewSettings() {
         <label class="field"><span>分類</span><select name="group">${GROUPS.map(g => `<option ${g === '其他' ? 'selected' : ''}>${g}</option>`).join('')}</select></label>
         <button class="btn block">新增項目</button>
       </form></div>
-    <div class="btnrow"><button id="saveR" class="btn primary">儲存範圍修改</button><button id="reset" class="btn">還原預設範圍</button></div>
-    <p class="muted" style="text-align:center;margin-top:24px">預設範圍僅供參考，請以檢驗報告與獸醫判讀為準。</p>
+    <p class="muted small" style="text-align:center;margin-top:24px">預設範圍僅供參考，請以檢驗報告與獸醫判讀為準。</p>
   `, { title: '設定', back: '#/' });
 
   const collect = () => items.map(i => {
@@ -554,7 +919,7 @@ async function viewSettings() {
   };
   $$('.settings-items .del').forEach(b => b.onclick = async () => {
     const key = b.closest('.irow').dataset.key;
-    if (!confirm('刪除這個自訂項目？已存在報告裡的數值不會被刪，但不再顯示。')) return;
+    if (!confirm('刪除這個自訂項目？已存在報告裡的數值不會被刪，但不再顯示在表格和圖表。')) return;
     await dbPut('kv', collect().filter(i => i.key !== key), 'items'); viewSettings();
   });
   $('#addf').onsubmit = async e => {
@@ -562,7 +927,7 @@ async function viewSettings() {
     const fd = new FormData(e.target), abbr = String(fd.get('abbr')).trim();
     const cur = collect();
     if (cur.some(i => i.abbr.toUpperCase() === abbr.toUpperCase())) return alert('已經有這個項目了');
-    cur.push({ key: 'C_' + abbr.toUpperCase(), abbr, name: String(fd.get('name') || '').trim(), unit: String(fd.get('unit') || '').trim(),
+    cur.push({ key: 'C_' + abbr.toUpperCase(), abbr, name: String(fd.get('name') || '').trim() || abbr, unit: String(fd.get('unit') || '').trim(),
       lo: numOrNull(fd.get('lo')), hi: numOrNull(fd.get('hi')), group: fd.get('group'), custom: true });
     await dbPut('kv', cur, 'items'); toast('已新增'); viewSettings();
   };
@@ -571,31 +936,35 @@ async function viewSettings() {
 }
 
 const blobToDataURL = b => new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); });
+const dataURLToBlob = async u => (await fetch(u)).blob();
 async function exportBackup() {
-  const [cats, reports, photos, items] = await Promise.all([dbAll('cats'), dbAll('reports'), dbAll('photos'), dbGet('kv', 'items')]);
+  toast('準備備份檔…');
+  const [cats, reports, events, photos, items] = await Promise.all([dbAll('cats'), dbAll('reports'), dbAll('events'), dbAll('photos'), dbGet('kv', 'items')]);
   const data = {
-    app: 'catlab', version: 1, exportedAt: new Date().toISOString(), cats, reports, items: items || null,
-    photos: await Promise.all(photos.map(async p => ({ id: p.id, reportId: p.reportId, data: await blobToDataURL(p.blob) }))),
+    app: 'catlab', version: 2, exportedAt: new Date().toISOString(), cats, reports, events, items: items || null,
+    photos: await Promise.all(photos.map(async p => ({
+      id: p.id, reportId: p.reportId, kind: p.kind || 'image', name: p.name || '',
+      data: await blobToDataURL(p.blob),
+      previews: p.previews ? await Promise.all(p.previews.map(blobToDataURL)) : undefined,
+    }))),
   };
-  const name = `貓咪血檢備份-${today()}.json`;
-  const file = new File([JSON.stringify(data)], name, { type: 'application/json' });
-  if (navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: name }); return; }
-    catch (e) { if (e.name === 'AbortError') return; }
-  }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(file); a.download = name; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  await shareOrDownload(new File([JSON.stringify(data)], `貓咪血檢備份-${today()}.json`, { type: 'application/json' }));
 }
 async function importBackup(file) {
   let data;
   try { data = JSON.parse(await file.text()); } catch { return alert('檔案格式不對'); }
   if (data.app !== 'catlab') return alert('這不是本 app 的備份檔');
-  if (!confirm(`匯入 ${data.cats.length} 隻貓、${data.reports.length} 份報告？\n相同的資料會被備份檔覆蓋，其他資料保留。`)) return;
-  const photos = await Promise.all((data.photos || []).map(async p => ({ id: p.id, reportId: p.reportId, blob: await (await fetch(p.data)).blob() })));
-  await tx(['cats', 'reports', 'photos', 'kv'], 'readwrite', t => {
+  const events = data.events || [];
+  if (!confirm(`匯入 ${data.cats.length} 隻貓、${data.reports.length} 份報告、${events.length} 個事件？\n相同的資料會被備份檔覆蓋，其他資料保留。`)) return;
+  const photos = await Promise.all((data.photos || []).map(async p => ({
+    id: p.id, reportId: p.reportId, kind: p.kind || 'image', name: p.name || '',
+    blob: await dataURLToBlob(p.data),
+    previews: p.previews ? await Promise.all(p.previews.map(dataURLToBlob)) : undefined,
+  })));
+  await tx(['cats', 'reports', 'photos', 'events', 'kv'], 'readwrite', t => {
     data.cats.forEach(c => t.objectStore('cats').put(c));
     data.reports.forEach(r => t.objectStore('reports').put(r));
+    events.forEach(e => t.objectStore('events').put(e));
     photos.forEach(p => t.objectStore('photos').put(p));
     if (data.items) t.objectStore('kv').put(data.items, 'items');
   });
