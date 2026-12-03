@@ -120,6 +120,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       <div class="ipane" data-pane="file" ${mode0 === 'file' ? '' : 'hidden'}>
         <div class="ptitle">僅存檔<small>不辨識內容，只把照片或 PDF 附在報告裡</small></div>
         ${picks(0)}
+        <div class="hint">多頁報告可一次選多張，會存在同一份報告。</div>
       </div>
       <details class="moreopt">
         <summary>${ic('more')}其他方式：貼上文字、手動輸入${ic('chev', 'chev')}</summary>

@@ -103,6 +103,8 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 
 → v35 首頁體重數字稍微收斂（16px、半粗），層次：名字（20px 粗）＞體重＞其他資訊。
 
+→ v36 新增報告「僅存檔」面板補上和 OCR 相同格式的說明行（標題＋說明、三顆按鈕、下方提示），兩個面板版面一致。
+
 ## 目前待辦／已知限制
 
 - Dropbox 只用模擬伺服器測過，使用者尚未實際連結（需要使用者自己在 Dropbox 開發者網站建立 App folder 型 app、勾選 files.metadata.read／files.content.write／files.content.read，再把 App key 貼進 app 設定）。
