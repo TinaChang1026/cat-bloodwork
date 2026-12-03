@@ -1,7 +1,7 @@
 'use strict';
-/* 報告：列表／單份內容／歷次比較（原本都在 app.js；依 index.html 的順序載入，共用全域函式） */
+/* 報告：列表／報告明細／歷次比較（原本都在 app.js；依 index.html 的順序載入，共用全域函式） */
 
-/* ---------- 報告：列表 / 單份內容 / 歷次比較 ---------- */
+/* ---------- 報告：列表 / 報告明細 / 歷次比較 ---------- */
 function reportTablesHTML(ctx, r) {
   let body = '';
   for (const g of GROUPS) {
@@ -71,7 +71,7 @@ function reportCardsHTML(ctx, r, onlyAbn) {
 
 async function tabReports(ctx, q) {
   const id = ctx.cat.id, view = q.get('view') || 'list';
-  const segH = seg([['list', '報告列表'], ['paged', '單份內容'], ['all', '歷次比較']], view, v => catURL(id, { tab: 'reports', view: v }));
+  const segH = seg([['list', '報告列表'], ['paged', '報告明細'], ['all', '歷次比較']], view, v => catURL(id, { tab: 'reports', view: v }));
   const desc = [...ctx.reports].reverse();
   if (!desc.length) return { html: segH + `<div class="empty"><div class="big">🩸</div>還沒有血檢報告</div>` };
 
@@ -86,7 +86,8 @@ async function tabReports(ctx, q) {
       const y = r.date.slice(0, 4);
       if (y !== year) { year = y; cards += `<div class="yearhead" data-year="${y}">${y} 年</div>`; }
       const nItems = Object.keys(r.values || {}).length + (r.extras || []).length;
-      const meta = [`${fmtDate(r.date).slice(5)} · ${repKind(r).label}`, nItems ? `${nItems} 項檢驗` : '', nPhotos[i] ? `${nPhotos[i]} 個附件` : ''].filter(Boolean).join(' · ');
+      // 標題已經是類型名稱（血液檢查）時，下面不再重複類型
+      const meta = [fmtDate(r.date).slice(5), repTitle(r) !== repKind(r).label ? repKind(r).label : '', nItems ? `${nItems} 項檢驗` : '', nPhotos[i] ? `${nPhotos[i]} 個附件` : ''].filter(Boolean).join(' · ');
       cards += `<a class="rcard" href="${catURL(id, { tab: 'reports', view: 'paged', i })}" data-kind="${r.kind || 'blood'}" data-year="${y}" data-abn="${abnormalKeys(r).length ? 1 : 0}" data-hay="${esc(hay(r))}">
         <div class="rc-main"><b>${esc(repTitle(r))}</b><small>${meta}${r.clinic ? ' · ' + esc(r.clinic) : ''}</small></div>${badgeHTML(r)}</a>`;
     });

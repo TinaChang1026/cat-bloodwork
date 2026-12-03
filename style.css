@@ -683,3 +683,8 @@ details.group > summary .small { margin-left: auto; margin-right: 10px; font-wei
 .crop-zoom input { flex: 1; border: 0; background: none; padding: 0; box-shadow: none; outline: none; min-height: 0; }
 .crop-prev { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 12px; }
 .crop-prev canvas { width: 56px; height: 56px; border-radius: 50%; }
+
+/* v30 第二層分頁（報告列表／報告明細／歷次比較、單項／對照／多項並列）：底線分頁，和上一層的區塊分頁區分層級；字重不變 */
+.seg:not(.segc) { gap: 0; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+.seg:not(.segc) a { border: 0; border-radius: 0; background: none; padding: 8px 10px 9px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--text-2); }
+.seg:not(.segc) a.on { background: none; color: var(--accent); border-bottom-color: var(--accent); }

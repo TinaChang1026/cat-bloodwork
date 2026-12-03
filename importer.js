@@ -25,7 +25,7 @@ function getPaddle(model) {
     const [det, rec] = PADDLE_MODELS[model];
     return PaddleOCR.create({
       textDetectionModelName: det, textRecognitionModelName: rec,
-      ortOptions: { backend: 'wasm', wasmPaths: LIB.ort, numThreads: Math.min(4, navigator.hardwareConcurrency || 2) },
+      ortOptions: { backend: 'wasm', wasmPaths: LIB.ort, numThreads: self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1 },
     });
   })().catch(e => { delete _paddle[model]; throw e; });
 }

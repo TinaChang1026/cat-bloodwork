@@ -38,7 +38,7 @@
 | `items.js` | `GROUPS`、`DEFAULT_ITEMS`、`getItems`、體重項目 |
 | `core.js` | 共用小工具、判定（`qualOf`／`statusOf`／`flagOf`／`otherUnit`）、`loadCat`／`seriesOf`、附件顯示、路由 `route`／`goReplace`／`gotoReport` |
 | `views.js` | 首頁、貓咪資料表單、貓咪頁、總覽、線條圖示 `ic`、捷徑設定、草稿提示 |
-| `reports.js` | 報告分頁：列表（年份、搜尋、篩選）／單份內容／歷次比較 |
+| `reports.js` | 報告分頁：列表（年份、搜尋、篩選）／報告明細／歷次比較 |
 | `tabs.js` | 圖表分頁、日曆分頁 |
 | `forms.js` | 事件表單、報告表單（匯入、確認結果、待核對、草稿、單位檢查） |
 | `settings.js` | 設定、手動備份匯出、匯入（`validateBackup` 先檢查） |
