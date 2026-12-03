@@ -1099,7 +1099,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
         <div class="scbox">
           <b>⚡ 最快：用「捷徑」一次辨識好幾頁照片</b>
           <div class="btnrow" style="margin-top:8px"><a class="btn" id="runsc" href="shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}">① 選照片</a><button type="button" class="btn primary" id="pastenow">② 貼上並辨識</button></div>
-          <div class="muted small" style="margin-top:6px">按①選報告照片（可多張），捷徑辨識完回到這裡按②。</div>
+          <div class="muted small" style="margin-top:6px">按①選報告照片（可多張），捷徑跑完點左上角「◀ 返回」，再按②，然後點一下跳出的「貼上」（iPhone 的安全設計，網頁無法略過）。</div>
           <details class="schelp"><summary>第一次使用：建立捷徑（約 3 分鐘，只要做一次）</summary>
             <ol>
               <li>打開 iPhone 的「捷徑」app，按右上角「＋」新增捷徑。</li>
