@@ -1,4 +1,6 @@
 'use strict';
+// 不能縮放整個畫面（雙指放大、點兩下放大）；看照片有自己的縮放（core.js enableZoom）
+['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
 /* 啟動：Service Worker 更新提示、第一次載入（原本都在 app.js；依 index.html 的順序載入，共用全域函式） */
 
 /* ================= 啟動 ================= */

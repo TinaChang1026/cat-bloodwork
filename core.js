@@ -110,6 +110,8 @@ function avatarHTML(c, size = 44, face = false) {
   let hsh = 0; for (const ch of c.id) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
   return `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.45)}px;background:${AVATAR_COLORS[hsh % 8]}">${esc([...(c.name || '?')][0])}</span>`;
 }
+// 可以左右捲動的區塊（滑動翻頁時要避開）
+const HSCROLL = '.matrix-wrap, .seg, .catstrip, .chips-nav, .sheetcats, .unitseg, .chart-wrap';
 // 報告類型：舊資料只有 blood／pcr／urine／imaging／other，新增的類型放在後面也不影響舊資料
 // num: true 的類型主要是數值項目（和血液檢查一樣先顯示數值欄、照片用血檢的辨識方式）
 const REPORT_KINDS = [
@@ -288,9 +290,51 @@ function openAttachment(p) {
   v.onclick = async e => {
     const a = e.target.dataset.a;
     if (a === 'share') { await shareOrDownload(new File([p.blob], p.name || 'report', { type: p.blob.type })); return; }
-    if (a === 'close' || e.target === v || e.target.tagName === 'IMG') { urls.forEach(u => URL.revokeObjectURL(u)); v.remove(); }
+    if (a === 'close' || (e.target === v && !v.classList.contains('zoomed'))) { urls.forEach(u => URL.revokeObjectURL(u)); v.remove(); }
   };
   document.body.appendChild(v);
+  enableZoom(v, v.querySelector('.vpages'));
+}
+// 整個 app 不能縮放（見 app.js），看照片時用這個自己的縮放：雙指縮放、點兩下放大／還原、放大後單指拖曳
+function enableZoom(box, st) {
+  let s = 1, tx = 0, ty = 0, g = null, lastTap = 0, moved = false;
+  const base = () => { const r = st.getBoundingClientRect(); return { x: r.left - tx, y: r.top - ty }; };
+  const clamp = () => {
+    if (s <= 1.01) { s = 1; tx = 0; ty = 0; return; }
+    const b = base(), W = box.clientWidth, H = box.clientHeight, w = st.offsetWidth * s, h = st.offsetHeight * s;
+    tx = Math.min(-b.x + 0, Math.max(W - b.x - w, tx));
+    ty = h <= H ? (H - h) / 2 - b.y : Math.min(-b.y + 60, Math.max(H - b.y - h - 20, ty));
+  };
+  const apply = () => {
+    st.style.transform = s > 1 ? `translate(${tx}px, ${ty}px) scale(${s})` : '';
+    box.classList.toggle('zoomed', s > 1);
+  };
+  const zoomAt = (ns, px, py) => {
+    const b = base(), cx = (px - b.x - tx) / s, cy = (py - b.y - ty) / s;
+    s = Math.min(5, Math.max(1, ns)); tx = px - b.x - cx * s; ty = py - b.y - cy * s; clamp(); apply();
+  };
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const mid = t => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 });
+  box.addEventListener('touchstart', e => {
+    const t = e.touches; moved = false;
+    if (t.length === 2) { g = { pinch: true, d: dist(t), s0: s, m: mid(t) }; e.preventDefault(); }
+    else if (t.length === 1 && s > 1) g = { x: t[0].clientX, y: t[0].clientY, tx, ty };
+    else g = null;
+  }, { passive: false });
+  box.addEventListener('touchmove', e => {
+    if (!g) return;
+    const t = e.touches; moved = true; e.preventDefault();
+    if (g.pinch && t.length === 2) { const m = mid(t); zoomAt(g.s0 * dist(t) / g.d, m.x, m.y); }
+    else if (!g.pinch && t.length === 1) { tx = g.tx + t[0].clientX - g.x; ty = g.ty + t[0].clientY - g.y; clamp(); apply(); }
+  }, { passive: false });
+  box.addEventListener('touchend', e => {
+    if (e.touches.length) return;
+    const wasPinch = g?.pinch; g = null;
+    if (moved || wasPinch || !e.target.closest('img')) return;
+    const now = Date.now(), p = e.changedTouches[0];
+    if (now - lastTap < 300) { lastTap = 0; if (s > 1) { s = 1; clamp(); apply(); } else zoomAt(2.5, p.clientX, p.clientY); e.preventDefault(); }
+    else lastTap = now;
+  });
 }
 
 /* ================= 路由 ================= */

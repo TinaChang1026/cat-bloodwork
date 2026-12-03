@@ -209,7 +209,7 @@ async function tabReports(ctx, q) {
       // 左右滑動翻頁
       let sx = null, sy = null;
       const pg = $('#page');
-      pg.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+      pg.addEventListener('touchstart', e => { if (e.touches.length > 1 || e.target.closest(HSCROLL)) { sx = null; return; } sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
       pg.addEventListener('touchend', e => {
         if (sx == null) return;
         const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
