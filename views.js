@@ -11,7 +11,7 @@ async function viewHome() {
     const last = ctx.reports.filter(isBloodReport).pop() || ctx.reports[ctx.reports.length - 1], due = nextDue(ctx);
     const w = ctx.events.filter(e => e.type === 'weight' && e.value != null).pop();
     cards.push(`<a class="card catcard" href="${catURL(c.id)}">${avatarHTML(c, 56)}<div style="flex:1;min-width:0">
-      <div class="row-between"><h2>${esc(c.name)}</h2>${last ? badgeHTML(last) : ''}</div>
+      <h2>${esc(c.name)}</h2>
       ${[c.sex, ageTxt(c.birthday), c.breed].some(Boolean) ? `<div class="muted">${[c.sex, ageTxt(c.birthday), c.breed].filter(Boolean).map(esc).join(' · ')}</div>` : ''}
       <div class="muted">${ctx.reports.length ? `${ctx.reports.length} 份報告，最近 ${fmtDate(last.date)}` : '尚無報告'}</div>
       ${w ? `<div class="muted">⚖️ ${esc(w.value)} kg（${fmtDate(w.date)}）</div>` : ''}
@@ -37,6 +37,7 @@ async function viewCatForm(id) {
   render(`<form id="f" class="card">
     <div class="avatarpick"><div id="av"></div>
       <div><label class="btn sm">📷 選大頭照<input type="file" accept="image/*" hidden id="avf"></label>
+      <button type="button" class="btn sm" id="avadj">調整位置</button>
       <button type="button" class="btn sm" id="avx">移除照片</button></div></div>
     <label class="field"><span>名字 *</span><input name="name" required value="${esc(c.name)}"></label>
     <label class="field"><span>生日</span><input name="birthday" type="date" value="${esc(c.birthday)}"></label>
@@ -54,11 +55,17 @@ async function viewCatForm(id) {
   </form>`, { title: id ? '編輯貓咪' : '新增貓咪', back: id ? catURL(id) : '#/' });
   const drawAv = () => {
     $('#av').innerHTML = avatarHTML({ ...c, name: $('input[name=name]').value || c.name || '?', photo }, 96);
-    $('#avx').hidden = !photo;
+    $('#avx').hidden = $('#avadj').hidden = !photo;
   };
   drawAv();
   $('input[name=name]').oninput = drawAv;
-  $('#avf').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) { photo = await cropSquare(f); drawAv(); } };
+  $('#avf').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    const out = await openPhotoCropper(f).catch(err => { alert(err.message || '無法開啟這張圖片'); return null; });
+    if (out) { photo = out; drawAv(); }
+  };
+  $('#avadj').onclick = async () => { const out = await openPhotoCropper(photo).catch(() => null); if (out) { photo = out; drawAv(); } };
   $('#avx').onclick = () => { photo = null; drawAv(); };
   $('#f').onsubmit = async e => {
     e.preventDefault();
@@ -192,6 +199,101 @@ async function draftBannerHTML(onlyCat) {
   if (!c) return '';
   const n = (d.rows || []).filter(x => String(x.v || '').trim()).length + (d.extras || []).length;
   return `<a class="card draftcard" href="#/report/new?cat=${encodeURIComponent(d.catId)}&draft=1"><div><b>有一份尚未完成的報告</b><small>${esc(c.name)} · ${esc(REPORT_KINDS.find(k => k.k === d.kind)?.label || '')}${n ? ` · ${n} 項` : ''} · 最後編輯 ${draftTime(d.at)}</small></div><span class="btn sm primary">繼續</span></a>`;
+}
+
+// 大頭照裁切：拖曳移動、雙指或滑桿縮放，圓圈內就是大頭照的樣子。回傳 512×512 的 Blob，取消回傳 null
+async function openPhotoCropper(file) {
+  const img = await loadImage(file);
+  const W = img.naturalWidth, H = img.naturalHeight;
+  if (!W || !H) throw new Error('無法開啟這張圖片');
+  const S = Math.min(300, window.innerWidth - 60), base = S / Math.min(W, H), MAXZ = 5;
+  let z = 1, x = (S - W * base) / 2, y = (S - H * base) / 2;
+  return new Promise(resolve => {
+    const ov = document.createElement('div');
+    ov.className = 'sheet-ov';
+    ov.innerHTML = `<div class="sheet" role="dialog" aria-label="調整大頭照">
+      <div class="grab"></div>
+      <h2 style="margin:0 0 2px">調整大頭照</h2>
+      <p class="muted small" style="margin:0 0 12px">拖曳移動位置，用兩指或下方滑桿放大縮小。圓圈內就是大頭照。</p>
+      <div class="crop-stage" style="width:${S}px;height:${S}px"><img alt="" draggable="false"><div class="crop-ring"></div></div>
+      <div class="crop-zoom"><span>－</span><input type="range" min="1" max="${MAXZ}" step="0.01" value="1" aria-label="縮放"><span>＋</span></div>
+      <div class="crop-prev"><canvas width="112" height="112"></canvas><span class="muted small">列表上看起來的樣子</span></div>
+      <div class="btnrow" style="margin-top:12px"><button type="button" class="btn" data-a="cancel">取消</button><button type="button" class="btn primary" data-a="ok">使用這張</button></div>
+    </div>`;
+    document.body.appendChild(ov);
+    document.body.classList.add('noscroll');
+    requestAnimationFrame(() => ov.classList.add('on'));
+    const stage = ov.querySelector('.crop-stage'), im = ov.querySelector('img'), range = ov.querySelector('input[type=range]');
+    const pv = ov.querySelector('canvas').getContext('2d');
+    const url = URL.createObjectURL(file); im.src = url;
+    im.style.width = W + 'px'; im.style.height = H + 'px';
+    const clamp = () => {
+      const sc = base * z;
+      x = Math.min(0, Math.max(S - W * sc, x));
+      y = Math.min(0, Math.max(S - H * sc, y));
+    };
+    let raf = 0;
+    const draw = () => {
+      clamp();
+      const sc = base * z;
+      im.style.transform = `translate(${x}px,${y}px) scale(${sc})`;
+      range.value = z;
+      if (!raf) raf = requestAnimationFrame(() => {
+        raf = 0;
+        const s2 = base * z;
+        pv.clearRect(0, 0, 112, 112);
+        pv.save(); pv.beginPath(); pv.arc(56, 56, 56, 0, Math.PI * 2); pv.clip();
+        pv.drawImage(img, -x / s2, -y / s2, S / s2, S / s2, 0, 0, 112, 112);
+        pv.restore();
+      });
+    };
+    // 以畫面上的 (cx, cy) 為中心縮放
+    const zoomTo = (nz, cx = S / 2, cy = S / 2) => {
+      nz = Math.min(MAXZ, Math.max(1, nz));
+      const k = nz / z;
+      x = cx - (cx - x) * k; y = cy - (cy - y) * k; z = nz;
+      draw();
+    };
+    draw();
+    const pts = new Map();
+    let last = null;
+    const local = e => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    const snap = () => {
+      const a = [...pts.values()];
+      if (a.length >= 2) return { two: true, d: Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]), cx: (a[0][0] + a[1][0]) / 2, cy: (a[0][1] + a[1][1]) / 2 };
+      return a.length ? { two: false, cx: a[0][0], cy: a[0][1] } : null;
+    };
+    stage.addEventListener('pointerdown', e => { e.preventDefault(); stage.setPointerCapture?.(e.pointerId); pts.set(e.pointerId, local(e)); last = snap(); });
+    stage.addEventListener('pointermove', e => {
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, local(e));
+      const now = snap();
+      if (last && now && now.two === last.two) {
+        x += now.cx - last.cx; y += now.cy - last.cy;
+        if (now.two && last.d > 0) zoomTo(z * now.d / last.d, now.cx, now.cy); else draw();
+      }
+      last = now;
+    });
+    const up = e => { pts.delete(e.pointerId); last = snap(); };
+    stage.addEventListener('pointerup', up);
+    stage.addEventListener('pointercancel', up);
+    stage.addEventListener('wheel', e => { e.preventDefault(); const [cx, cy] = local(e); zoomTo(z * Math.exp(-e.deltaY / 300), cx, cy); }, { passive: false });
+    range.oninput = () => zoomTo(+range.value);
+    const close = val => {
+      ov.classList.remove('on'); document.body.classList.remove('noscroll');
+      setTimeout(() => { ov.remove(); URL.revokeObjectURL(url); }, 220);
+      resolve(val);
+    };
+    ov.addEventListener('click', async e => {
+      if (e.target === ov || e.target.closest('[data-a=cancel]')) { e.preventDefault(); close(null); }
+      else if (e.target.closest('[data-a=ok]')) {
+        const sc = base * z, out = document.createElement('canvas');
+        out.width = out.height = 512;
+        out.getContext('2d').drawImage(img, -x / sc, -y / sc, S / sc, S / sc, 0, 0, 512, 512);
+        close(await canvasToBlob(out, 0.85));
+      }
+    });
+  });
 }
 
 // 捷徑設定：第一次使用的建立步驟

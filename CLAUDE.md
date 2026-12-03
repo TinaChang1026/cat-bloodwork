@@ -89,6 +89,7 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
   - （v25 當時尚未做的項目已在 v26 完成：）報告列表年份分組／篩選／搜尋、備份匯入驗證、單位不一致檢查（目前資料沒有存每次的單位）、程式拆檔。
 → v26 單位不一致檢查：`detectUnits`（importer.js）讀報告上的單位，和內建單位不同（例如 GLU mmol/L）就列入待核對、存檔時記在報告的 `units{KEY: 單位}`（選填欄位，舊資料沒有）；`unitFam`／`unitDiffers`／`otherUnit`（core.js），單位不同的值不畫進趨勢圖、不算變化量，歷次比較與 CSV 會標單位。報告列表依年份分組，可搜尋（名稱、醫院、項目）、依類型篩選、只看異常。備份匯入先 `validateBackup`（settings.js，`BACKUP_VERSION = 3`）：較新版本或損壞的檔案拒絕、不完整的資料略過並列出；設定頁顯示上次手動匯出時間（kv `lastExport`）與儲存空間用量。app.js 拆成 db／items／core／views／reports／tabs／forms／settings／app。外送／PCR 的 `RESULT_RE` 容忍 OCR 把 Negative 讀成「\egative」「Negatlve」。
 → v27 報告類型下拉選單改成有底色的樣式（`.kindsel`，和匯入方式分段一致）。 → v28 判定顏色：偏低用藍色（`--low`，徽章 `.badge.low`、卡片 `.icard.abn-L`、圖表點 `.pt.out.lo`），偏高／陽性／疑似維持紅色。
+→ v29 首頁貓咪卡片不再顯示「N 項異常」徽章（貓咪頁、報告裡照常顯示）；大頭照選完會開裁切面板 `openPhotoCropper`（views.js）：拖曳移動、兩指或滑桿縮放、圓圈遮罩與列表大小預覽，輸出 512×512 JPEG；已有照片可按「調整位置」（只存裁切後的照片，所以只能在現有範圍內再放大移動）。移除未使用的 `cropSquare`。
 
 ## 目前待辦／已知限制
 

@@ -674,3 +674,12 @@ details.group > summary .small { margin-left: auto; margin-right: 10px; font-wei
 .icard.abn-L { border-color: color-mix(in srgb, var(--low) 45%, var(--line)); background: color-mix(in srgb, var(--low-bg) 60%, var(--surface)); }
 .icard.abn-L .ic-why { color: var(--low); }
 .chart-wrap .pt.out.lo, .mchart .pt.out.lo { fill: var(--low); }
+
+/* v29 大頭照裁切 */
+.crop-stage { position: relative; margin: 0 auto; overflow: hidden; border-radius: 14px; background: #000; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.crop-stage img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; pointer-events: none; -webkit-user-drag: none; }
+.crop-ring { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 9999px rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.85); pointer-events: none; }
+.crop-zoom { display: flex; align-items: center; gap: 10px; max-width: 300px; margin: 14px auto 0; color: var(--text-2); }
+.crop-zoom input { flex: 1; border: 0; background: none; padding: 0; box-shadow: none; outline: none; min-height: 0; }
+.crop-prev { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 12px; }
+.crop-prev canvas { width: 56px; height: 56px; border-radius: 50%; }

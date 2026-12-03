@@ -107,14 +107,6 @@ function avatarHTML(c, size = 44) {
   let hsh = 0; for (const ch of c.id) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
   return `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.45)}px;background:${AVATAR_COLORS[hsh % 8]}">${esc([...(c.name || '?')][0])}</span>`;
 }
-function cropSquare(file, size = 512) {
-  return loadImage(file).then(img => {
-    const m = Math.min(img.naturalWidth, img.naturalHeight);
-    const c = document.createElement('canvas'); c.width = c.height = size;
-    c.getContext('2d').drawImage(img, (img.naturalWidth - m) / 2, (img.naturalHeight - m) / 2, m, m, 0, 0, size, size);
-    return canvasToBlob(c, 0.85);
-  });
-}
 // 報告類型：血液檢查以外的報告（PCR、尿檢、影像…）也能存
 const REPORT_KINDS = [
   { k: 'blood', label: '血液檢查', icon: '🩸' },
