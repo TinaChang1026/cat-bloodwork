@@ -540,7 +540,7 @@ async function viewCat(id, q) {
     <nav class="tabs">${tabs.map(([k, l]) => `<a href="${catURL(id, { tab: k })}" class="${tab === k ? 'on' : ''}">${l}</a>`).join('')}</nav>`;
   const fab = tab === 'calendar'
     ? `<a class="fab" href="#" data-logadd="diet" data-cat="${id}" data-date="${q.get('day') || today()}">＋ 新增紀錄</a>`
-    : `<a class="fab" href="#/report/new?cat=${id}" data-addreport="${id}">＋ 新增報告</a>`;
+    : `<a class="fab" href="#/report/new?cat=${id}">＋ 新增報告</a>`;
   const fn = { overview: tabOverview, reports: tabReports, charts: tabCharts, weight: tabWeight, calendar: tabCalendar }[tab] || tabOverview;
   const body = await fn(ctx, q);
   render(head + body.html + (body.fab ?? fab), { title: c.name, back: '#/' });
@@ -612,35 +612,51 @@ function tabOverview(ctx) {
 // iPhone「捷徑」的名稱：app 用這個名字打開捷徑
 const SHORTCUT_NAME = '貓咪報告辨識';
 
-/* ---------- 新增報告：先選要新增哪一種 ---------- */
-const ADD_REPORT_OPTS = [
-  { icon: '🩸', label: '院內血液檢查', desc: '血球、生化（例如 IDEXX）。可以拍照，或貼上報告文字自動辨識', q: '' },
-  { icon: '🧬', label: '外送檢驗／PCR／快篩', desc: '檢驗所寄回的報告、傳染病 PCR、FIV／FeLV 快篩', q: '&kind=pcr' },
-  { icon: '📎', label: '只存檔案留底', desc: '尿檢、X 光、超音波或其他報告，只存照片或 PDF，不用輸入數值', q: '&kind=other&archive=1' },
-];
-function openAddReport(catId) {
+/* ---------- 線條圖示（SF Symbols 風格） ---------- */
+const IC = {
+  bolt: '<path d="M13 3 5 14h6l-1 7 8-11h-6l1-7z"/>',
+  viewfinder: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M8 9h8M8 12h8M8 15h5"/>',
+  more: '<circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 12h.01M16 12h.01" stroke-width="2.6"/>',
+  camera: '<path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.5"/>',
+  photo: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.5"/><path d="m21 15-4.5-4.5L8 19"/>',
+  folder: '<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"/>',
+  download: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>',
+  chev: '<path d="m6 9 6 6 6-6"/>',
+  back: '<path d="m15 5-7 7 7 7"/>',
+  paste: '<rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4V3h6v1M9 10h6M9 14h6"/>',
+  clip: '<path d="M20 11.5 12.5 19a5 5 0 0 1-7-7L13 4.5a3.5 3.5 0 0 1 5 5L10.5 17a2 2 0 0 1-3-3L14 7.5"/>',
+  pencil: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+};
+const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
+
+// 捷徑設定：第一次使用的建立步驟
+function openShortcutHelp() {
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
-  ov.innerHTML = `<div class="sheet" role="dialog" aria-label="新增報告">
+  ov.innerHTML = `<div class="sheet" role="dialog" aria-label="捷徑設定">
     <div class="grab"></div>
-    <h2 style="margin:0 0 12px">要新增哪一種報告？</h2>
-    ${ADD_REPORT_OPTS.map(o => `<a class="addopt" href="#/report/new?cat=${esc(catId)}${o.q}"><span class="ai">${o.icon}</span><span><b>${o.label}</b><small>${o.desc}</small></span><span class="chev">›</span></a>`).join('')}
-    <button type="button" class="btn block" data-a="cancel" style="margin-top:6px">取消</button>
+    <h2 style="margin:0 0 4px">捷徑設定</h2>
+    <p class="muted small" style="margin:0 0 10px">只要設定一次，約 3 分鐘。</p>
+    <ol class="steps">
+      <li>打開「捷徑」app，點右上角「＋」。</li>
+      <li>把捷徑名稱改成「${SHORTCUT_NAME}」（要一字不差）。</li>
+      <li>加入「選取照片」，展開後打開「選取多個」。</li>
+      <li>加入「重複每一個項目」。</li>
+      <li>在重複裡面加入「從影像擷取文字」，影像選「重複項目」。</li>
+      <li>在「結束重複」下面加入「合併文字」，輸入選「重複結果」，以「新行」合併。</li>
+      <li>最後加入「拷貝到剪貼板」，點「完成」。</li>
+    </ol>
+    <p class="muted small">使用方式：按「選擇照片」→ 選報告照片（可多張）→ 跑完點左上角「◀ 返回」→ 按「匯入結果」，再點跳出的「貼上」。iPhone 不允許捷徑直接把資料送回主畫面上的網頁 app，所以需要這一步。</p>
+    <button type="button" class="btn block" data-a="cancel" style="margin-top:6px">完成</button>
   </div>`;
   document.body.appendChild(ov);
   document.body.classList.add('noscroll');
   requestAnimationFrame(() => ov.classList.add('on'));
   const close = () => { ov.classList.remove('on'); document.body.classList.remove('noscroll'); setTimeout(() => ov.remove(), 220); };
-  ov.addEventListener('click', e => {
-    if (e.target === ov || e.target.closest('[data-a=cancel]')) { e.preventDefault(); close(); }
-    else if (e.target.closest('.addopt')) document.body.classList.remove('noscroll');
-  });
+  ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-a=cancel]')) { e.preventDefault(); close(); } });
 }
-document.addEventListener('click', e => {
-  const a = e.target.closest('[data-addreport]');
-  if (!a) return;
-  e.preventDefault(); openAddReport(a.dataset.addreport);
-});
 
 /* ---------- 報告：列表 / 單份內容 / 歷次比較 ---------- */
 function reportTablesHTML(ctx, r) {
@@ -1076,64 +1092,78 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     <datalist id="pathlist">${PATHOGENS.map(p => `<option value="${esc(p.name)}">`).join('')}</datalist>
     <datalist id="resopts"><option value="陰性"><option value="陽性"><option value="弱陽性"><option value="正常"><option value="異常"></datalist>`;
 
-  render(`<form id="f">
-    <div class="card">
-      <div class="flabel" style="margin-top:0">報告類型</div>
-      <div class="chips-nav scroll" style="margin:0">${REPORT_KINDS.map(k => `<label class="chipradio"><input type="radio" name="kind" value="${k.k}" ${k.k === (r.kind || 'blood') ? 'checked' : ''}><span>${k.icon} ${k.label}</span></label>`).join('')}</div>
-      <label class="field" id="titlef" style="margin:12px 0 0"><span>報告名稱（選填）</span><input name="title" value="${esc(r.title || '')}" placeholder="例如：MVB 血液寄生蟲 PCR"></label>
-    </div>
-    <div class="card">
-      <h3>報告照片或檔案</h3>
-      <div class="btn3">
-        <label class="btn">📷<br>拍照<input type="file" accept="image/*" capture="environment" hidden class="pick"></label>
-        <label class="btn">🖼️<br>相簿<input type="file" accept="image/*" multiple hidden class="pick"></label>
-        <label class="btn">📁<br>檔案<input type="file" accept="image/*,application/pdf,.pdf,.txt,.csv,text/plain,text/csv" multiple hidden class="pick"></label>
+  render(`<form id="f" class="rform">
+    <div class="kindbar chips-nav scroll">${REPORT_KINDS.map(k => `<label class="chipradio"><input type="radio" name="kind" value="${k.k}" ${k.k === (r.kind || 'blood') ? 'checked' : ''}><span>${k.label}</span></label>`).join('')}</div>
+    <section id="step1" ${id ? 'hidden' : ''}>
+      <button type="button" class="linkbtn" id="tores" ${id ? '' : 'hidden'}>${ic('back')}回到確認結果</button>
+      <div class="imodes">
+        <details class="imode" data-m="sc" ${archive ? '' : 'open'}>
+          <summary>${ic('bolt', 'lead')}<span class="it"><span>捷徑辨識<em class="tag">推薦</em></span><small>使用 iPhone 內建文字辨識</small></span>${ic('chev', 'chev')}</summary>
+          <div class="ibody">
+            <div class="two"><a class="btn" id="runsc" href="shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}">${ic('photo')}選擇照片</a><button type="button" class="btn primary" id="pastenow">${ic('download')}匯入結果</button></div>
+            <div class="hint">選完照片返回這裡，再按「匯入結果」。可一次選多張。</div>
+            <button type="button" class="linkbtn" id="scset">${ic('gear')}捷徑設定</button>
+          </div>
+        </details>
+        <details class="imode" data-m="ocr">
+          <summary>${ic('viewfinder', 'lead')}<span class="it"><span>OCR 自動辨識</span><small>上傳報告並辨識內容・需網路</small></span>${ic('chev', 'chev')}</summary>
+          <div class="ibody">
+          <div class="btn3">
+            <label class="btn">${ic('camera')}拍照<input type="file" accept="image/*" capture="environment" hidden class="pick" data-auto="1"></label>
+            <label class="btn">${ic('photo')}相簿<input type="file" accept="image/*" multiple hidden class="pick" data-auto="1"></label>
+            <label class="btn">${ic('folder')}檔案<input type="file" accept="image/*,application/pdf,.pdf,.txt,.csv,text/plain,text/csv" multiple hidden class="pick" data-auto="1"></label>
+          </div>
+            <div class="hint">多頁報告可一次選多張，結果會合併。</div>
+          </div>
+        </details>
+        <details class="imode" data-m="more" ${archive ? 'open' : ''}>
+          <summary>${ic('more', 'lead')}<span class="it"><span>其他匯入方式</span><small>貼上文字、只存檔案、手動輸入</small></span>${ic('chev', 'chev')}</summary>
+          <div class="ibody">
+            <div class="olist">
+              <button type="button" class="orow" data-other="paste">${ic('paste')}貼上報告文字</button>
+              <button type="button" class="orow" data-other="file">${ic('clip')}只儲存照片或檔案</button>
+              <button type="button" class="orow" data-other="manual">${ic('pencil')}手動輸入檢驗數值</button>
+            </div>
+            <div class="opane" data-pane="paste" hidden>
+              <div class="hint">在「照片」打開報告 → 點「原況文字」→ 全選、拷貝，再貼到下面。可以一頁一頁貼，結果會合併。</div>
+              <textarea id="pastetxt" placeholder="在這裡貼上報告文字" autocomplete="off"></textarea>
+              <div class="two"><button type="button" class="btn" id="pasteclip">從剪貼簿貼上</button><button type="button" class="btn primary" id="pastego">辨識</button></div>
+            </div>
+            <div class="opane" data-pane="file" ${archive ? '' : 'hidden'}>
+              <div class="hint">不辨識內容，只把照片或 PDF 附在報告裡。</div>
+          <div class="btn3">
+            <label class="btn">${ic('camera')}拍照<input type="file" accept="image/*" capture="environment" hidden class="pick" data-auto="0"></label>
+            <label class="btn">${ic('photo')}相簿<input type="file" accept="image/*" multiple hidden class="pick" data-auto="0"></label>
+            <label class="btn">${ic('folder')}檔案<input type="file" accept="image/*,application/pdf,.pdf,.txt,.csv,text/plain,text/csv" multiple hidden class="pick" data-auto="0"></label>
+          </div>
+            </div>
+          </div>
+        </details>
       </div>
-      <div class="muted small" style="margin-top:8px">報告有好幾頁：在相簿一次選多張，或拍完一頁再拍下一頁，結果會合併。</div>
-      <label class="check" style="margin:10px 0 0"><input type="checkbox" id="autoRead" ${id || archive ? '' : 'checked'}> 自動辨識報告內容（需要網路）</label>
-      <div class="muted small" id="archhint">${archive ? '只想留存報告：上傳檔案後直接按「儲存報告」就好，不用輸入任何數值。' : ''}</div>
+      <div id="prog" class="note" hidden></div>
+    </section>
+    <section id="step2" ${id ? '' : 'hidden'}>
+      <div class="stephead"><h2>${id ? '報告內容' : '確認結果'}</h2><button type="button" class="linkbtn" id="toimp">${ic('plus')}匯入更多</button></div>
       <div id="status" class="note" hidden></div>
-      <div class="photos" id="phs" style="margin-top:10px"></div>
-      <details class="pastebox" ${id ? '' : 'open'}>
-        <summary>📋 用 iPhone 內建辨識（最準確）</summary>
-        <div class="scbox">
-          <b>⚡ 最快：用「捷徑」一次辨識好幾頁照片</b>
-          <div class="btnrow" style="margin-top:8px"><a class="btn" id="runsc" href="shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}">① 選照片</a><button type="button" class="btn primary" id="pastenow">② 貼上並辨識</button></div>
-          <div class="muted small" style="margin-top:6px">按①選報告照片（可多張），捷徑跑完點左上角「◀ 返回」，再按②，然後點一下跳出的「貼上」（iPhone 的安全設計，網頁無法略過）。</div>
-          <details class="schelp"><summary>第一次使用：建立捷徑（約 3 分鐘，只要做一次）</summary>
-            <ol>
-              <li>打開 iPhone 的「捷徑」app，按右上角「＋」新增捷徑。</li>
-              <li>按最上方的名稱，改成 <b>${SHORTCUT_NAME}</b>（要一字不差）。</li>
-              <li>搜尋動作「<b>選取照片</b>」加入，點它旁邊的箭頭，打開「<b>選取多個</b>」。</li>
-              <li>搜尋「<b>重複</b>」，加入「<b>重複每一個項目</b>」。</li>
-              <li>搜尋「<b>擷取文字</b>」，加入「<b>從影像擷取文字</b>」，拖到「重複」和「結束重複」中間；影像選「<b>重複項目</b>」。</li>
-              <li>在「結束重複」下面，搜尋加入「<b>合併文字</b>」，輸入選「<b>重複結果</b>」，用「<b>新行</b>」合併。</li>
-              <li>最後搜尋加入「<b>拷貝到剪貼板</b>」，按「完成」。</li>
-            </ol>
-            之後在這裡按①就會打開這個捷徑。也可以在「照片」選好照片後按分享，直接執行它（要在捷徑設定裡打開「在分享表單中顯示」）。
-          </details>
-        </div>
-        <div class="muted small" style="margin:10px 0 6px"><b>或手動複製：</b>在「照片」打開報告照片 → 點右下角的「原況文字」圖示 → 長按文字選「全選」→「拷貝」，再貼到下面。報告有好幾頁：可以一次貼兩頁，或辨識完一頁再貼下一頁，結果會合併。照片可以另外用上面的按鈕附上（不必再勾自動辨識）。</div>
-        <textarea id="pastetxt" placeholder="在這裡貼上報告文字" autocomplete="off"></textarea>
-        <div class="btnrow" style="margin-top:6px"><button type="button" class="btn" id="pasteclip">從剪貼簿貼上</button><button type="button" class="btn primary" id="pastego">辨識貼上的文字</button></div>
-      </details>
-    </div>
-    <div class="card">
-      <label class="field"><span>檢驗日期 *</span><input name="date" type="date" required value="${esc(r.date)}"></label>
-      <label class="field"><span>醫院／檢驗所</span><input name="clinic" value="${esc(r.clinic)}"></label>
-      <label class="field"><span>備註（醫生說明、症狀、用藥）</span><textarea name="note">${esc(r.note)}</textarea></label>
-    </div>
-    <div id="exTop"></div>
-    <div id="numsec">
-      <label class="check"><input type="checkbox" id="onlyFilled"> 只顯示已填的項目</label>
-      <label class="check"><input type="checkbox" id="showR"> 顯示／修改這份報告的參考範圍</label>
-      <div class="muted small" style="margin-bottom:10px">只要填報告上有的項目，其他留空。可以輸入「&lt;0.1」這類數值；快篩項目可以填 Normal／Abnormal。少用的分類已收合，點標題展開。</div>
-      <button type="button" class="btn block" id="shownum">＋ 顯示血檢數值項目（這份報告也有數值時）</button>
-      <div id="groups">${groupsHTML}</div>
-      <datalist id="snapopts"><option value="Normal"><option value="Abnormal"></datalist>
-    </div>
-    <div id="exBottom">${extrasCard}</div>
-    <button class="btn primary block">儲存報告</button>
+      <div class="card">
+        <label class="field" style="margin-top:0"><span>檢驗日期 *</span><input name="date" type="date" required value="${esc(r.date)}"></label>
+        <label class="field"><span>醫院／檢驗所</span><input name="clinic" value="${esc(r.clinic)}"></label>
+        <label class="field" id="titlef"><span>報告名稱（選填）</span><input name="title" value="${esc(r.title || '')}" placeholder="例如：MVB 血液寄生蟲 PCR"></label>
+        <label class="field"><span>備註（醫生說明、症狀、用藥）</span><textarea name="note">${esc(r.note)}</textarea></label>
+      </div>
+      <div class="card"><h3>附件</h3><div class="photos" id="phs"></div><div class="muted small" id="phnone">沒有附件</div></div>
+      <div id="exTop"></div>
+      <div id="numsec">
+        <label class="check"><input type="checkbox" id="onlyFilled"> 只顯示已填的項目</label>
+        <label class="check"><input type="checkbox" id="showR"> 顯示／修改這份報告的參考範圍</label>
+        <div class="muted small" style="margin-bottom:10px">只填報告上有的項目，其他留空。可輸入「&lt;0.1」；快篩可填 Normal／Abnormal。</div>
+        <button type="button" class="btn block" id="shownum">顯示血檢數值項目</button>
+        <div id="groups">${groupsHTML}</div>
+        <datalist id="snapopts"><option value="Normal"><option value="Abnormal"></datalist>
+      </div>
+      <div id="exBottom">${extrasCard}</div>
+      <button class="btn primary block">儲存報告</button>
+    </section>
   </form>`, { title: `${ctx.cat.name} · ${id ? '編輯報告' : '新增報告'}`, back: id ? `#/report/${id}` : catURL(r.catId) });
 
   // 血液檢查：數值項目在前、其他項目在後；其他類型：其他項目在前
@@ -1171,13 +1201,40 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   let shownum = false;
   $('#shownum').onclick = () => { shownum = true; placeExtras(); };
   drawExtras(); placeExtras();
-  $$('input[name=kind]').forEach(x => x.onchange = () => { placeExtras(); if (x.value === 'imaging') $('#autoRead').checked = false; });
+  $$('input[name=kind]').forEach(x => x.onchange = placeExtras);
 
-  const phs = $('#phs'), status = $('#status');
+  // 兩個步驟：匯入 → 確認結果。只是切換顯示，已填的資料都留著
+  const goStep = n => {
+    $('#step1').hidden = n !== 1; $('#step2').hidden = n !== 2;
+    if (n === 1) $('#tores').hidden = false;
+    window.scrollTo(0, 0);
+  };
+  $('#toimp').onclick = () => goStep(1);
+  $('#tores').onclick = () => goStep(2);
+  // 匯入方式一次只展開一個
+  $$('.imode').forEach(d => d.addEventListener('toggle', () => { if (d.open) $$('.imode').forEach(o => { if (o !== d) o.open = false; }); }));
+  $('#scset').onclick = openShortcutHelp;
+  $$('[data-other]').forEach(b => b.onclick = () => {
+    const w = b.dataset.other;
+    if (w === 'manual') { shownum = true; placeExtras(); return goStep(2); }
+    $$('.opane').forEach(p => p.hidden = p.dataset.pane !== w);
+    $$('.orow').forEach(o => o.classList.toggle('on', o === b));
+    if (w === 'paste') $('#pastetxt').focus();
+  });
+  if (archive) $('[data-other=file]').classList.add('on');
+  // 辨識完：只顯示讀到的項目，方便核對
+  const showFound = n => {
+    if (!n) return;
+    const of = $('#onlyFilled'); if (!of.checked) { of.checked = true; of.onchange({ target: of }); }
+  };
+
+  const phs = $('#phs'), status = $('#status'), prog = $('#prog');
   const setStatus = (html, cls = '') => { status.hidden = !html; status.className = 'note ' + cls; status.innerHTML = html; };
+  const setProg = (html, cls = '') => { prog.hidden = !html; prog.className = 'note ' + cls; prog.innerHTML = html; };
   const drawPhotos = () => {
     const list = oldPhotos.filter(p => !removed.has(p.id)).concat(added);
     phs.innerHTML = list.map(p => attThumb(p, true)).join('');
+    $('#phnone').hidden = list.length > 0;
     $$('.ph', phs).forEach(el => {
       const p = list.find(x => x.id === el.dataset.id);
       el.querySelector('img, .fileic')?.addEventListener('click', () => openAttachment(p));
@@ -1204,12 +1261,12 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   $$('.pick').forEach(inp => inp.onchange = async e => {
     const files = [...e.target.files]; e.target.value = '';
     if (!files.length) return;
-    const auto = $('#autoRead').checked, mode = blood() ? 'blood' : 'zh';
+    const auto = inp.dataset.auto === '1', mode = blood() ? 'blood' : 'zh';
     let found = [], exFound = [], dateFound = null, failed = [], warn = [];
     for (const [fi, f] of files.entries()) {
       try {
         const tag = files.length > 1 ? `第 ${fi + 1}/${files.length} 張` : esc(f.name || '照片');
-        const res = await processFile(f, auto, msg => setStatus(`⏳ ${tag}：${esc(msg)}`), mode);
+        const res = await processFile(f, auto, msg => setProg(`${tag}：${esc(msg)}`), mode);
         added.push({ id: uid(), ...res.att });
         drawPhotos();
         if (res.text) {
@@ -1236,17 +1293,17 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     let msg = '';
     const total = found.length + exFound.length;
     if (auto) msg = total
-      ? `✅ 辨識到 ${total} 項：${found.map(nm).concat(exFound).map(esc).join('、')}${dateFound ? `<br>日期：${fmtDate(dateFound)}` : ''}<br><b>黃色是自動填入的，請對照報告檢查，名稱或結果不對可以直接修改。</b>`
-      : '找不到可辨識的內容，檔案已附上。可以手動輸入，或直接按「儲存報告」只留存檔案。';
-    else msg = '已附上檔案。不需要輸入數值的話，直接按「儲存報告」就好。';
-    if (auto && total && !dateFound && !id) msg += `<br>⚠️ <b>沒有讀到報告日期，請確認上方的「檢驗日期」（目前是今天）。</b>`;
-    if (warn.length) msg += `<br>⚠️ <b>這些數值可能少了小數點、對錯列或單位不同，請特別確認：${warn.map(k => `${nm(k)} ${esc($(`.irow[data-key="${CSS.escape(k)}"] .val`).value)}`).join('、')}</b>`;
-    if (failed.length) msg += `<br>⚠️ 失敗：${failed.map(esc).join('、')}`;
-    if (auto && files.length > 1) msg = `📄 ${files.length} 張照片合併辨識<br>` + msg;
-    if (auto) msg += `<div class="btnrow" style="margin-top:8px"><button type="button" class="btn sm" id="morecam">📷 再拍下一頁</button><button type="button" class="btn sm" id="morealb">🖼️ 從相簿加一頁</button></div>`;
+      ? `${files.length > 1 ? `${files.length} 張合併辨識，` : ''}讀到 ${total} 項：${found.map(nm).concat(exFound).map(esc).join('、')}${dateFound ? `<br>日期：${fmtDate(dateFound)}` : ''}<br>黃色是自動填入的，請對照報告檢查，不對可以直接修改。`
+      : '找不到可辨識的內容，檔案已附上。可以手動輸入，或直接儲存只留存檔案。';
+    else msg = '已附上檔案。不需要輸入數值的話，直接儲存就好。';
+    if (auto && total && !dateFound && !id) msg += `<div class="w">沒有讀到報告日期，請確認「檢驗日期」（目前是今天）。</div>`;
+    if (warn.length) msg += `<div class="w">可能少了小數點、對錯列或單位不同，請特別確認：${warn.map(k => `${nm(k)} ${esc($(`.irow[data-key="${CSS.escape(k)}"] .val`).value)}`).join('、')}</div>`;
+    if (failed.length) msg += `<div class="w">失敗：${failed.map(esc).join('、')}</div>`;
+    if (auto) msg += `<div class="w0">報告還有下一頁？按上方「匯入更多」。</div>`;
+    setProg('');
     setStatus(msg, total ? 'ok' : '');
-    $('#morecam')?.addEventListener('click', () => $$('.pick')[0].click());
-    $('#morealb')?.addEventListener('click', () => $$('.pick')[1].click());
+    showFound(found.length);
+    goStep(2);
   });
   // 貼上的文字（iPhone 原況文字）：先用「一格一行」規則，再用一般規則補沒抓到的項目
   $('#pasteclip').onclick = async () => {
@@ -1257,9 +1314,9 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   $('#pastenow').onclick = async () => {
     let t = '';
     try { t = await navigator.clipboard.readText(); }
-    catch { return alert('無法讀取剪貼簿，請在下方文字框長按選「貼上」，再按「辨識貼上的文字」。'); }
-    if (!t.trim()) return alert('剪貼簿是空的。請先按①用捷徑選照片，辨識完再回來按②。');
-    if (t === lastPasted) return alert('這批文字剛剛已經辨識過了，結果在上方綠色框。\n要辨識新的照片，請先按①重新跑一次捷徑。');
+    catch { return alert('無法讀取剪貼簿。請到「其他匯入方式 → 貼上報告文字」，長按文字框選「貼上」。'); }
+    if (!t.trim()) return alert('剪貼簿是空的。請先按「選擇照片」用捷徑辨識，完成後再回來按「匯入結果」。');
+    if (t === lastPasted) return alert('這批文字剛剛已經匯入過了。\n要匯入新的照片，請先按「選擇照片」重新跑一次捷徑。');
     $('#pastetxt').value = t;
     $('#pastego').click();
   };
@@ -1293,17 +1350,18 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     if (date && !id) $('input[name=date]').value = date;
     const nm = k => items.find(i => i.key === k)?.abbr || k;
     const total = found.length + exFound.length;
-    setStatus(total
-      ? `${pasteRound > 1 ? `📄 第 ${pasteRound} 次貼上，目前共 ${pastedKeys.size} 項<br>` : ''}✅ 這次辨識到 ${total} 項：${found.map(nm).concat(exFound).map(esc).join('、')}${date ? `<br>日期：${fmtDate(date)}` : '<br>⚠️ <b>沒有讀到報告日期，請確認「檢驗日期」。</b>'}<br><b>黃色是自動填入的，請對照報告檢查一次。</b>`
-      + (fixedDec.length ? `<br>🔧 <b>這些數值或範圍的小數點好像沒讀到，已自動補上，請對照報告確認：${fixedDec.map(nm).map(esc).join('、')}</b>` : '')
-      + (suspect.length ? `<br>⚠️ <b>這些項目的數值或參考範圍和常見值差很多，可能對錯列或單位不同，請逐項對照報告：${suspect.map(nm).map(esc).join('、')}</b>` : '')
-      : '找不到可辨識的項目。請確認貼上的是報告上的文字。', total ? 'ok' : '');
-    $('#pastetxt').value = '';   // 貼上的文字含飼主個資，用完就清掉、不保存
-    $('#pastego').textContent = '辨識下一頁';
-    $('#pastetxt').placeholder = '報告還有下一頁？複製下一頁的文字貼在這裡，結果會合併';
     lastPasted = text;
-    toast(total ? `✅ 已填入 ${total} 項，請核對黃色欄位` : '找不到可辨識的項目');
-    status.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!total) { pasteRound--; return setProg('找不到可辨識的項目，請確認是報告上的文字。'); }
+    setProg('');
+    setStatus(`${pasteRound > 1 ? `第 ${pasteRound} 次匯入，目前共 ${pastedKeys.size} 項<br>` : ''}讀到 ${total} 項：${found.map(nm).concat(exFound).map(esc).join('、')}${date ? `<br>日期：${fmtDate(date)}` : ''}<br>黃色是自動填入的，請對照報告檢查一次。`
+      + (date ? '' : '<div class="w">沒有讀到報告日期，請確認「檢驗日期」。</div>')
+      + (fixedDec.length ? `<div class="w">小數點好像沒讀到，已自動補上，請確認：${fixedDec.map(nm).map(esc).join('、')}</div>` : '')
+      + (suspect.length ? `<div class="w">數值或範圍和常見值差很多，可能對錯列或單位不同：${suspect.map(nm).map(esc).join('、')}</div>` : '')
+      + '<div class="w0">報告還有下一頁？按上方「匯入更多」。</div>', 'ok');
+    $('#pastetxt').value = '';   // 貼上的文字含飼主個資，用完就清掉、不保存
+    toast(`已填入 ${total} 項，請核對黃色欄位`);
+    showFound(found.length);
+    goStep(2);
   };
   $('#showR').onchange = e => $('#groups').classList.toggle('show-ranges', e.target.checked);
   $('#onlyFilled').onchange = e => {

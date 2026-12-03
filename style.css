@@ -558,3 +558,41 @@ details.group > summary .small { margin-left: auto; margin-right: 10px; font-wei
 .schelp ol { margin: 8px 0; padding-left: 20px; line-height: 1.6; font-size: 14px; }
 @keyframes pulse { 0%, 100% { transform: none; } 50% { transform: scale(1.06); box-shadow: 0 0 0 6px rgba(37,125,224,.25); } }
 .pulse { animation: pulse .6s ease-in-out 3; }
+
+/* v24 新增報告：匯入 → 確認結果 */
+.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; vertical-align: middle; }
+.rform .kindbar { margin: 0 0 12px; }
+.imodes { background: var(--surface); border-radius: var(--radius); overflow: hidden; }
+.imode + .imode { border-top: 1px solid var(--line); }
+.imode > summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; }
+.imode > summary::-webkit-details-marker { display: none; }
+.imode > summary .lead { width: 24px; height: 24px; color: var(--accent); }
+.imode .it { flex: 1; display: flex; flex-direction: column; font-size: 16px; }
+.imode .it small { color: var(--text-2); font-size: 13px; margin-top: 2px; }
+.imode .tag { font-style: normal; font-size: 11px; color: var(--accent-ink); background: var(--band); border-radius: 6px; padding: 1px 6px; margin-left: 6px; vertical-align: 2px; }
+.imode > summary .chev { color: var(--text-2); transition: transform .2s; }
+.imode[open] > summary .chev { transform: rotate(180deg); }
+.ibody { padding: 0 16px 16px; }
+.ibody .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ibody .two .btn, .ibody .btn3 .btn { gap: 6px; }
+.ibody .btn3 .btn .ic { width: 22px; height: 22px; }
+.ibody .hint { font-size: 13px; color: var(--text-2); margin: 8px 0 0; }
+.ibody textarea { min-height: 110px; font-size: 14px; margin: 8px 0; }
+.linkbtn { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 8px 0 0; color: var(--accent-ink); font: inherit; font-size: 14px; cursor: pointer; }
+.linkbtn .ic { width: 17px; height: 17px; }
+#tores { padding: 0 0 10px; }
+.olist { display: flex; flex-direction: column; }
+.orow { display: flex; align-items: center; gap: 10px; background: none; border: 0; border-top: 1px solid var(--line); color: var(--text); font: inherit; font-size: 15px; padding: 11px 0; text-align: left; cursor: pointer; }
+.orow:first-child { border-top: 0; padding-top: 2px; }
+.orow .ic { color: var(--text-2); }
+.orow.on { color: var(--accent-ink); }
+.orow.on .ic { color: var(--accent); }
+.opane { margin-top: 6px; }
+.opane .btn3 { margin-top: 8px; }
+.stephead { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px; }
+.stephead h2 { margin: 0; font-size: 20px; }
+.stephead .linkbtn { padding: 0; }
+#step2 #status .w { color: var(--critical); margin-top: 6px; }
+#step2 #status .w0 { color: var(--text-2); margin-top: 6px; }
+.steps { padding-left: 20px; margin: 0 0 10px; line-height: 1.6; font-size: 15px; }
+.rform .btn { font-weight: 500; }
