@@ -461,7 +461,7 @@ const CN_NAMES = [
 function parseColumnText(text, items) {
   const { re, lookup } = aliasMatcher(items);
   const values = {}, ranges = {};
-  let needValue = [], needRange = [], pendValue = [], pendRange = [], pctNext = false;
+  let needValue = [], needRange = [], pendValue = [], pendRange = [], pctNext = false, orphan = null;
   const reset = () => { needValue = []; needRange = []; pendValue = []; pendRange = []; pctNext = false; };
   const setValue = (it, v) => { if (!it.key.startsWith('_') && values[it.key] == null) values[it.key] = v; };
   const setRange = (it, r) => { if (!it.key.startsWith('_') && !ranges[it.key]) ranges[it.key] = r; };
@@ -476,25 +476,30 @@ function parseColumnText(text, items) {
   const firstNum = s => (s.match(/[<>≤≥]?\s*\d+(?:\.\d+)?/) || [''])[0].replace(/\s/g, '');
   for (const raw of text.split(/\r?\n/)) {
     let U = normalizeLine(raw).trim().toUpperCase()
-      .replace(/\(\s*96(?=[A-Z])/g, '(%').replace(/\(\s*%6/g, '(%').replace(/\(\s*%\s*(?=\d)/g, '(% ');
+      .replace(/\(\s*96(?=[A-Z]|\s*$)/g, '(%').replace(/\(\s*%6/g, '(%').replace(/\(\s*%\s*(?=\d)/g, '(% ');
     if (!U) continue;
+    const orph = orphan; orphan = null;   // 上一行是「中文名 數值 範圍」但沒有縮寫的整列
     if (/PROCYTE|CATALYST|SEDIVUE|已列印|頁數|PAGE\s*\d/.test(U)) { reset(); continue; }   // 新區段
     if (/[:：]/.test(U)) continue;                                                          // 飼主、體重等表頭
     // 參考範圍：「74-159」「0.0 - 0.9」
-    const rg = U.match(/^(\d+(?:\.\d+)?)\s*[-–~～]\s*(\d+(?:\.\d+)?)$/);
-    if (rg) {
-      const r = [+rg[1], +rg[2]];
-      if (r[0] <= r[1]) { if (needRange.length) setRange(needRange.shift(), r); else pendRange.push(r); }
+    const RG = /(\d+(?:\.\d+)?)\s*[-–~～]\s*(\d+(?:\.\d+)?)/g;
+    if (/^(\d+(?:\.\d+)?\s*[-–~～]\s*\d+(?:\.\d+)?\s*)+$/.test(U)) {
+      for (const m of U.matchAll(RG)) {
+        const r = [+m[1], +m[2]];
+        if (r[0] <= r[1]) { if (needRange.length) setRange(needRange.shift(), r); else pendRange.push(r); }
+      }
       continue;
     }
     // 比值（BUN/CREA）：佔位置、沒有範圍
-    if (/\(\s*[A-Z]+\s*\/\s*[A-Z]+\s*\)/.test(U) && !re.exec(U)) { addName('_RATIO', false, false, null); continue; }
+    if (/\(\s*[A-Z]+\s*\/\s*[A-Z]+\s*(\)|$)/.test(U) && !re.exec(U)) { addName('_RATIO', false, false, null); continue; }
     const mm = re.exec(U);
     // 散佈圖的圖例（「■ 嗜中性球 (NEU) ■ 淋巴球 (LYM)」）不是檢驗結果：跳過，不能佔位置，否則後面全部錯位
     if (mm && isLegendLine(U, mm, re)) continue;
     const cn = !mm && !/\d/.test(U) && CN_NAMES.find(c => c.re.test(U.replace(/\s/g, '')));
     if (mm || cn) {
       const key = mm ? lookup.get(mm[1].replace(/\s+/g, ' ')) : cn.key;
+      // 「平均紅血球體積 43.7 fL 35.9 - 53.1」＋下一行「(MCV)」：整列的值直接給這個縮寫，不經過佇列
+      if (orph && mm && !/\d/.test(U)) { setValue({ key }, orph.v); if (orph.r) setRange({ key }, orph.r); continue; }
       const before = mm ? U.slice(0, mm.index + mm[0].length - mm[1].length) : '';
       const pct = pctNext || /%\s*$/.test(before) || (mm && mm[0].startsWith('%'));
       pctNext = false;
@@ -502,6 +507,14 @@ function parseColumnText(text, items) {
       const inline = /^\d/.test(rest) ? firstNum(rest) : null;
       const noRange = ['AG', 'NAK'].includes(key);
       addName(key, pct, cn ? (cn.range ?? true) : !noRange, inline);
+      continue;
+    }
+    // 一整列「中文名 數值 單位 範圍」但沒有縮寫：中文名認得就直接填；不認得就等下一行的「(縮寫)」，都不進佇列
+    const full = !mm && U.match(/^([^\d]*[\u4e00-\u9fff][^\d]*?)\s*([<>≤≥]?\d+(?:\.\d+)?)\s*[A-ZΜµ%\/]*[^\d]*?(\d+(?:\.\d+)?)\s*[-–~～]\s*(\d+(?:\.\d+)?)/);
+    if (full && !/[(（]/.test(full[1])) {
+      const v = full[2], r = [+full[3], +full[4]], c2 = CN_NAMES.find(c => c.re.test(full[1].replace(/[\s.]/g, '')));
+      if (c2) { setValue({ key: c2.key }, v); if (r[0] <= r[1]) setRange({ key: c2.key }, r); }
+      else orphan = { v, r: r[0] <= r[1] ? r : null };
       continue;
     }
     // 不認得的「(縮寫)」：佔位置（例如 PCT）
