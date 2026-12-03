@@ -23,7 +23,7 @@
 
 ## 架構
 
-純 HTML／CSS／JavaScript，沒有建置工具、沒有框架。`index.html` 依序載入（順序重要，後面的檔案會用到前面的全域函式）：
+純 HTML／CSS／JavaScript，沒有建置工具、沒有框架。`index.html` 依序載入（順序重要，後面的檔案會用到前面的全域函式；v26 把原本的 app.js 拆成 db／items／core／views／reports／tabs／forms／settings／app 九個檔，新增檔案要同時加進 `index.html` 與 `sw.js` 的 `ASSETS`）：
 
 | 檔案 | 內容 |
 |---|---|
@@ -34,7 +34,15 @@
 | `glossary.js` | 指標白話小百科 GLOSSARY、日常照護建議 CARE（`careOf`），點任何 `[data-gloss]` 開說明面板 |
 | `log.js` | 日常紀錄：飲食、飲水、排便、排尿、症狀、用藥的快速面板（`openLogSheet`）、時間軸頁 `#/log`，`[data-logedit]`／`[data-logadd]` 全域點擊 |
 | `dropbox.js` | Dropbox 自動備份（OAuth PKCE，授權碼複製貼上）；`markDirty()` 在資料寫入後 15 秒自動備份 |
-| `app.js` | 資料庫、項目定義、路由、首頁、貓咪頁（總覽／報告／圖表／體重／日曆）、表單、設定、匯出匯入、Service Worker 註冊與更新提示 |
+| `db.js` | IndexedDB：`tx`、`dbGet`／`dbAll`／`dbPut`…、刪除報告／貓咪 |
+| `items.js` | `GROUPS`、`DEFAULT_ITEMS`、`getItems`、體重項目 |
+| `core.js` | 共用小工具、判定（`qualOf`／`statusOf`／`flagOf`／`otherUnit`）、`loadCat`／`seriesOf`、附件顯示、路由 `route`／`goReplace`／`gotoReport` |
+| `views.js` | 首頁、貓咪資料表單、貓咪頁、總覽、線條圖示 `ic`、捷徑設定、草稿提示 |
+| `reports.js` | 報告分頁：列表（年份、搜尋、篩選）／單份內容／歷次比較 |
+| `tabs.js` | 圖表分頁、日曆分頁 |
+| `forms.js` | 事件表單、報告表單（匯入、確認結果、待核對、草稿、單位檢查） |
+| `settings.js` | 設定、手動備份匯出、匯入（`validateBackup` 先檢查） |
+| `app.js` | 啟動：Service Worker 註冊與更新提示、`route()`（必須是最後載入的檔案） |
 | `sw.js` | 快取優先、背景更新；辨識元件放獨立快取 `catlab-libs-v1`（改版不刪） |
 | `style.css` | 依版本往下附加的樣式；深色模式用 CSS 變數 |
 
@@ -51,7 +59,7 @@
 
 ### 檢驗項目
 
-`DEFAULT_ITEMS`（app.js）共 77 項、16 個分類（GROUPS）。key 是縮寫大寫，特殊的有 `NEUP`（NEU%）、`AG`（A/G）、`NAK`（Na/K）、`HCO3`、`LAC`、`PROBNP`、`RETHGB`（RETIC-HGB）、`CORT`、`TLI`、`FOL`。`qual: true` 為陰性／陽性；`snap: true` 可填數值或 Normal／Abnormal。下限上限為 null 的項目是刻意不給預設（各儀器差很多），以報告上的範圍為準。`getItems()` 會把使用者存過的設定合併成最新的分類與順序，只保留其改過的範圍。
+`DEFAULT_ITEMS`（items.js）共 77 項、16 個分類（GROUPS）。key 是縮寫大寫，特殊的有 `NEUP`（NEU%）、`AG`（A/G）、`NAK`（Na/K）、`HCO3`、`LAC`、`PROBNP`、`RETHGB`（RETIC-HGB）、`CORT`、`TLI`、`FOL`。`qual: true` 為陰性／陽性；`snap: true` 可填數值或 Normal／Abnormal。下限上限為 null 的項目是刻意不給預設（各儀器差很多），以報告上的範圍為準。`getItems()` 會把使用者存過的設定合併成最新的分類與順序，只保留其改過的範圍。
 
 `flagOf(raw, range)` 回傳 `H`／`L`／`P`（文字陽性、異常）／空字串。
 
@@ -69,7 +77,7 @@
 
 ## 測試方式
 
-用 Python + Playwright（已安裝，`python -X utf8 -I`），`python -m http.server` 起本機伺服器，模擬 `iPhone 13` 跑完整流程並截圖檢查。測試腳本放在暫存資料夾，**不要放進專案**，跑完刪掉。Dropbox 用 `context.route` 模擬 API 測試。測試內容與結果要如實回報，尚未在真機驗證的要講清楚。
+用 Python + Playwright（已安裝，`python -X utf8 -I`），`python -m http.server` 起本機伺服器，模擬 `iPhone 13` 跑完整流程並截圖檢查。測試腳本放在暫存資料夾，**不要放進專案**，跑完刪掉。Dropbox 用 `context.route` 模擬 API 測試。這個雲端環境連不到 cdn.jsdelivr.net，要實際跑 OCR 時：在暫存資料夾 `npm i tesseract.js@5.1.1 tesseract.js-core@5.1.1 @tesseract.js-data/eng @tesseract.js-data/chi_tra pdfjs-dist@4.10.38`，用 `context.route` 把 CDN 網址對應到 node_modules（並 `service_workers='block'`）。測試內容與結果要如實回報，尚未在真機驗證的要講清楚。
 
 ## 版本紀錄
 

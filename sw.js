@@ -1,9 +1,9 @@
-const CACHE = 'catlab-v25';
+const CACHE = 'catlab-v26';
 // 辨識元件（pdf.js、Tesseract 與語言檔）放在獨立快取，改版時不刪，離線也能辨識
 const LIB_CACHE = 'catlab-libs-v1';
 const LIB_HOSTS = ['cdn.jsdelivr.net', 'tessdata.projectnaptha.com'];
 const ASSETS = [
-  './', './index.html', './style.css', './app.js', './chart.js', './importer.js', './supplies.js', './weight.js', './glossary.js', './log.js', './dropbox.js', './manifest.webmanifest',
+  './', './index.html', './style.css', './app.js', './chart.js', './importer.js', './supplies.js', './weight.js', './glossary.js', './log.js', './dropbox.js', './db.js', './items.js', './core.js', './views.js', './reports.js', './tabs.js', './forms.js', './settings.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'
 ];
 

@@ -303,6 +303,17 @@ function repairDecimals(res, items) {
   }
   return [...fixed];
 }
+// 找出每個數值後面接的單位（「5.2 mmol/L」），用來檢查和平常的單位是否不同
+function detectUnits(text, values) {
+  const out = {}, lines = String(text).split(/\r?\n/);
+  for (const [k, v] of Object.entries(values)) {
+    const num = String(v).replace(/[<>≤≥\s]/g, '');
+    if (!/^\d+(\.\d+)?$/.test(num)) continue;
+    const re = new RegExp('(?:^|[^\\d.])' + num.replace('.', '\\.') + '\\s*([A-Za-zµμ][A-Za-zµμ0-9]*\\/[A-Za-zµμ0-9]+)');
+    for (const l of lines) { const m = l.match(re); if (m) { out[k] = m[1]; break; } }
+  }
+  return out;
+}
 // 小數點建議：不直接改，回傳 [{ key, value, range }] 讓使用者確認
 function suggestDecimals(res, items) {
   const c = { values: { ...res.values }, ranges: { ...res.ranges } };

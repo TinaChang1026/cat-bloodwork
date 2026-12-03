@@ -1,0 +1,160 @@
+'use strict';
+/* 圖表分頁、日曆分頁（原本都在 app.js；依 index.html 的順序載入，共用全域函式） */
+
+/* ---------- 圖表：單項 / 對照 / 多項並列 ---------- */
+function tabCharts(ctx, q) {
+  const id = ctx.cat.id, mode = q.get('mode') || 'single', range = q.get('range') || 'all', from = rangeFrom(range);
+  const showEv = q.get('ev') !== '0';
+  const all = itemsWithData(ctx);
+  const keep = { range, item: q.get('item'), items: q.get('items'), ev: q.get('ev') };
+  const segH = seg([['single', '單項'], ['compare', '對照'], ['multi', '多項並列']], mode, v => catURL(id, { tab: 'charts', ...keep, mode: v }));
+  const rangeH = `<div class="chips-nav">${[['all', '全部'], ['3y', '近3年'], ['2y', '近2年'], ['1y', '近1年']]
+    .map(([k, l]) => `<a class="chipbtn ${k === range ? 'on' : ''}" href="${catURL(id, { tab: 'charts', ...keep, mode, range: k, abn: q.get('abn') })}">${l}</a>`).join('')}</div>`;
+  if (!all.length) return { html: segH + `<div class="empty">至少要有一份報告（或一筆體重）才能畫圖</div>` };
+  const evs = showEv ? ctx.events.filter(e => e.type !== 'weight' && (!from || (e.isRange ? (e.endDate || today()) >= from : e.date >= from))) : [];
+  const evToggle = `<label class="check" style="margin:8px 0 0"><input type="checkbox" id="ev" ${showEv ? 'checked' : ''}> 在圖上標出日曆事件</label>`;
+  const noRangeHint = !ctx.events.some(e => e.isRange)
+    ? `<div class="note">💡 在日曆新增「一段期間」的事件，例如開始吃處方飼料、皮下點滴療程，就會以色帶顯示在圖上，方便比較治療前後的變化。
+        <a class="btn sm" style="margin-top:8px" href="#/event/new?cat=${id}&type=treatment&range=1">＋ 新增期間事件</a></div>` : '';
+  const bindEv = () => { $('#ev').onchange = e => location.replace(catURL(id, { tab: 'charts', ...keep, mode, ev: e.target.checked ? '' : '0' })); };
+
+  if (mode === 'multi') {
+    const onlyAbn = q.get('abn') === '1';
+    let list = itemsWithData(ctx, from);
+    if (onlyAbn) list = list.filter(i => seriesOf(ctx, i.key, from).some(p => flagOf(p.raw, p.range || [i.lo, i.hi])));
+    let h = '';
+    for (const g of CHART_GROUPS) {
+      const gi = list.filter(i => i.group === g);
+      if (gi.length) h += `<div class="sec">${g}</div><div class="multi">${gi.map(i => miniCard(ctx, i, from)).join('')}</div>`;
+    }
+    return {
+      html: segH + rangeH + `<label class="check"><input type="checkbox" id="abn" ${onlyAbn ? 'checked' : ''}> 只看曾經異常的項目</label>`
+        + (h || '<div class="empty">這段期間沒有數值</div>'),
+      after() {
+        drawMinis(ctx, from);
+        $('#abn').onchange = e => location.replace(catURL(id, { tab: 'charts', mode, range, abn: e.target.checked ? '1' : '' }));
+      },
+    };
+  }
+
+  if (mode === 'compare') {
+    let keys = (q.get('items') || '').split(',').filter(k => all.some(i => i.key === k));
+    if (!keys.length) keys = ['CREA', 'SDMA', 'PHOS', 'BUN', 'WEIGHT', 'HCT'].filter(k => all.some(i => i.key === k)).slice(0, 3);
+    if (!keys.length) keys = [all[0].key];
+    const panels = keys.map(k => ({ item: itemByKey(ctx, k), pts: seriesOf(ctx, k, from) }));
+    return {
+      html: segH + `<div class="flabel" style="margin-top:0">選擇要對照的指標（最多 4 個，點名稱可切換）</div>
+        <div class="chips-nav wrap">${all.map(i => `<button type="button" class="chipbtn ${keys.includes(i.key) ? 'on' : ''}" data-k="${esc(i.key)}">${esc(i.abbr)}</button>`).join('')}</div>`
+        + rangeH + `<div class="card">
+          <div class="chart-wrap" id="cmp"></div>
+          <div class="muted small" style="margin-top:6px">所有圖共用同一條時間軸。淺藍是參考範圍、紅點超出範圍；彩色色帶是期間事件（例如處方飼料、點滴），◆是單日事件。點圖表看同一天的所有數值。</div>
+          ${evToggle}</div>${noRangeHint}`,
+      after() {
+        drawCompare($('#cmp'), panels, evs, { from });
+        $$('[data-k]').forEach(b => b.onclick = () => {
+          let ks = keys.includes(b.dataset.k) ? keys.filter(k => k !== b.dataset.k) : keys.concat(b.dataset.k);
+          if (ks.length > 4) { toast('最多同時對照 4 個指標'); return; }
+          if (!ks.length) return;
+          location.replace(catURL(id, { tab: 'charts', ...keep, mode, items: ks.join(',') }));
+        });
+        bindEv();
+      },
+    };
+  }
+
+  const prefer = ['CREA', 'SDMA', 'BUN', 'PHOS', 'HCT', 'ALT', 'T4', 'GLU'];
+  const sel = all.find(i => i.key === q.get('item'))
+    || prefer.map(k => all.find(i => i.key === k)).find(i => i && seriesOf(ctx, i.key).length >= 2) || all[0];
+  const pts = seriesOf(ctx, sel.key, from);
+  const nums = pts.map(p => p.num);
+  const outN = pts.filter(p => flagOf(p.raw, p.range || [sel.lo, sel.hi])).length;
+  const lastRange = pts.length ? (pts[pts.length - 1].range || [sel.lo, sel.hi]) : [sel.lo, sel.hi];
+  const opts = CHART_GROUPS.map(g => {
+    const gi = all.filter(i => i.group === g);
+    return gi.length ? `<optgroup label="${g}">${gi.map(i => `<option value="${esc(i.key)}" ${i === sel ? 'selected' : ''}>${esc(i.abbr)} ${esc(i.name !== i.abbr ? i.name : '')}</option>`).join('')}</optgroup>` : '';
+  }).join('');
+  const descPts = [...pts].reverse();
+  return {
+    html: segH + `<select id="item" aria-label="選擇項目">${opts}</select>` + rangeH + `
+      <div class="card">
+        <div class="row-between" style="align-items:flex-start"><h3>${esc(sel.abbr)} ${sel.name !== sel.abbr ? esc(sel.name) : ''}（${esc(sel.unit)}）
+          ${rangeTxt(lastRange) ? `<br><span class="small" style="font-weight:400">參考範圍 ${rangeTxt(lastRange)}</span>` : ''}</h3>
+          <button type="button" class="btn sm nowrap" data-gloss="${esc(sel.key)}">ⓘ 這是什麼</button></div>
+        <div class="chart-wrap" id="chart"></div>
+        <div class="muted small" style="margin-top:6px">淺色區塊是參考範圍，紅點表示超出範圍；彩色色帶是期間事件，◆是單日事件。點圖表看數值。</div>
+        ${evToggle}
+      </div>
+      ${pts.length ? `<div class="stats">
+        <div><span class="muted">最新</span><b>${esc(pts[pts.length - 1].raw)}</b></div>
+        <div><span class="muted">最高</span><b>${fmtNum(Math.max(...nums))}</b></div>
+        <div><span class="muted">最低</span><b>${fmtNum(Math.min(...nums))}</b></div>
+        <div><span class="muted">超出範圍</span><b>${outN} / ${pts.length}</b></div></div>` : ''}
+      <div class="card"><table class="rtable">
+        <tr><th>日期</th><th class="ra">數值</th><th class="ra">比上次</th><th class="ra">狀態</th></tr>
+        ${descPts.map((p, k) => {
+          const f = flagOf(p.raw, p.range || [sel.lo, sel.hi]), prev = descPts[k + 1];
+          return `<tr><td>${fmtDate(p.date)}</td><td class="v ${f ? 'flag-' + f : ''}">${esc(p.raw)}</td>
+            <td class="d">${prev ? deltaTxt(p.num - prev.num) : ''}</td><td class="r ${f ? 'flag-' + f : ''}">${statusTxt(p.raw, p.range || [sel.lo, sel.hi])}</td></tr>`;
+        }).join('')}
+      </table></div>`,
+    after() {
+      drawCompare($('#chart'), [{ item: sel, pts }], evs, { from });
+      $('#item').onchange = e => location.replace(catURL(id, { tab: 'charts', ...keep, mode, item: e.target.value }));
+      bindEv();
+    },
+  };
+}
+
+/* ---------- 日曆 ---------- */
+function tabCalendar(ctx, q) {
+  const id = ctx.cat.id, t = today();
+  const sel = q.get('day') || t;
+  const month = q.get('month') || sel.slice(0, 7);
+  const [y, m] = month.split('-').map(Number);
+  const startDow = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+  const nDays = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const prevM = new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
+  const nextM = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7);
+  const due = nextDue(ctx);
+  const byDay = {};
+  const add = (d, k, v) => { (byDay[d] ||= { r: [], e: [] })[k].push(v); };
+  ctx.reports.forEach(r => add(r.date, 'r', r));
+  ctx.events.forEach(e => add(e.date, 'e', e));
+  let cells = '';
+  for (let i = 0; i < startDow; i++) cells += '<span></span>';
+  for (let d = 1; d <= nDays; d++) {
+    const ds = `${month}-${String(d).padStart(2, '0')}`, x = byDay[ds];
+    const icons = [];
+    x?.r.forEach(r => icons.push(repKind(r).icon));
+    x?.e.forEach(e => icons.push(evType(e.type).icon));
+    if (ds === due) icons.push('⏰');
+    const inr = ctx.events.some(e => e.isRange && e.date < ds && ds <= (e.endDate || t));
+    cells += `<a class="day ${ds === sel ? 'sel' : ''} ${ds === t ? 'today' : ''} ${inr ? 'inr' : ''}" href="${catURL(id, { tab: 'calendar', month, day: ds })}">
+      <span class="dn">${d}</span><span class="dic">${[...new Set(icons)].slice(0, 3).join('')}</span></a>`;
+  }
+  const dx = byDay[sel] || { r: [], e: [] };
+  const desc = [...ctx.reports].reverse();
+  const dayList = dx.r.map(r => `<a class="evrow" href="${catURL(id, { tab: 'reports', view: 'paged', i: desc.indexOf(r) })}"><span class="evi">${repKind(r).icon}</span>
+      <div><b>${esc(repTitle(r))}</b><div class="muted">${[esc(r.clinic), reportSummary(r).txt].filter(Boolean).join(' · ')}</div></div></a>`).join('')
+    + ctx.events.filter(e => e.date === sel || (e.isRange && e.date <= sel && sel <= (e.endDate || t)))
+      .map(e => e.isRange && e.date !== sel ? eventRow(e).replace('</b>', `</b> <span class="badge muted">第 ${daysBetween(e.date, sel) + 1} 天</span>`) : eventRow(e)).join('')
+    + (sel === due ? `<div class="evrow"><span class="evi">⏰</span><div><b>建議血檢日</b><div class="muted">依每 ${ctx.cat.recheckMonths} 個月計算</div></div></div>` : '');
+  const monthEvents = ctx.events.filter(e => e.date.startsWith(month) || (e.isRange && e.date <= `${month}-31` && (e.endDate || t) >= `${month}-01`));
+  const legend = EVENT_TYPES.map(t => `${t.icon} ${t.label}`).join('　') + '　🩸 血檢　🧬 PCR　🧪 尿／糞　🩻 影像　⏰ 建議血檢日　▁ 期間進行中';
+  return {
+    html: `<div class="card cal">
+        <div class="row-between calhead">
+          <a class="btn" href="${catURL(id, { tab: 'calendar', month: prevM, day: sel })}" aria-label="上個月">‹</a>
+          <b>${y} 年 ${m} 月</b>
+          <a class="btn" href="${catURL(id, { tab: 'calendar', month: nextM, day: sel })}" aria-label="下個月">›</a>
+        </div>
+        <div class="grid7 dow">${['日', '一', '二', '三', '四', '五', '六'].map(d => `<span>${d}</span>`).join('')}</div>
+        <div class="grid7">${cells}</div>
+        ${month !== t.slice(0, 7) ? `<div style="text-align:center;margin-top:8px"><a href="${catURL(id, { tab: 'calendar' })}">回到今天</a></div>` : ''}
+      </div>
+      <div class="card"><h3 style="margin:0">${fmtDate(sel)}</h3>
+        ${dayList || '<div class="muted" style="margin-top:8px">這天沒有紀錄</div>'}</div>
+      ${monthEvents.length ? `<div class="card"><h3>本月事件（${monthEvents.length}）</h3>${monthEvents.map(eventRow).join('')}</div>` : ''}
+      <div class="muted small" style="line-height:1.9">${legend}</div>`,
+  };
+}

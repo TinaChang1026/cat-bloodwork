@@ -1,0 +1,559 @@
+'use strict';
+/* 事件表單、報告表單（匯入、確認結果、草稿）（原本都在 app.js；依 index.html 的順序載入，共用全域函式） */
+
+/* ================= 事件表單 ================= */
+async function viewEventForm(id, catId, date, type, isRange) {
+  const e = id ? await dbGet('events', id) : { id: uid(), catId, date: date || today(), type: evType(type).k === type ? type : 'visit', title: '', note: '', value: null, isRange: isRange === '1', endDate: '' };
+  if (!e) return (location.hash = '#/');
+  const c = await dbGet('cats', e.catId);
+  if (!c) return (location.hash = '#/');
+  const back = catURL(e.catId, { tab: 'calendar', day: e.date });
+  render(`<form id="f" class="card">
+    <label class="field"><span id="dlabel">日期 *</span><input name="date" type="date" required value="${esc(e.date)}"></label>
+    <div class="field"><span class="muted small">類型</span><div class="typegrid">
+      ${EVENT_TYPES.map(t => `<label class="typebtn"><input type="radio" name="type" value="${t.k}" ${t.k === e.type ? 'checked' : ''}><span>${t.icon}<br>${t.label}</span></label>`).join('')}
+    </div></div>
+    <div id="rangebox"><label class="check"><input type="checkbox" name="isRange" ${e.isRange ? 'checked' : ''}> 這是一段期間（例如：吃處方飼料、打皮下點滴、用藥療程）</label>
+      <div id="rf" class="field"><span class="muted small">結束日期</span>
+        <div class="row-between"><input type="date" name="endDate" value="${esc(e.endDate || '')}" style="flex:1">
+        <label class="check" style="margin:0;flex:none"><input type="checkbox" name="ongoing" ${e.isRange && !e.endDate ? 'checked' : ''}> 還在持續</label></div></div></div>
+    <label class="field" id="wf"><span>體重（kg）</span><input name="value" inputmode="decimal" value="${e.value ?? ''}"></label>
+    <label class="field"><span>標題</span><input name="title" value="${esc(e.title)}" placeholder="例如：開始吃腎臟處方飼料、嘔吐、回診"></label>
+    <label class="field"><span>備註</span><textarea name="note">${esc(e.note)}</textarea></label>
+    <button class="btn primary block">儲存</button>
+    ${id ? `<div class="btnrow"><button type="button" id="del" class="btn danger">刪除事件</button></div>` : ''}
+  </form>`, { title: `${c.name} · ${id ? '編輯事件' : '新增事件'}`, back });
+  const f0 = $('#f');
+  const syncW = () => {
+    const w = $('input[name=type]:checked').value === 'weight', r = !w && f0.isRange.checked;
+    $('#wf').hidden = !w; $('#rangebox').hidden = w; $('#rf').hidden = !r;
+    f0.endDate.disabled = f0.ongoing.checked;
+    $('#dlabel').textContent = r ? '開始日期 *' : '日期 *';
+  };
+  f0.addEventListener('change', syncW); syncW();
+  $('#f').onsubmit = async ev => {
+    ev.preventDefault();
+    const fd = new FormData(ev.target);
+    e.date = fd.get('date'); e.type = fd.get('type');
+    e.title = String(fd.get('title') || '').trim(); e.note = String(fd.get('note') || '').trim();
+    e.value = e.type === 'weight' ? numOf(fd.get('value')) : null;
+    e.isRange = e.type !== 'weight' && !!fd.get('isRange');
+    e.endDate = e.isRange && !fd.get('ongoing') ? String(fd.get('endDate') || '') : '';
+    if (e.isRange && !fd.get('ongoing') && !e.endDate) return alert('請填結束日期，或勾選「還在持續」');
+    if (e.endDate && e.endDate < e.date) return alert('結束日期不能早於開始日期');
+    if (e.type === 'weight' && e.value == null) return alert('請輸入體重');
+    await dbPut('events', e); toast('已儲存');
+    location.hash = catURL(e.catId, { tab: 'calendar', day: e.date });
+  };
+  if (id) $('#del').onclick = async () => {
+    if (!confirm('刪除這個事件？')) return;
+    await dbDel('events', id); toast('已刪除'); location.hash = back;
+  };
+}
+
+/* ================= 報告表單 ================= */
+async function viewReportForm(id, catId, q = new URLSearchParams()) {
+  const r = id ? await dbGet('reports', id) : { id: uid(), catId, kind: REPORT_KINDS.some(k => k.k === q.get('kind')) ? q.get('kind') : 'blood', title: '', date: today(), clinic: '', note: '', values: {}, ranges: {}, extras: [], createdAt: new Date().toISOString() };
+  if (!r) return (location.hash = '#/');
+  const ctx = await loadCat(r.catId);
+  if (!ctx) return (location.hash = '#/');
+  const items = ctx.items, archive = q.get('archive') === '1';
+  const oldPhotos = id ? await dbByIdx('photos', 'reportId', id) : [];
+  if (!id) r.clinic = ctx.reports[ctx.reports.length - 1]?.clinic || '';
+  const removed = new Set(), added = [];
+  let extras = (r.extras || []).map(x => ({ ...x }));
+  const blood = () => $('select[name=kind]').value === 'blood';
+
+  const groupsHTML = GROUPS.map(g => {
+    const gi = items.filter(i => i.group === g);
+    if (!gi.length) return '';
+    const filled = gi.filter(i => r.values[i.key] != null && r.values[i.key] !== '').length;
+    return `<details class="group" data-g="${g}" ${(!id && isBloodReport(r) && CORE_GROUPS.includes(g)) || filled ? 'open' : ''}><summary>${g}${filled ? `<span class="muted small">已填 ${filled}</span>` : ''}</summary><div class="items">
+      ${gi.map(i => {
+        const rg = r.ranges?.[i.key] || [i.lo, i.hi], v = r.values[i.key] ?? '';
+        const ou = otherUnit(r, i);
+        return `<div class="irow ${v !== '' ? 'filled' : ''}" data-key="${esc(i.key)}" ${ou ? `data-unit="${esc(ou)}"` : ''}>
+          <div class="nm"><b>${esc(i.abbr)}</b><small>${esc(i.name)}</small></div>
+          ${i.qual ? `<select class="val" aria-label="${esc(i.abbr)} 結果">${['', '陰性', '陽性'].map(o => `<option value="${o}" ${o === v ? 'selected' : ''}>${o || '—'}</option>`).join('')}${v && !['陰性', '陽性'].includes(v) ? `<option selected>${esc(v)}</option>` : ''}</select>`
+            : `<input class="val" type="text" ${i.snap ? 'list="snapopts"' : 'inputmode="decimal"'} autocomplete="off" value="${esc(v)}" aria-label="${esc(i.abbr)} 數值" ${i.snap ? 'placeholder="數值或 Normal"' : ''}>`}
+          <span class="unit">${esc(ou || i.unit)}</span>
+          <div class="rng">參考範圍 <input class="lo" type="text" inputmode="decimal" value="${fmtNum(rg[0])}" aria-label="下限"> – <input class="hi" type="text" inputmode="decimal" value="${fmtNum(rg[1])}" aria-label="上限"></div>
+        </div>`;
+      }).join('')}
+    </div></details>`;
+  }).join('');
+
+  const extrasCard = `<div class="card" id="excard">
+      <h3>其他項目 <span class="muted small" style="font-weight:400">— 清單裡沒有的，例如 PCR、快篩、尿檢</span></h3>
+      <div id="exlist"></div>
+      <div class="btnrow" style="margin-top:8px"><button type="button" class="btn sm" id="exadd">＋ 新增一項</button></div>
+      <details class="expick"><summary class="muted small">常見 PCR／快篩項目（點一下加入）</summary>
+        <div class="chips">${PATHOGENS.filter(p => !p.item).map(p => `<button type="button" class="chipbtn" data-pn="${esc(p.name)}">${esc(p.name)}</button>`).join('')}</div></details>
+    </div>
+    <datalist id="pathlist">${PATHOGENS.map(p => `<option value="${esc(p.name)}">`).join('')}</datalist>
+    <datalist id="resopts"><option value="陰性"><option value="陽性"><option value="弱陽性"><option value="正常"><option value="異常"></datalist>`;
+
+  const picks = auto => `<div class="btn3">
+      <label class="btn">${ic('camera')}拍照<input type="file" accept="image/*" capture="environment" hidden class="pick" data-auto="${auto}"></label>
+      <label class="btn">${ic('photo')}相簿<input type="file" accept="image/*" multiple hidden class="pick" data-auto="${auto}"></label>
+      <label class="btn">${ic('folder')}檔案<input type="file" accept="image/*,application/pdf,.pdf,.txt,.csv,text/plain,text/csv" multiple hidden class="pick" data-auto="${auto}"></label>
+    </div>`;
+  const mode0 = archive ? 'file' : 'sc';
+  render(`<form id="f" class="rform">
+    <label class="kindrow"><span>報告類型</span><select name="kind">${REPORT_KINDS.map(k => `<option value="${k.k}" ${k.k === (r.kind || 'blood') ? 'selected' : ''}>${k.label}</option>`).join('')}</select></label>
+    <section id="step1" ${id ? 'hidden' : ''}>
+      <div id="draftbar"></div>
+      <button type="button" class="linkbtn" id="tores" ${id ? '' : 'hidden'}>${ic('back')}回到確認結果</button>
+      <nav class="seg segc">${[['sc', '捷徑'], ['ocr', 'OCR'], ['file', '僅存檔']].map(([k, l]) => `<button type="button" data-mode="${k}" class="${k === mode0 ? 'on' : ''}">${l}</button>`).join('')}</nav>
+      <div class="ipane" data-pane="sc" ${mode0 === 'sc' ? '' : 'hidden'}>
+        <div class="ptitle">iPhone 捷徑辨識<small>使用 iPhone 內建文字辨識，支援多張照片</small></div>
+        <div class="two"><a class="btn" id="runsc" href="shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}">${ic('photo')}① 選擇照片</a><button type="button" class="btn primary" id="pastenow">${ic('download')}② 匯入結果</button></div>
+        <div class="hint">捷徑跑完後返回這裡，按「匯入結果」。</div>
+        <button type="button" class="linkbtn" id="scset">${ic('gear')}捷徑設定</button>
+      </div>
+      <div class="ipane" data-pane="ocr" ${mode0 === 'ocr' ? '' : 'hidden'}>
+        <div class="ptitle">OCR 自動辨識<small>在手機上辨識照片或 PDF，照片不會上傳・第一次使用需網路下載辨識元件</small></div>
+        ${picks(1)}
+        <div class="hint">多頁報告可一次選多張，結果會合併。</div>
+      </div>
+      <div class="ipane" data-pane="file" ${mode0 === 'file' ? '' : 'hidden'}>
+        <div class="ptitle">僅存檔<small>不辨識內容，只把照片或 PDF 附在報告裡</small></div>
+        ${picks(0)}
+      </div>
+      <details class="moreopt">
+        <summary>${ic('more')}其他方式：貼上文字、手動輸入${ic('chev', 'chev')}</summary>
+        <button type="button" class="orow" data-other="paste">${ic('paste')}貼上報告文字</button>
+        <div class="opane" data-pane="paste" hidden>
+          <div class="hint">在「照片」打開報告 → 點「原況文字」→ 全選、拷貝，再貼到下面。可以一頁一頁貼，結果會合併。</div>
+          <textarea id="pastetxt" placeholder="在這裡貼上報告文字" autocomplete="off"></textarea>
+          <div class="two"><button type="button" class="btn" id="pasteclip">從剪貼簿貼上</button><button type="button" class="btn primary" id="pastego">辨識文字</button></div>
+        </div>
+        <button type="button" class="orow" data-other="manual">${ic('pencil')}手動輸入檢驗數值</button>
+      </details>
+      <div id="prog" class="note" hidden></div>
+    </section>
+    <section id="step2" ${id ? '' : 'hidden'}>
+      <div class="stephead"><h2>${id ? '報告內容' : '確認結果'}</h2><button type="button" class="linkbtn" id="toimp">${ic('plus')}繼續匯入</button></div>
+      <div id="summary" hidden>
+        <div class="sumhead">${ic('check')}<span id="sTitle">辨識完成</span></div>
+        <div class="sumstats"><div><b id="sN">0</b><small>辨識項目</small></div><div><b id="sW">0</b><small>待核對</small></div><div><b id="sA">0</b><small>附件</small></div></div>
+      </div>
+      <div id="review"></div>
+      <div id="status" class="note" hidden></div>
+      <div class="card">
+        <label class="field" id="datef" style="margin-top:0"><span>檢驗日期 *</span><input name="date" type="date" required value="${esc(r.date)}"><small class="dwarn" hidden>沒有讀到報告日期，請確認</small></label>
+        <label class="field"><span>醫院／檢驗所</span><input name="clinic" value="${esc(r.clinic)}"></label>
+        <label class="field" id="titlef"><span>報告名稱（選填）</span><input name="title" value="${esc(r.title || '')}" placeholder="例如：MVB 血液寄生蟲 PCR"></label>
+        <label class="field"><span>備註（醫生說明、症狀、用藥）</span><textarea name="note">${esc(r.note)}</textarea></label>
+      </div>
+      <div class="card"><h3>原始報告</h3><div class="photos" id="phs"></div><div class="muted small" id="phnone">沒有附件</div></div>
+      <div id="exTop"></div>
+      <div id="numsec">
+        <label class="check"><input type="checkbox" id="onlyFilled"> 只顯示已填的項目</label>
+        <label class="check"><input type="checkbox" id="showR"> 顯示／修改這份報告的參考範圍</label>
+        <div class="muted small" style="margin-bottom:10px">藍色是自動填入、黃色是待核對。只填報告上有的項目，其他留空。可輸入「&lt;0.1」；快篩可填 Normal／Abnormal。</div>
+        <button type="button" class="btn block" id="shownum">顯示血檢數值項目</button>
+        <div id="groups">${groupsHTML}</div>
+        <datalist id="snapopts"><option value="Normal"><option value="Abnormal"></datalist>
+      </div>
+      <div id="exBottom">${extrasCard}</div>
+      <button class="btn primary block" id="savebtn">確認並儲存</button>
+    </section>
+  </form>`, { title: `${ctx.cat.name} · ${id ? '編輯報告' : '新增報告'}`, back: id ? `#/report/${id}` : catURL(r.catId) });
+
+  // 血液檢查：數值項目在前、其他項目在後；其他類型：其他項目在前
+  const placeExtras = () => {
+    const card = $('#excard');
+    (blood() ? $('#exBottom') : $('#exTop')).appendChild(card);
+    $('#numsec').classList.toggle('dim', !blood() && !$('#groups .irow.filled') && !shownum);
+  };
+  const exRow = (x, i) => `<div class="exrow ${x.auto ? 'auto' : ''}" data-i="${i}">
+      <input class="exn" list="pathlist" value="${esc(x.name)}" placeholder="項目名稱" aria-label="項目名稱">
+      <input class="exr" list="resopts" value="${esc(x.result)}" placeholder="結果" aria-label="結果">
+      <button type="button" class="del" aria-label="刪除">✕</button>
+      <input class="exd" value="${esc(x.detail || '')}" placeholder="說明（選填），例如 Ct >35、病原量" aria-label="說明">
+    </div>`;
+  const drawExtras = () => {
+    $('#exlist').innerHTML = extras.length ? extras.map(exRow).join('') : '<div class="muted small">還沒有項目</div>';
+    $$('.exrow').forEach(row => {
+      const x = extras[+row.dataset.i];
+      row.querySelector('.exn').oninput = e => { x.name = e.target.value; x.auto = false; row.classList.remove('auto'); };
+      row.querySelector('.exr').oninput = e => { x.result = e.target.value; x.auto = false; row.classList.remove('auto'); paintRes(row, x); };
+      row.querySelector('.exd').oninput = e => { x.detail = e.target.value; };
+      row.querySelector('.del').onclick = () => { extras.splice(+row.dataset.i, 1); drawExtras(); saveDraft(); };
+      paintRes(row, x);
+    });
+  };
+  const paintRes = (row, x) => row.querySelector('.exr').classList.toggle('pos', !!flagOf(x.result));
+  const addExtra = (x, focus) => {
+    const i = extras.findIndex(e => e.name === x.name && x.name);
+    if (i >= 0) Object.assign(extras[i], x); else extras.push(x);
+    drawExtras();
+    if (focus) $$('.exrow').pop()?.querySelector(x.name ? '.exr' : '.exn').focus();
+  };
+  $('#exadd').onclick = () => addExtra({ name: '', result: '', detail: '' }, true);
+  $$('[data-pn]').forEach(b => b.onclick = () => addExtra({ name: b.dataset.pn, result: '', detail: '' }, true));   // 結果留空，不預設陰性
+  let shownum = false;
+  $('#shownum').onclick = () => { shownum = true; placeExtras(); };
+  drawExtras(); placeExtras();
+  $('select[name=kind]').onchange = placeExtras;
+
+  // 兩個步驟：匯入 → 確認結果。只是切換顯示，已填的資料都留著
+  const goStep = n => {
+    $('#step1').hidden = n !== 1; $('#step2').hidden = n !== 2;
+    if (n === 1) $('#tores').hidden = false;
+    window.scrollTo(0, 0);
+  };
+  $('#toimp').onclick = () => goStep(1);
+  $('#tores').onclick = () => goStep(2);
+  // 匯入方式：捷徑｜OCR｜僅存檔
+  $$('[data-mode]').forEach(b => b.onclick = () => {
+    $$('[data-mode]').forEach(o => o.classList.toggle('on', o === b));
+    $$('.ipane').forEach(p => p.hidden = p.dataset.pane !== b.dataset.mode);
+  });
+  $('#scset').onclick = openShortcutHelp;
+  $$('[data-other]').forEach(b => b.onclick = () => {
+    if (b.dataset.other === 'manual') { shownum = true; placeExtras(); return goStep(2); }
+    const p = $('.opane[data-pane=paste]'); p.hidden = !p.hidden;
+    if (!p.hidden) $('#pastetxt').focus();
+  });
+
+  const phs = $('#phs'), status = $('#status'), prog = $('#prog');
+  const setStatus = (html, cls = '') => { status.hidden = !html; status.className = 'note ' + cls; status.innerHTML = html; };
+  const setProg = (html, cls = '') => { prog.hidden = !html; prog.className = 'note ' + cls; prog.innerHTML = html; };
+  const attList = () => oldPhotos.filter(p => !removed.has(p.id)).concat(added);
+  const drawPhotos = () => {
+    const list = attList();
+    phs.innerHTML = list.map(p => attThumb(p, true)).join('');
+    $('#phnone').hidden = list.length > 0;
+    $('#sA').textContent = list.length;
+    $$('.ph', phs).forEach(el => {
+      const p = list.find(x => x.id === el.dataset.id);
+      el.querySelector('img, .fileic')?.addEventListener('click', () => openAttachment(p));
+      el.querySelector('.rm').onclick = () => {
+        if (oldPhotos.includes(p)) removed.add(p.id); else added.splice(added.indexOf(p), 1);
+        drawPhotos(); saveDraft();
+      };
+    });
+  };
+  drawPhotos();
+
+  /* ---------- 辨識結果：摘要＋待核對 ---------- */
+  const rowOf = k => $(`.irow[data-key="${CSS.escape(k)}"]`);
+  const itemOf = k => items.find(i => i.key === k);
+  const review = new Map();          // key → { type: 'conflict' | 'sug' | 'suspect' | 'check', ... }
+  const foundKeys = new Set();
+  let pages = 0, srcName = '', dateNeedsCheck = false;
+  const RANK = { conflict: 5, unit: 4, sug: 3, suspect: 2, check: 1 };
+  const addReview = (k, x) => {
+    if (!rowOf(k)) return;
+    const cur = review.get(k);
+    if (cur && RANK[cur.type] > RANK[x.type]) return;
+    review.set(k, x); rowOf(k).classList.add('warn');
+  };
+  const doneReview = k => { review.delete(k); rowOf(k)?.classList.remove('warn'); drawReview(); saveDraft(); };
+  const drawReview = () => {
+    $('#sN').textContent = foundKeys.size; $('#sW').textContent = review.size;
+    $('#summary').hidden = !pages;
+    $('#sTitle').textContent = pages ? `辨識完成 · ${srcName}${pages > 1 ? `（${pages} 次匯入）` : ''}` : '';
+    const list = [...review.entries()].filter(([k]) => rowOf(k));
+    const anySug = list.some(([, x]) => x.type === 'sug' || x.type === 'conflict');
+    $('#review').innerHTML = !list.length ? '' : `<div class="rvhead"><span>待核對 ${list.length} 項</span>${anySug ? '<button type="button" class="linkbtn" data-rvall>全部套用建議</button>' : ''}</div>
+      <div class="rvlist">${list.map(([k, x]) => {
+        const it = itemOf(k), row = rowOf(k), cur = $('.val', row).value, lo = $('.lo', row).value, hi = $('.hi', row).value;
+        let msg = '', act = '';
+        if (x.type === 'conflict') { msg = `另一次匯入讀到 ${esc(x.nv)}，目前保留 ${esc(x.old)}${x.touched ? '（你修改過）' : ''}`; act = `<button type="button" class="btn sm" data-rv="use">改用 ${esc(x.nv)}</button>`; }
+        else if (x.type === 'sug') {
+          msg = '可能少了小數點：' + [x.value ? `數值 ${esc(cur)} → ${esc(x.value)}` : '', x.range ? `範圍 ${esc(lo)}–${esc(hi)} → ${fmtNum(x.range[0])}–${fmtNum(x.range[1])}` : ''].filter(Boolean).join('，');
+          act = `<button type="button" class="btn sm" data-rv="use">套用建議</button>`;
+        }
+        else if (x.type === 'unit') { msg = `報告單位是 ${esc(x.unit)}，平常是 ${esc(it.unit)}，數值不能直接比較。存檔時會記下這個單位，這次不放進趨勢圖。`; act = `<button type="button" class="btn sm" data-rv="sameunit">單位其實一樣</button>`; }
+        else if (x.type === 'suspect') msg = '數值或參考範圍和常見值差很多，可能對錯列或單位不同';
+        else msg = '照片辨識結果，請對照原始報告';
+        return `<div class="rvrow" data-k="${esc(k)}">
+          <div class="rvt"><b>${esc(it.abbr)}</b><small>${esc(it.name)}${it.unit ? ' · ' + esc(it.unit) : ''}</small><span class="rvv">${esc(cur)}</span></div>
+          <div class="rvmsg">${msg}</div>
+          <div class="rvact">${act}<button type="button" class="btn sm" data-rv="ok">沒問題</button><button type="button" class="btn sm" data-rv="edit">修改</button></div>
+        </div>`;
+      }).join('')}</div>`;
+    $$('#review [data-rv]').forEach(b => b.onclick = () => {
+      const k = b.closest('.rvrow').dataset.k, x = review.get(k), row = rowOf(k);
+      if (b.dataset.rv === 'use') applyFix(k, x);
+      if (b.dataset.rv === 'sameunit') { delete row.dataset.unit; $('.unit', row).textContent = itemOf(k).unit; }
+      if (b.dataset.rv === 'edit') { $('#onlyFilled').checked = false; $('#onlyFilled').onchange({ target: $('#onlyFilled') }); row.closest('details').open = true; row.scrollIntoView({ block: 'center' }); $('.val', row).focus(); return; }
+      doneReview(k);
+    });
+    $('[data-rvall]')?.addEventListener('click', () => { list.forEach(([k, x]) => { if (x.type === 'sug' || x.type === 'conflict') { applyFix(k, x); review.delete(k); rowOf(k).classList.remove('warn'); } }); drawReview(); saveDraft(); });
+  };
+  const applyFix = (k, x) => {
+    const row = rowOf(k);
+    if (x.type === 'conflict') { $('.val', row).value = x.nv; if (x.range) { $('.lo', row).value = fmtNum(x.range[0]); $('.hi', row).value = fmtNum(x.range[1]); } }
+    if (x.type === 'sug') { if (x.value) $('.val', row).value = x.value; if (x.range) { $('.lo', row).value = fmtNum(x.range[0]); $('.hi', row).value = fmtNum(x.range[1]); } }
+    row.classList.add('filled');
+  };
+  // 填入辨識結果：已經有不同數值（另一頁讀到的、或使用者改過的）不覆蓋，列入待核對
+  const applyParsed = res => {
+    const keys = [];
+    Object.keys(res.values).forEach(k => {
+      const row = rowOf(k);
+      if (!row) return;
+      const inp = $('.val', row), old = inp.value.trim(), nv = String(res.values[k]).trim();
+      keys.push(k); foundKeys.add(k);
+      row.closest('details').open = true;
+      if (old && old !== nv) { addReview(k, { type: 'conflict', old, nv, range: res.ranges[k] || null, touched: row.dataset.touched === '1' }); return; }
+      inp.value = nv;
+      row.classList.add('filled');
+      if (row.dataset.touched !== '1') row.classList.add('auto');
+      if (res.ranges[k] && row.dataset.rtouched !== '1') { $('.lo', row).value = fmtNum(res.ranges[k][0]); $('.hi', row).value = fmtNum(res.ranges[k][1]); }
+    });
+    return keys;
+  };
+  // 小數點建議（不自動改，列入待核對）＋看起來不對的項目
+  const reviewParsed = (res, extra = []) => {
+    suggestDecimals(res, items).forEach(s => { if (rowOf(s.key) && $('.val', rowOf(s.key)).value.trim() === String(res.values[s.key] ?? '').trim()) addReview(s.key, { type: 'sug', value: s.value, range: s.range }); });
+    suspectParsed(res, items).forEach(k => res.values[k] != null && addReview(k, { type: 'suspect' }));
+    extra.forEach(k => res.values[k] != null && addReview(k, { type: 'check' }));
+  };
+  // 報告上的單位和平常不同（mg/dL ↔ mmol/L 等）：記下來並列入待核對
+  const checkUnits = (text, res) => {
+    Object.entries(detectUnits(text, res.values)).forEach(([k, unit]) => {
+      const it = itemOf(k), row = rowOf(k);
+      if (!it || !row || !unitDiffers(unit, it.unit) || $('.val', row).value.trim() !== String(res.values[k]).trim()) return;
+      row.dataset.unit = unit; $('.unit', row).textContent = unit;
+      addReview(k, { type: 'unit', unit });
+    });
+  };
+  const setDate = (date, any) => {
+    if (id) return;
+    if (date) { $('input[name=date]').value = date; dateNeedsCheck = false; }
+    else if (any && !foundDate) dateNeedsCheck = true;
+    $('#datef').classList.toggle('warn', dateNeedsCheck); $('.dwarn').hidden = !dateNeedsCheck;
+  };
+  let foundDate = false;
+  $('input[name=date]').addEventListener('change', () => { dateNeedsCheck = false; $('#datef').classList.remove('warn'); $('.dwarn').hidden = true; });
+  // 辨識完：只顯示讀到的項目（每次都重新套用，新讀到的分類才不會被藏起來）
+  const finishImport = (src, n) => {
+    pages++; srcName = src;
+    if (n) { const of = $('#onlyFilled'); of.checked = true; of.onchange({ target: of }); }
+    drawReview(); goStep(2); saveDraft();
+  };
+
+  let busy = false;
+  const setBusy = b => { busy = b; window.reportBusy = b; $('#savebtn').disabled = b; $$('.pick').forEach(p => p.disabled = b); };
+  $$('.pick').forEach(inp => inp.onchange = async e => {
+    const files = [...e.target.files]; e.target.value = '';
+    if (!files.length || busy) return;
+    const auto = inp.dataset.auto === '1', mode = blood() ? 'blood' : 'zh';
+    let found = [], exFound = [], dateFound = null, failed = [];
+    setBusy(true);
+    try {
+      for (const [fi, f] of files.entries()) {
+        try {
+          const tag = files.length > 1 ? `第 ${fi + 1}/${files.length} 張` : esc(f.name || '照片');
+          const res = await processFile(f, auto, msg => setProg(`${tag}：${esc(msg)}`), mode);
+          added.push({ id: uid(), ...res.att });
+          drawPhotos();
+          if (res.text) {
+            const pr = parseReport(res.text, items, { ocr: res.ocr });
+            // 外送／PCR 報告：一列「項目 … 陰性／陽性」
+            parseExtras(res.text).forEach(x => {
+              if (x.item && !pr.values[x.item]) { pr.values[x.item] = x.result; return; }   // FIV、FeLV 放進內建項目
+              if (x.item) return;
+              exFound.push(x.name); addExtra(x);
+            });
+            found = found.concat(applyParsed(pr));
+            reviewParsed(pr, pr.warnings);
+            checkUnits(res.text, pr);
+            dateFound ||= pr.date;
+          }
+        } catch (err) {
+          console.error(err); failed.push(`${f.name || '照片'}（${err.message}）`);
+        }
+      }
+    } finally { setBusy(false); }
+    setProg('');
+    if (!auto) { setStatus(failed.length ? `<div class="w">失敗：${failed.map(esc).join('、')}</div>` : ''); drawReview(); goStep(2); saveDraft(); return; }
+    found = [...new Set(found)];
+    exFound.forEach(n => foundKeys.add('x:' + n));
+    const total = found.length + exFound.length;
+    if (dateFound) foundDate = true;
+    setDate(dateFound, total > 0);
+    let msg = total ? '' : '找不到可辨識的內容，檔案已附上。可以手動輸入，或直接儲存只留存檔案。';
+    if (failed.length) msg += `<div class="w">失敗：${failed.map(esc).join('、')}。可以再選一次重新辨識。</div>`;
+    setStatus(msg);
+    finishImport('OCR', found.length);
+  });
+  // 貼上的文字（iPhone 原況文字）：先用「一格一行」規則，再用一般規則補沒抓到的項目
+  $('#pasteclip').onclick = async () => {
+    try { const t = await navigator.clipboard.readText(), ta = $('#pastetxt'); ta.value = ta.value.trim() ? ta.value + '\n' + t : t; }
+    catch { alert('無法讀取剪貼簿，請在文字框長按選「貼上」。'); }
+  };
+  // 捷徑辨識完放在剪貼簿：一鍵貼上並辨識
+  let pasteSrc = '貼上文字';
+  $('#pastenow').onclick = async () => {
+    let t = '';
+    try { t = await navigator.clipboard.readText(); }
+    catch { return alert('無法讀取剪貼簿。請到下方「其他方式 → 貼上報告文字」，長按文字框選「貼上」。'); }
+    if (!t.trim()) return alert('剪貼簿是空的。請先按「① 選擇照片」用捷徑辨識，完成後再回來按「② 匯入結果」。');
+    if (t === lastPasted) return alert('這批文字剛剛已經匯入過了。\n要匯入新的照片，請先按「① 選擇照片」重新跑一次捷徑。');
+    $('#pastetxt').value = t;
+    pasteSrc = 'iPhone 捷徑';
+    $('#pastego').click();
+  };
+  // 從捷徑回到 app 時，提醒按②；離開時先存草稿
+  const onVis = () => {
+    if (!$('#pastenow')) return;
+    if (document.visibilityState === 'hidden') { flushDraft(); return; }
+    const b = $('#pastenow'); b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse');
+  };
+  document.onvisibilitychange = onVis;   // 用屬性指定，重複進入表單也只會有一個
+  let lastPasted = '';
+  $('#pastego').onclick = () => {
+    const text = $('#pastetxt').value, src = pasteSrc; pasteSrc = '貼上文字';
+    if (!text.trim()) return alert('請先貼上報告文字');
+    const res = parseReportText(text, items);
+    const exFound = [];
+    parseExtras(text).forEach(x => {
+      if (x.item) { if (!res.values[x.item]) res.values[x.item] = x.result; return; }
+      exFound.push(x.name); addExtra(x);
+    });
+    lastPasted = text;
+    const found = applyParsed(res), date = findDate(text);
+    reviewParsed(res);
+    checkUnits(text, res);
+    exFound.forEach(n => foundKeys.add('x:' + n));
+    const total = found.length + exFound.length;
+    if (!total) return setProg('找不到可辨識的項目，請確認是報告上的文字。');
+    setProg('');
+    if (date) foundDate = true;
+    setDate(date, true);
+    setStatus('');
+    $('#pastetxt').value = '';   // 貼上的文字含飼主個資，用完就清掉、不保存
+    toast(`已填入 ${total} 項`);
+    finishImport(src, found.length);
+  };
+  $('#showR').onchange = e => $('#groups').classList.toggle('show-ranges', e.target.checked);
+  $('#onlyFilled').onchange = e => {
+    $('#groups').classList.toggle('only-filled', e.target.checked);
+    $$('#groups details').forEach(d => { d.hidden = e.target.checked && !d.querySelector('.irow.filled'); if (e.target.checked) d.open = true; });
+  };
+  $$('.irow .val').forEach(inp => inp.oninput = inp.onchange = () => {
+    const row = inp.closest('.irow');
+    row.dataset.touched = '1';
+    row.classList.toggle('filled', inp.value.trim() !== ''); row.classList.remove('auto');
+    if (review.has(row.dataset.key)) doneReview(row.dataset.key);
+  });
+  $$('.irow .lo, .irow .hi').forEach(inp => inp.addEventListener('input', () => { inp.closest('.irow').dataset.rtouched = '1'; }));
+
+  /* ---------- 草稿：新增報告時自動保存，切到捷徑或 app 被重新載入也能接著做 ---------- */
+  let dirty = false, draftTimer = 0;
+  const collectDraft = () => ({
+    catId: r.catId, id: r.id, at: Date.now(),
+    kind: $('select[name=kind]').value, date: $('input[name=date]').value, clinic: $('input[name=clinic]').value,
+    title: $('input[name=title]').value, note: $('textarea[name=note]').value,
+    rows: $$('.irow').filter(row => $('.val', row).value.trim() || row.dataset.rtouched).map(row => ({
+      k: row.dataset.key, v: $('.val', row).value, lo: $('.lo', row).value, hi: $('.hi', row).value,
+      auto: row.classList.contains('auto'), touched: row.dataset.touched || '', rtouched: row.dataset.rtouched || '', unit: row.dataset.unit || '' })),
+    extras: extras.map(x => ({ ...x })), added: added.map(p => ({ ...p })),
+    review: [...review.entries()], foundKeys: [...foundKeys], pages, srcName, dateNeedsCheck, foundDate, shownum,
+  });
+  const flushDraft = async () => {
+    clearTimeout(draftTimer);
+    if (id || !dirty || !$('#f.rform')) return;
+    try { await tx('kv', 'readwrite', t => t.objectStore('kv').put(collectDraft(), 'draft'), { quiet: true }); } catch (e) { console.error(e); }
+  };
+  const saveDraft = () => { if (id) return; dirty = true; clearTimeout(draftTimer); draftTimer = setTimeout(flushDraft, 700); };
+  window.flushDraft = flushDraft;
+  $('#f').addEventListener('input', e => { if (e.target.id !== 'pastetxt') saveDraft(); });
+  $('#f').addEventListener('change', e => { if (!e.target.classList.contains('pick') && e.target.id !== 'pastetxt') saveDraft(); });
+  const restoreDraft = d => {
+    $('select[name=kind]').value = d.kind || 'blood';
+    $('input[name=date]').value = d.date || r.date; $('input[name=clinic]').value = d.clinic || '';
+    $('input[name=title]').value = d.title || ''; $('textarea[name=note]').value = d.note || '';
+    (d.rows || []).forEach(x => {
+      const row = rowOf(x.k); if (!row) return;
+      $('.val', row).value = x.v; $('.lo', row).value = x.lo; $('.hi', row).value = x.hi;
+      row.classList.toggle('filled', !!x.v.trim()); row.classList.toggle('auto', !!x.auto);
+      if (x.touched) row.dataset.touched = x.touched; if (x.rtouched) row.dataset.rtouched = x.rtouched;
+      if (x.unit) { row.dataset.unit = x.unit; $('.unit', row).textContent = x.unit; }
+      if (x.v.trim()) row.closest('details').open = true;
+    });
+    extras = d.extras || []; drawExtras();
+    added.push(...(d.added || [])); drawPhotos();
+    (d.review || []).forEach(([k, x]) => { if (rowOf(k)) { review.set(k, x); rowOf(k).classList.add('warn'); } });
+    (d.foundKeys || []).forEach(k => foundKeys.add(k));
+    pages = d.pages || 0; srcName = d.srcName || ''; foundDate = !!d.foundDate; shownum = !!d.shownum;
+    dateNeedsCheck = !!d.dateNeedsCheck; $('#datef').classList.toggle('warn', dateNeedsCheck); $('.dwarn').hidden = !dateNeedsCheck;
+    r.id = d.id || r.id; dirty = true;
+    placeExtras(); drawReview();
+    if (pages) { const of = $('#onlyFilled'); of.checked = true; of.onchange({ target: of }); }
+    goStep(2);
+  };
+  if (!id) {
+    const d = await dbGet('kv', 'draft');
+    if (d && d.catId === r.catId) {
+      if (q.get('draft') === '1') restoreDraft(d);
+      else {
+        const n = (d.rows || []).filter(x => x.v.trim()).length + (d.extras || []).length, a = (d.added || []).length;
+        $('#draftbar').innerHTML = `<div class="draftbar"><div><b>有一份尚未完成的報告</b><small>${esc(REPORT_KINDS.find(k => k.k === d.kind)?.label || '')}${n ? ` · ${n} 項` : ''}${a ? ` · ${a} 個附件` : ''} · 最後編輯 ${draftTime(d.at)}</small></div>
+          <div class="two"><button type="button" class="btn" id="dDrop">捨棄草稿</button><button type="button" class="btn primary" id="dGo">繼續編輯</button></div></div>`;
+        $('#dGo').onclick = () => { $('#draftbar').innerHTML = ''; restoreDraft(d); };
+        $('#dDrop').onclick = async () => { if (!confirm('捨棄這份尚未完成的報告？')) return; await clearDraft(); $('#draftbar').innerHTML = ''; };
+      }
+    }
+  }
+
+  let saving = false;
+  $('#f').onsubmit = async e => {
+    e.preventDefault();
+    if (busy) return alert('還在辨識中，請等辨識完成再儲存。');
+    if (saving) return;
+    const fd = new FormData(e.target);
+    r.kind = fd.get('kind'); r.title = String(fd.get('title') || '').trim();
+    r.date = fd.get('date'); r.clinic = String(fd.get('clinic') || '').trim(); r.note = String(fd.get('note') || '').trim();
+    r.values = {}; r.ranges = {};
+    const bad = [], units = {};
+    $$('.irow').forEach(row => {
+      const v = $('.val', row).value.trim().replace(/[,，]/g, '.');
+      if (!v) return;
+      if (!/^[<>≤≥]?\s*-?\d+(\.\d+)?$/.test(v) && !isQualText(v)) bad.push(row.dataset.key);
+      r.values[row.dataset.key] = v;
+      r.ranges[row.dataset.key] = [numOrNull($('.lo', row).value.trim()), numOrNull($('.hi', row).value.trim())];
+      if (row.dataset.unit) units[row.dataset.key] = row.dataset.unit;
+    });
+    if (Object.keys(units).length) r.units = units; else delete r.units;   // 新欄位：只有單位和平常不同時才存
+    r.extras = extras.map(x => ({ name: x.name.trim(), result: String(x.result || '').trim(), detail: String(x.detail || '').trim() })).filter(x => x.name);
+    const hasFile = added.length || oldPhotos.length > removed.size;
+    if (!hasData(r) && !hasFile && !confirm('沒有填任何內容，也沒有附檔，仍要儲存嗎？')) return;
+    if (dateNeedsCheck && !confirm(`沒有從報告讀到檢驗日期，目前是 ${fmtDate(r.date)}。\n日期正確嗎？（不正確請按「取消」修改）`)) { $('input[name=date]').focus(); return; }
+    if (review.size && !confirm(`還有 ${review.size} 項待核對，確定要儲存嗎？`)) { window.scrollTo(0, 0); return; }
+    if (bad.length && !confirm(`這些項目不是單純的數字或陰性／陽性：${bad.map(k => itemOf(k)?.abbr || k).join('、')}\n仍要儲存嗎？（不會畫進趨勢圖）`)) return;
+    // 重複報告：同一隻貓、同一天，數值大多相同 → 很可能存過了；同一天同類型 → 提醒可能是同一份的另一頁
+    const sameDay = (await dbByIdx('reports', 'catId', r.catId)).filter(o => o.id !== r.id && o.date === r.date);
+    if (sameDay.length) {
+      const score = o => { const ks = Object.keys(r.values).filter(k => o.values?.[k] != null && o.values[k] !== '');
+        const same = ks.filter(k => String(o.values[k]).trim() === String(r.values[k]).trim()).length;
+        return { shared: ks.length, same }; };
+      const dup = sameDay.map(o => ({ o, ...score(o) })).find(x => x.same >= 3 && x.same / x.shared >= 0.8);
+      const sameKind = sameDay.find(o => (o.kind || 'blood') === (r.kind || 'blood'));
+      if (dup && !confirm(`這份報告好像已經存過了\n${fmtDate(r.date)} 已經有一份${repTitle(dup.o)}，有 ${dup.same} 項數值完全相同。\n\n確定還要再存一份嗎？`)) return;
+      if (!dup && sameKind && !confirm(`${fmtDate(r.date)} 已經有一份${repTitle(sameKind)}。\n如果這是同一份報告的另一頁，建議取消，改到原本那份按「編輯」補上。\n\n確定要另外存一份嗎？`)) return;
+    }
+    saving = true; $('#savebtn').disabled = true;
+    try {
+      r.updatedAt = new Date().toISOString();
+      await tx(['reports', 'photos'], 'readwrite', t => {
+        t.objectStore('reports').put(r);
+        removed.forEach(pid => t.objectStore('photos').delete(pid));
+        added.forEach(p => t.objectStore('photos').put({ ...p, reportId: r.id }));
+      });
+      clearTimeout(draftTimer); dirty = false;
+      if (!id) await clearDraft();
+    } catch (err) {
+      saving = false; $('#savebtn').disabled = false;
+      return alert('儲存失敗：' + err.message);
+    }
+    toast('已儲存');
+    location.hash = `#/report/${r.id}`;
+  };
+}

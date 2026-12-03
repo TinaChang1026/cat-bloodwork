@@ -1,0 +1,332 @@
+'use strict';
+/* 共用小工具、判定、單隻貓的資料、附件顯示、路由（原本都在 app.js；依 index.html 的順序載入，共用全域函式） */
+
+/* ================= 小工具 ================= */
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+const fmtDate = s => s ? s.replace(/-/g, '/') : '';
+const numOf = raw => { const n = parseFloat(String(raw ?? '').replace(/[<>≤≥,\s]/g, '')); return Number.isFinite(n) ? n : null; };
+const numOrNull = v => (v === '' || v == null) ? null : (Number.isFinite(+v) ? +v : null);
+const fmtNum = n => n == null ? '' : String(+(+n).toFixed(3));
+// 月底不溢位：1/31 加一個月是 2/28（或 2/29），不是 3/3
+function addMonths(s, n) {
+  const [y, m, d] = s.split('-').map(Number);
+  const last = new Date(Date.UTC(y, m - 1 + n + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + n, Math.min(d, last))).toISOString().slice(0, 10);
+}
+function addYears(s, n) { return addMonths(s, 12 * n); }
+const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+// 文字結果分類：先看弱陽性／疑似，再看否定詞（Not Detected、Non Reactive、非陽性），最後才看陽性
+function qualOf(raw) {
+  const t = String(raw ?? '').trim().toUpperCase().replace(/[\s_]+/g, ' ');
+  if (!t) return '';
+  if (/弱陽|WEAK|LOW POS|^\+\s*\/\s*-$|^±$/.test(t)) return 'weak';
+  if (/EQUIVOCAL|疑似|可疑|SUSPECT|不確定|INCONCLUSIVE|INDETERMINATE|BORDERLINE|灰區|待確認|再驗/.test(t)) return 'equiv';
+  if (/NON[- ]?REACTIVE|NOT DETECTED|UNDETECTED|NOT POSITIVE|NOT FOUND|NONE DETECTED|NO .*DETECTED|未檢出|未偵測|非陽性|陰性|NEGATIVE|^NEG\b|^[-－−]$|^ND$|^NORMAL|^WNL$|正常|無異常|未見/.test(t)) return 'neg';
+  if (/陽性|POSITIVE|^POS\b|REACTIVE|DETECTED|ABNORMAL|異常|^\++$/.test(t)) return 'pos';
+  return 'unknown';
+}
+const isQualText = v => ['pos', 'neg', 'weak', 'equiv'].includes(qualOf(v));
+// 「<0.1」「>1000」：低於／高於檢測界限，不是精確數值
+const cmpOf = raw => (String(raw ?? '').trim().match(/^([<>≤≥])/) || [])[1] || '';
+// 狀態：H 偏高、L 偏低、P 陽性／異常、Q 疑似／待確認、N 正常、X 沒有參考範圍、U 無法判定、'' 沒填
+function statusOf(raw, range) {
+  if (raw == null || String(raw).trim() === '') return '';
+  const n = numOf(raw);
+  if (n == null) { const q = qualOf(raw); return q === 'pos' || q === 'weak' ? 'P' : q === 'equiv' ? 'Q' : q === 'neg' ? 'N' : 'U'; }
+  const [lo, hi] = range || [];
+  if (lo == null && hi == null) return 'X';
+  const op = cmpOf(raw);
+  if (op === '<' || op === '≤') {            // 實際值比 n 小
+    if (lo != null && n <= lo) return 'L';
+    if ((lo == null || lo <= 0) && (hi == null || n <= hi)) return 'N';
+    return 'U';
+  }
+  if (op === '>' || op === '≥') {            // 實際值比 n 大
+    if (hi != null && n >= hi) return 'H';
+    if (hi == null && (lo == null || n >= lo)) return 'N';
+    return 'U';
+  }
+  if (hi != null && n > hi) return 'H';
+  if (lo != null && n < lo) return 'L';
+  return 'N';
+}
+// 需要注意的狀態（異常、陽性、疑似）；沒有範圍或無法判定的不算異常，但也不會顯示成「正常」
+function flagOf(raw, range) { const s = statusOf(raw, range); return s && 'HLPQ'.includes(s) ? s : ''; }
+const FLAG_TXT = { H: '▲ 偏高', L: '▼ 偏低', P: '⚠ 陽性／異常', Q: '？ 疑似／待確認', N: '正常', X: '無參考範圍', U: '未判定', '': '' };
+const statusTxt = (raw, range) => FLAG_TXT[statusOf(raw, range)];
+const statusCls = s => s && 'HLPQ'.includes(s) ? 'bad' : s === 'N' ? 'ok' : 'muted';
+// 單位：報告的單位和項目預設單位屬於不同系統（mg/dL 與 mmol/L、g/dL 與 g/L）時，數值不能直接比較
+const unitFam = u => { const U = String(u || '').toUpperCase().replace(/[μµ]/g, 'U').replace(/\s/g, ''); return /MOL\/L$/.test(U) ? 'molar' : /G\/DL$/.test(U) ? 'perdl' : /G\/L$/.test(U) ? 'perl' : null; };
+const unitDiffers = (u, base) => { const a = unitFam(u), b = unitFam(base); return !!(a && b && a !== b); };
+// 這份報告這個項目用了和平常不同的單位（舊資料沒有 units 欄位，視為相同）
+const otherUnit = (r, item) => { const u = item && r.units?.[item.key]; return u && unitDiffers(u, item.unit) ? u : ''; };
+const flagMark = f => f === 'H' ? ' ▲' : f === 'L' ? ' ▼' : f === 'P' ? ' ⚠' : f === 'Q' ? ' ？' : '';
+function rangeTxt(r) {
+  if (!r) return '';
+  const [lo, hi] = r;
+  if (lo != null && hi != null) return `${fmtNum(lo)}–${fmtNum(hi)}`;
+  if (hi != null) return `≤ ${fmtNum(hi)}`;
+  if (lo != null) return `≥ ${fmtNum(lo)}`;
+  return '';
+}
+function ageTxt(bd) {
+  if (!bd) return '';
+  const b = new Date(bd), n = new Date();
+  let m = (n.getFullYear() - b.getFullYear()) * 12 + n.getMonth() - b.getMonth();
+  if (n.getDate() < b.getDate()) m--;
+  if (m < 0) return '';
+  const y = Math.floor(m / 12); m %= 12;
+  return y ? `${y} 歲${m ? ` ${m} 個月` : ''}` : `${m} 個月`;
+}
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 2200);
+}
+let objectURLs = [];
+function blobURL(b) { const u = URL.createObjectURL(b); objectURLs.push(u); return u; }
+function render(html, { title = '貓咪血檢紀錄', back = null } = {}) {
+  const old = objectURLs; objectURLs = [];
+  setTimeout(() => old.forEach(u => URL.revokeObjectURL(u)), 5000);  // 等舊圖片不再載入再釋放
+  $('#title').textContent = title;
+  const b = $('#back');
+  if (back) { b.hidden = false; b.href = back; } else b.hidden = true;
+  $('#app').innerHTML = html;
+  const h = location.hash;
+  document.body.classList.toggle('formmode', /\/(new|edit)\b/.test(h));
+  $$('.bottomnav a').forEach(a => a.classList.toggle('on',
+    a.dataset.nav === 'supplies' ? /^#\/suppl/.test(h) : a.dataset.nav === 'log' ? /^#\/log/.test(h) : !/^#\/(suppl|settings|log)/.test(h)));
+}
+// 貓咪大頭照；沒有照片時用名字第一個字，顏色固定跟著這隻貓
+const AVATAR_COLORS = ['#257de0', '#f47230', '#00b894', '#d28e05', '#e24d8b', '#008a17', '#6a4ce2', '#ec4647'];
+function avatarHTML(c, size = 44) {
+  if (c.photo) return `<img class="avatar" style="width:${size}px;height:${size}px" src="${blobURL(c.photo)}" alt="">`;
+  let hsh = 0; for (const ch of c.id) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
+  return `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.45)}px;background:${AVATAR_COLORS[hsh % 8]}">${esc([...(c.name || '?')][0])}</span>`;
+}
+function cropSquare(file, size = 512) {
+  return loadImage(file).then(img => {
+    const m = Math.min(img.naturalWidth, img.naturalHeight);
+    const c = document.createElement('canvas'); c.width = c.height = size;
+    c.getContext('2d').drawImage(img, (img.naturalWidth - m) / 2, (img.naturalHeight - m) / 2, m, m, 0, 0, size, size);
+    return canvasToBlob(c, 0.85);
+  });
+}
+// 報告類型：血液檢查以外的報告（PCR、尿檢、影像…）也能存
+const REPORT_KINDS = [
+  { k: 'blood', label: '血液檢查', icon: '🩸' },
+  { k: 'pcr', label: 'PCR／傳染病', icon: '🧬' },
+  { k: 'urine', label: '尿液／糞便', icon: '🧪' },
+  { k: 'imaging', label: '影像（X光／超音波）', icon: '🩻' },
+  { k: 'other', label: '其他', icon: '📄' },
+];
+const repKind = r => REPORT_KINDS.find(k => k.k === (r.kind || 'blood')) || REPORT_KINDS[0];
+const repTitle = r => r.title || repKind(r).label;
+const isBloodReport = r => (r.kind || 'blood') === 'blood';
+const abnormalKeys = r => Object.keys(r.values || {}).filter(k => flagOf(r.values[k], r.ranges?.[k]))
+  .concat((r.extras || []).filter(x => flagOf(x.result)).map(x => 'x:' + x.name));
+const hasData = r => Object.keys(r.values || {}).length + (r.extras || []).length > 0;
+// 報告摘要：異常幾項／全部正常／有幾項無法判定／僅存檔
+function reportSummary(r) {
+  const n = abnormalKeys(r).length;
+  if (n) return { cls: 'bad', txt: `${n} 項異常` };
+  if (!hasData(r)) return { cls: 'muted', txt: '僅存檔' };
+  const sts = Object.keys(r.values || {}).map(k => statusOf(r.values[k], r.ranges?.[k])).concat((r.extras || []).map(x => statusOf(x.result))).filter(Boolean);
+  const unk = sts.filter(s => s === 'X' || s === 'U').length;
+  if (!unk) return { cls: 'ok', txt: !Object.keys(r.values || {}).length && (r.extras || []).every(x => qualOf(x.result) === 'neg') ? '均為陰性' : '全部正常' };
+  return { cls: 'muted', txt: unk === sts.length ? `${unk} 項未判定` : `未見異常 · ${unk} 項未判定` };
+}
+const badgeHTML = r => { const s = reportSummary(r); return `<span class="badge ${s.cls}">${s.txt}</span>`; };
+// 換頁；網址和現在一樣時 hashchange 不會觸發，要自己重畫（否則畫面會卡在舊內容）
+function goReplace(url) {
+  if (location.hash === url) route(); else location.replace(url);
+}
+function catURL(id, params = {}) {
+  const q = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => { if (v != null && v !== '') q.set(k, v); });
+  return `#/cat/${id}?${q}`;
+}
+function seg(options, cur, hrefOf) {
+  return `<nav class="seg">${options.map(([k, l]) => `<a href="${hrefOf(k)}" class="${k === cur ? 'on' : ''}">${l}</a>`).join('')}</nav>`;
+}
+async function shareOrDownload(file) {
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: file.name }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+const icsEsc = s => String(s || '').replace(/[\\;,]/g, m => '\\' + m).replace(/\n/g, '\\n');
+// items: [{ uid, title, date, desc, alarmDays }]
+function downloadICSList(items, filename = 'reminders.ics') {
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+  const ev = items.map(x => {
+    const d = x.date.replace(/-/g, ''), end = addDays(x.date, 1).replace(/-/g, '');
+    return ['BEGIN:VEVENT', `UID:${x.uid}@catlab`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${end}`,
+      `SUMMARY:${icsEsc(x.title)}`, `DESCRIPTION:${icsEsc(x.desc || '貓咪血檢紀錄提醒')}`,
+      'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEsc(x.title)}`, `TRIGGER:-P${x.alarmDays ?? 1}D`, 'END:VALARM', 'END:VEVENT'].join('\r\n');
+  });
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//catlab//TW', 'X-WR-CALNAME:貓咪提醒', ...ev, 'END:VCALENDAR'].join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+  a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function downloadICS(title, date, desc) { downloadICSList([{ uid: uid(), title, date, desc, alarmDays: 3 }], 'reminder.ics'); }
+async function allReminders() {
+  const out = [], t = today();
+  for (const c of await dbAll('cats')) {
+    const ctx = await loadCat(c.id), due = nextDue(ctx);
+    if (due && due >= t) out.push({ uid: `due-${c.id}-${due}`, title: `🩸 ${c.name} 血檢`, date: due, alarmDays: 3 });
+  }
+  for (const s of await dbAll('supplies')) {
+    if (typeof isDone === 'function' && isDone(s)) continue;
+    if (s.expiry && s.expiry >= t) out.push({ uid: `exp-${s.id}-${s.expiry}`, title: `⏳ ${s.name} 到期`, date: s.expiry, alarmDays: 7 });
+    const nx = nextCycle(s);
+    if (nx) out.push({ uid: `cyc-${s.id}-${nx}`, title: `🔁 ${s.name}`, date: nx < t ? t : nx, alarmDays: 1 });
+    if (s.openedAt && s.openDays) { const d = addDays(s.openedAt, +s.openDays); if (d >= t) out.push({ uid: `open-${s.id}-${d}`, title: `⏳ ${s.name} 開封期限`, date: d, alarmDays: 1 }); }
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+async function attentionCount() {
+  const al = await supplyAlerts();
+  let n = al.bad.length + al.warn.length;
+  for (const c of await dbAll('cats')) { const d = nextDue(await loadCat(c.id)); if (d && daysBetween(today(), d) <= 7) n++; }
+  return n;
+}
+async function updateBadge() {
+  if (!('setAppBadge' in navigator) || !window.Notification || Notification.permission !== 'granted') return;
+  const n = await attentionCount();
+  if (n) navigator.setAppBadge(n); else navigator.clearAppBadge();
+}
+
+/* ---------- 單隻貓的資料 ---------- */
+async function loadCat(id) {
+  const [cat, reports, events, items] = await Promise.all([
+    dbGet('cats', id), dbByIdx('reports', 'catId', id), dbByIdx('events', 'catId', id), getItems()]);
+  if (!cat) return null;
+  reports.sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt || '').localeCompare(b.createdAt || ''));
+  events.sort((a, b) => a.date.localeCompare(b.date));
+  return { cat, reports, events, items };
+}
+const itemByKey = (ctx, k) => k === 'WEIGHT' ? WEIGHT_ITEM : ctx.items.find(i => i.key === k);
+function seriesOf(ctx, key, from) {
+  let pts = key === 'WEIGHT'
+    ? ctx.events.filter(e => e.type === 'weight' && numOf(e.value) != null).map(e => ({ date: e.date, raw: String(e.value), num: numOf(e.value), range: null }))
+    : ctx.reports.filter(r => !otherUnit(r, ctx.items.find(i => i.key === key)))   // 單位不同的不放進同一條趨勢線
+      .map(r => ({ date: r.date, raw: r.values?.[key], num: numOf(r.values?.[key]), range: r.ranges?.[key] })).filter(p => p.num != null);
+  if (from) pts = pts.filter(p => p.date >= from);
+  return pts;
+}
+function itemsWithData(ctx, from) {
+  const list = ctx.items.filter(i => seriesOf(ctx, i.key, from).length);
+  if (seriesOf(ctx, 'WEIGHT', from).length) list.push(WEIGHT_ITEM);
+  return list;
+}
+// 與上一次（較早一份有這個項目的報告）相比
+function deltaOf(ctx, key, r) {
+  const idx = ctx.reports.indexOf(r), cur = numOf(r.values?.[key]), it = ctx.items.find(i => i.key === key);
+  if (cur == null || otherUnit(r, it)) return null;
+  for (let i = idx - 1; i >= 0; i--) {
+    if (otherUnit(ctx.reports[i], it)) continue;
+    const p = numOf(ctx.reports[i].values?.[key]);
+    if (p != null) return cur - p;
+  }
+  return null;
+}
+function deltaTxt(d) {
+  if (d == null) return '';
+  if (Math.abs(d) < 1e-9) return '＝';
+  return (d > 0 ? '↑' : '↓') + fmtNum(Math.abs(d));
+}
+function nextDue(ctx) {
+  const last = ctx.reports.filter(isBloodReport).pop();
+  return last && ctx.cat.recheckMonths ? addMonths(last.date, +ctx.cat.recheckMonths) : null;
+}
+function dueTxt(due) {
+  const d = daysBetween(today(), due);
+  return d > 0 ? `還有 ${d} 天` : d === 0 ? '就是今天' : `已超過 ${-d} 天`;
+}
+function rangeFrom(range) {
+  const m = { '1y': 1, '2y': 2, '3y': 3 }[range];
+  return m ? addYears(today(), -m) : null;
+}
+function eventRow(e) {
+  const t = evType(e.type);
+  const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : `href="${e.type === 'weight' ? catURL(e.catId, { tab: 'weight', edit: e.id }) : `#/event/${e.id}/edit`}"`;
+  const sm = evSummary(e), abn = isAbnEvent(e);
+  return `<a class="evrow" ${attrs}><span class="evi" aria-hidden="true">${t.icon}</span>
+    <div><b>${esc(['diet', 'med', 'visit', 'vaccine', 'treatment', 'other'].includes(e.type) && e.title ? e.title : t.label)}</b>${abn ? ' <span class="badge bad">⚠ 異常</span>' : ''}
+    <div class="muted">${e.isRange ? `${fmtDate(e.date)} – ${e.endDate ? fmtDate(e.endDate) : '持續中'}` : fmtDate(e.date) + (e.time ? ' ' + e.time : '')} · ${t.label}${sm && !(['diet', 'med'].includes(e.type) && sm === e.title) ? ` · ${esc(sm)}` : ''}</div>
+    ${e.note ? `<div class="muted clamp">${esc(e.note)}</div>` : ''}</div></a>`;
+}
+
+/* ---------- 附件顯示 ---------- */
+function attThumb(p, removable) {
+  p.kind ||= 'image';
+  const img = p.kind === 'pdf' ? p.previews?.[0] : p.kind === 'image' ? p.blob : null;
+  return `<div class="ph" data-id="${p.id}">
+    ${img ? `<img src="${blobURL(img)}" alt="">` : `<div class="fileic">📄<small>${esc(p.name || '檔案')}</small></div>`}
+    ${p.kind === 'pdf' ? '<span class="tag">PDF</span>' : ''}
+    ${removable ? `<button type="button" class="rm" aria-label="移除">✕</button>` : ''}</div>`;
+}
+function openAttachment(p) {
+  p.kind ||= 'image';
+  const pages = p.kind === 'pdf' ? (p.previews || []) : p.kind === 'image' ? [p.blob] : [];
+  const v = document.createElement('div');
+  v.className = 'viewer';
+  const urls = pages.map(b => URL.createObjectURL(b));
+  v.innerHTML = `<div class="vbar"><button class="btn" data-a="close">✕ 關閉</button>
+      ${p.kind !== 'image' ? `<button class="btn" data-a="share">分享／開啟原檔</button>` : ''}</div>
+    <div class="vpages">${urls.map(u => `<img src="${u}" alt="">`).join('') || `<p style="color:#fff">${esc(p.name)}</p>`}</div>`;
+  v.onclick = async e => {
+    const a = e.target.dataset.a;
+    if (a === 'share') { await shareOrDownload(new File([p.blob], p.name || 'report', { type: p.blob.type })); return; }
+    if (a === 'close' || e.target === v || e.target.tagName === 'IMG') { urls.forEach(u => URL.revokeObjectURL(u)); v.remove(); }
+  };
+  document.body.appendChild(v);
+}
+
+/* ================= 路由 ================= */
+window.addEventListener('hashchange', route);
+async function route() {
+  // 換頁時關掉還開著的面板
+  $$('.sheet-ov').forEach(x => x.remove());
+  document.body.classList.remove('noscroll');
+  const [path, qs] = (location.hash.slice(1) || '/').split('?');
+  const p = path.split('/').filter(Boolean), q = new URLSearchParams(qs || '');
+  try {
+    if (!p.length) return await viewHome();
+    if (p[0] === 'cat' && p[1] === 'new') return await viewCatForm(null);
+    if (p[0] === 'cat' && p[2] === 'edit') return await viewCatForm(p[1]);
+    if (p[0] === 'cat') return await viewCat(p[1], q);
+    if (p[0] === 'report' && p[1] === 'new') return await viewReportForm(null, q.get('cat'), q);
+    if (p[0] === 'report' && p[2] === 'edit') return await viewReportForm(p[1]);
+    if (p[0] === 'report') return await gotoReport(p[1]);
+    if (p[0] === 'event' && p[1] === 'new') return await viewEventForm(null, q.get('cat'), q.get('date'), q.get('type'), q.get('range'));
+    if (p[0] === 'supplies') return await viewSupplies(q);
+    if (p[0] === 'log') return await viewLog(q);
+    if (p[0] === 'supply' && p[1] === 'new') return await viewSupplyForm(null, q);
+    if (p[0] === 'supply' && p[2] === 'edit') return await viewSupplyForm(p[1], q);
+    if (p[0] === 'event' && p[2] === 'edit') return await viewEventForm(p[1]);
+    if (p[0] === 'settings') return await viewSettings();
+    location.hash = '#/';
+  } catch (e) {
+    console.error(e);
+    render(`<p class="err">發生錯誤：${esc(e.message)}</p>`, { back: '#/' });
+  } finally {
+    updateBadge().catch(() => {});
+  }
+}
+async function gotoReport(id) {
+  const r = await dbGet('reports', id);
+  if (!r) return location.replace('#/');
+  const ctx = await loadCat(r.catId);
+  const i = ctx.reports.length - 1 - ctx.reports.findIndex(x => x.id === id);
+  location.replace(catURL(r.catId, { tab: 'reports', view: 'paged', i }));
+}

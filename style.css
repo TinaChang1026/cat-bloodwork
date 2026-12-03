@@ -651,3 +651,16 @@ details.group > summary .small { margin-left: auto; margin-right: 10px; font-wei
 @media (prefers-color-scheme: dark) { .seg.segc button.on { background: #3a3a3c; box-shadow: none; } }
 .card.draftcard { display: flex; flex-direction: row; align-items: center; gap: 12px; }
 .card.draftcard .btn { flex: none; }
+
+/* v26 報告列表：搜尋、篩選、年份分組 */
+.rfilter { margin-bottom: 10px; }
+.rfilter input[type=search] { width: 100%; margin-bottom: 8px; }
+.rfilter .chips-nav { margin: 0; }
+.yearhead { font-size: 13px; color: var(--text-2); margin: 14px 4px 6px; }
+.yearhead:first-child { margin-top: 2px; }
+.rcard { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--surface); color: var(--text); padding: 12px 16px; border-radius: var(--radius); margin-bottom: 8px; }
+.rcard .rc-main { min-width: 0; }
+.rcard b { display: block; font-weight: 600; font-size: 16px; }
+.rcard small { display: block; color: var(--text-2); font-size: 13px; margin-top: 2px; }
+.rcard .badge { flex: none; }
+.rcard[hidden], .yearhead[hidden] { display: none; }
