@@ -15,6 +15,7 @@
 
 - 網址：https://tinachang1026.github.io/cat-bloodwork/
 - GitHub：`TinaChang1026/cat-bloodwork`（公開）。GitHub Pages 是靠推 `gh-pages` 分支自動開啟的。
+- **使用者指示：每次有改動都直接推上線**（測試通過後推 `main` 與 `gh-pages`，不用再問），推完回報改了什麼、怎麼測的、哪些還沒在真機驗證。上線後出錯就 `git revert` 再推（`CACHE` 版本號照樣加一）。
 - **每次改版要兩個分支都推**：`git push origin main main:gh-pages`
 - **每次改版要把 `sw.js` 的 `CACHE` 版本號加一**（例如 `catlab-v11` → `catlab-v12`），並把新增的 .js 檔加進 `ASSETS`，手機才會更新。使用者會看到「有新版本」提示，按更新後重新載入。
 - 本機沒有 `gh` CLI；git 用 Windows 的 Git Credential Manager 登入。不要嘗試從 credential helper 取 token 呼叫 GitHub API（會被安全機制擋，也不應該這樣做）。
