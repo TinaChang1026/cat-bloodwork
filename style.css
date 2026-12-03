@@ -699,7 +699,7 @@ details.group > summary .small { margin-left: auto; margin-right: 10px; font-wei
 .cr-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 15px; color: var(--text-2); }
 .cr-main > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cr-name { font-size: 20px; color: var(--text); margin-bottom: 2px; }
-.cr-w { color: color-mix(in srgb, var(--text) 65%, var(--text-2)); font-size: 16px; font-weight: 500; }
+.cr-w { color: color-mix(in srgb, var(--text) 65%, var(--text-2)); font-size: 16px; font-weight: 600; }
 .cr-chev { font-size: 24px; color: var(--text-2); line-height: 1; }
 .avatar.face { background: var(--surface-2); color: var(--text-2); font-weight: 400; }
 .addcat { display: flex; align-items: center; justify-content: center; min-height: 48px; margin-top: 16px; border-radius: 14px; background: var(--surface); color: var(--accent-ink); font-weight: 600; }
