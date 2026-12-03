@@ -484,3 +484,45 @@ details.group > summary .small { margin-left: auto; margin-right: 10px; font-wei
 #shownum { display: none; margin-bottom: 12px; }
 #numsec.dim #shownum { display: flex; }
 #numsec.dim #groups { display: none; }
+
+/* ===== v9 報告卡片、日常紀錄 ===== */
+.unitseg a { display: inline-block; font-size: 13px; font-weight: 600; color: var(--text-2); padding: 5px 12px; border-radius: 999px; }
+.unitseg a.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+.grphead { display: flex; justify-content: space-between; align-items: center; margin: 16px 4px 8px; font-weight: 750; font-size: 16px; border-left: 4px solid var(--accent); padding-left: 8px; }
+.icard { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 10px; cursor: pointer; }
+.icard.abn { border-color: color-mix(in srgb, var(--critical) 45%, var(--line)); background: color-mix(in srgb, var(--critical-bg) 60%, var(--surface)); }
+.ic-abbr { font-size: 20px; font-weight: 800; }
+.ic-val { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ic-val small { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.ic-meta { margin: 6px 0 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.ic-what { font-size: 15px; line-height: 1.55; }
+.ic-why { color: var(--critical); font-size: 14px; margin-top: 8px; line-height: 1.5; }
+.ic-care { background: var(--surface); border-radius: 12px; padding: 10px 12px; margin-top: 10px; font-size: 14px; line-height: 1.55; }
+.ic-care b { display: block; margin-bottom: 2px; }
+.bigphoto { position: relative; border-radius: 12px; overflow: hidden; background: var(--surface-2); cursor: zoom-in; max-height: 320px; display: flex; justify-content: center; }
+.bigphoto img { max-width: 100%; max-height: 320px; object-fit: contain; display: block; }
+.bigphoto .zoom { position: absolute; right: 10px; bottom: 10px; background: rgba(0,0,0,.6); color: #fff; font-size: 13px; padding: 5px 12px; border-radius: 999px; }
+.sumbar { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 4px; margin: 14px 0 8px; text-align: center; }
+.sumbar div + div { border-left: 1px solid var(--line); }
+.sumbar b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+.sumbar span { font-size: 12px; color: var(--text-2); }
+.quickrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+.quickrow button, .ltypes button { border: 1px solid var(--line); background: var(--surface); border-radius: 14px; padding: 10px 2px 8px; font: inherit; font-size: 13px; font-weight: 600; color: var(--text); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.quickrow button span, .ltypes button span { font-size: 24px; line-height: 1.1; }
+.ltypes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 12px; }
+.ltypes button { padding: 7px 2px 5px; font-size: 12px; }
+.ltypes button span { font-size: 20px; }
+.ltypes button.on { border-color: var(--accent); background: var(--band); }
+.todaysum { font-size: 14px; line-height: 1.8; }
+.filt3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+.filt3 label { display: flex; flex-direction: column; font-size: 12px; color: var(--text-2); gap: 3px; }
+.filt3 select { padding: 8px 6px; font-weight: 600; }
+.logdate { font-weight: 700; font-size: 14px; color: var(--text-2); margin: 14px 4px 6px; }
+.logrow { display: flex; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; color: var(--text); align-items: flex-start; }
+.logrow.abn { border-color: color-mix(in srgb, var(--critical) 45%, var(--line)); }
+.logrow .lmain { flex: 1; min-width: 0; }
+.catchip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; background: var(--surface-2); border-radius: 999px; padding: 1px 8px 1px 2px; margin-left: 4px; vertical-align: middle; }
+.chipbtn.tag.on { background: var(--accent); color: #fff; }
+.chipbtn.tag.abn.on { background: var(--critical); }
+.wentry.small { margin: 6px 0; }
+.wentry.small input { font-size: 32px; width: 140px; }

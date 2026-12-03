@@ -135,11 +135,14 @@ const WEIGHT_ITEM = { key: 'WEIGHT', abbr: '體重', name: '體重', unit: 'kg',
 const CHART_GROUPS = [...GROUPS, '體重'];
 
 const EVENT_TYPES = [
-  { k: 'visit', label: '看診', icon: '🏥' },
-  { k: 'med', label: '用藥', icon: '💊' },
-  { k: 'symptom', label: '症狀', icon: '🤒' },
   { k: 'diet', label: '飲食', icon: '🍽️' },
+  { k: 'water', label: '飲水', icon: '🚰' },
+  { k: 'stool', label: '排便', icon: '💩' },
+  { k: 'urine', label: '排尿', icon: '🚽' },
   { k: 'weight', label: '體重', icon: '⚖️' },
+  { k: 'symptom', label: '症狀', icon: '🤒' },
+  { k: 'med', label: '用藥', icon: '💊' },
+  { k: 'visit', label: '看診', icon: '🏥' },
   { k: 'vaccine', label: '疫苗／驅蟲', icon: '💉' },
   { k: 'treatment', label: '治療', icon: '💧' },
   { k: 'other', label: '其他', icon: '📝' },
@@ -216,7 +219,7 @@ function render(html, { title = '貓咪血檢紀錄', back = null } = {}) {
   const h = location.hash;
   document.body.classList.toggle('formmode', /\/(new|edit)\b/.test(h));
   $$('.bottomnav a').forEach(a => a.classList.toggle('on',
-    a.dataset.nav === 'supplies' ? /^#\/suppl/.test(h) : !/^#\/(suppl|settings)/.test(h)));
+    a.dataset.nav === 'supplies' ? /^#\/suppl/.test(h) : a.dataset.nav === 'log' ? /^#\/log/.test(h) : !/^#\/(suppl|settings|log)/.test(h)));
 }
 // 貓咪大頭照；沒有照片時用名字第一個字，顏色固定跟著這隻貓
 const AVATAR_COLORS = ['#257de0', '#f47230', '#00b894', '#d28e05', '#e24d8b', '#008a17', '#6a4ce2', '#ec4647'];
@@ -360,9 +363,11 @@ function rangeFrom(range) {
 }
 function eventRow(e) {
   const t = evType(e.type);
-  const href = e.type === 'weight' ? catURL(e.catId, { tab: 'weight', edit: e.id }) : `#/event/${e.id}/edit`;
-  return `<a class="evrow" href="${href}"><span class="evi" aria-hidden="true">${t.icon}</span>
-    <div><b>${esc(e.title || t.label)}</b><div class="muted">${e.isRange ? `${fmtDate(e.date)} – ${e.endDate ? fmtDate(e.endDate) : '持續中'}` : fmtDate(e.date)} · ${t.label}${e.type === 'weight' && e.value != null ? ` · ${esc(e.value)} kg` : ''}</div>
+  const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : `href="${e.type === 'weight' ? catURL(e.catId, { tab: 'weight', edit: e.id }) : `#/event/${e.id}/edit`}"`;
+  const sm = evSummary(e), abn = isAbnEvent(e);
+  return `<a class="evrow" ${attrs}><span class="evi" aria-hidden="true">${t.icon}</span>
+    <div><b>${esc(['diet', 'med', 'visit', 'vaccine', 'treatment', 'other'].includes(e.type) && e.title ? e.title : t.label)}</b>${abn ? ' <span class="badge bad">⚠ 異常</span>' : ''}
+    <div class="muted">${e.isRange ? `${fmtDate(e.date)} – ${e.endDate ? fmtDate(e.endDate) : '持續中'}` : fmtDate(e.date) + (e.time ? ' ' + e.time : '')} · ${t.label}${sm && !(['diet', 'med'].includes(e.type) && sm === e.title) ? ` · ${esc(sm)}` : ''}</div>
     ${e.note ? `<div class="muted clamp">${esc(e.note)}</div>` : ''}</div></a>`;
 }
 
@@ -410,6 +415,7 @@ async function route() {
     if (p[0] === 'report') return await gotoReport(p[1]);
     if (p[0] === 'event' && p[1] === 'new') return await viewEventForm(null, q.get('cat'), q.get('date'), q.get('type'), q.get('range'));
     if (p[0] === 'supplies') return await viewSupplies(q);
+    if (p[0] === 'log') return await viewLog(q);
     if (p[0] === 'supply' && p[1] === 'new') return await viewSupplyForm(null, q);
     if (p[0] === 'supply' && p[2] === 'edit') return await viewSupplyForm(p[1], q);
     if (p[0] === 'event' && p[2] === 'edit') return await viewEventForm(p[1]);
@@ -516,7 +522,7 @@ async function viewCat(id, q) {
       <a href="#/cat/${id}/edit">編輯資料</a></div>
     <nav class="tabs">${tabs.map(([k, l]) => `<a href="${catURL(id, { tab: k })}" class="${tab === k ? 'on' : ''}">${l}</a>`).join('')}</nav>`;
   const fab = tab === 'calendar'
-    ? `<a class="fab" href="#/event/new?cat=${id}&date=${q.get('day') || today()}">＋ 新增事件</a>`
+    ? `<a class="fab" href="#" data-logadd="diet" data-cat="${id}" data-date="${q.get('day') || today()}">＋ 新增紀錄</a>`
     : `<a class="fab" href="#/report/new?cat=${id}">＋ 新增報告</a>`;
   const fn = { overview: tabOverview, reports: tabReports, charts: tabCharts, weight: tabWeight, calendar: tabCalendar }[tab] || tabOverview;
   const body = await fn(ctx, q);
@@ -615,6 +621,45 @@ function reportTablesHTML(ctx, r) {
     </table></div>`;
   return body || '<div class="empty" style="padding:20px">這份報告只留存檔案，沒有輸入數值</div>';
 }
+function itemCardHTML(ctx, r, i) {
+  const raw = r.values[i.key], f = flagOf(raw, r.ranges?.[i.key]), g = GLOSSARY[i.key];
+  const d = deltaTxt(deltaOf(ctx, i.key, r)), rg = rangeTxt(r.ranges?.[i.key]);
+  const why = f && g ? (f === 'L' ? g.lo : g.hi) : null;
+  return `<div class="icard ${f ? 'abn' : ''}" data-gloss="${esc(i.key)}">
+    <div class="row-between" style="align-items:flex-start">
+      <div><div class="ic-abbr">${esc(i.abbr)}</div><div class="muted small">${esc(i.name)}</div></div>
+      <div class="ra"><div class="ic-val ${f ? 'flag-' + f : ''}">${esc(raw)}<small> ${esc(i.unit)}</small></div>${rg ? `<div class="muted small">參考 ${rg}</div>` : ''}</div>
+    </div>
+    <div class="row-between ic-meta"><span class="muted small">${d ? '比上次 ' + d : ''}</span><span class="badge ${f ? 'bad' : 'ok'}">${FLAG_TXT[f]}</span></div>
+    ${g ? `<div class="ic-what">${esc(g.what)}</div>` : ''}
+    ${why?.length ? `<div class="ic-why">ⓘ ${f === 'P' ? '陽性代表' : f === 'L' ? '偏低常見原因' : '偏高常見原因'}：${esc(why.slice(0, 3).join('；'))}</div>` : ''}
+    ${f ? `<div class="ic-care"><b>日常照護建議</b><div>${esc(careOf(i.key, f))}</div></div>` : ''}
+  </div>`;
+}
+function reportCardsHTML(ctx, r, onlyAbn) {
+  let body = '', total = 0, abnTotal = 0;
+  for (const g of GROUPS) {
+    const gi = ctx.items.filter(i => i.group === g && r.values?.[i.key] != null && r.values[i.key] !== '');
+    if (!gi.length) continue;
+    const ab = gi.filter(i => flagOf(r.values[i.key], r.ranges?.[i.key]));
+    total += gi.length; abnTotal += ab.length;
+    const show = onlyAbn ? ab : gi;
+    if (!show.length) continue;
+    body += `<div class="grphead"><span>${g}</span>${ab.length ? `<span class="badge bad">${ab.length} 項異常</span>` : ''}</div>${show.map(i => itemCardHTML(ctx, r, i)).join('')}`;
+  }
+  const ex = r.extras || [], exAb = ex.filter(x => flagOf(x.result));
+  total += ex.length; abnTotal += exAb.length;
+  const exShow = onlyAbn ? exAb : ex;
+  if (exShow.length) body += `<div class="grphead"><span>其他項目</span>${exAb.length ? `<span class="badge bad">${exAb.length} 項異常</span>` : ''}</div>`
+    + exShow.map(x => { const f = flagOf(x.result); return `<div class="icard ${f ? 'abn' : ''}"><div class="row-between" style="align-items:flex-start">
+      <div class="ic-abbr" style="font-size:16px">${esc(x.name)}</div><div class="ic-val ${f ? 'flag-' + f : ''}">${esc(x.result)}</div></div>
+      <div class="row-between ic-meta"><span class="muted small">${esc(x.detail || '')}</span><span class="badge ${f ? 'bad' : 'ok'}">${FLAG_TXT[f]}</span></div>
+      ${f ? `<div class="ic-care"><b>日常照護建議</b><div>請帶著這份報告和獸醫討論治療方式，以及需不需要和其他貓隔離。</div></div>` : ''}</div>`; }).join('');
+  if (!total) return { html: '<div class="empty" style="padding:20px">這份報告只留存檔案，沒有輸入數值</div>', total, abnTotal };
+  if (!body) body = '<div class="empty" style="padding:20px">🎉 這份報告沒有需要注意的項目</div>';
+  return { html: body, total, abnTotal };
+}
+
 async function tabReports(ctx, q) {
   const id = ctx.cat.id, view = q.get('view') || 'paged';
   const segH = seg([['paged', '逐份'], ['all', '全部'], ['list', '清單']], view, v => catURL(id, { tab: 'reports', view: v }))
@@ -690,18 +735,30 @@ async function tabReports(ctx, q) {
     ${i > 0 ? `<a class="btn" href="${catURL(id, { tab: 'reports', view: 'paged', i: i - 1 })}">較新 ›</a>` : '<span class="btn ghost">較新 ›</span>'}
   </div>`;
   const photos = await dbByIdx('photos', 'reportId', r.id);
+  const style = q.get('style') || 'card', onlyAbn = q.get('only') === '1';
+  const cards = reportCardsHTML(ctx, r, onlyAbn);
+  const pu = ch => catURL(id, { tab: 'reports', view: 'paged', i, style, only: onlyAbn ? '1' : '', ...ch });
+  const firstImg = photos.find(p => (p.kind || 'image') === 'image' || p.previews?.length);
   return {
     html: segH + nav + `<div id="page">
       <div class="card"><div class="row-between">
         <div><h2>${fmtDate(r.date)}</h2><div class="muted">${repKind(r).icon} ${esc(repTitle(r))}${r.clinic ? ' · ' + esc(r.clinic) : ''}</div></div>${badgeHTML(r)}</div>
         ${r.note ? `<div style="margin-top:8px;white-space:pre-wrap">${esc(r.note)}</div>` : ''}
       </div>
-      ${reportTablesHTML(ctx, r)}
-      ${photos.length ? `<div class="card"><h3>報告照片／檔案</h3><div class="photos">${photos.map(p => attThumb(p)).join('')}</div></div>` : ''}
+      ${photos.length ? `<div class="card"><h3>原始報告</h3>
+        ${firstImg ? `<div class="bigphoto" data-id="${firstImg.id}"><img src="${blobURL(firstImg.kind === 'pdf' ? firstImg.previews[0] : firstImg.blob)}" alt="報告照片"><span class="zoom">🔍 點擊放大</span></div>` : ''}
+        ${photos.length > (firstImg ? 1 : 0) ? `<div class="photos" style="margin-top:8px">${photos.filter(p => p !== firstImg).map(p => attThumb(p)).join('')}</div>` : ''}</div>` : ''}
+      ${cards.total ? `<div class="row-between" style="margin:4px 0 10px;gap:8px">
+        <div class="unitseg"><a class="${style === 'card' ? 'on' : ''}" href="${pu({ style: 'card' })}">卡片</a><a class="${style === 'table' ? 'on' : ''}" href="${pu({ style: 'table', only: '' })}">表格</a></div>
+        ${style === 'card' ? `<div class="unitseg"><a class="${!onlyAbn ? 'on' : ''}" href="${pu({ only: '' })}">全部</a><a class="${onlyAbn ? 'on' : ''}" href="${pu({ only: '1' })}">⚠ 需注意 ${cards.abnTotal}</a></div>` : ''}
+      </div>` : ''}
+      ${style === 'table' ? reportTablesHTML(ctx, r) : cards.html}
+      ${cards.total ? `<div class="sumbar"><div><b>${cards.total}</b><span>檢測項目</span></div><div><b class="${cards.abnTotal ? 'flag-H' : ''}">${cards.abnTotal}</b><span>需注意</span></div><div><b>${fmtDate(r.date).slice(2)}</b><span>報告日期</span></div></div>
+        <p class="muted small">說明為一般衛教資訊，幫助你在看診前先了解，不能取代獸醫診斷；請以報告上的參考範圍與醫師判讀為準。點任一張卡片可以看完整說明。</p>` : ''}
       <div class="btnrow"><a class="btn primary" href="#/report/${r.id}/edit">編輯</a><button id="del" class="btn danger">刪除</button></div>
       </div>`,
     after() {
-      $$('.photos .ph').forEach(el => el.onclick = () => openAttachment(photos.find(p => p.id === el.dataset.id)));
+      $$('.photos .ph, .bigphoto').forEach(el => el.onclick = () => openAttachment(photos.find(p => p.id === el.dataset.id)));
       $('#del').onclick = async () => {
         if (!confirm(`確定刪除 ${fmtDate(r.date)} 的報告？`)) return;
         await deleteReport(r.id); toast('已刪除'); location.replace(catURL(id, { tab: 'reports', view: 'paged', i: Math.max(0, i - 1) }));

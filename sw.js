@@ -1,6 +1,6 @@
-const CACHE = 'catlab-v8';
+const CACHE = 'catlab-v9';
 const ASSETS = [
-  './', './index.html', './style.css', './app.js', './chart.js', './importer.js', './supplies.js', './weight.js', './glossary.js', './manifest.webmanifest',
+  './', './index.html', './style.css', './app.js', './chart.js', './importer.js', './supplies.js', './weight.js', './glossary.js', './log.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'
 ];
 

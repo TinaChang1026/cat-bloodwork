@@ -72,7 +72,7 @@ async function tabWeight(ctx, q) {
     const d = p ? e.value - p.value : null;
     return `<button type="button" class="wrow" data-id="${e.id}">
       <div><div class="wval">${wFmt(e.value, u)}<small>${U.label}</small></div>
-        <div class="muted small">${fmtDate(e.date)}${e.note ? ` · ${esc(e.note)}` : ''}</div></div>
+        <div class="muted small">${fmtDate(e.date)}${e.temp ? ` · 🌡️ ${e.temp} °C` : ''}${e.note ? ` · ${esc(e.note)}` : ''}</div></div>
       <div class="wright">${ageAt(ctx.cat.birthday, e.date) ? `<span class="agepill">${ageAt(ctx.cat.birthday, e.date)}</span>` : ''}
         ${d != null ? `<span class="muted small">${d > 0 ? '↑' : d < 0 ? '↓' : '＝'} ${W_UNITS[u].from(Math.abs(d)).toFixed(U.dp)}</span>` : ''}</div>
     </button>`;
@@ -118,6 +118,7 @@ async function openWeightSheet(catId, existing) {
     <label class="sheetrow"><span>日期</span><input type="date" name="date" required value="${existing ? existing.date : today()}"></label>
     <div class="wentry"><input name="v" inputmode="decimal" autocomplete="off" placeholder="0${U.dp ? '.' + '0'.repeat(U.dp) : ''}" value="${existing ? wFmt(existing.value, u) : ''}" aria-label="體重"><span>${U.label}</span></div>
     <div class="muted small" id="whint" style="text-align:center;min-height:1.4em"></div>
+    <label class="sheetrow"><span>體溫（選填）</span><span><input name="temp" inputmode="decimal" value="${existing?.temp ?? ''}" placeholder="38.5" style="width:80px"> °C</span></label>
     <input name="note" placeholder="備註（選填，例如：飯前量）" value="${esc(existing?.note || '')}">
     <div class="btnrow"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
   </form>`;
@@ -147,8 +148,11 @@ async function openWeightSheet(catId, existing) {
     if (n == null || n <= 0) { vin.focus(); return toast('請輸入體重'); }
     const kg = +U.to(n).toFixed(3);
     if (kg > 15 && !confirm(`${n} ${U.label} = ${kg} kg，確定沒有輸入錯嗎？`)) return;
-    const ev = existing ? { ...existing } : { id: uid(), type: 'weight', title: '', catId: cur };
+    const ev = existing ? { ...existing } : { id: uid(), type: 'weight', title: '', catId: cur, time: nowTime() };
     ev.catId = cur; ev.date = f.elements.date.value; ev.value = kg; ev.note = f.elements.note.value.trim();
+    ev.temp = numOf(f.elements.temp.value);
+    if (ev.temp != null && (ev.temp < 35 || ev.temp > 42) && !confirm(`體溫 ${ev.temp} °C 看起來不太對，確定嗎？`)) return;
+    if (ev.temp >= 39.5) alert('⚠️ 體溫偏高（貓正常約 38–39.2 °C），若同時精神或食慾差，建議就醫。');
     await dbPut('events', ev);
     close(); toast('已儲存');
     const target = catURL(cur, { tab: 'weight' });
