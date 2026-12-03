@@ -113,6 +113,8 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 
 → v45 底部選單三個圖示改成依使用者提供的圖（坐姿貓、筆記、用品方塊）逐條描線疊圖校正，線寬照原圖比例各自設定（path 上的 `stroke-width`：貓 1.35、筆記 1.7、方塊 1.85）。
 
+→ v46 底部選單三個圖示線條粗細統一，拿掉各自的 `stroke-width`，和全 App 圖示一樣用 `.ic` 的 1.8。
+
 ## 目前待辦／已知限制
 
 - Dropbox 只用模擬伺服器測過，使用者尚未實際連結（需要使用者自己在 Dropbox 開發者網站建立 App folder 型 app、勾選 files.metadata.read／files.content.write／files.content.read，再把 App key 貼進 app 設定）。
