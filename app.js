@@ -1295,6 +1295,17 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     const hasFile = added.length || oldPhotos.length > removed.size;
     if (!hasData(r) && !hasFile && !confirm('沒有填任何內容，也沒有附檔，仍要儲存嗎？')) return;
     if (bad.length && !confirm(`這些項目不是數字：${bad.join('、')}\n仍要儲存嗎？（不會畫進趨勢圖）`)) return;
+    // 重複報告：同一隻貓、同一天，數值大多相同 → 很可能存過了；同一天同類型 → 提醒可能是同一份的另一頁
+    const sameDay = (await dbByIdx('reports', 'catId', r.catId)).filter(o => o.id !== r.id && o.date === r.date);
+    if (sameDay.length) {
+      const score = o => { const ks = Object.keys(r.values).filter(k => o.values?.[k] != null && o.values[k] !== '');
+        const same = ks.filter(k => String(o.values[k]).trim() === String(r.values[k]).trim()).length;
+        return { shared: ks.length, same }; };
+      const dup = sameDay.map(o => ({ o, ...score(o) })).find(x => x.same >= 3 && x.same / x.shared >= 0.8);
+      const sameKind = sameDay.find(o => (o.kind || 'blood') === (r.kind || 'blood'));
+      if (dup && !confirm(`⚠️ 這份報告好像已經存過了\n${fmtDate(r.date)} 已經有一份${repTitle(dup.o)}，有 ${dup.same} 項數值完全相同。\n\n確定還要再存一份嗎？`)) return;
+      if (!dup && sameKind && !confirm(`${fmtDate(r.date)} 已經有一份${repTitle(sameKind)}。\n如果這是同一份報告的另一頁，建議取消，改到原本那份按「編輯」補上。\n\n確定要另外存一份嗎？`)) return;
+    }
     r.updatedAt = new Date().toISOString();
     await tx(['reports', 'photos'], 'readwrite', t => {
       t.objectStore('reports').put(r);
