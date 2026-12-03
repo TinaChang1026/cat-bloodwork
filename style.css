@@ -526,3 +526,14 @@ details.group > summary .small { margin-left: auto; margin-right: 10px; font-wei
 .chipbtn.tag.abn.on { background: var(--critical); }
 .wentry.small { margin: 6px 0; }
 .wentry.small input { font-size: 32px; width: 140px; }
+
+/* ===== v11：有新版本提示 ===== */
+#updbar {
+  position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 62px); z-index: 70;
+  display: flex; align-items: center; gap: 10px; max-width: 520px; margin: 0 auto;
+  background: var(--surface); color: var(--text); border: 1px solid var(--line);
+  border-radius: 14px; padding: 10px 10px 10px 14px; box-shadow: 0 6px 24px rgba(0,0,0,.18); font-size: 15px;
+}
+#updbar span { flex: 1; }
+#updbar .btn { padding: 8px 16px; }
+#updbar .x { border: 0; background: none; color: var(--text-2); font-size: 18px; cursor: pointer; padding: 4px 6px; }

@@ -1,25 +1,47 @@
-const CACHE = 'catlab-v10';
+const CACHE = 'catlab-v11';
+// 辨識元件（pdf.js、Tesseract 與語言檔）放在獨立快取，改版時不刪，離線也能辨識
+const LIB_CACHE = 'catlab-libs-v1';
+const LIB_HOSTS = ['cdn.jsdelivr.net', 'tessdata.projectnaptha.com'];
 const ASSETS = [
   './', './index.html', './style.css', './app.js', './chart.js', './importer.js', './supplies.js', './weight.js', './glossary.js', './log.js', './dropbox.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'
 ];
 
+// 新版先下載好、等待中；由頁面詢問使用者後再切換（見 app.js「有新版本」）
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })))));
 });
+self.addEventListener('message', e => { if (e.data === 'skipWaiting') self.skipWaiting(); });
 
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== LIB_CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
-// 先用快取（可離線），同時在背景更新快取，下次開啟就是新版
 self.addEventListener('fetch', e => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+
+  // 辨識元件：網址含版本號，內容不會變 → 快取優先，沒有才下載
+  if (LIB_HOSTS.includes(url.hostname)) {
+    e.respondWith(
+      caches.open(LIB_CACHE).then(async cache => {
+        const cached = await cache.match(req);
+        if (cached) return cached;
+        const res = await fetch(req);
+        if (res.ok || res.type === 'opaque') cache.put(req, res.clone()).catch(() => {});
+        return res;
+      })
+    );
+    return;
+  }
+
+  if (url.origin !== location.origin) return;
+  // App 本身：先用快取（可離線），同時在背景更新快取
   e.respondWith(
     caches.open(CACHE).then(async cache => {
       const cached = await cache.match(req, { ignoreSearch: true });

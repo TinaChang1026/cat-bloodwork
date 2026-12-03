@@ -1316,11 +1316,25 @@ async function buildBackupData(inlinePhotos = true) {
     photos: inlinePhotos ? await Promise.all(photos.map(photoToJSON)) : photos.map(p => ({ id: p.id, reportId: p.reportId })),
   };
 }
+// 手動匯出：照片一張一張轉成文字接進檔案，每幾張就併進 Blob 釋放記憶體，
+// 避免把所有照片組成一個超大字串（iPhone Safari 會因記憶體不足而閃退）
+async function buildBackupBlob(onProgress = () => {}) {
+  const { photos: _refs, ...rest } = await buildBackupData(false);
+  const photos = await dbAll('photos');
+  let blob = new Blob([JSON.stringify(rest).slice(0, -1) + ',"photos":[']);
+  let parts = [];
+  for (let i = 0; i < photos.length; i++) {
+    onProgress(i + 1, photos.length);
+    parts.push((i ? ',' : '') + JSON.stringify(await photoToJSON(photos[i])));
+    if (parts.length >= 3) { blob = new Blob([blob, ...parts]); parts = []; }
+  }
+  return new Blob([blob, ...parts, ']}'], { type: 'application/json' });
+}
 async function exportBackup() {
   toast('準備備份檔…');
-  const data = await buildBackupData(true);
+  const blob = await buildBackupBlob((i, n) => toast(`準備備份檔… 報告檔案 ${i}/${n}`));
   const stamp = new Date().toTimeString().slice(0, 5).replace(':', '');
-  await shareOrDownload(new File([JSON.stringify(data)], `貓咪血檢備份-${today()}-${stamp}.json`, { type: 'application/json' }));
+  await shareOrDownload(new File([blob], `貓咪血檢備份-${today()}-${stamp}.json`, { type: 'application/json' }));
 }
 async function importBackup(file) {
   let data;
@@ -1329,17 +1343,21 @@ async function importBackup(file) {
 }
 // 回傳 true = 已匯入
 async function importBackupData(data) {
-  if (data.app !== 'catlab') { alert('這不是本 app 的備份檔'); return false; }
+  if (data?.app !== 'catlab') { alert('這不是本 app 的備份檔'); return false; }
+  data.reports ||= [];
   const events = data.events || [];
   const unPhoto = list => Promise.all((list || []).map(async o => ({ ...o, photo: typeof o.photo === 'string' && o.photo.startsWith('data:') ? await dataURLToBlob(o.photo) : null })));
   const cats = await unPhoto(data.cats), supplies = await unPhoto(data.supplies);
   const when = data.exportedAt ? new Date(data.exportedAt).toLocaleString('zh-TW', { hour12: false }) : '';
   if (!confirm(`備份時間：${when}\n內容：${cats.length} 隻貓、${data.reports.length} 份報告、${events.length} 筆紀錄、${supplies.length} 筆用品、${(data.photos || []).length} 個報告檔案\n\n相同的資料會以備份為準，手機上其他資料保留。要匯入嗎？`)) return false;
-  const photos = await Promise.all((data.photos || []).filter(p => p.data).map(async p => ({
-    id: p.id, reportId: p.reportId, kind: p.kind || 'image', name: p.name || '',
-    blob: await dataURLToBlob(p.data),
-    previews: p.previews ? await Promise.all(p.previews.map(dataURLToBlob)) : undefined,
-  })));
+  // 一張一張轉回檔案，轉完就丟掉文字版，降低記憶體高峰
+  const photos = [];
+  for (const p of (data.photos || []).filter(p => p.data)) {
+    photos.push({ id: p.id, reportId: p.reportId, kind: p.kind || 'image', name: p.name || '',
+      blob: await dataURLToBlob(p.data),
+      previews: p.previews ? await Promise.all(p.previews.map(dataURLToBlob)) : undefined });
+    p.data = p.previews = null;
+  }
   await tx(['cats', 'reports', 'photos', 'events', 'supplies', 'kv'], 'readwrite', t => {
     cats.forEach(c => t.objectStore('cats').put(c));
     supplies.forEach(x => t.objectStore('supplies').put(x));
@@ -1353,7 +1371,34 @@ async function importBackupData(data) {
 
 /* ================= 啟動 ================= */
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  // 有新版本時：新版在背景下載好後跳出提示，按「更新」才切換並重新載入
+  const showUpdate = w => {
+    if (!w || $('#updbar')) return;
+    const bar = document.createElement('div');
+    bar.id = 'updbar'; bar.setAttribute('role', 'status');
+    bar.innerHTML = `<span>有新版本可以使用</span><button type="button" class="btn primary">更新</button><button type="button" class="x" aria-label="稍後">✕</button>`;
+    $('.btn', bar).onclick = () => { $('.btn', bar).disabled = true; wantReload = true; w.postMessage('skipWaiting'); };
+    $('.x', bar).onclick = () => bar.remove();
+    document.body.appendChild(bar);
+  };
+  let wantReload = false, reloading = false;   // 只有按了「更新」才重新載入（第一次安裝不必）
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!wantReload || reloading) return;
+    reloading = true; location.reload();
+  });
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
+    reg.addEventListener('updatefound', () => {
+      const w = reg.installing;
+      w?.addEventListener('statechange', () => {
+        if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdate(w);
+      });
+    });
+    // 從主畫面開的 app 常常只是切回前景、不會重新載入，回到前景時也檢查一次
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') reg.update().catch(() => {});
+    });
+  }).catch(() => {});
 }
 navigator.storage?.persist?.().catch(() => {});
 route();
