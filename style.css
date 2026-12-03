@@ -692,22 +692,18 @@ details.group > summary .small { margin-left: auto; margin-right: 10px; font-wei
 /* v31 報告類型說明 */
 .kindrow > span small { display: block; font-size: 12px; color: var(--text-2); opacity: .85; margin-top: 2px; }
 
-/* v31 首頁貓咪卡片（方案 B：基本資料分欄） */
-.catcard2 { display: block; color: var(--text); padding: 16px; }
-.cc-top { display: flex; align-items: center; gap: 14px; }
-.cc-id { flex: 1; min-width: 0; }
-.cc-id h2 { margin: 0 0 2px; font-size: 19px; }
-.cc-id .muted { font-size: 14px; line-height: 1.45; }
-.cc-chev { font-size: 26px; color: var(--text-2); line-height: 1; }
-.cc-cols { display: grid; grid-template-columns: 1fr 1fr; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); text-align: center; }
-.cc-cols > div { display: flex; flex-direction: column; gap: 2px; }
-.cc-cols > div + div { border-left: 1px solid var(--line); }
-.cc-cols small { font-size: 13px; color: var(--text-2); }
-.cc-cols b { font-size: 17px; font-weight: 600; }
-.cc-due { margin-top: 10px; font-size: 13px; color: var(--text-2); text-align: center; }
-.cc-due.late { color: var(--critical); }
-.avatar.face { background: var(--surface-2); color: var(--text-2); }
-.avatar.face svg { width: 58%; height: 58%; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+/* v33 首頁貓咪列表：無外框的區塊，照片＋基本資料＋› */
+.catlist { display: flex; flex-direction: column; gap: 12px; }
+.catrow { display: flex; align-items: center; gap: 16px; background: var(--surface); border-radius: 16px; padding: 16px; color: var(--text); min-height: 44px; }
+.catrow:active { opacity: .7; }
+.cr-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 15px; color: var(--text-2); }
+.cr-main > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cr-name { font-size: 20px; color: var(--text); margin-bottom: 2px; }
+.cr-w { color: var(--text); font-size: 17px; }
+.cr-chev { font-size: 24px; color: var(--text-2); line-height: 1; }
+.avatar.face { background: var(--surface-2); color: var(--text-2); font-weight: 400; }
+.addcat { display: flex; align-items: center; justify-content: center; min-height: 48px; margin-top: 16px; border-radius: 14px; background: var(--surface); color: var(--accent-ink); font-weight: 600; }
+.addcat:active { opacity: .7; }
 
 /* v31 深色配色（保留藍色主題） */
 @media (prefers-color-scheme: dark) {
@@ -727,5 +723,4 @@ details.group > summary .small { margin-left: auto; margin-right: 10px; font-wei
     --low: #64AAF0;
   }
   .seg.segc button.on, .kindsel, .tabs a.on { background: #3A3A3C; }
-  .avatar.face { background: #2C2C2E; }
 }

@@ -16,15 +16,15 @@ const supplyCat = k => SUPPLY_CATS.find(c => c.k === k) || SUPPLY_CATS[SUPPLY_CA
 
 // 提醒方式
 const MODES = [
-  { k: 'stock', label: '用量', icon: '📦', desc: '庫存低於安全庫存就提醒補貨' },
-  { k: 'cycle', label: '週期', icon: '🔁', desc: '每隔幾天提醒處理一次，例如全換貓砂、換濾心' },
-  { k: 'record', label: '純記錄', icon: '📝', desc: '只記錄，不提醒補貨或週期' },
+  { k: 'stock', label: '庫存提醒', icon: '📦', desc: '達補貨門檻時提醒補貨' },
+  { k: 'cycle', label: '定期提醒', icon: '🔁', desc: '每隔幾天提醒處理一次，例如全盆換砂、換濾心' },
+  { k: 'record', label: '僅記錄', icon: '📝', desc: '只記錄，不提醒' },
 ];
 
 // 常用品項：選了會帶入預設值
 const PRESETS = [
   { id: 'litter', name: '貓砂', cat: 'litter', unit: '包', mode: 'stock', lowAt: 1, stock: 1 },
-  { id: 'litter-change', icon: '🧹', name: '全換貓砂', cat: 'litter', unit: '次', mode: 'cycle', cycleDays: 30, stock: null },
+  { id: 'litter-change', icon: '🧹', name: '全盆換砂', cat: 'litter', unit: '次', mode: 'cycle', cycleDays: 30, stock: null },
   { id: 'dry', name: '乾糧', cat: 'dry', unit: '包', mode: 'stock', lowAt: 1, stock: 1, openDays: 42 },
   { id: 'can', name: '主食罐', cat: 'can', unit: '罐', mode: 'stock', lowAt: 6, stock: 12, openDays: 2 },
   { id: 'wet', name: '餐包', cat: 'wet', unit: '包', mode: 'stock', lowAt: 6, stock: 12, openDays: 2 },
@@ -92,7 +92,7 @@ function supplyCard(s, catsById) {
     <div class="suprow">
       <a class="supmain" href="#/supply/${s.id}/edit">
         ${s.photo ? `<img class="supimg" src="${blobURL(s.photo)}" alt="">` : `<span class="supic" aria-hidden="true">${s.icon || c.icon}</span>`}
-        <div class="supname"><b>${esc(s.name)}</b><div class="muted small">${[esc(s.brand), mode === 'cycle' ? `每 ${s.cycleDays} 天` : mode === 'record' ? '純記錄' : '用量提醒'].filter(Boolean).join(' · ')}</div></div>
+        <div class="supname"><b>${esc(s.name)}</b><div class="muted small">${[esc(s.brand), mode === 'cycle' ? `每 ${s.cycleDays} 天` : mode === 'record' ? '僅記錄' : '庫存提醒'].filter(Boolean).join(' · ')}</div></div>
       </a>
       ${stock != null ? `<div class="stepper" aria-label="庫存">
         <button type="button" data-act="dec" aria-label="減少一個">−</button>
@@ -137,7 +137,7 @@ async function viewSupplies(q) {
       </div>`;
   }
   h += list.length ? list.map(s => supplyCard(s, catsById)).join('')
-    : `<div class="empty"><div class="big">📦</div>${all.length ? '沒有符合的用品' : '還沒有用品紀錄<br>記下貓砂、飼料、罐頭的庫存與期限，<br>或設定換濾心、全換貓砂的週期提醒'}</div>`;
+    : `<div class="empty"><div class="big">📦</div>${all.length ? '沒有符合的用品' : '還沒有用品紀錄<br>記下貓砂、飼料、罐頭的庫存與期限，<br>或設定換濾心、全盆換砂的週期提醒'}</div>`;
   if (totalSpent) h += `<p class="muted small" style="text-align:center">${year} 年已記錄的花費：$${fmtNum(totalSpent)}</p>`;
   h += `<a class="fab" href="#/supply/new${fc ? '?c=' + fc : ''}">＋ 新增用品</a>`;
   render(h, { title: '用品' });
@@ -168,11 +168,11 @@ function viewSupplyPresets(q) {
   const list = c ? PRESETS.filter(p => p.cat === c).concat(PRESETS.filter(p => p.cat !== c)) : PRESETS;
   const card = p => `<a class="preset" data-name="${esc(p.name)}" href="#/supply/new?p=${p.id}">
     <span class="supic">${p.icon || supplyCat(p.cat).icon}</span>
-    <div><b>${esc(p.name)}</b><div class="muted small">${MODES.find(m => m.k === p.mode).icon} ${p.mode === 'cycle' ? `每 ${p.cycleDays} 天` : p.mode === 'record' ? '純記錄' : '用量提醒'}</div></div></a>`;
+    <div><b>${esc(p.name)}</b><div class="muted small">${MODES.find(m => m.k === p.mode).icon} ${p.mode === 'cycle' ? `每 ${p.cycleDays} 天` : p.mode === 'record' ? '僅記錄' : '庫存提醒'}</div></div></a>`;
   render(`<div class="muted" style="margin:0 2px 10px">選一個常用品項，會自動帶入單位和提醒方式，之後都能改。</div>
     <input id="ps" type="search" placeholder="🔍 搜尋，例如：罐、濾心" autocomplete="off">
     <div class="presets" id="pl">${list.map(card).join('')}</div>
-    <a class="card preset-blank" href="#/supply/new?p=blank"><b>＋ 空白自訂</b><div class="muted small">清單裡沒有的東西</div></a>`,
+    <a class="card preset-blank" href="#/supply/new?p=blank"><b>＋ 自訂用品</b><div class="muted small">清單裡沒有的東西</div></a>`,
   { title: '新增用品', back: '#/supplies' });
   $('#ps').oninput = e => {
     const k = e.target.value.trim();
@@ -228,25 +228,25 @@ async function viewSupplyForm(id, q) {
 
     <div class="card">
       <div class="frow"><span>目前庫存<br><small class="muted" id="stockhint"></small></span>${stepperHTML('stock', s.stock, s.unit, { label: '庫存', ph: '不記' })}</div>
-      <div class="frow" data-show="stock cycle"><span>安全庫存<br><small class="muted">少於等於這個數量就提醒補貨</small></span>${stepperHTML('lowAt', s.lowAt, s.unit, { label: '安全庫存', ph: '不提醒' })}</div>
+      <div class="frow" data-show="stock cycle"><span>補貨門檻<br><small class="muted">達補貨門檻時提醒</small></span>${stepperHTML('lowAt', s.lowAt, s.unit, { label: '補貨門檻', ph: '不提醒' })}</div>
       <div class="frow"><span>單位</span><input name="unit" value="${esc(s.unit)}" class="short"></div>
     </div>
 
-    <div class="sechead"><span>選填</span><span class="muted small">需要時再展開</span></div>
-    <details class="card opt" ${open(s.expiry || s.openedAt || s.openDays)}><summary>⏳ 有效期限與開封<small>到期、開封太久會提醒</small></summary>
+    <div class="sechead"><span>選填</span></div>
+    <details class="card opt" ${open(s.expiry || s.openedAt || s.openDays)}><summary>⏳ 效期與開封<small>到期、開封太久會提醒</small></summary>
       <div class="frow"><span>有效期限</span><input type="date" name="expiry" value="${esc(s.expiry)}"></div>
       <div class="frow"><span>開封日期</span><input type="date" name="openedAt" value="${esc(s.openedAt)}"></div>
-      <div class="frow"><span>開封後幾天內用完<br><small class="muted">乾糧約 42 天、罐頭冷藏 2 天</small></span>${stepperHTML('openDays', s.openDays, '天', { label: '開封後天數', ph: '不提醒' })}</div>
+      <div class="frow"><span>開封後使用期限<br><small class="muted">依產品標示</small></span>${stepperHTML('openDays', s.openDays, '天', { label: '開封後天數', ph: '不提醒' })}</div>
     </details>
     <details class="card opt" ${open(s.brand || s.price || s.store)}><summary>🛒 購買資訊<small>品牌、價格、在哪買</small></summary>
-      <label class="field"><span>品牌／口味</span><input name="brand" value="${esc(s.brand)}"></label>
+      <label class="field"><span>品牌／規格</span><input name="brand" value="${esc(s.brand)}"></label>
       <div class="grid2">
         <label class="field"><span>購買日期</span><input name="date" type="date" value="${esc(s.date)}"></label>
         <label class="field"><span>價格</span><input name="price" inputmode="decimal" value="${s.price ?? ''}" placeholder="$"></label>
       </div>
-      <label class="field" style="margin:0"><span>購買地點</span><input name="store" value="${esc(s.store)}" placeholder="例如：蝦皮、寵物店"></label>
+      <label class="field" style="margin:0"><span>購買通路</span><input name="store" value="${esc(s.store)}" placeholder="例如：蝦皮、寵物店"></label>
     </details>
-    <details class="card opt" ${open((s.catIds || []).length > 0 && cats.length > 1 || s.note)}><summary>🐱 給哪隻貓、備註<small>${cats.length > 1 ? '多貓時可以分開篩選' : '任何想記的話'}</small></summary>
+    <details class="card opt" ${open((s.catIds || []).length > 0 && cats.length > 1 || s.note)}><summary>🐱 適用貓咪與備註<small>${cats.length > 1 ? '多貓時可以分開篩選' : '任何想記的話'}</small></summary>
       ${cats.length ? `<div class="catpick">${cats.map(c => `<label class="check"><input type="checkbox" name="catIds" value="${c.id}" ${(s.catIds || []).includes(c.id) ? 'checked' : ''}> ${esc(c.name)}</label>`).join('')}</div>` : ''}
       <textarea name="note" placeholder="備註">${esc(s.note)}</textarea>
     </details>
@@ -264,15 +264,15 @@ async function viewSupplyForm(id, q) {
     mode = f.querySelector('input[name=mode]:checked').value;
     $('#modedesc').textContent = MODES.find(m => m.k === mode).desc;
     $$('[data-show]', f).forEach(x => { x.hidden = !x.dataset.show.split(' ').includes(mode); });
-    $('#stockhint').textContent = mode === 'cycle' ? '例如備用的濾心；不需要就留空' : '留空 = 不記庫存';
+    $('#stockhint').textContent = mode === 'cycle' ? '例如備用的濾心' : '不記庫存可留空';
     const days = numOf(el('cycleDays').value), last = el('lastDone').value;
     $('#cycprev').textContent = days > 0 && last ? `上次 ${fmtDate(last)} → 下次處理 ${fmtDate(addDays(last, days))}（${dueTxt(addDays(last, days))}）` : '';
     $$('[data-days]', f).forEach(b => b.classList.toggle('on', +b.dataset.days === days));
     $$('.fstep .u', f).forEach((u, i) => { if (u.closest('.fstep').querySelector('input').name !== 'cycleDays' && u.closest('.fstep').querySelector('input').name !== 'openDays') u.textContent = el('unit').value; });
     const okName = !!el('name').value.trim();
-    $('#reqpill').textContent = okName ? '✓ 都填好了' : '還差名稱';
+    $('#reqpill').textContent = okName ? '' : '還差名稱'; $('#reqpill').hidden = okName;
     $('#reqpill').className = 'pill ' + (okName ? 'ok' : 'todo');
-    $('#savehint').textContent = okName ? '必填都好了，其他之後再補也可以' : '請先填名稱';
+    $('#savehint').textContent = okName ? '' : '請先填名稱';
   };
   f.addEventListener('input', sync); f.addEventListener('change', sync);
   // − ／＋

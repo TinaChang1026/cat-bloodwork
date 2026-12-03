@@ -126,7 +126,7 @@ document.addEventListener('click', async ev => {
   else openLogSheet({ catId: ad.dataset.cat || undefined, type: ad.dataset.logadd || 'diet', date: ad.dataset.date || undefined });
 });
 
-/* ---------- 完整紀錄（時間軸） ---------- */
+/* ---------- 歷史紀錄（時間軸） ---------- */
 async function viewLog(q) {
   const [cats, events, reports] = await Promise.all([dbAll('cats'), dbAll('events'), dbAll('reports')]);
   cats.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
@@ -152,7 +152,7 @@ async function viewLog(q) {
   let h = `<div class="quickrow">${QUICK_TYPES.map(k => { const t = evType(k);
     return `<button type="button" data-logadd="${k}" data-cat="${cat || (cats.length === 1 ? cats[0].id : '')}"><span>${t.icon}</span>${t.label}</button>`; }).join('')}</div>
     ${sum.length ? `<div class="card todaysum"><b>今天${cat ? '・' + esc(catsById[cat]?.name || '') : ''}</b><div>${sum.join('　')}</div></div>` : ''}
-    <div class="sec" style="margin-top:6px">完整紀錄</div>
+    <div class="sec" style="margin-top:6px">歷史紀錄</div>
     <div class="filt3">
       <label><span>貓咪</span><select id="fc"><option value="">全部</option>${cats.map(c => `<option value="${c.id}" ${c.id === cat ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
       <label><span>類型</span><select id="ft"><option value="">全部</option><option value="report" ${type === 'report' ? 'selected' : ''}>檢驗報告</option>${EVENT_TYPES.map(t => `<option value="${t.k}" ${t.k === type ? 'selected' : ''}>${t.icon} ${t.label}</option>`).join('')}</select></label>

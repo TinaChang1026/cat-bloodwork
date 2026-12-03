@@ -90,7 +90,7 @@ function toast(msg) {
 }
 let objectURLs = [];
 function blobURL(b) { const u = URL.createObjectURL(b); objectURLs.push(u); return u; }
-function render(html, { title = '貓咪血檢紀錄', back = null } = {}) {
+function render(html, { title = '貓咪', back = null } = {}) {
   const old = objectURLs; objectURLs = [];
   setTimeout(() => old.forEach(u => URL.revokeObjectURL(u)), 5000);  // 等舊圖片不再載入再釋放
   $('#title').textContent = title;
@@ -104,10 +104,11 @@ function render(html, { title = '貓咪血檢紀錄', back = null } = {}) {
 }
 // 貓咪大頭照；沒有照片時用名字第一個字，顏色固定跟著這隻貓
 const AVATAR_COLORS = ['#257de0', '#f47230', '#00b894', '#d28e05', '#e24d8b', '#008a17', '#6a4ce2', '#ec4647'];
-const CAT_FACE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5 8.5 8a9 9 0 0 1 7 0L19 4.5V12a7 7 0 0 1-14 0z"/><path d="M9.5 12.5h.01M14.5 12.5h.01" stroke-width="2.4"/><path d="M11 15.5h2l-1 1z"/></svg>';
+// 沒有照片時的預設圖示：依貓咪固定用黑貓或橘貓
+const CAT_EMOJI = ['🐈', '🐈‍⬛'];
 function avatarHTML(c, size = 44, face = false) {
   if (c.photo) return `<img class="avatar" style="width:${size}px;height:${size}px" src="${blobURL(c.photo)}" alt="">`;
-  if (face) return `<span class="avatar face" style="width:${size}px;height:${size}px">${CAT_FACE}</span>`;
+  if (face) return `<span class="avatar face" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.4)}px">${CAT_EMOJI[[...c.id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 0) % 2]}</span>`;
   let hsh = 0; for (const ch of c.id) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
   return `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.45)}px;background:${AVATAR_COLORS[hsh % 8]}">${esc([...(c.name || '?')][0])}</span>`;
 }
