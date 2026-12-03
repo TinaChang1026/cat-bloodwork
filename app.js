@@ -70,16 +70,16 @@ const DEFAULT_ITEMS = [
   ['MCV', '平均紅血球體積', 'fL', 35.9, 53.1, '血球'],
   ['MCH', '平均紅血球血紅素', 'pg', 11.8, 17.3, '血球'],
   ['MCHC', '平均紅血球血紅素濃度', 'g/dL', 28.1, 35.8, '血球'],
-  ['RDW', '紅血球分布寬度', '%', null, null, '血球'],
+  ['RDW', '紅血球分布寬度', '%', 15, 27, '血球'],
   ['RETIC', '網狀紅血球', 'K/µL', 3, 50, '血球'],
   ['WBC', '白血球', 'K/µL', 2.87, 17.02, '血球'],
-  ['NEU', '嗜中性球', 'K/µL', 1.48, 10.29, '血球'],
+  ['NEU', '嗜中性球', 'K/µL', 2.3, 10.29, '血球'],
   ['LYM', '淋巴球', 'K/µL', 0.92, 6.88, '血球'],
   ['MONO', '單核球', 'K/µL', 0.05, 0.67, '血球'],
   ['EOS', '嗜酸性球', 'K/µL', 0.17, 1.57, '血球'],
   ['BASO', '嗜鹼性球', 'K/µL', 0.01, 0.26, '血球'],
   ['PLT', '血小板', 'K/µL', 151, 600, '血球'],
-  ['MPV', '平均血小板體積', 'fL', null, null, '血球'],
+  ['MPV', '平均血小板體積', 'fL', 11.4, 21.6, '血球'],
   ['NEU%', '嗜中性球比例', '%', null, null, '白血球比例', { key: 'NEUP' }],
   ['LYM%', '淋巴球比例', '%', null, null, '白血球比例', { key: 'LYMP' }],
   ['MONO%', '單核球比例', '%', null, null, '白血球比例', { key: 'MONOP' }],
@@ -100,10 +100,10 @@ const DEFAULT_ITEMS = [
   ['ALB', '白蛋白', 'g/dL', 2.2, 4.0, '蛋白質'],
   ['GLOB', '球蛋白', 'g/dL', 2.8, 5.1, '蛋白質'],
   ['A/G', '白蛋白／球蛋白比值', '', 0.5, null, '蛋白質', { key: 'AG' }],
-  ['GLU', '血糖', 'mg/dL', 71, 159, '血糖血脂'],
+  ['GLU', '血糖', 'mg/dL', 74, 159, '血糖血脂'],
   ['FRU', '果糖胺', 'µmol/L', 191, 349, '血糖血脂'],
   ['CHOL', '膽固醇', 'mg/dL', 65, 225, '血糖血脂'],
-  ['TRIG', '三酸甘油酯', 'mg/dL', 25, 160, '血糖血脂'],
+  ['TRIG', '三酸甘油酯', 'mg/dL', 10, 114, '血糖血脂'],
   ['fPL', '貓胰臟特異性脂肪酶', 'µg/L', 0, 3.5, '胰臟／肌肉', { snap: true }],
   ['LIPA', '脂肪酶', 'U/L', 100, 1400, '胰臟／肌肉'],
   ['AMYL', '澱粉酶', 'U/L', 500, 1500, '胰臟／肌肉'],
@@ -1156,6 +1156,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
             exFound.push(x.name); addExtra(x);
           });
           found = found.concat(applyParsed(pr));
+          suspectParsed(pr, items).forEach(k => { if (!pr.warnings.includes(k)) pr.warnings.push(k); });
           pr.warnings.forEach(k => { warn.push(k); $(`.irow[data-key="${CSS.escape(k)}"]`)?.classList.add('warn'); });
           dateFound ||= pr.date;
         }
@@ -1173,7 +1174,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       : '找不到可辨識的內容，檔案已附上。可以手動輸入，或直接按「儲存報告」只留存檔案。';
     else msg = '已附上檔案。不需要輸入數值的話，直接按「儲存報告」就好。';
     if (auto && total && !dateFound && !id) msg += `<br>⚠️ <b>沒有讀到報告日期，請確認上方的「檢驗日期」（目前是今天）。</b>`;
-    if (warn.length) msg += `<br>⚠️ <b>這些數值可能少了小數點，請特別確認：${warn.map(k => `${nm(k)} ${esc($(`.irow[data-key="${CSS.escape(k)}"] .val`).value)}`).join('、')}</b>`;
+    if (warn.length) msg += `<br>⚠️ <b>這些數值可能少了小數點、對錯列或單位不同，請特別確認：${warn.map(k => `${nm(k)} ${esc($(`.irow[data-key="${CSS.escape(k)}"] .val`).value)}`).join('、')}</b>`;
     if (failed.length) msg += `<br>⚠️ 失敗：${failed.map(esc).join('、')}`;
     setStatus(msg, total ? 'ok' : '');
   });
@@ -1187,17 +1188,27 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     if (!text.trim()) return alert('請先貼上報告文字');
     const col = parseColumnText(text, items), row = parseReport(text, items, {});
     const res = { values: { ...row.values, ...col.values }, ranges: { ...row.ranges, ...col.ranges } };
+    // 「一格一行」配出來的結果看起來不對（錯位）時，改用同一行讀到的結果
+    const rowBad = new Set(suspectParsed(row, items));
+    suspectParsed(res, items).forEach(k => {
+      if (row.values[k] == null || rowBad.has(k)) return;
+      res.values[k] = row.values[k];
+      if (row.ranges[k]) res.ranges[k] = row.ranges[k]; else delete res.ranges[k];
+    });
+    const suspect = suspectParsed(res, items);
     const exFound = [];
     parseExtras(text).forEach(x => {
       if (x.item) { if (!res.values[x.item]) res.values[x.item] = x.result; return; }
       exFound.push(x.name); addExtra(x);
     });
     const found = applyParsed(res), date = findDate(text);
+    suspect.forEach(k => $(`.irow[data-key="${CSS.escape(k)}"]`)?.classList.add('warn'));
     if (date && !id) $('input[name=date]').value = date;
     const nm = k => items.find(i => i.key === k)?.abbr || k;
     const total = found.length + exFound.length;
     setStatus(total
       ? `✅ 從貼上的文字辨識到 ${total} 項：${found.map(nm).concat(exFound).map(esc).join('、')}${date ? `<br>日期：${fmtDate(date)}` : '<br>⚠️ <b>沒有讀到報告日期，請確認「檢驗日期」。</b>'}<br><b>黃色是自動填入的，請對照報告檢查一次。</b>`
+      + (suspect.length ? `<br>⚠️ <b>這些項目的數值或參考範圍和常見值差很多，可能對錯列或單位不同，請逐項對照報告：${suspect.map(nm).map(esc).join('、')}</b>` : '')
       : '找不到可辨識的項目。請確認貼上的是報告上的文字。', total ? 'ok' : '');
     $('#pastetxt').value = '';   // 貼上的文字含飼主個資，用完就清掉、不保存
     $('.pastebox').open = false;

@@ -207,15 +207,15 @@ const ALIASES = {
   NEU: ['NEU', 'NEU#', 'NEUT', 'NEUT#', 'GRAN', 'GRAN#', 'NEUTROPHILS'],
   LYM: ['LYM', 'LYM#', 'LYMPH', 'LYMPH#', 'LYMPHOCYTES'], MONO: ['MONO', 'MONO#', 'MON', 'MON#', 'MONOCYTES'],
   EOS: ['EOS', 'EOS#', 'EOSINOPHILS'], BASO: ['BASO', 'BASO#', 'BAS', 'BAS#', 'BASOPHILS', 'BASD'], PLT: ['PLT', 'PLATELETS'],
-  BUN: ['BUN', 'UREA NITROGEN'], CREA: ['CREA', 'CRE', 'CREAT', 'CREATININE'], SDMA: ['SDMA'],
+  BUN: ['BUN', 'UREA NITROGEN', 'UREA'], CREA: ['CREA', 'CRE', 'CREAT', 'CREATININE'], SDMA: ['SDMA'],
   PHOS: ['PHOS', 'IP', 'PHOSPHORUS', 'P'], ALT: ['ALT', 'GPT', 'SGPT', 'ALT/GPT'], AST: ['AST', 'GOT', 'SGOT', 'AST/GOT'],
   ALKP: ['ALKP', 'ALP', 'ALK-P', 'ALK PHOS'], GGT: ['GGT', 'Γ-GT', 'GAMMA-GT', 'R-GT'],
   TBIL: ['TBIL', 'T-BIL', 'TBILI', 'T.BIL', 'T-BILI', 'TOTAL BILIRUBIN'], TP: ['TP', 'TPRO', 'T-PRO', 'TOTAL PROTEIN'],
-  ALB: ['ALB', 'ALBUMIN'], GLOB: ['GLOB', 'GLOBULIN'], NA: ['NA', 'NA+', 'SODIUM'], K: ['K', 'K+', 'POTASSIUM'],
+  ALB: ['ALB', 'ALBUMIN'], GLOB: ['GLOB', 'GLO', 'GLB', 'GLOBULIN'], NA: ['NA', 'NA+', 'SODIUM'], K: ['K', 'K+', 'POTASSIUM'],
   CL: ['CL', 'CL-', 'CHLORIDE'], CA: ['CA', 'CA2+', 'CALCIUM'], GLU: ['GLU', 'GLUCOSE'],
   CHOL: ['CHOL', 'TCHO', 'T-CHO', 'CHOLESTEROL'], T4: ['T4', 'TT4', 'TOTAL T4'], FPL: ['FPL', 'SPEC FPL'],
-  AMYL: ['AMYL', 'AMY', 'AMYLASE'], LIPA: ['LIPA', 'LIP', 'LIPASE'],
-  RDW: ['RDW', 'RDW-CV'], MPV: ['MPV'], NH3: ['NH3', 'AMMONIA'], BA: ['BA', 'TBA', 'BILE ACIDS', 'BILE ACID', 'SBA'],
+  AMYL: ['AMYL', 'AMY', 'AMYLASE'], LIPA: ['LIPA', 'LIP', 'V-LIP', 'LIPASE'],
+  RDW: ['RDW', 'RDW-CV', 'RDWC'], MPV: ['MPV'], NH3: ['NH3', 'AMMONIA'], BA: ['BA', 'TBA', 'BILE ACIDS', 'BILE ACID', 'SBA'],
   AG: ['A/G', 'A/G RATIO', 'ALB/GLOB', 'AG RATIO'], FRU: ['FRU', 'FRUC', 'FRUCTOSAMINE'],
   TRIG: ['TRIG', 'TG', 'TRIGLYCERIDE', 'TRIGLYCERIDES'], CK: ['CK', 'CPK', 'CREATINE KINASE'], LDH: ['LDH', 'LD'],
   ICA: ['ICA', 'ICA2+', 'CA++', 'IONIZED CA', 'IONIZED CALCIUM'], MG: ['MG', 'MAG', 'MAGNESIUM'], NAK: ['NA/K', 'NA/K RATIO', 'NA:K'],
@@ -417,6 +417,35 @@ function parseExtras(text) {
   return out;
 }
 
+// 圖例：有「■」等符號、同一行有兩個以上的縮寫，或縮寫前面是用空白隔開的好幾個中文名稱
+function isLegendLine(U, mm, re) {
+  if (/[■□▪▫●•◆■]/.test(U)) return true;
+  const rest = U.slice(mm.index + mm[0].length);
+  if (re.exec(rest) || /\(\s*[A-Z]{2,6}\s*\)/.test(rest)) return true;
+  if (!/\d/.test(rest) && /[\u4e00-\u9fff]/.test(rest)) return true;           // 「(NEU) 淋巴球」
+  const before = U.slice(0, mm.index + mm[0].length - mm[1].length).replace(/[\s(（%]+$/, '');
+  return /[\u4e00-\u9fff]+\s+[\u4e00-\u9fff]/.test(before) && !/\d/.test(U);    // 「紅血球 網狀紅血球 血小板 (PLT)」
+}
+/* 對錯列的保險：參考範圍和內建範圍的數量級差太多，或數值離參考範圍十倍以上，
+   多半是錯位或單位不同（國際單位），標出來請使用者核對。 */
+function suspectParsed(res, items) {
+  const out = [];
+  for (const k of Object.keys(res.values)) {
+    if (['LIPA', 'AMYL'].includes(k)) continue;   // 不同儀器的方法差很多
+    const def = DEFAULT_ITEMS.find(i => i.key === k), v = numOf(res.values[k]), r = res.ranges[k];
+    if (v == null) continue;
+    let bad = false;
+    if (r && def && def.lo != null && def.hi) {
+      const ratio = ((r[0] + r[1]) / 2) / ((def.lo + def.hi) / 2);
+      if (ratio < 0.35 || ratio > 3) bad = true;
+    }
+    const lo = r ? r[0] : def?.lo, hi = r ? r[1] : def?.hi;
+    if (hi > 0 && v > hi * 10) bad = true;
+    if (lo > 0 && v < lo / 10) bad = true;
+    if (bad) out.push(k);
+  }
+  return out;
+}
 /* ---------- iPhone「原況文字」等貼上的文字：一格一行 ----------
    拷貝出來常常是「名稱／數值／範圍」各一行（生化），或整欄名稱、整欄數值、整欄範圍分開（血球）。
    做法：名稱、數值、範圍各排成佇列，依出現順序配對；遇到新區段（ProCyte、Catalyst、換頁）重新開始。 */
@@ -458,6 +487,8 @@ function parseColumnText(text, items) {
     // 比值（BUN/CREA）：佔位置、沒有範圍
     if (/\(\s*[A-Z]+\s*\/\s*[A-Z]+\s*\)/.test(U) && !re.exec(U)) { addName('_RATIO', false, false, null); continue; }
     const mm = re.exec(U);
+    // 散佈圖的圖例（「■ 嗜中性球 (NEU) ■ 淋巴球 (LYM)」）不是檢驗結果：跳過，不能佔位置，否則後面全部錯位
+    if (mm && isLegendLine(U, mm, re)) continue;
     const cn = !mm && !/\d/.test(U) && CN_NAMES.find(c => c.re.test(U.replace(/\s/g, '')));
     if (mm || cn) {
       const key = mm ? lookup.get(mm[1].replace(/\s+/g, ' ')) : cn.key;
@@ -472,6 +503,8 @@ function parseColumnText(text, items) {
     }
     // 不認得的「(縮寫)」：佔位置（例如 PCT）
     if (/\(\s*[A-Z]{2,6}\s*\)/.test(U)) { addName('_UNK', false, true, null); continue; }
+    // 括號沒在同一行結束的不認得縮寫（「估算滲透壓 (Osm」＋「Calc)」）：也佔位置
+    if (/[\u4e00-\u9fff]\s*\(\s*[A-Z]{2,6}\s*$/.test(U)) { addName('_UNK', false, true, null); continue; }
     // 「嗜中性球百分比（%」：縮寫換到下一行，標記下一個名稱是百分比
     if (/\(\s*%/.test(U)) { pctNext = true; }
     // 數值：「142 mg/dL」「43.7 %6」「28.6 96」「平均紅血球血紅素濃度 33.2g/dL」
