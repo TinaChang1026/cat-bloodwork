@@ -1,0 +1,78 @@
+# 貓咪血檢紀錄（cat-bloodwork）— 交接說明
+
+給接手這個專案的 Claude Code（任何帳號）。先讀完這份再動手。
+
+## 使用者偏好（必須遵守）
+
+- **所有回覆、進度說明一律用繁體中文**。曾經因為用英文回覆被要求更正，請特別注意。
+- **只做 Safari 網頁版（PWA，加入主畫面）**。忽略所有原生 iOS 相關內容（Swift、WidgetKit、Vision、PDFKit、App Store 上架…）。使用者貼來的建議若提到原生 iOS，直接略過，不必再解釋或比較。
+- 使用者常貼別的 app 的截圖或一長段建議說「參考」：**只參考功能，要重新設計、簡化、優化**，不要照抄，也不要做得太複雜。
+- 醫療相關內容要保守：只寫一般衛教、在家觀察重點與何時回診；**不建議自行補充品或用藥**（例如不要寫「貧血就餵雞肝／補鐵」）。數值判讀一律註明以報告參考範圍與獸醫判斷為準。
+- 刪除資料、改動上線流程等不可逆的事先問。
+- 使用者的資料只存在使用者自己的手機（IndexedDB），改程式時**不能讓舊資料失效**：新增欄位要能容忍舊資料缺欄位。
+
+## 上線與部署
+
+- 網址：https://tinachang1026.github.io/cat-bloodwork/
+- GitHub：`TinaChang1026/cat-bloodwork`（公開）。GitHub Pages 是靠推 `gh-pages` 分支自動開啟的。
+- **每次改版要兩個分支都推**：`git push origin main main:gh-pages`
+- **每次改版要把 `sw.js` 的 `CACHE` 版本號加一**（例如 `catlab-v11` → `catlab-v12`），並把新增的 .js 檔加進 `ASSETS`，手機才會更新。使用者會看到「有新版本」提示，按更新後重新載入。
+- 本機沒有 `gh` CLI；git 用 Windows 的 Git Credential Manager 登入。不要嘗試從 credential helper 取 token 呼叫 GitHub API（會被安全機制擋，也不應該這樣做）。
+- commit 作者用 `-c user.name="cat-bloodwork" -c user.email="noreply@example.com"`。
+
+## 架構
+
+純 HTML／CSS／JavaScript，沒有建置工具、沒有框架。`index.html` 依序載入（順序重要，後面的檔案會用到前面的全域函式）：
+
+| 檔案 | 內容 |
+|---|---|
+| `chart.js` | 自製 SVG 圖表：`drawChart`（單一數列、迷你圖）、`drawCompare`（多指標上下並排共用時間軸＋期間事件色帶） |
+| `importer.js` | 自動辨識：pdf.js 讀 PDF 文字層；Tesseract.js OCR（血檢用 `eng` psm 6；外送／PCR 用 `chi_tra+eng` psm 4＋擦表格線＋依座標重組列）；`parseReport`（別名表 ALIASES、挑「後面接單位或範圍」的數字、修正少小數點）；`parseExtras`（PCR 一列「項目…陰性／陽性」，病原關鍵字字典 PATHOGENS） |
+| `supplies.js` | 用品頁：常用品項 PRESETS、三種提醒（用量／週期／純記錄）、狀態 `supplyStatus` |
+| `weight.js` | 體重分頁、快速記錄面板（含體溫）、單位 kg／台斤（600 g）／g |
+| `glossary.js` | 指標白話小百科 GLOSSARY、日常照護建議 CARE（`careOf`），點任何 `[data-gloss]` 開說明面板 |
+| `log.js` | 日常紀錄：飲食、飲水、排便、排尿、症狀、用藥的快速面板（`openLogSheet`）、時間軸頁 `#/log`，`[data-logedit]`／`[data-logadd]` 全域點擊 |
+| `dropbox.js` | Dropbox 自動備份（OAuth PKCE，授權碼複製貼上）；`markDirty()` 在資料寫入後 15 秒自動備份 |
+| `app.js` | 資料庫、項目定義、路由、首頁、貓咪頁（總覽／報告／圖表／體重／日曆）、表單、設定、匯出匯入、Service Worker 註冊與更新提示 |
+| `sw.js` | 快取優先、背景更新；辨識元件放獨立快取 `catlab-libs-v1`（改版不刪） |
+| `style.css` | 依版本往下附加的樣式；深色模式用 CSS 變數 |
+
+路由是 hash：`#/`、`#/cat/:id?tab=overview|reports|charts|weight|calendar`、`#/report/new?cat=&kind=&archive=1`、`#/report/:id/edit`、`#/event/new`、`#/log`、`#/supplies`、`#/supply/new?p=`、`#/settings`。
+
+### IndexedDB（名稱 `catlab`，版本 3）
+
+- `cats`：`{ id, name, birthday, sex, breed, note, recheckMonths, photo(Blob) }`
+- `reports`（索引 catId）：`{ id, catId, kind('blood'|'pcr'|'urine'|'imaging'|'other'), title, date, clinic, note, values{KEY: 原始字串}, ranges{KEY:[lo,hi]}, extras[{name,result,detail}] }`。舊資料沒有 kind 時視為血液檢查。
+- `photos`（索引 reportId）：報告附件 `{ id, reportId, kind('image'|'pdf'|'file'), name, blob, previews[] }`
+- `events`（索引 catId）：日曆／日常紀錄 `{ id, catId, type, date, time, title, value, tags[], dose, temp, note, isRange, endDate }`。體重 = `type:'weight'`，value 單位 kg。
+- `supplies`：用品 `{ id, name, cat, mode('stock'|'cycle'|'record'), stock, lowAt, unit, cycleDays, lastDone, expiry, openedAt, openDays, … }`
+- `kv`：`items`（使用者改過的參考範圍與自訂項目）、`weightUnit`、`dbx`（Dropbox 狀態）
+
+### 檢驗項目
+
+`DEFAULT_ITEMS`（app.js）共 67 項、15 個分類（GROUPS）。key 是縮寫大寫，特殊的有 `NEUP`（NEU%）、`AG`（A/G）、`NAK`（Na/K）、`HCO3`、`LAC`、`PROBNP`。`qual: true` 為陰性／陽性；`snap: true` 可填數值或 Normal／Abnormal。下限上限為 null 的項目是刻意不給預設（各儀器差很多），以報告上的範圍為準。`getItems()` 會把使用者存過的設定合併成最新的分類與順序，只保留其改過的範圍。
+
+`flagOf(raw, range)` 回傳 `H`／`L`／`P`（文字陽性、異常）／空字串。
+
+## 寫程式時踩過的坑
+
+- **表單欄位要用 `form.elements.namedItem('title')`**，不要用 `form.title`、`form.name`（會拿到表單自己的屬性）。
+- 不要用正規表示式的 lookbehind `(?<=…)`，舊版 iOS Safari 不支援。
+- 用 Python 腳本修改 JS 時，反斜線容易被吃掉（`\\s` 變 `s`）；改完一定 `node --check`，有正規表示式的地方用實際字串測一次。
+- 面板（`.sheet-ov`）在換頁時會被 `route()` 自動關掉。
+- `tx(stores, mode, fn, { quiet: true })` 不會觸發自動備份；Dropbox 狀態寫入必須用 quiet，否則會無限觸發。
+- Dropbox：手機上沒有貓咪資料時**不上傳**（避免新手機用空資料蓋掉當天的備份）。
+
+## 測試方式
+
+用 Python + Playwright（已安裝，`python -X utf8 -I`），`python -m http.server` 起本機伺服器，模擬 `iPhone 13` 跑完整流程並截圖檢查。測試腳本放在暫存資料夾，**不要放進專案**，跑完刪掉。Dropbox 用 `context.route` 模擬 API 測試。測試內容與結果要如實回報，尚未在真機驗證的要講清楚。
+
+## 版本紀錄
+
+v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓大頭照、用品 → v4 體重分頁 → v5 用品常用品項與三種提醒 → v6 對照圖、小百科、行事曆匯出 → v7 擴充 67 項、定性結果 → v8 報告類型、其他項目、PCR 中文 OCR、只留存檔案 → v9 報告卡片頁、日常紀錄時間軸 → v10 Dropbox 自動備份 → v11 新版本提示、辨識元件離線快取、匯出降低記憶體。
+
+## 目前待辦／已知限制
+
+- Dropbox 只用模擬伺服器測過，使用者尚未實際連結（需要使用者自己在 Dropbox 開發者網站建立 App folder 型 app、勾選 files.metadata.read／files.content.write／files.content.read，再把 App key 貼進 app 設定）。
+- 照片 OCR 準確度有限，結果都標黃色請使用者核對；外送報告的日期格常讀不到，會提醒確認日期。
+- 網頁版做不到：桌面小工具、背景自動備份、直接寫入 iCloud Drive。
