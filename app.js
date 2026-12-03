@@ -168,6 +168,7 @@ function render(html, { title = '貓咪血檢紀錄', back = null } = {}) {
   if (back) { b.hidden = false; b.href = back; } else b.hidden = true;
   $('#app').innerHTML = html;
   const h = location.hash;
+  document.body.classList.toggle('formmode', /\/(new|edit)\b/.test(h));
   $$('.bottomnav a').forEach(a => a.classList.toggle('on',
     a.dataset.nav === 'supplies' ? /^#\/suppl/.test(h) : !/^#\/(suppl|settings)/.test(h)));
 }
