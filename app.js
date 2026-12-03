@@ -536,7 +536,7 @@ async function viewCat(id, q) {
     <nav class="tabs">${tabs.map(([k, l]) => `<a href="${catURL(id, { tab: k })}" class="${tab === k ? 'on' : ''}">${l}</a>`).join('')}</nav>`;
   const fab = tab === 'calendar'
     ? `<a class="fab" href="#" data-logadd="diet" data-cat="${id}" data-date="${q.get('day') || today()}">＋ 新增紀錄</a>`
-    : `<a class="fab" href="#/report/new?cat=${id}">＋ 新增報告</a>`;
+    : `<a class="fab" href="#/report/new?cat=${id}" data-addreport="${id}">＋ 新增報告</a>`;
   const fn = { overview: tabOverview, reports: tabReports, charts: tabCharts, weight: tabWeight, calendar: tabCalendar }[tab] || tabOverview;
   const body = await fn(ctx, q);
   render(head + body.html + (body.fab ?? fab), { title: c.name, back: '#/' });
@@ -605,7 +605,37 @@ function tabOverview(ctx) {
   };
 }
 
-/* ---------- 報告：逐份 / 全部 / 清單 ---------- */
+/* ---------- 新增報告：先選要新增哪一種 ---------- */
+const ADD_REPORT_OPTS = [
+  { icon: '🩸', label: '院內血液檢查', desc: '血球、生化（例如 IDEXX）。可以拍照，或貼上報告文字自動辨識', q: '' },
+  { icon: '🧬', label: '外送檢驗／PCR／快篩', desc: '檢驗所寄回的報告、傳染病 PCR、FIV／FeLV 快篩', q: '&kind=pcr' },
+  { icon: '📎', label: '只存檔案留底', desc: '尿檢、X 光、超音波或其他報告，只存照片或 PDF，不用輸入數值', q: '&kind=other&archive=1' },
+];
+function openAddReport(catId) {
+  const ov = document.createElement('div');
+  ov.className = 'sheet-ov';
+  ov.innerHTML = `<div class="sheet" role="dialog" aria-label="新增報告">
+    <div class="grab"></div>
+    <h2 style="margin:0 0 12px">要新增哪一種報告？</h2>
+    ${ADD_REPORT_OPTS.map(o => `<a class="addopt" href="#/report/new?cat=${esc(catId)}${o.q}"><span class="ai">${o.icon}</span><span><b>${o.label}</b><small>${o.desc}</small></span><span class="chev">›</span></a>`).join('')}
+    <button type="button" class="btn block" data-a="cancel" style="margin-top:6px">取消</button>
+  </div>`;
+  document.body.appendChild(ov);
+  document.body.classList.add('noscroll');
+  requestAnimationFrame(() => ov.classList.add('on'));
+  const close = () => { ov.classList.remove('on'); document.body.classList.remove('noscroll'); setTimeout(() => ov.remove(), 220); };
+  ov.addEventListener('click', e => {
+    if (e.target === ov || e.target.closest('[data-a=cancel]')) { e.preventDefault(); close(); }
+    else if (e.target.closest('.addopt')) document.body.classList.remove('noscroll');
+  });
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-addreport]');
+  if (!a) return;
+  e.preventDefault(); openAddReport(a.dataset.addreport);
+});
+
+/* ---------- 報告：列表 / 單份內容 / 歷次比較 ---------- */
 function reportTablesHTML(ctx, r) {
   let body = '';
   for (const g of GROUPS) {
@@ -674,41 +704,16 @@ function reportCardsHTML(ctx, r, onlyAbn) {
 }
 
 async function tabReports(ctx, q) {
-  const id = ctx.cat.id, view = q.get('view') || 'paged';
-  const segH = seg([['paged', '逐份'], ['all', '全部'], ['list', '清單']], view, v => catURL(id, { tab: 'reports', view: v }))
-    + `<div class="row-between" style="gap:8px;margin:-4px 0 12px"><a class="btn sm" style="flex:1" href="#/report/new?cat=${id}&kind=pcr">🧬 外送／PCR 報告</a><a class="btn sm" style="flex:1" href="#/report/new?cat=${id}&kind=other&archive=1">📎 只上傳檔案留存</a></div>`;
+  const id = ctx.cat.id, view = q.get('view') || 'list';
+  const segH = seg([['list', '報告列表'], ['paged', '單份內容'], ['all', '歷次比較']], view, v => catURL(id, { tab: 'reports', view: v }));
   const desc = [...ctx.reports].reverse();
   if (!desc.length) return { html: segH + `<div class="empty"><div class="big">🩸</div>還沒有血檢報告</div>` };
 
-  // 清單：每份報告可以直接改日期、編輯、刪除
   if (view === 'list') {
     return {
-      html: segH + desc.map((r, i) => `<div class="card rl" data-id="${esc(r.id)}">
-        <a class="row-between rlhead" href="${catURL(id, { tab: 'reports', view: 'paged', i })}">
-          <div><h2>${fmtDate(r.date)}</h2><div class="muted">${repKind(r).icon} ${esc(repTitle(r))}${r.clinic ? ' · ' + esc(r.clinic) : ''}</div></div>
-          ${badgeHTML(r)}</a>
-        <div class="rlact">
-          <label class="rldate"><span>📅</span><input type="date" class="rdate" value="${esc(r.date)}" max="${today()}" aria-label="報告日期"></label>
-          <a class="btn sm" href="#/report/${esc(r.id)}/edit">✏️ 編輯</a>
-          <button type="button" class="btn sm danger rdel">刪除</button>
-        </div></div>`).join('')
-        + `<p class="muted small" style="margin-bottom:90px">點日期可以直接修改；點報告看完整內容。</p>`,
-      after() {
-        $$('.rl').forEach(el => {
-          const r = desc.find(x => x.id === el.dataset.id);
-          $('.rdate', el).onchange = async e => {
-            const d = e.target.value;
-            if (!d) { e.target.value = r.date; return; }
-            if (d === r.date) return;
-            await dbPut('reports', { ...r, date: d });
-            toast(`日期已改為 ${fmtDate(d)}`); route();
-          };
-          $('.rdel', el).onclick = async () => {
-            if (!confirm(`確定刪除 ${fmtDate(r.date)} 的${repTitle(r)}？附上的照片和檔案也會一起刪除，無法復原。`)) return;
-            await deleteReport(r.id); toast('已刪除'); route();
-          };
-        });
-      },
+      html: segH + desc.map((r, i) => `<a class="card" href="${catURL(id, { tab: 'reports', view: 'paged', i })}"><div class="row-between">
+        <div><h2>${fmtDate(r.date)}</h2><div class="muted">${repKind(r).icon} ${esc(repTitle(r))}${r.clinic ? ' · ' + esc(r.clinic) : ''}</div></div>
+        ${badgeHTML(r)}</div></a>`).join(''),
     };
   }
 
