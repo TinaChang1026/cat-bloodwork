@@ -233,8 +233,21 @@ function cropSquare(file, size = 512) {
     return canvasToBlob(c, 0.85);
   });
 }
-const abnormalKeys = r => Object.keys(r.values || {}).filter(k => flagOf(r.values[k], r.ranges?.[k]));
-const badgeHTML = r => { const n = abnormalKeys(r).length; return n ? `<span class="badge bad">▲▼ ${n} 項異常</span>` : `<span class="badge ok">✓ 全部正常</span>`; };
+// 報告類型：血液檢查以外的報告（PCR、尿檢、影像…）也能存
+const REPORT_KINDS = [
+  { k: 'blood', label: '血液檢查', icon: '🩸' },
+  { k: 'pcr', label: 'PCR／傳染病', icon: '🧬' },
+  { k: 'urine', label: '尿液／糞便', icon: '🧪' },
+  { k: 'imaging', label: '影像（X光／超音波）', icon: '🩻' },
+  { k: 'other', label: '其他', icon: '📄' },
+];
+const repKind = r => REPORT_KINDS.find(k => k.k === (r.kind || 'blood')) || REPORT_KINDS[0];
+const repTitle = r => r.title || repKind(r).label;
+const isBloodReport = r => (r.kind || 'blood') === 'blood';
+const abnormalKeys = r => Object.keys(r.values || {}).filter(k => flagOf(r.values[k], r.ranges?.[k]))
+  .concat((r.extras || []).filter(x => flagOf(x.result)).map(x => 'x:' + x.name));
+const hasData = r => Object.keys(r.values || {}).length + (r.extras || []).length > 0;
+const badgeHTML = r => { const n = abnormalKeys(r).length; return n ? `<span class="badge bad">▲▼ ${n} 項異常</span>` : hasData(r) ? `<span class="badge ok">✓ 全部正常</span>` : `<span class="badge muted">📎 留存檔案</span>`; };
 function catURL(id, params = {}) {
   const q = new URLSearchParams();
   Object.entries(params).forEach(([k, v]) => { if (v != null && v !== '') q.set(k, v); });
@@ -334,7 +347,7 @@ function deltaTxt(d) {
   return (d > 0 ? '↑' : '↓') + fmtNum(Math.abs(d));
 }
 function nextDue(ctx) {
-  const last = ctx.reports[ctx.reports.length - 1];
+  const last = ctx.reports.filter(isBloodReport).pop();
   return last && ctx.cat.recheckMonths ? addMonths(last.date, +ctx.cat.recheckMonths) : null;
 }
 function dueTxt(due) {
@@ -392,7 +405,7 @@ async function route() {
     if (p[0] === 'cat' && p[1] === 'new') return await viewCatForm(null);
     if (p[0] === 'cat' && p[2] === 'edit') return await viewCatForm(p[1]);
     if (p[0] === 'cat') return await viewCat(p[1], q);
-    if (p[0] === 'report' && p[1] === 'new') return await viewReportForm(null, q.get('cat'));
+    if (p[0] === 'report' && p[1] === 'new') return await viewReportForm(null, q.get('cat'), q);
     if (p[0] === 'report' && p[2] === 'edit') return await viewReportForm(p[1]);
     if (p[0] === 'report') return await gotoReport(p[1]);
     if (p[0] === 'event' && p[1] === 'new') return await viewEventForm(null, q.get('cat'), q.get('date'), q.get('type'), q.get('range'));
@@ -424,7 +437,7 @@ async function viewHome() {
   const cards = [];
   for (const c of cats) {
     const ctx = await loadCat(c.id);
-    const last = ctx.reports[ctx.reports.length - 1], due = nextDue(ctx);
+    const last = ctx.reports.filter(isBloodReport).pop() || ctx.reports[ctx.reports.length - 1], due = nextDue(ctx);
     const w = ctx.events.filter(e => e.type === 'weight' && e.value != null).pop();
     cards.push(`<a class="card catcard" href="${catURL(c.id)}">${avatarHTML(c, 56)}<div style="flex:1;min-width:0">
       <div class="row-between"><h2>${esc(c.name)}</h2>${last ? badgeHTML(last) : ''}</div>
@@ -524,7 +537,7 @@ function drawMinis(ctx, from) {
   $$('.mchart').forEach(el => { const it = itemByKey(ctx, el.dataset.key); drawChart(el, it, seriesOf(ctx, it.key, from), { compact: true }); });
 }
 function tabOverview(ctx) {
-  const { cat, reports, events } = ctx, last = reports[reports.length - 1];
+  const { cat, reports, events } = ctx, last = reports.filter(isBloodReport).pop() || reports[reports.length - 1];
   let h = '';
   if (!last) {
     h += `<div class="empty"><div class="big">🩸</div>還沒有血檢報告<br>按「新增報告」輸入第一份</div>`;
@@ -594,25 +607,35 @@ function reportTablesHTML(ctx, r) {
   const known = new Set(ctx.items.map(i => i.key));
   const extra = Object.keys(r.values || {}).filter(k => !known.has(k));
   if (extra.length) body += `<div class="card"><h3>其他</h3>${extra.map(k => `<div>${esc(k.replace(/^C_/, ''))}：${esc(r.values[k])}</div>`).join('')}</div>`;
-  return body || '<div class="empty">這份報告沒有填任何數值</div>';
+  if ((r.extras || []).length) body += `<div class="card"><h3>其他項目</h3><table class="rtable">
+      <colgroup><col style="width:46%"><col style="width:22%"><col style="width:32%"></colgroup>
+      <tr><th>項目</th><th class="ra">結果</th><th class="ra">說明</th></tr>
+      ${r.extras.map(x => { const f = flagOf(x.result);
+        return `<tr class="${f ? 'abn-' + f : ''}"><td class="nm">${esc(x.name)}</td><td class="v ${f ? 'flag-' + f : ''}">${esc(x.result)}${flagMark(f)}</td><td class="r">${esc(x.detail || '')}</td></tr>`; }).join('')}
+    </table></div>`;
+  return body || '<div class="empty" style="padding:20px">這份報告只留存檔案，沒有輸入數值</div>';
 }
 async function tabReports(ctx, q) {
   const id = ctx.cat.id, view = q.get('view') || 'paged';
-  const segH = seg([['paged', '逐份'], ['all', '全部'], ['list', '清單']], view, v => catURL(id, { tab: 'reports', view: v }));
+  const segH = seg([['paged', '逐份'], ['all', '全部'], ['list', '清單']], view, v => catURL(id, { tab: 'reports', view: v }))
+    + `<div class="row-between" style="gap:8px;margin:-4px 0 12px"><a class="btn sm" style="flex:1" href="#/report/new?cat=${id}&kind=pcr">🧬 外送／PCR 報告</a><a class="btn sm" style="flex:1" href="#/report/new?cat=${id}&kind=other&archive=1">📎 只上傳檔案留存</a></div>`;
   const desc = [...ctx.reports].reverse();
   if (!desc.length) return { html: segH + `<div class="empty"><div class="big">🩸</div>還沒有血檢報告</div>` };
 
   if (view === 'list') {
     return {
       html: segH + desc.map((r, i) => `<a class="card" href="${catURL(id, { tab: 'reports', view: 'paged', i })}"><div class="row-between">
-        <div><h2>${fmtDate(r.date)}</h2><div class="muted">${esc(r.clinic) || '&nbsp;'} · ${Object.keys(r.values || {}).length} 項</div></div>
+        <div><h2>${fmtDate(r.date)}</h2><div class="muted">${repKind(r).icon} ${esc(repTitle(r))}${r.clinic ? ' · ' + esc(r.clinic) : ''}</div></div>
         ${badgeHTML(r)}</div></a>`).join(''),
     };
   }
 
   if (view === 'all') {
     const onlyAbn = q.get('abn') === '1', grp = q.get('grp') || '';
-    const cols = ctx.reports.filter(r => Object.keys(r.values || {}).length);
+    const cols = ctx.reports.filter(hasData);
+    const extraNames = [...new Set(cols.flatMap(r => (r.extras || []).map(x => x.name)))]
+      .filter(n => !onlyAbn || cols.some(r => (r.extras || []).some(x => x.name === n && flagOf(x.result))));
+    const exOf = (r, n) => (r.extras || []).find(x => x.name === n);
     let used = ctx.items.filter(i => cols.some(r => r.values?.[i.key] != null && r.values[i.key] !== ''));
     if (onlyAbn) used = used.filter(i => cols.some(r => flagOf(r.values?.[i.key], r.ranges?.[i.key])));
     if (grp) used = used.filter(i => i.group === grp);
@@ -627,10 +650,15 @@ async function tabReports(ctx, q) {
           return `<td class="${f ? 'flag-' + f : ''}">${raw != null && raw !== '' ? esc(raw) + flagMark(f) : '<span class="muted">–</span>'}</td>`;
         }).join('')}</tr>`).join('');
     }
+    if (extraNames.length && (!grp || grp === '其他項目')) {
+      rows += `<tr class="gh"><th class="sticky">其他項目</th>${cols.map(() => '<td></td>').join('')}</tr>`;
+      rows += extraNames.map(n => `<tr><th class="sticky exname">${esc(n)}</th>${cols.map(r => { const x = exOf(r, n), f = x ? flagOf(x.result) : '';
+        return `<td class="${f ? 'flag-' + f : ''}">${x ? esc(x.result) + flagMark(f) : '<span class="muted">–</span>'}</td>`; }).join('')}</tr>`).join('');
+    }
     return {
       html: segH + `<div class="filters">
           <label class="check"><input type="checkbox" id="abn" ${onlyAbn ? 'checked' : ''}> 只看曾經異常的項目</label>
-          <select id="grp"><option value="">全部分類</option>${GROUPS.map(g => `<option ${g === grp ? 'selected' : ''}>${g}</option>`).join('')}</select>
+          <select id="grp"><option value="">全部分類</option>${GROUPS.concat('其他項目').map(g => `<option ${g === grp ? 'selected' : ''}>${g}</option>`).join('')}</select>
         </div>
         <div class="card" style="padding:8px 6px">
           <div class="matrix-wrap" id="mw"><table class="matrix">
@@ -647,6 +675,7 @@ async function tabReports(ctx, q) {
           const cell = s => `"${String(s ?? '').replace(/"/g, '""')}"`;
           const lines = [['項目', '名稱', '單位', ...cols.map(r => r.date)].map(cell).join(',')];
           used.forEach(i => lines.push([i.abbr, i.name, i.unit, ...cols.map(r => r.values?.[i.key] ?? '')].map(cell).join(',')));
+          extraNames.forEach(n => lines.push([n, '', '', ...cols.map(r => { const x = exOf(r, n); return x ? x.result + (x.detail ? ` (${x.detail})` : '') : ''; })].map(cell).join(',')));
           shareOrDownload(new File(['﻿' + lines.join('\r\n')], `${ctx.cat.name}-血檢-${today()}.csv`, { type: 'text/csv' }));
         };
       },
@@ -664,7 +693,7 @@ async function tabReports(ctx, q) {
   return {
     html: segH + nav + `<div id="page">
       <div class="card"><div class="row-between">
-        <div><h2>${fmtDate(r.date)}</h2><div class="muted">${esc(r.clinic) || '&nbsp;'}</div></div>${badgeHTML(r)}</div>
+        <div><h2>${fmtDate(r.date)}</h2><div class="muted">${repKind(r).icon} ${esc(repTitle(r))}${r.clinic ? ' · ' + esc(r.clinic) : ''}</div></div>${badgeHTML(r)}</div>
         ${r.note ? `<div style="margin-top:8px;white-space:pre-wrap">${esc(r.note)}</div>` : ''}
       </div>
       ${reportTablesHTML(ctx, r)}
@@ -816,7 +845,7 @@ function tabCalendar(ctx, q) {
   for (let d = 1; d <= nDays; d++) {
     const ds = `${month}-${String(d).padStart(2, '0')}`, x = byDay[ds];
     const icons = [];
-    if (x?.r.length) icons.push('🩸');
+    x?.r.forEach(r => icons.push(repKind(r).icon));
     x?.e.forEach(e => icons.push(evType(e.type).icon));
     if (ds === due) icons.push('⏰');
     const inr = ctx.events.some(e => e.isRange && e.date < ds && ds <= (e.endDate || t));
@@ -825,13 +854,13 @@ function tabCalendar(ctx, q) {
   }
   const dx = byDay[sel] || { r: [], e: [] };
   const desc = [...ctx.reports].reverse();
-  const dayList = dx.r.map(r => `<a class="evrow" href="${catURL(id, { tab: 'reports', view: 'paged', i: desc.indexOf(r) })}"><span class="evi">🩸</span>
-      <div><b>血檢報告</b><div class="muted">${[esc(r.clinic), abnormalKeys(r).length ? `${abnormalKeys(r).length} 項異常` : '全部正常'].filter(Boolean).join(' · ')}</div></div></a>`).join('')
+  const dayList = dx.r.map(r => `<a class="evrow" href="${catURL(id, { tab: 'reports', view: 'paged', i: desc.indexOf(r) })}"><span class="evi">${repKind(r).icon}</span>
+      <div><b>${esc(repTitle(r))}</b><div class="muted">${[esc(r.clinic), abnormalKeys(r).length ? `${abnormalKeys(r).length} 項異常` : '全部正常'].filter(Boolean).join(' · ')}</div></div></a>`).join('')
     + ctx.events.filter(e => e.date === sel || (e.isRange && e.date <= sel && sel <= (e.endDate || t)))
       .map(e => e.isRange && e.date !== sel ? eventRow(e).replace('</b>', `</b> <span class="badge muted">第 ${daysBetween(e.date, sel) + 1} 天</span>`) : eventRow(e)).join('')
     + (sel === due ? `<div class="evrow"><span class="evi">⏰</span><div><b>建議血檢日</b><div class="muted">依每 ${ctx.cat.recheckMonths} 個月計算</div></div></div>` : '');
   const monthEvents = ctx.events.filter(e => e.date.startsWith(month) || (e.isRange && e.date <= `${month}-31` && (e.endDate || t) >= `${month}-01`));
-  const legend = EVENT_TYPES.map(t => `${t.icon} ${t.label}`).join('　') + '　🩸 血檢　⏰ 建議血檢日　▁ 期間進行中';
+  const legend = EVENT_TYPES.map(t => `${t.icon} ${t.label}`).join('　') + '　🩸 血檢　🧬 PCR　🧪 尿／糞　🩻 影像　⏰ 建議血檢日　▁ 期間進行中';
   return {
     html: `<div class="card cal">
         <div class="row-between calhead">
@@ -901,21 +930,23 @@ async function viewEventForm(id, catId, date, type, isRange) {
 }
 
 /* ================= 報告表單 ================= */
-async function viewReportForm(id, catId) {
-  const r = id ? await dbGet('reports', id) : { id: uid(), catId, date: today(), clinic: '', note: '', values: {}, ranges: {}, createdAt: new Date().toISOString() };
+async function viewReportForm(id, catId, q = new URLSearchParams()) {
+  const r = id ? await dbGet('reports', id) : { id: uid(), catId, kind: REPORT_KINDS.some(k => k.k === q.get('kind')) ? q.get('kind') : 'blood', title: '', date: today(), clinic: '', note: '', values: {}, ranges: {}, extras: [], createdAt: new Date().toISOString() };
   if (!r) return (location.hash = '#/');
   const ctx = await loadCat(r.catId);
   if (!ctx) return (location.hash = '#/');
-  const items = ctx.items;
+  const items = ctx.items, archive = q.get('archive') === '1';
   const oldPhotos = id ? await dbByIdx('photos', 'reportId', id) : [];
   if (!id) r.clinic = ctx.reports[ctx.reports.length - 1]?.clinic || '';
   const removed = new Set(), added = [];
+  let extras = (r.extras || []).map(x => ({ ...x }));
+  const blood = () => $('input[name=kind]:checked').value === 'blood';
 
   const groupsHTML = GROUPS.map(g => {
     const gi = items.filter(i => i.group === g);
     if (!gi.length) return '';
     const filled = gi.filter(i => r.values[i.key] != null && r.values[i.key] !== '').length;
-    return `<details class="group" data-g="${g}" ${(!id && CORE_GROUPS.includes(g)) || filled ? 'open' : ''}><summary>${g}${filled ? `<span class="muted small">已填 ${filled}</span>` : ''}</summary><div class="items">
+    return `<details class="group" data-g="${g}" ${(!id && isBloodReport(r) && CORE_GROUPS.includes(g)) || filled ? 'open' : ''}><summary>${g}${filled ? `<span class="muted small">已填 ${filled}</span>` : ''}</summary><div class="items">
       ${gi.map(i => {
         const rg = r.ranges?.[i.key] || [i.lo, i.hi], v = r.values[i.key] ?? '';
         return `<div class="irow ${v !== '' ? 'filled' : ''}" data-key="${esc(i.key)}">
@@ -929,7 +960,22 @@ async function viewReportForm(id, catId) {
     </div></details>`;
   }).join('');
 
+  const extrasCard = `<div class="card" id="excard">
+      <h3>其他項目 <span class="muted small" style="font-weight:400">— 清單裡沒有的，例如 PCR、快篩、尿檢</span></h3>
+      <div id="exlist"></div>
+      <div class="btnrow" style="margin-top:8px"><button type="button" class="btn sm" id="exadd">＋ 新增一項</button></div>
+      <details class="expick"><summary class="muted small">常見 PCR／快篩項目（點一下加入）</summary>
+        <div class="chips">${PATHOGENS.filter(p => !p.item).map(p => `<button type="button" class="chipbtn" data-pn="${esc(p.name)}">${esc(p.name)}</button>`).join('')}</div></details>
+    </div>
+    <datalist id="pathlist">${PATHOGENS.map(p => `<option value="${esc(p.name)}">`).join('')}</datalist>
+    <datalist id="resopts"><option value="陰性"><option value="陽性"><option value="弱陽性"><option value="正常"><option value="異常"></datalist>`;
+
   render(`<form id="f">
+    <div class="card">
+      <div class="flabel" style="margin-top:0">報告類型</div>
+      <div class="chips-nav scroll" style="margin:0">${REPORT_KINDS.map(k => `<label class="chipradio"><input type="radio" name="kind" value="${k.k}" ${k.k === (r.kind || 'blood') ? 'checked' : ''}><span>${k.icon} ${k.label}</span></label>`).join('')}</div>
+      <label class="field" id="titlef" style="margin:12px 0 0"><span>報告名稱（選填）</span><input name="title" value="${esc(r.title || '')}" placeholder="例如：MVB 血液寄生蟲 PCR"></label>
+    </div>
     <div class="card">
       <h3>報告照片或檔案</h3>
       <div class="btn3">
@@ -937,7 +983,8 @@ async function viewReportForm(id, catId) {
         <label class="btn">🖼️<br>相簿<input type="file" accept="image/*" multiple hidden class="pick"></label>
         <label class="btn">📁<br>檔案<input type="file" accept="image/*,application/pdf,.pdf,.txt,.csv,text/plain,text/csv" multiple hidden class="pick"></label>
       </div>
-      <label class="check" style="margin:10px 0 0"><input type="checkbox" id="autoRead" ${id ? '' : 'checked'}> 自動辨識報告上的數值（需要網路）</label>
+      <label class="check" style="margin:10px 0 0"><input type="checkbox" id="autoRead" ${id || archive ? '' : 'checked'}> 自動辨識報告內容（需要網路）</label>
+      <div class="muted small" id="archhint">${archive ? '只想留存報告：上傳檔案後直接按「儲存報告」就好，不用輸入任何數值。' : ''}</div>
       <div id="status" class="note" hidden></div>
       <div class="photos" id="phs" style="margin-top:10px"></div>
     </div>
@@ -946,14 +993,55 @@ async function viewReportForm(id, catId) {
       <label class="field"><span>醫院／檢驗所</span><input name="clinic" value="${esc(r.clinic)}"></label>
       <label class="field"><span>備註（醫生說明、症狀、用藥）</span><textarea name="note">${esc(r.note)}</textarea></label>
     </div>
-    <label class="check"><input type="checkbox" id="onlyFilled"> 只顯示已填的項目</label>
-    <label class="check"><input type="checkbox" id="showR"> 顯示／修改這份報告的參考範圍</label>
-    <div class="muted small" style="margin-bottom:10px">只要填報告上有的項目，其他留空。可以輸入「&lt;0.1」這類數值；快篩項目可以填 Normal／Abnormal。少用的分類已收合，點標題展開。</div>
-    <div id="groups">${groupsHTML}</div>
-    <datalist id="snapopts"><option value="Normal"><option value="Abnormal"></datalist>
-    <div class="note">報告上的項目這裡沒有？到右上角「⚙︎ 設定」新增自訂項目。</div>
+    <div id="exTop"></div>
+    <div id="numsec">
+      <label class="check"><input type="checkbox" id="onlyFilled"> 只顯示已填的項目</label>
+      <label class="check"><input type="checkbox" id="showR"> 顯示／修改這份報告的參考範圍</label>
+      <div class="muted small" style="margin-bottom:10px">只要填報告上有的項目，其他留空。可以輸入「&lt;0.1」這類數值；快篩項目可以填 Normal／Abnormal。少用的分類已收合，點標題展開。</div>
+      <button type="button" class="btn block" id="shownum">＋ 顯示血檢數值項目（這份報告也有數值時）</button>
+      <div id="groups">${groupsHTML}</div>
+      <datalist id="snapopts"><option value="Normal"><option value="Abnormal"></datalist>
+    </div>
+    <div id="exBottom">${extrasCard}</div>
     <button class="btn primary block">儲存報告</button>
   </form>`, { title: `${ctx.cat.name} · ${id ? '編輯報告' : '新增報告'}`, back: id ? `#/report/${id}` : catURL(r.catId) });
+
+  // 血液檢查：數值項目在前、其他項目在後；其他類型：其他項目在前
+  const placeExtras = () => {
+    const card = $('#excard');
+    (blood() ? $('#exBottom') : $('#exTop')).appendChild(card);
+    $('#numsec').classList.toggle('dim', !blood() && !$('#groups .irow.filled') && !shownum);
+  };
+  const exRow = (x, i) => `<div class="exrow ${x.auto ? 'auto' : ''}" data-i="${i}">
+      <input class="exn" list="pathlist" value="${esc(x.name)}" placeholder="項目名稱" aria-label="項目名稱">
+      <input class="exr" list="resopts" value="${esc(x.result)}" placeholder="結果" aria-label="結果">
+      <button type="button" class="del" aria-label="刪除">✕</button>
+      <input class="exd" value="${esc(x.detail || '')}" placeholder="說明（選填），例如 Ct >35、病原量" aria-label="說明">
+    </div>`;
+  const drawExtras = () => {
+    $('#exlist').innerHTML = extras.length ? extras.map(exRow).join('') : '<div class="muted small">還沒有項目</div>';
+    $$('.exrow').forEach(row => {
+      const x = extras[+row.dataset.i];
+      row.querySelector('.exn').oninput = e => { x.name = e.target.value; row.classList.remove('auto'); };
+      row.querySelector('.exr').oninput = e => { x.result = e.target.value; row.classList.remove('auto'); paintRes(row, x); };
+      row.querySelector('.exd').oninput = e => { x.detail = e.target.value; };
+      row.querySelector('.del').onclick = () => { extras.splice(+row.dataset.i, 1); drawExtras(); };
+      paintRes(row, x);
+    });
+  };
+  const paintRes = (row, x) => row.querySelector('.exr').classList.toggle('pos', !!flagOf(x.result));
+  const addExtra = (x, focus) => {
+    const i = extras.findIndex(e => e.name === x.name && x.name);
+    if (i >= 0) Object.assign(extras[i], x); else extras.push(x);
+    drawExtras();
+    if (focus) $$('.exrow').pop()?.querySelector(x.name ? '.exr' : '.exn').focus();
+  };
+  $('#exadd').onclick = () => addExtra({ name: '', result: '', detail: '' }, true);
+  $$('[data-pn]').forEach(b => b.onclick = () => addExtra({ name: b.dataset.pn, result: '陰性', detail: '' }, true));
+  let shownum = false;
+  $('#shownum').onclick = () => { shownum = true; placeExtras(); };
+  drawExtras(); placeExtras();
+  $$('input[name=kind]').forEach(x => x.onchange = () => { placeExtras(); if (x.value === 'imaging') $('#autoRead').checked = false; });
 
   const phs = $('#phs'), status = $('#status');
   const setStatus = (html, cls = '') => { status.hidden = !html; status.className = 'note ' + cls; status.innerHTML = html; };
@@ -986,15 +1074,21 @@ async function viewReportForm(id, catId) {
   $$('.pick').forEach(inp => inp.onchange = async e => {
     const files = [...e.target.files]; e.target.value = '';
     if (!files.length) return;
-    const auto = $('#autoRead').checked;
-    let found = [], dateFound = null, failed = [], warn = [];
+    const auto = $('#autoRead').checked, mode = blood() ? 'blood' : 'zh';
+    let found = [], exFound = [], dateFound = null, failed = [], warn = [];
     for (const f of files) {
       try {
-        const res = await processFile(f, auto, msg => setStatus(`⏳ ${esc(f.name || '照片')}：${esc(msg)}`));
+        const res = await processFile(f, auto, msg => setStatus(`⏳ ${esc(f.name || '照片')}：${esc(msg)}`), mode);
         added.push({ id: uid(), ...res.att });
         drawPhotos();
         if (res.text) {
           const pr = parseReport(res.text, items, { ocr: res.ocr });
+          // 外送／PCR 報告：一列「項目 … 陰性／陽性」
+          parseExtras(res.text).forEach(x => {
+            if (x.item && !pr.values[x.item]) { pr.values[x.item] = x.result; return; }   // FIV、FeLV 放進內建項目
+            if (x.item) return;
+            exFound.push(x.name); addExtra(x);
+          });
           found = found.concat(applyParsed(pr));
           pr.warnings.forEach(k => { warn.push(k); $(`.irow[data-key="${CSS.escape(k)}"]`)?.classList.add('warn'); });
           dateFound ||= pr.date;
@@ -1007,13 +1101,15 @@ async function viewReportForm(id, catId) {
     found = [...new Set(found)];
     const nm = k => items.find(i => i.key === k)?.abbr || k;
     let msg = '';
-    if (auto) msg = found.length
-      ? `✅ 辨識到 ${found.length} 項：${found.map(nm).join('、')}${dateFound ? `<br>日期：${fmtDate(dateFound)}` : ''}<br><b>黃色欄位是自動填入的，請對照報告檢查一次。</b>`
-      : '找不到可辨識的數值，檔案已附上，請手動輸入。拍照時盡量正對、光線充足、只拍表格部分，辨識會比較準。';
-    else msg = '已附上檔案。';
+    const total = found.length + exFound.length;
+    if (auto) msg = total
+      ? `✅ 辨識到 ${total} 項：${found.map(nm).concat(exFound).map(esc).join('、')}${dateFound ? `<br>日期：${fmtDate(dateFound)}` : ''}<br><b>黃色是自動填入的，請對照報告檢查，名稱或結果不對可以直接修改。</b>`
+      : '找不到可辨識的內容，檔案已附上。可以手動輸入，或直接按「儲存報告」只留存檔案。';
+    else msg = '已附上檔案。不需要輸入數值的話，直接按「儲存報告」就好。';
+    if (auto && total && !dateFound && !id) msg += `<br>⚠️ <b>沒有讀到報告日期，請確認上方的「檢驗日期」（目前是今天）。</b>`;
     if (warn.length) msg += `<br>⚠️ <b>這些數值可能少了小數點，請特別確認：${warn.map(k => `${nm(k)} ${esc($(`.irow[data-key="${CSS.escape(k)}"] .val`).value)}`).join('、')}</b>`;
     if (failed.length) msg += `<br>⚠️ 失敗：${failed.map(esc).join('、')}`;
-    setStatus(msg, found.length ? 'ok' : '');
+    setStatus(msg, total ? 'ok' : '');
   });
   $('#showR').onchange = e => $('#groups').classList.toggle('show-ranges', e.target.checked);
   $('#onlyFilled').onchange = e => {
@@ -1028,6 +1124,7 @@ async function viewReportForm(id, catId) {
   $('#f').onsubmit = async e => {
     e.preventDefault();
     const fd = new FormData(e.target);
+    r.kind = fd.get('kind'); r.title = String(fd.get('title') || '').trim();
     r.date = fd.get('date'); r.clinic = String(fd.get('clinic') || '').trim(); r.note = String(fd.get('note') || '').trim();
     r.values = {}; r.ranges = {};
     const bad = [];
@@ -1038,7 +1135,9 @@ async function viewReportForm(id, catId) {
       r.values[row.dataset.key] = v;
       r.ranges[row.dataset.key] = [numOrNull($('.lo', row).value.trim()), numOrNull($('.hi', row).value.trim())];
     });
-    if (!Object.keys(r.values).length && !added.length && !oldPhotos.length && !confirm('沒有填任何數值，也沒有附檔，仍要儲存嗎？')) return;
+    r.extras = extras.map(x => ({ name: x.name.trim(), result: String(x.result || '').trim(), detail: String(x.detail || '').trim() })).filter(x => x.name);
+    const hasFile = added.length || oldPhotos.length > removed.size;
+    if (!hasData(r) && !hasFile && !confirm('沒有填任何內容，也沒有附檔，仍要儲存嗎？')) return;
     if (bad.length && !confirm(`這些項目不是數字：${bad.join('、')}\n仍要儲存嗎？（不會畫進趨勢圖）`)) return;
     r.updatedAt = new Date().toISOString();
     await tx(['reports', 'photos'], 'readwrite', t => {

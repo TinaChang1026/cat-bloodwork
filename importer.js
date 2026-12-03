@@ -8,7 +8,8 @@ const LIB = {
   pdfWorker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs',
   tess: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',
 };
-let _pdfjs, _tess, _worker, _progress = () => {};
+let _pdfjs, _tess, _progress = () => {};
+const _workers = {};
 
 function loadScript(src) {
   return new Promise((res, rej) => {
@@ -24,17 +25,51 @@ function loadPdfjs() {
 function loadTess() {
   return _tess ||= loadScript(LIB.tess).then(() => window.Tesseract).catch(e => { _tess = null; throw e; });
 }
-async function ocrCanvas(canvas) {
-  _progress('下載文字辨識元件（第一次會比較久）…');
-  const T = await loadTess();
-  if (!_worker) {
-    _worker = await T.createWorker('eng', 1, {
+async function getWorker(lang, psm) {
+  const k = lang + psm;
+  if (!_workers[k]) {
+    const T = await loadTess();
+    _workers[k] = T.createWorker(lang, 1, {
       logger: m => { if (m.status === 'recognizing text') _progress(`辨識文字中… ${Math.round(m.progress * 100)}%`); },
-    });
-    // 6 = 當成一整塊文字，表格的同一列比較不會被拆開
-    await _worker.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
+    }).then(async w => { await w.setParameters({ tessedit_pageseg_mode: psm, preserve_interword_spaces: '1' }); return w; });
   }
-  const { data } = await _worker.recognize(canvas);
+  return _workers[k];
+}
+// 黑白化，並擦掉表格的長橫線、長直線（表格線會讓 OCR 讀不到格子裡的字）
+function cleanForOcr(c) {
+  const g = c.getContext('2d'), W = c.width, H = c.height, d = g.getImageData(0, 0, W, H), a = d.data;
+  for (let i = 0; i < a.length; i += 4) { const v = 0.299 * a[i] + 0.587 * a[i + 1] + 0.114 * a[i + 2]; a[i] = a[i + 1] = a[i + 2] = v < 150 ? 0 : 255; }
+  const dark = i => a[i * 4] === 0, white = i => { a[i * 4] = a[i * 4 + 1] = a[i * 4 + 2] = 255; };
+  const minH = W * 0.12, minV = H * 0.04;
+  for (let y = 0; y < H; y++) { let s = -1; for (let x = 0; x <= W; x++) { const dk = x < W && dark(y * W + x); if (dk && s < 0) s = x; if (!dk && s >= 0) { if (x - s > minH) for (let k = s; k < x; k++) white(y * W + k); s = -1; } } }
+  for (let x = 0; x < W; x++) { let s = -1; for (let y = 0; y <= H; y++) { const dk = y < H && dark(y * W + x); if (dk && s < 0) s = y; if (!dk && s >= 0) { if (y - s > minV) for (let k = s; k < y; k++) white(k * W + x); s = -1; } } }
+  g.putImageData(d, 0, 0);
+  return c;
+}
+// 依文字的座標重新排成一列一列（同一個高度的字放在同一列）
+function wordsToRows(data) {
+  const words = [];
+  (data.blocks || []).forEach(b => b.paragraphs.forEach(p => p.lines.forEach(l => l.words.forEach(w =>
+    words.push({ t: w.text, x: w.bbox.x0, y: (w.bbox.y0 + w.bbox.y1) / 2, h: w.bbox.y1 - w.bbox.y0 })))));
+  words.sort((a, b) => a.y - b.y);
+  const rows = [];
+  for (const w of words) {
+    const r = rows.find(r => Math.abs(r.y - w.y) < Math.max(12, w.h * 0.6));
+    if (r) { r.ws.push(w); r.y = (r.y * (r.ws.length - 1) + w.y) / r.ws.length; } else rows.push({ y: w.y, ws: [w] });
+  }
+  return rows.sort((a, b) => a.y - b.y).map(r => r.ws.sort((a, b) => a.x - b.x).map(w => w.t).join(' ')).join('\n');
+}
+// mode：'blood' = 院內血檢（英文縮寫＋數字）；'zh' = 外送檢驗、PCR（中文項目、表格）
+async function ocrCanvas(canvas, mode = 'blood') {
+  _progress('下載文字辨識元件（第一次會比較久）…');
+  if (mode === 'zh') {
+    const w = await getWorker('chi_tra+eng', '4');
+    const { data } = await w.recognize(cleanForOcr(canvas), {}, { blocks: true });
+    return wordsToRows(data);
+  }
+  // 6 = 當成一整塊文字，表格的同一列比較不會被拆開
+  const w = await getWorker('eng', '6');
+  const { data } = await w.recognize(canvas);
   return data.text;
 }
 function loadImage(file) {
@@ -77,7 +112,7 @@ const isPdf = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
 const isImage = f => (f.type || '').startsWith('image/') || /\.(jpe?g|png|heic|heif|webp|gif|bmp)$/i.test(f.name || '');
 
 // 回傳 { att: 要附在報告上的檔案, text: 讀到的文字或 null }
-async function processFile(file, autoRead, onProgress) {
+async function processFile(file, autoRead, onProgress, mode = 'blood') {
   _progress = onProgress || (() => {});
   const name = file.name || '';
   if (isPdf(file)) {
@@ -99,7 +134,16 @@ async function processFile(file, autoRead, onProgress) {
       previews.push(await canvasToBlob(c));
       if (autoRead) {
         let t = pdfItemsToLines((await page.getTextContent()).items);
-        if (t.replace(/\s/g, '').length < 20) { t = await ocrCanvas(c); usedOcr = true; } // 掃描的 PDF 沒有文字層
+        if (t.replace(/\s/g, '').length < 20) {   // 掃描的 PDF 沒有文字層，改用 OCR
+          let oc = c;
+          if (mode === 'zh') {   // 中文表格需要較高解析度
+            const v2 = page.getViewport({ scale: Math.min(4, 3000 / vp1.width) });
+            oc = document.createElement('canvas'); oc.width = Math.round(v2.width); oc.height = Math.round(v2.height);
+            const g2 = oc.getContext('2d'); g2.fillStyle = '#fff'; g2.fillRect(0, 0, oc.width, oc.height);
+            await page.render({ canvasContext: g2, viewport: v2 }).promise;
+          }
+          t = await ocrCanvas(oc, mode); usedOcr = true;
+        }
         text += t + '\n';
       }
     }
@@ -108,7 +152,7 @@ async function processFile(file, autoRead, onProgress) {
   if (isImage(file)) {
     _progress('處理照片…');
     const blob = await compressImage(file);
-    const text = autoRead ? await ocrCanvas(await imageToCanvas(file, 3000, true)) : null;
+    const text = autoRead ? await ocrCanvas(await imageToCanvas(file, 3000, true), mode) : null;
     return { att: { kind: 'image', name, blob }, text, ocr: true };
   }
   const text = await file.text();
@@ -248,4 +292,66 @@ function parseReport(text, items, opts = {}) {
     }
   }
   return { values, ranges, warnings, date: findDate(text) };
+}
+
+/* ---------- 外送檢驗、PCR、快篩：一列「項目 … 陰性／陽性」 ---------- */
+// 不同檢驗所寫法不同，用關鍵字對到同一個名稱，方便跨報告追蹤
+const PATHOGENS = [
+  { name: '血巴東體 M. haemofelis（俄亥俄州型）', kw: ['HAEMOFELIS', '俄亥俄', '俄州型', 'MHF'] },
+  { name: '血巴東體 M. haemominutum（加州型）', kw: ['HAEMOMINUTUM', '加州型', 'CMHM'] },
+  { name: '血巴東體 M. turicensis', kw: ['TURICENSIS', 'CMT'] },
+  { name: '貓巴貝氏蟲 Babesia', kw: ['巴貝', '貝氏蟲', 'BABESIA'] },
+  { name: '萊姆病 Borrelia', kw: ['萊姆', '姆病', 'BORRELIA', 'LYME'] },
+  { name: '庫姆氏檢測 Coombs', kw: ['庫姆', '姆氏檢', 'COOMBS'] },
+  { name: '貓瘟 FPV', kw: ['貓瘟', 'PANLEUKOPENIA', 'FPV', 'PARVO'] },
+  { name: '杯狀病毒 FCV', kw: ['杯狀', 'CALICI', 'FCV'] },
+  { name: '疱疹病毒 FHV-1', kw: ['疱疹', '皰疹', 'HERPES', 'FHV'] },
+  { name: '冠狀病毒 FCoV', kw: ['冠狀', 'CORONA', 'FCOV'] },
+  { name: '披衣菌 Chlamydia', kw: ['披衣', 'CHLAMYD'] },
+  { name: '貓黴漿菌 M. felis', kw: ['MYCOPLASMA FELIS', '黴漿'] },
+  { name: '博德氏菌 Bordetella', kw: ['博德', 'BORDETELLA'] },
+  { name: '梨形鞭毛蟲 Giardia', kw: ['梨形', '鞭毛', 'GIARDIA'] },
+  { name: '三毛滴蟲 T. foetus', kw: ['滴蟲', 'TRITRICHOMONAS', 'FOETUS'] },
+  { name: '弓漿蟲 Toxoplasma', kw: ['弓漿', '弓形', 'TOXOPLASMA'] },
+  { name: '隱孢子蟲 Cryptosporidium', kw: ['隱孢', 'CRYPTOSPORIDIUM'] },
+  { name: '心絲蟲 Heartworm', kw: ['心絲', 'HEARTWORM', 'DIROFILARIA'] },
+  { name: '巴通氏菌 Bartonella', kw: ['巴通', 'BARTONELLA'] },
+  { name: '艾利希體 Ehrlichia', kw: ['艾利希', 'EHRLICHIA'] },
+  { name: '無形體 Anaplasma', kw: ['無形體', 'ANAPLASMA'] },
+  { name: '貓白血病 FeLV', kw: ['白血病', 'FELV'], item: 'FELV' },
+  { name: '貓愛滋 FIV', kw: ['愛滋', 'FIV'], item: 'FIV' },
+];
+const RESULT_RE = /(弱陽性|陽性|陰性|NOT\s*DETECTED|DETECTED|NEGATIVE|POSITIVE|ABNORMAL|NORMAL|NEG|POS)\s*[|\]】)]*\s*$/i;
+const SPECIMEN = /(全血|血清|血漿|糞便|尿液|拭子|口腔|眼結膜|鼻腔|胸水|腹水|組織)/;
+function normalizeResult(r) {
+  const u = r.toUpperCase().replace(/\s/g, '');
+  if (u === '弱陽性') return '弱陽性';
+  if (/陽|POS|^DETECTED|ABNORMAL/.test(u) && !/NOT/.test(u)) return '陽性';
+  if (u === 'NORMAL') return '正常';
+  return '陰性';
+}
+function parseExtras(text) {
+  const out = [], seen = new Set();
+  for (const raw of text.split(/\r?\n/)) {
+    // 中文字之間的空白、OCR 雜訊
+    let line = normalizeLine(raw).replace(/[_~]/g, ' ').replace(/([一-鿿])\s+(?=[一-鿿])/g, '$1').trim();
+    if (line.length > 90 || /若為|表示|僅提供|不作為|請勿/.test(line)) continue;   // 說明文字
+    const m = line.match(RESULT_RE);
+    if (!m) continue;
+    const result = normalizeResult(m[1]);
+    const before = line.slice(0, m.index);
+    const U = before.toUpperCase();
+    const pg = PATHOGENS.find(p => p.kw.some(k => U.includes(k)));
+    let name = pg?.name;
+    if (!name) {
+      // 不在字典裡：取「項目名稱」那一段（檢體欄位之前、去掉代碼與表格符號）
+      name = before.split(/[|｜]/)[0].split(SPECIMEN)[0].replace(/^[\[\]【】|!Il\s]*/, '').replace(/^[A-Z]{0,3}\d{1,5}([-.]\d)?\s*/i, '').replace(/[\[\]|]/g, '').trim();
+      if (!name || name.length < 2 || /^\d/.test(name) || /^(檢驗結果|結果|RESULT)$/i.test(name)) continue;
+    }
+    if (seen.has(name)) continue;
+    seen.add(name);
+    const ct = before.match(/(?:^|\s|\|)([<>≤≥]\s*\d{1,2}(?:\.\d+)?|\d{1,2}\.\d{1,2})(?=\s|\||$)/);
+    out.push({ name, result, detail: ct ? `Ct ${ct[1].replace(/\s/g, '')}` : '', item: pg?.item, auto: true });
+  }
+  return out;
 }
