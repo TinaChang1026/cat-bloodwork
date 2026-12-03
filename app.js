@@ -104,6 +104,7 @@ const EVENT_TYPES = [
   { k: 'diet', label: '飲食', icon: '🍽️' },
   { k: 'weight', label: '體重', icon: '⚖️' },
   { k: 'vaccine', label: '疫苗／驅蟲', icon: '💉' },
+  { k: 'treatment', label: '治療', icon: '💧' },
   { k: 'other', label: '其他', icon: '📝' },
 ];
 const evType = k => EVENT_TYPES.find(t => t.k === k) || EVENT_TYPES[EVENT_TYPES.length - 1];
@@ -207,18 +208,47 @@ async function shareOrDownload(file) {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 const icsEsc = s => String(s || '').replace(/[\\;,]/g, m => '\\' + m).replace(/\n/g, '\\n');
-function downloadICS(title, date, desc) {
-  const d = date.replace(/-/g, ''), e = addMonths(date, 0);
-  const end = new Date(Date.parse(e) + 864e5).toISOString().slice(0, 10).replace(/-/g, '');
-  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//catlab//TW', 'BEGIN:VEVENT',
-    `UID:${uid()}@catlab`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
-    `DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${end}`, `SUMMARY:${icsEsc(title)}`, `DESCRIPTION:${icsEsc(desc)}`,
-    'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEsc(title)}`, 'TRIGGER:-P3D', 'END:VALARM',
-    'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+// items: [{ uid, title, date, desc, alarmDays }]
+function downloadICSList(items, filename = 'reminders.ics') {
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+  const ev = items.map(x => {
+    const d = x.date.replace(/-/g, ''), end = addDays(x.date, 1).replace(/-/g, '');
+    return ['BEGIN:VEVENT', `UID:${x.uid}@catlab`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${end}`,
+      `SUMMARY:${icsEsc(x.title)}`, `DESCRIPTION:${icsEsc(x.desc || '貓咪血檢紀錄提醒')}`,
+      'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEsc(x.title)}`, `TRIGGER:-P${x.alarmDays ?? 1}D`, 'END:VALARM', 'END:VEVENT'].join('\r\n');
+  });
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//catlab//TW', 'X-WR-CALNAME:貓咪提醒', ...ev, 'END:VCALENDAR'].join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
-  a.download = 'reminder.ics'; a.click();
+  a.download = filename; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function downloadICS(title, date, desc) { downloadICSList([{ uid: uid(), title, date, desc, alarmDays: 3 }], 'reminder.ics'); }
+async function allReminders() {
+  const out = [], t = today();
+  for (const c of await dbAll('cats')) {
+    const ctx = await loadCat(c.id), due = nextDue(ctx);
+    if (due && due >= t) out.push({ uid: `due-${c.id}-${due}`, title: `🩸 ${c.name} 血檢`, date: due, alarmDays: 3 });
+  }
+  for (const s of await dbAll('supplies')) {
+    if (typeof isDone === 'function' && isDone(s)) continue;
+    if (s.expiry && s.expiry >= t) out.push({ uid: `exp-${s.id}-${s.expiry}`, title: `⏳ ${s.name} 到期`, date: s.expiry, alarmDays: 7 });
+    const nx = nextCycle(s);
+    if (nx) out.push({ uid: `cyc-${s.id}-${nx}`, title: `🔁 ${s.name}`, date: nx < t ? t : nx, alarmDays: 1 });
+    if (s.openedAt && s.openDays) { const d = addDays(s.openedAt, +s.openDays); if (d >= t) out.push({ uid: `open-${s.id}-${d}`, title: `⏳ ${s.name} 開封期限`, date: d, alarmDays: 1 }); }
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+async function attentionCount() {
+  const al = await supplyAlerts();
+  let n = al.bad.length + al.warn.length;
+  for (const c of await dbAll('cats')) { const d = nextDue(await loadCat(c.id)); if (d && daysBetween(today(), d) <= 7) n++; }
+  return n;
+}
+async function updateBadge() {
+  if (!('setAppBadge' in navigator) || !window.Notification || Notification.permission !== 'granted') return;
+  const n = await attentionCount();
+  if (n) navigator.setAppBadge(n); else navigator.clearAppBadge();
 }
 
 /* ---------- 單隻貓的資料 ---------- */
@@ -274,7 +304,7 @@ function eventRow(e) {
   const t = evType(e.type);
   const href = e.type === 'weight' ? catURL(e.catId, { tab: 'weight', edit: e.id }) : `#/event/${e.id}/edit`;
   return `<a class="evrow" href="${href}"><span class="evi" aria-hidden="true">${t.icon}</span>
-    <div><b>${esc(e.title || t.label)}</b><div class="muted">${fmtDate(e.date)} · ${t.label}${e.type === 'weight' && e.value != null ? ` · ${esc(e.value)} kg` : ''}</div>
+    <div><b>${esc(e.title || t.label)}</b><div class="muted">${e.isRange ? `${fmtDate(e.date)} – ${e.endDate ? fmtDate(e.endDate) : '持續中'}` : fmtDate(e.date)} · ${t.label}${e.type === 'weight' && e.value != null ? ` · ${esc(e.value)} kg` : ''}</div>
     ${e.note ? `<div class="muted clamp">${esc(e.note)}</div>` : ''}</div></a>`;
 }
 
@@ -307,6 +337,9 @@ function openAttachment(p) {
 /* ================= 路由 ================= */
 window.addEventListener('hashchange', route);
 async function route() {
+  // 換頁時關掉還開著的面板
+  $$('.sheet-ov').forEach(x => x.remove());
+  document.body.classList.remove('noscroll');
   const [path, qs] = (location.hash.slice(1) || '/').split('?');
   const p = path.split('/').filter(Boolean), q = new URLSearchParams(qs || '');
   try {
@@ -317,7 +350,7 @@ async function route() {
     if (p[0] === 'report' && p[1] === 'new') return await viewReportForm(null, q.get('cat'));
     if (p[0] === 'report' && p[2] === 'edit') return await viewReportForm(p[1]);
     if (p[0] === 'report') return await gotoReport(p[1]);
-    if (p[0] === 'event' && p[1] === 'new') return await viewEventForm(null, q.get('cat'), q.get('date'), q.get('type'));
+    if (p[0] === 'event' && p[1] === 'new') return await viewEventForm(null, q.get('cat'), q.get('date'), q.get('type'), q.get('range'));
     if (p[0] === 'supplies') return await viewSupplies(q);
     if (p[0] === 'supply' && p[1] === 'new') return await viewSupplyForm(null, q);
     if (p[0] === 'supply' && p[2] === 'edit') return await viewSupplyForm(p[1], q);
@@ -327,6 +360,8 @@ async function route() {
   } catch (e) {
     console.error(e);
     render(`<p class="err">發生錯誤：${esc(e.message)}</p>`, { back: '#/' });
+  } finally {
+    updateBadge().catch(() => {});
   }
 }
 async function gotoReport(id) {
@@ -455,7 +490,7 @@ function tabOverview(ctx) {
       <div class="muted">${esc(last.clinic)}</div></div>${badgeHTML(last)}</div>
       ${abn.length ? `<div class="chips">${abn.map(i => {
         const f = flagOf(last.values[i.key], last.ranges?.[i.key]), d = deltaTxt(deltaOf(ctx, i.key, last));
-        return `<span class="chip flag-${f}">${esc(i.abbr)} ${esc(last.values[i.key])}${flagMark(f)}${d ? `<small>${d}</small>` : ''}</span>`;
+        return `<span class="chip flag-${f}" data-gloss="${esc(i.key)}">${esc(i.abbr)} ${esc(last.values[i.key])}${flagMark(f)}${d ? `<small>${d}</small>` : ''}</span>`;
       }).join('')}</div><div class="muted small" style="margin-top:6px">小字是和上一次相比的變化</div>` : ''}
     </a>`;
   }
@@ -504,7 +539,7 @@ function reportTablesHTML(ctx, r) {
       <tr><th>項目</th><th class="ra">數值</th><th class="ra">比上次</th><th class="ra">參考範圍</th></tr>
       ${gi.map(i => {
         const f = flagOf(r.values[i.key], r.ranges?.[i.key]);
-        return `<tr class="${f ? 'abn-' + f : ''}"><td class="nm">${esc(i.abbr)}<small>${esc(i.name)}</small></td>
+        return `<tr class="${f ? 'abn-' + f : ''}"><td class="nm" data-gloss="${esc(i.key)}"><span class="gltap">${esc(i.abbr)}</span><small>${esc(i.name)}</small></td>
           <td class="v ${f ? 'flag-' + f : ''}">${esc(r.values[i.key])}${flagMark(f)}<small>${esc(i.unit)}</small></td>
           <td class="d">${deltaTxt(deltaOf(ctx, i.key, r))}</td>
           <td class="r">${rangeTxt(r.ranges?.[i.key])}</td></tr>`;
@@ -541,7 +576,7 @@ async function tabReports(ctx, q) {
       const gi = used.filter(i => i.group === g);
       if (!gi.length) continue;
       rows += `<tr class="gh"><th class="sticky">${g}</th>${cols.map(() => '<td></td>').join('')}</tr>`;
-      rows += gi.map(i => `<tr data-key="${esc(i.key)}"><th class="sticky">${esc(i.abbr)}<small>${esc(i.unit)}</small></th>
+      rows += gi.map(i => `<tr data-key="${esc(i.key)}"><th class="sticky" data-gloss="${esc(i.key)}"><span class="gltap">${esc(i.abbr)}</span><small>${esc(i.unit)}</small></th>
         ${cols.map(r => {
           const raw = r.values?.[i.key], f = flagOf(raw, r.ranges?.[i.key]);
           return `<td class="${f ? 'flag-' + f : ''}">${raw != null && raw !== '' ? esc(raw) + flagMark(f) : '<span class="muted">–</span>'}</td>`;
@@ -556,14 +591,13 @@ async function tabReports(ctx, q) {
           <div class="matrix-wrap" id="mw"><table class="matrix">
             <thead><tr><th class="sticky">項目</th>${cols.map((r, ci) => `<th><a href="${catURL(id, { tab: 'reports', view: 'paged', i: cols.length - 1 - ci })}">${fmtDate(r.date)}</a></th>`).join('')}</tr></thead>
             <tbody>${rows || `<tr><td class="muted" style="text-align:left">沒有符合的項目</td></tr>`}</tbody></table></div>
-          <div class="muted small" style="padding:6px 10px">點項目看折線圖，點日期看那一份報告。左右滑動看更多日期。</div>
+          <div class="muted small" style="padding:6px 10px">點項目名稱看白話說明，點日期看那一份報告。左右滑動看更多日期。</div>
         </div>
         <button class="btn block" id="csv">匯出 CSV（可用 Excel／Numbers 開）</button>`,
       after() {
         const mw = $('#mw'); mw.scrollLeft = mw.scrollWidth;
         const upd = () => location.replace(catURL(id, { tab: 'reports', view: 'all', abn: $('#abn').checked ? '1' : '', grp: $('#grp').value }));
         $('#abn').onchange = upd; $('#grp').onchange = upd;
-        $$('.matrix tbody tr[data-key] th').forEach(th => th.onclick = () => { location.hash = catURL(id, { tab: 'charts', item: th.parentElement.dataset.key }); });
         $('#csv').onclick = () => {
           const cell = s => `"${String(s ?? '').replace(/"/g, '""')}"`;
           const lines = [['項目', '名稱', '單位', ...cols.map(r => r.date)].map(cell).join(',')];
@@ -613,15 +647,22 @@ async function tabReports(ctx, q) {
   };
 }
 
-/* ---------- 圖表：單項 / 多項並列 ---------- */
+/* ---------- 圖表：單項 / 對照 / 多項並列 ---------- */
 function tabCharts(ctx, q) {
   const id = ctx.cat.id, mode = q.get('mode') || 'single', range = q.get('range') || 'all', from = rangeFrom(range);
   const showEv = q.get('ev') !== '0';
   const all = itemsWithData(ctx);
-  const segH = seg([['single', '單項折線圖'], ['multi', '多項並列']], mode, v => catURL(id, { tab: 'charts', mode: v, range, item: q.get('item') }));
+  const keep = { range, item: q.get('item'), items: q.get('items'), ev: q.get('ev') };
+  const segH = seg([['single', '單項'], ['compare', '對照'], ['multi', '多項並列']], mode, v => catURL(id, { tab: 'charts', ...keep, mode: v }));
   const rangeH = `<div class="chips-nav">${[['all', '全部'], ['3y', '近3年'], ['2y', '近2年'], ['1y', '近1年']]
-    .map(([k, l]) => `<a class="chipbtn ${k === range ? 'on' : ''}" href="${catURL(id, { tab: 'charts', mode, range: k, item: q.get('item'), abn: q.get('abn'), ev: q.get('ev') })}">${l}</a>`).join('')}</div>`;
+    .map(([k, l]) => `<a class="chipbtn ${k === range ? 'on' : ''}" href="${catURL(id, { tab: 'charts', ...keep, mode, range: k, abn: q.get('abn') })}">${l}</a>`).join('')}</div>`;
   if (!all.length) return { html: segH + `<div class="empty">至少要有一份報告（或一筆體重）才能畫圖</div>` };
+  const evs = showEv ? ctx.events.filter(e => e.type !== 'weight' && (!from || (e.isRange ? (e.endDate || today()) >= from : e.date >= from))) : [];
+  const evToggle = `<label class="check" style="margin:8px 0 0"><input type="checkbox" id="ev" ${showEv ? 'checked' : ''}> 在圖上標出日曆事件</label>`;
+  const noRangeHint = !ctx.events.some(e => e.isRange)
+    ? `<div class="note">💡 在日曆新增「一段期間」的事件，例如開始吃處方飼料、皮下點滴療程，就會以色帶顯示在圖上，方便比較治療前後的變化。
+        <a class="btn sm" style="margin-top:8px" href="#/event/new?cat=${id}&type=treatment&range=1">＋ 新增期間事件</a></div>` : '';
+  const bindEv = () => { $('#ev').onchange = e => location.replace(catURL(id, { tab: 'charts', ...keep, mode, ev: e.target.checked ? '' : '0' })); };
 
   if (mode === 'multi') {
     const onlyAbn = q.get('abn') === '1';
@@ -642,11 +683,35 @@ function tabCharts(ctx, q) {
     };
   }
 
+  if (mode === 'compare') {
+    let keys = (q.get('items') || '').split(',').filter(k => all.some(i => i.key === k));
+    if (!keys.length) keys = ['CREA', 'SDMA', 'PHOS', 'BUN', 'WEIGHT', 'HCT'].filter(k => all.some(i => i.key === k)).slice(0, 3);
+    if (!keys.length) keys = [all[0].key];
+    const panels = keys.map(k => ({ item: itemByKey(ctx, k), pts: seriesOf(ctx, k, from) }));
+    return {
+      html: segH + `<div class="flabel" style="margin-top:0">選擇要對照的指標（最多 4 個，點名稱可切換）</div>
+        <div class="chips-nav wrap">${all.map(i => `<button type="button" class="chipbtn ${keys.includes(i.key) ? 'on' : ''}" data-k="${esc(i.key)}">${esc(i.abbr)}</button>`).join('')}</div>`
+        + rangeH + `<div class="card">
+          <div class="chart-wrap" id="cmp"></div>
+          <div class="muted small" style="margin-top:6px">所有圖共用同一條時間軸。淺藍是參考範圍、紅點超出範圍；彩色色帶是期間事件（例如處方飼料、點滴），◆是單日事件。點圖表看同一天的所有數值。</div>
+          ${evToggle}</div>${noRangeHint}`,
+      after() {
+        drawCompare($('#cmp'), panels, evs, { from });
+        $$('[data-k]').forEach(b => b.onclick = () => {
+          let ks = keys.includes(b.dataset.k) ? keys.filter(k => k !== b.dataset.k) : keys.concat(b.dataset.k);
+          if (ks.length > 4) { toast('最多同時對照 4 個指標'); return; }
+          if (!ks.length) return;
+          location.replace(catURL(id, { tab: 'charts', ...keep, mode, items: ks.join(',') }));
+        });
+        bindEv();
+      },
+    };
+  }
+
   const prefer = ['CREA', 'SDMA', 'BUN', 'PHOS', 'HCT', 'ALT', 'T4', 'GLU'];
   const sel = all.find(i => i.key === q.get('item'))
     || prefer.map(k => all.find(i => i.key === k)).find(i => i && seriesOf(ctx, i.key).length >= 2) || all[0];
   const pts = seriesOf(ctx, sel.key, from);
-  const evs = showEv ? ctx.events.filter(e => (!from || e.date >= from) && e.type !== 'weight') : [];
   const nums = pts.map(p => p.num);
   const outN = pts.filter(p => flagOf(p.raw, p.range || [sel.lo, sel.hi])).length;
   const lastRange = pts.length ? (pts[pts.length - 1].range || [sel.lo, sel.hi]) : [sel.lo, sel.hi];
@@ -658,11 +723,12 @@ function tabCharts(ctx, q) {
   return {
     html: segH + `<select id="item" aria-label="選擇項目">${opts}</select>` + rangeH + `
       <div class="card">
-        <h3>${esc(sel.abbr)} ${sel.name !== sel.abbr ? esc(sel.name) : ''}（${esc(sel.unit)}）
+        <div class="row-between" style="align-items:flex-start"><h3>${esc(sel.abbr)} ${sel.name !== sel.abbr ? esc(sel.name) : ''}（${esc(sel.unit)}）
           ${rangeTxt(lastRange) ? `<br><span class="small" style="font-weight:400">參考範圍 ${rangeTxt(lastRange)}</span>` : ''}</h3>
+          <button type="button" class="btn sm nowrap" data-gloss="${esc(sel.key)}">ⓘ 這是什麼</button></div>
         <div class="chart-wrap" id="chart"></div>
-        <div class="muted small" style="margin-top:6px">淺色區塊是參考範圍，紅點表示超出範圍${evs.length ? '，底部◆是事件' : ''}。點圖表看數值。</div>
-        <label class="check" style="margin:8px 0 0"><input type="checkbox" id="ev" ${showEv ? 'checked' : ''}> 在圖上標出日曆事件</label>
+        <div class="muted small" style="margin-top:6px">淺色區塊是參考範圍，紅點表示超出範圍；彩色色帶是期間事件，◆是單日事件。點圖表看數值。</div>
+        ${evToggle}
       </div>
       ${pts.length ? `<div class="stats">
         <div><span class="muted">最新</span><b>${esc(pts[pts.length - 1].raw)}</b></div>
@@ -678,9 +744,9 @@ function tabCharts(ctx, q) {
         }).join('')}
       </table></div>`,
     after() {
-      drawChart($('#chart'), sel, pts, { events: evs });
-      $('#item').onchange = e => location.replace(catURL(id, { tab: 'charts', mode, range, item: e.target.value, ev: q.get('ev') }));
-      $('#ev').onchange = e => location.replace(catURL(id, { tab: 'charts', mode, range, item: sel.key, ev: e.target.checked ? '' : '0' }));
+      drawCompare($('#chart'), [{ item: sel, pts }], evs, { from });
+      $('#item').onchange = e => location.replace(catURL(id, { tab: 'charts', ...keep, mode, item: e.target.value }));
+      bindEv();
     },
   };
 }
@@ -708,17 +774,19 @@ function tabCalendar(ctx, q) {
     if (x?.r.length) icons.push('🩸');
     x?.e.forEach(e => icons.push(evType(e.type).icon));
     if (ds === due) icons.push('⏰');
-    cells += `<a class="day ${ds === sel ? 'sel' : ''} ${ds === t ? 'today' : ''}" href="${catURL(id, { tab: 'calendar', month, day: ds })}">
+    const inr = ctx.events.some(e => e.isRange && e.date < ds && ds <= (e.endDate || t));
+    cells += `<a class="day ${ds === sel ? 'sel' : ''} ${ds === t ? 'today' : ''} ${inr ? 'inr' : ''}" href="${catURL(id, { tab: 'calendar', month, day: ds })}">
       <span class="dn">${d}</span><span class="dic">${[...new Set(icons)].slice(0, 3).join('')}</span></a>`;
   }
   const dx = byDay[sel] || { r: [], e: [] };
   const desc = [...ctx.reports].reverse();
   const dayList = dx.r.map(r => `<a class="evrow" href="${catURL(id, { tab: 'reports', view: 'paged', i: desc.indexOf(r) })}"><span class="evi">🩸</span>
       <div><b>血檢報告</b><div class="muted">${[esc(r.clinic), abnormalKeys(r).length ? `${abnormalKeys(r).length} 項異常` : '全部正常'].filter(Boolean).join(' · ')}</div></div></a>`).join('')
-    + dx.e.map(eventRow).join('')
+    + ctx.events.filter(e => e.date === sel || (e.isRange && e.date <= sel && sel <= (e.endDate || t)))
+      .map(e => e.isRange && e.date !== sel ? eventRow(e).replace('</b>', `</b> <span class="badge muted">第 ${daysBetween(e.date, sel) + 1} 天</span>`) : eventRow(e)).join('')
     + (sel === due ? `<div class="evrow"><span class="evi">⏰</span><div><b>建議血檢日</b><div class="muted">依每 ${ctx.cat.recheckMonths} 個月計算</div></div></div>` : '');
-  const monthEvents = ctx.events.filter(e => e.date.startsWith(month));
-  const legend = EVENT_TYPES.map(t => `${t.icon} ${t.label}`).join('　') + '　🩸 血檢　⏰ 建議血檢日';
+  const monthEvents = ctx.events.filter(e => e.date.startsWith(month) || (e.isRange && e.date <= `${month}-31` && (e.endDate || t) >= `${month}-01`));
+  const legend = EVENT_TYPES.map(t => `${t.icon} ${t.label}`).join('　') + '　🩸 血檢　⏰ 建議血檢日　▁ 期間進行中';
   return {
     html: `<div class="card cal">
         <div class="row-between calhead">
@@ -738,31 +806,45 @@ function tabCalendar(ctx, q) {
 }
 
 /* ================= 事件表單 ================= */
-async function viewEventForm(id, catId, date, type) {
-  const e = id ? await dbGet('events', id) : { id: uid(), catId, date: date || today(), type: evType(type).k === type ? type : 'visit', title: '', note: '', value: null };
+async function viewEventForm(id, catId, date, type, isRange) {
+  const e = id ? await dbGet('events', id) : { id: uid(), catId, date: date || today(), type: evType(type).k === type ? type : 'visit', title: '', note: '', value: null, isRange: isRange === '1', endDate: '' };
   if (!e) return (location.hash = '#/');
   const c = await dbGet('cats', e.catId);
   if (!c) return (location.hash = '#/');
   const back = catURL(e.catId, { tab: 'calendar', day: e.date });
   render(`<form id="f" class="card">
-    <label class="field"><span>日期 *</span><input name="date" type="date" required value="${esc(e.date)}"></label>
+    <label class="field"><span id="dlabel">日期 *</span><input name="date" type="date" required value="${esc(e.date)}"></label>
     <div class="field"><span class="muted small">類型</span><div class="typegrid">
       ${EVENT_TYPES.map(t => `<label class="typebtn"><input type="radio" name="type" value="${t.k}" ${t.k === e.type ? 'checked' : ''}><span>${t.icon}<br>${t.label}</span></label>`).join('')}
     </div></div>
+    <div id="rangebox"><label class="check"><input type="checkbox" name="isRange" ${e.isRange ? 'checked' : ''}> 這是一段期間（例如：吃處方飼料、打皮下點滴、用藥療程）</label>
+      <div id="rf" class="field"><span class="muted small">結束日期</span>
+        <div class="row-between"><input type="date" name="endDate" value="${esc(e.endDate || '')}" style="flex:1">
+        <label class="check" style="margin:0;flex:none"><input type="checkbox" name="ongoing" ${e.isRange && !e.endDate ? 'checked' : ''}> 還在持續</label></div></div></div>
     <label class="field" id="wf"><span>體重（kg）</span><input name="value" inputmode="decimal" value="${e.value ?? ''}"></label>
     <label class="field"><span>標題</span><input name="title" value="${esc(e.title)}" placeholder="例如：開始吃腎臟處方飼料、嘔吐、回診"></label>
     <label class="field"><span>備註</span><textarea name="note">${esc(e.note)}</textarea></label>
     <button class="btn primary block">儲存</button>
     ${id ? `<div class="btnrow"><button type="button" id="del" class="btn danger">刪除事件</button></div>` : ''}
   </form>`, { title: `${c.name} · ${id ? '編輯事件' : '新增事件'}`, back });
-  const syncW = () => { $('#wf').hidden = $('input[name=type]:checked').value !== 'weight'; };
-  $$('input[name=type]').forEach(r => r.onchange = syncW); syncW();
+  const f0 = $('#f');
+  const syncW = () => {
+    const w = $('input[name=type]:checked').value === 'weight', r = !w && f0.isRange.checked;
+    $('#wf').hidden = !w; $('#rangebox').hidden = w; $('#rf').hidden = !r;
+    f0.endDate.disabled = f0.ongoing.checked;
+    $('#dlabel').textContent = r ? '開始日期 *' : '日期 *';
+  };
+  f0.addEventListener('change', syncW); syncW();
   $('#f').onsubmit = async ev => {
     ev.preventDefault();
     const fd = new FormData(ev.target);
     e.date = fd.get('date'); e.type = fd.get('type');
     e.title = String(fd.get('title') || '').trim(); e.note = String(fd.get('note') || '').trim();
     e.value = e.type === 'weight' ? numOf(fd.get('value')) : null;
+    e.isRange = e.type !== 'weight' && !!fd.get('isRange');
+    e.endDate = e.isRange && !fd.get('ongoing') ? String(fd.get('endDate') || '') : '';
+    if (e.isRange && !fd.get('ongoing') && !e.endDate) return alert('請填結束日期，或勾選「還在持續」');
+    if (e.endDate && e.endDate < e.date) return alert('結束日期不能早於開始日期');
     if (e.type === 'weight' && e.value == null) return alert('請輸入體重');
     await dbPut('events', e); toast('已儲存');
     location.hash = catURL(e.catId, { tab: 'calendar', day: e.date });
@@ -937,6 +1019,14 @@ async function viewSettings() {
       </div>`).join('')}</div></details>`;
   }).join('');
   render(`
+    <div class="card"><h2>桌面提醒</h2>
+      <div class="muted">網頁 app 無法做 iOS 桌面小工具，改用這兩個方法在不打開 app 時也看得到提醒：</div>
+      <div class="btnrow" style="flex-direction:column">
+        <button id="icsall" class="btn primary">📅 把所有倒數加入 iPhone 行事曆</button>
+        <button id="badge" class="btn">🔴 在 App 圖示顯示提醒數字</button></div>
+      <div class="note">• 行事曆：會加入下次血檢、用品到期、週期處理日，並提前提醒。加入後，iPhone 內建的「行事曆」桌面小工具和鎖定畫面小工具就能看到倒數。日期變動後可以再加入一次（舊的可在行事曆裡刪除）。<br>
+        • 圖示數字：顯示「需要注意的用品＋7 天內要血檢」的數量，需要 iOS 16.4 以上並從主畫面圖示開啟本 app。</div>
+    </div>
     <div class="card"><h2>備份</h2>
       <div class="muted">資料只存在這支手機的這個 app 裡。換手機、刪除 app 或清除 Safari 資料都會不見，請定期匯出備份（存到「檔案」或 iCloud Drive）。</div>
       <div class="btnrow"><button id="exp" class="btn primary">匯出備份</button>
@@ -986,6 +1076,18 @@ async function viewSettings() {
     await dbPut('kv', cur, 'items'); toast('已新增'); viewSettings();
   };
   $('#exp').onclick = exportBackup;
+  $('#icsall').onclick = async () => {
+    const list = await allReminders();
+    if (!list.length) return alert('目前沒有未來的提醒日期。\n先在貓咪資料設定血檢間隔，或幫用品填有效期限／週期。');
+    if (!confirm(`將加入 ${list.length} 個提醒：\n` + list.slice(0, 8).map(x => `${fmtDate(x.date)} ${x.title}`).join('\n') + (list.length > 8 ? '\n…' : '') + '\n\n接著在 iPhone 上選「全部加入」。')) return;
+    downloadICSList(list, 'cat-reminders.ics');
+  };
+  $('#badge').onclick = async () => {
+    if (!('setAppBadge' in navigator) || !window.Notification) return alert('這個功能需要 iOS 16.4 以上，並且從主畫面的 app 圖示開啟（不是 Safari 分頁）。');
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') return alert('沒有取得通知權限。可以到 iPhone「設定 → 通知 → 貓咪血檢」開啟後再試一次。');
+    await updateBadge(); toast(`已開啟，目前 ${await attentionCount()} 項需要注意`);
+  };
   $('#imp').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importBackup(f); };
 }
 
