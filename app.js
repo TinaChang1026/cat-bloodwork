@@ -1258,13 +1258,14 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     try { t = await navigator.clipboard.readText(); }
     catch { return alert('無法讀取剪貼簿，請在下方文字框長按選「貼上」，再按「辨識貼上的文字」。'); }
     if (!t.trim()) return alert('剪貼簿是空的。請先按①用捷徑選照片，辨識完再回來按②。');
+    if (t === lastPasted) return alert('這批文字剛剛已經辨識過了，結果在上方綠色框。\n要辨識新的照片，請先按①重新跑一次捷徑。');
     $('#pastetxt').value = t;
     $('#pastego').click();
   };
   // 從捷徑回到 app 時，提醒按②
   const onBack = () => { if (document.visibilityState === 'visible' && $('#pastenow')) { const b = $('#pastenow'); b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); } };
   document.onvisibilitychange = onBack;   // 用屬性指定，重複進入表單也只會有一個
-  let pasteRound = 0;
+  let pasteRound = 0, lastPasted = '';
   const pastedKeys = new Set();
   $('#pastego').onclick = () => {
     const text = $('#pastetxt').value;
@@ -1297,7 +1298,9 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     $('#pastetxt').value = '';   // 貼上的文字含飼主個資，用完就清掉、不保存
     $('#pastego').textContent = '辨識下一頁';
     $('#pastetxt').placeholder = '報告還有下一頁？複製下一頁的文字貼在這裡，結果會合併';
-    status.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    lastPasted = text;
+    toast(total ? `✅ 已填入 ${total} 項，請核對黃色欄位` : '找不到可辨識的項目');
+    status.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
   $('#showR').onchange = e => $('#groups').classList.toggle('show-ranges', e.target.checked);
   $('#onlyFilled').onchange = e => {
