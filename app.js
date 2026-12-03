@@ -609,6 +609,9 @@ function tabOverview(ctx) {
   };
 }
 
+// iPhone「捷徑」的名稱：app 用這個名字打開捷徑
+const SHORTCUT_NAME = '貓咪報告辨識';
+
 /* ---------- 新增報告：先選要新增哪一種 ---------- */
 const ADD_REPORT_OPTS = [
   { icon: '🩸', label: '院內血液檢查', desc: '血球、生化（例如 IDEXX）。可以拍照，或貼上報告文字自動辨識', q: '' },
@@ -1092,8 +1095,25 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       <div id="status" class="note" hidden></div>
       <div class="photos" id="phs" style="margin-top:10px"></div>
       <details class="pastebox" ${id ? '' : 'open'}>
-        <summary>📋 貼上報告文字（用 iPhone「原況文字」，最準確）</summary>
-        <div class="muted small" style="margin:6px 0">在「照片」打開報告照片 → 點右下角的「原況文字」圖示 → 長按文字選「全選」→「拷貝」，再貼到下面。報告有好幾頁：可以一次貼兩頁，或辨識完一頁再貼下一頁，結果會合併。照片可以另外用上面的按鈕附上（不必再勾自動辨識）。</div>
+        <summary>📋 用 iPhone 內建辨識（最準確）</summary>
+        <div class="scbox">
+          <b>⚡ 最快：用「捷徑」一次辨識好幾頁照片</b>
+          <div class="btnrow" style="margin-top:8px"><a class="btn" id="runsc" href="shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}">① 選照片</a><button type="button" class="btn primary" id="pastenow">② 貼上並辨識</button></div>
+          <div class="muted small" style="margin-top:6px">按①選報告照片（可多張），捷徑辨識完回到這裡按②。</div>
+          <details class="schelp"><summary>第一次使用：建立捷徑（約 3 分鐘，只要做一次）</summary>
+            <ol>
+              <li>打開 iPhone 的「捷徑」app，按右上角「＋」新增捷徑。</li>
+              <li>按最上方的名稱，改成 <b>${SHORTCUT_NAME}</b>（要一字不差）。</li>
+              <li>搜尋動作「<b>選取照片</b>」加入，點它旁邊的箭頭，打開「<b>選取多個</b>」。</li>
+              <li>搜尋「<b>重複</b>」，加入「<b>重複每一個項目</b>」。</li>
+              <li>搜尋「<b>擷取文字</b>」，加入「<b>從影像擷取文字</b>」，拖到「重複」和「結束重複」中間；影像選「<b>重複項目</b>」。</li>
+              <li>在「結束重複」下面，搜尋加入「<b>合併文字</b>」，輸入選「<b>重複結果</b>」，用「<b>新行</b>」合併。</li>
+              <li>最後搜尋加入「<b>拷貝到剪貼板</b>」，按「完成」。</li>
+            </ol>
+            之後在這裡按①就會打開這個捷徑。也可以在「照片」選好照片後按分享，直接執行它（要在捷徑設定裡打開「在分享表單中顯示」）。
+          </details>
+        </div>
+        <div class="muted small" style="margin:10px 0 6px"><b>或手動複製：</b>在「照片」打開報告照片 → 點右下角的「原況文字」圖示 → 長按文字選「全選」→「拷貝」，再貼到下面。報告有好幾頁：可以一次貼兩頁，或辨識完一頁再貼下一頁，結果會合併。照片可以另外用上面的按鈕附上（不必再勾自動辨識）。</div>
         <textarea id="pastetxt" placeholder="在這裡貼上報告文字" autocomplete="off"></textarea>
         <div class="btnrow" style="margin-top:6px"><button type="button" class="btn" id="pasteclip">從剪貼簿貼上</button><button type="button" class="btn primary" id="pastego">辨識貼上的文字</button></div>
       </details>
@@ -1232,6 +1252,18 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     try { const t = await navigator.clipboard.readText(), ta = $('#pastetxt'); ta.value = ta.value.trim() ? ta.value + '\n' + t : t; }
     catch { alert('無法讀取剪貼簿，請在文字框長按選「貼上」。'); }
   };
+  // 捷徑辨識完放在剪貼簿：一鍵貼上並辨識（每一批照片是新的內容，取代文字框）
+  $('#pastenow').onclick = async () => {
+    let t = '';
+    try { t = await navigator.clipboard.readText(); }
+    catch { return alert('無法讀取剪貼簿，請在下方文字框長按選「貼上」，再按「辨識貼上的文字」。'); }
+    if (!t.trim()) return alert('剪貼簿是空的。請先按①用捷徑選照片，辨識完再回來按②。');
+    $('#pastetxt').value = t;
+    $('#pastego').click();
+  };
+  // 從捷徑回到 app 時，提醒按②
+  const onBack = () => { if (document.visibilityState === 'visible' && $('#pastenow')) { const b = $('#pastenow'); b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); } };
+  document.onvisibilitychange = onBack;   // 用屬性指定，重複進入表單也只會有一個
   let pasteRound = 0;
   const pastedKeys = new Set();
   $('#pastego').onclick = () => {

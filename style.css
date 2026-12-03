@@ -548,3 +548,13 @@ details.group > summary .small { margin-left: auto; margin-right: 10px; font-wei
 .addopt b { display: block; font-size: 17px; }
 .addopt small { display: block; color: var(--text-2); font-size: 13px; margin-top: 3px; line-height: 1.4; }
 .addopt .chev { color: var(--text-2); font-size: 22px; }
+
+/* v19 捷徑辨識 */
+.scbox { margin: 10px 0 4px; padding: 12px; border-radius: var(--radius); background: var(--band); }
+.scbox .btnrow .btn { flex: 1; text-align: center; }
+.schelp { margin-top: 8px; font-size: 14px; line-height: 1.6; color: var(--text-2); }
+.schelp ol, .schelp b { color: var(--text); }
+.schelp summary { color: var(--accent-ink); font-size: 14px; }
+.schelp ol { margin: 8px 0; padding-left: 20px; line-height: 1.6; font-size: 14px; }
+@keyframes pulse { 0%, 100% { transform: none; } 50% { transform: scale(1.06); box-shadow: 0 0 0 6px rgba(37,125,224,.25); } }
+.pulse { animation: pulse .6s ease-in-out 3; }
