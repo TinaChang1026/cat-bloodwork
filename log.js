@@ -1,5 +1,5 @@
 'use strict';
-/* ================= 日常紀錄：飲食、飲水、排便、排尿、症狀、用藥… ================= */
+/* ================= 日常紀錄：飲食、飲水、便便、尿尿、症狀、用藥… ================= */
 
 // 各類型要填的欄位
 const LOG_CFG = {
@@ -145,8 +145,8 @@ async function viewLog(q) {
   const todayEv = events.filter(e => e.date === today() && (!cat || e.catId === cat));
   const water = todayEv.filter(e => e.type === 'water').reduce((s, e) => s + (e.value || 0), 0);
   const count = k => todayEv.filter(e => e.type === k).length;
-  const sum = [water ? `飲水 ${fmtNum(water)} ml` : '', count('diet') ? `飲食 ${count('diet')} 次` : '', count('stool') ? `排便 ${count('stool')} 次` : '',
-    count('urine') ? `排尿 ${count('urine')} 次` : '', todayEv.some(isAbnEvent) ? '有異常紀錄' : ''].filter(Boolean);
+  const sum = [water ? `飲水 ${fmtNum(water)} ml` : '', count('diet') ? `飲食 ${count('diet')} 次` : '', count('stool') ? `便便 ${count('stool')} 次` : '',
+    count('urine') ? `尿尿 ${count('urine')} 次` : '', todayEv.some(isAbnEvent) ? '有異常紀錄' : ''].filter(Boolean);
 
   const dow = d => '日一二三四五六'[new Date(d + 'T00:00').getDay()];
   let h = `<div class="quickrow">${QUICK_TYPES.map(k => { const t = evType(k);
@@ -158,7 +158,7 @@ async function viewLog(q) {
       <label><span>類型</span><select id="ft"><option value="">全部</option><option value="report" ${type === 'report' ? 'selected' : ''}>檢驗報告</option>${EVENT_TYPES.map(t => `<option value="${t.k}" ${t.k === type ? 'selected' : ''}>${t.icon} ${t.label}</option>`).join('')}</select></label>
       <label><span>日期</span><select id="fr">${[['7', '近 7 天'], ['30', '近 30 天'], ['90', '近 3 個月'], ['all', '全部']].map(([v, l]) => `<option value="${v}" ${v === range ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     </div>`;
-  if (!list.length) h += `<div class="empty"><div class="big">${ic('list')}</div>${events.length || reports.length ? '這段期間沒有符合的紀錄' : '還沒有紀錄<br>點上面的按鈕，快速記下今天的飲食、喝水、排便…'}</div>`;
+  if (!list.length) h += `<div class="empty"><div class="big">${ic('list')}</div>${events.length || reports.length ? '這段期間沒有符合的紀錄' : '還沒有紀錄<br>點上面的按鈕，快速記下今天的飲食、喝水、便便…'}</div>`;
   let lastDate = '';
   for (const x of list) {
     if (x.date !== lastDate) {

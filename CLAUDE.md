@@ -33,7 +33,7 @@
 | `supplies.js` | 用品頁：常用品項 PRESETS、三種提醒（用量／週期／純記錄）、狀態 `supplyStatus` |
 | `weight.js` | 體重分頁、快速記錄面板（含體溫）、單位 kg／台斤（600 g）／g |
 | `glossary.js` | 指標白話小百科 GLOSSARY、日常照護建議 CARE（`careOf`），點任何 `[data-gloss]` 開說明面板 |
-| `log.js` | 日常紀錄：飲食、飲水、排便、排尿、症狀、用藥的快速面板（`openLogSheet`）、時間軸頁 `#/log`，`[data-logedit]`／`[data-logadd]` 全域點擊 |
+| `log.js` | 日常紀錄：飲食、飲水、便便、尿尿、症狀、用藥的快速面板（`openLogSheet`）、時間軸頁 `#/log`，`[data-logedit]`／`[data-logadd]` 全域點擊 |
 | `dropbox.js` | Dropbox 自動備份（OAuth PKCE，授權碼複製貼上）；`markDirty()` 在資料寫入後 15 秒自動備份 |
 | `db.js` | IndexedDB：`tx`、`dbGet`／`dbAll`／`dbPut`…、刪除報告／貓咪 |
 | `items.js` | `GROUPS`、`DEFAULT_ITEMS`、`getItems`、體重項目 |
@@ -104,6 +104,8 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 → v35 首頁體重數字稍微收斂（16px；v37 字重再降為 500；v38 顏色介於主要與次要文字之間；v39 字重回到 600；v40 顏色再淡；v41 使用者從預覽選定：字重 600、顏色主要文字 65%＋次要文字 35%），層次：名字（20px 粗）＞體重＞其他資訊。
 
 → v36 新增報告「僅存檔」面板補上和 OCR 相同格式的說明行（標題＋說明、三顆按鈕、下方提示），兩個面板版面一致。
+
+→ v42 日常紀錄的「排便／排尿」改名「便便／尿尿」（只改顯示名稱，type 仍是 stool／urine）。
 
 ## 目前待辦／已知限制
 

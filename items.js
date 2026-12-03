@@ -95,8 +95,8 @@ const CHART_GROUPS = [...GROUPS, '體重'];
 const EVENT_TYPES = [
   { k: 'diet', label: '飲食', icon: 'fork' },
   { k: 'water', label: '飲水', icon: 'glass' },
-  { k: 'stool', label: '排便', icon: 'stool' },
-  { k: 'urine', label: '排尿', icon: 'drops' },
+  { k: 'stool', label: '便便', icon: 'stool' },
+  { k: 'urine', label: '尿尿', icon: 'drops' },
   { k: 'weight', label: '體重', icon: 'scale' },
   { k: 'symptom', label: '症狀', icon: 'thermo' },
   { k: 'med', label: '用藥', icon: 'pill' },
