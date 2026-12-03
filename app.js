@@ -55,7 +55,13 @@ async function deleteCat(id) {
 
 /* ================= 檢驗項目與預設參考範圍 ================= */
 // 參考範圍為常見貓用數值，各檢驗所不同，可在「設定」或每份報告裡修改
-const GROUPS = ['血球', '腎臟', '肝膽', '蛋白質', '電解質／礦物質', '其他'];
+const GROUPS = ['血球', '白血球比例', '腎臟', '肝膽', '蛋白質', '血糖血脂', '胰臟／肌肉', '電解質／礦物質',
+  '血氣分析', '心臟', '內分泌', '發炎', '凝血', '傳染病快篩', '其他'];
+// 新增報告時預設展開的分類（其他分類收合，有填才展開）
+const CORE_GROUPS = ['血球', '腎臟', '肝膽', '蛋白質', '血糖血脂', '電解質／礦物質'];
+// [縮寫, 名稱, 單位, 下限, 上限, 分類, 其他設定]
+// 下限／上限留 null 的項目：各儀器差異大，以報告上的範圍為準
+// qual = 陰性／陽性；snap = 可以填數值，也可以填 Normal／Abnormal
 const DEFAULT_ITEMS = [
   ['RBC', '紅血球', 'M/µL', 6.54, 12.2, '血球'],
   ['HCT', '血容比', '%', 30.3, 52.3, '血球'],
@@ -63,6 +69,7 @@ const DEFAULT_ITEMS = [
   ['MCV', '平均紅血球體積', 'fL', 35.9, 53.1, '血球'],
   ['MCH', '平均紅血球血紅素', 'pg', 11.8, 17.3, '血球'],
   ['MCHC', '平均紅血球血紅素濃度', 'g/dL', 28.1, 35.8, '血球'],
+  ['RDW', '紅血球分布寬度', '%', null, null, '血球'],
   ['RETIC', '網狀紅血球', 'K/µL', 3, 50, '血球'],
   ['WBC', '白血球', 'K/µL', 2.87, 17.02, '血球'],
   ['NEU', '嗜中性球', 'K/µL', 1.48, 10.29, '血球'],
@@ -71,29 +78,59 @@ const DEFAULT_ITEMS = [
   ['EOS', '嗜酸性球', 'K/µL', 0.17, 1.57, '血球'],
   ['BASO', '嗜鹼性球', 'K/µL', 0.01, 0.26, '血球'],
   ['PLT', '血小板', 'K/µL', 151, 600, '血球'],
+  ['MPV', '平均血小板體積', 'fL', null, null, '血球'],
+  ['NEU%', '嗜中性球比例', '%', null, null, '白血球比例', { key: 'NEUP' }],
+  ['LYM%', '淋巴球比例', '%', null, null, '白血球比例', { key: 'LYMP' }],
+  ['MONO%', '單核球比例', '%', null, null, '白血球比例', { key: 'MONOP' }],
+  ['EOS%', '嗜酸性球比例', '%', null, null, '白血球比例', { key: 'EOSP' }],
+  ['BASO%', '嗜鹼性球比例', '%', null, null, '白血球比例', { key: 'BASOP' }],
   ['BUN', '尿素氮', 'mg/dL', 16, 36, '腎臟'],
   ['CREA', '肌酸酐', 'mg/dL', 0.8, 2.4, '腎臟'],
   ['SDMA', '對稱性二甲基精胺酸', 'µg/dL', 0, 14, '腎臟'],
-  ['PHOS', '磷', 'mg/dL', 3.1, 7.5, '腎臟'],
+  ['PHOS', '無機磷', 'mg/dL', 3.1, 7.5, '腎臟'],
   ['ALT', '丙胺酸轉胺酶', 'U/L', 12, 130, '肝膽'],
   ['AST', '天門冬胺酸轉胺酶', 'U/L', 0, 48, '肝膽'],
   ['ALKP', '鹼性磷酸酶', 'U/L', 14, 111, '肝膽'],
   ['GGT', 'γ-麩胺醯轉移酶', 'U/L', 0, 4, '肝膽'],
   ['TBIL', '總膽紅素', 'mg/dL', 0, 0.9, '肝膽'],
+  ['NH3', '血氨', 'µmol/L', 0, 95, '肝膽'],
+  ['BA', '膽汁酸', 'µmol/L', null, null, '肝膽'],
   ['TP', '總蛋白', 'g/dL', 5.7, 8.9, '蛋白質'],
   ['ALB', '白蛋白', 'g/dL', 2.2, 4.0, '蛋白質'],
   ['GLOB', '球蛋白', 'g/dL', 2.8, 5.1, '蛋白質'],
+  ['A/G', '白蛋白／球蛋白比值', '', 0.5, null, '蛋白質', { key: 'AG' }],
+  ['GLU', '血糖', 'mg/dL', 71, 159, '血糖血脂'],
+  ['FRU', '果糖胺', 'µmol/L', 191, 349, '血糖血脂'],
+  ['CHOL', '膽固醇', 'mg/dL', 65, 225, '血糖血脂'],
+  ['TRIG', '三酸甘油酯', 'mg/dL', 25, 160, '血糖血脂'],
+  ['fPL', '貓胰臟特異性脂肪酶', 'µg/L', 0, 3.5, '胰臟／肌肉', { snap: true }],
+  ['LIPA', '脂肪酶', 'U/L', 100, 1400, '胰臟／肌肉'],
+  ['AMYL', '澱粉酶', 'U/L', 500, 1500, '胰臟／肌肉'],
+  ['CK', '肌酸激酶', 'U/L', 0, 314, '胰臟／肌肉'],
+  ['LDH', '乳酸去氫酶', 'U/L', null, null, '胰臟／肌肉'],
   ['Na', '鈉', 'mmol/L', 150, 165, '電解質／礦物質'],
   ['K', '鉀', 'mmol/L', 3.5, 5.8, '電解質／礦物質'],
   ['Cl', '氯', 'mmol/L', 112, 129, '電解質／礦物質'],
-  ['Ca', '鈣', 'mg/dL', 7.8, 11.3, '電解質／礦物質'],
-  ['GLU', '血糖', 'mg/dL', 71, 159, '其他'],
-  ['CHOL', '膽固醇', 'mg/dL', 65, 225, '其他'],
-  ['T4', '總甲狀腺素', 'µg/dL', 0.8, 4.7, '其他'],
-  ['fPL', '貓胰臟特異性脂肪酶', 'µg/L', 0, 3.5, '其他'],
-  ['AMYL', '澱粉酶', 'U/L', 500, 1500, '其他'],
-  ['LIPA', '脂肪酶', 'U/L', 100, 1400, '其他'],
-].map(([abbr, name, unit, lo, hi, group]) => ({ key: abbr.toUpperCase(), abbr, name, unit, lo, hi, group }));
+  ['Ca', '總鈣', 'mg/dL', 7.8, 11.3, '電解質／礦物質'],
+  ['iCa', '離子鈣', 'mmol/L', 1.1, 1.4, '電解質／礦物質'],
+  ['Mg', '鎂', 'mg/dL', null, null, '電解質／礦物質'],
+  ['Na/K', '鈉鉀比', '', 27, null, '電解質／礦物質', { key: 'NAK' }],
+  ['pH', '酸鹼值', '', 7.24, 7.4, '血氣分析'],
+  ['pCO2', '二氧化碳分壓', 'mmHg', null, null, '血氣分析'],
+  ['HCO3-', '碳酸氫根', 'mmol/L', 16, 24, '血氣分析', { key: 'HCO3' }],
+  ['tCO2', '總二氧化碳', 'mmol/L', 16, 25, '血氣分析'],
+  ['AnGap', '陰離子間隙', 'mmol/L', null, null, '血氣分析'],
+  ['Lactate', '乳酸', 'mmol/L', 0, 2.5, '血氣分析', { key: 'LAC' }],
+  ['NT-proBNP', '貓心臟生物標記', 'pmol/L', 0, 100, '心臟', { key: 'PROBNP', snap: true }],
+  ['fTnI', '心肌旋轉蛋白 I', 'ng/mL', null, null, '心臟'],
+  ['T4', '總甲狀腺素', 'µg/dL', 0.8, 4.7, '內分泌'],
+  ['fT4', '游離甲狀腺素', '', null, null, '內分泌'],
+  ['SAA', '血清澱粉樣蛋白 A', 'µg/mL', 0, 5, '發炎'],
+  ['PT', '凝血酶原時間', '秒', null, null, '凝血'],
+  ['aPTT', '部分凝血活酶時間', '秒', null, null, '凝血'],
+  ['FIV', '貓愛滋病毒抗體', '', null, null, '傳染病快篩', { qual: true }],
+  ['FeLV', '貓白血病病毒抗原', '', null, null, '傳染病快篩', { qual: true }],
+].map(([abbr, name, unit, lo, hi, group, x = {}]) => ({ key: x.key || abbr.toUpperCase(), abbr, name, unit, lo, hi, group, ...(x.qual ? { qual: true } : {}), ...(x.snap ? { snap: true } : {}) }));
 const WEIGHT_ITEM = { key: 'WEIGHT', abbr: '體重', name: '體重', unit: 'kg', lo: null, hi: null, group: '體重' };
 const CHART_GROUPS = [...GROUPS, '體重'];
 
@@ -112,8 +149,11 @@ const evType = k => EVENT_TYPES.find(t => t.k === k) || EVENT_TYPES[EVENT_TYPES.
 async function getItems() {
   const saved = await dbGet('kv', 'items');
   if (!saved) return DEFAULT_ITEMS.map(i => ({ ...i }));
-  const keys = new Set(saved.map(i => i.key));
-  return saved.concat(DEFAULT_ITEMS.filter(i => !keys.has(i.key)).map(i => ({ ...i })));
+  // 內建項目一律用最新的名稱、分類、順序，只保留使用者改過的參考範圍；自訂項目接在後面
+  const defs = new Set(DEFAULT_ITEMS.map(d => d.key)), savedMap = new Map(saved.map(i => [i.key, i]));
+  const out = DEFAULT_ITEMS.map(d => { const sv = savedMap.get(d.key); return sv ? { ...d, lo: sv.lo, hi: sv.hi } : { ...d }; });
+  saved.filter(i => !defs.has(i.key)).forEach(i => out.push({ ...i, group: GROUPS.includes(i.group) ? i.group : '其他' }));
+  return out;
 }
 
 /* ================= 小工具 ================= */
@@ -129,15 +169,20 @@ const fmtNum = n => n == null ? '' : String(+(+n).toFixed(3));
 function addMonths(s, n) { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1 + n, d)).toISOString().slice(0, 10); }
 function addYears(s, n) { return addMonths(s, 12 * n); }
 const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+// 文字結果：陽性／異常 → 'P'
+const POS_RE = /陽|POS|ABNORMAL|異常|REACTIVE|^\+$/i, NEG_RE = /陰|NEG|NORMAL|正常|^-$/i;
+const isQualText = v => POS_RE.test(v) || NEG_RE.test(v);
 function flagOf(raw, range) {
-  const n = numOf(raw); if (n == null || !range) return '';
+  const n = numOf(raw);
+  if (n == null) { const t = String(raw ?? '').trim(); return t && POS_RE.test(t) && !/NON-?REACTIVE/i.test(t) ? 'P' : ''; }
+  if (!range) return '';
   const [lo, hi] = range;
   if (hi != null && n > hi) return 'H';
   if (lo != null && n < lo) return 'L';
   return '';
 }
-const FLAG_TXT = { H: '▲ 偏高', L: '▼ 偏低', '': '正常' };
-const flagMark = f => f === 'H' ? ' ▲' : f === 'L' ? ' ▼' : '';
+const FLAG_TXT = { H: '▲ 偏高', L: '▼ 偏低', P: '⚠ 陽性／異常', '': '正常' };
+const flagMark = f => f === 'H' ? ' ▲' : f === 'L' ? ' ▼' : f === 'P' ? ' ⚠' : '';
 function rangeTxt(r) {
   if (!r) return '';
   const [lo, hi] = r;
@@ -870,12 +915,13 @@ async function viewReportForm(id, catId) {
     const gi = items.filter(i => i.group === g);
     if (!gi.length) return '';
     const filled = gi.filter(i => r.values[i.key] != null && r.values[i.key] !== '').length;
-    return `<details class="group" data-g="${g}" ${!id || filled ? 'open' : ''}><summary>${g}</summary><div class="items">
+    return `<details class="group" data-g="${g}" ${(!id && CORE_GROUPS.includes(g)) || filled ? 'open' : ''}><summary>${g}${filled ? `<span class="muted small">已填 ${filled}</span>` : ''}</summary><div class="items">
       ${gi.map(i => {
         const rg = r.ranges?.[i.key] || [i.lo, i.hi], v = r.values[i.key] ?? '';
         return `<div class="irow ${v !== '' ? 'filled' : ''}" data-key="${esc(i.key)}">
           <div class="nm"><b>${esc(i.abbr)}</b><small>${esc(i.name)}</small></div>
-          <input class="val" type="text" inputmode="decimal" autocomplete="off" value="${esc(v)}" aria-label="${esc(i.abbr)} 數值">
+          ${i.qual ? `<select class="val" aria-label="${esc(i.abbr)} 結果">${['', '陰性', '陽性'].map(o => `<option value="${o}" ${o === v ? 'selected' : ''}>${o || '—'}</option>`).join('')}${v && !['陰性', '陽性'].includes(v) ? `<option selected>${esc(v)}</option>` : ''}</select>`
+            : `<input class="val" type="text" ${i.snap ? 'list="snapopts"' : 'inputmode="decimal"'} autocomplete="off" value="${esc(v)}" aria-label="${esc(i.abbr)} 數值" ${i.snap ? 'placeholder="數值或 Normal"' : ''}>`}
           <span class="unit">${esc(i.unit)}</span>
           <div class="rng">參考範圍 <input class="lo" type="text" inputmode="decimal" value="${fmtNum(rg[0])}" aria-label="下限"> – <input class="hi" type="text" inputmode="decimal" value="${fmtNum(rg[1])}" aria-label="上限"></div>
         </div>`;
@@ -902,8 +948,9 @@ async function viewReportForm(id, catId) {
     </div>
     <label class="check"><input type="checkbox" id="onlyFilled"> 只顯示已填的項目</label>
     <label class="check"><input type="checkbox" id="showR"> 顯示／修改這份報告的參考範圍</label>
-    <div class="muted small" style="margin-bottom:10px">只要填報告上有的項目，其他留空。可以輸入「&lt;0.1」這類數值。</div>
+    <div class="muted small" style="margin-bottom:10px">只要填報告上有的項目，其他留空。可以輸入「&lt;0.1」這類數值；快篩項目可以填 Normal／Abnormal。少用的分類已收合，點標題展開。</div>
     <div id="groups">${groupsHTML}</div>
+    <datalist id="snapopts"><option value="Normal"><option value="Abnormal"></datalist>
     <div class="note">報告上的項目這裡沒有？到右上角「⚙︎ 設定」新增自訂項目。</div>
     <button class="btn primary block">儲存報告</button>
   </form>`, { title: `${ctx.cat.name} · ${id ? '編輯報告' : '新增報告'}`, back: id ? `#/report/${id}` : catURL(r.catId) });
@@ -973,7 +1020,7 @@ async function viewReportForm(id, catId) {
     $('#groups').classList.toggle('only-filled', e.target.checked);
     $$('#groups details').forEach(d => { d.hidden = e.target.checked && !d.querySelector('.irow.filled'); if (e.target.checked) d.open = true; });
   };
-  $$('.irow .val').forEach(inp => inp.oninput = () => {
+  $$('.irow .val').forEach(inp => inp.oninput = inp.onchange = () => {
     const row = inp.closest('.irow');
     row.classList.toggle('filled', inp.value.trim() !== ''); row.classList.remove('auto', 'warn');
   });
@@ -987,7 +1034,7 @@ async function viewReportForm(id, catId) {
     $$('.irow').forEach(row => {
       const v = $('.val', row).value.trim().replace(/[,，]/g, '.');
       if (!v) return;
-      if (numOf(v) == null) bad.push(row.dataset.key);
+      if (numOf(v) == null && !isQualText(v)) bad.push(row.dataset.key);
       r.values[row.dataset.key] = v;
       r.ranges[row.dataset.key] = [numOrNull($('.lo', row).value.trim()), numOrNull($('.hi', row).value.trim())];
     });
@@ -1013,8 +1060,8 @@ async function viewSettings() {
     return `<details class="group"><summary>${g}（${gi.length}）</summary><div class="items settings-items">
       ${gi.map(i => `<div class="irow" data-key="${esc(i.key)}">
         <div class="nm"><b>${esc(i.abbr)}</b><small>${esc(i.name)} · ${esc(i.unit)}</small></div>
-        <input class="lo" inputmode="decimal" value="${fmtNum(i.lo)}" aria-label="下限">
-        <input class="hi" inputmode="decimal" value="${fmtNum(i.hi)}" aria-label="上限">
+        ${i.qual ? '<span class="muted small" style="grid-column:span 2;text-align:center">陰性／陽性</span>' : `<input class="lo" inputmode="decimal" value="${fmtNum(i.lo)}" aria-label="下限" placeholder="—">
+        <input class="hi" inputmode="decimal" value="${fmtNum(i.hi)}" aria-label="上限" placeholder="—">`}
         ${i.custom ? `<button type="button" class="del" aria-label="刪除">✕</button>` : '<span></span>'}
       </div>`).join('')}</div></details>`;
   }).join('');
@@ -1034,12 +1081,12 @@ async function viewSettings() {
       ${persisted === false ? `<div class="note">提示：從主畫面圖示開啟本 app，資料比較不會被系統清除。</div>` : ''}
     </div>
     <div class="card"><h2>預設參考範圍</h2>
-      <div class="muted">新報告會帶入這裡的範圍（下限／上限）。已存的報告不受影響。</div></div>
+      <div class="muted">新報告會帶入這裡的範圍（下限／上限）。已存的報告不受影響。留空的項目各儀器差異大，會以報告上的範圍為準（自動辨識時會一併讀入）。</div></div>
     ${rows}
     <div class="btnrow" style="margin-bottom:16px"><button id="saveR" class="btn primary">儲存範圍修改</button><button id="reset" class="btn">還原預設範圍</button></div>
     <div class="card"><h2>新增自訂項目</h2>
       <form id="addf">
-        <label class="field"><span>縮寫 *（例：SAA）</span><input name="abbr" required></label>
+        <label class="field"><span>縮寫 *（例：UPC）</span><input name="abbr" required></label>
         <label class="field"><span>中文名稱</span><input name="name"></label>
         <label class="field"><span>單位</span><input name="unit"></label>
         <div class="row-between"><label class="field" style="flex:1"><span>下限</span><input name="lo" inputmode="decimal"></label>
@@ -1052,7 +1099,7 @@ async function viewSettings() {
 
   const collect = () => items.map(i => {
     const row = $(`.irow[data-key="${CSS.escape(i.key)}"]`);
-    return row ? { ...i, lo: numOrNull($('.lo', row).value.trim()), hi: numOrNull($('.hi', row).value.trim()) } : i;
+    return row && $('.lo', row) ? { ...i, lo: numOrNull($('.lo', row).value.trim()), hi: numOrNull($('.hi', row).value.trim()) } : i;
   });
   $('#saveR').onclick = async () => { await dbPut('kv', collect(), 'items'); toast('已儲存'); };
   $('#reset').onclick = async () => {

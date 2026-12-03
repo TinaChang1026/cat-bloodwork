@@ -459,3 +459,10 @@ ul.gl { margin: 0; padding-left: 20px; line-height: 1.65; }
 .glrecent .row-between { padding: 3px 0; }
 .day.inr { box-shadow: inset 0 -3px 0 #f47230; }
 #rangebox[hidden], #rf[hidden] { display: none; }
+
+/* ===== v7 定性結果 ===== */
+.flag-P { color: var(--critical); }
+tr.abn-P td { background: color-mix(in srgb, var(--critical-bg) 55%, transparent); }
+.chip.flag-P { background: var(--critical-bg); }
+details.group > summary .small { margin-left: auto; margin-right: 10px; font-weight: 400; }
+.irow select.val { padding: 8px 4px; text-align: center; }

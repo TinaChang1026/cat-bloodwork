@@ -131,7 +131,18 @@ const ALIASES = {
   CL: ['CL', 'CL-', 'CHLORIDE'], CA: ['CA', 'CA2+', 'CALCIUM'], GLU: ['GLU', 'GLUCOSE'],
   CHOL: ['CHOL', 'TCHO', 'T-CHO', 'CHOLESTEROL'], T4: ['T4', 'TT4', 'TOTAL T4'], FPL: ['FPL', 'SPEC FPL'],
   AMYL: ['AMYL', 'AMY', 'AMYLASE'], LIPA: ['LIPA', 'LIP', 'LIPASE'],
+  RDW: ['RDW', 'RDW-CV'], MPV: ['MPV'], NH3: ['NH3', 'AMMONIA'], BA: ['BA', 'TBA', 'BILE ACIDS', 'BILE ACID', 'SBA'],
+  AG: ['A/G', 'A/G RATIO', 'ALB/GLOB', 'AG RATIO'], FRU: ['FRU', 'FRUC', 'FRUCTOSAMINE'],
+  TRIG: ['TRIG', 'TG', 'TRIGLYCERIDE', 'TRIGLYCERIDES'], CK: ['CK', 'CPK', 'CREATINE KINASE'], LDH: ['LDH', 'LD'],
+  ICA: ['ICA', 'ICA2+', 'CA++', 'IONIZED CA', 'IONIZED CALCIUM'], MG: ['MG', 'MAG', 'MAGNESIUM'], NAK: ['NA/K', 'NA/K RATIO', 'NA:K'],
+  PH: ['PH'], PCO2: ['PCO2', 'PVCO2'], HCO3: ['HCO3', 'HCO3-', 'BICARBONATE'], TCO2: ['TCO2', 'TOTAL CO2'],
+  ANGAP: ['ANGAP', 'AN GAP', 'ANION GAP'], LAC: ['LAC', 'LACT', 'LACTATE'],
+  PROBNP: ['NT-PROBNP', 'PROBNP', 'FPROBNP', 'NTPROBNP', 'CARDIOPET PROBNP', 'SNAP FEPROBNP', 'FEPROBNP'],
+  FTNI: ['FTNI', 'CTNI', 'TNI', 'TROPONIN I'], FT4: ['FT4', 'FREE T4'], SAA: ['SAA', 'FSAA'],
+  PT: ['PT'], APTT: ['APTT', 'PTT'], FIV: ['FIV', 'FIV AB'], FELV: ['FELV', 'FELV AG'],
 };
+// 白血球的百分比（%）放到另一個項目，和絕對數量（#）分開
+const PCT_KEY = { NEU: 'NEUP', LYM: 'LYMP', MONO: 'MONOP', EOS: 'EOSP', BASO: 'BASOP' };
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\\/-]/g, '\\$&');
 function normalizeLine(s) {
   return s.replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
@@ -168,16 +179,29 @@ function parseReport(text, items, opts = {}) {
   }
   pairs.sort((a, b) => b[0].length - a[0].length);
   const lookup = new Map(pairs.map(([a, k]) => [a, k]));
-  const re = new RegExp(`(?:^|[^A-Z0-9%#.\\-])(${pairs.map(p => reEsc(p[0]).replace(/ /g, '\\s+')).join('|')})(?=[\\s:：(（]|$)`);
+  const re = new RegExp(`(?:^|[^A-Z0-9#.\\-])(${pairs.map(p => reEsc(p[0]).replace(/ /g, '\\s+')).join('|')})(?=[\\s:：(（]|$)`);
   const values = {}, ranges = {}, warnings = [];
   for (const raw of text.split(/\r?\n/)) {
     const U = normalizeLine(raw).toUpperCase();
     const mm = re.exec(U);
     if (!mm) continue;
-    const key = lookup.get(mm[1].replace(/\s+/g, ' '));
-    if (!key || values[key] != null) continue;
+    let key = lookup.get(mm[1].replace(/\s+/g, ' '));
+    if (!key) continue;
     let rest = U.slice(mm.index + mm[0].length);
-    if (/^\s*%/.test(rest)) continue;                         // NEU% 之類的百分比，略過
+    const itm = items.find(i => i.key === key);
+    // NEU%、%NEU 這種寫法是百分比
+    let pct = mm[0].startsWith('%') || /^\s*%/.test(rest);
+    rest = rest.replace(/^\s*%/, ' ');
+    // 陰性／陽性、Normal／Abnormal 的文字結果
+    if (itm?.qual || itm?.snap) {
+      const q = rest.match(/(NEGATIVE|POSITIVE|ABNORMAL|NORMAL|NEG|POS|陰性|陽性|陰|陽)/);
+      if (q && !(itm.snap && /\d/.test(rest.slice(0, rest.indexOf(q[1]))))) {
+        const posv = /POS|ABNORMAL|陽/.test(q[1]);
+        if (values[key] == null) values[key] = itm.qual ? (posv ? '陽性' : '陰性') : (posv ? 'Abnormal' : 'Normal');
+        continue;
+      }
+      if (itm.qual) continue;
+    }
     rest = rest.replace(/[(（]?\s*(X\s*)?10\s*[\^*]\s*\d+\s*\/\s*[A-ZΜµ]+\s*[)）]?/g, ' UNIT/ ')  // 10^3/µL
       .replace(/\s*[-–~～]\s*/g, '-').replace(/[:：]/g, ' ');
     const toks = rest.split(/\s+/).filter(Boolean);
@@ -185,7 +209,6 @@ function parseReport(text, items, opts = {}) {
     let best = -1, bestScore = -1;
     toks.forEach((t, j) => {
       if (!isNumTok(t)) return;
-      if (j + 1 < toks.length && /^%/.test(toks[j + 1]) && key !== 'HCT') return;
       let k = j + 1; while (k < toks.length && FLAG_TOKEN.test(toks[k])) k++;
       const nx = toks[k] || '';
       let sc = 0;
@@ -195,6 +218,9 @@ function parseReport(text, items, opts = {}) {
       if (sc > bestScore) { best = j; bestScore = sc; }
     });
     if (best < 0) continue;
+    if (itm?.unit !== '%' && /^%/.test(toks[best + 1] || '')) pct = true;
+    if (pct && itm?.unit !== '%') { if (!PCT_KEY[key]) continue; key = PCT_KEY[key]; }
+    if (values[key] != null) continue;
     const valStr = toks[best];
     const it = items.find(i => i.key === key), def = DEFAULT_ITEMS.find(i => i.key === key) || it;
     values[key] = valStr;
