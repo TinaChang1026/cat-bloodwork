@@ -271,7 +271,8 @@ function rangeFrom(range) {
 }
 function eventRow(e) {
   const t = evType(e.type);
-  return `<a class="evrow" href="#/event/${e.id}/edit"><span class="evi" aria-hidden="true">${t.icon}</span>
+  const href = e.type === 'weight' ? catURL(e.catId, { tab: 'weight', edit: e.id }) : `#/event/${e.id}/edit`;
+  return `<a class="evrow" href="${href}"><span class="evi" aria-hidden="true">${t.icon}</span>
     <div><b>${esc(e.title || t.label)}</b><div class="muted">${fmtDate(e.date)} · ${t.label}${e.type === 'weight' && e.value != null ? ` · ${esc(e.value)} kg` : ''}</div>
     ${e.note ? `<div class="muted clamp">${esc(e.note)}</div>` : ''}</div></a>`;
 }
@@ -412,7 +413,7 @@ async function viewCat(id, q) {
   if (!ctx) return (location.hash = '#/');
   const tab = q.get('tab') || 'overview';
   const c = ctx.cat;
-  const tabs = [['overview', '總覽'], ['reports', '報告'], ['charts', '圖表'], ['calendar', '日曆']];
+  const tabs = [['overview', '總覽'], ['reports', '報告'], ['charts', '圖表'], ['weight', '體重'], ['calendar', '日曆']];
   const allCats = (await dbAll('cats')).sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
   const strip = allCats.length > 1 ? `<nav class="catstrip" aria-label="切換貓咪">${allCats.map(o =>
     `<a href="${catURL(o.id, { tab })}" class="${o.id === id ? 'on' : ''}">${avatarHTML(o, 44)}<span>${esc(o.name)}</span></a>`).join('')}</nav>` : '';
@@ -423,9 +424,9 @@ async function viewCat(id, q) {
   const fab = tab === 'calendar'
     ? `<a class="fab" href="#/event/new?cat=${id}&date=${q.get('day') || today()}">＋ 新增事件</a>`
     : `<a class="fab" href="#/report/new?cat=${id}">＋ 新增報告</a>`;
-  const fn = { overview: tabOverview, reports: tabReports, charts: tabCharts, calendar: tabCalendar }[tab] || tabOverview;
+  const fn = { overview: tabOverview, reports: tabReports, charts: tabCharts, weight: tabWeight, calendar: tabCalendar }[tab] || tabOverview;
   const body = await fn(ctx, q);
-  render(head + body.html + fab, { title: c.name, back: '#/' });
+  render(head + body.html + (body.fab ?? fab), { title: c.name, back: '#/' });
   body.after?.();
 }
 
@@ -460,9 +461,9 @@ function tabOverview(ctx) {
   const ws = seriesOf(ctx, 'WEIGHT'), lw = ws[ws.length - 1], pw = ws[ws.length - 2];
   h += `<div class="card"><div class="row-between"><div><div class="muted">體重</div>
       ${lw ? `<h2>${esc(lw.raw)} kg <small class="muted" style="font-weight:400;font-size:14px">${pw ? deltaTxt(lw.num - pw.num) + ' kg' : ''}</small></h2>
-      <div class="muted small">${fmtDate(lw.date)}${ws.length > 1 ? ` · <a href="${catURL(cat.id, { tab: 'charts', item: 'WEIGHT' })}">看體重趨勢 ›</a>` : ''}</div>`
+      <div class="muted small">${fmtDate(lw.date)}${ws.length > 1 ? ` · <a href="${catURL(cat.id, { tab: 'weight' })}">看體重紀錄 ›</a>` : ''}</div>`
       : '<div class="muted">還沒有體重紀錄</div>'}</div>
-    <a class="btn" href="#/event/new?cat=${cat.id}&type=weight">＋ 記錄體重</a></div></div>`;
+    <a class="btn" href="${catURL(cat.id, { tab: 'weight', add: 1 })}">＋ 記錄體重</a></div></div>`;
   const due = nextDue(ctx);
   h += `<div class="card"><div class="muted">下次血檢</div>${due
     ? `<div class="row-between"><div><h2>${fmtDate(due)}</h2><div class="muted">${dueTxt(due)}（每 ${cat.recheckMonths} 個月）</div></div>
