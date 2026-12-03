@@ -102,22 +102,30 @@ function render(html, { title = '貓咪血檢紀錄', back = null } = {}) {
 }
 // 貓咪大頭照；沒有照片時用名字第一個字，顏色固定跟著這隻貓
 const AVATAR_COLORS = ['#257de0', '#f47230', '#00b894', '#d28e05', '#e24d8b', '#008a17', '#6a4ce2', '#ec4647'];
-function avatarHTML(c, size = 44) {
+const CAT_FACE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5 8.5 8a9 9 0 0 1 7 0L19 4.5V12a7 7 0 0 1-14 0z"/><path d="M9.5 12.5h.01M14.5 12.5h.01" stroke-width="2.4"/><path d="M11 15.5h2l-1 1z"/></svg>';
+function avatarHTML(c, size = 44, face = false) {
   if (c.photo) return `<img class="avatar" style="width:${size}px;height:${size}px" src="${blobURL(c.photo)}" alt="">`;
+  if (face) return `<span class="avatar face" style="width:${size}px;height:${size}px">${CAT_FACE}</span>`;
   let hsh = 0; for (const ch of c.id) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
   return `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.45)}px;background:${AVATAR_COLORS[hsh % 8]}">${esc([...(c.name || '?')][0])}</span>`;
 }
-// 報告類型：血液檢查以外的報告（PCR、尿檢、影像…）也能存
+// 報告類型：舊資料只有 blood／pcr／urine／imaging／other，新增的類型放在後面也不影響舊資料
+// num: true 的類型主要是數值項目（和血液檢查一樣先顯示數值欄、照片用血檢的辨識方式）
 const REPORT_KINDS = [
-  { k: 'blood', label: '血液檢查', icon: '🩸' },
-  { k: 'pcr', label: 'PCR／傳染病', icon: '🧬' },
-  { k: 'urine', label: '尿液／糞便', icon: '🧪' },
-  { k: 'imaging', label: '影像（X光／超音波）', icon: '🩻' },
-  { k: 'other', label: '其他', icon: '📄' },
+  { k: 'blood', label: '血液檢查', icon: '🩸', desc: 'CBC、血液生化、電解質', num: true },
+  { k: 'heart', label: '心臟檢驗', icon: '🫀', desc: 'NT-proBNP、fTnI、心臟快篩', num: true },
+  { k: 'special', label: '特殊檢驗', icon: '🔬', desc: '庫姆氏試驗、fPL、T4、SDMA', num: true },
+  { k: 'pcr', label: 'PCR／傳染病', icon: '🦠', desc: '病原 PCR、FIV、FeLV、傳染病快篩' },
+  { k: 'gene', label: '基因檢測', icon: '🧬', desc: 'PKD、HCM、遺傳疾病基因檢測' },
+  { k: 'urine', label: '尿液／糞便', icon: '🧪', desc: '尿液分析、UPC、寄生蟲檢查' },
+  { k: 'imaging', label: '影像檢查', icon: '🩻', desc: 'X 光、超音波、心臟超音波、CT、MRI' },
+  { k: 'physio', label: '生理檢查', icon: '📈', desc: '血壓、心電圖' },
+  { k: 'other', label: '其他', icon: '📄', desc: '其他未分類檢驗報告' },
 ];
 const repKind = r => REPORT_KINDS.find(k => k.k === (r.kind || 'blood')) || REPORT_KINDS[0];
 const repTitle = r => r.title || repKind(r).label;
 const isBloodReport = r => (r.kind || 'blood') === 'blood';
+const isNumKind = k => !!REPORT_KINDS.find(x => x.k === (k || 'blood'))?.num;
 const abnormalKeys = r => Object.keys(r.values || {}).filter(k => flagOf(r.values[k], r.ranges?.[k]))
   .concat((r.extras || []).filter(x => flagOf(x.result)).map(x => 'x:' + x.name));
 const hasData = r => Object.keys(r.values || {}).length + (r.extras || []).length > 0;

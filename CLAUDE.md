@@ -28,7 +28,7 @@
 | 檔案 | 內容 |
 |---|---|
 | `chart.js` | 自製 SVG 圖表：`drawChart`（單一數列、迷你圖）、`drawCompare`（多指標上下並排共用時間軸＋期間事件色帶） |
-| `importer.js` | 自動辨識：pdf.js 讀 PDF 文字層；Tesseract.js OCR（血檢用 `eng` psm 6，先做兩種強度的自適應黑白化各辨識一次再合併，找不到日期時再用中文辨識報告上方 40%；外送／PCR 用 `chi_tra+eng` psm 4＋擦表格線＋依座標重組列）；`parseReport`（別名表 ALIASES、挑「後面接單位或範圍」的數字、修正少小數點）；`parseExtras`（PCR 一列「項目…陰性／陽性」，病原關鍵字字典 PATHOGENS）；`parseColumnText`（iPhone「原況文字」貼上的文字：名稱、數值、範圍各一行或整欄分開，用三個佇列依序配對，遇到 ProCyte／Catalyst／換頁就重來；比值項目不吃範圍；本 app 沒有的項目也要佔位；散佈圖圖例要跳過、不能佔位） |
+| `importer.js` | 自動辨識：照片預設用 PaddleOCR.js（`@paddleocr/paddleocr-js@0.4.2`，PP-OCRv6 small，失敗時退回 tiny 再退回 Tesseract，`ocrWithFallback`；模型從 paddle-model-ecology.bj.bcebos.com 下載，第一次約 70 MB，之後由 SW 快取離線可用；設定頁可切換引擎，kv `ocrEngine`）；照片文字用 `parseOcrText`（`parseRows` 依列「名稱→數值→範圍」解析、右邊上次結果欄忽略、中文名稱字典 `ZH_ITEMS`＋形近字修正，再用 `parseReport` 補沒看到的項目）；信心 < 0.9 的數值列入待核對；`findDate` 優先採檢／報告日期、排除生日；pdf.js 讀 PDF 文字層；Tesseract.js OCR（血檢用 `eng` psm 6，先做兩種強度的自適應黑白化各辨識一次再合併，找不到日期時再用中文辨識報告上方 40%；外送／PCR 用 `chi_tra+eng` psm 4＋擦表格線＋依座標重組列）；`parseReport`（別名表 ALIASES、挑「後面接單位或範圍」的數字、修正少小數點）；`parseExtras`（PCR 一列「項目…陰性／陽性」，病原關鍵字字典 PATHOGENS）；`parseColumnText`（iPhone「原況文字」貼上的文字：名稱、數值、範圍各一行或整欄分開，用三個佇列依序配對，遇到 ProCyte／Catalyst／換頁就重來；比值項目不吃範圍；本 app 沒有的項目也要佔位；散佈圖圖例要跳過、不能佔位） |
 | `supplies.js` | 用品頁：常用品項 PRESETS、三種提醒（用量／週期／純記錄）、狀態 `supplyStatus` |
 | `weight.js` | 體重分頁、快速記錄面板（含體溫）、單位 kg／台斤（600 g）／g |
 | `glossary.js` | 指標白話小百科 GLOSSARY、日常照護建議 CARE（`careOf`），點任何 `[data-gloss]` 開說明面板 |
@@ -51,7 +51,7 @@
 ### IndexedDB（名稱 `catlab`，版本 3）
 
 - `cats`：`{ id, name, birthday, sex, breed, note, recheckMonths, photo(Blob) }`
-- `reports`（索引 catId）：`{ id, catId, kind('blood'|'pcr'|'urine'|'imaging'|'other'), title, date, clinic, note, values{KEY: 原始字串}, ranges{KEY:[lo,hi]}, extras[{name,result,detail}] }`。舊資料沒有 kind 時視為血液檢查。
+- `reports`（索引 catId）：`{ id, catId, kind('blood'|'heart'|'special'|'pcr'|'gene'|'urine'|'imaging'|'physio'|'other'，見 core.js `REPORT_KINDS`；`num: true` 的血液／心臟／特殊檢驗以數值項目為主，`isNumKind`), title, date, clinic, note, values{KEY: 原始字串}, ranges{KEY:[lo,hi]}, extras[{name,result,detail}] }`。舊資料沒有 kind 時視為血液檢查。
 - `photos`（索引 reportId）：報告附件 `{ id, reportId, kind('image'|'pdf'|'file'), name, blob, previews[] }`
 - `events`（索引 catId）：日曆／日常紀錄 `{ id, catId, type, date, time, title, value, tags[], dose, temp, note, isRange, endDate }`。體重 = `type:'weight'`，value 單位 kg。
 - `supplies`：用品 `{ id, name, cat, mode('stock'|'cycle'|'record'), stock, lowAt, unit, cycleDays, lastDone, expiry, openedAt, openDays, … }`
@@ -90,6 +90,9 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 → v26 單位不一致檢查：`detectUnits`（importer.js）讀報告上的單位，和內建單位不同（例如 GLU mmol/L）就列入待核對、存檔時記在報告的 `units{KEY: 單位}`（選填欄位，舊資料沒有）；`unitFam`／`unitDiffers`／`otherUnit`（core.js），單位不同的值不畫進趨勢圖、不算變化量，歷次比較與 CSV 會標單位。報告列表依年份分組，可搜尋（名稱、醫院、項目）、依類型篩選、只看異常。備份匯入先 `validateBackup`（settings.js，`BACKUP_VERSION = 3`）：較新版本或損壞的檔案拒絕、不完整的資料略過並列出；設定頁顯示上次手動匯出時間（kv `lastExport`）與儲存空間用量。app.js 拆成 db／items／core／views／reports／tabs／forms／settings／app。外送／PCR 的 `RESULT_RE` 容忍 OCR 把 Negative 讀成「\egative」「Negatlve」。
 → v27 報告類型下拉選單改成有底色的樣式（`.kindsel`，和匯入方式分段一致）。 → v28 判定顏色：偏低用藍色（`--low`，徽章 `.badge.low`、卡片 `.icard.abn-L`、圖表點 `.pt.out.lo`），偏高／陽性／疑似維持紅色。
 → v29 首頁貓咪卡片不再顯示「N 項異常」徽章（貓咪頁、報告裡照常顯示）；大頭照選完會開裁切面板 `openPhotoCropper`（views.js）：拖曳移動、兩指或滑桿縮放、圓圈遮罩與列表大小預覽，輸出 512×512 JPEG；已有照片可按「調整位置」（只存裁切後的照片，所以只能在現有範圍內再放大移動）。移除未使用的 `cropSquare`。
+
+→ v30 照片辨識改用 PaddleOCR（見 importer.js 說明）。用使用者提供的 12 張真實報告照片做正解比對（只放在暫存資料夾，**含個資，絕不能放進專案或上傳**）：數值 176 項，Tesseract 舊版 38.1% → PaddleOCR v6 small 100%、tiny 99.4%；外送／PCR 項目 13/13；日期 12/12。iPhone 13 模擬（Chromium）每張約 13 秒，第一次含下載約 80 秒；GitHub Pages 無法開 crossOriginIsolated，所以只能單執行緒。尚未在真機 Safari 驗證速度與記憶體。報告分頁第二層改成底線樣式，「單份內容」改名「報告明細」；報告列表標題已是類型名稱時不重複顯示。
+→ v31 報告類型擴充為九類（血液檢查、心臟檢驗、特殊檢驗、PCR／傳染病、基因檢測、尿液／糞便、影像檢查、生理檢查、其他），舊的 key 不變；表單類型下方顯示說明。深色模式配色（#121212／#1C1C1E／#2C2C2E／#3A3A3C、主色 #3089E5、連結 #64AAF0、文字 #F2F2F7／#A1A1AA、分隔線 #303032、異常 #FF6961）。首頁標題「我的貓咪」，卡片改成方案 B：大頭照（沒照片時灰底貓臉圖示）、名字、品種、「公・已結紮」、›，下方年齡／體重兩欄（體重依使用者單位、附日期），回診 30 天內才多一行提醒。
 
 ## 目前待辦／已知限制
 

@@ -5,18 +5,25 @@
 async function viewHome() {
   const cats = await dbAll('cats');
   cats.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
-  const cards = [];
+  const cards = [], wu = await weightUnit();
   for (const c of cats) {
-    const ctx = await loadCat(c.id);
-    const last = ctx.reports.filter(isBloodReport).pop() || ctx.reports[ctx.reports.length - 1], due = nextDue(ctx);
-    const w = ctx.events.filter(e => e.type === 'weight' && e.value != null).pop();
-    cards.push(`<a class="card catcard" href="${catURL(c.id)}">${avatarHTML(c, 56)}<div style="flex:1;min-width:0">
-      <h2>${esc(c.name)}</h2>
-      ${[c.sex, ageTxt(c.birthday), c.breed].some(Boolean) ? `<div class="muted">${[c.sex, ageTxt(c.birthday), c.breed].filter(Boolean).map(esc).join(' · ')}</div>` : ''}
-      <div class="muted">${ctx.reports.length ? `${ctx.reports.length} 份報告，最近 ${fmtDate(last.date)}` : '尚無報告'}</div>
-      ${w ? `<div class="muted">⚖️ ${esc(w.value)} kg（${fmtDate(w.date)}）</div>` : ''}
-      ${due ? `<div class="muted">⏰ 下次血檢 ${fmtDate(due)}（${dueTxt(due)}）</div>` : ''}
-    </div></a>`);
+    const ctx = await loadCat(c.id), due = nextDue(ctx);
+    const w = ctx.events.filter(e => e.type === 'weight' && e.value != null && !isNaN(+e.value)).pop();
+    const sex = (c.sex || '').replace(/（(.+)）/, '・$1');
+    const dd = due ? daysBetween(today(), due) : null;
+    // 方案 B：上面基本資料，下面年齡／體重兩欄；只有快到或超過回診時間才多一行提醒
+    cards.push(`<a class="card catcard2" href="${catURL(c.id)}">
+      <div class="cc-top">${avatarHTML(c, 56, true)}<div class="cc-id">
+        <h2>${esc(c.name)}</h2>
+        ${c.breed ? `<div class="muted">${esc(c.breed)}</div>` : ''}
+        ${sex ? `<div class="muted">${esc(sex)}</div>` : ''}
+      </div><span class="cc-chev" aria-hidden="true">›</span></div>
+      <div class="cc-cols">
+        <div><small>年齡</small><b>${esc(ageTxt(c.birthday)) || '—'}</b></div>
+        <div><small>體重</small><b>${w ? `${wFmt(+w.value, wu)} ${W_UNITS[wu].label}` : '—'}</b>${w ? `<small>${fmtDate(w.date)}</small>` : ''}</div>
+      </div>
+      ${dd != null && dd <= 30 ? `<div class="cc-due${dd < 0 ? ' late' : ''}">下次血檢 ${fmtDate(due)}（${dueTxt(due)}）</div>` : ''}
+    </a>`);
   }
   const dbx = await dbxState();
   const dbxCard = dbx.refresh && dbx.error ? `<a class="card alertcard" href="#/settings"><b>☁️ Dropbox 備份出了問題</b><div class="muted small">${esc(dbx.error)}　點這裡處理 ›</div></a>` : '';
@@ -25,7 +32,7 @@ async function viewHome() {
       <div class="row-between"><b>📦 用品提醒</b><span>查看 ›</span></div>
       <div class="muted">${[al.bad.length ? `⛔ ${al.bad.length} 項過期或開封太久` : '', al.warn.length ? `⏳ ${al.warn.length} 項快到期或該補貨` : ''].filter(Boolean).join('　')}</div>
     </a>` : '';
-  render(await draftBannerHTML() + dbxCard + alertCard + (cards.length ? cards.join('') : `<div class="empty"><div class="big">🐱</div>還沒有貓咪資料<br>按下方「新增貓咪」開始</div>`));
+  render(await draftBannerHTML() + dbxCard + alertCard + (cards.length ? cards.join('') : `<div class="empty"><div class="big">🐱</div>還沒有貓咪資料<br>按下方「新增貓咪」開始</div>`), { title: '我的貓咪' });
   $('#app').insertAdjacentHTML('beforeend', `<a class="fab" href="#/cat/new">＋ 新增貓咪</a>`);
 }
 

@@ -63,7 +63,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   if (!id) r.clinic = ctx.reports[ctx.reports.length - 1]?.clinic || '';
   const removed = new Set(), added = [];
   let extras = (r.extras || []).map(x => ({ ...x }));
-  const blood = () => $('select[name=kind]').value === 'blood';
+  const blood = () => isNumKind($('select[name=kind]').value);   // 血液、心臟、特殊檢驗：以數值項目為主
 
   const groupsHTML = GROUPS.map(g => {
     const gi = items.filter(i => i.group === g);
@@ -101,7 +101,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     </div>`;
   const mode0 = archive ? 'file' : 'sc';
   render(`<form id="f" class="rform">
-    <label class="kindrow"><span>報告類型</span><span class="kindsel"><select name="kind">${REPORT_KINDS.map(k => `<option value="${k.k}" ${k.k === (r.kind || 'blood') ? 'selected' : ''}>${k.label}</option>`).join('')}</select>${ic('chev')}</span></label>
+    <label class="kindrow"><span>報告類型<small id="kinddesc">${esc(repKind(r).desc || '')}</small></span><span class="kindsel"><select name="kind">${REPORT_KINDS.map(k => `<option value="${k.k}" ${k.k === (r.kind || 'blood') ? 'selected' : ''}>${k.label}</option>`).join('')}</select>${ic('chev')}</span></label>
     <section id="step1" ${id ? 'hidden' : ''}>
       <div id="draftbar"></div>
       <button type="button" class="linkbtn" id="tores" ${id ? '' : 'hidden'}>${ic('back')}回到確認結果</button>
@@ -197,7 +197,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   let shownum = false;
   $('#shownum').onclick = () => { shownum = true; placeExtras(); };
   drawExtras(); placeExtras();
-  $('select[name=kind]').onchange = placeExtras;
+  $('select[name=kind]').onchange = () => { placeExtras(); $('#kinddesc').textContent = repKind({ kind: $('select[name=kind]').value }).desc || ''; };
 
   // 兩個步驟：匯入 → 確認結果。只是切換顯示，已填的資料都留著
   const goStep = n => {
@@ -475,7 +475,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   $('#f').addEventListener('input', e => { if (e.target.id !== 'pastetxt') saveDraft(); });
   $('#f').addEventListener('change', e => { if (!e.target.classList.contains('pick') && e.target.id !== 'pastetxt') saveDraft(); });
   const restoreDraft = d => {
-    $('select[name=kind]').value = d.kind || 'blood';
+    $('select[name=kind]').value = REPORT_KINDS.some(k => k.k === d.kind) ? d.kind : 'blood'; $('select[name=kind]').onchange();
     $('input[name=date]').value = d.date || r.date; $('input[name=clinic]').value = d.clinic || '';
     $('input[name=title]').value = d.title || ''; $('textarea[name=note]').value = d.note || '';
     (d.rows || []).forEach(x => {

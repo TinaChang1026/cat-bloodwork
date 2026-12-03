@@ -688,3 +688,44 @@ details.group > summary .small { margin-left: auto; margin-right: 10px; font-wei
 .seg:not(.segc) { gap: 0; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
 .seg:not(.segc) a { border: 0; border-radius: 0; background: none; padding: 8px 10px 9px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--text-2); }
 .seg:not(.segc) a.on { background: none; color: var(--accent); border-bottom-color: var(--accent); }
+
+/* v31 報告類型說明 */
+.kindrow > span small { display: block; font-size: 12px; color: var(--text-2); opacity: .85; margin-top: 2px; }
+
+/* v31 首頁貓咪卡片（方案 B：基本資料分欄） */
+.catcard2 { display: block; color: var(--text); padding: 16px; }
+.cc-top { display: flex; align-items: center; gap: 14px; }
+.cc-id { flex: 1; min-width: 0; }
+.cc-id h2 { margin: 0 0 2px; font-size: 19px; }
+.cc-id .muted { font-size: 14px; line-height: 1.45; }
+.cc-chev { font-size: 26px; color: var(--text-2); line-height: 1; }
+.cc-cols { display: grid; grid-template-columns: 1fr 1fr; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); text-align: center; }
+.cc-cols > div { display: flex; flex-direction: column; gap: 2px; }
+.cc-cols > div + div { border-left: 1px solid var(--line); }
+.cc-cols small { font-size: 13px; color: var(--text-2); }
+.cc-cols b { font-size: 17px; font-weight: 600; }
+.cc-due { margin-top: 10px; font-size: 13px; color: var(--text-2); text-align: center; }
+.cc-due.late { color: var(--critical); }
+.avatar.face { background: var(--surface-2); color: var(--text-2); }
+.avatar.face svg { width: 58%; height: 58%; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* v31 深色配色（保留藍色主題） */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121212;
+    --surface: #1C1C1E;
+    --surface-2: #2C2C2E;
+    --line: #303032;
+    --text: #F2F2F7;
+    --text-2: #A1A1AA;
+    --accent: #3089E5;
+    --accent-ink: #64AAF0;
+    --series: #3089E5;
+    --grid: #303032;
+    --critical: #FF6961;
+    --critical-bg: #3a1f1e;
+    --low: #64AAF0;
+  }
+  .seg.segc button.on, .kindsel, .tabs a.on { background: #3A3A3C; }
+  .avatar.face { background: #2C2C2E; }
+}

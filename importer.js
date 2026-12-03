@@ -55,8 +55,8 @@ async function paddleCanvas(canvas, model) {
 }
 // 辨識引擎：預設 PaddleOCR small；下載或執行失敗時依序改用 tiny、Tesseract
 const OCR_ENGINES = {
-  p6s: '高準確（PaddleOCR v6 small，第一次下載約 45 MB）',
-  p6t: '快速（PaddleOCR v6 tiny，第一次下載約 20 MB）',
+  p6s: '高準確（PaddleOCR v6 small，第一次下載約 70 MB）',
+  p6t: '快速（PaddleOCR v6 tiny，第一次下載約 45 MB）',
   tess: '舊版（Tesseract，準確率較低）',
 };
 let ocrEngine = 'p6s', _usedEngine = '';
