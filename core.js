@@ -58,7 +58,7 @@ function statusOf(raw, range) {
 function flagOf(raw, range) { const s = statusOf(raw, range); return s && 'HLPQ'.includes(s) ? s : ''; }
 const FLAG_TXT = { H: '▲ 偏高', L: '▼ 偏低', P: '⚠ 陽性／異常', Q: '？ 疑似／待確認', N: '正常', X: '無參考範圍', U: '未判定', '': '' };
 const statusTxt = (raw, range) => FLAG_TXT[statusOf(raw, range)];
-const statusCls = s => s && 'HLPQ'.includes(s) ? 'bad' : s === 'N' ? 'ok' : 'muted';
+const statusCls = s => s === 'L' ? 'low' : s && 'HPQ'.includes(s) ? 'bad' : s === 'N' ? 'ok' : 'muted';   // 偏低藍色、偏高紅色
 // 單位：報告的單位和項目預設單位屬於不同系統（mg/dL 與 mmol/L、g/dL 與 g/L）時，數值不能直接比較
 const unitFam = u => { const U = String(u || '').toUpperCase().replace(/[μµ]/g, 'U').replace(/\s/g, ''); return /MOL\/L$/.test(U) ? 'molar' : /G\/DL$/.test(U) ? 'perdl' : /G\/L$/.test(U) ? 'perl' : null; };
 const unitDiffers = (u, base) => { const a = unitFam(u), b = unitFam(base); return !!(a && b && a !== b); };

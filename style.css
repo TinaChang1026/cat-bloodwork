@@ -668,3 +668,9 @@ details.group > summary .small { margin-left: auto; margin-right: 10px; font-wei
 .rcard small { display: block; color: var(--text-2); font-size: 13px; margin-top: 2px; }
 .rcard .badge { flex: none; }
 .rcard[hidden], .yearhead[hidden] { display: none; }
+
+/* v27 偏低用藍色、偏高用紅色 */
+.badge.low { color: var(--low); background: var(--low-bg); }
+.icard.abn-L { border-color: color-mix(in srgb, var(--low) 45%, var(--line)); background: color-mix(in srgb, var(--low-bg) 60%, var(--surface)); }
+.icard.abn-L .ic-why { color: var(--low); }
+.chart-wrap .pt.out.lo, .mchart .pt.out.lo { fill: var(--low); }

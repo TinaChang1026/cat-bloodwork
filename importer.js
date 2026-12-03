@@ -450,12 +450,13 @@ const PATHOGENS = [
   { name: '貓白血病 FeLV', kw: ['白血病', 'FELV'], item: 'FELV' },
   { name: '貓愛滋 FIV', kw: ['愛滋', 'FIV'], item: 'FIV' },
 ];
-const RESULT_RE = /(弱陽性|陽性|陰性|NOT\s*DETECTED|DETECTED|NEGATIVE|POSITIVE|ABNORMAL|NORMAL|NEG|POS)\s*[|\]】)]*\s*$/i;
+// 照片 OCR 常把 N 讀成「\ | /」、i 讀成「1 l !」、g 讀成 q：「\egative」「Negatlve」也算
+const RESULT_RE = /(弱陽性|陽性|陰性|NOT\s*DETECTED|DETECTED|[N\\|\/]?E[GQ]AT[I1L!]VE|P?OS[I1L!]T[I1L!]VE|ABNORMAL|NORMAL|NEG|POS)\s*[|\]】)]*\s*$/i;
 const SPECIMEN = /(全血|血清|血漿|糞便|尿液|拭子|口腔|眼結膜|鼻腔|胸水|腹水|組織)/;
 function normalizeResult(r) {
   const u = r.toUpperCase().replace(/\s/g, '');
   if (u === '弱陽性') return '弱陽性';
-  if (/陽|POS|^DETECTED|ABNORMAL/.test(u) && !/NOT/.test(u)) return '陽性';
+  if (/陽|POS|OSIT|^DETECTED|ABNORMAL/.test(u) && !/NOT/.test(u)) return '陽性';
   if (u === 'NORMAL') return '正常';
   return '陰性';
 }

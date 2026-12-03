@@ -34,7 +34,7 @@ function itemCardHTML(ctx, r, i) {
   const raw = r.values[i.key], f = flagOf(raw, r.ranges?.[i.key]), st = statusOf(raw, r.ranges?.[i.key]), g = GLOSSARY[i.key];
   const d = deltaTxt(deltaOf(ctx, i.key, r)), rg = rangeTxt(r.ranges?.[i.key]);
   const why = f && g ? (f === 'L' ? g.lo : g.hi) : null;
-  return `<div class="icard ${f ? 'abn' : ''}" data-gloss="${esc(i.key)}">
+  return `<div class="icard ${f ? 'abn abn-' + f : ''}" data-gloss="${esc(i.key)}">
     <div class="row-between" style="align-items:flex-start">
       <div><div class="ic-abbr">${esc(i.abbr)}</div><div class="muted small">${esc(i.name)}</div></div>
       <div class="ra"><div class="ic-val ${f ? 'flag-' + f : ''}">${esc(raw)}<small> ${esc(otherUnit(r, i) || i.unit)}</small></div>${rg ? `<div class="muted small">參考 ${rg}</div>` : ''}</div>

@@ -57,7 +57,7 @@ function drawChart(el, item, pts, opts = {}) {
   }
   if (pts.length > 1) s += `<path class="ln" d="${pts.map((p, i) => `${i ? 'L' : 'M'}${X(T(p.date))},${Y(p.num)}`).join('')}"/>`;
   pts.forEach(p => {
-    s += `<circle class="pt ${flagP(p) ? 'out' : ''} ${cmpOf(p.raw) ? 'cens' : ''}" cx="${X(T(p.date))}" cy="${Y(p.num)}" r="${compact ? 3.5 : 5}"/>`;
+    s += `<circle class="pt ${flagP(p) ? 'out' : ''} ${flagP(p) === 'L' ? 'lo' : ''} ${cmpOf(p.raw) ? 'cens' : ''}" cx="${X(T(p.date))}" cy="${Y(p.num)}" r="${compact ? 3.5 : 5}"/>`;
   });
   if (!compact) {
     s += `<text class="endlbl" x="${X(T(last.date)) + 9}" y="${Y(last.num) + 4}">${esc(last.raw)}</text>`;
@@ -151,7 +151,7 @@ function drawCompare(el, panels, events = [], opts = {}) {
       s += `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${fmtNum(v)}</text>`;
     }
     if (pts.length > 1) s += `<path class="ln" d="${pts.map((x, k) => `${k ? 'L' : 'M'}${X(T(x.date))},${Y(x.num)}`).join('')}"/>`;
-    pts.forEach(x => { const f = flagOf(x.raw, x.range || [item.lo, item.hi]); s += `<circle class="pt ${f ? 'out' : ''} ${cmpOf(x.raw) ? 'cens' : ''}" cx="${X(T(x.date))}" cy="${Y(x.num)}" r="4.5"/>`; });
+    pts.forEach(x => { const f = flagOf(x.raw, x.range || [item.lo, item.hi]); s += `<circle class="pt ${f ? 'out' : ''} ${f === 'L' ? 'lo' : ''} ${cmpOf(x.raw) ? 'cens' : ''}" cx="${X(T(x.date))}" cy="${Y(x.num)}" r="4.5"/>`; });
     s += `<text class="endlbl" x="${X(T(last.date)) + 8}" y="${Y(last.num) + 4}">${esc(last.raw)}</text>`;
   });
   // 時間刻度（每 1/2/3/6/12 個月）
