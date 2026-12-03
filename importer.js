@@ -204,6 +204,9 @@ const ALIASES = {
   // 後面幾個是 OCR 常見誤讀（MCT＝HCT、NCH＝MCH），都不是其他真正的檢驗項目
   RBC: ['RBC'], HCT: ['HCT', 'PCV', 'MCT', 'HCI'], HGB: ['HGB', 'HB'], MCV: ['MCV'], MCH: ['MCH', 'NCH'], MCHC: ['MCHC', 'NCHC'],
   RETIC: ['RETIC', 'RETIC#', 'RET', 'RET#', 'RETICULOCYTES'], WBC: ['WBC'],
+  RETHGB: ['RETIC-HGB', 'RETHGB', 'RET-HE', 'RET-HGB'], PCT: ['PCT', 'PLATELETCRIT'], PDW: ['PDW'],
+  DBIL: ['DBIL', 'D-BIL', 'D.BIL', 'DIRECT BILIRUBIN'], TSH: ['TSH', 'CTSH', 'FTSH'], CORT: ['CORT', 'CORTISOL'],
+  AGP: ['AGP', 'AAG'], TLI: ['TLI', 'FTLI'], B12: ['B12', 'VIT B12', 'VITAMIN B12', 'COBALAMIN'], FOL: ['FOL', 'FOLATE', 'FOLIC ACID'],
   NEU: ['NEU', 'NEU#', 'NEUT', 'NEUT#', 'GRAN', 'GRAN#', 'NEUTROPHILS'],
   LYM: ['LYM', 'LYM#', 'LYMPH', 'LYMPH#', 'LYMPHOCYTES'], MONO: ['MONO', 'MONO#', 'MON', 'MON#', 'MONOCYTES'],
   EOS: ['EOS', 'EOS#', 'EOSINOPHILS'], BASO: ['BASO', 'BASO#', 'BAS', 'BAS#', 'BASOPHILS', 'BASD'], PLT: ['PLT', 'PLATELETS'],
@@ -453,7 +456,7 @@ function suspectParsed(res, items) {
 const CN_NAMES = [
   { re: /^紅血球\.?$/, key: 'RBC' },
   { re: /^白血球\.?$/, key: 'WBC' },
-  { re: /^網.{1,2}球血紅素$/, key: '_RETHGB', range: true },
+  { re: /^網.{1,2}球血紅素$/, key: 'RETHGB', range: true },
 ];
 function parseColumnText(text, items) {
   const { re, lookup } = aliasMatcher(items);
