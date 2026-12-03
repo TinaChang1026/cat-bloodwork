@@ -1,4 +1,4 @@
-const CACHE = 'catlab-v39';
+const CACHE = 'catlab-v40';
 // 辨識元件（pdf.js、Tesseract 與語言檔、PaddleOCR 與模型）放在獨立快取，改版時不刪，離線也能辨識
 const LIB_CACHE = 'catlab-libs-v1';
 const LIB_HOSTS = ['cdn.jsdelivr.net', 'tessdata.projectnaptha.com', 'paddle-model-ecology.bj.bcebos.com'];
