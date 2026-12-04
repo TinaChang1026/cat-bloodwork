@@ -27,7 +27,7 @@ const SUPPLY_CATS = [
   { k: 'dry', label: '飼料', icon: 'bagfish', unit: '包' },
   { k: 'can', label: '罐頭', icon: 'tinfish', unit: '罐' },
   { k: 'wet', label: '餐包', icon: 'pdrop', unit: '包' },
-  { k: 'snack', label: '零食', icon: 'fish', unit: '包' },
+  { k: 'snack', label: '零食', icon: 'shrimp', unit: '包' },
   { k: 'supplement', label: '保健品', icon: 'pill', unit: '瓶' },
   { k: 'medicine', label: '醫療用品', icon: 'heartplus', unit: '盒' },
   { k: 'litter', label: '貓砂', icon: 'litcat', unit: '包' },
@@ -49,7 +49,7 @@ const CARE_PRESETS = [
 const CARE_ICONS = [
   ['常用', ['cycle', 'filter', 'dropper', 'litcat', 'scissors', 'toothbrush', 'comb', 'bath', 'scoop', 'broom']],
   ['醫療', ['pills', 'pill', 'syringe', 'stetho', 'medkit', 'heartplus', 'thermo', 'eye', 'ear', 'spray']],
-  ['飲食', ['bowl', 'glass', 'fish', 'can', 'pouch', 'bagfish', 'bottle', 'leaf']],
+  ['飲食', ['bowl', 'glass', 'fish', 'can', 'pouch', 'bagfish', 'shrimp', 'bottle', 'leaf']],
   ['生活', ['paw', 'toy', 'ball', 'wand', 'carrier', 'home', 'cake', 'gift', 'camera', 'star',
     'scale', 'cart2', 'box', 'shield', 'calendar', 'bell', 'clock', 'heart', 'sparkle', 'shapes']],
 ];
