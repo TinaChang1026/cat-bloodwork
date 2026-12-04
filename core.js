@@ -460,6 +460,30 @@ function openAttachment(p, list, edit) {
       if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
     });
   }
+  // 沒放大時往下拉就關閉（和相簿一樣）
+  let dn = null;
+  v.addEventListener('touchstart', e => {
+    dn = null;
+    if (e.touches.length !== 1 || v.classList.contains('zoomed') || v.scrollTop > 0 || e.target.closest('video, .vbar')) return;
+    dn = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), on: false, dy: 0 };
+  }, { passive: true });
+  v.addEventListener('touchmove', e => {
+    if (!dn) return;
+    if (e.touches.length > 1 || v.classList.contains('zoomed')) { dn = null; st.style.transform = ''; v.style.background = ''; return; }
+    const dx = e.touches[0].clientX - dn.x, dy = e.touches[0].clientY - dn.y;
+    if (!dn.on) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; if (dy <= 0 || Math.abs(dx) > dy) { dn = null; return; } dn.on = true; st.style.transition = 'none'; }
+    e.preventDefault(); dn.dy = dy;
+    st.style.transform = `translateY(${dy}px) scale(${1 - Math.min(0.2, dy / 1500)})`;
+    v.style.background = `rgba(0,0,0,${Math.max(0.3, 1 - dy / 500)})`;
+  }, { passive: false });
+  const dnEnd = () => {
+    const d = dn; dn = null;
+    if (!d || !d.on) return;
+    st.style.transition = 'transform .2s ease-out';
+    if (d.dy > 120 || (d.dy > 50 && d.dy / Math.max(1, Date.now() - d.t) > 0.5)) v.querySelector('[data-a=close]').click();
+    else { st.style.transform = ''; v.style.background = ''; }
+  };
+  v.addEventListener('touchend', dnEnd); v.addEventListener('touchcancel', dnEnd);
   document.body.appendChild(v);
   show(0);
   zoom = enableZoom(v, st);   // 影片自己有播放控制：縮放只對圖片起作用（雙擊判斷限定在 img 上）
@@ -909,4 +933,66 @@ async function openImageEditor(blob) {
   };
   document.addEventListener('touchend', end);
   document.addEventListener('touchcancel', end);
+})();
+
+// 常見手勢（v121，一般 App 預設的小動作）
+(() => {
+  const standalone = () => navigator.standalone || matchMedia('(display-mode: standalone)').matches || window.FORCE_EDGE_BACK;
+  const overlayOpen = () => document.querySelector('.sheet-ov, .viewer, .imged');
+  // ① 從螢幕左邊緣往右滑＝返回（只在加到主畫面的 App 裡；Safari 瀏覽器本身已經有這個手勢）
+  let eb = null;
+  document.addEventListener('touchstart', e => {
+    eb = null;
+    const back = $('#back');
+    if (e.touches.length !== 1 || e.touches[0].clientX > 22 || !standalone() || overlayOpen() || !back || back.hidden) return;
+    eb = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), on: false, dx: 0, app: $('#app') };
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!eb) return;
+    const dx = e.touches[0].clientX - eb.x, dy = e.touches[0].clientY - eb.y;
+    if (!eb.on) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      if (dx <= 0 || Math.abs(dy) > dx) { eb = null; return; }
+      eb.on = true; eb.app.style.transition = 'none';
+    }
+    e.preventDefault();
+    eb.dx = Math.max(0, dx); eb.app.style.transform = `translateX(${eb.dx}px)`; eb.app.style.opacity = String(1 - Math.min(0.4, eb.dx / innerWidth));
+  }, { passive: false });
+  const ebEnd = () => {
+    const s = eb; eb = null;
+    if (!s || !s.on) return;
+    const go = s.dx > innerWidth * 0.3 || (s.dx > 50 && s.dx / Math.max(1, Date.now() - s.t) > 0.5);
+    s.app.style.transition = 'transform .2s ease-out, opacity .2s ease-out';
+    if (go) {
+      s.app.style.transform = `translateX(${innerWidth}px)`;
+      setTimeout(() => { s.app.style.transition = 'none'; s.app.style.transform = ''; s.app.style.opacity = ''; location.href = $('#back').href; }, 180);
+    } else { s.app.style.transform = ''; s.app.style.opacity = ''; }
+  };
+  document.addEventListener('touchend', ebEnd);
+  document.addEventListener('touchcancel', ebEnd);
+
+  // ② 再點一次目前的底部分頁：已經在這一頁就捲回最上面
+  document.addEventListener('click', e => {
+    const a = e.target.closest('.bottomnav a.on');
+    if (!a) return;
+    const h = location.hash || '#/', href = a.getAttribute('href');
+    const root = href === '#/' ? (h === '#/' || h === '#') : h === href || (h.startsWith(href + '?') && !/[?&](view|sub)=/.test(h) && !/[?&]sec=reports&.*view=/.test(h));
+    if (root) { e.preventDefault(); if (scrollY > 0) scrollTo({ top: 0, behavior: 'smooth' }); }
+  });
+
+  // ③ 點輸入框以外的地方收起鍵盤
+  document.addEventListener('touchstart', e => {
+    const ae = document.activeElement;
+    if (!ae || !/^(INPUT|TEXTAREA)$/.test(ae.tagName) || /^(checkbox|radio|range|file|button|submit)$/.test(ae.type)) return;
+    if (e.target.closest('input, textarea, select, label, button, a, [contenteditable], .stepper, .chips')) return;
+    ae.blur();
+  }, { passive: true });
+
+  // ④ 實體鍵盤 Esc：關掉最上層的面板或看照片
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const ovs = document.querySelectorAll('.sheet-ov.on'), v = document.querySelector('.viewer');
+    if (ovs.length) ovs[ovs.length - 1].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    else if (v) v.querySelector('[data-a=close]')?.click();
+  });
 })();

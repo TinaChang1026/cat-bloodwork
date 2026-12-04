@@ -310,7 +310,7 @@ async function tabReports(ctx, q) {
       let st = null;
       const reset = () => { pg.style.transition = 'transform .22s ease-out'; pg.style.transform = ''; };
       pg.addEventListener('touchstart', e => {
-        if (e.touches.length > 1 || e.target.closest(HSCROLL) || e.target.closest('.photos')) { st = null; return; }
+        if (e.touches.length > 1 || e.touches[0].clientX <= 22 || e.target.closest(HSCROLL) || e.target.closest('.photos')) { st = null; return; }   // 從左邊緣開始＝返回手勢
         st = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), lock: '' };
       }, { passive: true });
       pg.addEventListener('touchmove', e => {
