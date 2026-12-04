@@ -153,6 +153,7 @@ async function viewLog(q) {
     .concat(reports.filter(r => catsById[r.catId]).map(r => ({ kind: 'r', date: r.date, time: '', r })));
   if (cat) list = list.filter(x => (x.e || x.r).catId === cat);
   if (type) list = list.filter(x => type === 'report' ? x.kind === 'r' : x.e?.type === type);
+  const latest = list.reduce((m, x) => x.date > m ? x.date : m, '');   // 篩選日期前最近一筆（這段期間沒有時提示）
   if (from) list = list.filter(x => x.date >= from);
   list.sort((a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time));
 
@@ -173,7 +174,7 @@ async function viewLog(q) {
       <label><span>類型</span><select id="ft"><option value="">全部</option><option value="report" ${type === 'report' ? 'selected' : ''}>檢驗報告</option>${EVENT_TYPES.map(t => `<option value="${t.k}" ${t.k === type ? 'selected' : ''}>${t.label}</option>`).join('')}</select></label>
       <label><span>日期</span><select id="fr">${[['7', '近 7 天'], ['30', '近 30 天'], ['90', '近 3 個月'], ['all', '全部']].map(([v, l]) => `<option value="${v}" ${v === range ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     </div>`;
-  if (!list.length) h += `<div class="empty"><div class="big">${ic('list')}</div>${events.length || reports.length ? '這段期間沒有符合的紀錄' : '還沒有紀錄<br>點上面的按鈕，快速記下今天的飲食、喝水、便便…'}</div>`;
+  if (!list.length) h += `<div class="empty"><div class="big">${ic('list')}</div>${latest ? `這段期間沒有符合的紀錄<br><small>最近一筆是 ${fmtDate(latest)}</small><br><a class="btn sm" style="margin-top:12px" href="${url({ range: 'all' })}">顯示全部日期</a>` : events.length || reports.length ? '這段期間沒有符合的紀錄' : '還沒有紀錄<br>點上面的按鈕，快速記下今天的飲食、喝水、便便…'}</div>`;
   let lastDate = '';
   for (const x of list) {
     if (x.date !== lastDate) {
@@ -198,6 +199,7 @@ async function viewLog(q) {
   }
   render(h, { title: '紀錄' });
   $('#fc').onchange = ev => location.replace(url({ cat: ev.target.value }));
-  $('#ft').onchange = ev => location.replace(url({ type: ev.target.value }));
+  // 檢驗報告通常幾個月才一份，選這個類型時日期改成「全部」
+  $('#ft').onchange = ev => location.replace(url({ type: ev.target.value, ...(ev.target.value === 'report' && range === '30' ? { range: 'all' } : {}) }));
   $('#fr').onchange = ev => location.replace(url({ range: ev.target.value }));
 }
