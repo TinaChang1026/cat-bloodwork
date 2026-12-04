@@ -2,10 +2,10 @@
 /* 報告：列表／報告詳情／歷次比較（原本都在 app.js；依 index.html 的順序載入，共用全域函式） */
 
 /* ---------- 報告：列表 / 報告詳情 / 歷次比較 ---------- */
-function reportTablesHTML(ctx, r) {
+function reportTablesHTML(ctx, r, onlyAbn = false) {
   let body = '';
   for (const g of GROUPS) {
-    const gi = ctx.items.filter(i => i.group === g && r.values?.[i.key] != null && r.values[i.key] !== '');
+    const gi = ctx.items.filter(i => i.group === g && r.values?.[i.key] != null && r.values[i.key] !== '' && (!onlyAbn || flagOf(r.values[i.key], r.ranges?.[i.key])));
     if (!gi.length) continue;
     body += `<div class="card"><h3>${g}</h3><table class="rtable">
       <colgroup><col style="width:36%"><col style="width:23%"><col style="width:17%"><col style="width:24%"></colgroup>
@@ -20,14 +20,16 @@ function reportTablesHTML(ctx, r) {
   }
   // 不在項目清單裡的數值（例如已刪除的自訂項目）
   const known = new Set(ctx.items.map(i => i.key));
-  const extra = Object.keys(r.values || {}).filter(k => !known.has(k));
+  const extra = onlyAbn ? [] : Object.keys(r.values || {}).filter(k => !known.has(k));
   if (extra.length) body += `<div class="card"><h3>其他</h3>${extra.map(k => `<div>${esc(k.replace(/^C_/, ''))}：${esc(r.values[k])}</div>`).join('')}</div>`;
-  if ((r.extras || []).length) body += `<div class="card"><h3>其他項目</h3><table class="rtable">
+  const exs = (r.extras || []).filter(x => !onlyAbn || flagOf(x.result));
+  if (exs.length) body += `<div class="card"><h3>其他項目</h3><table class="rtable">
       <colgroup><col style="width:46%"><col style="width:22%"><col style="width:32%"></colgroup>
       <tr><th>項目</th><th class="ra">結果</th><th class="ra">說明</th></tr>
-      ${r.extras.map(x => { const f = flagOf(x.result);
+      ${exs.map(x => { const f = flagOf(x.result);
         return `<tr class="${f ? 'abn-' + f : ''}"><td class="nm">${esc(x.name)}</td><td class="v ${f ? 'flag-' + f : ''}">${esc(x.result)}${flagMark(f)}</td><td class="r">${esc(x.detail || '')}</td></tr>`; }).join('')}
     </table></div>`;
+  if (!body && onlyAbn && hasData(r)) return '<div class="empty" style="padding:20px">這份報告沒有需要注意的項目</div>';
   return body || '<div class="empty" style="padding:20px">這份報告只留存檔案，沒有輸入數值</div>';
 }
 function itemCardHTML(ctx, r, i) {
@@ -117,7 +119,7 @@ async function tabReports(ctx, q) {
     let year = '', cards = '';
     desc.forEach((r, i) => {
       const y = r.date.slice(0, 4);
-      if (y !== year) { year = y; cards += `<div class="yearhead" data-year="${y}">${y} 年</div>`; }
+      if (y !== year) { year = y; cards += `<div class="yearhead" data-year="${y}"><span>${y} 年</span></div>`; }
       const nItems = Object.keys(r.values || {}).length + (r.extras || []).length;
       // 標題已經是類型名稱（血液檢查）時，下面不再重複類型
       const meta = [fmtDate(r.date).slice(5), repTitle(r) !== repKind(r).label ? repKind(r).label : '', nItems ? `${nItems} 項檢驗` : '', nPhotos[i] ? `${nPhotos[i]} 個附件` : ''].filter(Boolean).join(' · ');
@@ -126,11 +128,11 @@ async function tabReports(ctx, q) {
     });
     return {
       html: `<div class="rfilter">
-          <div class="rsearch"><input type="search" id="rq" placeholder="搜尋名稱、醫院、項目" autocomplete="off">${desc.filter(hasData).length > 1 ? `<a class="btn tint cmpbtn" href="${catURL(id, { tab: 'reports', view: 'all' })}">${ic('table', 'ic-s')}歷次比較</a>` : ''}</div>
+          <div class="rsearch"><input type="search" id="rq" placeholder="搜尋名稱、醫院、項目" autocomplete="off"></div>
           <div class="chips-nav scroll">${[['', '全部類型'], ...kinds.map(k => [k.k, k.label])].map(([k, l]) => `<button type="button" class="chipbtn ${k ? '' : 'on'}" data-rk="${k}">${l}</button>`).join('')}
             <button type="button" class="chipbtn" id="rabn">只看異常</button></div>
         </div>
-        <div class="rlist">${cards}</div><div class="empty" id="rnone" hidden style="padding:20px">沒有符合的報告</div>`,
+        <div class="rlist">${cards}</div>${desc.filter(hasData).length > 1 ? `<a class="cmplink" id="cmplink" href="${catURL(id, { tab: 'reports', view: 'all' })}">${ic('table', 'ic-s')}歷次比較 ›</a>` : ''}<div class="empty" id="rnone" hidden style="padding:20px">沒有符合的報告</div>`,
       after() {
         let kind = '', abn = false;
         const apply = () => {
@@ -141,9 +143,11 @@ async function tabReports(ctx, q) {
             c.hidden = !ok; if (ok) shown.add(c.dataset.year);
           });
           $$('.yearhead').forEach(h => h.hidden = !shown.has(h.dataset.year));
+          const cl = $('#cmplink'), fh = $$('.yearhead').find(h => !h.hidden);
+          if (cl) { if (fh) fh.appendChild(cl); cl.hidden = !fh; }
           $('#rnone').hidden = shown.size > 0;
         };
-        $('#rq').oninput = apply;
+        $('#rq').oninput = apply; apply();
         $$('[data-rk]').forEach(b => b.onclick = () => { kind = b.dataset.rk; $$('[data-rk]').forEach(o => o.classList.toggle('on', o === b)); apply(); });
         $('#rabn').onclick = () => { abn = !abn; $('#rabn').classList.toggle('on', abn); apply(); };
       },
@@ -249,11 +253,11 @@ async function tabReports(ctx, q) {
         <div class="photos repph">${photos.map(p => attThumb(p)).join('')}<label class="ph addph">${ic('plus')}加照片<input type="file" accept="image/*,application/pdf" multiple hidden id="addph"></label></div>
         <div class="muted small" style="margin-top:8px">${photos.length ? `點照片可以放大查看、編輯（裁切、旋轉）或刪除${photos.length > 1 ? '，左右滑換張；長按拖曳可以調整順序' : ''}` : '還沒有附上原始報告，可以按「加照片」補上照片或 PDF'}</div></div>
       ${cards.total ? `<div class="row-between" style="margin:4px 0 10px;gap:8px">
-        <div class="unitseg"><a class="${style === 'table' ? 'on' : ''}" href="${pu({ style: '', only: '' })}">表格</a><a class="${style === 'card' ? 'on' : ''}" href="${pu({ style: 'card' })}">卡片</a></div>
-        ${style === 'card' ? `<div class="unitseg"><a class="${!onlyAbn ? 'on' : ''}" href="${pu({ only: '' })}">全部</a><a class="${onlyAbn ? 'on' : ''}" href="${pu({ only: '1' })}">需注意 ${cards.abnTotal}</a></div>` : ''}
+        <div class="unitseg"><a class="${style === 'table' ? 'on' : ''}" href="${pu({ style: '' })}">表格</a><a class="${style === 'card' ? 'on' : ''}" href="${pu({ style: 'card' })}">卡片</a></div>
+        ${cards.abnTotal || onlyAbn ? `<div class="unitseg"><a class="${!onlyAbn ? 'on' : ''}" href="${pu({ only: '' })}">全部</a><a class="${onlyAbn ? 'on' : ''}" href="${pu({ only: '1' })}">需注意 ${cards.abnTotal}</a></div>` : ''}
       </div>` : ''}
-      ${style === 'table' ? reportTablesHTML(ctx, r) : cards.html}
-      ${cards.total ? `<p class="muted small" style="margin-top:14px">說明為一般衛教資訊，幫助你在看診前先了解，不能取代獸醫診斷；請以報告上的參考範圍與醫師判讀為準。點任一張卡片可以看完整說明。</p>` : ''}
+      ${style === 'table' ? reportTablesHTML(ctx, r, onlyAbn) : cards.html}
+      ${cards.total ? `<p class="muted small" style="margin-top:14px">說明為一般衛教資訊，幫助你在看診前先了解，不能取代獸醫診斷；請以報告上的參考範圍與醫師判讀為準。${style === 'table' ? '點項目名稱' : '點任一張卡片'}可以看完整說明。</p>` : ''}
       <a class="btn tint block editbtn" href="#/report/${r.id}/edit">${ic('pencil', 'ic-s')} 編輯</a>
     <p class="muted small edhint">要刪除這筆，請按「編輯」，刪除在編輯頁最下方。</p>
       </div>`,
