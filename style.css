@@ -863,3 +863,17 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 @keyframes ocrshine { to { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) { .ocrprog .spin, .ocrprog .pbar i::after { animation-duration: 3s; } }
 .dwarn[hidden] { display: none; }   /* 原本 display:block 蓋過 hidden，日期提醒一直顯示 */
+
+/* v58 附件長按拖曳換順序、檢視器左右滑換張 */
+.photos .ph { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; transition: transform .15s, box-shadow .15s; }
+.photos .ph img { -webkit-user-drag: none; pointer-events: none; }
+.photos .ph .rm { pointer-events: auto; }
+.photos.reordering .ph:not(.dragging) { opacity: .75; }
+.photos .ph.dragging { transform: scale(1.06); box-shadow: 0 6px 18px rgba(0,0,0,.22); z-index: 2; outline: 2px solid var(--accent-ink); outline-offset: 1px; }
+.viewer .vbar { align-items: center; }
+.viewer .vcount { color: #fff; font-size: 15px; font-variant-numeric: tabular-nums; opacity: .9; }
+.viewer .vshare:empty { min-width: 72px; }
+.viewer .vpages.slide-l { animation: vslidel .22s ease-out; }
+.viewer .vpages.slide-r { animation: vslider .22s ease-out; }
+@keyframes vslidel { from { transform: translateX(40px); opacity: .3; } }
+@keyframes vslider { from { transform: translateX(-40px); opacity: .3; } }

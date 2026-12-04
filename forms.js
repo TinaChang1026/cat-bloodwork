@@ -62,7 +62,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   if (!ctx) return (location.hash = '#/');
   const items = ctx.items, archive = q.get('archive') === '1';
   ocrEngine = (await dbGet('kv', 'ocrEngine').catch(() => null)) || 'p6s';
-  const oldPhotos = id ? await dbByIdx('photos', 'reportId', id) : [];
+  const oldPhotos = id ? byOrder(await dbByIdx('photos', 'reportId', id)) : [];
   if (!id) r.clinic = ctx.reports[ctx.reports.length - 1]?.clinic || '';
   const removed = new Set(), added = [];
   let extras = (r.extras || []).map(x => ({ ...x }));
@@ -268,7 +268,11 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       if (!wakeLock && navigator.wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
     } catch (e) { wakeLock = null; }
   };
-  const attList = () => oldPhotos.filter(p => !removed.has(p.id)).concat(added);
+  let ord = null;   // 拖曳調整過的順序（id 陣列）；沒調整過就是「原本的＋新加的」
+  const attList = () => {
+    const l = oldPhotos.filter(p => !removed.has(p.id)).concat(added);
+    return ord ? l.map((p, k) => [p, ord.includes(p.id) ? ord.indexOf(p.id) : 1e6 + k]).sort((a, b) => a[1] - b[1]).map(x => x[0]) : l;
+  };
   const drawPhotos = () => {
     const list = attList();
     phs.innerHTML = list.map(p => attThumb(p, true)).join('');
@@ -276,7 +280,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     $('#sA').textContent = list.length;
     $$('.ph', phs).forEach(el => {
       const p = list.find(x => x.id === el.dataset.id);
-      el.querySelector('img, .fileic')?.addEventListener('click', () => openAttachment(p));
+      el.addEventListener('click', e => { if (!e.target.closest('.rm')) openAttachment(p, list); });
       el.querySelector('.rm').onclick = () => {
         if (oldPhotos.includes(p)) removed.add(p.id); else added.splice(added.indexOf(p), 1);
         drawPhotos(); saveDraft();
@@ -284,6 +288,11 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     });
   };
   drawPhotos();
+  enableReorder(phs, ids => {
+    ord = ids;
+    added.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));   // 草稿只存新加的，順序也跟著
+    drawPhotos(); saveDraft();
+  });
 
   /* ---------- 辨識結果：摘要＋待核對 ---------- */
   const rowOf = k => $(`.irow[data-key="${CSS.escape(k)}"]`);
@@ -618,7 +627,8 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       await tx(['reports', 'photos'], 'readwrite', t => {
         t.objectStore('reports').put(r);
         removed.forEach(pid => t.objectStore('photos').delete(pid));
-        added.forEach(p => t.objectStore('photos').put({ ...p, reportId: r.id }));
+        // 附件順序存在 order（舊資料沒有這個欄位，照原本順序顯示）；調整過順序才重寫舊的附件
+        attList().forEach((p, k) => { if (added.includes(p) || ord) t.objectStore('photos').put({ ...p, reportId: r.id, order: k }); });
       });
       clearTimeout(draftTimer); dirty = false;
       if (!id) await clearDraft();

@@ -142,6 +142,8 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
   - 草稿卡片按鈕順序改為「繼續｜刪除」。
   - 修正：日期提醒「沒有讀到報告日期，請確認」一直顯示（`.dwarn { display:block }` 蓋過 hidden，加 `.dwarn[hidden]`）；讀到日期馬上填入，中途被中斷也不會遺失。
 
+→ v58 附件排序與檢視器換張：報告詳情與報告表單的附件縮圖可以長按（0.45 秒）拖曳換位置（`enableReorder`，core.js；拖曳中不捲動、放開後不會誤開照片），順序存在附件的 `order`（選填欄位，舊資料沒有就照原本順序，`byOrder`）；報告詳情調整後馬上存，表單在儲存時寫入。`openAttachment(p, list)` 可傳整組附件：沒放大時左右滑切換上一張／下一張，上方顯示「2 / 3」；放大時左右滑是移動圖片。日常紀錄的附件也可以左右滑。
+
 ## 目前待辦／已知限制
 
 - Dropbox 只用模擬伺服器測過，使用者尚未實際連結（需要使用者自己在 Dropbox 開發者網站建立 App folder 型 app、勾選 files.metadata.read／files.content.write／files.content.read，再把 App key 貼進 app 設定）。

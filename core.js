@@ -279,24 +279,86 @@ function attThumb(p, removable) {
     ${p.kind === 'video' ? `<span class="playbadge">${ic('play')}</span>` : ''}
     ${removable ? `<button type="button" class="rm" aria-label="移除">✕</button>` : ''}</div>`;
 }
-function openAttachment(p) {
-  p.kind ||= 'image';
-  const vid = p.kind === 'video';
-  const pages = p.kind === 'pdf' ? (p.previews || []) : p.kind === 'image' ? [p.blob] : [];
+// list：同一組的附件（報告的每一張照片）；有兩個以上時，沒放大的狀態下左右滑可以切換上一張／下一張
+function openAttachment(p, list) {
+  list = list?.length > 1 && list.includes(p) ? list : [p];
+  let i = list.indexOf(p), urls = [];
   const v = document.createElement('div');
-  v.className = 'viewer' + (vid ? ' vidview' : '');
-  const urls = (vid ? [p.blob] : pages).map(b => URL.createObjectURL(b));
-  v.innerHTML = `<div class="vbar"><button class="btn" data-a="close">✕ 關閉</button>
-      ${p.kind !== 'image' ? `<button class="btn" data-a="share">${vid ? '分享／儲存影片' : '分享／開啟原檔'}</button>` : ''}</div>
-    <div class="vpages">${vid ? `<video src="${urls[0]}" controls playsinline autoplay></video>`
-      : urls.map(u => `<img src="${u}" alt="">`).join('') || `<div class="fileview">${ic('doc')}<b>${esc(p.name || '檔案')}</b><span>這種檔案無法在 app 裡預覽，<br>請按上方「分享／開啟原檔」用其他 App 打開。</span></div>`}</div>`;
+  v.className = 'viewer';
+  v.innerHTML = `<div class="vbar"><button class="btn" data-a="close">✕ 關閉</button><span class="vcount"></span><span class="vshare"></span></div><div class="vpages"></div>`;
+  const st = v.querySelector('.vpages');
+  let zoom = null;
+  const show = dir => {
+    urls.forEach(u => URL.revokeObjectURL(u));
+    const a = list[i]; a.kind ||= 'image';
+    const vid = a.kind === 'video';
+    const pages = a.kind === 'pdf' ? (a.previews || []) : a.kind === 'image' ? [a.blob] : [];
+    urls = (vid ? [a.blob] : pages).map(b => URL.createObjectURL(b));
+    v.classList.toggle('vidview', vid);
+    v.querySelector('.vcount').textContent = list.length > 1 ? `${i + 1} / ${list.length}` : '';
+    v.querySelector('.vshare').innerHTML = a.kind !== 'image' ? `<button class="btn" data-a="share">${vid ? '分享／儲存影片' : '分享／開啟原檔'}</button>` : '';
+    zoom?.reset();
+    st.innerHTML = vid ? `<video src="${urls[0]}" controls playsinline autoplay></video>`
+      : urls.map(u => `<img src="${u}" alt="">`).join('') || `<div class="fileview">${ic('doc')}<b>${esc(a.name || '檔案')}</b><span>這種檔案無法在 app 裡預覽，<br>請按上方「分享／開啟原檔」用其他 App 打開。</span></div>`;
+    v.scrollTop = 0;
+    if (dir) { st.classList.remove('slide-l', 'slide-r'); void st.offsetWidth; st.classList.add(dir > 0 ? 'slide-l' : 'slide-r'); }
+  };
+  const go = d => { if (list.length < 2 || i + d < 0 || i + d >= list.length) return false; i += d; show(d); return true; };
   v.onclick = async e => {
-    const a = e.target.dataset.a;
-    if (a === 'share') { await shareOrDownload(new File([p.blob], p.name || (vid ? 'video.mov' : 'report'), { type: p.blob.type })); return; }
+    const a = e.target.dataset.a, cur = list[i];
+    if (a === 'share') { await shareOrDownload(new File([cur.blob], cur.name || (cur.kind === 'video' ? 'video.mov' : 'report'), { type: cur.blob.type })); return; }
     if (a === 'close' || (e.target === v && !v.classList.contains('zoomed'))) { urls.forEach(u => URL.revokeObjectURL(u)); v.remove(); }
   };
+  // 左右滑：單指、沒有放大、水平移動明顯大於垂直（垂直是捲動多頁 PDF）
+  if (list.length > 1) {
+    let sx = null, sy = 0, multi = false;
+    v.addEventListener('touchstart', e => { multi = e.touches.length > 1; if (multi || v.classList.contains('zoomed') || e.target.closest('video, .vbar')) { sx = null; return; } sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+    v.addEventListener('touchmove', e => { if (e.touches.length > 1) multi = true; }, { passive: true });
+    v.addEventListener('touchend', e => {
+      if (sx == null || multi || e.touches.length || v.classList.contains('zoomed')) return;
+      const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; sx = null;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
+    });
+  }
   document.body.appendChild(v);
-  if (!vid) enableZoom(v, v.querySelector('.vpages'));   // 影片用播放器自己的控制，不套用縮放
+  show(0);
+  zoom = enableZoom(v, st);   // 影片自己有播放控制：縮放只對圖片起作用（雙擊判斷限定在 img 上）
+}
+// 附件排序：有 order 的照 order，舊資料沒有就照原本順序
+const byOrder = list => list.map((p, k) => [p, Number.isFinite(p.order) ? p.order : 1e6 + k]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+// 長按縮圖拖曳換位置：box 裡的 .ph[data-id]；放開後 onDone(新的 id 順序)。一般點一下照常開啟
+function enableReorder(box, onDone) {
+  let timer = 0, drag = null, start = null, justDragged = 0;
+  const cancel = () => { clearTimeout(timer); timer = 0; };
+  box.addEventListener('contextmenu', e => { if (e.target.closest('.ph')) e.preventDefault(); });
+  box.addEventListener('touchstart', e => {
+    const el = e.target.closest('.ph[data-id]');
+    if (!el || e.touches.length > 1 || e.target.closest('.rm') || box.querySelectorAll('.ph[data-id]').length < 2) return;
+    start = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    cancel();
+    timer = setTimeout(() => { timer = 0; drag = el; el.classList.add('dragging'); box.classList.add('reordering'); navigator.vibrate?.(10); }, 450);
+  }, { passive: true });
+  box.addEventListener('touchmove', e => {
+    const t = e.touches[0];
+    if (!drag) { if (timer && start && Math.hypot(t.clientX - start.x, t.clientY - start.y) > 8) cancel(); return; }
+    e.preventDefault();   // 拖曳中不要捲動頁面
+    drag.style.pointerEvents = 'none';
+    const over = document.elementFromPoint(t.clientX, t.clientY)?.closest('.ph[data-id]');
+    drag.style.pointerEvents = '';
+    if (!over || over === drag || over.parentNode !== drag.parentNode) return;
+    const items = [...box.querySelectorAll('.ph[data-id]')];
+    over.parentNode.insertBefore(drag, items.indexOf(over) > items.indexOf(drag) ? over.nextSibling : over);
+  }, { passive: false });
+  const end = () => {
+    cancel();
+    if (!drag) return;
+    drag.classList.remove('dragging'); box.classList.remove('reordering'); drag = null; justDragged = Date.now();
+    onDone([...box.querySelectorAll('.ph[data-id]')].map(x => x.dataset.id));
+  };
+  box.addEventListener('touchend', end);
+  box.addEventListener('touchcancel', end);
+  // 拖曳完放開時瀏覽器會補一個 click，不要因此打開照片
+  box.addEventListener('click', e => { if (Date.now() - justDragged < 500) { e.preventDefault(); e.stopPropagation(); } }, true);
 }
 
 /* ---------- 紀錄的照片／影片 ---------- */
@@ -372,7 +434,7 @@ function mediaField(box, existing, ownerId) {
       st.list = st.list.filter(x => x !== p);
       if (st.added.includes(p)) st.added = st.added.filter(x => x !== p); else st.removed.add(p.id);
       draw();
-    } else if (p) openAttachment(p);
+    } else if (p) openAttachment(p, st.list);
   });
   box.addEventListener('change', async ev => {
     const inp = ev.target.closest('input[type=file]');
@@ -432,6 +494,7 @@ function enableZoom(box, st) {
     if (now - lastTap < 300) { lastTap = 0; if (s > 1) { s = 1; clamp(); apply(); } else zoomAt(2.5, p.clientX, p.clientY); e.preventDefault(); }
     else lastTap = now;
   });
+  return { reset: () => { s = 1; tx = 0; ty = 0; g = null; lastTap = 0; apply(); } };
 }
 
 /* ================= 路由 ================= */
