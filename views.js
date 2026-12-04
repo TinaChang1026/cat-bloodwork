@@ -73,7 +73,9 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     <div class="field"><span>血統證明（綠單）<em class="opt">選填</em></span>${pillsHTML('pedigree', [['yes', '有'], ['no', '沒有']], c.pedigree || '')}</div>
     <div id="pedbox" ${c.pedigree === 'yes' ? '' : 'hidden'}>
       <label class="field"><span>登記協會<em class="opt">選填</em></span><select name="pedOrg">${['', 'CFA', 'TICA', 'WCF', 'FIFe', 'ACFA', '其他'].map(o => `<option value="${o}" ${o === (c.pedOrg || '') ? 'selected' : ''}>${o || '未填'}</option>`).join('')}</select></label>
-      <label class="field"><span>證明號碼<em class="opt">選填</em></span><input name="pedNo" autocomplete="off" value="${esc(c.pedNo || '')}"></label>
+      <label class="field"><span>證明號碼<em class="opt">選填</em></span><input name="pedNo" autocomplete="off" value="${esc(c.pedNo || '')}" placeholder="例如 SBV 070724 040"></label>
+      ${PED_FIELDS.map(([k, l, ph, ty]) => `<label class="field"><span>${l}<em class="opt">選填</em></span><input name="${k}" ${ty ? `type="${ty}"` : 'autocomplete="off"'} value="${esc(c[k] || '')}" ${ph ? `placeholder="${esc(ph)}"` : ''}></label>`).join('')}
+      <div class="field"><span>證明照片<em class="opt">選填</em></span><div class="pedph" id="pedph"></div></div>
     </div>
     <label class="field"><span>血檢間隔<em class="opt">選填</em></span><select name="recheckMonths">
       ${[['', '不提醒'], ['1', '每 1 個月'], ['2', '每 2 個月'], ['3', '每 3 個月'], ['6', '每 6 個月'], ['12', '每年']]
@@ -99,6 +101,20 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     w.textContent = srcOk ? '大頭照讀不到了，按「調整位置」重新裁切一次就能修好。' : '大頭照讀不到了，請按「選大頭照」重新選一張。';
   })();
   $('input[name=name]').oninput = drawAv;
+  // 血統證明照片（選填欄位 pedPhoto，存在貓咪資料裡，備份會一起帶）
+  let pedPhoto = c.pedPhoto instanceof Blob ? c.pedPhoto : null;
+  const drawPed = () => {
+    const box = $('#pedph'); box.textContent = '';
+    if (pedPhoto) {
+      const im = document.createElement('img'); im.src = URL.createObjectURL(pedPhoto); im.alt = '血統證明';
+      im.onclick = () => openAttachment({ kind: 'image', blob: pedPhoto, name: '血統證明' });
+      box.append(im);
+    }
+    box.insertAdjacentHTML('beforeend', `<div class="pedbtns"><label class="btn sm">${ic('camera', 'ic-s')} ${pedPhoto ? '換一張' : '加照片'}<input type="file" accept="image/*" hidden id="pedf"></label>${pedPhoto ? '<button type="button" class="btn sm" id="pedx">移除</button>' : ''}</div>`);
+    $('#pedf').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; pedPhoto = await compressImage(f, 2400, 0.85); drawPed(); };
+    const x = $('#pedx'); if (x) x.onclick = async () => { if (await askConfirm('移除血統證明照片？', { ok: '移除', danger: true })) { pedPhoto = null; drawPed(); } };
+  };
+  drawPed();
   wirePills($('#f'));
   const syncNeut = () => { const g = $('input[name=gender]:checked'); $$('input[name=neut]').forEach(x => x.disabled = !g); $('#neuthint').hidden = !!g; };
   $$('input[name=gender]').forEach(x => x.addEventListener('change', syncNeut)); syncNeut();
@@ -128,10 +144,14 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     c.sex = g ? g + (fd.get('neut') === 'yes' ? '（已結紮）' : '') : '';
     // 血統證明（選填欄位，舊資料沒有）：沒填就不存
     const ped = fd.get('pedigree') || '';
+    const hadPed = c.pedNo || c.pedOrg || c.pedPhoto || PED_FIELDS.some(([k]) => c[k]);
+    if (ped !== 'yes' && hadPed && !await askConfirm('血統證明改成「沒有」或未填，原本填的證明號碼、登記名、照片等會一起刪除。確定嗎？', { ok: '刪除並儲存', danger: true })) return;
     if (ped) c.pedigree = ped; else delete c.pedigree;
     const po = ped === 'yes' ? String(fd.get('pedOrg') || '') : '', pn = ped === 'yes' ? String(fd.get('pedNo') || '').trim() : '';
     if (po) c.pedOrg = po; else delete c.pedOrg;
     if (pn) c.pedNo = pn; else delete c.pedNo;
+    for (const [k] of PED_FIELDS) { const v = ped === 'yes' ? String(fd.get(k) || '').trim() : ''; if (v) c[k] = v; else delete c[k]; }
+    if (ped === 'yes' && pedPhoto) c.pedPhoto = pedPhoto; else delete c.pedPhoto;
     c.chip = c.chip.replace(/\s+/g, ''); delete c.registered;   // v66 拿掉「寵物登記」（和晶片號碼重複）
     if (c.chip && !/^\d{9,15}$/.test(c.chip) && !await askConfirm('晶片號碼通常是 15 位數字（舊型 10 位），確定要這樣存嗎？', { ok: '仍要儲存' })) return;
     c.photo = photo;
@@ -166,6 +186,9 @@ async function viewCat(id, q) {
   body.after?.();
 }
 
+// 血統證明的其他欄位（都是選填，舊資料沒有）：照證明上的順序
+const PED_FIELDS = [['pedName', '登記名', '例如 Artisttw Mocha CH'], ['pedColor', '毛色', ''], ['pedSire', '父親（SIRE）', '登記號碼與名字'],
+  ['pedDam', '母親（DAM）', '登記號碼與名字'], ['pedBreeder', '繁殖者／貓舍', ''], ['pedDate', '登記日期', '', 'date']];
 // 常見品種（台灣常見的說法）；其他貓填過的品種也會列出來
 const BREEDS = ['米克斯', '英國短毛貓', '美國短毛貓', '蘇格蘭摺耳貓', '布偶貓', '波斯貓', '異國短毛貓', '緬因貓', '俄羅斯藍貓', '曼赤肯', '孟加拉貓', '暹羅貓', '挪威森林貓', '阿比西尼亞貓', '德文捲毛貓', '斯芬克斯（無毛貓）'];
 // 一排可選的按鈕（單選，再點一次已選的會取消）
@@ -202,8 +225,12 @@ async function viewCatInfo(id) {
     <div class="setlist">
       <div class="setkv"><span>晶片號碼</span>${c.chip ? `<button type="button" class="chipcp" id="chipcopy"><b>${esc(c.chip)}</b>${ic('paste', 'ic-s')}</button>` : '<b class="muted">未填</b>'}</div>
       ${kv('血統證明（綠單）', c.pedigree === 'yes' ? ['有', c.pedOrg].filter(Boolean).join('・') : c.pedigree === 'no' ? '沒有' : '')}
-      ${c.pedigree === 'yes' && c.pedNo ? kv('血統證明號碼', c.pedNo) : ''}
     </div>
+    ${c.pedigree === 'yes' ? `<div class="sethd">血統證明</div><div class="setlist">
+      ${c.pedNo ? kv('證明號碼', c.pedNo) : ''}
+      ${PED_FIELDS.filter(([k]) => c[k]).map(([k, l]) => kv(l.replace(/（.*）/, ''), k === 'pedDate' ? fmtDate(c[k]) : c[k])).join('')}
+      ${c.pedPhoto instanceof Blob ? '<div class="setkv"><span>證明照片</span><img class="pedthumb" id="pedthumb" alt="血統證明"></div>' : ''}
+    </div>` : ''}
     <div class="sethd">照護</div>
     <div class="setlist">
       ${kv('血檢間隔', rm === '12' ? '每年' : rm ? `每 ${rm} 個月` : '不提醒')}
@@ -214,6 +241,7 @@ async function viewCatInfo(id) {
   const cp = $('#chipcopy'); if (cp) cp.onclick = async () => {
     try { await navigator.clipboard.writeText(c.chip); toast('已複製晶片號碼'); } catch { prompt('長按複製晶片號碼', c.chip); }
   };
+  const pt = $('#pedthumb'); if (pt) { pt.src = URL.createObjectURL(c.pedPhoto); pt.onclick = () => openAttachment({ kind: 'image', blob: c.pedPhoto, name: '血統證明' }); }
 }
 
 /* ---------- 總覽 ---------- */

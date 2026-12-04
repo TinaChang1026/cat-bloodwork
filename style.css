@@ -1373,3 +1373,8 @@ div.field > small[hidden] { display: none; }
 /* v103 貓咪資料：選填標示 */
 .field > span .opt { font-style: normal; font-size: 12px; color: var(--text-2); opacity: .75; margin-left: 6px; font-weight: 400; }
 label.field > small { display: block; margin-top: 4px; font-size: 12px; }
+
+/* v104 血統證明照片 */
+.pedph img { display: block; width: 100%; max-height: 220px; object-fit: contain; background: var(--surface-2); border-radius: 10px; margin-bottom: 8px; cursor: zoom-in; }
+.pedbtns { display: flex; gap: 8px; }
+.pedthumb { width: 72px; height: 54px; object-fit: cover; border-radius: 6px; cursor: zoom-in; }
