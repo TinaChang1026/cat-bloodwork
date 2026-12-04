@@ -160,7 +160,7 @@ function visitNoteHTML(note, date) {
 }
 
 /* ================= 事件詳情（看診、治療等，像報告一樣先看內容，按編輯才改） ================= */
-async function viewEventDetail(id) {
+async function viewEventDetail(id, q = new URLSearchParams()) {
   const e = await dbGet('events', id);
   if (!e) return goReplace('#/');
   if (e.type === 'weight') return goReplace(catURL(e.catId, { tab: 'weight', edit: e.id }));
@@ -170,6 +170,10 @@ async function viewEventDetail(id) {
   const media = byOrder(await dbByIdx('photos', 'reportId', e.id));
   const sameDay = (await dbByIdx('events', 'catId', e.catId)).filter(x => x.id !== e.id && x.date === e.date)
     .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+  const dayReps = (await dbByIdx('reports', 'catId', e.catId)).filter(r => r.date === e.date);
+  const from = /^#\/(cal|cat\/|rec\?|report\/)/.test(q.get('from') || '') ? q.get('from') : '';
+  // 從報告詳情點進來時，再點報告不再帶上一層的來源，避免來回點網址越來越長
+  const self = `#/event/${e.id}${from && !/view=paged/.test(from) ? '?from=' + encodeURIComponent(from) : ''}`;
   const when = e.isRange ? `${fmtDate(e.date)} – ${e.endDate ? fmtDate(e.endDate) : '持續中'}` : fmtDate(e.date) + (e.time ? ' ' + e.time : '');
   const title = e.type === 'vaccine' && e.vaxItem ? vaxLabel(e) : e.title || t.label;
   const sm = evSummary(e);
@@ -181,10 +185,11 @@ async function viewEventDetail(id) {
       ${e.note ? (e.type === 'visit' ? visitNoteHTML(e.note, e.date) : `<div class="evnote">${esc(e.note)}</div>`) : `<div class="muted">沒有填寫${esc(nl)}，按下方「編輯」可以補上。</div>`}</div>
     ${media.length ? `<div class="card"><h3>附件</h3><div class="photos repph">${media.map(p => attThumb(p)).join('')}</div>
       <div class="muted small" style="margin-top:8px">點縮圖可以放大查看${media.length > 1 ? '，左右滑換張' : ''}</div></div>` : ''}
+    ${dayReps.length ? `<div class="card linkcard"><h3>同一天的檢查報告</h3>${dayReps.map(r => repLinkRow(r, self)).join('')}</div>` : ''}
     ${sameDay.length ? `<div class="card"><h3>同一天的紀錄</h3>${sameDay.map(eventRow).join('')}</div>` : ''}
     <a class="btn tint block editbtn" href="#/event/${e.id}/edit?from=view">${ic('pencil', 'ic-s')} 編輯</a>
     <p class="muted small edhint">要刪除這筆，請按「編輯」，刪除在編輯頁最下方。</p>`,
-    { title: `${c.name} · ${t.label}`, back: catURL(e.catId, { tab: 'calendar', day: e.date }) });
+    { title: `${c.name} · ${t.label}`, back: from || catURL(e.catId, { tab: 'calendar', day: e.date }) });
   $('#app').querySelectorAll('.repph .ph').forEach(el => el.onclick = () => openAttachment(media.find(p => p.id === el.dataset.id), media));
 
 }

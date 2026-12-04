@@ -1420,3 +1420,8 @@ label.field > small { display: block; margin-top: 4px; font-size: 12px; }
 .buy span:last-child { margin-left: auto; color: var(--text-2); }
 .brow .fstep .u { display: none; }
 .bexp input[type=date] { max-width: 200px; }
+
+/* v116 看診紀錄 ↔ 同一天的檢查報告 */
+.linkcard .rcard { background: var(--surface-2); margin: 8px 0 0; padding: 10px 12px; }
+.linkcard .rcard b { font-size: 15px; }
+.linkcard .evrow:last-child { border-bottom: 0; }

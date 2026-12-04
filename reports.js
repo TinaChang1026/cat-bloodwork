@@ -244,6 +244,8 @@ async function tabReports(ctx, q) {
     ${i > 0 ? `<a class="btn" href="${catURL(id, { tab: 'reports', view: 'paged', i: i - 1, from, style: q.get('style') === 'card' ? 'card' : '' })}">較新 ›</a>` : '<span class="btn ghost">較新 ›</span>'}
   </div>`;
   const photos = byOrder(await dbByIdx('photos', 'reportId', r.id));
+  const dayVisits = (await dbByIdx('events', 'catId', id)).filter(e => LINK_EV.includes(e.type) && e.date === r.date)
+    .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
   const style = q.get('style') === 'card' ? 'card' : 'table', onlyAbn = q.get('only') === '1';
   const cards = reportCardsHTML(ctx, r, onlyAbn);
   const pu = ch => catURL(id, { tab: 'reports', view: 'paged', i, style: style === 'card' ? 'card' : '', only: onlyAbn ? '1' : '', from, ...ch });
@@ -254,6 +256,7 @@ async function tabReports(ctx, q) {
         <div><h2>${fmtDate(r.date)}</h2><div class="muted">${icOf(repKind(r).icon, 'ic-s')} ${esc(repTitle(r))}${r.clinic ? ' · ' + esc(r.clinic) : ''}</div></div>${badgeHTML(r)}</div>
         ${r.note ? `<div style="margin-top:8px;white-space:pre-wrap">${esc(r.note)}</div>` : ''}
       </div>
+      ${dayVisits.length ? `<div class="card linkcard"><h3>同一天的就醫紀錄</h3>${dayVisits.map(e => evLinkRow(e, location.hash)).join('')}</div>` : ''}
       <div class="card"><h3>原始報告</h3>
         <div class="photos repph">${photos.map(p => attThumb(p)).join('')}<label class="ph addph">${ic('plus')}加照片<input type="file" accept="image/*,application/pdf" multiple hidden id="addph"></label></div>
         <div class="muted small" style="margin-top:8px">${photos.length ? `點照片可以放大查看、編輯（裁切、旋轉）或刪除${photos.length > 1 ? '，左右滑換張；長按拖曳可以調整順序' : ''}` : '還沒有附上原始報告，可以按「加照片」補上照片或 PDF'}</div></div>

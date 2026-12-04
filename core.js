@@ -381,6 +381,13 @@ function eventRow(e) {
     ${noteLine(e)}</div></a>`;
 }
 
+// 看診紀錄和報告互相連結（v116）：同一隻貓、同一天就算相關，不另外存連結
+const LINK_EV = ['visit', 'treatment'];
+const repLinkRow = (r, from) => `<a class="rcard" href="#/report/${encodeURIComponent(r.id)}?from=${encodeURIComponent(from)}">
+  <div class="rc-main"><b>${esc(repTitle(r))}</b><small>${[repTitle(r) !== repKind(r).label ? repKind(r).label : '', r.clinic ? esc(r.clinic) : ''].filter(Boolean).join(' · ') || fmtDate(r.date)}</small></div>${badgeHTML(r)}</a>`;
+const evLinkRow = (e, from) => `<a class="evrow" href="#/event/${e.id}?from=${encodeURIComponent(from)}"><span class="evi" aria-hidden="true">${icOf(evType(e.type).icon)}</span>
+  <div><b>${esc(e.title || evType(e.type).label)}</b><div class="muted">${fmtDate(e.date)}${e.time ? ' ' + e.time : ''} · ${evType(e.type).label}</div>${noteLine(e)}</div></a>`;
+
 function eventRowVax(e, t, attrs, sm) {
   return `<a class="evrow" ${attrs}><span class="evi" aria-hidden="true">${icOf(t.icon)}</span>
     <div><b>${esc(vaxLabel(e))}</b>
@@ -677,7 +684,7 @@ async function route() {
     if (p[0] === 'supply' && p[1] === 'new') return await viewSupplyForm(null, q);
     if (p[0] === 'supply' && p[2] === 'edit') return await viewSupplyForm(p[1], q);
     if (p[0] === 'event' && p[2] === 'edit') return await viewEventForm(p[1], null, null, null, null, q);
-    if (p[0] === 'event' && p[1]) return await viewEventDetail(p[1]);
+    if (p[0] === 'event' && p[1]) return await viewEventDetail(p[1], q);
     if (p[0] === 'settings') return await viewSettings(p[1]);
     if (p[0] === 'restore') return await viewRestore(p[1]);
     if (p[0] === 'import') return await viewHospImport(q);
