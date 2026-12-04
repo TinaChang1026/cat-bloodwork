@@ -122,7 +122,7 @@ async function tabReports(ctx, q) {
       if (y !== year) { year = y; cards += `<div class="yearhead" data-year="${y}"><span>${y} 年</span></div>`; }
       const nItems = Object.keys(r.values || {}).length + (r.extras || []).length;
       // 標題已經是類型名稱（血液檢查）時，下面不再重複類型
-      const meta = [fmtDate(r.date).slice(5), repTitle(r) !== repKind(r).label ? repKind(r).label : '', nItems ? `${nItems} 項檢驗` : '', nPhotos[i] ? `${nPhotos[i]} 個附件` : ''].filter(Boolean).join(' · ');
+      const meta = [fmtMD(r.date), repTitle(r) !== repKind(r).label ? repKind(r).label : '', nItems ? `${nItems} 項檢驗` : '', nPhotos[i] ? `${nPhotos[i]} 個附件` : ''].filter(Boolean).join(' · ');
       cards += `<a class="rcard" href="${catURL(id, { tab: 'reports', view: 'paged', i })}" data-kind="${r.kind || 'blood'}" data-year="${y}" data-abn="${abnormalKeys(r).length ? 1 : 0}" data-hay="${esc(hay(r))}">
         <div class="rc-main"><b>${esc(repTitle(r))}</b><small>${meta}${r.clinic ? ' · ' + esc(r.clinic) : ''}</small></div>${badgeHTML(r)}</a>`;
     });
@@ -194,7 +194,7 @@ async function tabReports(ctx, q) {
     const allUsed = ctx.items.filter(i => cols.some(r => r.values?.[i.key] != null && r.values[i.key] !== ''));
     const grpsHave = GROUPS.filter(g => allUsed.some(i => i.group === g)).concat(cols.some(r => (r.extras || []).length) ? ['其他項目'] : []);
     const cu = ch => catURL(id, { tab: 'reports', view: 'all', show: show === 'all' ? '' : show, grp, rng: rng === 'all' ? '' : rng, rf: rng === 'custom' ? rf : '', rt: rng === 'custom' ? rt : '', ...ch });
-    const span = cols.length ? `${cols.length} / ${allCols.length} 份報告 · ${fmtDate(cols[0].date).slice(0, 7)} – ${fmtDate(cols[cols.length - 1].date).slice(0, 7)}` : `${allCols.length} 份報告，這段期間沒有`;
+    const span = cols.length ? `${cols.length} / ${allCols.length} 份報告 · ${fmtDate(cols[0].date.slice(0, 7))} – ${fmtDate(cols[cols.length - 1].date.slice(0, 7))}` : `${allCols.length} 份報告，這段期間沒有`;
     const nPick = show === 'pick' ? used.length + extraNames.length : picked.length;
     return {
       sub: { title: '歷次比較', back: listURL }, fab: '',
@@ -207,7 +207,7 @@ async function tabReports(ctx, q) {
           ${show !== 'pick' && grpsHave.length > 1 ? `<div class="chips-nav scroll cmpgrp">${[['', '全部分類'], ...grpsHave.map(g => [g, g])].map(([g, l]) => `<a class="chipbtn ${g === grp ? 'on' : ''}" href="${cu({ grp: g })}">${l}</a>`).join('')}</div>` : ''}
         </div>
         <div class="cmpwrap" id="mw"><table class="matrix cmpmx">
-          <thead><tr><th class="sticky corner">項目</th>${cols.map((r, k) => `<th class="${k === cols.length - 1 ? 'last' : ''}"><a href="#/report/${encodeURIComponent(r.id)}?from=${encodeURIComponent(location.hash)}"><small>${r.date.slice(0, 4)}</small>${r.date.slice(5).replace('-', '/')}</a></th>`).join('')}</tr></thead>
+          <thead><tr><th class="sticky corner">項目</th>${cols.map((r, k) => `<th class="${k === cols.length - 1 ? 'last' : ''}"><a href="#/report/${encodeURIComponent(r.id)}?from=${encodeURIComponent(location.hash)}"><small>${r.date.slice(0, 4)}</small>${fmtMD(r.date)}</a></th>`).join('')}</tr></thead>
           <tbody>${rows || `<tr><td class="muted" style="text-align:left">沒有符合的項目</td></tr>`}</tbody></table></div>
         <div class="muted small cmphint">點項目名稱看白話說明，點日期打開那份報告；左右滑看更早的報告</div>`,
       after() {

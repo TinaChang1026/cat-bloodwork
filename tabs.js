@@ -150,7 +150,7 @@ function tabCalendar(ctx, q) {
     html: `<div class="card cal">
         <div class="row-between calhead">
           <a class="btn" href="${catURL(id, { tab: 'calendar', month: prevM, day: sel })}" aria-label="上個月">‹</a>
-          <button type="button" class="calpick" id="calpick" aria-label="選擇年份與月份">${y} 年 ${m} 月${ic('chev', 'ic-s')}</button>
+          <button type="button" class="calpick" id="calpick" aria-label="選擇年份與月份">${y}年${m}月${ic('chev', 'ic-s')}</button>
           <a class="btn" href="${catURL(id, { tab: 'calendar', month: nextM, day: sel })}" aria-label="下個月">›</a>
         </div>
         <div class="grid7 dow">${['日', '一', '二', '三', '四', '五', '六'].map(d => `<span>${d}</span>`).join('')}</div>

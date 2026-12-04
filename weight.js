@@ -56,7 +56,7 @@ async function tabWeight(ctx, q) {
       <div class="wbig">${wFmt(last.value, u)}<span>${U.label}</span></div>
       <div class="wstats">
         <div><span class="muted small">比上次</span><b>${d1 == null ? '—' : `${sign(d1)} ${W_UNITS[u].from(Math.abs(d1)).toFixed(U.dp)} ${U.label}`}</b></div>
-        <div><span class="muted small">${half ? `比 ${half.date.slice(0, 7).replace('-', '/')}` : '比半年前'}</span><b>${p6 == null ? '—' : `${sign(p6)} ${Math.abs(p6).toFixed(1)}%`}</b></div>
+        <div><span class="muted small">${half ? `比 ${fmtDate(half.date.slice(0, 7))}` : '比半年前'}</span><b>${p6 == null ? '—' : `${sign(p6)} ${Math.abs(p6).toFixed(1)}%`}</b></div>
         <div><span class="muted small">紀錄</span><b>${all.length} 筆</b></div>
       </div>
       ${p6 != null && p6 <= -5 ? `<div class="note warnnote">從 ${fmtDate(half.date)} 到 ${fmtDate(last.date)}，體重下降 ${Math.abs(p6).toFixed(1)}%。貓咪體重持續下降值得留意，可以和獸醫討論。</div>` : ''}

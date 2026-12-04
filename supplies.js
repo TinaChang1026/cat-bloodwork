@@ -20,7 +20,7 @@ const catDef = k => ({ stock: 1, low: 1, openDays: null, ...(CAT_DEF[k] || {}) }
 // 定期照護的常用項目（疫苗、驅蟲在各隻貓咪的「疫苗／驅蟲」管理，不放在這裡）
 const CARE_PRESETS = [
   { id: 'litter-change', icon: 'cycle', name: '全盆換砂', cat: 'litter', cycleDays: 35, useCat: 'litter', useQty: 2 },
-  { id: 'filter', icon: 'filter', name: '飲水機濾心', cat: 'goods', cycleDays: 30, stock: 2, lowAt: 1, unit: '片' },
+  { id: 'filter', icon: 'filter', name: '飲水機濾心', cat: 'goods', cycleDays: 30 },
   { id: 'scratcher', icon: 'paw', name: '換貓抓板', cat: 'goods', cycleDays: 90 },
 ];
 
@@ -666,7 +666,7 @@ function stockForm(s, isNew, cats, catLow, all) {
   }
 }
 
-/* 定期照護：名稱、多久一次、上次做的日期、完成時從庫存扣哪一類、備品 */
+/* 定期照護：名稱、多久一次、上次執行的日期（完成時才選扣哪些庫存） */
 function careForm(s, isNew, cats, q) {
   let photo = s.photo || null;
   const hist = (s.log && s.log.length ? s.log : (s.history || []).map(d => ({ date: d }))).slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
@@ -678,15 +678,10 @@ function careForm(s, isNew, cats, q) {
       ${photoPick(photo, s.icon || 'cycle', `<input name="name" required value="${esc(s.name)}" placeholder="名稱，例如：全盆換砂" class="bigname">`)}
       <div class="frow" style="margin-top:8px"><span>多久一次</span>${stepperHTML('cycleDays', s.cycleDays ?? 30, '天', { label: '週期天數', fixed: 1 })}</div>
       <div class="chips" style="margin:2px 0 10px">${[7, 14, 30, 35, 60, 90].map(n => `<button type="button" class="chipbtn" data-days="${n}">${n} 天</button>`).join('')}</div>
-      <div class="frow"><span>上次做的日期</span><input type="date" name="lastDone" value="${esc(s.lastDone || today())}" max="${today()}"></div>
+      <div class="frow"><span>上次執行的日期</span><input type="date" name="lastDone" value="${esc(s.lastDone || today())}" max="${today()}"></div>
       <div class="preview" id="cycprev"></div>
     </div>
     <p class="muted small" style="margin:4px 4px 12px">按「已完成」時可以選這次用掉哪些庫存（例如哪一款貓砂、幾包），會從庫存扣掉。</p>
-    <details class="card opt" ${numOf(s.stock) != null ? 'open' : ''}><summary><span class="sumt">${ic('box')} 備品</span><small>例如備用的濾心，完成時扣一份</small></summary>
-      <div class="frow"><span>目前有</span>${stepperHTML('stock', s.stock, s.unit, { label: '備品數量', ph: '不記' })}</div>
-      <div class="frow"><span>剩幾個以下提醒</span>${stepperHTML('lowAt', s.lowAt, s.unit, { label: '補貨門檻', ph: '不提醒' })}</div>
-      <div class="frow"><span>單位</span><input name="unit" value="${esc(s.unit || '')}" class="short" placeholder="片"></div>
-    </details>
     ${catsNoteHTML(s, cats)}
     ${isNew ? '' : `${hist.length ? `<div class="card" style="margin-top:12px"><div class="flabel" style="margin-top:0">完成紀錄</div>${hist.map(x => `<div class="hrow"><b>${fmtDate(x.date)}</b>
         <span class="muted small">${[(x.used || []).map(u => `${esc(u.name)} ${fmtNum(u.qty)}`).join('、'), esc(x.note || '')].filter(Boolean).join('・')}</span></div>`).join('')}</div>` : ''}
@@ -699,7 +694,7 @@ function careForm(s, isNew, cats, q) {
     const days = numOf(el('cycleDays').value), last = el('lastDone').value;
     $('#cycprev').textContent = days > 0 && last ? `上次 ${fmtDate(last)} → 下次 ${fmtDate(addDays(last, days))}（${dueTxt(addDays(last, days))}）` : '';
     $$('[data-days]', f).forEach(b => b.classList.toggle('on', +b.dataset.days === days));
-    $$('.fstep .u:not([data-fixed])', f).forEach(u => { u.textContent = el('unit').value; });
+    // 備品欄位已拿掉（v112）；舊資料的 stock／lowAt／unit 保留不動
     $('#savehint').textContent = el('name').value.trim() ? '' : '請先填名稱';
   };
   wireForm(f, sync);
@@ -711,8 +706,8 @@ function careForm(s, isNew, cats, q) {
   f.onsubmit = async e => {
     e.preventDefault();
     const fd = new FormData(f), o = { ...s }, str = k => String(fd.get(k) || '').trim();
-    for (const k of ['name', 'unit', 'lastDone', 'note']) o[k] = str(k);
-    for (const k of ['stock', 'lowAt', 'cycleDays']) o[k] = numOrNull(str(k));
+    for (const k of ['name', 'lastDone', 'note']) o[k] = str(k);
+    for (const k of ['cycleDays']) o[k] = numOrNull(str(k));
     if (!o.name) return toast('請先填名稱');
     if (!(o.cycleDays > 0)) return toast('請設定多久一次');
     o.mode = 'cycle'; o.catIds = catIdsOf(fd, s); o.photo = photo;

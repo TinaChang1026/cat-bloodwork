@@ -7,7 +7,13 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
-const fmtDate = s => s ? s.replace(/-/g, '/') : '';
+// 日期一律顯示「2026年12月4日」（v112，使用者指定）；只有年月時「2026年12月」；fmtMD 不含年份「12月4日」
+const fmtDate = s => {
+  if (!s) return '';
+  const m = String(s).match(/^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?(.*)$/);
+  return m ? `${m[1]}年${+m[2]}月${m[3] ? +m[3] + '日' : ''}${m[4]}` : String(s);
+};
+const fmtMD = s => { const m = String(s || '').match(/^\d{4}-(\d{1,2})-(\d{1,2})/); return m ? `${+m[1]}月${+m[2]}日` : fmtDate(s); };
 const numOf = raw => { const n = parseFloat(String(raw ?? '').replace(/[<>≤≥,\s]/g, '')); return Number.isFinite(n) ? n : null; };
 const numOrNull = v => (v === '' || v == null) ? null : (Number.isFinite(+v) ? +v : null);
 const fmtNum = n => n == null ? '' : String(+(+n).toFixed(3));

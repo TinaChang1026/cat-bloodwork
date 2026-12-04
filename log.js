@@ -187,7 +187,7 @@ async function viewLog(q, wrap = {}) {
   for (const x of list) {
     if (x.date !== lastDate) {
       lastDate = x.date;
-      h += `<div class="logdate">${x.date.slice(0, 4) === today().slice(0, 4) ? fmtDate(x.date).slice(5) : fmtDate(x.date)}（${dow(x.date)}）</div>`;
+      h += `<div class="logdate">${x.date.slice(0, 4) === today().slice(0, 4) ? fmtMD(x.date) : fmtDate(x.date)}（${dow(x.date)}）</div>`;
     }
     const c = catsById[(x.e || x.r).catId];
     const chip = cats.length > 1 ? `<span class="catchip">${avatarHTML(c, 22)}${esc(c.name)}</span>` : '';

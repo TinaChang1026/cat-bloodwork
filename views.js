@@ -269,7 +269,7 @@ async function tabOverview(ctx) {
       <div class="muted small">${fmtDate(lw.date)}</div></a>`
     : `<a class="card stat" href="${catURL(cat.id, { tab: 'weight', add: 1 })}"><div class="muted small">最新體重</div><div class="sv muted">—</div><div class="small acc">＋ 記錄體重</div></a>`;
   const rCard = last ? `<a class="card stat" href="#/report/${encodeURIComponent(last.id)}?from=${encodeURIComponent(catURL(cat.id))}"><div class="muted small">最近檢驗</div>
-      <div class="sv">${fmtDate(last.date).slice(5)}<small> ${last.date.slice(0, 4)}</small></div>
+      <div class="sv">${fmtMD(last.date)}<small> ${last.date.slice(0, 4)}</small></div>
       <div class="muted small ell">${esc(REPORT_KINDS.find(k => k.k === (last.kind || 'blood'))?.label || '')}${last.clinic ? '・' + esc(last.clinic) : ''}</div>
       <div>${badgeHTML(last)}</div></a>`
     : `<a class="card stat" href="#/report/new?cat=${cat.id}"><div class="muted small">最近檢驗</div><div class="sv muted">—</div><div class="small acc">＋ 新增報告</div></a>`;
@@ -335,7 +335,7 @@ const SHORTCUT_NAME = '貓咪報告辨識';
 
 // 新增報告草稿（kv 'draft'）：只有一份，正式儲存後清除；不觸發自動備份
 const clearDraft = () => tx('kv', 'readwrite', t => t.objectStore('kv').delete('draft'), { quiet: true }).catch(() => {});
-const draftTime = t => { const d = new Date(t), p = n => String(n).padStart(2, '0'); return (new Date().toDateString() === d.toDateString() ? '' : `${d.getMonth() + 1}/${d.getDate()} `) + `${p(d.getHours())}:${p(d.getMinutes())}`; };
+const draftTime = t => { const d = new Date(t), p = n => String(n).padStart(2, '0'); return (new Date().toDateString() === d.toDateString() ? '' : `${d.getMonth() + 1}月${d.getDate()}日 `) + `${p(d.getHours())}:${p(d.getMinutes())}`; };
 async function draftBannerHTML(onlyCat) {
   const d = await dbGet('kv', 'draft').catch(() => null);
   if (!d || (onlyCat && d.catId !== onlyCat)) return '';
