@@ -112,12 +112,12 @@ async function viewCatForm(id, q = new URLSearchParams()) {
       im.onclick = () => openAttachment({ kind: 'image', blob: pedPhoto, name: '血統證明' });
       box.append(im);
     }
-    box.insertAdjacentHTML('beforeend', `<div class="pedbtns"><label class="btn sm tint">${ic('camera', 'ic-s')} ${pedPhoto ? '換一張' : '加照片'}<input type="file" accept="image/*" hidden id="pedf"></label>${pedPhoto ? `<button type="button" class="btn sm tint" id="pedocr">${ic('wand', 'ic-s')} 從照片填寫</button><button type="button" class="btn sm tint" id="pedx">移除</button>` : ''}</div>
+    box.insertAdjacentHTML('beforeend', `<div class="pedbtns"><label class="btn sm tint">${ic('camera', 'ic-s')} ${pedPhoto ? '更換照片' : '加照片'}<input type="file" accept="image/*" hidden id="pedf"></label>${pedPhoto ? `<button type="button" class="btn sm tint" id="pedocr">${ic('viewfinder', 'ic-s')} 自動填入</button><button type="button" class="btn sm tint" id="pedx">移除照片</button>` : ''}</div>
       <div class="pedst" id="pedst" hidden></div>`);
     $('#pedf').onchange = async e => {
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;
       pedPhoto = await compressImage(f, 2400, 0.85); drawPed();
-      if (await askConfirm('要從這張證明自動填寫資料嗎？\n讀到的資料會先列出來，勾選後才會填入。', { ok: '自動填寫', cancel: '不用' })) readPed();
+      if (await askConfirm('要從這張證明自動填入資料嗎？\n讀到的資料會先列出來，勾選後才會填入。', { ok: '自動填入', cancel: '不用' })) readPed();
     };
     const po = $('#pedocr'); if (po) po.onclick = readPed;
     const x = $('#pedx'); if (x) x.onclick = async () => { if (await askConfirm('移除血統證明照片？', { ok: '移除', danger: true })) { pedPhoto = null; drawPed(); } };
@@ -132,7 +132,6 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     // 辨識中被系統關掉（記憶體不足）時，下次打開這頁要提醒，不要讓使用者以為 app 壞了
     try { localStorage.setItem('catlab-pedocr', String(Date.now())); } catch {}
     try {
-      ocrEngine = (await dbGet('kv', 'ocrEngine').catch(() => null)) || 'p6s';   // 用設定頁選的辨識引擎
       const text = await pedOcrText(pedPhoto, t => { st.textContent = t; });
       const found = parsePedigree(text || '');
       if (!Object.keys(found).length) { st.className = 'pedst w'; st.textContent = '沒有讀到證明上的資料。請確認照片清楚、整張證明都在畫面裡，或自己填寫。'; return; }
@@ -148,7 +147,7 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     const st = $('#pedst');
     if (t && Date.now() - t < 10 * 60e3 && st) {
       st.hidden = false; st.className = 'pedst w';
-      st.textContent = '上次辨識證明照片時 app 被系統關掉了（可能是手機記憶體不夠）。可以到設定把「照片辨識引擎」改成快速，再試一次，或自己填寫。';
+      st.textContent = '上次自動填入時 app 被系統關掉了（手機記憶體不夠）。已改成較省記憶體的辨識方式，可以再試一次，或自己填寫。';
     }
   }
   wirePills($('#f'));

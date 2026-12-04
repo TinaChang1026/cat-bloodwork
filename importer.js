@@ -238,6 +238,7 @@ async function imageToCanvas(file, max, upscale = false) {
 }
 // 血統證明辨識（v168）：iPhone 上整張 2400 px 的證明（下半部是轉讓表格、字很多）辨識時可能記憶體不足被系統關掉。
 // 直式整頁照片只取上半部（登記資料都在上面），寬度最多 1600 px。
+// v170：只取上半部後 iPhone 仍會被關掉（PaddleOCR 模型本身就很佔記憶體），證明是印刷英文字，改用較省記憶體的 Tesseract（英文）。
 async function pedOcrText(blob, onProgress) {
   _lowConf = []; _usedEngine = ''; _progress = onProgress || (() => {});
   _progress('處理照片…');
@@ -249,7 +250,7 @@ async function pedOcrText(blob, onProgress) {
   c.width = Math.round(w0 * s); c.height = Math.round(hSrc * s);
   const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
   g.drawImage(img, 0, 0, w0, hSrc, 0, 0, c.width, c.height);
-  try { return await ocrWithFallback(c, 'blood'); } finally { c.width = c.height = 0; }
+  try { const t = await ocrCanvas(c, 'blood', 'tess'); _usedEngine = 'tess'; return t; } finally { c.width = c.height = 0; }
 }
 const canvasToBlob = (c, q = 0.82) => new Promise(res => c.toBlob(res, 'image/jpeg', q));
 async function compressImage(file, max = 1600, q = 0.82) {
