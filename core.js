@@ -367,9 +367,10 @@ function attThumb(p, removable) {
     ${removable ? `<button type="button" class="rm" aria-label="移除">✕</button>` : ''}</div>`;
 }
 // list：同一組的附件（報告的每一張照片）；有兩個以上時，沒放大的狀態下左右滑可以切換上一張／下一張
-function openAttachment(p, list) {
+// edit（選填）：可以編輯時傳 { save(p, 新 Blob), del(p), done() }，檢視器上方多「編輯」「刪除」
+function openAttachment(p, list, edit) {
   list = list?.length > 1 && list.includes(p) ? list : [p];
-  let i = list.indexOf(p), urls = [];
+  let i = list.indexOf(p), urls = [], changed = false;
   const v = document.createElement('div');
   v.className = 'viewer';
   v.innerHTML = `<div class="vbar"><button class="btn" data-a="close">✕ 關閉</button><span class="vcount"></span><span class="vshare"></span></div><div class="vpages"></div>`;
@@ -383,7 +384,8 @@ function openAttachment(p, list) {
     urls = (vid ? [a.blob] : pages).map(b => URL.createObjectURL(b));
     v.classList.toggle('vidview', vid);
     v.querySelector('.vcount').textContent = list.length > 1 ? `${i + 1} / ${list.length}` : '';
-    v.querySelector('.vshare').innerHTML = a.kind !== 'image' ? `<button class="btn" data-a="share">${vid ? '分享／儲存影片' : '分享／開啟原檔'}</button>` : '';
+    v.querySelector('.vshare').innerHTML = `<span class="vedit">${a.kind !== 'image' ? `<button class="btn" data-a="share">${vid ? '分享／儲存影片' : '分享／開啟原檔'}</button>` : ''}
+      ${edit && a.kind === 'image' ? `<button class="btn" data-a="crop">${ic('crop', 'ic-s')} 編輯</button>` : ''}${edit ? `<button class="btn" data-a="del" aria-label="刪除">${ic('trash', 'ic-s')}</button>` : ''}</span>`;
     zoom?.reset();
     st.innerHTML = vid ? `<video src="${urls[0]}" controls playsinline autoplay></video>`
       : urls.map(u => `<img src="${u}" alt="">`).join('') || `<div class="fileview">${ic('doc')}<b>${esc(a.name || '檔案')}</b><span>這種檔案無法在 app 裡預覽，<br>請按上方「分享／開啟原檔」用其他 App 打開。</span></div>`;
@@ -392,9 +394,21 @@ function openAttachment(p, list) {
   };
   const go = d => { if (list.length < 2 || i + d < 0 || i + d >= list.length) return false; i += d; show(d); return true; };
   v.onclick = async e => {
-    const a = e.target.dataset.a, cur = list[i];
+    const a = e.target.closest('[data-a]')?.dataset.a, cur = list[i];
+    const closeV = () => { urls.forEach(u => URL.revokeObjectURL(u)); v.remove(); if (changed) edit?.done?.(); };
     if (a === 'share') { await shareOrDownload(new File([cur.blob], cur.name || (cur.kind === 'video' ? 'video.mov' : 'report'), { type: cur.blob.type })); return; }
-    if (a === 'close' || (e.target === v && !v.classList.contains('zoomed'))) { urls.forEach(u => URL.revokeObjectURL(u)); v.remove(); }
+    if (a === 'crop' && edit) {
+      const nb = await openImageEditor(cur.blob).catch(err => { alert('無法編輯這張照片：' + err.message); return null; });
+      if (!nb) return;
+      await edit.save(cur, nb); cur.blob = nb; changed = true; show(0); toast('已更新照片'); return;
+    }
+    if (a === 'del' && edit) {
+      if (!confirm('刪除這張附件？')) return;
+      await edit.del(cur); changed = true; list.splice(i, 1);
+      if (!list.length) return closeV();
+      i = Math.min(i, list.length - 1); show(0); return;
+    }
+    if (a === 'close' || (e.target === v && !v.classList.contains('zoomed'))) closeV();
   };
   // 左右滑：單指、沒有放大、水平移動明顯大於垂直（垂直是捲動多頁 PDF）
   if (list.length > 1) {
@@ -621,4 +635,137 @@ async function gotoReport(id) {
   const ctx = await loadCat(r.catId);
   const i = ctx.reports.length - 1 - ctx.reports.findIndex(x => x.id === id);
   location.replace(catURL(r.catId, { tab: 'reports', view: 'paged', i }));
+}
+
+// 選擇面板（取代 confirm 的兩個選項不夠時用）：回傳按下的 key；按取消或點背景回傳 null
+function askChoice(title, msg, choices) {
+  return new Promise(res => {
+    const ov = document.createElement('div');
+    ov.className = 'sheet-ov';
+    ov.innerHTML = `<div class="sheet choice" role="dialog" aria-label="${esc(title)}"><div class="grab"></div>
+      <h2>${esc(title)}</h2><p class="muted">${esc(msg)}</p>
+      <div class="choices">${choices.map(c => `<button type="button" class="btn block ${c.cls || ''}" data-k="${c.k}">${esc(c.label)}${c.sub ? `<small>${esc(c.sub)}</small>` : ''}</button>`).join('')}
+        <button type="button" class="btn block" data-k="">取消</button></div></div>`;
+    document.body.appendChild(ov);
+    requestAnimationFrame(() => ov.classList.add('on'));
+    const done = k => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); res(k || null); };
+    ov.addEventListener('click', e => { if (e.target === ov) return done(null); const b = e.target.closest('[data-k]'); if (b) done(b.dataset.k); });
+  });
+}
+// 日常紀錄／體重：同一隻貓、同一天、內容完全一樣（時間差 30 分鐘內）＝ 重複。
+// 回傳 'new'（沒有重複或仍要新增）、舊紀錄（要取代）、null（取消）
+const evSig = e => JSON.stringify([e.type, e.type === 'weight' ? +(+e.value || 0).toFixed(2) : e.value ?? null, (e.tags || []).slice().sort(),
+  String(e.title || '').trim(), String(e.note || '').trim(), String(e.dose || '').trim(), e.vaxItem || '', e.temp ?? null]);
+async function checkDupEvent(e) {
+  const mins = t => /^\d\d:\d\d/.test(t || '') ? +t.slice(0, 2) * 60 + +t.slice(3, 5) : null;
+  const old = (await dbByIdx('events', 'catId', e.catId)).find(o => o.id !== e.id && o.date === e.date && evSig(o) === evSig(e)
+    && (mins(o.time) == null || mins(e.time) == null || Math.abs(mins(o.time) - mins(e.time)) <= 30));
+  if (!old) return 'new';
+  const k = await askChoice('已經有一樣的紀錄', `${fmtDate(old.date)}${old.time ? ' ' + old.time : ''} 已經有一筆內容一模一樣的${evType(old.type).label}紀錄。`, [
+    { k: 'replace', label: '取代舊紀錄', sub: '刪掉舊的，只留這一筆', cls: 'primary' },
+    { k: 'new', label: '仍要新增一筆', sub: '兩筆都留著' }]);
+  return k === 'replace' ? old : k;
+}
+// 照片編輯：拖曳四個角裁切、兩指或滑桿放大縮小、拖曳移動照片、旋轉 90°。回傳新的 JPEG Blob；取消回傳 null
+async function openImageEditor(blob) {
+  const orig = await createImageBitmap(blob);
+  let src = orig;
+  return new Promise(res => {
+    const ov = document.createElement('div');
+    ov.className = 'imged';
+    ov.innerHTML = `<div class="ie-bar"><button type="button" class="btn" data-a="cancel">取消</button><b>編輯照片</b><button type="button" class="btn primary" data-a="ok">完成</button></div>
+      <div class="ie-stage"><canvas></canvas><div class="ie-crop"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div>
+      <div class="ie-tools"><button type="button" class="btn" data-a="rot">${ic('rotate', 'ic-s')} 旋轉</button>
+        <input type="range" min="1" max="5" step="0.01" value="1" aria-label="放大縮小"><button type="button" class="btn" data-a="reset">還原</button></div>
+      <p class="ie-hint">拖曳四個角調整裁切範圍；兩指或滑桿放大縮小，拖曳移動照片</p>`;
+    document.body.appendChild(ov);
+    document.body.classList.add('noscroll');
+    const stage = $('.ie-stage', ov), cv = $('canvas', ov), cropEl = $('.ie-crop', ov), range = $('input[type=range]', ov);
+    const ctx = cv.getContext('2d'), dpr = Math.min(3, window.devicePixelRatio || 1);
+    let W = 0, H = 0, fit = 1, z = 1, cx = 0, cy = 0, rect = null;
+    const dispW = () => src.width * fit * z, dispH = () => src.height * fit * z;
+    const bounds = () => ({ l: cx - dispW() / 2, t: cy - dispH() / 2, r: cx + dispW() / 2, b: cy + dispH() / 2 });
+    const layout = () => {
+      const bx = stage.getBoundingClientRect(); W = bx.width; H = bx.height;
+      cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+      fit = Math.min((W - 32) / src.width, (H - 32) / src.height);
+      z = 1; cx = W / 2; cy = H / 2;
+      const b = bounds(); rect = { x: b.l, y: b.t, w: b.r - b.l, h: b.b - b.t };
+      range.value = 1; draw();
+    };
+    // 照片一定要蓋滿裁切框：放大倍率有下限、移動有範圍
+    const clamp = () => {
+      z = Math.min(8, Math.max(z, rect.w / (src.width * fit), rect.h / (src.height * fit)));
+      cx = Math.min(rect.x + dispW() / 2, Math.max(rect.x + rect.w - dispW() / 2, cx));
+      cy = Math.min(rect.y + dispH() / 2, Math.max(rect.y + rect.h - dispH() / 2, cy));
+    };
+    const draw = () => {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+      const b = bounds();
+      ctx.drawImage(src, b.l, b.t, dispW(), dispH());
+      ctx.fillStyle = 'rgba(0,0,0,.55)';   // 裁切框外變暗
+      ctx.fillRect(0, 0, W, rect.y); ctx.fillRect(0, rect.y + rect.h, W, H - rect.y - rect.h);
+      ctx.fillRect(0, rect.y, rect.x, rect.h); ctx.fillRect(rect.x + rect.w, rect.y, W - rect.x - rect.w, rect.h);
+      Object.assign(cropEl.style, { left: rect.x + 'px', top: rect.y + 'px', width: rect.w + 'px', height: rect.h + 'px' });
+    };
+    const pts = new Map();
+    let mode = null, last = null, pinch = null;
+    const mid = () => { const [a, b] = [...pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; };
+    const local = e => { const bx = stage.getBoundingClientRect(); return { x: e.clientX - bx.left, y: e.clientY - bx.top }; };
+    stage.addEventListener('pointerdown', e => {
+      stage.setPointerCapture(e.pointerId);
+      pts.set(e.pointerId, local(e));
+      if (pts.size === 2) { mode = 'pinch'; pinch = { ...mid(), z }; return; }
+      const h = e.target.dataset.h;
+      mode = h ? 'h:' + h : 'pan'; last = local(e);
+    });
+    stage.addEventListener('pointermove', e => {
+      if (!pts.has(e.pointerId)) return;
+      const p = local(e); pts.set(e.pointerId, p);
+      if (mode === 'pinch' && pts.size === 2) {
+        const m = mid(), k = (pinch.z * m.d / pinch.d) / z;
+        cx = m.x + (cx - m.x) * k; cy = m.y + (cy - m.y) * k; z *= k;
+        cx += m.x - pinch.x; cy += m.y - pinch.y; pinch.x = m.x; pinch.y = m.y;
+      } else if (mode === 'pan') { cx += p.x - last.x; cy += p.y - last.y; last = p; }
+      else if (mode?.startsWith('h:')) {
+        const h = mode.slice(2), b = bounds(), MIN = 48;
+        const L = Math.max(b.l, 0), T = Math.max(b.t, 0), R = Math.min(b.r, W), B = Math.min(b.b, H);
+        let { x, y, w, h: hh } = rect, x2 = x + w, y2 = y + hh;
+        if (h.includes('w')) x = Math.min(x2 - MIN, Math.max(L, p.x));
+        if (h.includes('e')) x2 = Math.max(x + MIN, Math.min(R, p.x));
+        if (h.includes('n')) y = Math.min(y2 - MIN, Math.max(T, p.y));
+        if (h.includes('s')) y2 = Math.max(y + MIN, Math.min(B, p.y));
+        rect = { x, y, w: x2 - x, h: y2 - y };
+      }
+      clamp(); range.value = z; draw();
+    });
+    const up = e => { pts.delete(e.pointerId); if (pts.size < 2 && mode === 'pinch') { mode = pts.size ? 'pan' : null; last = pts.size ? [...pts.values()][0] : null; } if (!pts.size) mode = null; };
+    stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+    range.oninput = () => {
+      const k = +range.value / z, m = { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
+      cx = m.x + (cx - m.x) * k; cy = m.y + (cy - m.y) * k; z *= k; clamp(); draw();
+    };
+    const finish = out => { ov.remove(); document.body.classList.remove('noscroll'); window.removeEventListener('resize', layout); res(out); };
+    ov.addEventListener('click', async e => {
+      const a = e.target.closest('[data-a]')?.dataset.a;
+      if (a === 'cancel') finish(null);
+      if (a === 'reset') { src = orig; layout(); }
+      if (a === 'rot') {   // 順時針轉 90°
+        const c = document.createElement('canvas'); c.width = src.height; c.height = src.width;
+        const g = c.getContext('2d'); g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(src, 0, 0);
+        src = await createImageBitmap(c); layout();
+      }
+      if (a === 'ok') {
+        const s = fit * z, b = bounds();
+        const sx = Math.max(0, (rect.x - b.l) / s), sy = Math.max(0, (rect.y - b.t) / s);
+        const sw = Math.min(src.width - sx, rect.w / s), sh = Math.min(src.height - sy, rect.h / s);
+        const k = Math.min(1, 3000 / Math.max(sw, sh));   // 太大就縮小，避免手機記憶體不夠
+        const c = document.createElement('canvas'); c.width = Math.round(sw * k); c.height = Math.round(sh * k);
+        c.getContext('2d').drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
+        c.toBlob(bl => finish(bl), 'image/jpeg', 0.9);
+      }
+    });
+    window.addEventListener('resize', layout);
+    requestAnimationFrame(layout);
+  });
 }

@@ -117,8 +117,11 @@ async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
     if (e.type === 'water' && !(e.value > 0)) return toast('請輸入喝水量');
     if (['diet', 'med'].includes(e.type) && !e.title) return toast(`請填${c.title}`);
     if (!c && !e.title && !e.note && !hasMedia) return toast('請填內容');
+    const dup = await checkDupEvent(e);
+    if (!dup) return;
     await saveEventMedia(e, media);
-    close(); toast('已儲存');
+    if (dup !== 'new') await replaceOldEvent(dup.id, e.id, !hasMedia);
+    close(); toast(dup !== 'new' ? '已取代舊紀錄' : '已儲存');
     route();
   };
 }

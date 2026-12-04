@@ -159,6 +159,8 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 
 → v66 拿掉貓咪資料的「寵物登記」（使用者說和晶片號碼是同一件事），只留晶片號碼；舊資料的 `registered` 欄位不再顯示，下次儲存貓咪資料時移除。
 
+→ v67 重複紀錄可取代：存檔時發現重複，跳出選擇面板 `askChoice`（core.js）「取代舊的／另外存一份／取消」。報告沿用 v18 的判斷（同一天 3 項以上 8 成數值相同，或同一天同類型）；日常紀錄與體重用 `checkDupEvent`：同一隻貓、同一天、內容完全一樣（`evSig`）且時間差 30 分鐘內。取代＝刪掉舊的（`replaceOldReport`／`replaceOldEvent`，db.js），新的沒有附件時把舊的附件搬過來。報告照片可編輯：檢視器（`openAttachment(p, list, edit)`）多「編輯」「刪除」；`openImageEditor(blob)`（core.js）拖四個角裁切、兩指或滑桿放大縮小、拖曳移動、旋轉 90°、還原，輸出 JPEG（長邊最多 3000 px）。報告詳情一定有「原始報告」卡與「加照片」格（照片或 PDF，排在最後；舊照片沒有 order 的先補上），編輯／刪除馬上存；報告表單裡編輯過的舊照片按儲存才寫入（`editedOld`）。新增圖示 rotate、crop、trash。測試：本機 Chromium 模擬 iPhone（滑鼠模擬拖曳角落），尚未在真機測兩指縮放與拖曳手感。
+
 ## 目前待辦／已知限制
 
 - Dropbox 只用模擬伺服器測過，使用者尚未實際連結（需要使用者自己在 Dropbox 開發者網站建立 App folder 型 app、勾選 files.metadata.read／files.content.write／files.content.read，再把 App key 貼進 app 設定）。

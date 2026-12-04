@@ -187,9 +187,9 @@ async function tabReports(ctx, q) {
         <div><h2>${fmtDate(r.date)}</h2><div class="muted">${icOf(repKind(r).icon, 'ic-s')} ${esc(repTitle(r))}${r.clinic ? ' · ' + esc(r.clinic) : ''}</div></div>${badgeHTML(r)}</div>
         ${r.note ? `<div style="margin-top:8px;white-space:pre-wrap">${esc(r.note)}</div>` : ''}
       </div>
-      ${photos.length ? `<div class="card"><h3>原始報告</h3>
-        <div class="photos repph">${photos.map(p => attThumb(p)).join('')}</div>
-        <div class="muted small" style="margin-top:8px">點照片可以放大查看${photos.length > 1 ? '，左右滑換張；長按拖曳可以調整順序' : ''}</div></div>` : ''}
+      <div class="card"><h3>原始報告</h3>
+        <div class="photos repph">${photos.map(p => attThumb(p)).join('')}<label class="ph addph">${ic('plus')}加照片<input type="file" accept="image/*,application/pdf" multiple hidden id="addph"></label></div>
+        <div class="muted small" style="margin-top:8px">${photos.length ? `點照片可以放大查看、編輯（裁切、旋轉）或刪除${photos.length > 1 ? '，左右滑換張；長按拖曳可以調整順序' : ''}` : '還沒有附上原始報告，可以按「加照片」補上照片或 PDF'}</div></div>
       ${cards.total ? `<div class="row-between" style="margin:4px 0 10px;gap:8px">
         <div class="unitseg"><a class="${style === 'card' ? 'on' : ''}" href="${pu({ style: 'card' })}">卡片</a><a class="${style === 'table' ? 'on' : ''}" href="${pu({ style: 'table', only: '' })}">表格</a></div>
         ${style === 'card' ? `<div class="unitseg"><a class="${!onlyAbn ? 'on' : ''}" href="${pu({ only: '' })}">全部</a><a class="${onlyAbn ? 'on' : ''}" href="${pu({ only: '1' })}">需注意 ${cards.abnTotal}</a></div>` : ''}
@@ -199,7 +199,29 @@ async function tabReports(ctx, q) {
       <div class="btnrow"><a class="btn tint" href="#/report/${r.id}/edit">編輯</a><button id="del" class="btn danger">刪除</button></div>
       </div>`,
     after() {
-      $$('.photos .ph').forEach(el => el.onclick = () => openAttachment(photos.find(p => p.id === el.dataset.id), photos));
+      // 檢視器裡可以編輯（裁切、旋轉、放大縮小）或刪除，改完直接存
+      const edit = {
+        save: (p, blob) => dbPut('photos', { ...p, blob }),
+        del: p => dbDel('photos', p.id),
+        done: () => route(),
+      };
+      $$('.photos .ph[data-id]').forEach(el => el.onclick = () => openAttachment(photos.find(p => p.id === el.dataset.id), photos, edit));
+      $('#addph').onchange = async e => {
+        const files = [...e.target.files]; e.target.value = '';
+        if (!files.length) return;
+        toast('處理中…');
+        // 新照片排在最後：舊照片沒有 order 的，先照目前畫面上的順序補上編號
+        if (photos.some(p => !Number.isFinite(p.order))) {
+          const fresh = await Promise.all(photos.map((p, k) => freshBlobs({ ...p, order: k })));
+          await tx('photos', 'readwrite', t => fresh.forEach(p => t.objectStore('photos').put(p)));
+        }
+        let n = photos.length - 1;
+        for (const f of files) {
+          try { const res = await processFile(f, false); await dbPut('photos', { id: uid(), reportId: r.id, order: ++n, ...res.att }); }
+          catch (err) { alert(`${f.name || '檔案'} 無法加入：${err.message}`); }
+        }
+        toast('已加入'); route();
+      };
       const rb = $('.repph');
       if (rb) enableReorder(rb, async ids => {
         if (ids.join() === photos.map(p => p.id).join()) return;

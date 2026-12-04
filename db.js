@@ -84,3 +84,12 @@ async function deleteCat(id) {
     media.forEach(p => t.objectStore('photos').delete(p.id));
   });
 }
+
+// 「取代舊紀錄」：刪掉舊的報告／紀錄。新的沒有任何附件時，把舊的附件搬到新的那筆（照片另存新份，見 freshBlobs）
+async function moveMedia(oldId, newId) {
+  const m = await dbByIdx('photos', 'reportId', oldId);
+  const fr = await Promise.all(m.map(p => freshBlobs({ ...p, reportId: newId })));
+  if (fr.length) await tx('photos', 'readwrite', t => fr.forEach(p => t.objectStore('photos').put(p)));
+}
+async function replaceOldEvent(oldId, newId, keepMedia) { if (keepMedia) await moveMedia(oldId, newId); await deleteEvent(oldId); }
+async function replaceOldReport(oldId, newId, keepMedia) { if (keepMedia) await moveMedia(oldId, newId); await deleteReport(oldId); }

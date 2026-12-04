@@ -78,7 +78,11 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     if (e.isRange && !fd.get('ongoing') && !e.endDate) return alert('請填結束日期，或勾選「還在持續」');
     if (e.endDate && e.endDate < e.date) return alert('結束日期不能早於開始日期');
     if (e.type === 'weight' && e.value == null) return alert('請輸入體重');
-    await saveEventMedia(e, e.type === 'weight' ? null : media); toast('已儲存');
+    const dup = await checkDupEvent(e);
+    if (!dup) return;
+    await saveEventMedia(e, e.type === 'weight' ? null : media);
+    if (dup !== 'new') await replaceOldEvent(dup.id, e.id, !(e.type !== 'weight' && media.list.length));
+    toast(dup !== 'new' ? '已取代舊紀錄' : '已儲存');
     location.hash = catURL(e.catId, { tab: 'calendar', day: e.date });
   };
   if (id) $('#del').onclick = async () => {
@@ -307,6 +311,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     const l = oldPhotos.filter(p => !removed.has(p.id)).concat(added);
     return ord ? l.map((p, k) => [p, ord.includes(p.id) ? ord.indexOf(p.id) : 1e6 + k]).sort((a, b) => a[1] - b[1]).map(x => x[0]) : l;
   };
+  const editedOld = new Set();   // 在檢視器裡編輯過的舊照片
   const drawPhotos = () => {
     const list = attList();
     phs.innerHTML = list.map(p => attThumb(p, true)).join('');
@@ -314,11 +319,11 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     $('#sA').textContent = list.length;
     $$('.ph', phs).forEach(el => {
       const p = list.find(x => x.id === el.dataset.id);
-      el.addEventListener('click', e => { if (!e.target.closest('.rm')) openAttachment(p, list); });
-      el.querySelector('.rm').onclick = () => {
-        if (oldPhotos.includes(p)) removed.add(p.id); else added.splice(added.indexOf(p), 1);
-        drawPhotos(); saveDraft();
-      };
+      const drop = x => { if (oldPhotos.includes(x)) removed.add(x.id); else added.splice(added.indexOf(x), 1); };
+      // 檢視器裡可以編輯（裁切、旋轉、放大縮小）或刪除；按「儲存」才寫進資料庫
+      const edit = { save: (x, blob) => { x.blob = blob; if (oldPhotos.includes(x)) editedOld.add(x.id); }, del: x => drop(x), done: () => { drawPhotos(); saveDraft(); } };
+      el.addEventListener('click', e => { if (!e.target.closest('.rm')) openAttachment(p, list, edit); });
+      el.querySelector('.rm').onclick = () => { drop(p); drawPhotos(); saveDraft(); };
     });
   };
   drawPhotos();
@@ -654,6 +659,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     if (review.size && !confirm(`還有 ${review.size} 項待核對，確定要儲存嗎？`)) { window.scrollTo(0, 0); return; }
     if (bad.length && !confirm(`這些項目不是單純的數字或陰性／陽性：${bad.map(k => itemOf(k)?.abbr || k).join('、')}\n仍要儲存嗎？（不會畫進趨勢圖）`)) return;
     // 重複報告：同一隻貓、同一天，數值大多相同 → 很可能存過了；同一天同類型 → 提醒可能是同一份的另一頁
+    let replaceOld = null;
     const sameDay = (await dbByIdx('reports', 'catId', r.catId)).filter(o => o.id !== r.id && o.date === r.date);
     if (sameDay.length) {
       const score = o => { const ks = Object.keys(r.values).filter(k => o.values?.[k] != null && o.values[k] !== '');
@@ -661,26 +667,35 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
         return { shared: ks.length, same }; };
       const dup = sameDay.map(o => ({ o, ...score(o) })).find(x => x.same >= 3 && x.same / x.shared >= 0.8);
       const sameKind = sameDay.find(o => (o.kind || 'blood') === (r.kind || 'blood'));
-      if (dup && !confirm(`這份報告好像已經存過了\n${fmtDate(r.date)} 已經有一份${repTitle(dup.o)}，有 ${dup.same} 項數值完全相同。\n\n確定還要再存一份嗎？`)) return;
-      if (!dup && sameKind && !confirm(`${fmtDate(r.date)} 已經有一份${repTitle(sameKind)}。\n如果這是同一份報告的另一頁，建議取消，改到原本那份按「編輯」補上。\n\n確定要另外存一份嗎？`)) return;
+      const old = dup ? dup.o : sameKind;
+      if (old) {
+        const k = await askChoice(dup ? '這份報告好像已經存過了' : '同一天已經有一份報告',
+          dup ? `${fmtDate(r.date)} 已經有一份${repTitle(old)}，有 ${dup.same} 項數值完全相同。`
+            : `${fmtDate(r.date)} 已經有一份${repTitle(old)}。如果這是同一份報告的另一頁，建議取消，改到原本那份按「編輯」補上。`, [
+          { k: 'replace', label: '取代舊的報告', sub: hasFile ? '刪掉舊的那份（含附件），只留這一份' : '刪掉舊的那份，舊的附件搬到這一份', cls: dup ? 'primary' : '' },
+          { k: 'new', label: '另外存一份', sub: '兩份都留著', cls: dup ? '' : 'primary' }]);
+        if (!k) return;
+        if (k === 'replace') replaceOld = old;
+      }
     }
     saving = true; $('#savebtn').disabled = true;
     try {
       r.updatedAt = new Date().toISOString();
       // 附件順序存在 order（舊資料沒有這個欄位，照原本順序顯示）；調整過順序才重寫舊的附件。照片另存一份新的（見 db.js freshBlobs）
-      const puts = await Promise.all(attList().map((p, k) => added.includes(p) || ord ? freshBlobs({ ...p, reportId: r.id, order: k }) : null));
+      const puts = await Promise.all(attList().map((p, k) => added.includes(p) || ord || editedOld.has(p.id) ? freshBlobs({ ...p, reportId: r.id, order: k }) : null));
       await tx(['reports', 'photos'], 'readwrite', t => {
         t.objectStore('reports').put(r);
         removed.forEach(pid => t.objectStore('photos').delete(pid));
         puts.forEach(p => p && t.objectStore('photos').put(p));
       });
+      if (replaceOld) await replaceOldReport(replaceOld.id, r.id, !hasFile);
       clearTimeout(draftTimer); dirty = false;
       if (!id) await clearDraft();
     } catch (err) {
       saving = false; $('#savebtn').disabled = false;
       return alert('儲存失敗：' + err.message);
     }
-    toast('已儲存');
+    toast(replaceOld ? '已取代舊的報告' : '已儲存');
     location.hash = `#/report/${r.id}`;
   };
 }
