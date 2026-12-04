@@ -178,7 +178,7 @@ async function draftBannerHTML(onlyCat) {
   const c = await dbGet('cats', d.catId);
   if (!c) return '';
   const n = (d.rows || []).filter(x => String(x.v || '').trim()).length + (d.extras || []).length;
-  return `<a class="card draftcard" href="#/report/new?cat=${encodeURIComponent(d.catId)}&draft=1"><div><b>有一份尚未完成的報告</b><small>${esc(c.name)} · ${esc(REPORT_KINDS.find(k => k.k === d.kind)?.label || '')}${n ? ` · ${n} 項` : ''} · 最後編輯 ${draftTime(d.at)}</small></div><span class="dbtns"><button type="button" class="btn sm danger" data-draftdel>刪除</button><span class="btn sm primary">繼續</span></span></a>`;
+  return `<a class="card draftcard" href="#/report/new?cat=${encodeURIComponent(d.catId)}&draft=1"><div><b>有一份尚未完成的報告</b><small>${esc(c.name)} · ${esc(REPORT_KINDS.find(k => k.k === d.kind)?.label || '')}${n ? ` · ${n} 項` : ''}${d.pending?.files?.length ? ' · 辨識未完成' : ''} · 最後編輯 ${draftTime(d.at)}</small></div><span class="dbtns"><span class="btn sm primary">繼續</span><button type="button" class="btn sm danger" data-draftdel>刪除</button></span></a>`;
 }
 // 草稿卡片上的「刪除」：卡片本身是連結，要擋掉換頁
 document.addEventListener('click', async e => {

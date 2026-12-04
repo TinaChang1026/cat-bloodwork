@@ -17,14 +17,55 @@ const PADDLE_MODELS = {
   p6t: ['PP-OCRv6_tiny_det', 'PP-OCRv6_tiny_rec'],
   p5m: ['PP-OCRv5_mobile_det', 'PP-OCRv5_mobile_rec'],
 };
+// 模型檔自己存在 Cache Storage（和 sw.js 的 LIB_CACHE 同一個，改版不會刪），不靠 Service Worker：
+// 第一次打開 app、Service Worker 還沒接手時下載的模型也會存起來；之後更新 app 不用重新下載
+const MODEL_CACHE = 'catlab-libs-v1';
+const modelURL = name => `https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/${name}_onnx_infer.tar`;
+const _dl = new Map();
+function reportDownload() {
+  let got = 0, total = 0;
+  _dl.forEach(s => { got += s.got; total += s.total || s.got; });
+  _progress(`下載辨識模型 ${(got / 1e6).toFixed(0)} / ${(total / 1e6).toFixed(0)} MB（只有第一次需要）`, total ? got / total : undefined);
+}
+async function modelFetch(url) {
+  let cache = null;
+  try {
+    cache = await caches.open(MODEL_CACHE);
+    const hit = await cache.match(url, { ignoreVary: true });
+    if (hit) return hit;
+  } catch (e) { console.warn('讀不到模型快取', e); }
+  const res = await fetch(url);
+  if (!res.ok || !res.body || typeof TransformStream === 'undefined') return res;
+  const st = { got: 0, total: +res.headers.get('content-length') || 0 };
+  _dl.set(url, st); reportDownload();
+  const counted = res.body.pipeThrough(new TransformStream({
+    transform(chunk, c) { st.got += chunk.byteLength; reportDownload(); c.enqueue(chunk); },
+    flush() { st.done = true; },
+  }));
+  const headers = { 'content-type': res.headers.get('content-type') || 'application/octet-stream' };
+  if (!cache) return new Response(counted, { headers });
+  const [a, b] = counted.tee();
+  cache.put(url, new Response(b, { headers })).catch(e => console.warn('模型存不進快取', e));
+  return new Response(a, { headers });
+}
+// 這個引擎的模型是不是已經存在手機裡（設定頁顯示用）
+async function modelCached(model) {
+  try {
+    const cache = await caches.open(MODEL_CACHE);
+    const hits = await Promise.all(PADDLE_MODELS[model].map(n => cache.match(modelURL(n), { ignoreVary: true })));
+    return hits.every(Boolean);
+  } catch { return false; }
+}
 const _paddle = {};
 function getPaddle(model) {
   return _paddle[model] ||= (async () => {
-    _progress('下載文字辨識模型（第一次會比較久）…');
+    _dl.clear();
+    navigator.storage?.persist?.().catch(() => {});   // 請系統不要在空間不足時自動清掉模型
+    _progress(await modelCached(model) ? '載入辨識模型（已存在手機裡，不用網路）…' : '準備下載辨識模型（只有第一次需要）…');
     const { PaddleOCR } = await import(LIB.paddle);
     const [det, rec] = PADDLE_MODELS[model];
     return PaddleOCR.create({
-      textDetectionModelName: det, textRecognitionModelName: rec,
+      textDetectionModelName: det, textRecognitionModelName: rec, fetch: modelFetch,
       ortOptions: { backend: 'wasm', wasmPaths: LIB.ort, numThreads: self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1 },
     });
   })().catch(e => { delete _paddle[model]; throw e; });
@@ -69,7 +110,7 @@ async function ocrWithFallback(canvas, mode) {
   }
   throw lastErr;
 }
-let _pdfjs, _tess, _progress = () => {};
+let _pdfjs, _tess, _progress = () => {};   // _progress(文字, 進度 0–1 可省略)
 const _workers = {};
 
 function loadScript(src) {

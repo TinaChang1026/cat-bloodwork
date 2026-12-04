@@ -122,6 +122,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
         ${picks(0)}
         <div class="hint">多頁報告可一次選多張，會存在同一份報告。</div>
       </div>
+      <div id="prog" class="note" hidden></div>
       <details class="moreopt">
         <summary>${ic('more')}其他方式：貼上文字、手動輸入${ic('chev', 'chev')}</summary>
         <button type="button" class="orow" data-other="paste">${ic('paste')}貼上報告文字</button>
@@ -132,7 +133,6 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
         </div>
         <button type="button" class="orow" data-other="manual">${ic('pencil')}手動輸入檢驗數值</button>
       </details>
-      <div id="prog" class="note" hidden></div>
     </section>
     <section id="step2" ${id ? '' : 'hidden'}>
       <div class="stephead"><h2>${id ? '報告內容' : '確認結果'}</h2><button type="button" class="linkbtn" id="toimp">${ic('plus')}繼續匯入</button></div>
@@ -223,6 +223,48 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const phs = $('#phs'), status = $('#status'), prog = $('#prog');
   const setStatus = (html, cls = '') => { status.hidden = !html; status.className = 'note ' + cls; status.innerHTML = html; };
   const setProg = (html, cls = '') => { prog.hidden = !html; prog.className = 'note ' + cls; prog.innerHTML = html; };
+  // 辨識進度：文字＋進度條＋經過時間。PaddleOCR 認字時沒有百分比，用經過時間估計、慢慢往前，畫面不會停住
+  const PHASES = [[/下載辨識模型/, .06, .4], [/載入辨識模型/, .06, .3], [/準備下載/, .01, .03], [/讀取 PDF|處理照片/, 0, .08],
+    [/改用另一個/, .3, .5], [/尋找報告日期/, .88, .97], [/辨識文字/, .3, .95]];
+  const P = { on: false, timer: 0 };
+  const progTick = () => {
+    if (!P.on || !prog.firstChild) return;
+    const k = P.pct != null ? P.pct : 1 - Math.exp(-(Date.now() - P.t) / 7000);
+    // 第一次下載模型是最久的一段：佔整條的 40%；之後每張照片平分剩下的部分
+    const f = /下載辨識模型/.test(P.msg) ? .02 + .38 * (P.pct || 0) : P.base + (1 - P.base) * (P.i + P.lo + (P.hi - P.lo) * Math.min(1, k)) / P.n;
+    P.shown = Math.max(P.shown, Math.min(.99, f));
+    $('.pmsg', prog).textContent = (P.tag ? P.tag + '：' : '') + P.msg;
+    const s = Math.round((Date.now() - P.t0) / 1000);
+    $('.ptime', prog).textContent = s < 3 ? '' : s < 60 ? `${s} 秒` : `${Math.floor(s / 60)} 分 ${s % 60} 秒`;
+    $('.pbar i', prog).style.width = (P.shown * 100).toFixed(1) + '%';
+  };
+  const progStart = n => {
+    Object.assign(P, { on: true, i: 0, n, tag: '', base: 0, lo: 0, hi: .08, pct: null, t: Date.now(), t0: Date.now(), shown: 0, msg: '準備中…' });
+    prog.hidden = false; prog.className = 'ocrprog';
+    prog.innerHTML = `<div class="prow"><span class="spin" aria-hidden="true"></span><b class="pmsg"></b><span class="ptime"></span></div>
+      <div class="pbar"><i></i></div>
+      <small>辨識時請停留在這個畫面。切到其他 App 會暫停，回來後會繼續；如果 App 被系統關掉，再打開時會從中斷的那一張接著辨識。</small>`;
+    clearInterval(P.timer); P.timer = setInterval(progTick, 250); progTick();
+    prog.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  };
+  const progFile = (i, tag) => Object.assign(P, { i, tag, lo: 0, hi: .08, pct: null, t: Date.now() });
+  const progMsg = (msg, pct) => {
+    if (/下載辨識模型/.test(P.msg) && !/下載辨識模型/.test(msg)) P.base = P.shown;
+    const ph = PHASES.find(([re]) => re.test(msg));
+    if (ph && (ph[1] !== P.lo || ph[2] !== P.hi)) Object.assign(P, { lo: ph[1], hi: ph[2], t: Date.now() });
+    const m = pct == null && /辨識文字中… (\d+)%/.exec(msg);   // Tesseract 有百分比
+    P.pct = pct != null ? pct : m ? m[1] / 100 : null;
+    P.msg = msg.replace(/…\s*\d+%$/, '…'); progTick();
+  };
+  const progEnd = () => { P.on = false; clearInterval(P.timer); prog.hidden = true; prog.innerHTML = ''; };
+  // 辨識時螢幕不自動鎖定（鎖定＝ app 進背景，iOS 會暫停甚至關掉 app）
+  let wakeLock = null;
+  const keepAwake = async on => {
+    try {
+      if (!on) { const w = wakeLock; wakeLock = null; await w?.release(); return; }
+      if (!wakeLock && navigator.wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
+    } catch (e) { wakeLock = null; }
+  };
   const attList = () => oldPhotos.filter(p => !removed.has(p.id)).concat(added);
   const drawPhotos = () => {
     const list = attList();
@@ -342,17 +384,20 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
 
   let busy = false;
   const setBusy = b => { busy = b; window.reportBusy = b; $('#savebtn').disabled = b; $$('.pick').forEach(p => p.disabled = b); };
-  $$('.pick').forEach(inp => inp.onchange = async e => {
-    const files = [...e.target.files]; e.target.value = '';
+  let pending = null;   // 還沒辨識完的照片 { files: [{ blob, name, type }], auto, tries }，存在草稿裡
+  const saveNow = async () => { if (id) return; dirty = true; await flushDraft(); };
+  const runImport = async (files, auto, tries = 0) => {
     if (!files.length || busy) return;
-    const auto = inp.dataset.auto === '1', mode = blood() ? 'blood' : 'zh';
+    const mode = blood() ? 'blood' : 'zh';
     let found = [], exFound = [], dateFound = null, failed = [], srcEngine = '';
     setBusy(true);
+    goStep(1); progStart(files.length); keepAwake(true);
+    if (!id) { pending = { files: files.map(f => ({ blob: new Blob([f], { type: f.type || '' }), name: f.name || '', type: f.type || '' })), auto, tries }; await saveNow(); }
     try {
       for (const [fi, f] of files.entries()) {
         try {
-          const tag = files.length > 1 ? `第 ${fi + 1}/${files.length} 張` : esc(f.name || '照片');
-          const res = await processFile(f, auto, msg => setProg(`${tag}：${esc(msg)}`), mode);
+          progFile(fi, files.length > 1 ? `第 ${fi + 1}/${files.length} 張` : '');
+          const res = await processFile(f, auto, progMsg, mode);
           added.push({ id: uid(), ...res.att });
           drawPhotos();
           if (res.text) {
@@ -374,13 +419,14 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
             });
             checkUnits(res.text, pr);
             dateFound ||= pr.date;
+            if (pr.date) { setDate(pr.date, true); foundDate = true; }   // 讀到日期馬上填，中途被中斷也不會遺失
           }
         } catch (err) {
           console.error(err); failed.push(`${f.name || '照片'}（${err.message}）`);
         }
+        if (pending) { pending.files.shift(); if (!pending.files.length) pending = null; await saveNow(); }
       }
-    } finally { setBusy(false); }
-    setProg('');
+    } finally { setBusy(false); progEnd(); keepAwake(false); if (pending) { pending = null; saveNow(); } }
     if (!auto) { setStatus(failed.length ? `<div class="w">失敗：${failed.map(esc).join('、')}</div>` : ''); drawReview(); goStep(2); saveDraft(); return; }
     found = [...new Set(found)];
     exFound.forEach(n => foundKeys.add('x:' + n));
@@ -391,6 +437,10 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     if (failed.length) msg += `<div class="w">失敗：${failed.map(esc).join('、')}。可以再選一次重新辨識。</div>`;
     setStatus(msg);
     finishImport({ p6s: 'PaddleOCR', p6t: 'PaddleOCR（快速）', tess: 'Tesseract' }[srcEngine] || 'OCR', found.length);
+  };
+  $$('.pick').forEach(inp => inp.onchange = e => {
+    const files = [...e.target.files]; e.target.value = '';
+    runImport(files, inp.dataset.auto === '1');
   });
   // 貼上的文字（iPhone 原況文字）：先用「一格一行」規則，再用一般規則補沒抓到的項目
   $('#pasteclip').onclick = async () => {
@@ -412,6 +462,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   // 從捷徑回到 app 時，提醒按②；離開時先存草稿
   const onVis = () => {
     if (!$('#pastenow')) return;
+    if (document.visibilityState === 'visible' && busy) keepAwake(true);
     if (document.visibilityState === 'hidden') { flushDraft(); return; }
     const b = $('#pastenow'); b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse');
   };
@@ -464,7 +515,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       k: row.dataset.key, v: $('.val', row).value, lo: $('.lo', row).value, hi: $('.hi', row).value,
       auto: row.classList.contains('auto'), touched: row.dataset.touched || '', rtouched: row.dataset.rtouched || '', unit: row.dataset.unit || '' })),
     extras: extras.map(x => ({ ...x })), added: added.map(p => ({ ...p })),
-    review: [...review.entries()], foundKeys: [...foundKeys], pages, srcName, dateNeedsCheck, foundDate, shownum,
+    review: [...review.entries()], foundKeys: [...foundKeys], pages, srcName, dateNeedsCheck, foundDate, shownum, pending,
   });
   const flushDraft = async () => {
     clearTimeout(draftTimer);
@@ -497,6 +548,16 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     placeExtras(); drawReview();
     if (pages) { const of = $('#onlyFilled'); of.checked = true; of.onchange({ target: of }); }
     goStep(2);
+    const pf = d.pending?.files || [];
+    if (pf.length) {
+      const files = pf.map(x => new File([x.blob], x.name || '照片', { type: x.type || x.blob?.type || '' }));
+      const tries = (d.pending.tries || 0) + 1;
+      if (tries <= 2) { toast(`接著辨識剩下的 ${files.length} 張`); runImport(files, d.pending.auto, tries); return; }
+      pending = d.pending;
+      setStatus(`<div class="w">辨識一直被中斷（可能是手機記憶體不足），還有 ${files.length} 張沒有辨識。可以先到「設定」把辨識引擎改成「快速」，再回來重試。</div>
+        <button type="button" class="btn" id="resumeOcr" style="margin-top:8px">重新辨識剩下的 ${files.length} 張</button>`);
+      $('#resumeOcr').onclick = () => { setStatus(''); runImport(files, d.pending.auto, 0); };
+    }
   };
   if (!id) {
     const d = await dbGet('kv', 'draft');
@@ -504,7 +565,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       if (q.get('draft') === '1') restoreDraft(d);
       else {
         const n = (d.rows || []).filter(x => x.v.trim()).length + (d.extras || []).length, a = (d.added || []).length;
-        $('#draftbar').innerHTML = `<div class="draftbar"><div><b>有一份尚未完成的報告</b><small>${esc(REPORT_KINDS.find(k => k.k === d.kind)?.label || '')}${n ? ` · ${n} 項` : ''}${a ? ` · ${a} 個附件` : ''} · 最後編輯 ${draftTime(d.at)}</small></div>
+        $('#draftbar').innerHTML = `<div class="draftbar"><div><b>有一份尚未完成的報告</b><small>${esc(REPORT_KINDS.find(k => k.k === d.kind)?.label || '')}${n ? ` · ${n} 項` : ''}${a ? ` · ${a} 個附件` : ''}${d.pending?.files?.length ? ' · 辨識未完成' : ''} · 最後編輯 ${draftTime(d.at)}</small></div>
           <div class="two"><button type="button" class="btn" id="dDrop">捨棄草稿</button><button type="button" class="btn primary" id="dGo">繼續編輯</button></div></div>`;
         $('#dGo').onclick = () => { $('#draftbar').innerHTML = ''; restoreDraft(d); };
         $('#dDrop').onclick = async () => { if (!confirm('捨棄這份尚未完成的報告？')) return; await clearDraft(); $('#draftbar').innerHTML = ''; };

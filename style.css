@@ -812,3 +812,18 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 
 /* v52 草稿卡片：刪除＋繼續 */
 .draftcard .dbtns { display: flex; gap: 8px; flex: none; }
+
+/* v53 辨識進度：低調的卡片＋細進度條（主色、流動光澤），一直在動才不會像當機 */
+.ocrprog { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin: 12px 0; }
+.ocrprog .prow { display: flex; align-items: center; gap: 10px; }
+.ocrprog .pmsg { flex: 1; font-weight: 600; font-size: 15px; line-height: 1.35; }
+.ocrprog .ptime { color: var(--text-2); font-size: 13px; font-variant-numeric: tabular-nums; flex: none; }
+.ocrprog .spin { width: 18px; height: 18px; flex: none; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent-ink); animation: ocrspin .9s linear infinite; }
+.ocrprog .pbar { position: relative; height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; margin: 12px 0 10px; }
+.ocrprog .pbar i { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: inherit; background: var(--accent-ink); opacity: .75; transition: width .25s linear; overflow: hidden; }
+.ocrprog .pbar i::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); transform: translateX(-100%); animation: ocrshine 1.4s ease-in-out infinite; }
+.ocrprog small { display: block; color: var(--text-2); font-size: 12.5px; line-height: 1.5; }
+@keyframes ocrspin { to { transform: rotate(360deg); } }
+@keyframes ocrshine { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .ocrprog .spin, .ocrprog .pbar i::after { animation-duration: 3s; } }
+.dwarn[hidden] { display: none; }   /* 原本 display:block 蓋過 hidden，日期提醒一直顯示 */

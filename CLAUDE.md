@@ -127,6 +127,13 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 
 → v52 「有一份尚未完成的報告」卡片（首頁與貓咪頁）在「繼續」左邊加「刪除」（`[data-draftdel]`，views.js 全域點擊，擋掉卡片連結），確認後清除 kv `draft` 並移除卡片。
 
+→ v53 OCR 穩定性與進度：
+  - 模型快取：PaddleOCR 模型改由頁面自己存進 Cache Storage `catlab-libs-v1`（importer.js `modelFetch`，傳給 `PaddleOCR.create({ fetch })`；邊下載邊存、顯示「下載辨識模型 x / 31 MB」），不再依賴 Service Worker（第一次打開 app、SW 還沒接手時下載的也會存）；sw.js 的 `LIB_HOSTS` 拿掉模型網域避免重複存。`navigator.storage.persist()` 請系統不要清掉。已下載過會顯示「載入辨識模型（已存在手機裡，不用網路）」；設定頁顯示這個引擎的模型是否已存在手機裡（`modelCached`）。實測：重新載入後再辨識，模型網域 0 個請求。
+  - 進度：`#prog` 移到匯入方式下方，改成卡片（轉圈＋文字＋細進度條＋經過時間，`.ocrprog`）；下載佔 40%、之後每張平分；認字沒有百分比，用時間慢慢往前（`PHASES`、`progTick`），進度條有流動光澤，看得出沒當機。
+  - 背景／被系統關掉：網頁 app 在背景會被 iOS 暫停，無法真的背景執行。改成可接續：開始辨識前把照片存進草稿 `pending { files, auto, tries }`，每辨識完一張就存一次（含已讀到的數值與日期）；重新打開時首頁草稿卡片顯示「辨識未完成」，按繼續會自動接著辨識剩下的；連續中斷兩次就不自動重跑，改顯示「重新辨識剩下的 N 張」並建議改用快速引擎。辨識中用 Wake Lock 讓螢幕不自動鎖定。
+  - 草稿卡片按鈕順序改為「繼續｜刪除」。
+  - 修正：日期提醒「沒有讀到報告日期，請確認」一直顯示（`.dwarn { display:block }` 蓋過 hidden，加 `.dwarn[hidden]`）；讀到日期馬上填入，中途被中斷也不會遺失。
+
 ## 目前待辦／已知限制
 
 - Dropbox 只用模擬伺服器測過，使用者尚未實際連結（需要使用者自己在 Dropbox 開發者網站建立 App folder 型 app、勾選 files.metadata.read／files.content.write／files.content.read，再把 App key 貼進 app 設定）。
