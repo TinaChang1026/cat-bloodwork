@@ -51,6 +51,10 @@ async function viewCatForm(id, q = new URLSearchParams()) {
   const c = id ? await dbGet('cats', id) : { id: uid(), name: '', birthday: '', sex: '', breed: '', note: '', recheckMonths: '6' };
   if (!c) return (location.hash = '#/');
   // photo＝裁切後的大頭照（列表用）；photoSrc＝原始照片（壓縮過）、photoCrop＝裁切位置，「調整位置」才看得到完整照片
+  // 性別存成一個欄位（「公（已結紮）」「公」「母（已結紮）」「母」，和舊資料相同），畫面上拆成性別、結紮兩個選項
+  const sexG = /^公/.test(c.sex || '') ? '公' : /^母/.test(c.sex || '') ? '母' : '', sexN = /已結紮/.test(c.sex || '');
+  const others = (await dbAll('cats')).map(o => o.breed).filter(Boolean);
+  const breeds = [...new Set([...BREEDS, ...others, ...(c.breed ? [c.breed] : [])])];
   let photo = c.photo || null, photoSrc = c.photoSrc instanceof Blob ? c.photoSrc : null, photoCrop = c.photoCrop || null;
   render(`<form id="f" class="card">
     <div class="avatarpick"><div id="av"></div>
@@ -60,11 +64,17 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     <div class="w small" id="avbad" hidden></div>
     <label class="field"><span>名字 *</span><input name="name" required value="${esc(c.name)}"></label>
     <label class="field"><span>生日</span><input name="birthday" type="date" value="${esc(c.birthday)}"></label>
-    <label class="field"><span>性別</span><select name="sex">
-      ${['', '公（已結紮）', '公', '母（已結紮）', '母'].map(s => `<option ${s === c.sex ? 'selected' : ''} value="${s}">${s || '未填'}</option>`).join('')}
-    </select></label>
-    <label class="field"><span>品種</span><input name="breed" value="${esc(c.breed)}"></label>
+    <div class="field"><span>性別</span>${pillsHTML('gender', [['公', '公'], ['母', '母']], sexG)}</div>
+    <div class="field"><span>結紮</span>${pillsHTML('neut', [['yes', '已結紮'], ['no', '未結紮']], sexG ? (sexN ? 'yes' : 'no') : '')}
+      <small class="muted" id="neuthint" ${sexG ? 'hidden' : ''}>先選性別</small></div>
+    <label class="field"><span>品種</span><input name="breed" id="breed" value="${esc(c.breed)}" placeholder="點下面選，或自己輸入" autocomplete="off"></label>
+    <div class="breedchips" id="breeds">${breeds.map(b => `<button type="button" data-b="${esc(b)}" class="${b === c.breed ? 'on' : ''}">${esc(b)}</button>`).join('')}</div>
     <label class="field"><span>晶片號碼</span><input name="chip" inputmode="numeric" autocomplete="off" value="${esc(c.chip || '')}" placeholder="選填，通常是 15 位數字"></label>
+    <div class="field"><span>血統證明（綠單）</span>${pillsHTML('pedigree', [['yes', '有'], ['no', '沒有']], c.pedigree || '')}</div>
+    <div id="pedbox" ${c.pedigree === 'yes' ? '' : 'hidden'}>
+      <label class="field"><span>登記協會</span><select name="pedOrg">${['', 'CFA', 'TICA', 'WCF', 'FIFe', 'ACFA', '其他'].map(o => `<option value="${o}" ${o === (c.pedOrg || '') ? 'selected' : ''}>${o || '未填'}</option>`).join('')}</select></label>
+      <label class="field"><span>證明號碼</span><input name="pedNo" autocomplete="off" value="${esc(c.pedNo || '')}" placeholder="選填"></label>
+    </div>
     <label class="field"><span>血檢間隔（用來算下次血檢日）</span><select name="recheckMonths">
       ${[['', '不提醒'], ['1', '每 1 個月'], ['2', '每 2 個月'], ['3', '每 3 個月'], ['6', '每 6 個月'], ['12', '每年']]
         .map(([v, l]) => `<option value="${v}" ${String(c.recheckMonths || '') === v ? 'selected' : ''}>${l}</option>`).join('')}
@@ -89,6 +99,13 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     w.textContent = srcOk ? '大頭照讀不到了，按「調整位置」重新裁切一次就能修好。' : '大頭照讀不到了，請按「選大頭照」重新選一張。';
   })();
   $('input[name=name]').oninput = drawAv;
+  wirePills($('#f'));
+  const syncNeut = () => { const g = $('input[name=gender]:checked'); $$('input[name=neut]').forEach(x => x.disabled = !g); $('#neuthint').hidden = !!g; };
+  $$('input[name=gender]').forEach(x => x.addEventListener('change', syncNeut)); syncNeut();
+  $$('input[name=pedigree]').forEach(x => x.addEventListener('change', () => { $('#pedbox').hidden = $('input[name=pedigree]:checked')?.value !== 'yes'; }));
+  const markBreed = () => $$('#breeds button').forEach(b => b.classList.toggle('on', b.dataset.b === $('#breed').value.trim()));
+  $('#breed').oninput = markBreed;
+  $('#breeds').onclick = e => { const b = e.target.closest('button'); if (!b) return; $('#breed').value = b.dataset.b; markBreed(); };
   $('#avf').onchange = async e => {
     const f = e.target.files[0]; e.target.value = '';
     if (!f) return;
@@ -106,7 +123,15 @@ async function viewCatForm(id, q = new URLSearchParams()) {
   $('#f').onsubmit = async e => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    for (const k of ['name', 'birthday', 'sex', 'breed', 'note', 'recheckMonths', 'chip']) c[k] = String(fd.get(k) || '').trim();
+    for (const k of ['name', 'birthday', 'breed', 'note', 'recheckMonths', 'chip']) c[k] = String(fd.get(k) || '').trim();
+    const g = fd.get('gender') || '';
+    c.sex = g ? g + (fd.get('neut') === 'yes' ? '（已結紮）' : '') : '';
+    // 血統證明（選填欄位，舊資料沒有）：沒填就不存
+    const ped = fd.get('pedigree') || '';
+    if (ped) c.pedigree = ped; else delete c.pedigree;
+    const po = ped === 'yes' ? String(fd.get('pedOrg') || '') : '', pn = ped === 'yes' ? String(fd.get('pedNo') || '').trim() : '';
+    if (po) c.pedOrg = po; else delete c.pedOrg;
+    if (pn) c.pedNo = pn; else delete c.pedNo;
     c.chip = c.chip.replace(/\s+/g, ''); delete c.registered;   // v66 拿掉「寵物登記」（和晶片號碼重複）
     if (c.chip && !/^\d{9,15}$/.test(c.chip) && !await askConfirm('晶片號碼通常是 15 位數字（舊型 10 位），確定要這樣存嗎？', { ok: '仍要儲存' })) return;
     c.photo = photo;
@@ -141,6 +166,21 @@ async function viewCat(id, q) {
   body.after?.();
 }
 
+// 常見品種（台灣常見的說法）；其他貓填過的品種也會列出來
+const BREEDS = ['米克斯', '英國短毛貓', '美國短毛貓', '蘇格蘭摺耳貓', '布偶貓', '波斯貓', '異國短毛貓', '緬因貓', '俄羅斯藍貓', '曼赤肯', '孟加拉貓', '暹羅貓', '挪威森林貓', '阿比西尼亞貓', '德文捲毛貓', '斯芬克斯（無毛貓）'];
+// 一排可選的按鈕（單選，再點一次已選的會取消）
+const pillsHTML = (name, opts, cur) => `<div class="pills">${opts.map(([v, l]) => `<label><input type="radio" name="${name}" value="${esc(v)}" ${v === cur ? 'checked' : ''}><span>${esc(l)}</span></label>`).join('')}</div>`;
+function wirePills(root) {
+  $$('.pills label', root).forEach(l => {
+    const x = $('input', l);
+    l.addEventListener('pointerdown', () => { l._was = x.checked; });
+    l.addEventListener('click', e => {
+      if (e.target === x || !l._was || x.disabled) return;
+      e.preventDefault(); l._was = false; x.checked = false; x.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  });
+}
+
 /* ---------- 基本資料（#/cat/:id/info）：只看，按「編輯資料」才改 ---------- */
 async function viewCatInfo(id) {
   const c = await dbGet('cats', id);
@@ -161,6 +201,8 @@ async function viewCatInfo(id) {
     <div class="sethd">身分</div>
     <div class="setlist">
       <div class="setkv"><span>晶片號碼</span>${c.chip ? `<button type="button" class="chipcp" id="chipcopy"><b>${esc(c.chip)}</b>${ic('paste', 'ic-s')}</button>` : '<b class="muted">未填</b>'}</div>
+      ${kv('血統證明（綠單）', c.pedigree === 'yes' ? ['有', c.pedOrg].filter(Boolean).join('・') : c.pedigree === 'no' ? '沒有' : '')}
+      ${c.pedigree === 'yes' && c.pedNo ? kv('血統證明號碼', c.pedNo) : ''}
     </div>
     <div class="sethd">照護</div>
     <div class="setlist">

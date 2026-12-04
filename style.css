@@ -1353,3 +1353,19 @@ a.cathead.infolink:active { background: var(--surface-2); }
 .chipcp { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--accent-ink); font: inherit; padding: 0; cursor: pointer; }
 .chipcp b { color: var(--text); font-weight: 600; letter-spacing: .5px; font-variant-numeric: tabular-nums; }
 .infonote { white-space: pre-wrap; font-size: 15px; line-height: 1.6; }
+
+/* v102 貓咪資料表單：性別／結紮／血統證明按鈕、品種快選 */
+.pills { display: flex; gap: 8px; flex-wrap: wrap; }
+.pills label { margin: 0; position: relative; }
+.pills input { position: absolute; opacity: 0; pointer-events: none; }
+.pills span { display: inline-block; min-width: 64px; text-align: center; padding: 8px 16px; border-radius: 999px; background: var(--surface-2); color: var(--text); font-size: 15px; font-weight: 600; cursor: pointer; }
+.pills input:checked + span { background: var(--icon-bg); color: var(--accent-ink); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.pills input:disabled + span { opacity: .4; cursor: default; }
+.breedchips { display: flex; gap: 6px; overflow-x: auto; margin: -4px 0 14px; padding-bottom: 2px; scrollbar-width: none; overscroll-behavior-x: contain; }
+.breedchips::-webkit-scrollbar { display: none; }
+.breedchips button { flex: none; border: 0; border-radius: 999px; padding: 6px 12px; background: var(--surface-2); color: var(--text-2); font: inherit; font-size: 14px; cursor: pointer; }
+.breedchips button.on { background: var(--icon-bg); color: var(--accent-ink); font-weight: 600; }
+div.field { display: block; margin-bottom: 12px; }
+div.field > span { display: block; font-size: 14px; color: var(--text-2); margin-bottom: 6px; }
+div.field > small { display: block; margin-top: 4px; }
+div.field > small[hidden] { display: none; }

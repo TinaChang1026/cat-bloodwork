@@ -113,7 +113,7 @@ function avatarHTML(c, size = 44, face = false) {
   return `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.45)}px;background:${AVATAR_COLORS[hsh % 8]}">${esc([...(c.name || '?')][0])}</span>`;
 }
 // 可以左右捲動的區塊（滑動翻頁時要避開）
-const HSCROLL = '.matrix-wrap, .seg, .catstrip, .chips-nav, .sheetcats, .unitseg, .chart-wrap';
+const HSCROLL = '.matrix-wrap, .breedchips, .seg, .catstrip, .chips-nav, .sheetcats, .unitseg, .chart-wrap';
 // 報告類型：舊資料只有 blood／pcr／urine／imaging／other，新增的類型放在後面也不影響舊資料
 // num: true 的類型主要是數值項目（和血液檢查一樣先顯示數值欄、照片用血檢的辨識方式）
 const REPORT_KINDS = [

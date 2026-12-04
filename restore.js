@@ -14,7 +14,7 @@ let RS = null;   // 目前這次還原的狀態（只在記憶體，重新整理
 const RS_CATS = [
   ['cats', '貓咪資料', 'cat'], ['reports', '檢驗報告', 'doc'], ['log', '日常紀錄', 'notebook'], ['weight', '體重紀錄', 'scale'],
   ['vax', '疫苗／驅蟲', 'syringe'], ['stock', '物品庫存', 'box'], ['care', '日常管理', 'cycle'], ['att', '照片與附件', 'photo'], ['settings', '設定', 'gear']];
-const RS_FIELD = { name: '名字', birthday: '生日', sex: '性別', breed: '品種', note: '備註', recheckMonths: '血檢間隔', chip: '晶片號碼',
+const RS_FIELD = { name: '名字', birthday: '生日', sex: '性別', breed: '品種', note: '備註', recheckMonths: '血檢間隔', chip: '晶片號碼', pedigree: '血統證明', pedOrg: '血統登記協會', pedNo: '血統證明號碼',
   photo: '大頭照', photoSrc: '大頭照原圖', photoCrop: '大頭照位置', date: '日期', time: '時間', title: '內容', value: '數值', tags: '標籤', dose: '劑量',
   temp: '體溫', endDate: '結束日期', isRange: '期間', nextDate: '下次日期', vaxItem: '項目', type: '類型', kind: '類型', clinic: '醫院',
   ranges: '參考範圍', extras: '其他項目', units: '單位', brand: '品牌', stock: '數量', lowAt: '補貨門檻', lowBy: '補貨提醒', icon: '圖示',
