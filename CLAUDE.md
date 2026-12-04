@@ -46,7 +46,7 @@
 | `restore.js` | 比對還原（Dropbox 還原與匯入資料共用）：`openRestore`、`rsBuild`、`rsApply` |
 | `dups.js` | 檢查重複（`#/dups`，設定頁「資料管理」）：用 core.js `dupReportWhy`／`dupEventWhy` 把重複的報告、紀錄、體重分組，勾選刪除 |
 | `hospital.js` | 匯入醫院匯出的 PDF（`#/import`）：檢驗紀錄依日期拆成報告、門診病歷變成看診紀錄＋體重；直接讀 PDF 文字層，不用 OCR |
-| `nav.js` | 導覽（v86）：紀錄頁 `viewRecords`（`#/rec?sec=reports|visits|daily|charts|weight&cat=`，醫療＝報告｜就醫、日常、分析＝血檢｜體重）、就醫列表 `viewVisits`、日曆頁 `viewCalendarPage`（`#/cal?cat=`）；上方貓咪頭像列 `catStripHTML`，目前的貓存 localStorage `catlab-cur`／`catlab-cur1`（`curCatOf`、`rememberCat`）。在 restore.js 之後載入 |
+| `nav.js` | 導覽（v86）：紀錄頁 `viewRecords`（`#/rec?sec=reports|visits|daily|charts|weight&cat=`，日常、醫療＝報告｜就醫、分析＝血檢｜體重；v149 起日常排第一且是預設）、就醫列表 `viewVisits`、日曆頁 `viewCalendarPage`（`#/cal?cat=`）；上方貓咪頭像列 `catStripHTML`，目前的貓存 localStorage `catlab-cur`／`catlab-cur1`（`curCatOf`、`rememberCat`）。在 restore.js 之後載入 |
 | `app.js` | 啟動：Service Worker 註冊與更新提示、`route()`（必須是最後載入的檔案） |
 | `sw.js` | 快取優先、背景更新；辨識元件放獨立快取 `catlab-libs-v1`（改版不刪） |
 | `style.css` | 依版本往下附加的樣式；深色模式用 CSS 變數 |
@@ -352,6 +352,8 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 → v147 物品類別可自己編輯（使用者要求）：新增用品的「類別」右邊與物品庫存列表最下面有「編輯類別」（`#/supplies/cats?from=`，`viewSupCats`，supplies.js）：點類別開面板改名稱、圖案（`openIconPicker` 多了第三個參數，前面加「類別」組 `SUPCAT_ICONS`）、預設單位（只影響之後新增的用品），刪除（至少留一個）；「＋ 新增類別」（key `c`＋uid）；長按拖曳調整順序（`enableReorder(box, fn, '.scrow')`，列表是 div 不是連結）；改過才出現「還原預設類別」。存在 kv `supCats`（完整清單 `[{k,label,icon,unit}]`，依順序）；沒有就用內建 `BASE_CATS`。`SUPPLY_CATS` 改成 `let`，每次 `route()` 由 `loadSupCats()` 讀一次（`validSupCats` 檢查）。**類別被刪掉的用品資料不改**，`supplyCat` 找不到時用最後一個類別，分組、合計、完成面板一律用 `catKeyOf(s)`；編輯這種用品時表單選在最後一個類別。內建 key 的特殊行為（貓砂依類別提醒、規格單位、預設數量）跟著 key 走，改名不影響。備份與還原的「設定」帶 `supCats`（比對顯示類別名稱）。測試：本機 Chromium 模擬 iPhone 淺色／深色：從表單進入、改名與換圖案、新增、同名擋下、CDP 觸控拖曳排序、刪除有用品的類別（確認文字、用品顯示在其他、編輯時選其他）、表單類別格與列表分組、備份帶 supCats、還原預設，無 JS 錯誤。尚未在真機測。
 
 → v148 編輯用品的品牌與商品名稱打字時列出存過的資料（使用者要求，只有這兩欄；`wireSuggest`，supplies.js）：不分大小寫、包含就列出，開頭符合的排前面，最多 6 筆，和輸入完全一樣時不列；商品名稱在品牌相同的排前面，品牌還沒填時旁邊小字顯示那筆的品牌、選了會順便帶入品牌；點選項時用 pointerdown 擋住失焦，鍵盤不會收起。資料來源是物品庫存的其他品項（不含日常管理、不含正在編輯的這筆）。欄位名稱改成 `sup_brand`／`sup_name`（存的仍是 brand／name）並加 `autocomplete=off`：原本 `name="name"` 讓 iPhone 跳出「自動填寫聯絡人」。測試：本機 Chromium 模擬 iPhone 淺色／深色：「ori」列出 Origen、Orijen，選了填入；商品名稱品牌優先與順便帶入品牌；沒有符合時不顯示；新增與編輯存檔內容正確；v144／v145／v147 回歸，無 JS 錯誤。尚未在真機確認不再出現自動填寫聯絡人。
+
+→ v149 紀錄頁主分頁順序改成「日常｜醫療｜分析」（使用者指定，nav.js `REC_MAIN`），底部選單「紀錄」（`#/rec` 沒有 sec）預設開日常（原本是檢查報告）；上方頭像列「全部」的圓圈從腳印圖示改成文字「All」。網址參數不變。測試：本機 Chromium 模擬 iPhone 淺色／深色：分頁順序與預設、三個分頁切換網址、舊網址 `#/log` 轉到日常，無 JS 錯誤。尚未在真機測。
 
 ## 目前待辦／已知限制
 

@@ -1561,3 +1561,6 @@ body.setmode:not(:has(.savebar)):not(:has(.rsbar)):not(:has(.fab)) { padding-bot
 .sugg button + button { border-top: 1px solid var(--line); }
 .sugg button small { color: var(--text-2); font-size: 13px; flex: none; }
 .sugg button:active { background: var(--surface-2); }
+
+/* v149 頭像列「全部」圓圈裡改成文字 All */
+.avatar.allcats { font-size: 14px; font-weight: 700; letter-spacing: .02em; }

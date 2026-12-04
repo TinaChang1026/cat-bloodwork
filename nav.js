@@ -22,12 +22,12 @@ function rememberCat(id) { if (id) { lsSet(CUR_KEY, id); lsSet(CUR1_KEY, id); } 
 function catStripHTML(cats, cur, hrefOf, allowAll) {
   if (!cats.length) return '';
   if (cats.length === 1 && !allowAll) return '';
-  return `<nav class="catstrip gstrip" aria-label="切換貓咪">${allowAll && cats.length > 1 ? `<a href="${hrefOf('all')}" class="${cur === 'all' ? 'on' : ''}"><span class="avatar allcats" style="width:40px;height:40px">${ic('paw')}</span><span>全部</span></a>` : ''}
+  return `<nav class="catstrip gstrip" aria-label="切換貓咪">${allowAll && cats.length > 1 ? `<a href="${hrefOf('all')}" class="${cur === 'all' ? 'on' : ''}"><span class="avatar allcats" style="width:40px;height:40px">All</span><span>全部</span></a>` : ''}
     ${cats.map(o => `<a href="${hrefOf(o.id)}" class="${o.id === cur ? 'on' : ''}">${avatarHTML(o, 40)}<span>${esc(o.name)}</span></a>`).join('')}</nav>`;
 }
 
 /* ================= 紀錄 ================= */
-const REC_MAIN = [['med', '醫療', 'reports'], ['daily', '日常', 'daily'], ['ana', '分析', 'charts']];
+const REC_MAIN = [['daily', '日常', 'daily'], ['med', '醫療', 'reports'], ['ana', '分析', 'charts']];
 const secMain = s => s === 'visits' || s === 'reports' ? 'med' : s === 'daily' ? 'daily' : 'ana';
 function recURL(params) {
   const q = new URLSearchParams();
@@ -38,7 +38,7 @@ const subTabs = (opts, sec, cur) => `<nav class="tabs subtabs">${opts.map(([s, l
 async function viewRecords(q) {
   const cats = sortCats(await dbAll('cats'));
   if (!cats.length) return render(`<div class="empty"><div class="big">${ic('cat')}</div>還沒有貓咪<br><a class="btn primary" style="margin-top:12px" href="#/cat/new">＋ 新增貓咪</a></div>`, { title: '紀錄' });
-  const sec = ['reports', 'visits', 'daily', 'charts', 'weight'].includes(q.get('sec')) ? q.get('sec') : 'reports';
+  const sec = ['reports', 'visits', 'daily', 'charts', 'weight'].includes(q.get('sec')) ? q.get('sec') : 'daily';
   const allowAll = sec === 'visits' || sec === 'daily';
   const cur = curCatOf(cats, q.get('cat'), allowAll);
   const main = secMain(sec);
