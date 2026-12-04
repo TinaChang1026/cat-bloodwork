@@ -71,7 +71,7 @@ async function viewVisits(cats, cur, head) {
   for (const e of list) {
     const y = e.date.slice(0, 4);
     if (y !== year) { if (year) h += '</div>'; year = y; h += `<div class="sec">${y}</div><div class="card vcard">`; }
-    const c = byId[e.catId], first = (e.note || '').split('\n').map(s => s.trim()).find(Boolean) || '';
+    const c = byId[e.catId], first = visitSummary(e.note, e.date);
     h += `<a class="vrow" href="#/event/${e.id}"><div class="vdate"><b>${+e.date.slice(5, 7)}/${+e.date.slice(8)}</b><small>${'日一二三四五六'[new Date(e.date + 'T00:00').getDay()]}</small></div>
       <div class="vmain"><b>${esc(e.title || '看診')}</b>${cur === 'all' ? ` <span class="catchip">${avatarHTML(c, 20)}${esc(c.name)}</span>` : ''}
         ${first ? `<div class="muted small clamp1">${esc(first)}</div>` : ''}

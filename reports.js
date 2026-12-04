@@ -197,6 +197,7 @@ async function tabReports(ctx, q) {
       ${style === 'table' ? reportTablesHTML(ctx, r) : cards.html}
       ${cards.total ? `<p class="muted small" style="margin-top:14px">說明為一般衛教資訊，幫助你在看診前先了解，不能取代獸醫診斷；請以報告上的參考範圍與醫師判讀為準。點任一張卡片可以看完整說明。</p>` : ''}
       <a class="btn tint block editbtn" href="#/report/${r.id}/edit">${ic('pencil', 'ic-s')} 編輯</a>
+    <p class="muted small edhint">要刪除這筆，請按「編輯」，刪除在編輯頁最下方。</p>
       </div>`,
     after() {
       // 檢視器裡可以編輯（裁切、旋轉、放大縮小）或刪除，改完直接存

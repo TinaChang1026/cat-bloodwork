@@ -1237,3 +1237,23 @@ nav.seg.mini a { margin: 0; border-bottom: 0; padding: 6px 14px; }
 .catlist .catrow.dragging { transform: scale(1.03); box-shadow: 0 8px 22px rgba(0,0,0,.18), inset 0 0 0 2px var(--accent); position: relative; z-index: 2; opacity: 1; }
 .catlist.reordering .catrow:active { opacity: 1; }
 .catrow.editing { cursor: pointer; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* ===== v92 看診內容整理 ===== */
+.vninfo { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin: 4px 0 14px; }
+.vninfo div { background: var(--band); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.vninfo small { color: var(--text-2); font-size: 12px; }
+.vninfo b { font-size: 15px; overflow-wrap: anywhere; }
+.vnsec { padding: 12px 0; border-top: 1px solid var(--line); }
+.vnsec:first-of-type { border-top: 0; padding-top: 4px; }
+.vnsec h4 { margin: 0 0 6px; font-size: 14px; color: var(--accent-ink); font-weight: 700; }
+.vnrow { font-size: 16px; line-height: 1.6; padding: 3px 0; overflow-wrap: anywhere; }
+.vnrow .vnd { display: block; font-size: 13px; color: var(--text-2); }
+.vnrow .vnd b { color: var(--accent-ink); background: var(--icon-bg); border-radius: 6px; padding: 0 6px; margin-left: 4px; font-size: 12px; }
+.vnrow.now { background: var(--icon-bg); border-radius: 10px; padding: 8px 10px; margin: 2px 0; }
+.vnrow.now .vnd b { background: var(--surface); }
+.vnold, .vnraw { margin-top: 8px; }
+.vnold summary, .vnraw summary { color: var(--accent-ink); font-size: 14px; cursor: pointer; padding: 4px 0; }
+.vnold .vnrow { opacity: .85; }
+.vnraw { border-top: 1px solid var(--line); padding-top: 8px; }
+.vnraw .evnote { font-size: 14px; color: var(--text-2); margin-top: 6px; }
+.edhint { text-align: center; margin: 8px 0 0; }

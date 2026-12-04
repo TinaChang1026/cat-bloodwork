@@ -107,6 +107,58 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   };
 }
 
+/* ---------- 看診內容整理（v92）：只改顯示，存的文字不變 ----------
+   「看診醫師：」「體溫 · 脈搏 · 血壓」→ 看診資訊；「標題：」開新段落；「2026/09/24：…」是有日期的病史，
+   和這次看診同一天的標「本次」，較早的收合 */
+const VN_DATE = /^(\d{4})[/.-](\d{1,2})[/.-](\d{1,2})\s*[:：]?\s*(.*)$/;
+function parseVisitNote(note, date) {
+  const info = [], secs = [];
+  let cur = null;
+  const sec = t => { cur = { title: t, rows: [] }; secs.push(cur); return cur; };
+  for (const raw of String(note || '').split('\n')) {
+    const s = raw.trim();
+    if (!s) continue;
+    let m = s.match(/^看診醫師\s*[:：]\s*(.+)$/);
+    if (m) { info.push(['醫師', m[1]]); continue; }
+    if (/(體溫|脈[搏博]|血壓)/.test(s) && /·|°C|mmHg|\/min/.test(s) && s.length < 80) {
+      s.split(/\s*·\s*/).forEach(x => { const k = x.match(/^(體溫|脈[搏博]|血壓)\s*[:：]?\s*(.+)$/); if (k) info.push([k[1].replace('脈博', '脈搏'), k[2]]); });
+      continue;
+    }
+    m = s.match(VN_DATE);
+    if (m) {
+      const d = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+      (cur || sec('紀錄')).rows.push({ d, txt: m[4], now: d === date });
+      continue;
+    }
+    m = s.match(/^([^\s:：，,。]{1,10})\s*[:：]\s*(.*)$/);
+    if (m && !/^\d/.test(m[1])) { sec(m[1]); if (m[2]) cur.rows.push({ txt: m[2] }); continue; }
+    (cur || sec('')).rows.push({ txt: s });
+  }
+  return { info, secs: secs.filter(x => x.rows.length || x.title) };
+}
+// 列表用的一句話：本次日期的病史＞診斷＞第一段內容
+function visitSummary(note, date) {
+  const { secs } = parseVisitNote(note, date);
+  const rows = secs.flatMap(x => x.rows.map(r => ({ ...r, t: x.title })));
+  const r = rows.find(r => r.now) || rows.find(r => /診斷/.test(r.t) && r.txt) || rows.find(r => r.txt && !r.d);
+  return r ? r.txt : '';
+}
+function visitNoteHTML(note, date) {
+  const { info, secs } = parseVisitNote(note, date);
+  const row = r => `<div class="vnrow${r.now ? ' now' : ''}">${r.d ? `<span class="vnd">${fmtDate(r.d)}${r.now ? ' <b>本次</b>' : ''}</span>` : ''}<div>${esc(r.txt)}</div></div>`;
+  let h = info.length ? `<div class="vninfo">${info.map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('')}</div>` : '';
+  for (const x of secs) {
+    const dated = x.rows.filter(r => r.d), hasNow = dated.some(r => r.now);
+    // 有本次的日期時，較早的病史收起來；沒有本次時，日期新的在上面
+    const sorted = dated.slice().sort((a, b) => b.d.localeCompare(a.d));
+    const older = hasNow ? sorted.filter(r => !r.now) : sorted.slice(3);
+    const shown = x.rows.filter(r => !r.d).concat(hasNow ? sorted.filter(r => r.now) : sorted.slice(0, 3));
+    h += `<section class="vnsec">${x.title ? `<h4>${esc(x.title)}</h4>` : ''}${shown.map(row).join('')}
+      ${older.length ? `<details class="vnold"><summary>${hasNow ? '先前的紀錄' : '更早的紀錄'} ${older.length} 筆</summary>${older.map(row).join('')}</details>` : ''}</section>`;
+  }
+  return h + `<details class="vnraw"><summary>顯示原始文字</summary><div class="evnote">${esc(note)}</div></details>`;
+}
+
 /* ================= 事件詳情（看診、治療等，像報告一樣先看內容，按編輯才改） ================= */
 async function viewEventDetail(id) {
   const e = await dbGet('events', id);
@@ -126,11 +178,12 @@ async function viewEventDetail(id) {
       ${e.type === 'vaccine' && e.nextDate ? `<div class="muted">下次 ${fmtDate(e.nextDate)}</div>` : ''}
       ${sm && sm !== e.title ? `<div class="muted">${esc(sm)}</div>` : ''}</div></div>
     <div class="card"><h3>${esc(nl)}</h3>
-      ${e.note ? `<div class="evnote">${esc(e.note)}</div>` : `<div class="muted">沒有填寫${esc(nl)}，按下方「編輯」可以補上。</div>`}</div>
+      ${e.note ? (e.type === 'visit' ? visitNoteHTML(e.note, e.date) : `<div class="evnote">${esc(e.note)}</div>`) : `<div class="muted">沒有填寫${esc(nl)}，按下方「編輯」可以補上。</div>`}</div>
     ${media.length ? `<div class="card"><h3>附件</h3><div class="photos repph">${media.map(p => attThumb(p)).join('')}</div>
       <div class="muted small" style="margin-top:8px">點縮圖可以放大查看${media.length > 1 ? '，左右滑換張' : ''}</div></div>` : ''}
     ${sameDay.length ? `<div class="card"><h3>同一天的紀錄</h3>${sameDay.map(eventRow).join('')}</div>` : ''}
-    <a class="btn tint block editbtn" href="#/event/${e.id}/edit?from=view">${ic('pencil', 'ic-s')} 編輯</a>`,
+    <a class="btn tint block editbtn" href="#/event/${e.id}/edit?from=view">${ic('pencil', 'ic-s')} 編輯</a>
+    <p class="muted small edhint">要刪除這筆，請按「編輯」，刪除在編輯頁最下方。</p>`,
     { title: `${c.name} · ${t.label}`, back: catURL(e.catId, { tab: 'calendar', day: e.date }) });
   $('#app').querySelectorAll('.repph .ph').forEach(el => el.onclick = () => openAttachment(media.find(p => p.id === el.dataset.id), media));
 
