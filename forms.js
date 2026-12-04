@@ -178,7 +178,8 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       </div>
       <div id="prog" class="note" hidden></div>
       <details class="moreopt">
-        <summary>${ic('more')}其他方式：貼上文字、手動輸入${ic('chev', 'chev')}</summary>
+        <summary>${ic('more')}其他方式：醫院 PDF、貼上文字、手動輸入${ic('chev', 'chev')}</summary>
+        <a class="orow" href="#/import?cat=${encodeURIComponent(r.catId)}">${ic('hospital')}醫院匯出的 PDF（檢驗報告、門診病歷，可一次匯入多份）</a>
         <button type="button" class="orow" data-other="paste">${ic('paste')}貼上報告文字</button>
         <div class="opane" data-pane="paste" hidden>
           <div class="hint">在「照片」打開報告 → 點「原況文字」→ 全選、拷貝，再貼到下面。可以一頁一頁貼，結果會合併。</div>
@@ -454,6 +455,20 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const saveNow = async () => { if (id) return; dirty = true; await flushDraft(); };
   const runImport = async (files, auto, tries = 0) => {
     if (!files.length || busy) return;
+    // 醫院系統匯出的 PDF（一個檔案有很多次檢驗、或門診病歷）：建議改用「匯入醫院 PDF」一次拆好
+    if (auto && !id && !tries && files.some(isPdf)) {
+      progStart(files.length); progMsg('讀取 PDF…');
+      const sn = await hospSniff(files).catch(() => ({ labs: 0, recs: 0 }));
+      progEnd();
+      if (sn.labs > 1 || sn.recs) {
+        const k = await askChoice('這是醫院匯出的 PDF', [sn.labs && `裡面有 ${sn.labs} 天的檢驗`, sn.recs && `${sn.recs} 份門診病歷`].filter(Boolean).join('、')
+          + `。建議用「匯入醫院 PDF」：${[sn.labs && '每一天拆成一份報告', sn.recs && '病歷變成看診紀錄'].filter(Boolean).join('、')}，直接讀 PDF 裡的文字，不用辨識。`, [
+          { k: 'hosp', label: '用匯入醫院 PDF', sub: '一次匯入全部', cls: 'primary' },
+          { k: 'one', label: '照一般方式辨識', sub: '全部放進這一份報告' }]);
+        if (!k) return;
+        if (k === 'hosp') { hospPendingFiles = files; location.hash = `#/import?cat=${encodeURIComponent(r.catId)}`; return; }
+      }
+    }
     const mode = blood() ? 'blood' : 'zh';
     let found = [], exFound = [], dateFound = null, failed = [], srcEngine = '';
     setBusy(true);

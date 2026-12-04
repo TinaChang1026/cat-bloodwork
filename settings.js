@@ -65,6 +65,8 @@ async function viewSettings(sub) {
       ${setRow({ id: 'exp', icon: 'doc', title: '匯出資料', sub: '上次匯出：' + (lastExport ? whenTxt(lastExport) : '還沒有') })}
       ${setRow({ id: 'impl', icon: 'download', title: '匯入資料', sub: '從匯出的備份檔還原', tag: 'label' }).replace('</label>', '<input id="imp" type="file" accept=".json,application/json" hidden></label>')}
       ${setRow({ id: 'files', icon: 'folder', title: '附件管理', sub: '照片與檔案佔用的空間、清理已刪除的附件' })}
+      ${setRow({ href: '#/dups', icon: 'search', title: '檢查重複', sub: '找出重複的報告、紀錄與體重' })}
+      ${setRow({ href: '#/import', icon: 'hospital', title: '匯入醫院 PDF', sub: '醫院匯出的檢驗報告與門診病歷' })}
     </div>
 
     <div class="sethd">其他</div>
