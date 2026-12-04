@@ -1,5 +1,5 @@
 'use strict';
-/* ================= 用品：貓砂、飼料、罐頭、濾心… ================= */
+/* ================= 用品：分成「庫存」（貓砂、飼料、罐頭…還有多少）與「定期照護」（全盆換砂、換濾心…多久做一次） ================= */
 
 const SUPPLY_CATS = [
   { k: 'litter', label: '貓砂', icon: 'litter', unit: '包' },
@@ -13,41 +13,48 @@ const SUPPLY_CATS = [
   { k: 'other', label: '其他', icon: 'box', unit: '個' },
 ];
 const supplyCat = k => SUPPLY_CATS.find(c => c.k === k) || SUPPLY_CATS[SUPPLY_CATS.length - 1];
+// 新增庫存品項時帶入的預設：數量、補貨門檻、開封後使用期限（天）
+const CAT_DEF = { litter: { stock: 2, low: 2 }, can: { stock: 12, low: 6, openDays: 2 }, wet: { stock: 12, low: 6, openDays: 2 }, dry: { openDays: 42 }, snack: { openDays: 30 } };
+const catDef = k => ({ stock: 1, low: 1, openDays: null, ...(CAT_DEF[k] || {}) });
 
-// 提醒方式
-const MODES = [
-  { k: 'stock', label: '庫存提醒', icon: 'box', desc: '達補貨門檻時提醒補貨' },
-  { k: 'cycle', label: '定期提醒', icon: 'cycle', desc: '每隔幾天提醒處理一次，例如全盆換砂、換濾心' },
-  { k: 'record', label: '僅記錄', icon: 'note', desc: '只記錄，不提醒' },
-];
-
-// 常用品項：選了會帶入預設值
-const PRESETS = [
-  { id: 'litter', name: '貓砂', cat: 'litter', unit: '包', mode: 'stock', lowAt: 1, stock: 1 },
-  { id: 'litter-change', icon: 'cycle', name: '全盆換砂', cat: 'litter', unit: '次', mode: 'cycle', cycleDays: 30, stock: null },
-  { id: 'dry', name: '乾糧', cat: 'dry', unit: '包', mode: 'stock', lowAt: 1, stock: 1, openDays: 42 },
-  { id: 'can', name: '主食罐', cat: 'can', unit: '罐', mode: 'stock', lowAt: 6, stock: 12, openDays: 2 },
-  { id: 'wet', name: '餐包', cat: 'wet', unit: '包', mode: 'stock', lowAt: 6, stock: 12, openDays: 2 },
-  { id: 'snack', name: '零食', cat: 'snack', unit: '包', mode: 'stock', lowAt: 1, stock: 1, openDays: 30 },
-  { id: 'hairball', icon: 'leaf', name: '化毛膏', cat: 'supplement', unit: '條', mode: 'stock', lowAt: 1, stock: 1 },
-  { id: 'supplement', name: '保健品', cat: 'supplement', unit: '瓶', mode: 'stock', lowAt: 1, stock: 1 },
-  { id: 'medicine', name: '藥品', cat: 'medicine', unit: '盒', mode: 'stock', lowAt: 1, stock: 1 },
-  { id: 'deworm', icon: 'shield', name: '體內外驅蟲', cat: 'medicine', unit: '劑', mode: 'cycle', cycleDays: 30, stock: 3, lowAt: 1 },
-  { id: 'filter', icon: 'filter', name: '飲水機濾心', cat: 'goods', unit: '片', mode: 'cycle', cycleDays: 30, stock: 2, lowAt: 1 },
-  { id: 'pad', icon: 'pad', name: '尿布墊', cat: 'goods', unit: '片', mode: 'stock', lowAt: 10, stock: 50 },
-  { id: 'scratcher', icon: 'paw', name: '貓抓板', cat: 'goods', unit: '個', mode: 'cycle', cycleDays: 90, stock: null },
+// 定期照護的常用項目（疫苗、驅蟲在各隻貓咪的「疫苗／驅蟲」管理，不放在這裡）
+const CARE_PRESETS = [
+  { id: 'litter-change', icon: 'cycle', name: '全盆換砂', cat: 'litter', cycleDays: 35, useCat: 'litter', useQty: 2 },
+  { id: 'filter', icon: 'filter', name: '飲水機濾心', cat: 'goods', cycleDays: 30, stock: 2, lowAt: 1, unit: '片' },
+  { id: 'scratcher', icon: 'paw', name: '換貓抓板', cat: 'goods', cycleDays: 90 },
 ];
 
 const addDays = (s, n) => new Date(Date.parse(s) + n * 864e5).toISOString().slice(0, 10);
 const LV_ORDER = { bad: 0, warn: 1, muted: 3 };
 const modeOf = s => s.mode || 'stock';
-const nextCycle = s => (modeOf(s) === 'cycle' && s.cycleDays) ? addDays(s.lastDone || s.date || today(), +s.cycleDays) : null;
+const isCare = s => modeOf(s) === 'cycle';
+const nextCycle = s => (isCare(s) && s.cycleDays) ? addDays(s.lastDone || s.date || today(), +s.cycleDays) : null;
+// 補貨提醒：'cat' 同類別合計（貓砂預設）、'item' 這一款自己算、'none' 不提醒。舊資料沒有 lowBy
+const lowByOf = s => s.lowBy || (modeOf(s) === 'record' ? 'none' : isCare(s) ? 'item' : s.cat === 'litter' ? 'cat' : 'item');
+const supName = s => [s.brand, s.name].filter(Boolean).join(' ');
+
+// 類別合計門檻存在 kv supCatLow { 類別: 數字或 null（不提醒） }；沒設定過就用該類別品項裡最大的補貨門檻
+async function getCatLow() { return (await dbGet('kv', 'supCatLow')) || {}; }
+function catTotals(all, catLow) {
+  const out = {};
+  for (const c of SUPPLY_CATS) {
+    const items = all.filter(s => s.cat === c.k && !isCare(s) && lowByOf(s) === 'cat');
+    if (!items.length) continue;
+    const units = [...new Set(items.map(s => s.unit || c.unit))];
+    const total = items.reduce((t, s) => t + (numOf(s.stock) || 0), 0);
+    const fb = items.map(s => numOrNull(s.lowAt)).filter(v => v != null);
+    const low = c.k in catLow ? numOrNull(catLow[c.k]) : fb.length ? Math.max(...fb) : null;
+    const mixed = units.length > 1;
+    out[c.k] = { total, unit: units[0], mixed, low, isLow: !mixed && low != null && total <= low, n: items.length };
+  }
+  return out;
+}
 
 // 提醒：bad = 已過期／已超過，warn = 快到了／該補貨，muted = 已用完
 function supplyStatus(s) {
-  const t = today(), out = [], stock = numOf(s.stock), mode = modeOf(s);
+  const t = today(), out = [], stock = numOf(s.stock), care = isCare(s);
   const usedUp = stock != null && stock <= 0;
-  if (usedUp && mode !== 'cycle') out.push({ lv: 'muted', icon: '', text: '已用完' });
+  if (usedUp && !care) out.push({ lv: 'muted', icon: '', text: '已用完' });
   if (s.expiry && !usedUp) {
     const d = daysBetween(t, s.expiry);
     if (d < 0) out.push({ lv: 'bad', icon: 'alert', text: `已過期 ${-d} 天` });
@@ -65,118 +72,206 @@ function supplyStatus(s) {
     else if (d <= 3) out.push({ lv: 'warn', icon: 'cycle', text: d === 0 ? '今天要處理' : `${d} 天後要處理` });
   }
   const low = numOrNull(s.lowAt);
-  if (mode !== 'record' && low != null && stock != null && stock <= low && !(usedUp && mode !== 'cycle'))
+  if (lowByOf(s) === 'item' && low != null && stock != null && stock <= low && !(usedUp && !care))
     out.push({ lv: 'warn', icon: 'warn', text: stock <= 0 ? '備品用完了，該補貨' : '庫存不足，該補貨了' });
   return out;
 }
 const worstLv = s => Math.min(9, ...supplyStatus(s).map(x => LV_ORDER[x.lv]));
-const isDone = s => modeOf(s) !== 'cycle' && numOf(s.stock) != null && numOf(s.stock) <= 0;
+const isDone = s => !isCare(s) && numOf(s.stock) != null && numOf(s.stock) <= 0;
+const needsAttn = s => supplyStatus(s).some(x => x.lv === 'bad' || x.lv === 'warn');
 
+// 回傳 { bad, warn }（首頁、App 圖示數字只用到數量）；類別合計不足算一項 warn
 async function supplyAlerts() {
-  const all = await dbAll('supplies');
+  const [all, catLow] = await Promise.all([dbAll('supplies'), getCatLow()]);
   const bad = all.filter(s => supplyStatus(s).some(x => x.lv === 'bad'));
   const warn = all.filter(s => !bad.includes(s) && supplyStatus(s).some(x => x.lv === 'warn'));
+  Object.entries(catTotals(all, catLow)).forEach(([k, v]) => { if (v.isLow) warn.push({ id: 'catlow-' + k, name: supplyCat(k).label + '合計', catLow: true }); });
   return { bad, warn };
 }
 
 /* ---------- 列表 ---------- */
-function supplyCard(s, catsById) {
-  const c = supplyCat(s.cat), st = supplyStatus(s), stock = numOf(s.stock), mode = modeOf(s), nx = nextCycle(s);
+const badgesHTML = st => st.map(x => `<span class="badge ${x.lv}">${x.icon ? icOf(x.icon, 'ic-s') + ' ' : ''}${x.text}</span>`).join('');
+const supIcon = s => s.photo ? `<img class="supimg" src="${blobURL(s.photo)}" alt="">` : `<span class="supic" aria-hidden="true">${icOf(s.icon || supplyCat(s.cat).icon)}</span>`;
+
+function stockRow(s, catsById) {
+  const c = supplyCat(s.cat), stock = numOf(s.stock), st = supplyStatus(s).filter(x => x.lv !== 'muted');
   const forCats = (s.catIds || []).map(id => catsById[id]?.name).filter(Boolean);
   const meta = [
-    s.expiry ? `有效期限 ${fmtDate(s.expiry)}` : '',
-    s.openedAt ? `${fmtDate(s.openedAt)} 開封（第 ${daysBetween(s.openedAt, today()) + 1} 天）` : '',
-    forCats.length ? `給 ${forCats.map(esc).join('、')}` : '',
-  ].filter(Boolean).join(' · ');
-  return `<div class="card sup ${isDone(s) ? 'done' : ''}" data-id="${s.id}">
-    <div class="suprow">
-      <a class="supmain" href="#/supply/${s.id}/edit">
-        ${s.photo ? `<img class="supimg" src="${blobURL(s.photo)}" alt="">` : `<span class="supic" aria-hidden="true">${icOf(s.icon || c.icon)}</span>`}
-        <div class="supname"><b>${esc(s.name)}</b><div class="muted small">${[esc(s.brand), mode === 'cycle' ? `每 ${s.cycleDays} 天` : mode === 'record' ? '僅記錄' : '庫存提醒'].filter(Boolean).join(' · ')}</div></div>
-      </a>
-      ${stock != null ? `<div class="stepper" aria-label="庫存">
-        <button type="button" data-act="dec" aria-label="減少一個">−</button>
-        <span><b>${fmtNum(stock)}</b><small>${esc(s.unit || c.unit)}</small></span>
-        <button type="button" data-act="inc" aria-label="增加一個">＋</button>
-      </div>` : ''}
-    </div>
-    ${nx ? `<div class="cycbar"><div>下次處理 <b>${fmtDate(nx)}</b><div class="muted small">${dueTxt(nx)}${s.lastDone ? ` · 上次 ${fmtDate(s.lastDone)}` : ''}</div></div>
-      <button type="button" class="btn sm primary nowrap" data-act="done">✓ 完成了</button></div>` : ''}
-    ${meta ? `<div class="muted small" style="margin-top:8px">${meta}</div>` : ''}
-    ${st.length || (stock > 0 && s.openDays) ? `<div class="row-between" style="margin-top:8px;align-items:flex-end">
-      <div class="chips" style="margin:0">${st.map(x => `<span class="badge ${x.lv}">${icOf(x.icon, 'ic-s')} ${x.text}</span>`).join('')}</div>
-      ${stock > 0 && s.openDays ? `<button type="button" class="btn sm" data-act="open">${s.openedAt ? '開新的一份' : '今天開封'}</button>` : ''}
+    s.openedAt && !isDone(s) ? `已開封 ${daysBetween(s.openedAt, today()) + 1} 天` : '',
+    s.expiry && !st.some(x => x.icon === 'alert' || x.icon === 'clock') ? `效期 ${fmtDate(s.expiry)}` : '',
+    forCats.length ? forCats.map(esc).join('、') : '',
+    lowByOf(s) === 'item' && s.lowAt != null && stock != null ? `補貨門檻 ${fmtNum(s.lowAt)}` : '',
+  ].filter(Boolean).join('・');
+  return `<div class="sup srow ${isDone(s) ? 'done' : ''}" data-id="${s.id}">
+    <a class="supmain" href="#/supply/${s.id}/edit">${supIcon(s)}
+      <div class="supname"><b>${esc(supName(s))}</b>${meta ? `<div class="muted small">${meta}</div>` : ''}
+        ${st.length || (stock > 0 && s.openDays) ? `<div class="sbad">${badgesHTML(st)}${stock > 0 && s.openDays ? `<button type="button" class="linkbtn" data-act="open">${s.openedAt ? '開新的一份' : '今天開封'}</button>` : ''}</div>` : ''}
+      </div></a>
+    ${stock != null ? `<div class="stepper" aria-label="庫存">
+      <button type="button" data-act="dec" aria-label="減少一個">−</button>
+      <span><b>${fmtNum(stock)}</b><small>${esc(s.unit || c.unit)}</small></span>
+      <button type="button" data-act="inc" aria-label="增加一個">＋</button>
     </div>` : ''}
   </div>`;
 }
 
+function careCard(s) {
+  const nx = nextCycle(s), st = supplyStatus(s), d = nx ? daysBetween(today(), nx) : null;
+  const passed = s.lastDone ? daysBetween(s.lastDone, today()) : 0, pct = s.cycleDays ? Math.min(100, Math.max(0, passed / s.cycleDays * 100)) : 0;
+  const lv = d == null ? '' : d < 0 ? 'bad' : d <= 3 ? 'warn' : '';
+  const stock = numOf(s.stock);
+  const info = [
+    nx ? `下次 ${fmtDate(nx)}` : '',
+    s.useCat ? `換一次約用 ${fmtNum(s.useQty || 1)} ${esc(supplyCat(s.useCat).unit)}${esc(supplyCat(s.useCat).label)}` : '',
+    stock != null ? `備品剩 ${fmtNum(stock)} ${esc(s.unit || '')}` : '',
+  ].filter(Boolean).join('・');
+  const other = st.filter(x => x.icon !== 'cycle');
+  return `<div class="card sup care ${lv}" data-id="${s.id}">
+    <a class="supmain" href="#/supply/${s.id}/edit">${supIcon(s)}
+      <div class="supname"><b>${esc(s.name)}</b><div class="muted small">每 ${fmtNum(s.cycleDays)} 天${s.lastDone ? `・上次 ${fmtDate(s.lastDone)}` : ''}</div></div>
+      <span class="cdue ${lv}">${d == null ? '' : d < 0 ? '該處理了' : d === 0 ? '今天' : `${d} 天後`}</span></a>
+    <div class="cprog ${lv}"><i style="width:${pct.toFixed(0)}%"></i></div>
+    <div class="cfoot"><div class="muted small">${s.lastDone ? `第 ${passed + 1} 天` : ''}${info ? (s.lastDone ? '・' : '') + info : ''}
+      ${other.length ? `<div class="sbad">${badgesHTML(other)}</div>` : ''}</div>
+      <button type="button" class="btn sm primary nowrap" data-act="done">完成了</button></div>
+  </div>`;
+}
+
 async function viewSupplies(q) {
-  const [all, cats] = await Promise.all([dbAll('supplies'), dbAll('cats')]);
+  const [all, cats, catLow] = await Promise.all([dbAll('supplies'), dbAll('cats'), getCatLow()]);
   const catsById = Object.fromEntries(cats.map(c => [c.id, c]));
-  const fc = q.get('c') || '', showDone = q.get('done') === '1', forCat = q.get('cat') || '';
-  const url = ch => '#/supplies?' + new URLSearchParams(Object.entries({ c: fc, done: showDone ? '1' : '', cat: forCat, ...ch }).filter(([, v]) => v)).toString();
-  let list = all.filter(s => (!fc || s.cat === fc) && (showDone || !isDone(s)) && (!forCat || (s.catIds || []).includes(forCat)));
-  const key = s => nextCycle(s) || s.expiry || '9999';
-  list.sort((a, b) => worstLv(a) - worstLv(b) || key(a).localeCompare(key(b)) || a.name.localeCompare(b.name, 'zh-Hant'));
-  const usedCats = SUPPLY_CATS.filter(c => all.some(s => s.cat === c.k));
-  const alerts = all.filter(s => supplyStatus(s).some(x => x.lv === 'bad' || x.lv === 'warn'));
+  const tab = q.get('tab') === 'care' ? 'care' : 'stock', showDone = q.get('done') === '1', forCat = q.get('cat') || '';
+  const url = ch => '#/supplies?' + new URLSearchParams(Object.entries({ tab, done: showDone ? '1' : '', cat: forCat, ...ch }).filter(([, v]) => v && v !== 'stock')).toString();
+  const mine = s => !forCat || !(s.catIds || []).length || (s.catIds || []).includes(forCat);
+  const stockAll = all.filter(s => !isCare(s)), careAll = all.filter(isCare);
+  const totals = catTotals(all, catLow);
+  const nStock = stockAll.filter(needsAttn).length + Object.values(totals).filter(v => v.isLow).length;
+  const nCare = careAll.filter(needsAttn).length;
   const year = today().slice(0, 4);
   const totalSpent = all.filter(s => (s.date || '').startsWith(year)).reduce((t, s) => t + (numOf(s.price) || 0), 0);
 
-  let h = '';
-  if (alerts.length) h += `<div class="card alertcard"><h3>需要注意（${alerts.length}）</h3>
-    ${alerts.slice(0, 6).map(s => `<a class="evrow" href="#/supply/${s.id}/edit"><span class="evi">${icOf(s.icon || supplyCat(s.cat).icon)}</span>
-      <div><b>${esc(s.name)}</b><div class="muted small">${supplyStatus(s).filter(x => x.lv !== 'muted').map(x => `${icOf(x.icon, 'ic-s')} ${x.text}`).join('　')}</div></div></a>`).join('')}
-    ${alerts.length > 6 ? `<div class="muted small">還有 ${alerts.length - 6} 項，見下方清單</div>` : ''}</div>`;
-  if (all.length) {
-    h += `<div class="chips-nav scroll"><a class="chipbtn ${!fc ? 'on' : ''}" href="${url({ c: '' })}">全部</a>
-      ${usedCats.map(c => `<a class="chipbtn ${fc === c.k ? 'on' : ''}" href="${url({ c: c.k })}">${icOf(c.icon, 'ic-s')} ${c.label}</a>`).join('')}</div>
-      <div class="filters">
-        <label class="check"><input type="checkbox" id="done" ${showDone ? 'checked' : ''}> 顯示已用完</label>
-        ${cats.length > 1 ? `<select id="forCat"><option value="">所有貓咪</option>${cats.map(c => `<option value="${c.id}" ${c.id === forCat ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : ''}
-      </div>`;
+  let h = `<nav class="seg segc suptabs">${[['stock', '庫存', nStock], ['care', '定期照護', nCare]].map(([k, l, n]) =>
+    `<button type="button" data-tab="${k}" class="${k === tab ? 'on' : ''}">${l}${n ? `<span class="cnt">${n}</span>` : ''}</button>`).join('')}</nav>`;
+  if (cats.length > 1 && all.length) h += `<div class="filters"><select id="forCat"><option value="">所有貓咪</option>${cats.map(c => `<option value="${c.id}" ${c.id === forCat ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>`;
+
+  if (tab === 'stock') {
+    const nDone = stockAll.filter(s => isDone(s) && mine(s)).length;
+    const groups = SUPPLY_CATS.map(c => {
+      const items = stockAll.filter(s => s.cat === c.k && mine(s) && (showDone || !isDone(s)));
+      const t = totals[c.k];
+      if (!items.length && !(t && t.isLow)) return '';
+      items.sort((a, b) => worstLv(a) - worstLv(b) || supName(a).localeCompare(supName(b), 'zh-Hant'));
+      const head = t && !t.mixed ? `合計 ${fmtNum(t.total)} ${esc(t.unit)}${t.low != null ? `・補貨門檻 ${fmtNum(t.low)} ${esc(t.unit)}` : ''}`
+        : (() => { const us = [...new Set(items.map(s => s.unit || c.unit))], has = items.filter(s => numOf(s.stock) != null);
+          return us.length === 1 && has.length ? `合計 ${fmtNum(has.reduce((n, s) => n + numOf(s.stock), 0))} ${esc(us[0])}` : `${items.length} 款`; })();
+      return `<div class="sgroup"><div class="sghead ${t && t.isLow ? 'low' : ''}"><span>${icOf(c.icon, 'ic-s')} ${c.label}</span><span>${t && t.isLow ? icOf('warn', 'ic-s') : ''}${head}</span></div>
+        ${t && t.isLow ? `<div class="sglow">${c.label}${t.total <= 0 ? '都用完了' : '快用完了'}，該補貨了</div>` : ''}
+        <div class="card slist">${items.map(s => stockRow(s, catsById)).join('') || `<div class="muted small" style="padding:8px 0">目前沒有庫存</div>`}</div></div>`;
+    }).join('');
+    h += groups || `<div class="empty"><div class="big">${ic('box')}</div>${stockAll.length ? '沒有符合的品項' : '還沒有庫存紀錄<br>記下家裡有哪些貓砂、飼料、罐頭，<br>快用完時提醒補貨'}</div>`;
+    if (nDone) h += `<label class="check showdone"><input type="checkbox" id="done" ${showDone ? 'checked' : ''}> 顯示已用完（${nDone}）</label>`;
+    if (totalSpent) h += `<p class="muted small" style="text-align:center">${year} 年已記錄的花費：$${fmtNum(totalSpent)}</p>`;
+    h += `<a class="fab" href="#/supply/new">＋ 新增品項</a>`;
+  } else {
+    const list = careAll.filter(mine).sort((a, b) => (nextCycle(a) || '9999').localeCompare(nextCycle(b) || '9999') || a.name.localeCompare(b.name, 'zh-Hant'));
+    h += list.length ? list.map(careCard).join('') : `<div class="empty"><div class="big">${ic('cycle')}</div>還沒有定期照護項目<br>例如全盆換砂、換飲水機濾心，<br>時間到了會提醒</div>`;
+    h += `<p class="muted small" style="text-align:center">疫苗、驅蟲在各隻貓咪的「疫苗／驅蟲」管理</p>`;
+    h += `<a class="fab" href="#/supply/new?t=care">＋ 新增照護項目</a>`;
   }
-  h += list.length ? list.map(s => supplyCard(s, catsById)).join('')
-    : `<div class="empty"><div class="big">${ic('box')}</div>${all.length ? '沒有符合的用品' : '還沒有用品紀錄<br>記下貓砂、飼料、罐頭的庫存與期限，<br>或設定換濾心、全盆換砂的週期提醒'}</div>`;
-  if (totalSpent) h += `<p class="muted small" style="text-align:center">${year} 年已記錄的花費：$${fmtNum(totalSpent)}</p>`;
-  h += `<a class="fab" href="#/supply/new${fc ? '?c=' + fc : ''}">＋ 新增用品</a>`;
   render(h, { title: '用品' });
 
+  $$('.suptabs [data-tab]').forEach(b => b.onclick = () => location.replace(url({ tab: b.dataset.tab, done: '' })));
   $('#done') && ($('#done').onchange = e => location.replace(url({ done: e.target.checked ? '1' : '' })));
   $('#forCat') && ($('#forCat').onchange = e => location.replace(url({ cat: e.target.value })));
-  $$('.sup [data-act]').forEach(b => b.onclick = async () => {
+  $$('.sup [data-act]').forEach(b => b.onclick = async ev => {
+    ev.preventDefault(); ev.stopPropagation();
     const id = b.closest('.sup').dataset.id, s = await dbGet('supplies', id), act = b.dataset.act;
+    if (act === 'done') return openCareDone(s, () => viewSupplies(q));
     const stock = numOf(s.stock) ?? 0;
-    if (act === 'dec') { s.stock = Math.max(0, stock - 1); if (s.stock === 0 && modeOf(s) !== 'cycle') toast(`${s.name} 用完了`); }
+    if (act === 'dec') { s.stock = Math.max(0, stock - 1); if (s.stock === 0) toast(`${supName(s)} 用完了`); }
     if (act === 'inc') s.stock = stock + 1;
     if (act === 'open') { s.openedAt = today(); toast('已記錄開封日期'); }
-    if (act === 'done') {
-      s.lastDone = today();
-      s.history = [...(s.history || []), today()].slice(-50);
-      const used = numOf(s.stock) != null && stock > 0;
-      if (used) s.stock = stock - 1;   // 換濾心、驅蟲會用掉一份備品
-      toast(`已完成，下次 ${fmtDate(nextCycle(s))}${used ? `，備品剩 ${fmtNum(s.stock)} ${s.unit || ''}` : ''}`);
-    }
     await dbPut('supplies', s);
+    if (act === 'dec' && lowByOf(s) === 'cat' && s.stock > 0) {
+      const t = catTotals(await dbAll('supplies'), catLow)[s.cat];
+      if (t && t.isLow) toast(`${supplyCat(s.cat).label}合計剩 ${fmtNum(t.total)} ${t.unit}，該補貨了`);
+    }
     const y = window.scrollY; await viewSupplies(q); window.scrollTo(0, y);
   });
 }
 
-/* ---------- 新增：先選常用品項 ---------- */
-function viewSupplyPresets(q) {
-  const c = q.get('c');
-  const list = c ? PRESETS.filter(p => p.cat === c).concat(PRESETS.filter(p => p.cat !== c)) : PRESETS;
-  const card = p => `<a class="preset" data-name="${esc(p.name)}" href="#/supply/new?p=${p.id}">
-    <span class="supic">${icOf(p.icon || supplyCat(p.cat).icon)}</span>
-    <div><b>${esc(p.name)}</b><div class="muted small">${icOf(MODES.find(m => m.k === p.mode).icon, 'ic-s')} ${p.mode === 'cycle' ? `每 ${p.cycleDays} 天` : p.mode === 'record' ? '僅記錄' : '庫存提醒'}</div></div></a>`;
-  render(`<div class="muted" style="margin:0 2px 10px">選一個常用品項，會自動帶入單位和提醒方式，之後都能改。</div>
-    <input id="ps" type="search" placeholder="搜尋，例如：罐、濾心" autocomplete="off">
-    <div class="presets" id="pl">${list.map(card).join('')}</div>
-    <a class="card preset-blank" href="#/supply/new?p=blank"><b>＋ 自訂用品</b><div class="muted small">清單裡沒有的東西</div></a>`,
-  { title: '新增用品', back: '#/supplies' });
-  $('#ps').oninput = e => {
-    const k = e.target.value.trim();
-    $$('#pl .preset').forEach(a => { a.hidden = k && !a.dataset.name.includes(k); });
+/* ---------- 定期照護按「完成了」：記日期，順便從庫存扣掉這次用的（例如換砂用了哪一款貓砂） ---------- */
+async function openCareDone(s, after) {
+  const [all, catLow] = await Promise.all([dbAll('supplies'), getCatLow()]);
+  const uc = s.useCat ? supplyCat(s.useCat) : null;
+  const pool = uc ? all.filter(x => x.cat === uc.k && !isCare(x) && numOf(x.stock) > 0).sort((a, b) => supName(a).localeCompare(supName(b), 'zh-Hant')) : [];
+  const want = numOf(s.useQty) || 1, qty = {};
+  // 預先選：上次用的那一款（還有庫存）＞只有一款有庫存＞都不選，讓使用者自己選
+  const last = s.lastUsed && pool.find(x => x.id === s.lastUsed.id);
+  const pre = last || (pool.length === 1 ? pool[0] : null);
+  if (pre) qty[pre.id] = Math.min(numOf(s.lastUsed?.id === pre.id ? s.lastUsed.qty : want) || want, numOf(pre.stock));
+  const own = numOf(s.stock);
+  const ov = document.createElement('div');
+  ov.className = 'sheet-ov';
+  ov.innerHTML = `<form class="sheet cdone" role="dialog" aria-label="${esc(s.name)}完成"><div class="grab"></div>
+    <h2 style="margin:0 0 4px">${esc(s.name)}・完成</h2>
+    <p class="muted small" style="margin:0 0 12px">記錄實際做的日期，下次會從這天開始算</p>
+    <div class="frow" style="border-top:0"><span>日期<br><small class="muted" id="cdnext"></small></span><input type="date" name="date" value="${today()}" max="${today()}" required></div>
+    ${uc ? `<div class="flabel">用掉的${uc.label}<small>（從庫存扣除，可以都不選）</small></div>
+      ${pool.length ? `<div class="card slist usepick">${pool.map(x => `<div class="srow" data-id="${x.id}">
+          <div class="supmain">${supIcon(x)}<div class="supname"><b>${esc(supName(x))}</b><div class="muted small">庫存 ${fmtNum(x.stock)} ${esc(x.unit || uc.unit)}</div></div></div>
+          <div class="stepper"><button type="button" data-d="-1" aria-label="減少">−</button><span><b>${fmtNum(qty[x.id] || 0)}</b><small>${esc(x.unit || uc.unit)}</small></span><button type="button" data-d="1" aria-label="增加">＋</button></div></div>`).join('')}</div>`
+        : `<div class="muted small">庫存裡沒有${uc.label}，這次不扣庫存。可以到「庫存」新增。</div>`}
+      <div class="muted small" id="usehint" style="margin-top:6px"></div>` : ''}
+    ${own != null && own > 0 ? `<label class="check" style="margin-top:12px"><input type="checkbox" name="own" checked> 用掉一份備品（目前 ${fmtNum(own)} ${esc(s.unit || '')}）</label>` : ''}
+    <label class="field" style="margin-top:12px"><span>備註（選填）</span><input name="note" placeholder="${s.useCat === 'litter' ? '例如：順便洗盆' : ''}"></label>
+    <div class="btnrow"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
+  </form>`;
+  document.body.appendChild(ov);
+  requestAnimationFrame(() => ov.classList.add('on'));
+  const f = ov.querySelector('form'), close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
+  const sync = () => {
+    const d = f.elements.namedItem('date').value || today();
+    $('#cdnext', ov).textContent = `下次 ${fmtDate(addDays(d, +s.cycleDays || 30))}`;
+    const hint = $('#usehint', ov);
+    if (!hint || !pool.length) return;
+    const used = Object.values(qty).reduce((t, v) => t + v, 0);
+    const after = all.map(x => qty[x.id] ? { ...x, stock: numOf(x.stock) - qty[x.id] } : x);
+    const t = catTotals(after, catLow)[uc.k];
+    hint.textContent = !used ? (pool.length > 1 ? `選這次用的是哪一款（可以選兩款以上）` : '不扣庫存')
+      : t && !t.mixed ? `扣完${uc.label}合計剩 ${fmtNum(t.total)} ${t.unit}${t.isLow ? '，會提醒補貨' : ''}` : `共扣 ${fmtNum(used)}`;
+  };
+  $$('.usepick .srow', ov).forEach(r => r.querySelectorAll('button').forEach(b => b.onclick = () => {
+    const x = pool.find(p => p.id === r.dataset.id), v = Math.min(numOf(x.stock), Math.max(0, (qty[x.id] || 0) + +b.dataset.d));
+    qty[x.id] = v; r.querySelector('.stepper b').textContent = fmtNum(v); sync();
+  }));
+  f.addEventListener('input', sync); sync();
+  ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-a=cancel]')) close(); });
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const d = f.elements.namedItem('date').value || today(), note = f.elements.namedItem('note').value.trim();
+    const cur = await dbGet('supplies', s.id);
+    if (!cur) return close();
+    const used = pool.filter(x => qty[x.id] > 0).map(x => ({ id: x.id, name: supName(x), qty: qty[x.id] }));
+    if (!cur.lastDone || d >= cur.lastDone) cur.lastDone = d;
+    cur.history = [...(cur.history || []), d].sort().slice(-50);
+    cur.log = [...(cur.log || []), { date: d, note, used }].slice(-50);
+    if (used.length) cur.lastUsed = used.slice().sort((a, b) => b.qty - a.qty)[0];
+    const useOwn = f.elements.namedItem('own')?.checked;
+    if (useOwn) cur.stock = Math.max(0, own - 1);
+    await dbPut('supplies', cur);
+    for (const u of used) {
+      const x = await dbGet('supplies', u.id);
+      if (x) { x.stock = Math.max(0, (numOf(x.stock) || 0) - u.qty); await dbPut('supplies', x); }
+    }
+    let msg = `已完成，下次 ${fmtDate(nextCycle(cur))}`;
+    if (useOwn) msg += `，備品剩 ${fmtNum(cur.stock)} ${cur.unit || ''}`;
+    if (uc && used.length) {
+      const t = catTotals(await dbAll('supplies'), catLow)[uc.k];
+      if (t && t.isLow) msg += `；${uc.label}合計剩 ${fmtNum(t.total)} ${t.unit}，該補貨了`;
+    }
+    toast(msg); close();
+    if (after) { const y = window.scrollY; await after(); window.scrollTo(0, y); }
   };
 }
 
@@ -185,152 +280,249 @@ function stepperHTML(name, val, unit, opts = {}) {
   return `<div class="fstep" data-step="${opts.step || 1}">
     <button type="button" data-d="-1" aria-label="減少">−</button>
     <input name="${name}" inputmode="decimal" value="${val ?? ''}" placeholder="${opts.ph || '—'}" aria-label="${opts.label || name}">
-    <span class="u">${esc(unit || '')}</span>
+    <span class="u" ${opts.fixed ? 'data-fixed' : ''}>${esc(unit || '')}</span>
     <button type="button" data-d="1" aria-label="增加">＋</button></div>`;
 }
 
 async function viewSupplyForm(id, q) {
-  if (!id && !q.get('p')) return viewSupplyPresets(q);
-  const cats = await dbAll('cats');
+  const [cats, catLow, all] = await Promise.all([dbAll('cats'), getCatLow(), dbAll('supplies')]);
   let s = id ? await dbGet('supplies', id) : null;
   if (id && !s) return (location.hash = '#/supplies');
   const isNew = !id;
+  // 舊網址 ?p=litter-change／filter／scratcher 也能開照護表單
+  const care = s ? isCare(s) : (q.get('t') === 'care' || CARE_PRESETS.some(p => p.id === q.get('p')));
   if (!s) {
-    const p = PRESETS.find(x => x.id === q.get('p')) || { name: '', cat: 'other', unit: '個', mode: 'stock', stock: 1 };
-    s = { id: uid(), icon: p.icon || null, name: p.name, cat: p.cat, unit: p.unit, mode: p.mode, stock: p.stock ?? null, lowAt: p.lowAt ?? null,
-      cycleDays: p.cycleDays ?? null, lastDone: today(), openDays: p.openDays ?? null,
-      brand: '', date: today(), price: null, store: '', expiry: '', openedAt: '',
-      catIds: cats.length === 1 ? [cats[0].id] : [], note: '', photo: null };
+    if (care) {
+      const p = CARE_PRESETS.find(x => x.id === q.get('p')) || null;
+      s = { id: uid(), mode: 'cycle', icon: p?.icon || null, name: p?.name || '', cat: p?.cat || 'other', unit: p?.unit || '', cycleDays: p?.cycleDays ?? 30,
+        lastDone: today(), stock: p?.stock ?? null, lowAt: p?.lowAt ?? null, useCat: p?.useCat || '', useQty: p?.useQty ?? null,
+        preset: p?.id || (q.get('t') === 'care' ? '' : 'blank'), catIds: cats.length === 1 ? [cats[0].id] : [], note: '', photo: null, date: today() };
+    } else {
+      const k = SUPPLY_CATS.some(c => c.k === q.get('c')) ? q.get('c') : 'litter', d = catDef(k);
+      s = { id: uid(), mode: 'stock', icon: null, name: '', brand: '', cat: k, unit: supplyCat(k).unit, stock: d.stock, lowAt: d.low, lowBy: k === 'litter' ? 'cat' : 'item',
+        openDays: d.openDays, date: today(), price: null, store: '', expiry: '', openedAt: '', catIds: cats.length === 1 ? [cats[0].id] : [], note: '', photo: null };
+    }
   }
-  let photo = s.photo || null, mode = modeOf(s);
-  const open = (cond) => cond ? 'open' : '';
+  return care ? careForm(s, isNew, cats, q) : stockForm(s, isNew, cats, catLow, all);
+}
+
+// 共用：步進鈕、照片
+function wireForm(f, sync) {
+  f.addEventListener('input', sync); f.addEventListener('change', sync);
+  $$('.fstep button', f).forEach(b => b.onclick = () => {
+    const inp = b.parentElement.querySelector('input'), step = +b.parentElement.dataset.step;
+    inp.value = fmtNum(Math.max(0, (numOf(inp.value) ?? 0) + step * +b.dataset.d)); sync();
+  });
+}
+function wirePhoto(get, set, iconOf) {
+  const show = () => {
+    const p = get();
+    $('#pv').innerHTML = (p ? `<img src="${blobURL(p)}" alt="">` : `<span class="supic">${icOf(iconOf())}</span>`) + '<input type="file" accept="image/*" hidden id="ph">';
+    $('#phx').hidden = !p; $('#ph').onchange = pick;
+  };
+  const pick = async e => { const fl = e.target.files[0]; if (fl) { set(await compressImage(fl, 800)); show(); } };
+  $('#ph').onchange = pick;
+  $('#phx').onclick = () => { set(null); show(); };
+  return show;
+}
+const photoPick = (photo, icon, inner) => `<div class="supphoto">
+    <label class="phpick" id="pv" title="換照片">${photo ? `<img src="${blobURL(photo)}" alt="">` : `<span class="supic">${icOf(icon)}</span>`}<input type="file" accept="image/*" hidden id="ph"></label>
+    <div class="phcol">${inner}<button type="button" class="linkbtn" id="phx" ${photo ? '' : 'hidden'}>移除照片</button></div></div>`;
+const catsNoteHTML = (s, cats) => `<details class="card opt" ${(s.catIds || []).length > 0 && cats.length > 1 || s.note ? 'open' : ''}><summary><span class="sumt">${ic('cat')} 適用貓咪與備註</span><small>${cats.length > 1 ? '多貓時可以分開篩選' : '任何想記的話'}</small></summary>
+    ${cats.length ? `<div class="catpick">${cats.map(c => `<label class="check"><input type="checkbox" name="catIds" value="${c.id}" ${(s.catIds || []).includes(c.id) ? 'checked' : ''}> ${esc(c.name)}</label>`).join('')}</div>` : ''}
+    <textarea name="note" placeholder="備註">${esc(s.note || '')}</textarea></details>`;
+
+/* 庫存品項：類別、品牌、名稱／款式、數量、補貨提醒（類別合計／這一款／不提醒） */
+function stockForm(s, isNew, cats, catLow, all) {
+  let photo = s.photo || null;
+  const lowBy = lowByOf(s);
+  // 類別門檻：設定過就用設定的（null＝不提醒），沒設定過用該類別品項裡最大的門檻，再沒有就用預設
+  const tots = catTotals(all, catLow), lowFor = k => k in catLow ? catLow[k] : (tots[k]?.low ?? catDef(k).low);
+  const initCatLow = lowFor(s.cat);
   render(`<form id="f" class="sform">
-    <div class="sechead"><span>必填</span><span class="pill" id="reqpill"></span></div>
     <div class="card">
-      <div class="supphoto">
-        <label class="phpick" id="pv" title="換照片">${photo ? `<img src="${blobURL(photo)}" alt="">` : `<span class="supic">${icOf(s.icon || supplyCat(s.cat).icon)}</span>`}<input type="file" accept="image/*" hidden id="ph"></label>
-        <div style="flex:1"><input name="name" required value="${esc(s.name)}" placeholder="名稱，例如：豆腐砂" class="bigname">
-          <button type="button" class="linkbtn" id="phx" ${photo ? '' : 'hidden'}>移除照片</button></div>
-      </div>
-      <div class="flabel">類別</div>
+      <div class="flabel" style="margin-top:2px">類別</div>
       <div class="chips-nav scroll" style="margin:0">${SUPPLY_CATS.map(c => `<label class="chipradio"><input type="radio" name="cat" value="${c.k}" ${c.k === s.cat ? 'checked' : ''}><span>${icOf(c.icon, 'ic-s')} ${c.label}</span></label>`).join('')}</div>
-      <div class="flabel">提醒方式</div>
-      <div class="modeseg">${MODES.map(m => `<label><input type="radio" name="mode" value="${m.k}" ${m.k === mode ? 'checked' : ''}><span>${icOf(m.icon, 'ic-s')} ${m.label}</span></label>`).join('')}</div>
-      <div class="muted small" id="modedesc" style="margin-top:6px"></div>
+      <div class="flabel">品牌與款式</div>
+      ${photoPick(photo, s.icon || supplyCat(s.cat).icon, `<input name="brand" value="${esc(s.brand || '')}" placeholder="品牌，例如：Pidan">
+        <input name="name" required value="${esc(s.name)}" placeholder="款式，例如：混合豆腐砂 6L" style="margin-top:6px">`)}
     </div>
-
-    <div class="card" data-show="cycle">
-      <div class="frow"><span>多久一次</span>${stepperHTML('cycleDays', s.cycleDays ?? 30, '天', { label: '週期天數' })}</div>
-      <div class="chips" style="margin:2px 0 10px">${[7, 14, 30, 60, 90].map(n => `<button type="button" class="chipbtn" data-days="${n}">${n} 天</button>`).join('')}</div>
-      <div class="frow"><span>上次處理</span><input type="date" name="lastDone" value="${esc(s.lastDone || today())}"></div>
-      <div class="preview" id="cycprev"></div>
-    </div>
-
     <div class="card">
-      <div class="frow"><span>目前庫存<br><small class="muted" id="stockhint"></small></span>${stepperHTML('stock', s.stock, s.unit, { label: '庫存', ph: '不記' })}</div>
-      <div class="frow" data-show="stock cycle"><span>補貨門檻<br><small class="muted">達補貨門檻時提醒</small></span>${stepperHTML('lowAt', s.lowAt, s.unit, { label: '補貨門檻', ph: '不提醒' })}</div>
-      <div class="frow"><span>單位</span><input name="unit" value="${esc(s.unit)}" class="short"></div>
+      <div class="frow" style="border-top:0"><span>目前有</span>${stepperHTML('stock', s.stock, s.unit, { label: '數量', ph: '不記' })}</div>
+      <div class="frow"><span>單位</span><input name="unit" value="${esc(s.unit || '')}" class="short"></div>
+    </div>
+    <div class="sechead"><span>補貨提醒</span></div>
+    <div class="card lowpick">
+      <label class="lopt"><input type="radio" name="lowBy" value="cat" ${lowBy === 'cat' ? 'checked' : ''}><div><b><span id="catlbl"></span>合計</b>
+        <div class="muted small">不管哪個牌子，加起來不夠就提醒<span id="catrec"></span></div>
+        <div class="frow lowset" data-for="cat"><span>剩幾<span class="uu"></span>以下提醒</span>${stepperHTML('catLow', initCatLow, s.unit, { label: '類別補貨門檻', ph: '不提醒' })}</div></div></label>
+      <label class="lopt"><input type="radio" name="lowBy" value="item" ${lowBy === 'item' ? 'checked' : ''}><div><b>只算這一款</b>
+        <div class="muted small">例如只吃這一款飼料、這一種藥</div>
+        <div class="frow lowset" data-for="item"><span>剩幾<span class="uu"></span>以下提醒</span>${stepperHTML('lowAt', s.lowAt, s.unit, { label: '補貨門檻', ph: '不提醒' })}</div></div></label>
+      <label class="lopt"><input type="radio" name="lowBy" value="none" ${lowBy === 'none' ? 'checked' : ''}><div><b>不提醒</b><div class="muted small">只記錄有多少</div></div></label>
+      <div class="muted small" id="catnote" style="padding-top:8px"></div>
     </div>
 
     <div class="sechead"><span>選填</span></div>
-    <details class="card opt" ${open(s.expiry || s.openedAt || s.openDays)}><summary><span class="sumt">${ic('calendar')} 效期與開封</span><small>到期、開封太久會提醒</small></summary>
-      <div class="frow"><span>有效期限</span><input type="date" name="expiry" value="${esc(s.expiry)}"></div>
-      <div class="frow"><span>開封日期</span><input type="date" name="openedAt" value="${esc(s.openedAt)}"></div>
-      <div class="frow"><span>開封後使用期限<br><small class="muted">依產品標示</small></span>${stepperHTML('openDays', s.openDays, '天', { label: '開封後天數', ph: '不提醒' })}</div>
+    <details class="card opt" ${s.expiry || s.openedAt ? 'open' : ''}><summary><span class="sumt">${ic('calendar')} 效期與開封</span><small>到期、開封太久會提醒</small></summary>
+      <div class="frow"><span>有效期限</span><input type="date" name="expiry" value="${esc(s.expiry || '')}"></div>
+      <div class="frow"><span>開封日期</span><input type="date" name="openedAt" value="${esc(s.openedAt || '')}"></div>
+      <div class="frow"><span>開封後使用期限<br><small class="muted">依產品標示</small></span>${stepperHTML('openDays', s.openDays, '天', { label: '開封後天數', ph: '不提醒', fixed: 1 })}</div>
     </details>
-    <details class="card opt" ${open(s.brand || s.price || s.store)}><summary><span class="sumt">${ic('cart')} 購買資訊</span><small>品牌、價格、在哪買</small></summary>
-      <label class="field"><span>品牌／規格</span><input name="brand" value="${esc(s.brand)}"></label>
+    <details class="card opt" ${s.price || s.store ? 'open' : ''}><summary><span class="sumt">${ic('cart')} 價格與購買通路</span><small>購買日期、價格、在哪買</small></summary>
       <div class="grid2">
-        <label class="field"><span>購買日期</span><input name="date" type="date" value="${esc(s.date)}"></label>
+        <label class="field"><span>購買日期</span><input name="date" type="date" value="${esc(s.date || '')}"></label>
         <label class="field"><span>價格</span><input name="price" inputmode="decimal" value="${s.price ?? ''}" placeholder="$"></label>
       </div>
-      <label class="field" style="margin:0"><span>購買通路</span><input name="store" value="${esc(s.store)}" placeholder="例如：蝦皮、寵物店"></label>
+      <label class="field" style="margin:0"><span>購買通路</span><input name="store" value="${esc(s.store || '')}" placeholder="例如：蝦皮、寵物店"></label>
     </details>
-    <details class="card opt" ${open((s.catIds || []).length > 0 && cats.length > 1 || s.note)}><summary><span class="sumt">${ic('cat')} 適用貓咪與備註</span><small>${cats.length > 1 ? '多貓時可以分開篩選' : '任何想記的話'}</small></summary>
-      ${cats.length ? `<div class="catpick">${cats.map(c => `<label class="check"><input type="checkbox" name="catIds" value="${c.id}" ${(s.catIds || []).includes(c.id) ? 'checked' : ''}> ${esc(c.name)}</label>`).join('')}</div>` : ''}
-      <textarea name="note" placeholder="備註">${esc(s.note)}</textarea>
-    </details>
+    ${catsNoteHTML(s, cats)}
 
     ${isNew ? '' : `<div class="btnrow">
       <button type="button" class="btn" id="again">${ic('cart')} 再買一次</button>
       ${s.expiry ? `<button type="button" class="btn" id="ics">${ic('calendar')} 到期日加入行事曆</button>` : ''}
-      <button type="button" class="btn danger" id="del">刪除</button></div>
-      ${(s.history || []).length ? `<div class="muted small" style="margin-top:10px">處理紀錄：${s.history.slice(-6).reverse().map(fmtDate).join('、')}</div>` : ''}`}
+      <button type="button" class="btn danger" id="del">刪除</button></div>`}
     <div class="savebar"><span id="savehint"></span><button class="btn primary">儲存</button></div>
-  </form>`, { title: isNew ? '新增用品' : '編輯用品', back: isNew ? '#/supply/new' : '#/supplies' });
+  </form>`, { title: isNew ? '新增品項' : '編輯品項', back: '#/supplies' });
 
   const f = $('#f'), el = n => f.elements.namedItem(n);
+  let prevCat = supplyCat(s.cat), catLowTouched = false;
   const sync = () => {
-    mode = f.querySelector('input[name=mode]:checked').value;
-    $('#modedesc').textContent = MODES.find(m => m.k === mode).desc;
-    $$('[data-show]', f).forEach(x => { x.hidden = !x.dataset.show.split(' ').includes(mode); });
-    $('#stockhint').textContent = mode === 'cycle' ? '例如備用的濾心' : '不記庫存可留空';
-    const days = numOf(el('cycleDays').value), last = el('lastDone').value;
-    $('#cycprev').textContent = days > 0 && last ? `上次 ${fmtDate(last)} → 下次處理 ${fmtDate(addDays(last, days))}（${dueTxt(addDays(last, days))}）` : '';
-    $$('[data-days]', f).forEach(b => b.classList.toggle('on', +b.dataset.days === days));
-    $$('.fstep .u', f).forEach((u, i) => { if (u.closest('.fstep').querySelector('input').name !== 'cycleDays' && u.closest('.fstep').querySelector('input').name !== 'openDays') u.textContent = el('unit').value; });
-    const okName = !!el('name').value.trim();
-    $('#reqpill').textContent = okName ? '' : '還差名稱'; $('#reqpill').hidden = okName;
-    $('#reqpill').className = 'pill ' + (okName ? 'ok' : 'todo');
-    $('#savehint').textContent = okName ? '' : '請先填名稱';
+    const c = supplyCat(f.querySelector('input[name=cat]:checked').value), unit = el('unit').value, by = f.querySelector('input[name=lowBy]:checked').value;
+    $('#catlbl').textContent = c.label;
+    $('#catrec').textContent = c.k === 'litter' ? '（貓砂建議用這個）' : '';
+    $$('.uu', f).forEach(u => { u.textContent = unit; });
+    $$('.fstep .u:not([data-fixed])', f).forEach(u => { u.textContent = unit; });
+    $$('.lowset', f).forEach(x => { x.hidden = x.dataset.for !== by; });
+    $('#catnote').textContent = by === 'cat' ? `門檻是整個「${c.label}」類別共用的，改了會套用到所有選「${c.label}合計」的品項` : '';
+    const ok = !!el('name').value.trim();
+    $('#savehint').textContent = ok ? '' : '請先填款式／名稱';
   };
-  f.addEventListener('input', sync); f.addEventListener('change', sync);
-  // − ／＋
-  $$('.fstep button', f).forEach(b => b.onclick = () => {
-    const inp = b.parentElement.querySelector('input'), step = +b.parentElement.dataset.step;
-    const v = (numOf(inp.value) ?? 0) + step * +b.dataset.d;
-    inp.value = fmtNum(Math.max(0, v)); sync();
-  });
-  $$('[data-days]', f).forEach(b => b.onclick = () => { el('cycleDays').value = b.dataset.days; sync(); });
-  // 換類別時，單位若還是舊類別的預設就跟著換；沒照片時圖示跟著換
-  let prevCat = supplyCat(s.cat);
-  $$('input[name=cat]', f).forEach(r => r.onchange = () => {
-    const c = supplyCat(r.value);
+  wireForm(f, sync);
+  el('catLow').addEventListener('input', () => { catLowTouched = true; });
+  $$('.fstep button', f).forEach(b => b.addEventListener('click', () => { if (b.closest('.fstep').querySelector('input').name === 'catLow') catLowTouched = true; }));
+  $$('input[name=cat]', f).forEach(r => r.addEventListener('change', () => {
+    const c = supplyCat(r.value), d = catDef(c.k), pd = catDef(prevCat.k);
     if (!el('unit').value || el('unit').value === prevCat.unit) el('unit').value = c.unit;
+    if (isNew) {
+      if (numOrNull(el('openDays').value) === pd.openDays) el('openDays').value = d.openDays ?? '';
+      if (numOrNull(el('lowAt').value) === pd.low) el('lowAt').value = d.low;
+      if (numOrNull(el('stock').value) === pd.stock) el('stock').value = d.stock;
+      const by = c.k === 'litter' ? 'cat' : 'item';
+      f.querySelector(`input[name=lowBy][value=${by}]`).checked = true;
+    }
+    if (!catLowTouched) el('catLow').value = lowFor(c.k) ?? '';
     s.icon = null;
     if (!photo) $('#pv .supic').innerHTML = icOf(c.icon);
     prevCat = c; sync();
-  });
-  const showPhoto = () => {
-    $('#pv').innerHTML = (photo ? `<img src="${blobURL(photo)}" alt="">` : `<span class="supic">${icOf(supplyCat(f.querySelector('input[name=cat]:checked').value).icon)}</span>`)
-      + '<input type="file" accept="image/*" hidden id="ph">';
-    $('#phx').hidden = !photo;
-    $('#ph').onchange = pick;
-  };
-  const pick = async e => { const fl = e.target.files[0]; if (fl) { photo = await compressImage(fl, 800); showPhoto(); } };
-  $('#ph').onchange = pick;
-  $('#phx').onclick = () => { photo = null; showPhoto(); };
+  }));
+  wirePhoto(() => photo, p => { photo = p; }, () => supplyCat(f.querySelector('input[name=cat]:checked').value).icon);
   sync();
 
   const collect = () => {
     const fd = new FormData(f), o = { ...s }, str = k => String(fd.get(k) || '').trim();
-    for (const k of ['cat', 'mode', 'name', 'brand', 'unit', 'date', 'store', 'expiry', 'openedAt', 'lastDone', 'note']) o[k] = str(k);
-    for (const k of ['stock', 'lowAt', 'price', 'openDays', 'cycleDays']) o[k] = numOrNull(str(k));
-    if (o.mode !== 'cycle') o.cycleDays = s.cycleDays ?? null;
+    for (const k of ['cat', 'name', 'brand', 'unit', 'date', 'store', 'expiry', 'openedAt', 'note']) o[k] = str(k);
+    for (const k of ['stock', 'lowAt', 'price', 'openDays']) o[k] = numOrNull(str(k));
+    o.mode = 'stock'; o.lowBy = str('lowBy') || 'item';
     o.catIds = fd.getAll('catIds');
     o.photo = photo;
     if (isNew) o.qtyBought = o.stock;
     return o;
   };
+  const saveCatLow = async o => {
+    if (o.lowBy !== 'cat') return;
+    const v = numOrNull(String(el('catLow').value).trim());
+    const cur = await getCatLow();
+    if (cur[o.cat] !== v) await dbPut('kv', { ...cur, [o.cat]: v }, 'supCatLow');
+  };
   f.onsubmit = async e => {
     e.preventDefault();
     const o = collect();
-    if (o.mode === 'cycle' && !(o.cycleDays > 0)) return toast('請設定多久一次');
-    await dbPut('supplies', o); toast('已儲存');
+    if (!o.name) return toast('請先填款式／名稱');
+    await dbPut('supplies', o); await saveCatLow(o); toast('已儲存');
     location.hash = '#/supplies';
   };
   if (!isNew) {
     $('#del').onclick = async () => {
-      if (!confirm(`刪除「${s.name}」？`)) return;
+      if (!confirm(`刪除「${supName(s)}」？`)) return;
       await dbDel('supplies', s.id); toast('已刪除'); location.hash = '#/supplies';
     };
     $('#again').onclick = async () => {
       const cur = collect();
       const n = { ...cur, id: uid(), date: today(), openedAt: '', expiry: '', history: [], stock: cur.qtyBought ?? cur.stock, qtyBought: cur.qtyBought ?? cur.stock };
-      await dbPut('supplies', n); toast('已新增一筆購買紀錄，可以填新的有效期限');
+      await dbPut('supplies', n); await saveCatLow(n); toast('已新增一筆購買紀錄，可以填新的有效期限');
       location.hash = `#/supply/${n.id}/edit`;
     };
     const ics = $('#ics');
-    if (ics) ics.onclick = () => downloadICS(`${s.name} 到期`, s.expiry, `${supplyCat(s.cat).label}｜貓咪血檢紀錄提醒`);
+    if (ics) ics.onclick = () => downloadICS(`${supName(s)} 到期`, s.expiry, `${supplyCat(s.cat).label}｜貓咪血檢紀錄提醒`);
   }
+}
+
+/* 定期照護：名稱、多久一次、上次做的日期、完成時從庫存扣哪一類、備品 */
+function careForm(s, isNew, cats, q) {
+  let photo = s.photo || null;
+  const hist = (s.log && s.log.length ? s.log : (s.history || []).map(d => ({ date: d }))).slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
+  render(`<form id="f" class="sform">
+    ${isNew ? `<div class="flabel" style="margin:2px 4px 6px">常用</div>
+      <div class="chips-nav scroll" style="margin:0 0 12px">${CARE_PRESETS.map(p => `<button type="button" class="chipbtn ${s.preset === p.id ? 'on' : ''}" data-p="${p.id}">${icOf(p.icon, 'ic-s')} ${p.name}</button>`).join('')}
+        <button type="button" class="chipbtn ${s.preset === 'blank' ? 'on' : ''}" data-p="blank">自訂</button></div>` : ''}
+    <div class="card">
+      ${photoPick(photo, s.icon || 'cycle', `<input name="name" required value="${esc(s.name)}" placeholder="名稱，例如：全盆換砂" class="bigname">`)}
+      <div class="frow" style="margin-top:8px"><span>多久一次</span>${stepperHTML('cycleDays', s.cycleDays ?? 30, '天', { label: '週期天數', fixed: 1 })}</div>
+      <div class="chips" style="margin:2px 0 10px">${[7, 14, 30, 35, 60, 90].map(n => `<button type="button" class="chipbtn" data-days="${n}">${n} 天</button>`).join('')}</div>
+      <div class="frow"><span>上次做的日期</span><input type="date" name="lastDone" value="${esc(s.lastDone || today())}" max="${today()}"></div>
+      <div class="preview" id="cycprev"></div>
+    </div>
+    <div class="sechead"><span>完成時從庫存扣（選填）</span></div>
+    <div class="card">
+      <div class="frow" style="border-top:0"><span>扣哪一類</span><select name="useCat" style="width:auto"><option value="">不扣</option>${SUPPLY_CATS.map(c => `<option value="${c.k}" ${s.useCat === c.k ? 'selected' : ''}>${c.label}</option>`).join('')}</select></div>
+      <div class="frow" id="useq"><span>一次大約用</span>${stepperHTML('useQty', s.useQty ?? 1, '', { label: '一次用量' })}</div>
+      <div class="muted small" id="usenote"></div>
+    </div>
+    <details class="card opt" ${numOf(s.stock) != null ? 'open' : ''}><summary><span class="sumt">${ic('box')} 備品</span><small>例如備用的濾心，完成時扣一份</small></summary>
+      <div class="frow"><span>目前有</span>${stepperHTML('stock', s.stock, s.unit, { label: '備品數量', ph: '不記' })}</div>
+      <div class="frow"><span>剩幾個以下提醒</span>${stepperHTML('lowAt', s.lowAt, s.unit, { label: '補貨門檻', ph: '不提醒' })}</div>
+      <div class="frow"><span>單位</span><input name="unit" value="${esc(s.unit || '')}" class="short" placeholder="片"></div>
+    </details>
+    ${catsNoteHTML(s, cats)}
+    ${isNew ? '' : `<div class="btnrow"><button type="button" class="btn danger" id="del">刪除</button></div>
+      ${hist.length ? `<div class="card" style="margin-top:12px"><div class="flabel" style="margin-top:0">完成紀錄</div>${hist.map(x => `<div class="hrow"><b>${fmtDate(x.date)}</b>
+        <span class="muted small">${[(x.used || []).map(u => `${esc(u.name)} ${fmtNum(u.qty)}`).join('、'), esc(x.note || '')].filter(Boolean).join('・')}</span></div>`).join('')}</div>` : ''}`}
+    <div class="savebar"><span id="savehint"></span><button class="btn primary">儲存</button></div>
+  </form>`, { title: isNew ? '新增照護項目' : '編輯照護項目', back: '#/supplies?tab=care' });
+
+  const f = $('#f'), el = n => f.elements.namedItem(n);
+  const sync = () => {
+    const days = numOf(el('cycleDays').value), last = el('lastDone').value, uc = el('useCat').value;
+    $('#cycprev').textContent = days > 0 && last ? `上次 ${fmtDate(last)} → 下次 ${fmtDate(addDays(last, days))}（${dueTxt(addDays(last, days))}）` : '';
+    $$('[data-days]', f).forEach(b => b.classList.toggle('on', +b.dataset.days === days));
+    $('#useq').hidden = !uc;
+    $('#useq .u').textContent = uc ? supplyCat(uc).unit : '';
+    $('#usenote').textContent = uc ? `按「完成了」時會列出庫存裡的${supplyCat(uc).label}，選這次用了哪一款、幾${supplyCat(uc).unit}` : '';
+    $$('.fstep .u:not([data-fixed])', f).forEach(u => { if (u.closest('#useq')) return; u.textContent = el('unit').value; });
+    $('#savehint').textContent = el('name').value.trim() ? '' : '請先填名稱';
+  };
+  wireForm(f, sync);
+  $$('[data-days]', f).forEach(b => b.onclick = () => { el('cycleDays').value = b.dataset.days; sync(); });
+  $$('[data-p]', f).forEach(b => b.onclick = () => goReplace(`#/supply/new?t=care&p=${b.dataset.p}`));
+  wirePhoto(() => photo, p => { photo = p; }, () => s.icon || 'cycle');
+  sync();
+
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const fd = new FormData(f), o = { ...s }, str = k => String(fd.get(k) || '').trim();
+    for (const k of ['name', 'unit', 'lastDone', 'note', 'useCat']) o[k] = str(k);
+    for (const k of ['stock', 'lowAt', 'cycleDays', 'useQty']) o[k] = numOrNull(str(k));
+    if (!o.name) return toast('請先填名稱');
+    if (!(o.cycleDays > 0)) return toast('請設定多久一次');
+    if (!o.useCat) o.useQty = null;
+    o.mode = 'cycle'; o.catIds = fd.getAll('catIds'); o.photo = photo;
+    delete o.preset;
+    await dbPut('supplies', o); toast('已儲存');
+    location.hash = '#/supplies?tab=care';
+  };
+  if (!isNew) $('#del').onclick = async () => {
+    if (!confirm(`刪除「${s.name}」？`)) return;
+    await dbDel('supplies', s.id); toast('已刪除'); location.hash = '#/supplies?tab=care';
+  };
 }

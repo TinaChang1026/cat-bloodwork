@@ -932,3 +932,44 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .viewer .vedit { display: flex; gap: 6px; }
 .ph.addph { display: grid; place-items: center; align-content: center; gap: 4px; border: 1.5px dashed var(--line); background: var(--surface-2); color: var(--accent-ink); font-weight: 600; font-size: 14px; cursor: pointer; }
 .ph.addph .ic { width: 26px; height: 26px; }
+
+/* v68 用品：庫存／定期照護 */
+.suptabs { margin-bottom: 12px; }
+.suptabs .cnt { display: inline-block; min-width: 18px; height: 18px; line-height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; background: var(--critical); color: #fff; font-size: 11px; font-weight: 700; vertical-align: 1px; }
+.sgroup { margin-bottom: 14px; }
+.sghead { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 4px 6px; font-size: 14px; color: var(--text-2); }
+.sghead > span:first-child { font-weight: 700; color: var(--text); display: inline-flex; align-items: center; gap: 4px; }
+.sghead.low > span:last-child { color: var(--critical); font-weight: 600; }
+.sglow { margin: 0 4px 6px; font-size: 13px; color: var(--critical); }
+.slist { padding-top: 4px; padding-bottom: 4px; }
+.srow { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.srow:first-child { border-top: 0; }
+.srow.done { opacity: .55; }
+.srow .supic, .srow .supimg, .care .supic, .care .supimg { width: 42px; height: 42px; border-radius: 11px; }
+.sbad { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-top: 4px; }
+.sbad .linkbtn { font-size: 13px; padding: 0; }
+.showdone { display: flex; justify-content: center; margin: 4px 0 12px; }
+.care .cdue { flex: none; font-size: 14px; font-weight: 700; color: var(--text-2); }
+.care .cdue.warn { color: #b07800; }
+.care .cdue.bad { color: var(--critical); }
+.cprog { height: 6px; border-radius: 3px; background: var(--surface-2); margin: 10px 0 8px; overflow: hidden; }
+.cprog i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.cprog.warn i { background: #f0b400; }
+.cprog.bad i { background: var(--critical); }
+.cfoot { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.sheet.cdone .flabel small { font-weight: 400; }
+.usepick { margin: 0; box-shadow: none; background: var(--surface-2); border: 0; padding: 2px 12px; }
+.usepick .srow { border-color: var(--line); }
+.usepick .stepper button { background: var(--surface); }
+.lowpick .lopt { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.lowpick .lopt:first-child { border-top: 0; }
+.lowpick .lopt > input { margin-top: 3px; flex: none; width: 18px; height: 18px; accent-color: var(--accent); }
+.lowpick .lopt > div { flex: 1; min-width: 0; }
+.lowpick .lowset { border-top: 0; padding: 8px 0 0; }
+.lowpick .lowset > span { font-weight: 400; font-size: 14px; }
+.hrow { display: flex; gap: 10px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); }
+.hrow:first-of-type { border-top: 0; }
+.supphoto input + input { margin-top: 6px; }
+.supphoto > .phcol { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.supphoto > .phcol .linkbtn { align-self: flex-start; }
+.srow .supname b { white-space: normal; overflow: visible; }

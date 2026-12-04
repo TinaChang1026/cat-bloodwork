@@ -30,7 +30,7 @@
 | `icons.js` | **最先載入**。全 App 線條圖示 `IC`／`ic(name, cls)`（24×24、線寬 1.8）；資料表（`REPORT_KINDS`、`EVENT_TYPES`、`SUPPLY_CATS`、`MODES`、`PRESETS`、用品狀態）的 `icon` 存圖示名稱，畫面用 `icOf()` 轉 SVG；舊用品資料存的 Emoji 由 `EMOJI_IC` 對應。**不要再用 Emoji 當圖示**（alert／toast／行事曆標題等純文字也不加），新圖示照同樣風格加進 `IC`。 |
 | `chart.js` | 自製 SVG 圖表：`drawChart`（單一數列、迷你圖）、`drawCompare`（多指標上下並排共用時間軸＋期間事件色帶） |
 | `importer.js` | 自動辨識：照片預設用 PaddleOCR.js（`@paddleocr/paddleocr-js@0.4.2`，PP-OCRv6 small，失敗時退回 tiny 再退回 Tesseract，`ocrWithFallback`；模型從 paddle-model-ecology.bj.bcebos.com 下載，第一次約 70 MB，之後由 SW 快取離線可用；設定頁可切換引擎，kv `ocrEngine`）；照片文字用 `parseOcrText`（`parseRows` 依列「名稱→數值→範圍」解析、右邊上次結果欄忽略、中文名稱字典 `ZH_ITEMS`＋形近字修正，再用 `parseReport` 補沒看到的項目）；信心 < 0.9 的數值列入待核對；`findDate` 優先採檢／報告日期、排除生日；pdf.js 讀 PDF 文字層；Tesseract.js OCR（血檢用 `eng` psm 6，先做兩種強度的自適應黑白化各辨識一次再合併，找不到日期時再用中文辨識報告上方 40%；外送／PCR 用 `chi_tra+eng` psm 4＋擦表格線＋依座標重組列）；`parseReport`（別名表 ALIASES、挑「後面接單位或範圍」的數字、修正少小數點）；`parseExtras`（PCR 一列「項目…陰性／陽性」，病原關鍵字字典 PATHOGENS）；`parseColumnText`（iPhone「原況文字」貼上的文字：名稱、數值、範圍各一行或整欄分開，用三個佇列依序配對，遇到 ProCyte／Catalyst／換頁就重來；比值項目不吃範圍；本 app 沒有的項目也要佔位；散佈圖圖例要跳過、不能佔位） |
-| `supplies.js` | 用品頁：常用品項 PRESETS、三種提醒（用量／週期／純記錄）、狀態 `supplyStatus` |
+| `supplies.js` | 用品頁：「庫存」（類別合計 `catTotals`、補貨提醒 `lowBy`）與「定期照護」（`CARE_PRESETS`、完成面板 `openCareDone` 扣庫存）、狀態 `supplyStatus` |
 | `weight.js` | 體重分頁、快速記錄面板（含體溫）、單位 kg／台斤（600 g）／g |
 | `glossary.js` | 指標白話小百科 GLOSSARY、日常照護建議 CARE（`careOf`），點任何 `[data-gloss]` 開說明面板 |
 | `log.js` | 日常紀錄：飲食、飲水、便便、尿尿、症狀、用藥的快速面板（`openLogSheet`）、時間軸頁 `#/log`，`[data-logedit]`／`[data-logadd]` 全域點擊 |
@@ -160,6 +160,9 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 → v66 拿掉貓咪資料的「寵物登記」（使用者說和晶片號碼是同一件事），只留晶片號碼；舊資料的 `registered` 欄位不再顯示，下次儲存貓咪資料時移除。
 
 → v67 重複紀錄可取代：存檔時發現重複，跳出選擇面板 `askChoice`（core.js）「取代舊的／另外存一份／取消」。報告沿用 v18 的判斷（同一天 3 項以上 8 成數值相同，或同一天同類型）；日常紀錄與體重用 `checkDupEvent`：同一隻貓、同一天、內容完全一樣（`evSig`）且時間差 30 分鐘內。取代＝刪掉舊的（`replaceOldReport`／`replaceOldEvent`，db.js），新的沒有附件時把舊的附件搬過來。報告照片可編輯：檢視器（`openAttachment(p, list, edit)`）多「編輯」「刪除」；`openImageEditor(blob)`（core.js）拖四個角裁切、兩指或滑桿放大縮小、拖曳移動、旋轉 90°、還原，輸出 JPEG（長邊最多 3000 px）。報告詳情一定有「原始報告」卡與「加照片」格（照片或 PDF，排在最後；舊照片沒有 order 的先補上），編輯／刪除馬上存；報告表單裡編輯過的舊照片按儲存才寫入（`editedOld`）。新增圖示 rotate、crop、trash。測試：本機 Chromium 模擬 iPhone（滑鼠模擬拖曳角落），尚未在真機測兩指縮放與拖曳手感。
+
+
+→ v68 用品重新規劃：分成「庫存」（家裡有哪些品牌、款式、各幾包）與「定期照護」（全盆換砂、換濾心多久做一次）兩頁（`#/supplies?tab=stock|care`，分頁上有提醒數字）。庫存依類別分組，組標題顯示合計；補貨提醒三選一（選填欄位 `lowBy`）：類別合計（貓砂預設，門檻存在 kv `supCatLow {類別: 數字或 null}`，備份會帶；沒設定過就用該類別品項最大的 `lowAt`）／只算這一款（其他類別預設，`lowAt`）／不提醒（舊的 `record` 視為不提醒）。`catTotals` 算各類別合計，`supplyAlerts` 會把合計不足算成一項 warn。品牌 `brand` 與款式 `name` 分開填，顯示用 `supName`。定期照護只設一個天數；常用項目 `CARE_PRESETS`（全盆換砂 35 天、飲水機濾心、換貓抓板），驅蟲不再放這裡（舊資料照常顯示）。按「完成了」開 `openCareDone`：可改日期，若設了「完成時從庫存扣」（`useCat`、`useQty`）就列出該類別有庫存的每一款，自己選這次用哪款幾包（預選順序：上次用的那款 `lastUsed`＞只有一款有庫存＞都不選），顯示扣完的合計與是否會提醒補貨；有備品的（濾心）勾選扣一份；完成紀錄存在選填欄位 `log [{date, note, used}]`，編輯頁顯示。舊資料不用轉換。測試：本機 Chromium 模擬 iPhone，舊資料分組與合計、類別門檻存 kv、單款門檻、已用完切換、加減、新增品項換類別帶預設、照護完成（兩款貓砂手選、上次那款預選、只剩一款自動選、扣庫存與補貨提示、濾心扣備品）、首頁提醒、行事曆、備份帶 supCatLow，無 JS 錯誤。尚未在真機測。
 
 ## 目前待辦／已知限制
 

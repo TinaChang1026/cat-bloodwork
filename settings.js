@@ -112,11 +112,12 @@ async function photoToJSON(p) {
 }
 async function buildBackupData(inlinePhotos = true) {
   const [cats0, reports, events, photos, items, supplies0] = await Promise.all([dbAll('cats'), dbAll('reports'), dbAll('events'), dbAll('photos'), dbGet('kv', 'items'), dbAll('supplies')]);
+  const supCatLow = await dbGet('kv', 'supCatLow');
   const withPhoto = list => Promise.all(list.map(async o => ({ ...o, photo: o.photo ? await blobToDataURL(o.photo) : null,
     ...(o.photoSrc instanceof Blob ? { photoSrc: await blobToDataURL(o.photoSrc) } : { photoSrc: undefined }) })));
   const [cats, supplies] = await Promise.all([withPhoto(cats0), withPhoto(supplies0)]);
   return {
-    app: 'catlab', version: 3, exportedAt: new Date().toISOString(), cats, reports, events, supplies, items: items || null,
+    app: 'catlab', version: 3, exportedAt: new Date().toISOString(), cats, reports, events, supplies, items: items || null, supCatLow: supCatLow || undefined,
     photos: inlinePhotos ? await Promise.all(photos.map(photoToJSON)) : photos.map(p => ({ id: p.id, reportId: p.reportId })),
   };
 }
@@ -210,6 +211,7 @@ async function importBackupData(raw) {
     events.forEach(e => t.objectStore('events').put(e));
     photos.forEach(p => t.objectStore('photos').put(p));
     if (data.items) t.objectStore('kv').put(data.items, 'items');
+    if (data.supCatLow && typeof data.supCatLow === 'object' && !Array.isArray(data.supCatLow)) t.objectStore('kv').put(data.supCatLow, 'supCatLow');
   });
   return true;
 }
