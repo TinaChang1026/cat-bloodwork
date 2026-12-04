@@ -1686,3 +1686,5 @@ body.setmode:not(:has(.savebar)):not(:has(.rsbar)):not(:has(.fab)) { padding-bot
 .srow .supname .sbrand { font-size: inherit; font-weight: 600; color: color-mix(in srgb, var(--text) 82%, var(--text-2)); line-height: 1.35; }
 .srow .supname b { font-weight: 700; line-height: 1.35; margin-top: 2px; }
 .srow .supname > .muted { font-weight: 400; margin-top: 4px; }
+/* v178 字重：商品名稱（700）＞品牌（500）＞資訊（400） */
+.srow .supname .sbrand { font-weight: 500; }
