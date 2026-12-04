@@ -14,6 +14,13 @@ const DBX = {
 const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const randStr = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); return b64url(a).slice(0, n); };
 
+// 有逾時的 fetch：網路卡住或 app 被切到背景時不會一直轉圈，改成顯示錯誤
+async function dbxFetch(url, opts, ms = 30000) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
+  try { return await fetch(url, { ...opts, signal: ac.signal }); }
+  catch (e) { throw new Error(e.name === 'AbortError' ? '連線逾時，請確認網路後再試一次' : '連不到 Dropbox，請確認網路後再試一次'); }
+  finally { clearTimeout(t); }
+}
 async function dbxState() { return (await dbGet('kv', 'dbx')) || {}; }
 async function dbxSave(patch) {
   const s = { ...(await dbxState()), ...patch };
@@ -36,7 +43,7 @@ async function dbxPrepare(appKey) {
 async function dbxFinish(code) {
   const s = await dbxState();
   if (!s.appKey || !s.verifier) throw new Error('請先按「前往 Dropbox 授權」');
-  const r = await fetch(DBX.token, { method: 'POST', body: new URLSearchParams({ code: code.trim(), grant_type: 'authorization_code', client_id: s.appKey, code_verifier: s.verifier }) });
+  const r = await dbxFetch(DBX.token, { method: 'POST', body: new URLSearchParams({ code: code.trim(), grant_type: 'authorization_code', client_id: s.appKey, code_verifier: s.verifier }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error_description || j.error || `連結失敗（${r.status}）`);
   await dbxSave({ refresh: j.refresh_token, access: j.access_token, expiresAt: Date.now() + (j.expires_in - 60) * 1000, verifier: null, connectedAt: new Date().toISOString(), error: null, uploaded: [] });
@@ -45,7 +52,7 @@ async function dbxToken() {
   const s = await dbxState();
   if (!s.refresh) throw new Error('尚未連結 Dropbox');
   if (s.access && Date.now() < s.expiresAt) return s.access;
-  const r = await fetch(DBX.token, { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: s.refresh, client_id: s.appKey }) });
+  const r = await dbxFetch(DBX.token, { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: s.refresh, client_id: s.appKey }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
     if (r.status === 400 || r.status === 401) await dbxSave({ error: 'Dropbox 授權已失效，請重新連結' });
@@ -55,22 +62,24 @@ async function dbxToken() {
   return j.access_token;
 }
 async function dbxCall(path, args) {
-  const r = await fetch(DBX.api + path, { method: 'POST', headers: { Authorization: 'Bearer ' + await dbxToken(), 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
+  const r = await dbxFetch(DBX.api + path, { method: 'POST', headers: { Authorization: 'Bearer ' + await dbxToken(), 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error_summary || `Dropbox 錯誤（${r.status}）`);
   return j;
 }
 async function dbxUpload(path, text) {
-  const r = await fetch(DBX.content + '/files/upload', {
+  const body = new Blob([text]);
+  // 逾時：1 分鐘＋以每秒 50 KB 估的上傳時間（影片可能很大）
+  const r = await dbxFetch(DBX.content + '/files/upload', {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + await dbxToken(), 'Content-Type': 'application/octet-stream', 'Dropbox-API-Arg': JSON.stringify({ path, mode: 'overwrite', mute: true }) },
-    body: new Blob([text]),
-  });
+    body,
+  }, 60000 + body.size / 50);
   if (!r.ok) throw new Error('上傳失敗：' + (await r.text()).slice(0, 120));
   return r.json();
 }
 async function dbxDownload(path, asBlob = false) {
-  const r = await fetch(DBX.content + '/files/download', { method: 'POST', headers: { Authorization: 'Bearer ' + await dbxToken(), 'Dropbox-API-Arg': JSON.stringify({ path }) } });
+  const r = await dbxFetch(DBX.content + '/files/download', { method: 'POST', headers: { Authorization: 'Bearer ' + await dbxToken(), 'Dropbox-API-Arg': JSON.stringify({ path }) } }, 300000);
   if (!r.ok) throw new Error('下載失敗：' + path);
   return asBlob ? r.blob() : r.text();
 }
@@ -83,7 +92,13 @@ async function dbxList(path) {
 }
 
 /* ---------- 自動備份 ---------- */
-let _dbxBusy = false, _dbxTimer = null;
+let _dbxBusy = false, _dbxTimer = null, _dbxProg = '';
+// 備份進度：顯示在設定頁 Dropbox 卡片（背景自動備份也看得到）
+function dbxProgress(msg) {
+  _dbxProg = msg;
+  const el = document.getElementById('dbxprog');
+  if (el) { el.textContent = msg; el.hidden = !msg; }
+}
 // 資料有變動時呼叫（由 tx() 觸發），15 秒後自動備份，連續修改只備份一次
 function markDirty() {
   localStorage.setItem('catlab-changed', String(Date.now()));
@@ -101,11 +116,13 @@ async function dbxAutoBackup(force = false) {
   const started = Date.now();
   try {
     const name = `/data/backup-${today()}.json`;
+    dbxProgress('備份中：上傳資料…');
     await dbxUpload(name, JSON.stringify(await buildBackupData(false)));
-    // 報告照片：只上傳還沒傳過的
+    // 報告照片：只上傳還沒傳過的（每傳完一個就記下來，中斷後再按會接著傳）
     const uploaded = new Set(s.uploaded || []);
-    for (const p of await dbAll('photos')) {
-      if (uploaded.has(p.id)) continue;
+    const todo = (await dbAll('photos')).filter(p => !uploaded.has(p.id));
+    for (const [i, p] of todo.entries()) {
+      dbxProgress(`備份中：上傳照片與附件 ${i + 1} / ${todo.length}（第一次比較久，中斷了再按「立即備份」會接著傳）`);
       if (p.kind && p.kind !== 'image') {
         // 影片、PDF、文件：原檔直接上傳（不轉成文字，省記憶體也省空間），另存一個說明檔（含縮圖）
         await dbxUpload(`/files/${p.id}.bin`, p.blob);
@@ -118,13 +135,14 @@ async function dbxAutoBackup(force = false) {
     // 只保留最近 30 份
     const files = (await dbxList('/data')).sort((a, b) => b.name.localeCompare(a.name));
     for (const f of files.slice(DBX.keep)) await dbxCall('/files/delete_v2', { path: f.path_lower }).catch(() => {});
+    dbxProgress('備份中：整理舊的備份…');
     await dbxSave({ lastBackupAt: started, lastBackupFile: name, error: null });
     return true;
   } catch (e) {
     await dbxSave({ error: e.message });
     if (force) throw e;
     return false;
-  } finally { _dbxBusy = false; }
+  } finally { _dbxBusy = false; dbxProgress(''); }
 }
 async function dbxBackupList() {
   return (await dbxList('/data')).filter(f => /^backup-\d{4}-\d{2}-\d{2}\.json$/.test(f.name)).sort((a, b) => b.name.localeCompare(a.name));
@@ -147,7 +165,7 @@ async function dbxRestore(path, onProgress = () => {}) {
   return ok;
 }
 async function dbxDisconnect() {
-  try { await fetch(DBX.api + '/auth/token/revoke', { method: 'POST', headers: { Authorization: 'Bearer ' + await dbxToken() } }); } catch { /* 已失效也沒關係 */ }
+  try { await dbxFetch(DBX.api + '/auth/token/revoke', { method: 'POST', headers: { Authorization: 'Bearer ' + await dbxToken() } }, 10000); } catch { /* 已失效也沒關係 */ }
   const s = await dbxState();
   await tx('kv', 'readwrite', t => t.objectStore('kv').put({ appKey: s.appKey }, 'dbx'), { quiet: true });
 }
@@ -164,7 +182,8 @@ async function dropboxCardHTML() {
   if (s.refresh) {
     return `<div class="card" id="dbxcard"><h2>${ic('cloud', 'ic-s')} Dropbox 自動備份</h2>
       <div>${ic('check', 'ic-s')} 已連結${s.lastBackupAt ? ` · 上次備份 <b>${agoTxt(s.lastBackupAt)}</b>（${new Date(s.lastBackupAt).toLocaleString('zh-TW', { hour12: false })}）` : ' · 尚未備份'}</div>
-      ${s.error ? `<div class="note" style="color:var(--critical)">${esc(s.error)}</div>` : ''}
+      <div id="dbxprog" class="note"${_dbxProg ? '' : ' hidden'}>${esc(_dbxProg)}</div>
+      ${s.error && !_dbxBusy ? `<div class="note" style="color:var(--critical)">${esc(s.error)}</div>` : ''}
       <div class="muted small" style="margin-top:6px">打開 app 或資料有變動時會自動上傳到 Dropbox 的「應用程式」資料夾，每天一份、保留最近 30 天。</div>
       <div class="btnrow"><button id="dbxnow" class="btn primary">立即備份</button><button id="dbxres" class="btn">從 Dropbox 還原</button></div>
       <div class="btnrow" style="margin-top:6px"><button id="dbxoff" class="btn sm">中斷連結</button></div>
@@ -208,16 +227,23 @@ function bindDropboxCard() {
         alert(remote.length ? `已連結 Dropbox。
 Dropbox 裡有 ${remote.length} 份備份（最新：${fmtDate(remote[0].name.slice(7, 17))}），接著請按「從 Dropbox 還原」把資料載入這支手機。` : '已連結 Dropbox。之後新增資料就會自動備份。');
       } else {
-        toast('已連結 Dropbox，開始備份…');
-        await dbxAutoBackup(true); toast('第一次備份完成');
+        await viewSettings();
+        toast('已連結 Dropbox，開始第一次備份');
+        $('#dbxnow')?.click();   // 和「立即備份」一樣顯示進度
+        return;
       }
       viewSettings();
     } catch (e) { alert('連結失敗：' + e.message + '\n\n授權碼只能用一次；如果失敗，請重新按「① 前往 Dropbox 授權」取得新的授權碼。'); }
   });
   on('dbxnow', async () => {
+    if (_dbxBusy) return alert('正在備份中，進度顯示在按鈕上方，請稍候。');
+    if (!navigator.onLine) return alert('目前沒有網路，連上網路後再試一次。');
     const b = $('#dbxnow'); b.disabled = true; b.textContent = '備份中…';
-    try { await dbxAutoBackup(true); toast('已備份到 Dropbox'); } catch (e) { alert('備份失敗：' + e.message); }
-    viewSettings();
+    try {
+      if (await dbxAutoBackup(true)) toast('已備份到 Dropbox');
+      else if (!(await dbAll('cats')).length) alert('手機上還沒有貓咪資料，先不備份（避免空資料蓋掉 Dropbox 上的備份）。');
+    } catch (e) { alert('備份失敗：' + e.message + '\n\n已經上傳的照片不會重傳，再按一次「立即備份」會接著傳。'); }
+    if (location.hash.startsWith('#/settings')) viewSettings();
   });
   on('dbxres', async () => {
     let list;
