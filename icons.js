@@ -92,6 +92,8 @@ const IC = {
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
   sparkle: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>',
 };
+// v111 貓咪圖示一律用底部選單的坐姿貓（原本的貓臉不再使用）
+IC.cat = IC.catsit;
 const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${IC[n] || IC.doc}</svg>`;
 // 舊資料（用品）裡存的是 Emoji：對應到新的圖示
 const EMOJI_IC = {

@@ -159,7 +159,7 @@ function careCard(s) {
   // 剩餘天數：還有幾天（藍）、3 天內（黃）、今天、已超過（紅）
   const [dl, dv] = d == null ? ['', ''] : d < 0 ? ['已超過', `${-d} 天`] : d === 0 ? ['預計', '今天'] : ['剩餘', `${d} 天`];
   const info = [
-    s.useCat ? `每次約用 ${fmtNum(s.useQty || 1)} ${esc(supplyCat(s.useCat).unit)}${esc(supplyCat(s.useCat).label)}` : '',
+    s.lastUsed ? `上次用 ${esc(s.lastUsed.name)} ${fmtNum(s.lastUsed.qty)}` : '',
     stock != null ? `備品剩 ${fmtNum(stock)} ${esc(s.unit || '')}` : '',
   ].filter(Boolean).join('・');
   const other = st.filter(x => x.icon !== 'cycle');
@@ -247,13 +247,19 @@ async function viewSupplies(q) {
 /* ---------- 定期照護按「已完成」：記日期，順便從庫存扣掉這次用的（例如換砂用了哪一款貓砂） ---------- */
 async function openCareDone(s, after) {
   const [all, catLow] = await Promise.all([dbAll('supplies'), getCatLow()]);
-  const uc = s.useCat ? supplyCat(s.useCat) : null;
-  const pool = uc ? all.filter(x => x.cat === uc.k && !isCare(x) && numOf(x.stock) > 0).sort((a, b) => supName(a).localeCompare(supName(b), 'zh-Hant')) : [];
-  const want = numOf(s.useQty) || 1, qty = {};
-  // 預先選：上次用的那一款（還有庫存）＞只有一款有庫存＞都不選，讓使用者自己選
-  const last = s.lastUsed && pool.find(x => x.id === s.lastUsed.id);
-  const pre = last || (pool.length === 1 ? pool[0] : null);
-  if (pre) qty[pre.id] = Math.min(numOf(s.lastUsed?.id === pre.id ? s.lastUsed.qty : want) || want, numOf(pre.stock));
+  // 完成時才選這次用了哪一類、哪一款（v111）；預設上次選的類別（useCat，舊資料或常用項目預設的也算）
+  const stockOf = k => all.filter(x => x.cat === k && !isCare(x) && numOf(x.stock) > 0).sort((a, b) => supName(a).localeCompare(supName(b), 'zh-Hant'));
+  const ucats = SUPPLY_CATS.filter(c => stockOf(c.k).length);
+  const lastX = s.lastUsed && all.find(x => x.id === s.lastUsed.id);
+  let ck = [s.useCat, lastX?.cat].find(k => k && ucats.some(c => c.k === k)) || '', qty = {};
+  // 預先選：上次用的那一款（還有庫存）＞這類只有一款有庫存＞都不選
+  const preset = () => {
+    qty = {};
+    if (!ck) return;
+    const pool = stockOf(ck), last = s.lastUsed && pool.find(x => x.id === s.lastUsed.id), pre = last || (pool.length === 1 ? pool[0] : null);
+    if (pre) qty[pre.id] = Math.min(numOf(last ? s.lastUsed.qty : s.useQty) || 1, numOf(pre.stock));
+  };
+  preset();
   const own = numOf(s.stock);
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
@@ -261,14 +267,11 @@ async function openCareDone(s, after) {
     <h2 style="margin:0 0 4px">${esc(s.name)}・完成</h2>
     <p class="muted small" style="margin:0 0 12px">記錄實際做的日期，下次會從這天開始算</p>
     <div class="frow" style="border-top:0"><span>日期<br><small class="muted" id="cdnext"></small></span><input type="date" name="date" value="${today()}" max="${today()}" required></div>
-    ${uc ? `<div class="flabel">用掉的${uc.label}<small>（從庫存扣除，可以都不選）</small></div>
-      ${pool.length ? `<div class="card slist usepick">${pool.map(x => `<div class="srow" data-id="${x.id}">
-          <div class="supmain">${supIcon(x)}<div class="supname"><b>${esc(supName(x))}</b><div class="muted small">庫存 ${fmtNum(x.stock)} ${esc(x.unit || uc.unit)}</div></div></div>
-          <div class="stepper"><button type="button" data-d="-1" aria-label="減少">−</button><span><b>${fmtNum(qty[x.id] || 0)}</b><small>${esc(x.unit || uc.unit)}</small></span><button type="button" data-d="1" aria-label="增加">＋</button></div></div>`).join('')}</div>`
-        : `<div class="muted small">庫存裡沒有${uc.label}，這次不扣庫存。可以到「庫存」新增。</div>`}
-      <div class="muted small" id="usehint" style="margin-top:6px"></div>` : ''}
+    ${ucats.length ? `<div class="flabel">這次用掉的物品<small>（從庫存扣，可以不選）</small></div>
+      <div class="chips usecats">${[['', '不扣'], ...ucats.map(c => [c.k, c.label])].map(([k, l]) => `<button type="button" class="chipbtn" data-uc="${k}">${l}</button>`).join('')}</div>
+      <div id="usebox"></div><div class="muted small" id="usehint" style="margin-top:6px"></div>` : ''}
     ${own != null && own > 0 ? `<label class="check" style="margin-top:12px"><input type="checkbox" name="own" checked> 用掉一份備品（目前 ${fmtNum(own)} ${esc(s.unit || '')}）</label>` : ''}
-    <label class="field" style="margin-top:12px"><span>備註（選填）</span><input name="note" placeholder="${s.useCat === 'litter' ? '例如：順便洗盆' : ''}"></label>
+    <label class="field" style="margin-top:12px"><span>備註（選填）</span><input name="note" placeholder="${ck === 'litter' ? '例如：順便洗盆' : ''}"></label>
     <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
   </form>`;
   document.body.appendChild(ov);
@@ -278,28 +281,40 @@ async function openCareDone(s, after) {
     const d = f.elements.namedItem('date').value || today();
     $('#cdnext', ov).textContent = `下次 ${fmtDate(addDays(d, +s.cycleDays || 30))}`;
     const hint = $('#usehint', ov);
-    if (!hint || !pool.length) return;
-    const used = Object.values(qty).reduce((t, v) => t + v, 0);
-    const after = all.map(x => qty[x.id] ? { ...x, stock: numOf(x.stock) - qty[x.id] } : x);
-    const t = catTotals(after, catLow)[uc.k];
-    hint.textContent = !used ? (pool.length > 1 ? `選這次用的是哪一款（可以選兩款以上）` : '不扣庫存')
+    if (!hint) return;
+    if (!ck) { hint.textContent = '這次不扣庫存'; return; }
+    const uc = supplyCat(ck), pool = stockOf(ck), used = Object.values(qty).reduce((t, v) => t + v, 0);
+    const t = catTotals(all.map(x => { if (!qty[x.id]) return x; const y = { ...x }; useStock(y, qty[x.id]); return y; }), catLow)[ck];
+    hint.textContent = !used ? (pool.length > 1 ? '選這次用的是哪一款（可以選兩款以上），會先扣最早到期的那批' : '數量 0，不扣庫存')
       : t && !t.mixed ? `扣完${uc.label}合計剩 ${fmtNum(t.total)} ${t.unit}${t.isLow ? '，會提醒補貨' : ''}` : `共扣 ${fmtNum(used)}`;
   };
-  $$('.usepick .srow', ov).forEach(r => r.querySelectorAll('button').forEach(b => b.onclick = () => {
-    const x = pool.find(p => p.id === r.dataset.id), v = Math.min(numOf(x.stock), Math.max(0, (qty[x.id] || 0) + +b.dataset.d));
-    qty[x.id] = v; r.querySelector('.stepper b').textContent = fmtNum(v); sync();
-  }));
-  f.addEventListener('input', sync); sync();
+  const showUse = () => {
+    $$('.usecats [data-uc]', ov).forEach(b => b.classList.toggle('on', b.dataset.uc === ck));
+    const box = $('#usebox', ov);
+    if (!box) return;
+    const uc = ck ? supplyCat(ck) : null;
+    box.innerHTML = uc ? `<div class="card slist usepick">${stockOf(ck).map(x => `<div class="srow" data-id="${x.id}">
+        <div class="supmain">${supIcon(x)}<div class="supname"><b>${esc(supName(x))}</b><div class="muted small">庫存 ${fmtNum(x.stock)} ${esc(x.unit || uc.unit)}${batchesOf(x).length > 1 ? `・最早到期 ${fmtDate(x.expiry)}` : ''}</div></div></div>
+        <div class="stepper"><button type="button" data-d="-1" aria-label="減少">−</button><span><b>${fmtNum(qty[x.id] || 0)}</b><small>${esc(x.unit || uc.unit)}</small></span><button type="button" data-d="1" aria-label="增加">＋</button></div></div>`).join('')}</div>` : '';
+    $$('.usepick .srow', ov).forEach(r => r.querySelectorAll('button').forEach(b => b.onclick = () => {
+      const x = all.find(p => p.id === r.dataset.id), v = Math.min(numOf(x.stock), Math.max(0, (qty[x.id] || 0) + +b.dataset.d));
+      qty[x.id] = v; r.querySelector('.stepper b').textContent = fmtNum(v); sync();
+    }));
+    sync();
+  };
+  $$('.usecats [data-uc]', ov).forEach(b => b.onclick = () => { ck = b.dataset.uc; preset(); showUse(); });
+  f.addEventListener('input', sync); showUse();
   ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-a=cancel]')) close(); });
   f.onsubmit = async e => {
     e.preventDefault();
     const d = f.elements.namedItem('date').value || today(), note = f.elements.namedItem('note').value.trim();
     const cur = await dbGet('supplies', s.id);
     if (!cur) return close();
-    const used = pool.filter(x => qty[x.id] > 0).map(x => ({ id: x.id, name: supName(x), qty: qty[x.id] }));
+    const used = (ck ? stockOf(ck) : []).filter(x => qty[x.id] > 0).map(x => ({ id: x.id, name: supName(x), qty: qty[x.id] }));
     if (!cur.lastDone || d >= cur.lastDone) cur.lastDone = d;
     cur.history = [...(cur.history || []), d].sort().slice(-50);
     cur.log = [...(cur.log || []), { date: d, note, used }].slice(-50);
+    if (ucats.length) cur.useCat = ck;
     if (used.length) cur.lastUsed = used.slice().sort((a, b) => b.qty - a.qty)[0];
     const useOwn = f.elements.namedItem('own')?.checked;
     if (useOwn) cur.stock = Math.max(0, own - 1);
@@ -310,9 +325,9 @@ async function openCareDone(s, after) {
     }
     let msg = `已完成，下次 ${fmtDate(nextCycle(cur))}`;
     if (useOwn) msg += `，備品剩 ${fmtNum(cur.stock)} ${cur.unit || ''}`;
-    if (uc && used.length) {
-      const t = catTotals(await dbAll('supplies'), catLow)[uc.k];
-      if (t && t.isLow) msg += `；${uc.label}合計剩 ${fmtNum(t.total)} ${t.unit}，該補貨了`;
+    if (ck && used.length) {
+      const t = catTotals(await dbAll('supplies'), catLow)[ck];
+      if (t && t.isLow) msg += `；${supplyCat(ck).label}合計剩 ${fmtNum(t.total)} ${t.unit}，該補貨了`;
     }
     toast(msg); close();
     if (after) { const y = window.scrollY; await after(); window.scrollTo(0, y); }
@@ -666,12 +681,7 @@ function careForm(s, isNew, cats, q) {
       <div class="frow"><span>上次做的日期</span><input type="date" name="lastDone" value="${esc(s.lastDone || today())}" max="${today()}"></div>
       <div class="preview" id="cycprev"></div>
     </div>
-    <div class="sechead"><span>完成時從庫存扣（選填）</span></div>
-    <div class="card">
-      <div class="frow" style="border-top:0"><span>扣哪一類</span><select name="useCat" style="width:auto"><option value="">不扣</option>${SUPPLY_CATS.map(c => `<option value="${c.k}" ${s.useCat === c.k ? 'selected' : ''}>${c.label}</option>`).join('')}</select></div>
-      <div class="frow" id="useq"><span>一次大約用</span>${stepperHTML('useQty', s.useQty ?? 1, '', { label: '一次用量' })}</div>
-      <div class="muted small" id="usenote"></div>
-    </div>
+    <p class="muted small" style="margin:4px 4px 12px">按「已完成」時可以選這次用掉哪些庫存（例如哪一款貓砂、幾包），會從庫存扣掉。</p>
     <details class="card opt" ${numOf(s.stock) != null ? 'open' : ''}><summary><span class="sumt">${ic('box')} 備品</span><small>例如備用的濾心，完成時扣一份</small></summary>
       <div class="frow"><span>目前有</span>${stepperHTML('stock', s.stock, s.unit, { label: '備品數量', ph: '不記' })}</div>
       <div class="frow"><span>剩幾個以下提醒</span>${stepperHTML('lowAt', s.lowAt, s.unit, { label: '補貨門檻', ph: '不提醒' })}</div>
@@ -686,13 +696,10 @@ function careForm(s, isNew, cats, q) {
 
   const f = $('#f'), el = n => f.elements.namedItem(n);
   const sync = () => {
-    const days = numOf(el('cycleDays').value), last = el('lastDone').value, uc = el('useCat').value;
+    const days = numOf(el('cycleDays').value), last = el('lastDone').value;
     $('#cycprev').textContent = days > 0 && last ? `上次 ${fmtDate(last)} → 下次 ${fmtDate(addDays(last, days))}（${dueTxt(addDays(last, days))}）` : '';
     $$('[data-days]', f).forEach(b => b.classList.toggle('on', +b.dataset.days === days));
-    $('#useq').hidden = !uc;
-    $('#useq .u').textContent = uc ? supplyCat(uc).unit : '';
-    $('#usenote').textContent = uc ? `按「已完成」時會列出庫存裡的${supplyCat(uc).label}，選這次用了哪一款、幾${supplyCat(uc).unit}` : '';
-    $$('.fstep .u:not([data-fixed])', f).forEach(u => { if (u.closest('#useq')) return; u.textContent = el('unit').value; });
+    $$('.fstep .u:not([data-fixed])', f).forEach(u => { u.textContent = el('unit').value; });
     $('#savehint').textContent = el('name').value.trim() ? '' : '請先填名稱';
   };
   wireForm(f, sync);
@@ -704,11 +711,10 @@ function careForm(s, isNew, cats, q) {
   f.onsubmit = async e => {
     e.preventDefault();
     const fd = new FormData(f), o = { ...s }, str = k => String(fd.get(k) || '').trim();
-    for (const k of ['name', 'unit', 'lastDone', 'note', 'useCat']) o[k] = str(k);
-    for (const k of ['stock', 'lowAt', 'cycleDays', 'useQty']) o[k] = numOrNull(str(k));
+    for (const k of ['name', 'unit', 'lastDone', 'note']) o[k] = str(k);
+    for (const k of ['stock', 'lowAt', 'cycleDays']) o[k] = numOrNull(str(k));
     if (!o.name) return toast('請先填名稱');
     if (!(o.cycleDays > 0)) return toast('請設定多久一次');
-    if (!o.useCat) o.useQty = null;
     o.mode = 'cycle'; o.catIds = catIdsOf(fd, s); o.photo = photo;
     delete o.preset;
     await dbPut('supplies', o); toast('已儲存');
