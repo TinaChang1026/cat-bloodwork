@@ -99,13 +99,13 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       <label class="btn">${ic('photo')}相簿<input type="file" accept="image/*" multiple hidden class="pick" data-auto="${auto}"></label>
       <label class="btn">${ic('folder')}檔案<input type="file" accept="image/*,application/pdf,.pdf,.txt,.csv,text/plain,text/csv" multiple hidden class="pick" data-auto="${auto}"></label>
     </div>`;
-  const mode0 = archive ? 'file' : 'sc';
+  const mode0 = archive ? 'file' : 'ocr';
   render(`<form id="f" class="rform">
     <label class="kindrow"><span>報告類型<small id="kinddesc">${esc(repKind(r).desc || '')}</small></span><span class="kindsel"><select name="kind">${REPORT_KINDS.map(k => `<option value="${k.k}" ${k.k === (r.kind || 'blood') ? 'selected' : ''}>${k.label}</option>`).join('')}</select>${ic('chev')}</span></label>
     <section id="step1" ${id ? 'hidden' : ''}>
       <div id="draftbar"></div>
       <button type="button" class="linkbtn" id="tores" ${id ? '' : 'hidden'}>${ic('back')}回到確認結果</button>
-      <nav class="seg segc">${[['sc', '捷徑'], ['ocr', 'OCR'], ['file', '僅存檔']].map(([k, l]) => `<button type="button" data-mode="${k}" class="${k === mode0 ? 'on' : ''}">${l}</button>`).join('')}</nav>
+      <nav class="seg segc">${[['ocr', 'OCR'], ['sc', '捷徑'], ['file', '僅存檔']].map(([k, l]) => `<button type="button" data-mode="${k}" class="${k === mode0 ? 'on' : ''}">${l}</button>`).join('')}</nav>
       <div class="ipane" data-pane="sc" ${mode0 === 'sc' ? '' : 'hidden'}>
         <div class="ptitle">iPhone 捷徑辨識<small>使用 iPhone 內建文字辨識，支援多張照片</small></div>
         <div class="two"><a class="btn" id="runsc" href="shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}">${ic('photo')}① 選擇照片</a><button type="button" class="btn primary" id="pastenow">${ic('download')}② 匯入結果</button></div>

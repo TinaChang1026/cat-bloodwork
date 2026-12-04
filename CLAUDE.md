@@ -123,6 +123,8 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 
 → v50 報告詳情的「編輯」改成淺藍底藍字（`.btn.tint`：`--icon-bg` 底、`--accent-ink` 字），其他主要按鈕不變。
 
+→ v51 新增報告的匯入方式順序改為「OCR｜捷徑｜僅存檔」，預設開 OCR（`?archive=1` 仍開僅存檔）。
+
 ## 目前待辦／已知限制
 
 - Dropbox 只用模擬伺服器測過，使用者尚未實際連結（需要使用者自己在 Dropbox 開發者網站建立 App folder 型 app、勾選 files.metadata.read／files.content.write／files.content.read，再把 App key 貼進 app 設定）。
