@@ -232,17 +232,40 @@ async function tabReports(ctx, q) {
         await tx('photos', 'readwrite', t => fresh.forEach(p => t.objectStore('photos').put(p)));
         toast('已調整順序');
       });
-      // 左右滑動翻頁
-      let sx = null, sy = null;
-      const pg = $('#page');
-      pg.addEventListener('touchstart', e => { if (e.touches.length > 1 || e.target.closest(HSCROLL)) { sx = null; return; } sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
-      pg.addEventListener('touchend', e => {
-        if (sx == null) return;
-        const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
-        if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
-        const ni = dx < 0 ? i + 1 : i - 1;   // 往左滑 = 較舊
-        if (ni >= 0 && ni < desc.length) location.replace(catURL(id, { tab: 'reports', view: 'paged', i: ni, from }));
-      });
+      // 左右滑換報告（v93）：畫面跟著手指移動，放開超過 1/4 寬或快速滑才換，換頁有滑入動畫；最舊／最新那端有阻力
+      const pg = $('#page'), W = () => pg.offsetWidth || window.innerWidth;
+      if (window._repSlide) { const d = window._repSlide; window._repSlide = null;
+        pg.style.transition = 'none'; pg.style.transform = `translateX(${d > 0 ? 40 : -40}%)`; pg.style.opacity = '0';
+        requestAnimationFrame(() => requestAnimationFrame(() => { pg.style.transition = 'transform .28s ease-out, opacity .28s ease-out'; pg.style.transform = ''; pg.style.opacity = ''; })); }
+      let st = null;
+      const reset = () => { pg.style.transition = 'transform .22s ease-out'; pg.style.transform = ''; };
+      pg.addEventListener('touchstart', e => {
+        if (e.touches.length > 1 || e.target.closest(HSCROLL) || e.target.closest('.photos')) { st = null; return; }
+        st = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), lock: '' };
+      }, { passive: true });
+      pg.addEventListener('touchmove', e => {
+        if (!st || e.touches.length > 1) return;
+        const dx = e.touches[0].clientX - st.x, dy = e.touches[0].clientY - st.y;
+        if (!st.lock) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; st.lock = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y'; }
+        if (st.lock !== 'x') return;
+        e.preventDefault();
+        const ni = dx < 0 ? i + 1 : i - 1, edge = ni < 0 || ni >= desc.length;
+        st.dx = edge ? dx / 4 : dx;
+        pg.style.transition = 'none'; pg.style.transform = `translateX(${st.dx}px)`;
+      }, { passive: false });
+      const end = () => {
+        if (!st) return;
+        const s = st; st = null;
+        if (s.lock !== 'x') return;
+        const dx = s.dx || 0, ni = dx < 0 ? i + 1 : i - 1, fast = Math.abs(dx) > 40 && Date.now() - s.t < 250;
+        if (ni < 0 || ni >= desc.length || !(Math.abs(dx) > W() / 4 || fast)) return reset();
+        pg.style.transition = 'transform .2s ease-in, opacity .2s ease-in';
+        pg.style.transform = `translateX(${dx < 0 ? -100 : 100}%)`; pg.style.opacity = '0';
+        window._repSlide = dx < 0 ? 1 : -1;   // 新的一份從反方向滑進來
+        setTimeout(() => { location.replace(catURL(id, { tab: 'reports', view: 'paged', i: ni, from })); window.scrollTo(0, 0); }, 190);
+      };
+      pg.addEventListener('touchend', end);
+      pg.addEventListener('touchcancel', () => { if (st) { st = null; reset(); } });
     },
   };
 }
