@@ -24,13 +24,13 @@ new MutationObserver(() => {
 }).observe(document.body, { childList: true, subtree: true });
 
 const SUPPLY_CATS = [
-  { k: 'litter', label: '貓砂', icon: 'litcat', unit: '包' },
   { k: 'dry', label: '飼料', icon: 'bagfish', unit: '包' },
   { k: 'can', label: '罐罐', icon: 'tinfish', unit: '罐' },
   { k: 'wet', label: '餐包', icon: 'pdrop', unit: '包' },
   { k: 'snack', label: '零食', icon: 'fish', unit: '包' },
-  { k: 'medicine', label: '醫療用品', icon: 'heartplus', unit: '盒' },
   { k: 'supplement', label: '保健品', icon: 'pill', unit: '瓶' },
+  { k: 'medicine', label: '醫療用品', icon: 'heartplus', unit: '盒' },
+  { k: 'litter', label: '貓砂', icon: 'litcat', unit: '包' },
   { k: 'goods', label: '日用品', icon: 'cart2', unit: '個' },
   { k: 'other', label: '其他', icon: 'shapes', unit: '個' },
 ];
@@ -456,7 +456,7 @@ async function viewSupplyForm(id, q) {
         lastDone: today(), stock: p?.stock ?? null, lowAt: p?.lowAt ?? null, useCat: p?.useCat || '', useQty: p?.useQty ?? null,
         preset: p?.id || (q.get('t') === 'care' ? '' : 'blank'), catIds: cats.length === 1 ? [cats[0].id] : [], note: '', photo: null, date: today() };
     } else {
-      const k = SUPPLY_CATS.some(c => c.k === q.get('c')) ? q.get('c') : 'litter', d = catDef(k);
+      const k = SUPPLY_CATS.some(c => c.k === q.get('c')) ? q.get('c') : SUPPLY_CATS[0].k, d = catDef(k);
       s = { id: uid(), mode: 'stock', icon: null, name: '', brand: '', cat: k, unit: supplyCat(k).unit, stock: d.stock, lowAt: d.low, lowBy: k === 'litter' ? 'cat' : 'item',
         openDays: null, date: today(), price: null, store: '', expiry: '', openedAt: '', catIds: cats.length === 1 ? [cats[0].id] : [], note: '', photo: null };
     }
