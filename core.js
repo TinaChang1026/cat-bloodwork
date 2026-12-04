@@ -688,7 +688,22 @@ function enableZoom(box, st) {
 }
 
 /* ================= 路由 ================= */
-window.addEventListener('hashchange', route);
+// 換頁時的捲動位置（v174）：進到另一頁一律從最上面開始；回到上一頁時回到原本捲到的位置；
+// 同一頁只是網址參數改變（篩選、分頁、換報告）時維持原位
+const _nav = [];   // [{ path, hash, y }]
+const pathOf = h => (h.slice(1) || '/').split('?')[0];
+window.addEventListener('hashchange', async e => {
+  const from = e.oldURL ? '#' + (e.oldURL.split('#')[1] || '') : '', to = location.hash || '#/';
+  const y = scrollY;
+  if (_nav.length && _nav[_nav.length - 1].hash === from) _nav[_nav.length - 1].y = y; else _nav.push({ path: pathOf(from), hash: from, y });
+  const samePath = pathOf(from) === pathOf(to);
+  const prev = _nav.length >= 2 ? _nav[_nav.length - 2] : null;
+  const back = !samePath && prev && prev.hash === to;
+  if (back) _nav.pop(); else if (!samePath) _nav.push({ path: pathOf(to), hash: to, y: 0 }); else _nav[_nav.length - 1].hash = to;
+  if (_nav.length > 30) _nav.splice(0, _nav.length - 30);
+  await route();
+  if (back) scrollTo(0, prev.y); else if (!samePath) scrollTo(0, 0);
+});
 // 貓咪排列順序（v89）：首頁編輯資料時長按拖曳調整，存在 kv catOrder（貓咪 id 陣列）；沒排過的依名字排在後面
 let CAT_ORDER = [];
 const sortCats = cats => {
