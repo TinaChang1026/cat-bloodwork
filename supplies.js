@@ -47,9 +47,11 @@ const CARE_PRESETS = [
 ];
 // 日常管理可選的圖案（v118）：常用 10 個＋備選 20 個，存在事項的 icon
 const CARE_ICONS = [
-  ['常用', ['cycle', 'filter', 'dropper', 'litcat', 'scissors', 'toothbrush', 'comb', 'bath', 'paw', 'bowl']],
-  ['備選', ['drops', 'pills', 'syringe', 'heartplus', 'thermo', 'scale', 'toy', 'fish', 'can', 'bagfish',
-    'cart2', 'box', 'leaf', 'sparkle', 'bell', 'calendar', 'clock', 'heart', 'shapes', 'litter']],
+  ['常用', ['cycle', 'filter', 'dropper', 'litcat', 'scissors', 'toothbrush', 'comb', 'bath', 'scoop', 'broom']],
+  ['醫療', ['pills', 'pill', 'syringe', 'stetho', 'medkit', 'heartplus', 'thermo', 'eye', 'ear', 'spray']],
+  ['飲食', ['bowl', 'glass', 'fish', 'can', 'pouch', 'bagfish', 'bottle', 'leaf']],
+  ['生活', ['paw', 'toy', 'ball', 'wand', 'carrier', 'home', 'cake', 'gift', 'camera', 'star',
+    'scale', 'cart2', 'box', 'shield', 'calendar', 'bell', 'clock', 'heart', 'sparkle', 'shapes']],
 ];
 function openIconPicker(cur, pick) {
   const ov = document.createElement('div');

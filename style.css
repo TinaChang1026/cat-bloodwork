@@ -1443,3 +1443,15 @@ label.field > small { display: block; margin-top: 4px; font-size: 12px; }
 .icgrid button .ic { width: 26px; height: 26px; }
 .icgrid button.on { border-color: var(--accent); }
 .icpicker .cbar .btn { flex: 1; width: 100%; }
+
+/* v120 新增紀錄：類型改成可左右滑的標籤、依類型的細項 */
+.ltabs { display: flex; gap: 8px; overflow-x: auto; margin: 12px -18px 4px; padding: 2px 18px 6px; scrollbar-width: none; overscroll-behavior-x: contain; }
+.ltabs::-webkit-scrollbar { display: none; }
+.ltabs button { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.ltabs button .ic { color: var(--accent-ink); }
+.ltabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.ltabs button.on .ic { color: #fff; }
+.lpick { margin-top: 12px; }
+.lpick .chips { margin-top: 6px; }
+.lcount, .licon { margin-top: 8px; }
+.lcount small { font-weight: 400; }

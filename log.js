@@ -2,14 +2,26 @@
 /* ================= 日常紀錄：飲食、飲水、便便、尿尿、症狀、用藥… ================= */
 
 // 各類型要填的欄位
+// v120 依類型的細項（單選 picks，存在紀錄的同名選填欄位；舊資料沒有就不顯示）
 const LOG_CFG = {
   diet: { title: '吃了什麼', titlePh: '例如：主食罐、乾糧、肉泥', amount: 'g' },
   water: { amount: 'ml', quick: [30, 50, 100, 150] },
-  stool: { tags: ['正常', '軟便', '腹瀉', '便秘', '帶血', '黏液', '有毛球'], abn: ['腹瀉', '便秘', '帶血', '黏液'] },
-  urine: { tags: ['正常', '量多', '量少', '頻尿', '血尿', '尿不出來'], abn: ['量少', '頻尿', '血尿', '尿不出來'] },
-  symptom: { tags: ['嘔吐', '吐毛球', '食慾差', '精神差', '腹瀉', '咳嗽', '打噴嚏', '流口水', '躲起來', '走路異常'], abn: ['嘔吐', '食慾差', '精神差', '腹瀉', '咳嗽', '打噴嚏', '流口水', '躲起來', '走路異常'] },
-  med: { title: '藥名', titlePh: '例如：降磷劑、抗生素', dose: true },
+  stool: { tagLabel: '便便型態（可複選）', tags: ['正常', '軟便', '腹瀉', '便秘', '帶血', '黏液', '有毛球'], abn: ['腹瀉', '便秘', '帶血', '黏液'],
+    picks: [{ k: 'color', label: '顏色', opts: ['棕色', '深棕', '黃色', '黑色', '紅色', '綠色', '其他'], abn: ['黑色', '紅色'] }] },
+  urine: { tagLabel: '狀況（可複選）', tags: ['正常', '量多', '量少', '頻尿', '努責', '盆外排尿', '血尿', '尿不出來'], abn: ['量少', '頻尿', '努責', '盆外排尿', '血尿', '尿不出來'],
+    count: { label: '尿塊數量', unit: '塊' },
+    picks: [{ k: 'size', label: '尿塊大小', opts: ['正常（約拳頭）', '比平常大', '比平常小', '只有小碎塊', '沒有尿塊'], abn: ['只有小碎塊', '沒有尿塊'] },
+      { k: 'color', label: '尿液顏色', opts: ['淡黃', '深黃', '粉紅', '紅色', '看不出來'], abn: ['粉紅', '紅色'] }] },
+  symptom: { tagLabel: '症狀（可複選）', tags: ['嘔吐', '吐毛球', '食慾差', '精神差', '腹瀉', '咳嗽', '打噴嚏', '呼吸急促', '張口呼吸', '流口水', '躲起來', '走路異常'],
+    abn: ['嘔吐', '食慾差', '精神差', '腹瀉', '咳嗽', '打噴嚏', '呼吸急促', '張口呼吸', '流口水', '躲起來', '走路異常'],
+    picks: [{ k: 'severity', label: '嚴重程度', opts: ['輕微', '中等', '嚴重'], abn: ['嚴重'] }] },
+  med: { title: '藥名', titlePh: '例如：降磷劑、抗生素', dose: true,
+    picks: [{ k: 'route', label: '給藥方式', opts: ['口服', '外用', '點眼／點耳', '皮下輸液', '其他'] },
+      { k: 'site', label: '輸液部位', opts: ['肩胛骨間', '腹部兩側', '其他'], only: 'fluid' },
+      { k: 'reaction', label: '貓咪反應', opts: ['配合', '稍有抗拒', '掙扎'] }] },
 };
+const LOG_EXTRA = ['color', 'size', 'count', 'severity', 'route', 'site', 'reaction'];
+const isFluid = e => e.type === 'med' && e.route === '皮下輸液';
 const QUICK_TYPES = ['diet', 'water', 'stool', 'urine', 'weight', 'symptom', 'med'];
 const nowTime = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
@@ -18,13 +30,18 @@ function evSummary(e) {
     case 'weight': return [e.value != null ? `${fmtNum(e.value)} kg` : '', e.temp ? `體溫 ${e.temp} °C` : ''].filter(Boolean).join(' · ');
     case 'water': return e.value != null ? `${fmtNum(e.value)} ml` : '';
     case 'diet': return [e.title, e.value != null ? `${fmtNum(e.value)} g` : ''].filter(Boolean).join(' · ');
-    case 'stool': case 'urine': case 'symptom': return (e.tags || []).join('、') || e.title || '';
-    case 'med': return [e.title, e.dose].filter(Boolean).join(' · ');
+    case 'stool': return [(e.tags || []).join('、') || e.title, e.color].filter(Boolean).join(' · ');
+    case 'urine': return [(e.tags || []).join('、') || e.title, e.count != null ? `${fmtNum(e.count)} 塊` : '', e.size, e.color].filter(Boolean).join(' · ');
+    case 'symptom': return [(e.tags || []).join('、') || e.title, e.severity].filter(Boolean).join(' · ');
+    case 'med': return isFluid(e) ? [e.title || '皮下輸液', e.value != null ? `${fmtNum(e.value)} ml` : '', e.site].filter(Boolean).join(' · ')
+      : [e.title, e.route && e.route !== '口服' ? e.route : '', e.dose].filter(Boolean).join(' · ');
     case 'vaccine': return e.vaxItem ? [vaxLabel(e), e.nextDate ? `下次 ${fmtDate(e.nextDate)}` : ''].filter(Boolean).join(' · ') : e.title || '';
     default: return e.title || '';
   }
 }
-const isAbnEvent = e => (e.tags || []).some(t => (LOG_CFG[e.type]?.abn || []).includes(t));
+const isAbnEvent = e => (e.tags || []).some(t => (LOG_CFG[e.type]?.abn || []).includes(t)) || (LOG_CFG[e.type]?.picks || []).some(p => p.abn && p.abn.includes(e[p.k]));
+// 「其他」類型可以自己選圖案（v120，選填欄位 icon）
+const evIcon = e => e.type === 'other' && e.icon ? e.icon : evType(e.type).icon;
 // 用面板編輯的類型（期間事件與看診等用完整表單）
 const usesSheet = e => !e.isRange && ['diet', 'water', 'stool', 'urine', 'symptom', 'med', 'other'].includes(e.type);
 
@@ -43,7 +60,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
     <div class="grab"></div>
     <div class="row-between"><h2 style="margin:0">${existing ? '編輯紀錄' : '新增紀錄'}</h2></div>
     ${cats.length > 1 ? `<div class="sheetcats">${cats.map(c => `<button type="button" data-cat="${c.id}" class="${c.id === e.catId ? 'on' : ''}">${avatarHTML(c, 42)}<span>${esc(c.name)}</span></button>`).join('')}</div>` : ''}
-    <div class="ltypes">${types.map(t => `<button type="button" data-t="${t.k}" class="${t.k === e.type ? 'on' : ''}"><span>${icOf(t.icon)}</span>${t.label}</button>`).join('')}</div>
+    <div class="ltabs scroll">${types.map(t => `<button type="button" data-t="${t.k}" class="${t.k === e.type ? 'on' : ''}">${icOf(t.icon, 'ic-s')}${t.label}</button>`).join('')}</div>
     <div class="grid2" style="margin-top:10px">
       <label class="field" style="margin:0"><span>日期</span><input type="date" name="date" required value="${e.date}"></label>
       <label class="field" style="margin:0"><span>時間</span><input type="time" name="time" value="${e.time || ''}"></label>
@@ -60,20 +77,28 @@ async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
   document.body.appendChild(ov);
   document.body.classList.add('noscroll');
   requestAnimationFrame(() => ov.classList.add('on'));
+  const tab0 = $('.ltabs .on', ov); if (tab0) $('.ltabs', ov).scrollLeft = tab0.offsetLeft - 60;
   const f = $('form', ov), el = n => f.elements.namedItem(n);
   const close = () => { ov.classList.remove('on'); document.body.classList.remove('noscroll'); setTimeout(() => ov.remove(), 220); };
   const media = mediaField($('#lmedia', ov), existing ? await dbByIdx('photos', 'reportId', e.id) : [], e.id);
 
+  const pickHTML = p => `<div class="field lpick"><span class="muted small">${p.label}</span><div class="chips">${p.opts.map(o =>
+    `<button type="button" class="chipbtn ${e[p.k] === o ? 'on' : ''} ${(p.abn || []).includes(o) ? 'abn' : ''}" data-pk="${p.k}" data-pv="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`;
   const drawFields = () => {
-    const c = LOG_CFG[e.type] || { title: '內容', titlePh: '例如：回診、剪指甲' };
+    const c = LOG_CFG[e.type] || { title: '內容', titlePh: '例如：回診、剪指甲' }, fluid = isFluid(e), picks = c.picks || [];
     let h = '';
-    if (c.title) h += `<label class="field" style="margin-top:10px"><span>${c.title}</span><input name="title" value="${esc(e.title || '')}" placeholder="${c.titlePh || ''}" ${e.type === 'diet' ? 'list="dietlist"' : e.type === 'med' ? 'list="medlist"' : ''}></label>`;
-    if (c.dose) h += `<label class="field"><span>劑量／用法</span><input name="dose" value="${esc(e.dose || '')}" placeholder="例如：1/4 顆，一天兩次"></label>`;
-    if (c.amount) h += `<div class="field" style="margin-top:10px"><span class="muted small">${e.type === 'water' ? '喝水量' : '份量（選填）'}</span>
-      <div class="wentry small"><input name="value" inputmode="decimal" value="${e.value ?? ''}" placeholder="0"><span>${c.amount}</span></div>
-      ${c.quick ? `<div class="chips" style="justify-content:center">${c.quick.map(n => `<button type="button" class="chipbtn" data-q="${n}">+${n}</button>`).join('')}</div>` : ''}</div>`;
-    if (c.tags) h += `<div class="field" style="margin-top:10px"><span class="muted small">狀況（可複選）</span><div class="chips">${c.tags.map(t =>
+    if (e.type === 'other') h += `<div class="frow licon"><span>圖案</span><button type="button" class="icchoose" data-a="icon"><span class="supic">${icOf(evIcon(e))}</span>更換 ›</button></div>`;
+    if (e.type === 'med') h += pickHTML(picks[0]);
+    if (c.tags) h += `<div class="field lpick"><span class="muted small">${c.tagLabel || '狀況（可複選）'}</span><div class="chips">${c.tags.map(t =>
       `<button type="button" class="chipbtn tag ${(e.tags || []).includes(t) ? 'on' : ''} ${(c.abn || []).includes(t) ? 'abn' : ''}" data-tag="${t}">${t}</button>`).join('')}</div></div>`;
+    if (c.title) h += `<label class="field" style="margin-top:10px"><span>${fluid ? '輸液名稱（選填）' : c.title}</span><input name="title" value="${esc(e.title || '')}" placeholder="${fluid ? '例如：乳酸林格氏液' : c.titlePh || ''}" ${e.type === 'diet' ? 'list="dietlist"' : e.type === 'med' ? 'list="medlist"' : ''}></label>`;
+    if (c.dose && !fluid) h += `<label class="field"><span>劑量／用法</span><input name="dose" value="${esc(e.dose || '')}" placeholder="例如：1/4 顆，一天兩次"></label>`;
+    const amt = fluid ? 'ml' : c.amount, quick = fluid ? [50, 100, 150] : c.quick;
+    if (amt) h += `<div class="field" style="margin-top:10px"><span class="muted small">${e.type === 'water' ? '喝水量' : fluid ? '輸液量' : '份量（選填）'}</span>
+      <div class="wentry small"><input name="value" inputmode="decimal" value="${e.value ?? ''}" placeholder="0"><span>${amt}</span></div>
+      ${quick ? `<div class="chips" style="justify-content:center">${quick.map(n => `<button type="button" class="chipbtn" data-q="${n}">+${n}</button>`).join('')}</div>` : ''}</div>`;
+    if (c.count) h += `<div class="frow lcount"><span>${c.count.label}<small class="muted">（選填）</small></span><div class="stepper"><button type="button" data-cnt="-1" aria-label="減少">−</button><b id="lcnt">${e.count ?? '—'}</b><button type="button" data-cnt="1" aria-label="增加">＋</button><span class="u">${c.count.unit}</span></div></div>`;
+    picks.slice(e.type === 'med' ? 1 : 0).filter(p => !p.only || fluid).forEach(p => { h += pickHTML(p); });
     $('#lfields', ov).innerHTML = h;
     $('#lmore', ov).innerHTML = '';
   };
@@ -107,14 +132,29 @@ async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
       if (v === '尿不出來' && e.tags.includes(v)) alert('貓（尤其公貓）一直蹲砂盆卻尿不出來，可能是尿道阻塞，會在短時間內危及生命，請立即就醫！');
     }
     if (qk) { el('value').value = fmtNum((numOf(el('value').value) || 0) + +qk.dataset.q); }
+    const pk = ev.target.closest('[data-pk]'), cn = ev.target.closest('[data-cnt]');
+    if (pk) {   // 單選；再點一次取消
+      const k = pk.dataset.pk, v = pk.dataset.pv;
+      e[k] = e[k] === v ? null : v;
+      if (k === 'route') { sync(); drawFields(); return; }
+      $$(`[data-pk="${k}"]`, ov).forEach(b => b.classList.toggle('on', b.dataset.pv === e[k]));
+      if (k === 'size' && v === '沒有尿塊' && e[k]) alert('一整天都沒有尿塊，或一直蹲砂盆卻尿不出來，可能是尿道阻塞，請盡快就醫！');
+    }
+    if (cn) { const n = Math.max(0, (e.count ?? 0) + +cn.dataset.cnt); e.count = n; $('#lcnt', ov).textContent = n; }
+    if (a === 'icon') openIconPicker(evIcon(e), n => { e.icon = n; $('.licon .supic', ov).innerHTML = icOf(n); });
   });
   f.onsubmit = async ev => {
     ev.preventDefault(); sync();
     if (media.busy) return toast('附件還在處理中');
     const c = LOG_CFG[e.type], hasMedia = media.list.length > 0;
-    if (c?.tags && !e.tags.length && !e.note && !hasMedia) return toast('請選擇狀況');
+    if (c?.tags && !e.tags.length && !e.note && !hasMedia && !(c.picks || []).some(p => e[p.k]) && e.count == null) return toast('請選擇狀況');
     if (e.type === 'water' && !(e.value > 0)) return toast('請輸入喝水量');
-    if (['diet', 'med'].includes(e.type) && !e.title) return toast(`請填${c.title}`);
+    if (isFluid(e)) { if (!(e.value > 0)) return toast('請輸入輸液量'); }
+    else if (['diet', 'med'].includes(e.type) && !e.title) return toast(`請填${c.title}`);
+    // 換過類型時，不屬於這個類型的細項不存
+    const keep = new Set([...(c?.picks || []).filter(p => !p.only || isFluid(e)).map(p => p.k), ...(c?.count ? ['count'] : [])]);
+    LOG_EXTRA.forEach(k => { if (!keep.has(k) || e[k] == null || e[k] === '') Reflect.deleteProperty(e, k); });
+    if (e.type !== 'other') Reflect.deleteProperty(e, 'icon');
     if (!c && !e.title && !e.note && !hasMedia) return toast('請填內容');
     const dup = await checkDupEvent(e);
     if (!dup) return;

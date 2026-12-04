@@ -375,7 +375,7 @@ function eventRow(e) {
   const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : `href="${e.type === 'weight' ? catURL(e.catId, { tab: 'weight', edit: e.id }) : `#/event/${e.id}`}"`;
   const sm = evSummary(e), abn = isAbnEvent(e);
   if (e.type === 'vaccine' && e.vaxItem) return eventRowVax(e, t, attrs, sm);
-  return `<a class="evrow" ${attrs}><span class="evi" aria-hidden="true">${icOf(t.icon)}</span>
+  return `<a class="evrow" ${attrs}><span class="evi" aria-hidden="true">${icOf(evIcon(e))}</span>
     <div><b>${esc(['diet', 'med', 'visit', 'vaccine', 'treatment', 'other'].includes(e.type) && e.title ? e.title : t.label)}</b>${abn ? ' <span class="badge bad">異常</span>' : ''}
     <div class="muted">${e.isRange ? `${fmtDate(e.date)} – ${e.endDate ? fmtDate(e.endDate) : '持續中'}` : fmtDate(e.date) + (e.time ? ' ' + e.time : '')} · ${t.label}${sm && !(['diet', 'med'].includes(e.type) && sm === e.title) ? ` · ${esc(sm)}` : ''}</div>
     ${noteLine(e)}</div></a>`;
@@ -385,7 +385,7 @@ function eventRow(e) {
 const LINK_EV = ['visit', 'treatment'];
 const repLinkRow = (r, from) => `<a class="rcard" href="#/report/${encodeURIComponent(r.id)}?from=${encodeURIComponent(from)}">
   <div class="rc-main"><b>${esc(repTitle(r))}</b><small>${[repTitle(r) !== repKind(r).label ? repKind(r).label : '', r.clinic ? esc(r.clinic) : ''].filter(Boolean).join(' · ') || fmtDate(r.date)}</small></div>${badgeHTML(r)}</a>`;
-const evLinkRow = (e, from) => `<a class="evrow" href="#/event/${e.id}?from=${encodeURIComponent(from)}"><span class="evi" aria-hidden="true">${icOf(evType(e.type).icon)}</span>
+const evLinkRow = (e, from) => `<a class="evrow" href="#/event/${e.id}?from=${encodeURIComponent(from)}"><span class="evi" aria-hidden="true">${icOf(evIcon(e))}</span>
   <div><b>${esc(e.title || evType(e.type).label)}</b><div class="muted">${fmtDate(e.date)}${e.time ? ' ' + e.time : ''} · ${evType(e.type).label}</div>${noteLine(e)}</div></a>`;
 
 function eventRowVax(e, t, attrs, sm) {
@@ -738,7 +738,8 @@ function askConfirm(msg, { title = '', ok = '確定', cancel = '取消', danger 
 // 日常紀錄／體重：同一隻貓、同一天、內容完全一樣（時間差 30 分鐘內）＝ 重複。
 // 回傳 'new'（沒有重複或仍要新增）、舊紀錄（要取代）、null（取消）
 const evSig = e => JSON.stringify([e.type, e.type === 'weight' ? +(+e.value || 0).toFixed(2) : e.value ?? null, (e.tags || []).slice().sort(),
-  String(e.title || '').trim(), String(e.note || '').trim(), String(e.dose || '').trim(), e.vaxItem || '', e.temp ?? null]);
+  String(e.title || '').trim(), String(e.note || '').trim(), String(e.dose || '').trim(), e.vaxItem || '', e.temp ?? null,
+  ...['color', 'size', 'count', 'severity', 'route', 'site', 'reaction'].map(k => e[k] ?? null)]);
 // 兩筆是不是重複（同一隻貓）：回傳原因，不是就回傳 ''。「檢查重複」（dups.js）與還原（restore.js）共用
 const dupBlank = v => v === undefined || v === null || String(v).trim() === '';
 function dupReportWhy(a, b) {
