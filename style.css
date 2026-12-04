@@ -1195,3 +1195,24 @@ a.orow { text-decoration: none; }
 .seg.mini { background: none; padding: 0; box-shadow: none; margin: 0 0 12px; }
 nav.seg.mini { gap: 8px; border-bottom: 0; }
 nav.seg.mini a { margin: 0; border-bottom: 0; padding: 6px 14px; }
+
+/* ===== v87 按鈕規則 =====
+   表單：儲存固定在底部全寬；刪除在內容最下方（紅底全寬，和儲存分開）
+   詳情頁：只有「編輯」；多步驟：右下角「下一步」，上一步用左上角返回；面板：左取消、右動作 */
+.savebar { flex-direction: column; align-items: stretch; gap: 6px; padding: 10px 16px calc(10px + var(--safe-b)); }
+.savebar span { text-align: center; }
+.savebar span:empty { display: none; }
+.savebar .btn { width: 100%; min-height: 48px; padding: 12px; font-size: 17px; }
+.savebar.nextbar { flex-direction: row; justify-content: flex-end; }
+.savebar.nextbar .btn { width: auto; padding: 12px 28px; }
+.delbtn { margin-top: 32px; }
+.editbtn { margin-top: 18px; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 17px; }
+.rsbar { justify-content: flex-end; }
+.rsbar .btn, .rsbar .btn.primary { flex: none; padding: 12px 26px; }
+.rsbar > a.btn:only-child { flex: 1; }
+.confirm-ov { z-index: 80; }
+.sheet.confirm { padding-top: 22px; }
+.sheet.confirm .cmsg { white-space: pre-line; margin: 0 0 18px; font-size: 16px; line-height: 1.5; color: var(--text); }
+.sheet.confirm .cbar .btn { min-height: 48px; }
+.cbar .btn.primary, .cbar .btn.danger { flex: 2; }
+.sheet .delbtn { margin-top: 22px; }

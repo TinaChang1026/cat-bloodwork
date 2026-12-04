@@ -288,7 +288,7 @@ async function vaxDailyPopup(force = false) {
     const a = ev.target.closest('[data-a]')?.dataset.a, x = list[+ev.target.closest('[data-i]')?.dataset.i];
     if (ev.target === ov || a === 'later') return close();
     if (a === 'done' && x) { close(); location.hash = vaxDoneURL(x.cat.id, x.e); }
-    if (a === 'stop' && x && confirm(`「${x.cat.name}・${x.label}」不再提醒？\n（之後記錄新的一筆並填下次日期，就會重新提醒）`)) {
+    if (a === 'stop' && x && await askConfirm(`「${x.cat.name}・${x.label}」不再提醒？\n（之後記錄新的一筆並填下次日期，就會重新提醒）`, { ok: '不再提醒' })) {
       await vaxStopRemind(x.e); list.splice(list.indexOf(x), 1);
       if (!list.length) { close(); toast('已關閉提醒'); route(); } else $('.vaxlist', ov).innerHTML = rows();
     }
@@ -411,7 +411,7 @@ function openAttachment(p, list, edit) {
       await edit.save(cur, nb); cur.blob = nb; changed = true; show(0); toast('已更新照片'); return;
     }
     if (a === 'del' && edit) {
-      if (!confirm('刪除這張附件？')) return;
+      if (!await askConfirm('刪除這張附件？', { ok: '刪除', danger: true })) return;
       await edit.del(cur); changed = true; list.splice(i, 1);
       if (!list.length) return closeV();
       i = Math.min(i, list.length - 1); show(0); return;
@@ -533,13 +533,13 @@ function mediaField(box, existing, ownerId) {
         <label class="ph addm">${ic('camera')}<small>${st.busy ? '處理中…' : '加入'}</small>
           <input type="file" multiple hidden ${st.busy ? 'disabled' : ''}></label></div>`;
   };
-  box.addEventListener('click', ev => {
+  box.addEventListener('click', async ev => {
     const ph = ev.target.closest('.ph[data-id]');
     if (!ph) return;
     ev.preventDefault(); ev.stopPropagation();
     const p = st.list.find(x => x.id === ph.dataset.id);
     if (ev.target.closest('.rm')) {
-      if (!confirm(p.kind === 'video' ? '移除這段影片？' : p.kind === 'image' ? '移除這張照片？' : `移除「${p.name || '這個檔案'}」？`)) return;
+      if (!await askConfirm(p.kind === 'video' ? '移除這段影片？' : p.kind === 'image' ? '移除這張照片？' : `移除「${p.name || '這個檔案'}」？`, { ok: '移除', danger: true })) return;
       st.list = st.list.filter(x => x !== p);
       if (st.added.includes(p)) st.added = st.added.filter(x => x !== p); else st.removed.add(p.id);
       draw();
@@ -664,6 +664,20 @@ function askChoice(title, msg, choices) {
     requestAnimationFrame(() => ov.classList.add('on'));
     const done = k => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); res(k || null); };
     ov.addEventListener('click', e => { if (e.target === ov) return done(null); const b = e.target.closest('[data-k]'); if (b) done(b.dataset.k); });
+  });
+}
+// 確認面板（v87 取代 confirm）：左「取消」、右邊是動作名稱（刪除類紅底）。回傳 true／false
+function askConfirm(msg, { title = '', ok = '確定', cancel = '取消', danger = false } = {}) {
+  return new Promise(res => {
+    const ov = document.createElement('div');
+    ov.className = 'sheet-ov confirm-ov';
+    ov.innerHTML = `<div class="sheet confirm" role="alertdialog" aria-label="${esc(title || msg)}">
+      ${title ? `<h2>${esc(title)}</h2>` : ''}<p class="cmsg">${esc(msg)}</p>
+      <div class="btnrow cbar"><button type="button" class="btn" data-k="0">${esc(cancel)}</button><button type="button" class="btn ${danger ? 'danger' : 'primary'}" data-k="1">${esc(ok)}</button></div></div>`;
+    document.body.appendChild(ov);
+    requestAnimationFrame(() => ov.classList.add('on'));
+    const done = v => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); res(v); };
+    ov.addEventListener('click', e => { e.stopPropagation(); if (e.target === ov) return done(false); const b = e.target.closest('[data-k]'); if (b) done(b.dataset.k === '1'); });
   });
 }
 // 日常紀錄／體重：同一隻貓、同一天、內容完全一樣（時間差 30 分鐘內）＝ 重複。

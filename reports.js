@@ -196,7 +196,7 @@ async function tabReports(ctx, q) {
       </div>` : ''}
       ${style === 'table' ? reportTablesHTML(ctx, r) : cards.html}
       ${cards.total ? `<p class="muted small" style="margin-top:14px">說明為一般衛教資訊，幫助你在看診前先了解，不能取代獸醫診斷；請以報告上的參考範圍與醫師判讀為準。點任一張卡片可以看完整說明。</p>` : ''}
-      <div class="btnrow"><a class="btn tint" href="#/report/${r.id}/edit">編輯</a><button id="del" class="btn danger">刪除</button></div>
+      <a class="btn tint block editbtn" href="#/report/${r.id}/edit">${ic('pencil', 'ic-s')} 編輯</a>
       </div>`,
     after() {
       // 檢視器裡可以編輯（裁切、旋轉、放大縮小）或刪除，改完直接存
@@ -231,10 +231,6 @@ async function tabReports(ctx, q) {
         await tx('photos', 'readwrite', t => fresh.forEach(p => t.objectStore('photos').put(p)));
         toast('已調整順序');
       });
-      $('#del').onclick = async () => {
-        if (!confirm(`確定刪除 ${fmtDate(r.date)} 的報告？`)) return;
-        await deleteReport(r.id); toast('已刪除'); goReplace(catURL(id, { tab: 'reports', view: 'list' }));
-      };
       // 左右滑動翻頁
       let sx = null, sy = null;
       const pg = $('#page');

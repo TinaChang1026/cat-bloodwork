@@ -77,7 +77,7 @@ async function viewDups() {
     if (all.some(l => l.every(c => c.checked))) return alert('每一組至少要留一筆。請在全部打勾的那一組取消一個。');
     const chosen = all.flat().filter(c => c.checked).map(c => ({ id: c.dataset.id, s: c.dataset.s }));
     if (!chosen.length) return;
-    if (!confirm(`要刪除 ${chosen.length} 筆重複的資料嗎？（連同它們的附件）\n刪除後無法在 app 裡復原。`)) return;
+    if (!await askConfirm(`要刪除 ${chosen.length} 筆重複的資料嗎？（連同它們的附件）\n刪除後無法在 app 裡復原。`, { ok: '刪除', danger: true })) return;
     btn.disabled = true;
     try {
       for (const [i, c] of chosen.entries()) {

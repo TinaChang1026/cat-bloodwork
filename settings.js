@@ -93,7 +93,7 @@ async function viewSettings(sub) {
   $('#icsall').onclick = async () => {
     const list = await allReminders();
     if (!list.length) return alert('目前沒有未來的提醒日期。\n先在貓咪資料設定血檢間隔，或幫用品填有效期限／週期。');
-    if (!confirm(`將加入 ${list.length} 個提醒（下次血檢、疫苗／驅蟲、用品到期與日常管理事項，前一天與當天提醒）：\n` + list.slice(0, 8).map(x => `${fmtDate(x.date)} ${x.title}`).join('\n') + (list.length > 8 ? '\n…' : '') + '\n\n接著在 iPhone 上選「全部加入」。加入後，iPhone 行事曆的小工具也看得到倒數；日期變動後可以再加入一次（舊的可在行事曆裡刪除）。')) return;
+    if (!await askConfirm(`將加入 ${list.length} 個提醒（下次血檢、疫苗／驅蟲、用品到期與日常管理事項，前一天與當天提醒）：\n` + list.slice(0, 8).map(x => `${fmtDate(x.date)} ${x.title}`).join('\n') + (list.length > 8 ? '\n…' : '') + '\n\n接著在 iPhone 上選「全部加入」。加入後，iPhone 行事曆的小工具也看得到倒數；日期變動後可以再加入一次（舊的可在行事曆裡刪除）。', { ok: '加入行事曆' })) return;
     downloadICSList(list, 'cat-reminders.ics');
   };
   $('#badge').onchange = async e => {
@@ -180,14 +180,14 @@ async function viewRangeSettings() {
   });
   $('#saveR').onclick = async () => { await dbPut('kv', collect(), 'items'); toast('已儲存'); };
   $('#reset').onclick = async () => {
-    if (!confirm('把內建項目的參考範圍還原成預設值？（自訂項目會保留）')) return;
+    if (!await askConfirm('把內建項目的參考範圍還原成預設值？（自訂項目會保留）', { ok: '還原預設' })) return;
     const cur = await getItems();
     await dbPut('kv', cur.map(i => i.custom ? i : { ...DEFAULT_ITEMS.find(d => d.key === i.key) }), 'items');
     toast('已還原'); viewRangeSettings();
   };
   $$('.settings-items .del').forEach(b => b.onclick = async () => {
     const key = b.closest('.irow').dataset.key;
-    if (!confirm('刪除這個自訂項目？已存在報告裡的數值不會被刪，但不再顯示在表格和圖表。')) return;
+    if (!await askConfirm('刪除這個自訂項目？已存在報告裡的數值不會被刪，但不再顯示在表格和圖表。', { ok: '刪除', danger: true })) return;
     await dbPut('kv', collect().filter(i => i.key !== key), 'items'); viewRangeSettings();
   });
   $('#addf').onsubmit = async e => {

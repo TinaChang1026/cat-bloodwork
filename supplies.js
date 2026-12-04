@@ -231,7 +231,7 @@ async function openCareDone(s, after) {
       <div class="muted small" id="usehint" style="margin-top:6px"></div>` : ''}
     ${own != null && own > 0 ? `<label class="check" style="margin-top:12px"><input type="checkbox" name="own" checked> 用掉一份備品（目前 ${fmtNum(own)} ${esc(s.unit || '')}）</label>` : ''}
     <label class="field" style="margin-top:12px"><span>備註（選填）</span><input name="note" placeholder="${s.useCat === 'litter' ? '例如：順便洗盆' : ''}"></label>
-    <div class="btnrow"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
+    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
   </form>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
@@ -386,8 +386,8 @@ function stockForm(s, isNew, cats, catLow, all) {
 
     ${isNew ? '' : `<div class="btnrow">
       <button type="button" class="btn" id="again">${ic('cart')} 再買一次</button>
-      ${s.expiry ? `<button type="button" class="btn" id="ics">${ic('calendar')} 到期日加入行事曆</button>` : ''}
-      <button type="button" class="btn danger" id="del">刪除</button></div>`}
+      ${s.expiry ? `<button type="button" class="btn" id="ics">${ic('calendar')} 到期日加入行事曆</button>` : ''}</div>
+      <button type="button" id="del" class="btn danger block delbtn">刪除這個品項</button>`}
     <div class="savebar"><span id="savehint"></span><button class="btn primary">儲存</button></div>
   </form>`, { title: isNew ? '新增品項' : '編輯品項', back: '#/supplies' });
 
@@ -450,7 +450,7 @@ function stockForm(s, isNew, cats, catLow, all) {
   };
   if (!isNew) {
     $('#del').onclick = async () => {
-      if (!confirm(`刪除「${supName(s)}」？`)) return;
+      if (!await askConfirm(`刪除「${supName(s)}」？`, { ok: '刪除', danger: true })) return;
       await dbDel('supplies', s.id); toast('已刪除'); location.hash = '#/supplies';
     };
     $('#again').onclick = async () => {
@@ -491,9 +491,9 @@ function careForm(s, isNew, cats, q) {
       <div class="frow"><span>單位</span><input name="unit" value="${esc(s.unit || '')}" class="short" placeholder="片"></div>
     </details>
     ${catsNoteHTML(s, cats)}
-    ${isNew ? '' : `<div class="btnrow"><button type="button" class="btn danger" id="del">刪除</button></div>
-      ${hist.length ? `<div class="card" style="margin-top:12px"><div class="flabel" style="margin-top:0">完成紀錄</div>${hist.map(x => `<div class="hrow"><b>${fmtDate(x.date)}</b>
-        <span class="muted small">${[(x.used || []).map(u => `${esc(u.name)} ${fmtNum(u.qty)}`).join('、'), esc(x.note || '')].filter(Boolean).join('・')}</span></div>`).join('')}</div>` : ''}`}
+    ${isNew ? '' : `${hist.length ? `<div class="card" style="margin-top:12px"><div class="flabel" style="margin-top:0">完成紀錄</div>${hist.map(x => `<div class="hrow"><b>${fmtDate(x.date)}</b>
+        <span class="muted small">${[(x.used || []).map(u => `${esc(u.name)} ${fmtNum(u.qty)}`).join('、'), esc(x.note || '')].filter(Boolean).join('・')}</span></div>`).join('')}</div>` : ''}
+      <button type="button" id="del" class="btn danger block delbtn">刪除這個事項</button>`}
     <div class="savebar"><span id="savehint"></span><button class="btn primary">儲存</button></div>
   </form>`, { title: isNew ? '新增日常管理事項' : '編輯日常管理事項', back: '#/supplies?tab=care' });
 
@@ -528,7 +528,7 @@ function careForm(s, isNew, cats, q) {
     location.hash = '#/supplies?tab=care';
   };
   if (!isNew) $('#del').onclick = async () => {
-    if (!confirm(`刪除「${s.name}」？`)) return;
+    if (!await askConfirm(`刪除「${s.name}」？`, { ok: '刪除', danger: true })) return;
     await dbDel('supplies', s.id); toast('已刪除'); location.hash = '#/supplies?tab=care';
   };
 }

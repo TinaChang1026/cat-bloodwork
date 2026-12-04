@@ -112,15 +112,15 @@ async function openWeightSheet(catId, existing) {
   ov.className = 'sheet-ov';
   ov.innerHTML = `<form class="sheet" role="dialog" aria-label="記錄體重">
     <div class="grab"></div>
-    <div class="row-between"><h2 style="margin:0">${existing ? '編輯體重' : '記錄體重'}</h2>
-      ${existing ? '<button type="button" class="btn sm danger" data-a="del">刪除</button>' : ''}</div>
+    <div class="row-between"><h2 style="margin:0">${existing ? '編輯體重' : '記錄體重'}</h2></div>
     ${!existing && cats.length > 1 ? `<div class="sheetcats">${cats.map(c => `<button type="button" data-cat="${c.id}" class="${c.id === cur ? 'on' : ''}">${avatarHTML(c, 46)}<span>${esc(c.name)}</span></button>`).join('')}</div>` : ''}
     <label class="sheetrow"><span>日期</span><input type="date" name="date" required value="${existing ? existing.date : today()}"></label>
     <div class="wentry"><input name="v" inputmode="decimal" autocomplete="off" placeholder="0${U.dp ? '.' + '0'.repeat(U.dp) : ''}" value="${existing ? wFmt(existing.value, u) : ''}" aria-label="體重"><span>${U.label}</span></div>
     <div class="muted small" id="whint" style="text-align:center;min-height:1.4em"></div>
     <label class="sheetrow"><span>體溫（選填）</span><span><input name="temp" inputmode="decimal" value="${existing?.temp ?? ''}" placeholder="38.5" style="width:80px"> °C</span></label>
     <input name="note" placeholder="備註（選填，例如：飯前量）" value="${esc(existing?.note || '')}">
-    <div class="btnrow"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
+    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
+    ${existing ? '<button type="button" class="btn danger block delbtn" data-a="del">刪除這筆體重</button>' : ''}
   </form>`;
   document.body.appendChild(ov);
   document.body.classList.add('noscroll');
@@ -140,18 +140,18 @@ async function openWeightSheet(catId, existing) {
     const a = e.target.closest('[data-a]')?.dataset.a, cb = e.target.closest('[data-cat]');
     if (e.target === ov || a === 'cancel') return close();
     if (cb) { cur = cb.dataset.cat; $$('.sheetcats button', ov).forEach(b => b.classList.toggle('on', b === cb)); hint(); }
-    if (a === 'del' && confirm('刪除這筆體重紀錄？')) { await deleteEvent(existing.id); close(); toast('已刪除'); route(); }
+    if (a === 'del' && await askConfirm('刪除這筆體重紀錄？', { ok: '刪除', danger: true })) { await deleteEvent(existing.id); close(); toast('已刪除'); route(); }
   });
   f.onsubmit = async e => {
     e.preventDefault();
     const n = numOf(vin.value.replace(/，/g, '.'));
     if (n == null || n <= 0) { vin.focus(); return toast('請輸入體重'); }
     const kg = +U.to(n).toFixed(3);
-    if (kg > 15 && !confirm(`${n} ${U.label} = ${kg} kg，確定沒有輸入錯嗎？`)) return;
+    if (kg > 15 && !await askConfirm(`${n} ${U.label} = ${kg} kg，確定沒有輸入錯嗎？`, { ok: '沒有錯' })) return;
     const ev = existing ? { ...existing } : { id: uid(), type: 'weight', title: '', catId: cur, time: nowTime() };
     ev.catId = cur; ev.date = f.elements.date.value; ev.value = kg; ev.note = f.elements.note.value.trim();
     ev.temp = numOf(f.elements.temp.value);
-    if (ev.temp != null && (ev.temp < 35 || ev.temp > 42) && !confirm(`體溫 ${ev.temp} °C 看起來不太對，確定嗎？`)) return;
+    if (ev.temp != null && (ev.temp < 35 || ev.temp > 42) && !await askConfirm(`體溫 ${ev.temp} °C 看起來不太對，確定嗎？`, { ok: '確定' })) return;
     if (ev.temp >= 39.5) alert('體溫偏高（貓正常約 38–39.2 °C），若同時精神或食慾差，建議就醫。');
     const dup = await checkDupEvent(ev);
     if (!dup) return;

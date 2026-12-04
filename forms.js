@@ -41,8 +41,8 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     <label class="field"><span id="tlabel">標題</span><input name="title" value="${esc(e.title)}"></label>
     <label class="field" id="nf"><span id="nlabel">備註</span><textarea name="note" class="autogrow">${esc(e.note)}</textarea></label>
     <div class="field" id="emedia"></div>
-    <div class="evbtns"><button class="btn primary block">儲存</button>
-    ${id ? `<button type="button" id="del" class="btn danger block">刪除事件</button>` : ''}</div>
+    ${id ? `<button type="button" id="del" class="btn danger block delbtn">刪除這筆紀錄</button>` : ''}
+    <div class="savebar"><button class="btn primary">儲存</button></div>
   </form>`, { title: `${c.name} · ${id ? '編輯事件' : '新增事件'}`, back });
   const f0 = $('#f');
   const media = mediaField($('#emedia'), id ? await dbByIdx('photos', 'reportId', e.id) : [], e.id);
@@ -102,7 +102,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     location.hash = id && dup === 'new' ? `#/event/${e.id}` : catURL(e.catId, { tab: 'calendar', day: e.date });
   };
   if (id) $('#del').onclick = async () => {
-    if (!confirm(media.list.length ? '刪除這個事件和它的附件？' : '刪除這個事件？')) return;
+    if (!await askConfirm(media.list.length ? '刪除這個事件和它的附件？' : '刪除這個事件？', { ok: '刪除', danger: true })) return;
     await deleteEvent(id); toast('已刪除'); location.hash = catURL(e.catId, { tab: 'calendar', day: e.date });
   };
 }
@@ -130,13 +130,10 @@ async function viewEventDetail(id) {
     ${media.length ? `<div class="card"><h3>附件</h3><div class="photos repph">${media.map(p => attThumb(p)).join('')}</div>
       <div class="muted small" style="margin-top:8px">點縮圖可以放大查看${media.length > 1 ? '，左右滑換張' : ''}</div></div>` : ''}
     ${sameDay.length ? `<div class="card"><h3>同一天的紀錄</h3>${sameDay.map(eventRow).join('')}</div>` : ''}
-    <div class="btnrow"><a class="btn tint" href="#/event/${e.id}/edit?from=view">編輯</a><button id="del" class="btn danger">刪除</button></div>`,
+    <a class="btn tint block editbtn" href="#/event/${e.id}/edit?from=view">${ic('pencil', 'ic-s')} 編輯</a>`,
     { title: `${c.name} · ${t.label}`, back: catURL(e.catId, { tab: 'calendar', day: e.date }) });
   $('#app').querySelectorAll('.repph .ph').forEach(el => el.onclick = () => openAttachment(media.find(p => p.id === el.dataset.id), media));
-  $('#del').onclick = async () => {
-    if (!confirm(media.length ? '刪除這筆紀錄和它的附件？' : '刪除這筆紀錄？')) return;
-    await deleteEvent(e.id); toast('已刪除'); goReplace(catURL(e.catId, { tab: 'calendar', day: e.date }));
-  };
+
 }
 
 /* ================= 報告表單 ================= */
@@ -192,7 +189,6 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     <label class="kindrow"><span>報告類型<small id="kinddesc">${esc(repKind(r).desc || '')}</small></span><span class="kindsel"><select name="kind">${REPORT_KINDS.map(k => `<option value="${k.k}" ${k.k === (r.kind || 'blood') ? 'selected' : ''}>${k.label}</option>`).join('')}</select>${ic('chev')}</span></label>
     <section id="step1" ${id ? 'hidden' : ''}>
       <div id="draftbar"></div>
-      <button type="button" class="linkbtn" id="tores" ${id ? '' : 'hidden'}>${ic('back')}回到確認結果</button>
       <nav class="seg segc">${[['ocr', 'OCR'], ['sc', '捷徑'], ['file', '僅存檔']].map(([k, l]) => `<button type="button" data-mode="${k}" class="${k === mode0 ? 'on' : ''}">${l}</button>`).join('')}</nav>
       <div class="ipane" data-pane="sc" ${mode0 === 'sc' ? '' : 'hidden'}>
         <div class="ptitle">iPhone 捷徑辨識<small>使用 iPhone 內建文字辨識，支援多張照片</small></div>
@@ -222,6 +218,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
         </div>
         <button type="button" class="orow" data-other="manual">${ic('pencil')}手動輸入檢驗數值</button>
       </details>
+      <div class="savebar nextbar"><button type="button" class="btn primary" id="tonext">${id ? '回到報告內容' : '下一步'} ›</button></div>
     </section>
     <section id="step2" ${id ? '' : 'hidden'}>
       <div class="stephead"><h2>${id ? '報告內容' : '確認結果'}</h2><button type="button" class="linkbtn" id="toimp">${ic('plus')}繼續匯入</button></div>
@@ -249,7 +246,8 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
         <datalist id="snapopts"><option value="Normal"><option value="Abnormal"></datalist>
       </div>
       <div id="exBottom">${extrasCard}</div>
-      <button class="btn primary block" id="savebtn">確認並儲存</button>
+      ${id ? `<button type="button" id="del" class="btn danger block delbtn">刪除這份報告</button>` : ''}
+      <div class="savebar"><button class="btn primary" id="savebtn">儲存報告</button></div>
     </section>
   </form>`, { title: `${ctx.cat.name} · ${id ? '編輯報告' : '新增報告'}`, back: id ? `#/report/${id}` : catURL(r.catId) });
 
@@ -293,11 +291,14 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   // 兩個步驟：匯入 → 確認結果。只是切換顯示，已填的資料都留著
   const goStep = n => {
     $('#step1').hidden = n !== 1; $('#step2').hidden = n !== 2;
-    if (n === 1) $('#tores').hidden = false;
     window.scrollTo(0, 0);
   };
   $('#toimp').onclick = () => goStep(1);
-  $('#tores').onclick = () => goStep(2);
+  $('#tonext').onclick = () => goStep(2);
+  if (id) $('#del').onclick = async () => {
+    if (!await askConfirm(`確定刪除 ${fmtDate(r.date)} 的報告？（附件一起刪除）`, { ok: '刪除', danger: true })) return;
+    await deleteReport(id); toast('已刪除'); goReplace(catURL(r.catId, { tab: 'reports', view: 'list' }));
+  };
   // 匯入方式：捷徑｜OCR｜僅存檔
   $$('[data-mode]').forEach(b => b.onclick = () => {
     $$('[data-mode]').forEach(o => o.classList.toggle('on', o === b));
@@ -691,7 +692,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
         $('#draftbar').innerHTML = `<div class="draftbar"><div><b>有一份尚未完成的報告</b><small>${esc(REPORT_KINDS.find(k => k.k === d.kind)?.label || '')}${n ? ` · ${n} 項` : ''}${a ? ` · ${a} 個附件` : ''}${d.pending?.files?.length ? ' · 辨識未完成' : ''} · 最後編輯 ${draftTime(d.at)}</small></div>
           <div class="two"><button type="button" class="btn" id="dDrop">捨棄草稿</button><button type="button" class="btn primary" id="dGo">繼續編輯</button></div></div>`;
         $('#dGo').onclick = () => { $('#draftbar').innerHTML = ''; restoreDraft(d); };
-        $('#dDrop').onclick = async () => { if (!confirm('捨棄這份尚未完成的報告？')) return; await clearDraft(); $('#draftbar').innerHTML = ''; };
+        $('#dDrop').onclick = async () => { if (!await askConfirm('捨棄這份尚未完成的報告？', { ok: '捨棄', danger: true })) return; await clearDraft(); $('#draftbar').innerHTML = ''; };
       }
     }
   }
@@ -717,10 +718,10 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     if (Object.keys(units).length) r.units = units; else delete r.units;   // 新欄位：只有單位和平常不同時才存
     r.extras = extras.map(x => ({ name: x.name.trim(), result: String(x.result || '').trim(), detail: String(x.detail || '').trim() })).filter(x => x.name);
     const hasFile = added.length || oldPhotos.length > removed.size;
-    if (!hasData(r) && !hasFile && !confirm('沒有填任何內容，也沒有附檔，仍要儲存嗎？')) return;
-    if (dateNeedsCheck && !confirm(`沒有從報告讀到檢驗日期，目前是 ${fmtDate(r.date)}。\n日期正確嗎？（不正確請按「取消」修改）`)) { $('input[name=date]').focus(); return; }
-    if (review.size && !confirm(`還有 ${review.size} 項待核對，確定要儲存嗎？`)) { window.scrollTo(0, 0); return; }
-    if (bad.length && !confirm(`這些項目不是單純的數字或陰性／陽性：${bad.map(k => itemOf(k)?.abbr || k).join('、')}\n仍要儲存嗎？（不會畫進趨勢圖）`)) return;
+    if (!hasData(r) && !hasFile && !await askConfirm('沒有填任何內容，也沒有附檔，仍要儲存嗎？', { ok: '仍要儲存' })) return;
+    if (dateNeedsCheck && !await askConfirm(`沒有從報告讀到檢驗日期，目前是 ${fmtDate(r.date)}。\n日期正確嗎？`, { ok: '日期正確', cancel: '修改日期' })) { $('input[name=date]').focus(); return; }
+    if (review.size && !await askConfirm(`還有 ${review.size} 項待核對，確定要儲存嗎？`, { ok: '仍要儲存' })) { window.scrollTo(0, 0); return; }
+    if (bad.length && !await askConfirm(`這些項目不是單純的數字或陰性／陽性：${bad.map(k => itemOf(k)?.abbr || k).join('、')}\n仍要儲存嗎？（不會畫進趨勢圖）`, { ok: '仍要儲存' })) return;
     // 重複報告：同一隻貓、同一天，數值大多相同 → 很可能存過了；同一天同類型 → 提醒可能是同一份的另一頁
     let replaceOld = null;
     const sameDay = (await dbByIdx('reports', 'catId', r.catId)).filter(o => o.id !== r.id && o.date === r.date);

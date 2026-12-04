@@ -64,8 +64,8 @@ async function viewCatForm(id, q = new URLSearchParams()) {
         .map(([v, l]) => `<option value="${v}" ${String(c.recheckMonths || '') === v ? 'selected' : ''}>${l}</option>`).join('')}
     </select></label>
     <label class="field"><span>備註（病史、用藥等）</span><textarea name="note">${esc(c.note)}</textarea></label>
-    <button class="btn primary block">儲存</button>
-    ${id ? `<div class="btnrow"><button type="button" id="del" class="btn danger">刪除這隻貓和所有資料</button></div>` : ''}
+    ${id ? `<button type="button" id="del" class="btn danger block delbtn">刪除這隻貓和所有資料</button>` : ''}
+    <div class="savebar"><button class="btn primary">儲存</button></div>
   </form>`, { title: id ? '編輯貓咪' : '新增貓咪', back: fromHome ? '#/?edit=1' : id ? catURL(id) : '#/' });
   const drawAv = () => {
     $('#av').innerHTML = avatarHTML({ ...c, name: $('input[name=name]').value || c.name || '?', photo }, 96);
@@ -102,14 +102,14 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     const fd = new FormData(e.target);
     for (const k of ['name', 'birthday', 'sex', 'breed', 'note', 'recheckMonths', 'chip']) c[k] = String(fd.get(k) || '').trim();
     c.chip = c.chip.replace(/\s+/g, ''); delete c.registered;   // v66 拿掉「寵物登記」（和晶片號碼重複）
-    if (c.chip && !/^\d{9,15}$/.test(c.chip) && !confirm('晶片號碼通常是 15 位數字（舊型 10 位），確定要這樣存嗎？')) return;
+    if (c.chip && !/^\d{9,15}$/.test(c.chip) && !await askConfirm('晶片號碼通常是 15 位數字（舊型 10 位），確定要這樣存嗎？', { ok: '仍要儲存' })) return;
     c.photo = photo;
     if (photoSrc) { c.photoSrc = photoSrc; c.photoCrop = photoCrop; } else { delete c.photoSrc; delete c.photoCrop; }
     await dbPut('cats', c);
     location.hash = fromHome ? '#/?edit=1' : catURL(c.id);
   };
   if (id) $('#del').onclick = async () => {
-    if (!confirm(`確定刪除「${c.name}」和牠的所有報告、事件？無法復原。`)) return;
+    if (!await askConfirm(`確定刪除「${c.name}」和牠的所有報告、事件？無法復原。`, { ok: '刪除', danger: true })) return;
     await deleteCat(id); toast('已刪除'); location.hash = '#/';
   };
 }
@@ -245,7 +245,7 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-draftdel]');
   if (!b) return;
   e.preventDefault(); e.stopPropagation();
-  if (!confirm('刪除這份尚未完成的報告？')) return;
+  if (!await askConfirm('刪除這份尚未完成的報告？', { ok: '刪除', danger: true })) return;
   await clearDraft();
   b.closest('.draftcard')?.remove();
   toast('已刪除');
@@ -277,7 +277,7 @@ async function openPhotoCropper(file, crop = null, note = '') {
       <div class="crop-wrap" style="height:${WH}px"><div class="crop-stage" style="width:${S}px;height:${S}px;top:${(WH - S) / 2}px"><img alt="" draggable="false"><div class="crop-ring"></div></div></div>
       <div class="crop-zoom"><span>－</span><input type="range" min="1" max="${MAXZ}" step="0.01" value="1" aria-label="縮放"><span>＋</span></div>
       <div class="crop-prev"><canvas width="112" height="112"></canvas><span class="muted small">列表上看起來的樣子</span></div>
-      <div class="btnrow" style="margin-top:12px"><button type="button" class="btn" data-a="cancel">取消</button><button type="button" class="btn primary" data-a="ok">使用這張</button></div>
+      <div class="btnrow cbar" style="margin-top:12px"><button type="button" class="btn" data-a="cancel">取消</button><button type="button" class="btn primary" data-a="ok">使用這張</button></div>
     </div>`;
     document.body.appendChild(ov);
     document.body.classList.add('noscroll');

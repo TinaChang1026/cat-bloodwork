@@ -41,8 +41,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
   const types = EVENT_TYPES.filter(t => t.k !== 'weight' || !existing);
   ov.innerHTML = `<form class="sheet" role="dialog" aria-label="新增紀錄">
     <div class="grab"></div>
-    <div class="row-between"><h2 style="margin:0">${existing ? '編輯紀錄' : '新增紀錄'}</h2>
-      ${existing ? '<button type="button" class="btn sm danger" data-a="del">刪除</button>' : ''}</div>
+    <div class="row-between"><h2 style="margin:0">${existing ? '編輯紀錄' : '新增紀錄'}</h2></div>
     ${cats.length > 1 ? `<div class="sheetcats">${cats.map(c => `<button type="button" data-cat="${c.id}" class="${c.id === e.catId ? 'on' : ''}">${avatarHTML(c, 42)}<span>${esc(c.name)}</span></button>`).join('')}</div>` : ''}
     <div class="ltypes">${types.map(t => `<button type="button" data-t="${t.k}" class="${t.k === e.type ? 'on' : ''}"><span>${icOf(t.icon)}</span>${t.label}</button>`).join('')}</div>
     <div class="grid2" style="margin-top:10px">
@@ -53,7 +52,8 @@ async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
     <label class="field" style="margin-top:10px"><span>備註</span><input name="note" value="${esc(e.note || '')}" placeholder="選填"></label>
     <div class="field" id="lmedia" style="margin-top:10px"></div>
     <div class="muted small" id="lmore"></div>
-    <div class="btnrow"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
+    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
+    ${existing ? '<button type="button" class="btn danger block delbtn" data-a="del">刪除這筆紀錄</button>' : ''}
     <datalist id="dietlist">${[...new Set(recent.filter(x => x.type === 'diet').map(x => x.title))].slice(0, 15).map(t => `<option value="${esc(t)}">`).join('')}</datalist>
     <datalist id="medlist">${[...new Set(recent.filter(x => x.type === 'med').map(x => x.title))].slice(0, 15).map(t => `<option value="${esc(t)}">`).join('')}</datalist>
   </form>`;
@@ -89,7 +89,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
     const a = ev.target.closest('[data-a]')?.dataset.a;
     if (ev.target === ov || a === 'cancel') return close();
     if (a === 'full') { close(); return; }
-    if (a === 'del' && confirm(media.list.length ? '刪除這筆紀錄和它的附件？' : '刪除這筆紀錄？')) { await deleteEvent(e.id); close(); toast('已刪除'); route(); return; }
+    if (a === 'del' && await askConfirm(media.list.length ? '刪除這筆紀錄和它的附件？' : '刪除這筆紀錄？', { ok: '刪除', danger: true })) { await deleteEvent(e.id); close(); toast('已刪除'); route(); return; }
     if (cb) { e.catId = cb.dataset.cat; $$('.sheetcats button', ov).forEach(b => b.classList.toggle('on', b === cb)); }
     if (t) {
       sync();

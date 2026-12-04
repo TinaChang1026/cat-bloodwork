@@ -268,7 +268,7 @@ function rsViewDiff() {
     <div class="rshd"><b>選擇還原項目</b>${cnt('missing') ? '<button type="button" class="btn sm tint" id="rsallm">選取所有可還原</button>' : ''}</div>
     <div id="rscats"></div>
     <p class="muted small rsfoot">未選取的資料保持目前版本；僅在本機的 ${nOnly} 筆不會變動。內容不同的每一筆都要選「保留目前」或「使用備份」。</p>`}
-    ${m.items.length ? '<div class="rsbar"><span id="rsinfo" class="muted small"></span><button type="button" class="btn primary" id="rsnext">下一步</button></div>'
+    ${m.items.length ? '<div class="rsbar"><span id="rsinfo" class="muted small"></span><button type="button" class="btn primary" id="rsnext">下一步 ›</button></div>'
       : `<div class="rsbar"><a class="btn primary" href="${m.opt.source === 'file' ? '#/settings' : '#/restore'}">${m.opt.source === 'file' ? '完成' : '選其他備份'}</a></div>`}`,
     { title: '還原備份', back: m.opt.source === 'file' ? '#/settings' : '#/restore' });
   document.body.classList.add('formmode');
@@ -397,7 +397,7 @@ async function rsViewConfirm() {
     ${p.over ? `<div class="note">${p.over} 筆會用備份的內容覆蓋目前的資料。</div>` : ''}
     <div class="muted small rsfoot">${linked ? '還原前會先把手機目前的資料另存一份到 Dropbox（「還原前另存」）。' : m.phoneCats.size ? '還沒連結 Dropbox，無法自動另存；如果擔心，可以先到設定「匯出資料」。' : ''}還原只會新增或覆蓋上面這些資料，不會刪除任何東西；中途失敗的話手機上的資料不會改變。</div>
     <div id="rsload" class="rsload" hidden><div class="ocrspin"></div><span></span></div>
-    <div class="rsbar"><a class="btn" href="#/restore/diff">上一步</a><button type="button" class="btn primary" id="rsgo">確認還原 ${p.chosen.length} 筆</button></div>`,
+    <div class="rsbar"><span></span><button type="button" class="btn primary" id="rsgo">確認還原 ${p.chosen.length} 筆</button></div>`,
     { title: '還原備份', back: '#/restore/diff' });
   document.body.classList.add('formmode');
   $('#rsgo').onclick = async () => {
@@ -504,7 +504,7 @@ function rsViewDone() {
     rsViewDone();
   });
   $('#rsundo')?.addEventListener('click', async () => {
-    if (!confirm('復原本次還原？剛才新增的資料會移除，被覆蓋的資料會改回還原前的內容。')) return;
+    if (!await askConfirm('復原本次還原？剛才新增的資料會移除，被覆蓋的資料會改回還原前的內容。', { ok: '復原' })) return;
     try {
       const puts = await Promise.all(r.undo.put.map(async ([s, v]) => [s, await freshBlobs(v)]));
       await tx(['cats', 'reports', 'photos', 'events', 'supplies', 'kv'], 'readwrite', t => {

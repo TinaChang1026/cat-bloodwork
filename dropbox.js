@@ -283,7 +283,7 @@ async function openFilesSheet() {
     </div>` : ''}
     <div class="note" id="dcst" hidden></div>`;
   const del = async (groups, msg) => {
-    if (!confirm(msg)) return;
+    if (!await askConfirm(msg, { ok: '清理', danger: true })) return;
     const s = $('#dcst', ov); s.hidden = false;
     body.querySelectorAll('button').forEach(b => { b.disabled = true; });
     try {
@@ -366,7 +366,7 @@ Dropbox 裡有 ${remote.length} 份備份（最新：${remote[0].info.label}）�
   });
   on('dbxres', () => { location.hash = '#/restore'; });
   on('dbxoff', async () => {
-    if (!confirm('解除和 Dropbox 的連結？之後不會再自動備份，已經備份的檔案會留在 Dropbox。')) return;
+    if (!await askConfirm('解除和 Dropbox 的連結？之後不會再自動備份，已經備份的檔案會留在 Dropbox。', { ok: '解除連結', danger: true })) return;
     await dbxDisconnect(); toast('已解除連結'); location.hash = '#/settings';
   });
 }
