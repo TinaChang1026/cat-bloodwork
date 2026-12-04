@@ -626,9 +626,11 @@ function updSums(f) {
 // 商品名稱的範例（依類別）
 // v144 規格（選填）：一包／一罐多重，只有這幾類有；預設單位排第一，其他單位也能點，或自己輸入
 // 第一個是該類別的預設單位；快選一律 lb、kg、g、顆 的順序（貓砂多 L，v163）
-const SPEC_UNITS = { dry: ['kg', 'lb', 'g'], can: ['g'], wet: ['g'], litter: ['kg', 'L', 'lb', 'g'], supplement: ['顆', 'g'] };
+// v183：每個類別都能填規格（原本零食、醫療用品、日用品、其他和自訂類別沒有）；第一個是預設單位，沒列的類別預設 g
+const SPEC_UNITS = { dry: ['kg', 'lb', 'g'], can: ['g'], wet: ['g'], snack: ['g', '顆'], litter: ['kg', 'L', 'lb', 'g'], supplement: ['顆', 'g'], medicine: ['ml', '顆', 'g'], goods: ['個', 'g'] };
+const specDef = k => (SPEC_UNITS[k] || ['g'])[0];
 const specUnitsOf = k => ['lb', 'kg', 'g', '顆', ...(SPEC_UNITS[k] || []).filter(u => !['lb', 'kg', 'g', '顆'].includes(u))];
-const specTxt = s => SPEC_UNITS[s.cat] && numOf(s.spec) != null ? `${fmtNum(numOf(s.spec))} ${s.specUnit || SPEC_UNITS[s.cat][0]}` : '';
+const specTxt = s => numOf(s.spec) != null ? `${fmtNum(numOf(s.spec))} ${s.specUnit || specDef(s.cat)}` : '';
 // 範例不含容量（容量填在「規格」）
 const NAME_PH = { litter: '混合豆腐砂', dry: '室內成貓配方', can: '雞肉主食罐', wet: '鮪魚主食餐包', snack: '雞肉凍乾',
   supplement: '益生菌粉', medicine: '眼藥水', goods: '飲水機濾芯' };
@@ -660,10 +662,10 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     <div class="card">
       ${photoPick(photo, s.icon || supplyCat(s.cat).icon, `<div class="sgwrap"><input type="search" name="sup_brand" value="${esc(s.brand || '')}" placeholder="品牌（選填）" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="next"><div class="sugg" id="sg-brand" hidden></div></div>
         <div class="sgwrap" style="margin-top:6px"><input type="search" name="sup_item" required value="${esc(s.name)}" placeholder="${namePH(s.cat)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"><div class="sugg" id="sg-name" hidden></div></div>`)}
-      <div id="specrow" class="specrow" ${SPEC_UNITS[s.cat] ? '' : 'hidden'}>
+      <div id="specrow" class="specrow">
         <div class="spechd">規格<small>（選填）</small></div>
         <div class="specin"><div class="sgwrap"><input name="spec" inputmode="decimal" autocomplete="off" value="${numOf(s.spec) != null ? esc(String(s.spec)) : ''}" placeholder="例如 1.8" aria-label="規格"><div class="sugg" id="sg-spec" hidden></div></div>
-          <input name="specUnit" value="${esc(s.specUnit || (SPEC_UNITS[s.cat] || [''])[0])}" aria-label="規格單位" maxlength="8"></div>
+          <input name="specUnit" value="${esc(s.specUnit || specDef(catKeyOf(s)))}" aria-label="規格單位" maxlength="8"></div>
         <div class="specchips" id="specchips"></div>
       </div>
       <div class="tagrow">
@@ -888,9 +890,8 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     s.icon = null;
     if (!photo) $('#pv .supic').innerHTML = icOf(c.icon);
     // 規格：單位沒改過（空白或是上一類的預設）就換成這一類的預設
-    const su = el('specUnit'), pu = (SPEC_UNITS[prevCat.k] || [''])[0];
-    if (!su.value.trim() || su.value.trim() === pu) su.value = (SPEC_UNITS[c.k] || [''])[0];
-    $('#specrow').hidden = !SPEC_UNITS[c.k];
+    const su = el('specUnit'), pu = specDef(prevCat.k);
+    if (!su.value.trim() || su.value.trim() === pu) su.value = specDef(c.k);
     prevCat = c; specChips(); sync();
   }));
   const specChips = () => {
@@ -912,7 +913,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     const rows = bRows().map(x => ({ qty: x.qty, expiry: x.expiry }));
     if (rows.some(x => x.qty != null)) setBatches(o, rows);
     else { o.stock = null; delete o.batches; o.expiry = rows[0]?.expiry || ''; }
-    if (SPEC_UNITS[o.cat] && numOrNull(str('spec')) != null) { o.spec = numOrNull(str('spec')); o.specUnit = str('specUnit') || SPEC_UNITS[o.cat][0]; }
+    if (numOrNull(str('spec')) != null) { o.spec = numOrNull(str('spec')); o.specUnit = str('specUnit') || specDef(o.cat); }
     else { delete o.spec; delete o.specUnit; }
     o.mode = 'stock'; o.lowBy = str('lowBy') || 'item';
     if (o.lowBy === 'brand' && !o.brand) o.lowBy = 'item';
@@ -1127,7 +1128,7 @@ function wireSuggest(f, pool, after) {
     return list.filter(x => x.v.toLowerCase().includes(lt) && x.v.toLowerCase() !== lt)
       .sort((a, b) => (a.v.toLowerCase().startsWith(lt) ? 0 : 1) - (b.v.toLowerCase().startsWith(lt) ? 0 : 1) || order(a, b));
   };
-  const specOf = x => numOf(x.spec) != null ? `${fmtNum(numOf(x.spec))} ${x.specUnit || (SPEC_UNITS[catKeyOf(x)] || [''])[0]}`.trim() : '';
+  const specOf = x => numOf(x.spec) != null ? `${fmtNum(numOf(x.spec))} ${x.specUnit || specDef(catKeyOf(x))}`.trim() : '';
   const lists = {
     brand: () => uniq(inCat().map(x => ({ v: norm(x.brand) }))),
     // 商品名稱：品牌相同的排前面；選了會順便帶入品牌（品牌還沒填時）
@@ -1137,7 +1138,7 @@ function wireSuggest(f, pool, after) {
     // 規格：數字＋單位一起選
     // v180：規格也只列同品牌（有填時）、同商品名稱（有填時）用過的，不會出現別款的容量
     spec: () => { const b = norm(el('sup_brand').value).toLowerCase(), n = norm(el('sup_item').value).toLowerCase();
-      return uniq(inCat().filter(x => (!b || norm(x.brand).toLowerCase() === b) && (!n || norm(x.name).toLowerCase() === n)).map(x => ({ v: specOf(x), spec: numOf(x.spec), unit: x.specUnit || (SPEC_UNITS[catKeyOf(x)] || [''])[0] }))); },
+      return uniq(inCat().filter(x => (!b || norm(x.brand).toLowerCase() === b) && (!n || norm(x.name).toLowerCase() === n)).map(x => ({ v: specOf(x), spec: numOf(x.spec), unit: x.specUnit || specDef(catKeyOf(x)) }))); },
   };
   for (const k of ['brand', 'name', 'spec']) {
     const inp = el({ spec: 'spec', brand: 'sup_brand', name: 'sup_item' }[k]), box = $('#sg-' + k, f);
