@@ -877,3 +877,8 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .viewer .vpages.slide-r { animation: vslider .22s ease-out; }
 @keyframes vslidel { from { transform: translateX(40px); opacity: .3; } }
 @keyframes vslider { from { transform: translateX(-40px); opacity: .3; } }
+
+/* v60 紀錄頁「指定區間」：兩個日期欄位 */
+.drange { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin: 0 0 10px; }
+.drange span { color: var(--text-2); font-size: 14px; }
+.drange input { height: 44px; border-radius: 12px; font-size: 16px; font-weight: 600; }
