@@ -1286,3 +1286,27 @@ nav.seg.mini a { margin: 0; border-bottom: 0; padding: 6px 14px; }
 .scope label { flex: none; display: flex; align-items: center; gap: 8px; white-space: nowrap; margin: 0; }
 .scope input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--accent); }
 .catpick[hidden] { display: none; }
+
+/* ===== v95 歷次比較外層 ===== */
+.rsearch { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.rsearch input[type=search] { flex: 1; min-width: 0; margin: 0 !important; }
+.cmpbtn { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 9px 12px; font-size: 14px; white-space: nowrap; }
+.cmptop { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.cmptop .linkbtn { display: inline-flex; align-items: center; gap: 4px; }
+.cmpabn { align-self: stretch; display: flex; }
+.cmpabn a { flex: 1; text-align: center; }
+.cmpgrp { margin: 0; }
+.cmpgrp .chipbtn.on { background: var(--icon-bg); color: var(--accent-ink); }
+.cmpwrap { overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; background: var(--surface); border-radius: 14px; scrollbar-width: none; }
+.cmpwrap::-webkit-scrollbar { display: none; }
+.cmpmx { min-width: 100%; }
+.cmpmx thead th { position: sticky; top: 0; z-index: 2; background: var(--surface); padding-top: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.cmpmx thead th.corner { z-index: 3; vertical-align: bottom; }
+.cmpmx thead a { display: flex; flex-direction: column; align-items: flex-end; font-size: 14px; line-height: 1.2; }
+.cmpmx thead a small { font-size: 11px; font-weight: 500; color: var(--text-2); }
+.cmpmx tbody tr:first-child th, .cmpmx tbody tr:first-child td { border-top: 0; }
+.cmpmx .last { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
+.cmpmx thead th.last { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
+.cmpmx tr.gh th, .cmpmx tr.gh td { background: var(--surface-2); }
+.cmpmx tr.gh td.last { background: color-mix(in srgb, var(--accent) 9%, var(--surface-2)); }
+.cmphint { text-align: center; margin: 8px 0 0; }

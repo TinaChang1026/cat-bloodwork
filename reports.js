@@ -93,9 +93,8 @@ async function tabReports(ctx, q) {
         <div class="rc-main"><b>${esc(repTitle(r))}</b><small>${meta}${r.clinic ? ' · ' + esc(r.clinic) : ''}</small></div>${badgeHTML(r)}</a>`;
     });
     return {
-      html: `${desc.filter(hasData).length > 1 ? `<a class="cmpentry" href="${catURL(id, { tab: 'reports', view: 'all' })}"><span class="evi">${ic('table')}</span><span><b>歷次比較</b><small>${desc.filter(hasData).length} 份報告的數值並排比較</small></span>${ic('chevr', 'ic-s')}</a>` : ''}
-        <div class="rfilter">
-          <input type="search" id="rq" placeholder="搜尋名稱、醫院、項目" autocomplete="off">
+      html: `<div class="rfilter">
+          <div class="rsearch"><input type="search" id="rq" placeholder="搜尋名稱、醫院、項目" autocomplete="off">${desc.filter(hasData).length > 1 ? `<a class="btn tint cmpbtn" href="${catURL(id, { tab: 'reports', view: 'all' })}">${ic('table', 'ic-s')}歷次比較</a>` : ''}</div>
           <div class="chips-nav scroll">${[['', '全部類型'], ...kinds.map(k => [k.k, k.label])].map(([k, l]) => `<button type="button" class="chipbtn ${k ? '' : 'on'}" data-rk="${k}">${l}</button>`).join('')}
             <button type="button" class="chipbtn" id="rabn">只看異常</button></div>
         </div>
@@ -132,36 +131,40 @@ async function tabReports(ctx, q) {
     for (const g of GROUPS) {
       const gi = used.filter(i => i.group === g);
       if (!gi.length) continue;
-      rows += `<tr class="gh"><th class="sticky">${g}</th>${cols.map(() => '<td></td>').join('')}</tr>`;
+      rows += `<tr class="gh"><th class="sticky">${g}</th>${cols.map((r, k) => `<td class="${k === cols.length - 1 ? 'last' : ''}"></td>`).join('')}</tr>`;
       rows += gi.map(i => `<tr data-key="${esc(i.key)}"><th class="sticky" data-gloss="${esc(i.key)}"><span class="gltap">${esc(i.abbr)}</span><small>${esc(i.unit)}</small></th>
         ${cols.map(r => {
           const raw = r.values?.[i.key], f = flagOf(raw, r.ranges?.[i.key]);
           const ou = otherUnit(r, i);
-          return `<td class="${f ? 'flag-' + f : ''}">${raw != null && raw !== '' ? esc(raw) + flagMark(f) + (ou ? `<small class="muted"> ${esc(ou)}</small>` : '') : '<span class="muted">–</span>'}</td>`;
+          return `<td class="${f ? 'flag-' + f : ''}${r === cols[cols.length - 1] ? ' last' : ''}">${raw != null && raw !== '' ? esc(raw) + flagMark(f) + (ou ? `<small class="muted"> ${esc(ou)}</small>` : '') : '<span class="muted">–</span>'}</td>`;
         }).join('')}</tr>`).join('');
     }
     if (extraNames.length && (!grp || grp === '其他項目')) {
-      rows += `<tr class="gh"><th class="sticky">其他項目</th>${cols.map(() => '<td></td>').join('')}</tr>`;
+      rows += `<tr class="gh"><th class="sticky">其他項目</th>${cols.map((r, k) => `<td class="${k === cols.length - 1 ? 'last' : ''}"></td>`).join('')}</tr>`;
       rows += extraNames.map(n => `<tr><th class="sticky exname">${esc(n)}</th>${cols.map(r => { const x = exOf(r, n), f = x ? flagOf(x.result) : '';
-        return `<td class="${f ? 'flag-' + f : ''}">${x ? esc(x.result) + flagMark(f) : '<span class="muted">–</span>'}</td>`; }).join('')}</tr>`).join('');
+        return `<td class="${f ? 'flag-' + f : ''}${r === cols[cols.length - 1] ? ' last' : ''}">${x ? esc(x.result) + flagMark(f) : '<span class="muted">–</span>'}</td>`; }).join('')}</tr>`).join('');
     }
+    const allUsed = ctx.items.filter(i => cols.some(r => r.values?.[i.key] != null && r.values[i.key] !== ''));
+    const grpsHave = GROUPS.filter(g => allUsed.some(i => i.group === g)).concat(cols.some(r => (r.extras || []).length) ? ['其他項目'] : []);
+    const cu = ch => catURL(id, { tab: 'reports', view: 'all', abn: onlyAbn ? '1' : '', grp, ...ch });
+    const span = cols.length ? `${cols.length} 份報告 · ${fmtDate(cols[0].date).slice(0, 7)} – ${fmtDate(cols[cols.length - 1].date).slice(0, 7)}` : '';
     return {
       sub: { title: '歷次比較', back: listURL }, fab: '',
-      html: `<div class="filters">
-          <label class="check"><input type="checkbox" id="abn" ${onlyAbn ? 'checked' : ''}> 只看曾經異常的項目</label>
-          <select id="grp"><option value="">全部分類</option>${GROUPS.concat('其他項目').map(g => `<option ${g === grp ? 'selected' : ''}>${g}</option>`).join('')}</select>
+      html: `<div class="cmptop">
+          <div class="row-between"><span class="muted small">${span}</span><button type="button" class="linkbtn" id="csv">${ic('download', 'ic-s')} 匯出</button></div>
+          <div class="unitseg cmpabn"><a class="${onlyAbn ? '' : 'on'}" href="${cu({ abn: '' })}">全部項目</a><a class="${onlyAbn ? 'on' : ''}" href="${cu({ abn: '1' })}">曾經異常</a></div>
+          ${grpsHave.length > 1 ? `<div class="chips-nav scroll cmpgrp">${[['', '全部分類'], ...grpsHave.map(g => [g, g])].map(([g, l]) => `<a class="chipbtn ${g === grp ? 'on' : ''}" href="${cu({ grp: g })}">${l}</a>`).join('')}</div>` : ''}
         </div>
-        <div class="card" style="padding:8px 6px">
-          <div class="matrix-wrap" id="mw"><table class="matrix">
-            <thead><tr><th class="sticky">項目</th>${cols.map(r => `<th><a href="#/report/${encodeURIComponent(r.id)}?from=${encodeURIComponent(location.hash)}">${fmtDate(r.date)}</a></th>`).join('')}</tr></thead>
-            <tbody>${rows || `<tr><td class="muted" style="text-align:left">沒有符合的項目</td></tr>`}</tbody></table></div>
-          <div class="muted small" style="padding:6px 10px">點項目名稱看白話說明，點日期看那一份報告。左右滑動看更多日期。</div>
-        </div>
-        <button class="btn block" id="csv">匯出 CSV（可用 Excel／Numbers 開）</button>`,
+        <div class="cmpwrap" id="mw"><table class="matrix cmpmx">
+          <thead><tr><th class="sticky corner">項目</th>${cols.map((r, k) => `<th class="${k === cols.length - 1 ? 'last' : ''}"><a href="#/report/${encodeURIComponent(r.id)}?from=${encodeURIComponent(location.hash)}"><small>${r.date.slice(0, 4)}</small>${r.date.slice(5).replace('-', '/')}</a></th>`).join('')}</tr></thead>
+          <tbody>${rows || `<tr><td class="muted" style="text-align:left">沒有符合的項目</td></tr>`}</tbody></table></div>
+        <div class="muted small cmphint">點項目名稱看白話說明，點日期打開那份報告；左右滑看更早的報告</div>`,
       after() {
         const mw = $('#mw'); mw.scrollLeft = mw.scrollWidth;
-        const upd = () => location.replace(catURL(id, { tab: 'reports', view: 'all', abn: $('#abn').checked ? '1' : '', grp: $('#grp').value }));
-        $('#abn').onchange = upd; $('#grp').onchange = upd;
+        // 表格填滿到底部選單上方：上下捲動時日期列固定、左右捲動時項目欄固定
+        const fit = () => { const nav = $('.bottomnav'), bot = nav && getComputedStyle(nav).display !== 'none' ? nav.getBoundingClientRect().top : innerHeight;
+          mw.style.maxHeight = Math.max(260, bot - mw.getBoundingClientRect().top - 34) + 'px'; };
+        fit(); window.addEventListener('resize', fit, { once: true });
         $('#csv').onclick = () => {
           const cell = s => `"${String(s ?? '').replace(/"/g, '""')}"`;
           const lines = [['項目', '名稱', '單位', ...cols.map(r => r.date)].map(cell).join(',')];
