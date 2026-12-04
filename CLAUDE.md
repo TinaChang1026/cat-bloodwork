@@ -166,6 +166,8 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 
 → v69 修正 Dropbox「① 前往 Dropbox 授權」在 iPhone 按了沒反應：原本先 await（算 PKCE、寫 IndexedDB）再 `window.open`，iOS 認為不是使用者直接觸發而擋掉。改成真正的連結 `<a target=_blank>`：輸入 App key 時就用 `dbxPrepare` 算好網址放進 href，按下直接開；還沒備好時提示再按一次。同一個 App key 沿用已存的 verifier（授權回來 app 若被重新載入，授權碼仍對得上）。測試：本機 Chromium，沒填 key 會擋、網址與 challenge 正確、重新進設定頁 verifier 不變。尚未在真機測。
 
+→ v70 Dropbox 備份不會再一直轉圈：所有 Dropbox 連線改用 `dbxFetch`（有逾時：一般 30 秒、上傳 1 分鐘＋每秒 50 KB 估算、下載 5 分鐘），網路卡住或 app 被切到背景時顯示錯誤；備份進度顯示在設定頁 Dropbox 卡片（`#dbxprog`，`dbxProgress`：上傳資料／照片與附件 n / N／整理舊備份，背景自動備份也看得到）；正在備份時再按「立即備份」提示稍候；失敗時說明已上傳的照片不會重傳、再按會接著傳；完成連結後的第一次備份和「立即備份」一樣顯示進度。測試：本機 Chromium 模擬 Dropbox（逾時、中途失敗後接著傳、進度文字、背景備份中重進設定頁）。尚未在真機測。
+
 ## 目前待辦／已知限制
 
 - Dropbox 只用模擬伺服器測過，使用者尚未實際連結（需要使用者自己在 Dropbox 開發者網站建立 App folder 型 app、勾選 files.metadata.read／files.content.write／files.content.read，再把 App key 貼進 app 設定）。
