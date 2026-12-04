@@ -690,7 +690,7 @@ function careForm(s, isNew, cats, q) {
   const f = $('#f'), el = n => f.elements.namedItem(n);
   const sync = () => {
     const days = numOf(el('cycleDays').value), last = el('lastDone').value;
-    $('#cycprev').textContent = days > 0 && last ? `下次 ${fmtDate(addDays(last, days))}（${dueTxt(addDays(last, days))}）` : '';
+    $('#cycprev').textContent = days > 0 && last ? `下次：${addDays(last, days).replace(/-/g, '/')}（${dueTxt(addDays(last, days))}）` : '';
     $$('[data-days]', f).forEach(b => b.classList.toggle('on', +b.dataset.days === days));
     // 備品欄位已拿掉（v112）；舊資料的 stock／lowAt／unit 保留不動
     $('#savehint').textContent = el('name').value.trim() ? '' : '請先填名稱';
