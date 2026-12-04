@@ -75,7 +75,7 @@ function tabCharts(ctx, q) {
   return {
     html: segH + `<select id="item" aria-label="選擇項目">${opts}</select>` + rangeH + `
       <div class="card">
-        <div class="row-between" style="align-items:flex-start"><h3>${esc(sel.abbr)} ${sel.name !== sel.abbr ? esc(sel.name) : ''}（${esc(sel.unit)}）
+        <div class="row-between" style="align-items:flex-start"><h3>${esc(sel.abbr)} ${sel.name !== sel.abbr ? esc(sel.name) : ''}${sel.unit ? `（${esc(sel.unit)}）` : ''}
           ${rangeTxt(lastRange) ? `<br><span class="small" style="font-weight:400">參考範圍 ${rangeTxt(lastRange)}</span>` : ''}</h3>
           <button type="button" class="btn sm nowrap" data-gloss="${esc(sel.key)}">ⓘ 這是什麼</button></div>
         <div class="chart-wrap" id="chart"></div>

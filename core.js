@@ -324,11 +324,18 @@ async function loadCat(id) {
   return { cat, reports, events, items };
 }
 const itemByKey = (ctx, k) => k === 'WEIGHT' ? WEIGHT_ITEM : ctx.items.find(i => i.key === k);
+// 舊資料把 UPC 記在「其他項目」（名稱 UPC、UP/C、尿蛋白／肌酸酐比…）時，趨勢圖也讀得到
+const EX_KEY = { UPC: /^\s*(UPC|UPCR|U-?P\/C|UP\/UC|尿蛋白\s*[\/／]?\s*肌酸酐)/i };
+function exVal(r, key) {
+  const re = EX_KEY[key]; if (!re || !r.extras) return undefined;
+  const x = r.extras.find(x => re.test(x.name || '') && numOf(x.result) != null);
+  return x ? String(x.result).trim() : undefined;
+}
 function seriesOf(ctx, key, from) {
   let pts = key === 'WEIGHT'
     ? ctx.events.filter(e => e.type === 'weight' && numOf(e.value) != null).map(e => ({ date: e.date, raw: String(e.value), num: numOf(e.value), range: null }))
     : ctx.reports.filter(r => !otherUnit(r, ctx.items.find(i => i.key === key)))   // 單位不同的不放進同一條趨勢線
-      .map(r => ({ date: r.date, raw: r.values?.[key], num: numOf(r.values?.[key]), range: rngOf(r, key) })).filter(p => p.num != null);
+      .map(r => { const raw = r.values?.[key] ?? exVal(r, key); return { date: r.date, raw, num: numOf(raw), range: rngOf(r, key) }; }).filter(p => p.num != null);
   if (from) pts = pts.filter(p => p.date >= from);
   return pts;
 }

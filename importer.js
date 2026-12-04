@@ -321,6 +321,7 @@ const ALIASES = {
   LYM: ['LYM', 'LYM#', 'LYMPH', 'LYMPH#', 'LYMPHOCYTES'], MONO: ['MONO', 'MONO#', 'MON', 'MON#', 'MONOCYTES'],
   EOS: ['EOS', 'EOS#', 'EOSINOPHILS'], BASO: ['BASO', 'BASO#', 'BAS', 'BAS#', 'BASOPHILS', 'BASD'], PLT: ['PLT', 'PLATELETS'],
   BUN: ['BUN', 'UREA NITROGEN', 'UREA'], CREA: ['CREA', 'CRE', 'CREAT', 'CREATININE'], SDMA: ['SDMA'],
+  UPC: ['UPC', 'UPCR', 'UP/C', 'U-P/C', 'UPC RATIO', 'UP/UC', 'UPRO/UCRE', 'UTP/UCRE', 'URINE PROTEIN/CREATININE', 'PROTEIN/CREATININE RATIO'],
   PHOS: ['PHOS', 'IP', 'PHOSPHORUS', 'P'], ALT: ['ALT', 'GPT', 'SGPT', 'ALT/GPT'], AST: ['AST', 'GOT', 'SGOT', 'AST/GOT'],
   ALKP: ['ALKP', 'ALP', 'ALK-P', 'ALK PHOS'], GGT: ['GGT', 'Γ-GT', 'GAMMA-GT', 'R-GT'],
   TBIL: ['TBIL', 'T-BIL', 'TBILI', 'T.BIL', 'T-BILI', 'TOTAL BILIRUBIN'], TP: ['TP', 'TPRO', 'T-PRO', 'TOTAL PROTEIN'],
@@ -663,7 +664,7 @@ const ZH_ITEMS = {
   GLU: ['血糖'], CREA: ['肌酸酐'], BUN: ['血中尿素氮', '尿素氮'], PHOS: ['磷離子', '無機磷'], CA: ['鈣離子'], TP: ['總蛋白'],
   ALB: ['白蛋白'], GLOB: ['球蛋白'], AG: ['白蛋白/球蛋白'], ALT: ['丙胺酸轉胺酶'], AST: ['天門冬胺酸轉胺酶'], ALKP: ['鹼性磷酸酶'],
   TBIL: ['總膽紅素'], CHOL: ['膽固醇'], TRIG: ['三酸甘油酯'], CK: ['肌酸磷酸激酶'], NA: ['鈉離子'], K: ['鉀離子'], CL: ['氯離子'],
-  NAK: ['鈉離子/鉀離子'], NH3: ['氨'], AMYL: ['澱粉酶'], LIPA: ['脂肪酶'],
+  NAK: ['鈉離子/鉀離子'], UPC: ['尿蛋白/肌酸酐比', '尿蛋白肌酸酐比', '尿蛋白/肌酸酐比值'], NH3: ['氨'], AMYL: ['澱粉酶'], LIPA: ['脂肪酶'],
 };
 // 兩個字串差幾個字（OCR 常錯一個字：單核球→軍核球）
 function editDist(a, b) {
