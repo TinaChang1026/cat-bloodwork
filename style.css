@@ -895,3 +895,6 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .chipno { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 6px; padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
 .chipno b { color: var(--text); letter-spacing: .5px; font-variant-numeric: tabular-nums; }
 .chipno span { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; color: var(--accent-ink); font-size: 13px; font-weight: 600; }
+
+/* v64 辨識退回舊版引擎時的提醒 */
+#summary .w { color: var(--critical); font-size: 14px; line-height: 1.5; margin: 6px 0 4px; }

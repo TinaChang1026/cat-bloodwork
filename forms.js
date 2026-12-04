@@ -174,6 +174,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       <div class="stephead"><h2>${id ? '報告內容' : '確認結果'}</h2><button type="button" class="linkbtn" id="toimp">${ic('plus')}繼續匯入</button></div>
       <div id="summary" hidden>
         <div class="sumhead">${ic('check')}<span id="sTitle">辨識完成</span></div>
+        <div class="w" id="sEng" hidden>這次 PaddleOCR 沒有成功執行（可能是手機記憶體不足或模型沒下載完），改用舊版辨識，準確度低很多，請每一項都對照報告核對。可以重新打開 App 後再辨識一次。</div>
         <div class="sumstats"><div><b id="sN">0</b><small>辨識項目</small></div><div><b id="sW">0</b><small>待核對</small></div><div><b id="sA">0</b><small>附件</small></div></div>
       </div>
       <div id="review"></div>
@@ -344,6 +345,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const drawReview = () => {
     $('#sN').textContent = foundKeys.size; $('#sW').textContent = review.size;
     $('#summary').hidden = !pages;
+    $('#sEng').hidden = !/改用舊版/.test(srcName);
     $('#sTitle').textContent = pages ? `辨識完成 · ${srcName}${pages > 1 ? `（${pages} 次匯入）` : ''}` : '';
     const list = [...review.entries()].filter(([k]) => rowOf(k));
     const anySug = list.some(([, x]) => x.type === 'sug' || x.type === 'conflict');
@@ -481,7 +483,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     let msg = total ? '' : '找不到可辨識的內容，檔案已附上。可以手動輸入，或直接儲存只留存檔案。';
     if (failed.length) msg += `<div class="w">失敗：${failed.map(esc).join('、')}。可以再選一次重新辨識。</div>`;
     setStatus(msg);
-    finishImport({ p6s: 'PaddleOCR', p6t: 'PaddleOCR（快速）', tess: 'Tesseract' }[srcEngine] || 'OCR', found.length);
+    finishImport(srcEngine === 'tess' && ocrEngine !== 'tess' ? 'Tesseract（改用舊版）' : { p6s: 'PaddleOCR', p6t: 'PaddleOCR（快速）', tess: 'Tesseract' }[srcEngine] || 'OCR', found.length);
   };
   $$('.pick').forEach(inp => inp.onchange = e => {
     const files = [...e.target.files]; e.target.value = '';

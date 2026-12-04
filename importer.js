@@ -698,11 +698,31 @@ function zhItem(name, unit, items, filled) {
   return cands.length === 1 ? cands[0][0] : null;
 }
 // 照片／PDF 辨識結果的解析入口：一列一列的規則為主，沒讀到的項目才用舊規則補
+// 檢驗機器小票上的說明文字（判讀標準、操作者、版本…）不是結果，先拿掉；
+// 不然 Tesseract 會把「> 0.28 ng/mL : Abnormal」「Operator ID」裡的數字當成某一項的結果
+const NOISE_LINE = /(Operator|Version\s*[:：]|Mfg\.?\s*Date|Patient\s*ID|Procedural\s*Control|Interpretation|resu\w*\s+are|\bIf\s+NT|recommended|laboratory\s+establish|reference\s+range|congestive|most\s+likely)/i;
+const RULE_LINE = /^\s*(?:[<>≤≥«»]|>=|<=|[\d.]+\s*[~～-]\s*[\d.]+)[^:：]{0,24}[:：]\s*["'”]?\s*(?:Norma|Abnorma|Equivoca)/i;
+const dropNoise = text => text.split('\n').filter(l => !NOISE_LINE.test(l) && !RULE_LINE.test(l)).join('\n');
+// 「NT-proBNP = Below 50.00」＝低於檢測下限，結果記成「<50.00」（Above → >）
+function applyBelowAbove(text, values, items) {
+  const { re, lookup } = aliasMatcher(items);
+  const re2 = /([A-Za-z][\w.\-]{1,15})?\s*[=:：]\s*(Be[l1I|]ow|Above|Under|Over)\s*([\d.]+)/gi;
+  let m;
+  while ((m = re2.exec(text))) {
+    const op = /^B|Under/i.test(m[2]) ? '<' : '>', num = m[3];
+    const nm = (' ' + (m[1] || '').toUpperCase().replace(/^F\./, 'F')).match(re);
+    let k = nm && lookup.get(nm[1].replace(/\s+/g, ' '));
+    if (!k) { const ks = Object.keys(values).filter(x => numOf(values[x]) === +num); if (ks.length === 1) k = ks[0]; }   // 名稱讀錯（fTnI → finI）：用同樣的數字找
+    if (k && (values[k] == null || numOf(values[k]) === +num)) values[k] = op + num;
+  }
+}
 function parseOcrText(text, items) {
+  text = dropNoise(text);
   const rows = parseRows(text, items), old = parseReport(text, items, { ocr: true });
   const values = { ...rows.values }, ranges = { ...rows.ranges };
   // 列裡看過這一項（例如寫「--.-」沒有結果）就不要用舊規則補
   for (const k of Object.keys(old.values)) if (values[k] == null && !rows.seen.has(k)) { values[k] = old.values[k]; if (old.ranges[k]) ranges[k] = old.ranges[k]; }
+  applyBelowAbove(text, values, items);
   return { values, ranges, warnings: old.warnings.filter(k => !(k in rows.values)), date: findDate(text) };
 }
 function parseRows(text, items) {
