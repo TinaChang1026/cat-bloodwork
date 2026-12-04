@@ -195,8 +195,7 @@ async function tabReports(ctx, q) {
         ${style === 'card' ? `<div class="unitseg"><a class="${!onlyAbn ? 'on' : ''}" href="${pu({ only: '' })}">全部</a><a class="${onlyAbn ? 'on' : ''}" href="${pu({ only: '1' })}">需注意 ${cards.abnTotal}</a></div>` : ''}
       </div>` : ''}
       ${style === 'table' ? reportTablesHTML(ctx, r) : cards.html}
-      ${cards.total ? `<div class="sumbar two"><div><b>${fmtDate(r.date)}</b><span>報告日期</span></div><div><b class="${cards.abnTotal ? 'flag-H' : ''}">${cards.abnTotal}</b><span>需注意</span></div></div>
-        <p class="muted small">說明為一般衛教資訊，幫助你在看診前先了解，不能取代獸醫診斷；請以報告上的參考範圍與醫師判讀為準。點任一張卡片可以看完整說明。</p>` : ''}
+      ${cards.total ? `<p class="muted small" style="margin-top:14px">說明為一般衛教資訊，幫助你在看診前先了解，不能取代獸醫診斷；請以報告上的參考範圍與醫師判讀為準。點任一張卡片可以看完整說明。</p>` : ''}
       <div class="btnrow"><a class="btn primary" href="#/report/${r.id}/edit">編輯</a><button id="del" class="btn danger">刪除</button></div>
       </div>`,
     after() {
