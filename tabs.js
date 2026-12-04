@@ -149,7 +149,7 @@ function tabCalendar(ctx, q) {
     html: `<div class="card cal">
         <div class="row-between calhead">
           <a class="btn" href="${catURL(id, { tab: 'calendar', month: prevM, day: sel })}" aria-label="上個月">‹</a>
-          <b>${y} 年 ${m} 月</b>
+          <button type="button" class="calpick" id="calpick" aria-label="選擇年份與月份">${y} 年 ${m} 月${ic('chev', 'ic-s')}</button>
           <a class="btn" href="${catURL(id, { tab: 'calendar', month: nextM, day: sel })}" aria-label="下個月">›</a>
         </div>
         <div class="grid7 dow">${['日', '一', '二', '三', '四', '五', '六'].map(d => `<span>${d}</span>`).join('')}</div>
@@ -160,5 +160,39 @@ function tabCalendar(ctx, q) {
         ${dayList || '<div class="muted" style="margin-top:8px">這天沒有紀錄</div>'}</div>
       ${monthEvents.length ? `<div class="card"><h3>本月事件（${monthEvents.length}）</h3>${monthEvents.map(eventRow).join('')}</div>` : ''}
       <div class="muted small" style="line-height:1.9">${legend}</div>`,
+    after() { $('#calpick').onclick = () => openMonthPicker(ctx, y, m, mon => catURL(id, { tab: 'calendar', month: mon, day: sel })); },
   };
+}
+
+// 日曆直接選年份與月份（v88）：上方年份一排可左右滑，下方 12 個月；有紀錄的月份有小圓點
+function openMonthPicker(ctx, y0, m0, urlOf) {
+  const t = today(), ty = +t.slice(0, 4);
+  const dates = [...ctx.reports.map(r => r.date), ...ctx.events.map(e => e.date), ctx.cat.birthday].filter(d => /^\d{4}-\d\d/.test(d || ''));
+  const has = new Set(dates.map(d => d.slice(0, 7)));
+  const lo = Math.min(y0, ty, ...dates.map(d => +d.slice(0, 4))), hi = Math.max(y0, ty + 1, ...dates.map(d => +d.slice(0, 4)));
+  const years = []; for (let y = hi; y >= lo; y--) years.push(y);
+  let yy = y0;
+  const ov = document.createElement('div');
+  ov.className = 'sheet-ov';
+  const months = () => Array.from({ length: 12 }, (_, i) => {
+    const k = `${yy}-${String(i + 1).padStart(2, '0')}`;
+    return `<button type="button" data-mon="${k}" class="${yy === y0 && i + 1 === m0 ? 'on' : ''} ${k === t.slice(0, 7) ? 'now' : ''}">${i + 1} 月${has.has(k) ? '<i></i>' : ''}</button>`;
+  }).join('');
+  const yrs = () => years.map(y => `<button type="button" data-yr="${y}" class="${y === yy ? 'on' : ''}">${y}</button>`).join('');
+  ov.innerHTML = `<div class="sheet calsheet" role="dialog" aria-label="選擇年份與月份"><div class="grab"></div>
+    <h2>選擇年份與月份</h2>
+    <div class="yrs">${yrs()}</div>
+    <div class="mgrid">${months()}</div>
+    <div class="muted small" style="margin:10px 2px 0">有圓點的月份有紀錄</div>
+    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button type="button" class="btn primary" data-mon="${t.slice(0, 7)}">回到本月</button></div></div>`;
+  document.body.appendChild(ov);
+  requestAnimationFrame(() => { ov.classList.add('on'); $('.yrs .on', ov)?.scrollIntoView({ inline: 'center', block: 'nearest' }); });
+  const close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
+  ov.addEventListener('click', e => {
+    if (e.target === ov || e.target.closest('[data-a="cancel"]')) return close();
+    const yb = e.target.closest('[data-yr]');
+    if (yb) { yy = +yb.dataset.yr; $('.yrs', ov).innerHTML = yrs(); $('.mgrid', ov).innerHTML = months(); return; }
+    const mb = e.target.closest('[data-mon]');
+    if (mb) { close(); goReplace(urlOf(mb.dataset.mon)); }
+  });
 }
