@@ -1527,3 +1527,13 @@ body:has(.savebar.editbar span) { padding-bottom: calc(92px + var(--safe-b)); }
 body:has(.savebar):has(.fab) { padding-bottom: calc(146px + var(--safe-b)); }
 body.formmode:not(:has(.savebar)):not(:has(.rsbar)):not(:has(.fab)),
 body.setmode:not(:has(.savebar)):not(:has(.rsbar)):not(:has(.fab)) { padding-bottom: calc(28px + var(--safe-b)); }
+
+/* v144 用品規格（選填）：數字＋可自己改的單位，下方快選 */
+.specrow { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.spechd { font-size: 14px; color: var(--text-2); margin-bottom: 6px; }
+.specin { display: flex; gap: 8px; }
+.specin input[name=spec] { flex: 1; min-width: 0; }
+.specin input[name=specUnit] { width: 84px; flex: none; text-align: center; }
+.specchips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.specchips button { border: 0; border-radius: 999px; padding: 6px 14px; background: var(--surface-2); color: var(--text-2); font: inherit; font-size: 14px; cursor: pointer; }
+.specchips button.on { background: var(--icon-bg); color: var(--accent-ink); font-weight: 600; }

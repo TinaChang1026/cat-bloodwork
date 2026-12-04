@@ -179,6 +179,7 @@ function stockRow(s, catsById) {
   const c = supplyCat(s.cat), stock = numOf(s.stock), st = supplyStatus(s).filter(x => x.lv !== 'muted');
   const forCats = (s.catIds || []).map(id => catsById[id]?.name).filter(Boolean), nb = batchesOf(s).length, unit = s.unit || c.unit;
   const meta = [
+    specTxt(s),
     s.openedAt && !isDone(s) ? `已開封 ${daysBetween(s.openedAt, today()) + 1} 天` : '',
     s.expiry && !st.some(x => x.icon === 'alert' || x.icon === 'clock') ? `${nb > 1 ? '最早到期' : '效期'} ${sDate(s.expiry)}` : '',
     nb > 1 ? `共 ${nb} 批` : '',
@@ -535,6 +536,10 @@ function updSums(f) {
   if ($('#sum-note')) { const n = v('note'); put('sum-note', n ? (n.length > 16 ? n.slice(0, 16) + '…' : n) : '未填寫'); }
 }
 // 商品名稱的範例（依類別）
+// v144 規格（選填）：一包／一罐多重，只有這幾類有；預設單位排第一，其他單位也能點，或自己輸入
+const SPEC_UNITS = { dry: ['kg', 'lb', 'g'], can: ['g'], wet: ['g'], litter: ['kg', 'L', 'lb', 'g'], supplement: ['顆', 'g'] };
+const specUnitsOf = k => { const d = SPEC_UNITS[k] || []; return [...d, ...['g', 'kg', 'lb', '顆'].filter(u => !d.includes(u))]; };
+const specTxt = s => SPEC_UNITS[s.cat] && numOf(s.spec) != null ? `${fmtNum(numOf(s.spec))} ${s.specUnit || SPEC_UNITS[s.cat][0]}` : '';
 const NAME_PH = { litter: '混合豆腐砂 6L', dry: '室內成貓配方 2kg', can: '雞肉主食罐 80g', wet: '鮪魚主食餐包 85g', snack: '雞肉凍乾 50g',
   supplement: '益生菌粉 30g', medicine: '眼藥水 5mL', goods: '飲水機濾芯', other: '請輸入商品名稱' };
 
@@ -553,6 +558,12 @@ function stockForm(s, isNew, cats, catLow, all) {
     <div class="card">
       ${photoPick(photo, s.icon || supplyCat(s.cat).icon, `<input name="brand" value="${esc(s.brand || '')}" placeholder="品牌（選填）">
         <input name="name" required value="${esc(s.name)}" placeholder="商品名稱，例如：${NAME_PH[s.cat] || ''}" style="margin-top:6px">`)}
+      <div id="specrow" class="specrow" ${SPEC_UNITS[s.cat] ? '' : 'hidden'}>
+        <div class="spechd">規格<small>（選填）</small></div>
+        <div class="specin"><input name="spec" inputmode="decimal" value="${numOf(s.spec) != null ? esc(String(s.spec)) : ''}" placeholder="例如 1.8" aria-label="規格">
+          <input name="specUnit" value="${esc(s.specUnit || (SPEC_UNITS[s.cat] || [''])[0])}" aria-label="規格單位" maxlength="8"></div>
+        <div class="specchips" id="specchips"></div>
+      </div>
     </div>
     <div class="flabel">庫存<small>（用掉時先扣最早到期的）</small></div>
     <div class="card">
@@ -668,8 +679,19 @@ function stockForm(s, isNew, cats, catLow, all) {
     el('name').placeholder = `商品名稱，例如：${NAME_PH[c.k] || ''}`;
     s.icon = null;
     if (!photo) $('#pv .supic').innerHTML = icOf(c.icon);
-    prevCat = c; sync();
+    // 規格：單位沒改過（空白或是上一類的預設）就換成這一類的預設
+    const su = el('specUnit'), pu = (SPEC_UNITS[prevCat.k] || [''])[0];
+    if (!su.value.trim() || su.value.trim() === pu) su.value = (SPEC_UNITS[c.k] || [''])[0];
+    $('#specrow').hidden = !SPEC_UNITS[c.k];
+    prevCat = c; specChips(); sync();
   }));
+  const specChips = () => {
+    const k = f.querySelector('input[name=cat]:checked').value, cur = el('specUnit').value.trim();
+    $('#specchips').innerHTML = specUnitsOf(k).map(u => `<button type="button" data-u="${esc(u)}" class="${u === cur ? 'on' : ''}">${esc(u)}</button>`).join('');
+  };
+  $('#specchips').addEventListener('click', e => { const b = e.target.closest('button[data-u]'); if (!b) return; el('specUnit').value = b.dataset.u; specChips(); });
+  el('specUnit').addEventListener('input', specChips);
+  specChips();
   wirePhoto(() => photo, p => { photo = p; }, () => supplyCat(f.querySelector('input[name=cat]:checked').value).icon);
   sync();
 
@@ -680,6 +702,8 @@ function stockForm(s, isNew, cats, catLow, all) {
     const rows = bRows().map(x => ({ qty: x.qty, expiry: x.expiry }));
     if (rows.some(x => x.qty != null)) setBatches(o, rows);
     else { o.stock = null; delete o.batches; o.expiry = rows[0]?.expiry || ''; }
+    if (SPEC_UNITS[o.cat] && numOrNull(str('spec')) != null) { o.spec = numOrNull(str('spec')); o.specUnit = str('specUnit') || SPEC_UNITS[o.cat][0]; }
+    else { delete o.spec; delete o.specUnit; }
     o.mode = 'stock'; o.lowBy = str('lowBy') || 'item';
     o.catIds = catIdsOf(fd, s);
     o.photo = photo;
