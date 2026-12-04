@@ -324,7 +324,7 @@ function dbxConnectHTML(s) {
     <div class="muted small" style="margin:-4px 2px 10px">已預先填好，直接按 ①。</div>
     <a id="dbxgo" class="btn primary block" href="#" target="_blank" rel="noopener" style="text-decoration:none;box-sizing:border-box">① 前往 Dropbox 授權</a>
     <label class="field" style="margin-top:12px"><span>② 授權後，把 Dropbox 顯示的授權碼貼在這裡</span><input id="dbxcode" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-    <button id="dbxfin" class="btn block">③ 完成連結</button>`;
+    <button id="dbxfin" class="btn block tint">③ 完成連結</button>`;
 }
 function bindDropboxCard() {
   const on = (id, fn) => { const el = $('#' + id); if (el) el.onclick = fn; };

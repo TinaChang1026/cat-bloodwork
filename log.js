@@ -225,7 +225,7 @@ async function viewLog(q, wrap = {}) {
       <label><span>日期</span><select id="fr">${[['all', '全部'], ['7', '近 7 天'], ['30', '近 30 天'], ['90', '近 3 個月'], ['365', '近 1 年'], ['custom', '指定區間']].map(([v, l]) => `<option value="${v}" ${v === range ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     </div>
     ${custom ? `<div class="drange"><input type="date" id="fd1" value="${dFrom}" max="${dTo || ''}" aria-label="開始日期"><span>到</span><input type="date" id="fd2" value="${dTo}" min="${dFrom || ''}" aria-label="結束日期"></div>` : ''}`;
-  if (!list.length) h += `<div class="empty"><div class="big">${ic('list')}</div>${latest ? `這段期間沒有符合的紀錄<br><small>最近一筆是 ${fmtDate(latest)}</small><br><a class="btn sm" style="margin-top:12px" href="${url({ range: 'all', from: '', to: '' })}">顯示全部日期</a>` : events.length || reports.length ? '這段期間沒有符合的紀錄' : '還沒有紀錄<br>點上面的按鈕，快速記下今天的飲食、喝水、便便…'}</div>`;
+  if (!list.length) h += `<div class="empty"><div class="big">${ic('list')}</div>${latest ? `這段期間沒有符合的紀錄<br><small>最近一筆是 ${fmtDate(latest)}</small><br><a class="btn sm tint" style="margin-top:12px" href="${url({ range: 'all', from: '', to: '' })}">顯示全部日期</a>` : events.length || reports.length ? '這段期間沒有符合的紀錄' : '還沒有紀錄<br>點上面的按鈕，快速記下今天的飲食、喝水、便便…'}</div>`;
   let lastDate = '';
   for (const x of list) {
     if (x.date !== lastDate) {

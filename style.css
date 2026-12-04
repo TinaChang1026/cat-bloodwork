@@ -1633,3 +1633,16 @@ body.setmode:not(:has(.savebar)):not(:has(.rsbar)):not(:has(.fab)) { padding-bot
 .setchev.dn .ic { transform: none; }
 .sghead.low > span:last-child { color: var(--text-2); font-weight: 400; }
 .sglow { display: none; }
+
+/* v160 血統證明照片辨識、按鈕統一（刪除在卡片外、次要按鈕淺藍） */
+.pedbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+.pedst { margin-top: 8px; font-size: 13px; color: var(--text-2); }
+.pedst.w { color: var(--critical); }
+.pflist { display: flex; flex-direction: column; }
+.pfrow { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); margin: 0; }
+.pfrow:first-child { border-top: 0; }
+.pfrow input { margin-top: 3px; flex: none; width: 18px; height: 18px; }
+.pfl { flex: none; width: 92px; color: var(--text-2); font-size: 14px; }
+.pfv { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; word-break: break-word; }
+.pfv b { font-weight: 600; }
+.pfv small { color: var(--text-2); font-size: 12px; }

@@ -77,7 +77,7 @@ function tabCharts(ctx, q) {
       <div class="card">
         <div class="row-between" style="align-items:flex-start"><h3>${esc(sel.abbr)} ${sel.name !== sel.abbr ? esc(sel.name) : ''}${sel.unit ? `（${esc(sel.unit)}）` : ''}
           ${rangeTxt(lastRange) ? `<br><span class="small" style="font-weight:400">參考範圍 ${rangeTxt(lastRange)}</span>` : ''}</h3>
-          <button type="button" class="btn sm nowrap" data-gloss="${esc(sel.key)}">ⓘ 這是什麼</button></div>
+          <button type="button" class="btn sm nowrap tint" data-gloss="${esc(sel.key)}">ⓘ 這是什麼</button></div>
         <div class="chart-wrap" id="chart"></div>
         <div class="muted small" style="margin-top:6px">淺色區塊是參考範圍，紅點表示超出範圍；彩色色帶是期間事件，◆是單日事件。點圖表看數值。</div>
         ${evToggle}

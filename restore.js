@@ -511,7 +511,7 @@ function rsViewDone() {
     <div class="btnrow" style="margin-top:18px;flex-direction:column">
       ${!r.undone && r.failed.some(f => f.reason !== '已不在備份裡' && f.reason !== '已不在 Dropbox') ? '<button type="button" class="btn primary block" id="rsretry">重試失敗的附件</button>' : ''}
       <div class="savebar"><a class="btn primary" href="#/">完成</a></div>
-      ${!r.undone ? '<button type="button" class="btn block" id="rsundo">復原本次還原</button>' : ''}</div>`,
+      ${!r.undone ? '<button type="button" class="btn block tint" id="rsundo">復原本次還原</button>' : ''}</div>`,
     { title: '還原結果', back: '#/settings' });
   $('#rsretry')?.addEventListener('click', async () => {
     const refs = r.failed.filter(f => f.reason !== '已不在備份裡' && f.reason !== '已不在 Dropbox').map(f => f.ref);

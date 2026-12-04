@@ -56,11 +56,11 @@ async function viewCatForm(id, q = new URLSearchParams()) {
   const others = (await dbAll('cats')).map(o => o.breed).filter(Boolean);
   const breeds = [...new Set([...BREEDS, ...others, ...(c.breed ? [c.breed] : [])])];
   let photo = c.photo || null, photoSrc = c.photoSrc instanceof Blob ? c.photoSrc : null, photoCrop = c.photoCrop || null;
-  render(`<form id="f" class="card">
+  render(`<form id="f"><div class="card">
     <div class="avatarpick"><div id="av"></div>
-      <div><label class="btn sm">${ic('camera', 'ic-s')} 選大頭照<input type="file" accept="image/*" hidden id="avf"></label>
-      <button type="button" class="btn sm" id="avadj">調整位置</button>
-      <button type="button" class="btn sm" id="avx">移除照片</button></div></div>
+      <div><label class="btn sm tint">${ic('camera', 'ic-s')} 選大頭照<input type="file" accept="image/*" hidden id="avf"></label>
+      <button type="button" class="btn sm tint" id="avadj">調整位置</button>
+      <button type="button" class="btn sm tint" id="avx">移除照片</button></div></div>
     <div class="w small" id="avbad" hidden></div>
     <label class="field"><span>名字 *</span><input name="name" required value="${esc(c.name)}"></label>
     <label class="field"><span>生日<em class="opt">選填</em></span><input name="birthday" type="date" value="${esc(c.birthday)}"></label>
@@ -82,6 +82,7 @@ async function viewCatForm(id, q = new URLSearchParams()) {
         .map(([v, l]) => `<option value="${v}" ${String(c.recheckMonths || '') === v ? 'selected' : ''}>${l}</option>`).join('')}
     </select><small class="muted">選了才會算下次血檢日並提醒，請依獸醫建議</small></label>
     <label class="field"><span>備註<em class="opt">選填</em></span><textarea name="note" placeholder="病史、用藥等">${esc(c.note)}</textarea></label>
+    </div>
     ${id ? `<button type="button" id="del" class="btn danger block delbtn">刪除這隻貓和所有資料</button>` : ''}
     <div class="savebar"><button class="btn primary">儲存</button></div>
   </form>`, { title: id ? '編輯貓咪' : '新增貓咪', back: fromHome ? '#/?edit=1' : fromInfo ? `#/cat/${id}/info` : id ? catURL(id) : '#/' });
@@ -110,10 +111,33 @@ async function viewCatForm(id, q = new URLSearchParams()) {
       im.onclick = () => openAttachment({ kind: 'image', blob: pedPhoto, name: '血統證明' });
       box.append(im);
     }
-    box.insertAdjacentHTML('beforeend', `<div class="pedbtns"><label class="btn sm">${ic('camera', 'ic-s')} ${pedPhoto ? '換一張' : '加照片'}<input type="file" accept="image/*" hidden id="pedf"></label>${pedPhoto ? '<button type="button" class="btn sm" id="pedx">移除</button>' : ''}</div>`);
-    $('#pedf').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; pedPhoto = await compressImage(f, 2400, 0.85); drawPed(); };
+    box.insertAdjacentHTML('beforeend', `<div class="pedbtns"><label class="btn sm tint">${ic('camera', 'ic-s')} ${pedPhoto ? '換一張' : '加照片'}<input type="file" accept="image/*" hidden id="pedf"></label>${pedPhoto ? `<button type="button" class="btn sm tint" id="pedocr">${ic('wand', 'ic-s')} 從照片填寫</button><button type="button" class="btn sm tint" id="pedx">移除</button>` : ''}</div>
+      <div class="pedst" id="pedst" hidden></div>`);
+    $('#pedf').onchange = async e => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      pedPhoto = await compressImage(f, 2400, 0.85); drawPed();
+      if (await askConfirm('要從這張證明自動填寫資料嗎？\n讀到的資料會先列出來，勾選後才會填入。', { ok: '自動填寫', cancel: '不用' })) readPed();
+    };
+    $('#pedocr').onclick = readPed;
     const x = $('#pedx'); if (x) x.onclick = async () => { if (await askConfirm('移除血統證明照片？', { ok: '移除', danger: true })) { pedPhoto = null; drawPed(); } };
   };
+  // 從證明照片辨識文字（和報告用同一個辨識引擎），找出欄位後讓使用者勾選填入
+  let pedBusy = false;
+  async function readPed() {
+    if (pedBusy || !pedPhoto) return;
+    pedBusy = true;
+    const st = $('#pedst'), btn = $('#pedocr');
+    st.hidden = false; st.className = 'pedst'; st.textContent = '準備辨識…'; if (btn) btn.disabled = true;
+    try {
+      const r = await processFile(new File([pedPhoto], 'pedigree.jpg', { type: pedPhoto.type || 'image/jpeg' }), true, t => { st.textContent = t; }, 'blood');
+      const found = parsePedigree(r.text || '');
+      if (!Object.keys(found).length) { st.className = 'pedst w'; st.textContent = '沒有讀到證明上的資料。請確認照片清楚、整張證明都在畫面裡，或自己填寫。'; return; }
+      st.hidden = true;
+      openPedFill(found, $('#f'));
+    } catch (e) {
+      st.className = 'pedst w'; st.textContent = `辨識失敗：${e.message || e}（第一次需要網路下載辨識模型）`;
+    } finally { pedBusy = false; const b = $('#pedocr'); if (b) b.disabled = false; }
+  }
   drawPed();
   wirePills($('#f'));
   const syncNeut = () => { const g = $('input[name=gender]:checked'); $$('input[name=neut]').forEach(x => x.disabled = !g); $('#neuthint').hidden = !!g; };
@@ -485,4 +509,138 @@ function openShortcutHelp() {
   requestAnimationFrame(() => ov.classList.add('on'));
   const close = () => { ov.classList.remove('on'); document.body.classList.remove('noscroll'); setTimeout(() => ov.remove(), 220); };
   ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-a=cancel]')) { e.preventDefault(); close(); } });
+}
+
+/* ---------- 血統證明照片辨識（v160）：從證明上的英文欄位找出資料，讓使用者勾選後填入表單 ---------- */
+const PED_LABELS = [
+  ['pedName', ['CAT NAME', "CAT'S NAME", 'REGISTERED NAME', 'NAME OF CAT']],
+  ['pedNo', ['REGISTRATION NUMBER', 'REGISTRATION NO', 'REG. NO', 'REG NO', 'REG #', 'REG#', 'NUMBER']],
+  ['pedDate', ['DATE REGISTERED', 'REGISTRATION DATE', 'REGISTERED', 'REG. DATE', 'REG DATE']],
+  ['birthday', ['DATE OF BIRTH', 'BIRTH DATE', 'BIRTHDATE', 'DOB', 'D.O.B.', 'D.O.B', 'BORN']],
+  ['sex', ['SEX', 'GENDER']],
+  ['chip', ['MICROCHIP NUMBER', 'MICROCHIP NO', 'MICROCHIP', 'CHIP NO', 'CHIP', 'ID#', 'ID #', 'ID NO']],
+  ['breed', ['BREED']],
+  ['pedColor', ['COLOR/PATTERN', 'COLOUR/PATTERN', 'COLOR', 'COLOUR']],
+  ['pedSire', ['SIRE']], ['pedDam', ['DAM']], ['pedBreeder', ['BREEDER']], ['_owner', ['OWNER']], ['_name', ['NAME']],
+];
+const PED_BREED_ZH = { 'british shorthair': '英國短毛貓', 'american shorthair': '美國短毛貓', 'scottish fold': '蘇格蘭摺耳貓', ragdoll: '布偶貓',
+  persian: '波斯貓', 'exotic shorthair': '異國短毛貓', exotic: '異國短毛貓', 'maine coon': '緬因貓', 'russian blue': '俄羅斯藍貓', munchkin: '曼赤肯',
+  bengal: '孟加拉貓', siamese: '暹羅貓', 'norwegian forest cat': '挪威森林貓', 'norwegian forest': '挪威森林貓', abyssinian: '阿比西尼亞貓',
+  'devon rex': '德文捲毛貓', sphynx: '斯芬克斯（無毛貓）' };
+function pedOrgOf(t) {
+  if (/\bTICA\b|International\s+Cat\s+Association/i.test(t)) return 'TICA';
+  if (/\bCFA\b|Cat\s+Fanciers.?\s+Association/i.test(t)) return 'CFA';
+  if (/\bWCF\b|World\s+Cat\s+Federation/i.test(t)) return 'WCF';
+  if (/\bFIFe\b|F[ée]d[ée]ration\s+Internationale\s+F[ée]line/i.test(t)) return 'FIFe';
+  if (/\bACFA\b|American\s+Cat\s+Fanciers/i.test(t)) return 'ACFA';
+  return '';
+}
+const PED_MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
+// 證明上的日期：美國協會（TICA、CFA、ACFA）寫 月/日/年，歐洲（WCF、FIFe）寫 日/月/年；有一邊大於 12 就以那邊為準
+function pedDate(v, org) {
+  const ok = (y, m, d) => y > 1980 && y < 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31 ? `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` : '';
+  let m = v.match(/(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})/);
+  if (m) return ok(+m[1], +m[2], +m[3]);
+  m = v.match(/(\d{1,2})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{4})/);
+  if (m) {
+    const a = +m[1], b = +m[2], y = +m[3];
+    if (a > 12) return ok(y, b, a);
+    if (b > 12) return ok(y, a, b);
+    return ['WCF', 'FIFe'].includes(org) ? ok(y, b, a) : ok(y, a, b);
+  }
+  m = v.match(/([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})/);
+  if (m && PED_MON[m[1].slice(0, 4).toLowerCase()] || m && PED_MON[m[1].slice(0, 3).toLowerCase()]) return ok(+m[3], PED_MON[m[1].slice(0, 4).toLowerCase()] || PED_MON[m[1].slice(0, 3).toLowerCase()], +m[2]);
+  m = v.match(/(\d{1,2})[\s-]+([A-Za-z]{3,9})\.?[\s-]+(\d{4})/);
+  if (m && PED_MON[m[2].slice(0, 3).toLowerCase()]) return ok(+m[3], PED_MON[m[2].slice(0, 3).toLowerCase()], +m[1]);
+  return '';
+}
+function parsePedigree(text) {
+  const org = pedOrgOf(text), out = {}, raw = {};
+  const alias = PED_LABELS.flatMap(([k, as]) => as.map(a => [a, k])).sort((x, y) => y[0].length - x[0].length);
+  const esc2 = s => s.replace(/[.*+?^${}()|[\]\\#]/g, '\\$&').replace(/ /g, '\\s*');
+  const re = new RegExp(`(^|[^A-Za-z])(${alias.map(a => esc2(a[0])).join('|')})\\s*([:：;])?`, 'gi');
+  const keyOf = s => { const n = s.replace(/\s+/g, ' ').toUpperCase().replace(/ ?# ?/, '#'); return (alias.find(a => a[0].replace(/ ?# ?/, '#') === n) || [])[1]; };
+  const lines = String(text || '').split(/\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/transfer\s+of\s+ownership|new\s+owner|payment\s+information/i.test(line)) break;   // 下面是轉讓表格，不讀
+    const hits = [];
+    let m; re.lastIndex = 0;
+    while ((m = re.exec(line))) {
+      const lab = m[2], k = keyOf(lab);
+      // 有冒號才不分大小寫；沒冒號時要整個大寫（證明上的欄位名稱），避免讀到一般句子裡的字
+      if (k && (m[3] || (lab === lab.toUpperCase() && lab.length > 2))) hits.push({ k, s: m.index + m[1].length, e: m.index + m[0].length });
+      if (m[0].length === 0) re.lastIndex++;
+    }
+    hits.forEach((h, j) => {
+      let v = line.slice(h.e, j + 1 < hits.length ? hits[j + 1].s : undefined).trim();
+      if (!v && j === hits.length - 1 && lines[i + 1] && !re.test(lines[i + 1])) v = lines[i + 1].trim();
+      re.lastIndex = 0;
+      // 去掉辨識時多讀到的雜訊：右邊遠處的零星符號（「British Shorthair      )」）、Not For Breeding 註記
+      v = v.replace(/\s*Not\s+For\s+Breeding.*$/i, '').replace(/(\s{4,}\S{1,2})+\s*$/, '')
+        .replace(/^[\s:：;|.\-]+|[\s|;]+$/g, '').replace(/\s+/g, ' ').trim();
+      if (v && !(h.k in raw)) raw[h.k] = v;
+    });
+  }
+  if (!raw.pedName && raw._name) raw.pedName = raw._name;
+  if (org) out.pedOrg = org;
+  for (const k of ['pedName', 'pedColor', 'pedSire', 'pedDam', 'pedBreeder']) if (raw[k] && /[A-Za-z0-9\u4e00-\u9fff]/.test(raw[k])) out[k] = raw[k];
+  const no = raw.pedNo && raw.pedNo.match(/[A-Z]{2,4}\s?\d[\d\s-]{4,}\d|\d[\d\s-]{4,}\d/i) || text.match(/\b[A-Z]{3}\s?\d{6}\s?\d{3}\b/);
+  if (no) out.pedNo = no[0].replace(/\s+/g, ' ').trim();
+  const chip = (raw.chip || '').replace(/[\s-]/g, '').match(/\d{9,15}/) || text.match(/\b\d{15}\b/);
+  if (chip) out.chip = chip[0];
+  if (raw.birthday) out.birthday = pedDate(raw.birthday, org);
+  if (raw.pedDate) out.pedDate = pedDate(raw.pedDate, org);
+  if (raw.sex) {
+    const s = raw.sex;
+    out.gender = /female|^f\b|母|queen/i.test(s) ? '母' : /male|^m\b|公|tom/i.test(s) ? '公' : '';
+    if (/neuter|spay|alter/i.test(s)) out.neut = 'yes';
+  }
+  if (raw.breed) { const b = raw.breed.replace(/\s+/g, ' ').trim(); out.breed = PED_BREED_ZH[b.toLowerCase()] || b; }
+  Object.keys(out).forEach(k => { if (!out[k]) delete out[k]; });
+  return out;
+}
+
+const PED_FILL = [['pedOrg', '登記協會'], ['pedNo', '證明號碼'], ['pedName', '登記名'], ['pedColor', '毛色'], ['pedSire', '父親'], ['pedDam', '母親'],
+  ['pedBreeder', '繁殖者／貓舍'], ['pedDate', '登記日期'], ['birthday', '生日'], ['gender', '性別'], ['neut', '結紮'], ['breed', '品種'], ['chip', '晶片號碼']];
+// 列出讀到的資料：表單空白或相同的預先勾選，和表單不同的不勾（顯示目前的值），按「填入」才改表單（還要按儲存才會存）
+function openPedFill(found, f) {
+  const cur = k => k === 'gender' || k === 'neut' ? (f.querySelector(`input[name=${k}]:checked`)?.value || '') : String(f.elements.namedItem(k)?.value || '').trim();
+  const show = (k, v) => !v ? '' : k === 'pedDate' || k === 'birthday' ? fmtDate(v) : k === 'neut' ? (v === 'yes' ? '已結紮' : '未結紮') : v;
+  const rows = PED_FILL.filter(([k]) => found[k]);
+  const ov = document.createElement('div');
+  ov.className = 'sheet-ov';
+  ov.innerHTML = `<form class="sheet" role="dialog" aria-label="從證明讀到的資料"><div class="grab"></div>
+    <h2 style="margin:0 0 4px">從證明讀到的資料</h2>
+    <p class="muted small" style="margin:0 0 10px">辨識可能有錯字，請對照證明確認。勾選的項目會填進表單，再按「儲存」才會存起來。</p>
+    <div class="pflist">${rows.map(([k, l]) => { const c0 = cur(k), same = c0 === found[k], on = !c0 || same;
+      return `<label class="pfrow"><input type="checkbox" data-k="${k}" ${on ? 'checked' : ''}><span class="pfl">${l}</span>
+        <span class="pfv"><b>${esc(show(k, found[k]))}</b>${c0 && !same ? `<small>目前：${esc(show(k, c0))}</small>` : same ? '<small>和目前相同</small>' : ''}</span></label>`; }).join('')}</div>
+    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary" id="pfok"></button></div></form>`;
+  document.body.appendChild(ov);
+  requestAnimationFrame(() => ov.classList.add('on'));
+  const form = ov.querySelector('form'), close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
+  const upd = () => { const n = $$('input[data-k]:checked', ov).length; $('#pfok', ov).textContent = n ? `填入 ${n} 項` : '填入'; $('#pfok', ov).disabled = !n; };
+  ov.addEventListener('change', upd); upd();
+  ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-a=cancel]')) close(); });
+  form.onsubmit = e => {
+    e.preventDefault();
+    const ks = $$('input[data-k]:checked', ov).map(x => x.dataset.k);
+    const order = ['gender', ...ks.filter(k => k !== 'gender')];   // 先選性別，結紮才能選
+    for (const k of order) {
+      if (!ks.includes(k)) continue;
+      const v = found[k];
+      if (k === 'gender' || k === 'neut') {
+        const r = f.querySelector(`input[name=${k}][value="${v}"]`);
+        if (r && !r.disabled) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }
+      } else if (k === 'pedOrg') {
+        const s = f.elements.namedItem('pedOrg'); s.value = [...s.options].some(o => o.value === v) ? v : '其他';
+      } else {
+        const el = f.elements.namedItem(k); if (!el) continue;
+        el.value = v; el.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    }
+    close();
+    toast(`已填入 ${ks.length} 項，請核對後按「儲存」`);
+  };
 }

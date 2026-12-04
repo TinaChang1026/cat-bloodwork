@@ -702,7 +702,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     </details>
     ${catsNoteHTML(s, cats)}
 
-    ${isNew ? '' : `${s.expiry ? `<div class="btnrow"><button type="button" class="btn" id="ics">${ic('calendar')} 最早到期日加入行事曆</button></div>` : ''}
+    ${isNew ? '' : `${s.expiry ? `<div class="btnrow"><button type="button" class="btn tint" id="ics">${ic('calendar')} 最早到期日加入行事曆</button></div>` : ''}
       <button type="button" id="del" class="btn danger block delbtn">刪除這個品項</button>`}
     <div class="savebar"><span id="savehint"></span><button class="btn primary" id="savebtn">儲存</button></div>
   </form>`, { title: isNew ? '新增用品' : '編輯用品', back: '#/supplies' });
@@ -1056,8 +1056,8 @@ function openSupCatSheet(c, cnt) {
       <div style="flex:1;min-width:0"><label class="field" style="margin:0 0 8px"><span>名稱</span><input name="label" value="${esc(cur.label)}" maxlength="12" placeholder="例如：玩具" required></label>
         <label class="field" style="margin:0"><span>預設單位</span><input name="unit" value="${esc(cur.unit)}" maxlength="6" placeholder="個"></label></div></div>
     <p class="muted small" style="margin:8px 0 0">預設單位只影響之後新增的用品，已存的用品單位不變。</p>
-    ${isNew ? '' : `<button type="button" class="btn danger" id="scdel" style="width:100%;margin-top:16px" ${last ? 'disabled' : ''}>刪除這個類別</button>`}
     <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">${isNew ? '新增' : '儲存'}</button></div>
+    ${isNew ? '' : `<button type="button" class="btn danger block delbtn" id="scdel" ${last ? 'disabled' : ''}>刪除這個類別</button>`}
   </form>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
@@ -1174,8 +1174,8 @@ const tagsOfAll = all => [...new Set(all.flatMap(tagsOf))];
 function nmSheet(title, body, onOk, extra = '') {
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
-  ov.innerHTML = `<form class="sheet nmsheet" role="dialog" aria-label="${esc(title)}"><div class="grab"></div><h2 style="margin:0 0 12px">${esc(title)}</h2>${body}${extra}
-    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div></form>`;
+  ov.innerHTML = `<form class="sheet nmsheet" role="dialog" aria-label="${esc(title)}"><div class="grab"></div><h2 style="margin:0 0 12px">${esc(title)}</h2>${body}
+    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>${extra}</form>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
   const f = ov.querySelector('form'), close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
@@ -1240,7 +1240,7 @@ function nmTagSheet(tag, tags, all, after) {
     if (tag in tl) { const nx = { ...tl }; if (!(v in nx)) nx[v] = tl[tag]; delete nx[tag]; await dbPut('kv', nx, 'supTagLow'); }
     for (const s of used) { const y = { ...s }; delete y.tag; y.tags = [...new Set(tagsOf(s).map(t => t === tag ? v : t))]; await dbPut('supplies', y); }
     toast(`已改成「${v}」`); after();
-  }, tag ? `<button type="button" class="btn danger" id="nmdel" style="width:100%;margin-top:16px">刪除這個標籤</button>` : '');
+  }, tag ? `<button type="button" class="btn danger block delbtn" id="nmdel">刪除這個標籤</button>` : '');
   const del = $('#nmdel', ov);
   if (del) del.onclick = async () => {
     if (!await askConfirm(`刪除標籤「${tag}」？${used.length ? `\n${used.length} 筆物品會拿掉這個標籤，物品本身不會刪除。` : ''}`, { ok: '刪除', danger: true })) return;

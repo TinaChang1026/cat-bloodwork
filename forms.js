@@ -20,7 +20,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   if (!c) return (location.hash = '#/');
   const fromView = id && q.get('from') === 'view';   // 從詳情頁按「編輯」進來：返回與儲存後回到詳情頁
   const back = fromView ? `#/event/${id}` : catURL(e.catId, { tab: 'calendar', day: e.date });
-  render(`${doneFlow ? `<div class="note">${ic('check', 'ic-s')} 記錄「${esc(vaxLabel(e))}」實際完成的日期，細節可以自由填寫。儲存後提醒就會停止，並依新的日期算出下次提醒。</div>` : ''}<form id="f" class="card">
+  render(`${doneFlow ? `<div class="note">${ic('check', 'ic-s')} 記錄「${esc(vaxLabel(e))}」實際完成的日期，細節可以自由填寫。儲存後提醒就會停止，並依新的日期算出下次提醒。</div>` : ''}<form id="f"><div class="card">
     <div class="field"><span class="muted small">類型</span><div class="typegrid">
       ${EVENT_TYPES.map(t => `<label class="typebtn"><input type="radio" name="type" value="${t.k}" ${t.k === e.type ? 'checked' : ''}><span>${icOf(t.icon)}<br>${t.label}</span></label>`).join('')}
     </div></div>
@@ -41,6 +41,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     <label class="field"><span id="tlabel">標題</span><input name="title" value="${esc(e.title)}"></label>
     <label class="field" id="nf"><span id="nlabel">備註</span><textarea name="note" class="autogrow">${esc(e.note)}</textarea></label>
     <div class="field" id="emedia"></div>
+    </div>
     ${id ? `<button type="button" id="del" class="btn danger block delbtn">刪除這筆紀錄</button>` : ''}
     <div class="savebar"><button class="btn primary">儲存</button></div>
   </form>`, { title: `${c.name} · ${id ? '編輯事件' : '新增事件'}`, back });
@@ -229,7 +230,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const extrasCard = `<div class="card" id="excard">
       <h3>其他項目 <span class="muted small" style="font-weight:400">— 清單裡沒有的，例如 PCR、快篩、尿檢</span></h3>
       <div id="exlist"></div>
-      <div class="btnrow" style="margin-top:8px"><button type="button" class="btn sm" id="exadd">＋ 新增一項</button></div>
+      <div class="btnrow" style="margin-top:8px"><button type="button" class="btn sm tint" id="exadd">＋ 新增一項</button></div>
       <details class="expick"><summary class="muted small">常見 PCR／快篩項目（點一下加入）</summary>
         <div class="chips">${PATHOGENS.filter(p => !p.item).map(p => `<button type="button" class="chipbtn" data-pn="${esc(p.name)}">${esc(p.name)}</button>`).join('')}</div></details>
     </div>
@@ -298,7 +299,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
         <label class="check"><input type="checkbox" id="onlyFilled"> 只顯示已填的項目</label>
         <label class="check"><input type="checkbox" id="showR"> 顯示／修改這份報告的參考範圍</label>
         <div class="muted small" style="margin-bottom:10px">藍色是自動填入、黃色是待核對。只填報告上有的項目，其他留空。可輸入「&lt;0.1」；快篩可填 Normal／Abnormal。</div>
-        <button type="button" class="btn block" id="shownum">顯示血檢數值項目</button>
+        <button type="button" class="btn block tint" id="shownum">顯示血檢數值項目</button>
         <div id="groups">${groupsHTML}</div>
         <datalist id="snapopts"><option value="Normal"><option value="Abnormal"></datalist>
       </div>
@@ -465,18 +466,18 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       <div class="rvlist">${list.map(([k, x]) => {
         const it = itemOf(k), row = rowOf(k), cur = $('.val', row).value, lo = $('.lo', row).value, hi = $('.hi', row).value;
         let msg = '', act = '';
-        if (x.type === 'conflict') { msg = `另一次匯入讀到 ${esc(x.nv)}，目前保留 ${esc(x.old)}${x.touched ? '（你修改過）' : ''}`; act = `<button type="button" class="btn sm" data-rv="use">改用 ${esc(x.nv)}</button>`; }
+        if (x.type === 'conflict') { msg = `另一次匯入讀到 ${esc(x.nv)}，目前保留 ${esc(x.old)}${x.touched ? '（你修改過）' : ''}`; act = `<button type="button" class="btn sm tint" data-rv="use">改用 ${esc(x.nv)}</button>`; }
         else if (x.type === 'sug') {
           msg = '可能少了小數點：' + [x.value ? `數值 ${esc(cur)} → ${esc(x.value)}` : '', x.range ? `範圍 ${esc(lo)}–${esc(hi)} → ${fmtNum(x.range[0])}–${fmtNum(x.range[1])}` : ''].filter(Boolean).join('，');
-          act = `<button type="button" class="btn sm" data-rv="use">套用建議</button>`;
+          act = `<button type="button" class="btn sm tint" data-rv="use">套用建議</button>`;
         }
-        else if (x.type === 'unit') { msg = `報告單位是 ${esc(x.unit)}，平常是 ${esc(it.unit)}，數值不能直接比較。存檔時會記下這個單位，這次不放進趨勢圖。`; act = `<button type="button" class="btn sm" data-rv="sameunit">單位其實一樣</button>`; }
+        else if (x.type === 'unit') { msg = `報告單位是 ${esc(x.unit)}，平常是 ${esc(it.unit)}，數值不能直接比較。存檔時會記下這個單位，這次不放進趨勢圖。`; act = `<button type="button" class="btn sm tint" data-rv="sameunit">單位其實一樣</button>`; }
         else if (x.type === 'suspect') msg = '數值或參考範圍和常見值差很多，可能對錯列或單位不同';
         else msg = x.low ? '這一格辨識信心較低，請對照原始報告' : '照片辨識結果，請對照原始報告';
         return `<div class="rvrow" data-k="${esc(k)}">
           <div class="rvt"><b>${esc(it.abbr)}</b><small>${esc(it.name)}${it.unit ? ' · ' + esc(it.unit) : ''}</small><span class="rvv">${esc(cur)}</span></div>
           <div class="rvmsg">${msg}</div>
-          <div class="rvact">${act}<button type="button" class="btn sm" data-rv="ok">沒問題</button><button type="button" class="btn sm" data-rv="edit">修改</button></div>
+          <div class="rvact">${act}<button type="button" class="btn sm tint" data-rv="ok">沒問題</button><button type="button" class="btn sm tint" data-rv="edit">修改</button></div>
         </div>`;
       }).join('')}</div>`;
     $$('#review [data-rv]').forEach(b => b.onclick = () => {
@@ -736,7 +737,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       if (tries <= 2) { toast(`接著辨識剩下的 ${files.length} 張`); runImport(files, d.pending.auto, tries); return; }
       pending = d.pending;
       setStatus(`<div class="w">辨識一直被中斷（可能是手機記憶體不足），還有 ${files.length} 張沒有辨識。可以先到「設定」把辨識引擎改成「快速」，再回來重試。</div>
-        <button type="button" class="btn" id="resumeOcr" style="margin-top:8px">重新辨識剩下的 ${files.length} 張</button>`);
+        <button type="button" class="btn tint" id="resumeOcr" style="margin-top:8px">重新辨識剩下的 ${files.length} 張</button>`);
       $('#resumeOcr').onclick = () => { setStatus(''); runImport(files, d.pending.auto, 0); };
     }
   };
