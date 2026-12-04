@@ -35,7 +35,7 @@ async function viewEventForm(id, catId, date, type, isRange) {
   f0.addEventListener('change', syncW); syncW();
   $('#f').onsubmit = async ev => {
     ev.preventDefault();
-    if (media.busy) return toast('照片／影片還在處理中');
+    if (media.busy) return toast('附件還在處理中');
     const fd = new FormData(ev.target);
     e.date = fd.get('date'); e.type = fd.get('type');
     e.title = String(fd.get('title') || '').trim(); e.note = String(fd.get('note') || '').trim();
@@ -49,7 +49,7 @@ async function viewEventForm(id, catId, date, type, isRange) {
     location.hash = catURL(e.catId, { tab: 'calendar', day: e.date });
   };
   if (id) $('#del').onclick = async () => {
-    if (!confirm(media.list.length ? '刪除這個事件和它的照片／影片？' : '刪除這個事件？')) return;
+    if (!confirm(media.list.length ? '刪除這個事件和它的附件？' : '刪除這個事件？')) return;
     await deleteEvent(id); toast('已刪除'); location.hash = back;
   };
 }

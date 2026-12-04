@@ -129,6 +129,8 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 
 → v53 日常紀錄可加照片／影片：快速記錄面板與完整事件表單都有「照片／影片（選填）」欄位（`mediaField`，core.js），可一次選多個；照片用 `compressImage` 壓縮，影片存原檔、上限 50 MB（`VIDEO_MAX_MB`，太大會提醒先剪短），封面用 `videoPoster` 取 0.5 秒畫面（讀不到就顯示影片圖示）。只有照片／影片、沒選狀況也能儲存。紀錄時間軸卡片顯示最多 4 張小縮圖（`mediaStrip`，log.js），影片有播放符號；點縮圖在檢視器裡看（影片用內建播放器，可「分享／儲存影片」，不套用縮放）。備份：`validateBackup` 的附件可以屬於報告或紀錄；手動匯出照常把影片轉成文字放進檔案（檔案會變大）；Dropbox 影片改成原檔上傳 `/files/{id}.bin`＋說明檔 `/files/{id}.json`（`raw: true`），還原時下載原檔，`importBackupData` 也接受直接給的 `blob`。新增圖示 `video`、`play`。測試：本機 Chromium 模擬 iPhone，用畫布產生的照片與 MediaRecorder 錄的 webm 影片測新增、編輯、移除、刪除（照片一起刪）、手動備份往返、模擬 Dropbox 上傳與還原、50 MB 上限、完整事件表單。**尚未在真機 Safari 測過**（iPhone 的 .mov／HEVC 封面擷取、大影片的記憶體）。
 
+→ v54 日常紀錄的附件也可以是 PDF 和其他文件（Word、Excel…）：欄位改名「照片／影片／文件（選填）」，選檔不設 accept（iOS 會出現相簿、拍照錄影、檔案三種來源）。PDF 用 `processFile(file, false)` 產生每頁縮圖（沒網路時照存，只是沒縮圖），kind `pdf`；其他檔案 kind `file`，上限 30 MB（`FILE_MAX_MB`）。檢視器：PDF 一頁一頁看；其他檔案顯示檔名與「無法在 app 裡預覽，請按分享／開啟原檔」（`.fileview`）。Dropbox 除了照片以外的附件（影片、PDF、文件，含報告的 PDF）都改成原檔上傳 `.bin`＋說明檔，舊的 JSON 格式照樣能還原。測試：本機 Chromium 模擬 iPhone，自製 1 頁 PDF＋2 KB 的 .docx，測新增、縮圖、時間軸、檢視器、模擬 Dropbox 上傳還原（大小與類型一致）、30 MB 上限。尚未在真機測。
+
 ## 目前待辦／已知限制
 
 - Dropbox 只用模擬伺服器測過，使用者尚未實際連結（需要使用者自己在 Dropbox 開發者網站建立 App folder 型 app、勾選 files.metadata.read／files.content.write／files.content.read，再把 App key 貼進 app 設定）。

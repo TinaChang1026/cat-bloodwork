@@ -830,3 +830,9 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .lmedia .more { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.5); color: #fff; font-weight: 600; font-size: 14px; }
 .viewer.vidview .vpages { justify-content: center; min-height: calc(100% - 60px); }
 .viewer.vidview video { width: 100%; max-height: calc(100vh - 90px); background: #000; border-radius: 8px; }
+
+/* ===== v54：紀錄的文件附件 ===== */
+.viewer .fileview { color: #fff; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; margin-top: 30vh; padding: 0 24px; }
+.viewer .fileview .ic { width: 48px; height: 48px; color: #ccc; }
+.viewer .fileview b { font-size: 17px; word-break: break-all; }
+.viewer .fileview span { font-size: 14px; color: #bbb; line-height: 1.6; }

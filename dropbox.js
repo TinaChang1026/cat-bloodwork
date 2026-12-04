@@ -103,10 +103,10 @@ async function dbxAutoBackup(force = false) {
     const uploaded = new Set(s.uploaded || []);
     for (const p of await dbAll('photos')) {
       if (uploaded.has(p.id)) continue;
-      if (p.kind === 'video') {
-        // 影片原檔直接上傳（不轉成文字，省記憶體也省空間），另存一個說明檔
+      if (p.kind && p.kind !== 'image') {
+        // 影片、PDF、文件：原檔直接上傳（不轉成文字，省記憶體也省空間），另存一個說明檔（含縮圖）
         await dbxUpload(`/files/${p.id}.bin`, p.blob);
-        await dbxUpload(`/files/${p.id}.json`, JSON.stringify({ id: p.id, reportId: p.reportId, kind: 'video', name: p.name || '', type: p.blob.type || 'video/quicktime', raw: true,
+        await dbxUpload(`/files/${p.id}.json`, JSON.stringify({ id: p.id, reportId: p.reportId, kind: p.kind, name: p.name || '', type: p.blob.type || 'application/octet-stream', raw: true,
           previews: p.previews ? await Promise.all(p.previews.map(blobToDataURL)) : undefined }));
       } else await dbxUpload(`/files/${p.id}.json`, JSON.stringify(await photoToJSON(p)));
       uploaded.add(p.id);
@@ -134,7 +134,7 @@ async function dbxRestore(path, onProgress = () => {}) {
     onProgress(`下載報告照片 ${i + 1}/${refs.length}…`);
     try {
       const m = JSON.parse(await dbxDownload(`/files/${refs[i].id}.json`));
-      if (m.raw) m.blob = new Blob([await dbxDownload(`/files/${m.id}.bin`, true)], { type: m.type || 'video/quicktime' });
+      if (m.raw) m.blob = new Blob([await dbxDownload(`/files/${m.id}.bin`, true)], { type: m.type || (m.kind === 'video' ? 'video/quicktime' : 'application/octet-stream') });
       full.push(m);
     } catch { /* 照片遺失就略過 */ }
   }

@@ -289,7 +289,7 @@ function openAttachment(p) {
   v.innerHTML = `<div class="vbar"><button class="btn" data-a="close">✕ 關閉</button>
       ${p.kind !== 'image' ? `<button class="btn" data-a="share">${vid ? '分享／儲存影片' : '分享／開啟原檔'}</button>` : ''}</div>
     <div class="vpages">${vid ? `<video src="${urls[0]}" controls playsinline autoplay></video>`
-      : urls.map(u => `<img src="${u}" alt="">`).join('') || `<p style="color:#fff">${esc(p.name)}</p>`}</div>`;
+      : urls.map(u => `<img src="${u}" alt="">`).join('') || `<div class="fileview">${ic('doc')}<b>${esc(p.name || '檔案')}</b><span>這種檔案無法在 app 裡預覽，<br>請按上方「分享／開啟原檔」用其他 App 打開。</span></div>`}</div>`;
   v.onclick = async e => {
     const a = e.target.dataset.a;
     if (a === 'share') { await shareOrDownload(new File([p.blob], p.name || (vid ? 'video.mov' : 'report'), { type: p.blob.type })); return; }
@@ -301,7 +301,7 @@ function openAttachment(p) {
 
 /* ---------- 紀錄的照片／影片 ---------- */
 // 和報告附件存在同一個 photos 表，reportId 放「紀錄的 id」，所以備份、Dropbox、刪除都沿用同一套
-const VIDEO_MAX_MB = 50;
+const VIDEO_MAX_MB = 50, FILE_MAX_MB = 30;
 const isVideoFile = f => /^video\//.test(f.type || '') || /\.(mov|mp4|m4v|webm|3gp)$/i.test(f.name || '');
 // 影片封面：取 0.5 秒的畫面做縮圖；讀不到（格式不支援、逾時）就用影片圖示
 function videoPoster(file) {
@@ -326,7 +326,7 @@ function videoPoster(file) {
     v.src = u;
   });
 }
-// 選到的檔案 → 附件；照片會壓縮，影片原檔保存（太大會拒絕）
+// 選到的檔案 → 附件；照片會壓縮，影片與文件原檔保存（太大會拒絕）；PDF 另外產生每頁縮圖
 async function fileToMedia(file, ownerId) {
   if (isVideoFile(file)) {
     if (file.size > VIDEO_MAX_MB * 1048576) {
@@ -338,17 +338,29 @@ async function fileToMedia(file, ownerId) {
     return { id: uid(), reportId: ownerId, kind: 'video', name: file.name || 'video.mov',
       blob: new Blob([file], { type: file.type || 'video/quicktime' }), previews: poster ? [poster] : undefined };
   }
-  if (!/^image\//.test(file.type || '') && !/\.(jpe?g|png|heic|heif|webp|gif)$/i.test(file.name || '')) return null;
-  return { id: uid(), reportId: ownerId, kind: 'image', name: file.name || 'photo.jpg', blob: await compressImage(file) };
+  if (/^image\//.test(file.type || '') || /\.(jpe?g|png|heic|heif|webp|gif)$/i.test(file.name || ''))
+    return { id: uid(), reportId: ownerId, kind: 'image', name: file.name || 'photo.jpg', blob: await compressImage(file) };
+  if (file.size > FILE_MAX_MB * 1048576) {
+    alert(`「${file.name || '檔案'}」太大（${(file.size / 1048576).toFixed(0)} MB），上限 ${FILE_MAX_MB} MB。`);
+    return null;
+  }
+  const blob = new Blob([file], { type: file.type || 'application/octet-stream' });
+  if (isPdf(file)) {
+    // 用報告匯入同一套 pdf.js 產生縮圖；沒網路或檔案有問題時照樣存原檔，只是沒有縮圖
+    let previews;
+    try { previews = (await processFile(file, false)).att.previews; } catch { previews = undefined; }
+    return { id: uid(), reportId: ownerId, kind: 'pdf', name: file.name || 'document.pdf', blob, previews: previews?.length ? previews : undefined };
+  }
+  return { id: uid(), reportId: ownerId, kind: 'file', name: file.name || '檔案', blob };
 }
-// 照片／影片欄位：box 會畫出縮圖與「加入」按鈕；回傳的 st 在儲存時用 st.added、st.removed
+// 附件欄位（照片、影片、PDF、其他文件）：box 會畫出縮圖與「加入」按鈕；回傳的 st 在儲存時用 st.added、st.removed
 function mediaField(box, existing, ownerId) {
   const st = { list: [...existing], added: [], removed: new Set(), busy: false };
   const draw = () => {
-    box.innerHTML = `<span class="muted small">照片／影片（選填）</span>
+    box.innerHTML = `<span class="muted small">照片／影片／文件（選填）</span>
       <div class="photos media">${st.list.map(p => attThumb(p, true)).join('')}
         <label class="ph addm">${ic('camera')}<small>${st.busy ? '處理中…' : '加入'}</small>
-          <input type="file" accept="image/*,video/*" multiple hidden ${st.busy ? 'disabled' : ''}></label></div>`;
+          <input type="file" multiple hidden ${st.busy ? 'disabled' : ''}></label></div>`;
   };
   box.addEventListener('click', ev => {
     const ph = ev.target.closest('.ph[data-id]');
@@ -356,7 +368,7 @@ function mediaField(box, existing, ownerId) {
     ev.preventDefault(); ev.stopPropagation();
     const p = st.list.find(x => x.id === ph.dataset.id);
     if (ev.target.closest('.rm')) {
-      if (!confirm(p.kind === 'video' ? '移除這段影片？' : '移除這張照片？')) return;
+      if (!confirm(p.kind === 'video' ? '移除這段影片？' : p.kind === 'image' ? '移除這張照片？' : `移除「${p.name || '這個檔案'}」？`)) return;
       st.list = st.list.filter(x => x !== p);
       if (st.added.includes(p)) st.added = st.added.filter(x => x !== p); else st.removed.add(p.id);
       draw();

@@ -89,7 +89,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
     const a = ev.target.closest('[data-a]')?.dataset.a;
     if (ev.target === ov || a === 'cancel') return close();
     if (a === 'full') { close(); return; }
-    if (a === 'del' && confirm(media.list.length ? '刪除這筆紀錄和它的照片／影片？' : '刪除這筆紀錄？')) { await deleteEvent(e.id); close(); toast('已刪除'); route(); return; }
+    if (a === 'del' && confirm(media.list.length ? '刪除這筆紀錄和它的附件？' : '刪除這筆紀錄？')) { await deleteEvent(e.id); close(); toast('已刪除'); route(); return; }
     if (cb) { e.catId = cb.dataset.cat; $$('.sheetcats button', ov).forEach(b => b.classList.toggle('on', b === cb)); }
     if (t) {
       sync();
@@ -108,7 +108,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
   });
   f.onsubmit = async ev => {
     ev.preventDefault(); sync();
-    if (media.busy) return toast('照片／影片還在處理中');
+    if (media.busy) return toast('附件還在處理中');
     const c = LOG_CFG[e.type], hasMedia = media.list.length > 0;
     if (c?.tags && !e.tags.length && !e.note && !hasMedia) return toast('請選擇狀況');
     if (e.type === 'water' && !(e.value > 0)) return toast('請輸入喝水量');
@@ -135,9 +135,9 @@ function mediaStrip(list) {
   if (!list?.length) return '';
   const show = list.slice(0, 4);
   return `<div class="lmedia">${show.map((p, i) => {
-    const img = p.kind === 'video' ? p.previews?.[0] : p.blob;
+    const img = p.kind === 'video' || p.kind === 'pdf' ? p.previews?.[0] : p.kind === 'image' ? p.blob : null;
     const more = i === show.length - 1 && list.length > show.length ? `<span class="more">+${list.length - show.length}</span>` : '';
-    return `<span class="lm">${img ? `<img src="${blobURL(img)}" alt="">` : ic(p.kind === 'video' ? 'video' : 'photo')}${p.kind === 'video' ? `<i>${ic('play')}</i>` : ''}${more}</span>`;
+    return `<span class="lm">${img ? `<img src="${blobURL(img)}" alt="">` : ic(p.kind === 'video' ? 'video' : p.kind === 'image' ? 'photo' : 'doc')}${p.kind === 'video' ? `<i>${ic('play')}</i>` : ''}${more}</span>`;
   }).join('')}</div>`;
 }
 async function viewLog(q) {
@@ -192,7 +192,7 @@ async function viewLog(q) {
       const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : e.type === 'weight' ? `href="${catURL(e.catId, { tab: 'weight', edit: e.id })}"` : `href="#/event/${e.id}/edit"`;
       h += `<a class="logrow ${abn ? 'abn' : ''}" ${attrs}><span class="evi">${icOf(t.icon)}</span><div class="lmain">
         <div class="row-between"><b>${t.label}紀錄 ${chip}</b><span class="muted small">${e.time || ''}</span></div>
-        <div>${esc(evSummary(e)) || `<span class="muted">${mediaOf[e.id] ? `照片／影片 ${mediaOf[e.id].length} 個` : '—'}</span>`}${abn ? ' <span class="badge bad">異常</span>' : ''}${e.isRange ? `<span class="muted small"> · 到 ${e.endDate ? fmtDate(e.endDate) : '持續中'}</span>` : ''}</div>
+        <div>${esc(evSummary(e)) || `<span class="muted">${mediaOf[e.id] ? `附件 ${mediaOf[e.id].length} 個` : '—'}</span>`}${abn ? ' <span class="badge bad">異常</span>' : ''}${e.isRange ? `<span class="muted small"> · 到 ${e.endDate ? fmtDate(e.endDate) : '持續中'}</span>` : ''}</div>
         ${e.note ? `<div class="muted small clamp">${esc(e.note)}</div>` : ''}${mediaStrip(mediaOf[e.id])}</div></a>`;
     }
   }
