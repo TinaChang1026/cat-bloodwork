@@ -115,6 +115,8 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 
 → v46 底部選單三個圖示線條粗細統一，拿掉各自的 `stroke-width`，和全 App 圖示一樣用 `.ic` 的 1.8。
 
+→ v47 日期／時間欄位在 iOS 不再凸出（`appearance: none`、`min-width: 0`、靠左對齊）；報告詳情的原始報告照片改成和編輯表單一樣的三欄等大縮圖（`.repph`，從頂端裁切），拿掉第一張大圖；報告底部摘要只留「報告日期（完整 2025/07/31）」與「需注意」兩欄（`.sumbar.two`）。
+
 ## 目前待辦／已知限制
 
 - Dropbox 只用模擬伺服器測過，使用者尚未實際連結（需要使用者自己在 Dropbox 開發者網站建立 App folder 型 app、勾選 files.metadata.read／files.content.write／files.content.read，再把 App key 貼進 app 設定）。

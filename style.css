@@ -792,3 +792,12 @@ body { overflow-x: hidden; overflow-x: clip; touch-action: pan-x pan-y; }
 .viewer.zoomed { overflow: hidden; touch-action: none; }
 .viewer .vpages img { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .viewer .vbar { z-index: 2; }
+
+/* v47 日期欄位不凸出、報告照片整齊排列、報告底部摘要兩欄 */
+input[type=date], input[type=time] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; min-height: 46px; text-align: left; }
+input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-and-time-value { text-align: left; margin: 0; }
+.frow input[type=date] { width: auto; }
+.repph { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.repph .ph { aspect-ratio: 3/4; border: 1px solid var(--line); cursor: zoom-in; }
+.repph img { object-position: top center; }
+.sumbar.two { grid-template-columns: repeat(2, 1fr); }

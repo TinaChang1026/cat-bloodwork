@@ -181,7 +181,6 @@ async function tabReports(ctx, q) {
   const style = q.get('style') || 'card', onlyAbn = q.get('only') === '1';
   const cards = reportCardsHTML(ctx, r, onlyAbn);
   const pu = ch => catURL(id, { tab: 'reports', view: 'paged', i, style, only: onlyAbn ? '1' : '', ...ch });
-  const firstImg = photos.find(p => (p.kind || 'image') === 'image' || p.previews?.length);
   return {
     html: segH + nav + `<div id="page">
       <div class="card"><div class="row-between">
@@ -189,19 +188,19 @@ async function tabReports(ctx, q) {
         ${r.note ? `<div style="margin-top:8px;white-space:pre-wrap">${esc(r.note)}</div>` : ''}
       </div>
       ${photos.length ? `<div class="card"><h3>原始報告</h3>
-        ${firstImg ? `<div class="bigphoto" data-id="${firstImg.id}"><img src="${blobURL(firstImg.kind === 'pdf' ? firstImg.previews[0] : firstImg.blob)}" alt="報告照片"><span class="zoom">${ic('zoom', 'ic-s')} 點擊放大</span></div>` : ''}
-        ${photos.length > (firstImg ? 1 : 0) ? `<div class="photos" style="margin-top:8px">${photos.filter(p => p !== firstImg).map(p => attThumb(p)).join('')}</div>` : ''}</div>` : ''}
+        <div class="photos repph">${photos.map(p => attThumb(p)).join('')}</div>
+        <div class="muted small" style="margin-top:8px">點照片可以放大查看</div></div>` : ''}
       ${cards.total ? `<div class="row-between" style="margin:4px 0 10px;gap:8px">
         <div class="unitseg"><a class="${style === 'card' ? 'on' : ''}" href="${pu({ style: 'card' })}">卡片</a><a class="${style === 'table' ? 'on' : ''}" href="${pu({ style: 'table', only: '' })}">表格</a></div>
         ${style === 'card' ? `<div class="unitseg"><a class="${!onlyAbn ? 'on' : ''}" href="${pu({ only: '' })}">全部</a><a class="${onlyAbn ? 'on' : ''}" href="${pu({ only: '1' })}">需注意 ${cards.abnTotal}</a></div>` : ''}
       </div>` : ''}
       ${style === 'table' ? reportTablesHTML(ctx, r) : cards.html}
-      ${cards.total ? `<div class="sumbar"><div><b>${cards.total}</b><span>檢測項目</span></div><div><b class="${cards.abnTotal ? 'flag-H' : ''}">${cards.abnTotal}</b><span>需注意</span></div><div><b>${fmtDate(r.date).slice(2)}</b><span>報告日期</span></div></div>
+      ${cards.total ? `<div class="sumbar two"><div><b>${fmtDate(r.date)}</b><span>報告日期</span></div><div><b class="${cards.abnTotal ? 'flag-H' : ''}">${cards.abnTotal}</b><span>需注意</span></div></div>
         <p class="muted small">說明為一般衛教資訊，幫助你在看診前先了解，不能取代獸醫診斷；請以報告上的參考範圍與醫師判讀為準。點任一張卡片可以看完整說明。</p>` : ''}
       <div class="btnrow"><a class="btn primary" href="#/report/${r.id}/edit">編輯</a><button id="del" class="btn danger">刪除</button></div>
       </div>`,
     after() {
-      $$('.photos .ph, .bigphoto').forEach(el => el.onclick = () => openAttachment(photos.find(p => p.id === el.dataset.id)));
+      $$('.photos .ph').forEach(el => el.onclick = () => openAttachment(photos.find(p => p.id === el.dataset.id)));
       $('#del').onclick = async () => {
         if (!confirm(`確定刪除 ${fmtDate(r.date)} 的報告？`)) return;
         await deleteReport(r.id); toast('已刪除'); goReplace(catURL(id, { tab: 'reports', view: 'list' }));
