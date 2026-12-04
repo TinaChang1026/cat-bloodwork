@@ -628,7 +628,7 @@ async function route() {
     if (p[0] === 'cat') return await viewCat(p[1], q);
     if (p[0] === 'report' && p[1] === 'new') return await viewReportForm(null, q.get('cat'), q);
     if (p[0] === 'report' && p[2] === 'edit') return await viewReportForm(p[1]);
-    if (p[0] === 'report') return await gotoReport(p[1]);
+    if (p[0] === 'report') return await gotoReport(p[1], q);
     if (p[0] === 'event' && p[1] === 'new') return await viewEventForm(null, q.get('cat'), q.get('date'), q.get('type'), q.get('range'), q);
     if (p[0] === 'supplies') return await viewSupplies(q);
     if (p[0] === 'log') { q.set('sec', 'daily'); return goReplace('#/rec?' + q); }
@@ -650,12 +650,13 @@ async function route() {
     updateBadge().catch(() => {});
   }
 }
-async function gotoReport(id) {
+// q 的 from：從日曆、總覽等其他頁打開時，左上角返回回到原本那頁（v90）
+async function gotoReport(id, q = new URLSearchParams()) {
   const r = await dbGet('reports', id);
   if (!r) return location.replace('#/');
   const ctx = await loadCat(r.catId);
   const i = ctx.reports.length - 1 - ctx.reports.findIndex(x => x.id === id);
-  location.replace(catURL(r.catId, { tab: 'reports', view: 'paged', i }));
+  location.replace(catURL(r.catId, { tab: 'reports', view: 'paged', i, from: q.get('from') || '' }));
 }
 
 // 選擇面板（取代 confirm 的兩個選項不夠時用）：回傳按下的 key；按取消或點背景回傳 null

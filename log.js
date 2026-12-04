@@ -193,7 +193,7 @@ async function viewLog(q, wrap = {}) {
     const chip = cats.length > 1 ? `<span class="catchip">${avatarHTML(c, 22)}${esc(c.name)}</span>` : '';
     if (x.kind === 'r') {
       const r = x.r, n = Object.keys(r.values || {}).length + (r.extras || []).length, ab = abnormalKeys(r).length;
-      h += `<a class="logrow" href="#/report/${r.id}"><span class="evi">${icOf(repKind(r).icon)}</span><div class="lmain">
+      h += `<a class="logrow" href="#/report/${r.id}?from=${encodeURIComponent(location.hash)}"><span class="evi">${icOf(repKind(r).icon)}</span><div class="lmain">
         <div class="row-between"><b>${esc(repTitle(r))} ${chip}</b><span class="muted small"></span></div>
         <div class="muted">${n ? `${n} 項指標` : '留存檔案'}${ab ? ` · <span class="flag-H">${ab} 項異常</span>` : ''}</div></div></a>`;
     } else {

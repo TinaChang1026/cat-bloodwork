@@ -171,16 +171,16 @@ async function tabReports(ctx, q) {
   }
 
   // 逐份
-  const i = Math.min(Math.max(+q.get('i') || 0, 0), desc.length - 1), r = desc[i];
+  const i = Math.min(Math.max(+q.get('i') || 0, 0), desc.length - 1), r = desc[i], from = q.get('from') || '';
   const nav = `<div class="pager">
-    ${i < desc.length - 1 ? `<a class="btn" href="${catURL(id, { tab: 'reports', view: 'paged', i: i + 1 })}">‹ 較舊</a>` : '<span class="btn ghost">‹ 較舊</span>'}
+    ${i < desc.length - 1 ? `<a class="btn" href="${catURL(id, { tab: 'reports', view: 'paged', i: i + 1, from })}">‹ 較舊</a>` : '<span class="btn ghost">‹ 較舊</span>'}
     <span class="muted">${i + 1} / ${desc.length}</span>
-    ${i > 0 ? `<a class="btn" href="${catURL(id, { tab: 'reports', view: 'paged', i: i - 1 })}">較新 ›</a>` : '<span class="btn ghost">較新 ›</span>'}
+    ${i > 0 ? `<a class="btn" href="${catURL(id, { tab: 'reports', view: 'paged', i: i - 1, from })}">較新 ›</a>` : '<span class="btn ghost">較新 ›</span>'}
   </div>`;
   const photos = byOrder(await dbByIdx('photos', 'reportId', r.id));
   const style = q.get('style') || 'card', onlyAbn = q.get('only') === '1';
   const cards = reportCardsHTML(ctx, r, onlyAbn);
-  const pu = ch => catURL(id, { tab: 'reports', view: 'paged', i, style, only: onlyAbn ? '1' : '', ...ch });
+  const pu = ch => catURL(id, { tab: 'reports', view: 'paged', i, style, only: onlyAbn ? '1' : '', from, ...ch });
   return {
     html: segH + nav + `<div id="page">
       <div class="card"><div class="row-between">
@@ -240,7 +240,7 @@ async function tabReports(ctx, q) {
         const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
         if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
         const ni = dx < 0 ? i + 1 : i - 1;   // 往左滑 = 較舊
-        if (ni >= 0 && ni < desc.length) location.replace(catURL(id, { tab: 'reports', view: 'paged', i: ni }));
+        if (ni >= 0 && ni < desc.length) location.replace(catURL(id, { tab: 'reports', view: 'paged', i: ni, from }));
       });
     },
   };

@@ -161,7 +161,7 @@ async function tabOverview(ctx) {
       <div class="muted small">${dw != null ? `較上次 ${dw > 0 ? '+' : dw < 0 ? '−' : '±'}${wFmt(Math.abs(dw), wu)} ${W_UNITS[wu].label}` : ''}</div>
       <div class="muted small">${fmtDate(lw.date)}</div></a>`
     : `<a class="card stat" href="${catURL(cat.id, { tab: 'weight', add: 1 })}"><div class="muted small">最新體重</div><div class="sv muted">—</div><div class="small acc">＋ 記錄體重</div></a>`;
-  const rCard = last ? `<a class="card stat" href="#/report/${encodeURIComponent(last.id)}"><div class="muted small">最近檢驗</div>
+  const rCard = last ? `<a class="card stat" href="#/report/${encodeURIComponent(last.id)}?from=${encodeURIComponent(catURL(cat.id))}"><div class="muted small">最近檢驗</div>
       <div class="sv">${fmtDate(last.date).slice(5)}<small> ${last.date.slice(0, 4)}</small></div>
       <div class="muted small ell">${esc(REPORT_KINDS.find(k => k.k === (last.kind || 'blood'))?.label || '')}${last.clinic ? '・' + esc(last.clinic) : ''}</div>
       <div>${badgeHTML(last)}</div></a>`
