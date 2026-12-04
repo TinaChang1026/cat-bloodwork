@@ -215,6 +215,87 @@ async function dbxRestore(path, onProgress = () => {}) {
   }
   return ok;
 }
+/* ---------- 清理已刪除的附件 ----------
+   app 裡刪掉的照片，Dropbox 的 files 資料夾還留著。只有「這支手機沒有、而且 Dropbox 上每一份備份都用不到」的才算可以清理；
+   還被舊備份用到的另外列出（刪掉後，還原那份舊備份會少這些附件），要使用者再確認才刪。 */
+const fmtMB = b => !b ? '0 KB' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+async function dbxScanFiles(onProgress = () => {}) {
+  if (!(await dbAll('cats')).length) throw new Error('手機上還沒有貓咪資料，先不清理（請先還原資料）');
+  onProgress('讀取 Dropbox 附件清單…');
+  const files = await dbxList('/files');
+  const local = new Set((await dbAll('photos')).map(p => p.id));
+  const backups = await dbxBackupList();
+  const inBackup = new Set();
+  for (const [i, f] of backups.entries()) {
+    onProgress(`檢查備份 ${i + 1} / ${backups.length}…`);
+    let d;   // 讀不到就整個停止，不猜
+    try { d = JSON.parse(await dbxDownload(f.path_lower)); } catch { throw new Error(`備份「${f.info.label}」讀不到，為了安全先不清理，請稍後再試`); }
+    (d.photos || []).forEach(r => r && r.id && inBackup.add(r.id));
+  }
+  const byId = new Map();
+  files.forEach(f => {
+    const m = f.name.match(/^(.+)\.(json|bin)$/); if (!m) return;
+    const g = byId.get(m[1]) || { id: m[1], paths: [], size: 0 };
+    g.paths.push(f.path_lower); g.size += f.size || 0; byId.set(m[1], g);
+  });
+  const all = [...byId.values()], sum = l => l.reduce((a, g) => a + g.size, 0);
+  const free = all.filter(g => !local.has(g.id) && !inBackup.has(g.id));
+  const old = all.filter(g => !local.has(g.id) && inBackup.has(g.id));
+  return { total: all.length, totalSize: sum(all), used: all.length - free.length - old.length, free, freeSize: sum(free), old, oldSize: sum(old) };
+}
+async function dbxDeleteGroups(groups, onProgress = () => {}) {
+  let n = 0;
+  for (const [i, g] of groups.entries()) {
+    onProgress(`清理中 ${i + 1} / ${groups.length}…`);
+    for (const path of g.paths) await dbxCall('/files/delete_v2', { path }).catch(e => { if (!/not_found/.test(e.message)) throw e; });
+    n++;
+  }
+  const s = await dbxState(), gone = new Set(groups.map(g => g.id));
+  await dbxSave({ uploaded: (s.uploaded || []).filter(x => !gone.has(x.split('@')[0])) });
+  return n;
+}
+async function dbxCleanSheet() {
+  if (_dbxBusy) return alert('正在備份中，請等備份完成再清理。');
+  if (!navigator.onLine) return alert('目前沒有網路，連上網路後再試一次。');
+  const ov = document.createElement('div');
+  ov.className = 'sheet-ov';
+  ov.innerHTML = `<div class="sheet"><div class="grab"></div><h2 style="margin:0 0 6px">清理已刪除的附件</h2>
+    <div id="dcbody"><div class="note" id="dcst">檢查中…</div></div>
+    <button type="button" class="btn block" data-close style="margin-top:10px">關閉</button></div>`;
+  document.body.appendChild(ov); document.body.classList.add('noscroll');
+  requestAnimationFrame(() => ov.classList.add('on'));
+  const close = () => { if (_dbxBusy && ov.dataset.busy) return; ov.classList.remove('on'); document.body.classList.remove('noscroll'); setTimeout(() => ov.remove(), 220); };
+  ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-close]')) close(); });
+  const body = $('#dcbody', ov), st = m => { const el = $('#dcst', ov); if (el) el.textContent = m; };
+  // 檢查與刪除期間暫停自動備份，避免互相干擾
+  const run = async fn => { _dbxBusy = true; ov.dataset.busy = '1'; try { return await fn(); } finally { _dbxBusy = false; delete ov.dataset.busy; } };
+  let r;
+  try { r = await run(() => dbxScanFiles(st)); }
+  catch (e) { body.innerHTML = `<div class="note" style="color:var(--critical)">${esc('檢查失敗：' + e.message)}</div>`; return; }
+  body.innerHTML = `<div class="muted small">Dropbox 裡的附件共 ${r.total} 個（${fmtMB(r.totalSize)}），其中 ${r.used} 個這支手機還在用，不會動到。</div>
+    <div class="card" style="margin:10px 0 0;padding:12px">
+      <b>可以清理：${r.free.length} 個（${fmtMB(r.freeSize)}）</b>
+      <div class="muted small" style="margin:4px 0 8px">已在 app 裡刪掉，Dropbox 上的每一份備份都用不到。</div>
+      <button type="button" class="btn primary block" id="dcfree"${r.free.length ? '' : ' disabled'}>${r.free.length ? `清理 ${r.free.length} 個` : '沒有需要清理的'}</button>
+    </div>
+    ${r.old.length ? `<div class="card" style="margin:10px 0 0;padding:12px">
+      <b>還在舊備份裡：${r.old.length} 個（${fmtMB(r.oldSize)}）</b>
+      <div class="muted small" style="margin:4px 0 8px">已在 app 裡刪掉，但較舊的備份還用得到。建議先留著：舊備份過期後（每天的 30 天、每月的 12 個月）就會變成「可以清理」。</div>
+      <button type="button" class="btn danger block" id="dcold">連同這些一起清理</button>
+    </div>` : ''}
+    <div class="note" id="dcst" hidden></div>`;
+  const del = async (groups, msg) => {
+    if (!confirm(msg)) return;
+    const s = $('#dcst', ov); s.hidden = false;
+    body.querySelectorAll('button').forEach(b => { b.disabled = true; });
+    try {
+      const n = await run(() => dbxDeleteGroups(groups, st));
+      close(); toast(`已清理 ${n} 個附件`);
+    } catch (e) { s.textContent = '清理到一半失敗：' + e.message + '。已刪掉的不影響，可以再按一次清理剩下的。'; }
+  };
+  $('#dcfree', ov)?.addEventListener('click', () => del(r.free, `從 Dropbox 刪除 ${r.free.length} 個已刪除的附件（${fmtMB(r.freeSize)}）？\n這些附件 app 裡和所有備份都已經用不到，刪掉後無法復原。`));
+  $('#dcold', ov)?.addEventListener('click', () => del([...r.free, ...r.old], `從 Dropbox 刪除 ${r.free.length + r.old.length} 個附件（${fmtMB(r.freeSize + r.oldSize)}）？\n其中 ${r.old.length} 個還在舊備份裡，刪掉後，還原那些舊備份時會少這些照片或檔案（其他資料不受影響）。刪掉後無法復原。`));
+}
 async function dbxDisconnect() {
   try { await dbxFetch(DBX.api + '/auth/token/revoke', { method: 'POST', headers: { Authorization: 'Bearer ' + await dbxToken() } }, 10000); } catch { /* 已失效也沒關係 */ }
   const s = await dbxState();
@@ -237,9 +318,9 @@ async function dropboxCardHTML() {
       ${s.error && !_dbxBusy ? `<div class="note" style="color:var(--critical)">${esc(s.error)}</div>` : ''}
       ${s.notice ? `<div class="note">${esc(s.notice)}</div>` : ''}
       <div class="muted small" style="margin-top:6px">打開 app 或資料有變動時會自動上傳到 Dropbox 的「應用程式」資料夾：每天一份保留 30 天，另外每個月留一份保留 12 個月；資料一下子少很多時，會先另存一份減少前的備份。<br>
-        報告照片與附件存在 Dropbox 的 files 資料夾，刪掉的照片也會留著（舊備份還原時用得到）；想清除可以在 Dropbox 裡刪掉這個 app 的資料夾，再按「立即備份」重新上傳。</div>
+        報告照片與附件存在 Dropbox 的 files 資料夾；在 app 裡刪掉的照片不會自動從 Dropbox 刪除，可以按「清理已刪除的附件」。</div>
       <div class="btnrow"><button id="dbxnow" class="btn primary">立即備份</button><button id="dbxres" class="btn">從 Dropbox 還原</button></div>
-      <div class="btnrow" style="margin-top:6px"><button id="dbxoff" class="btn sm">中斷連結</button></div>
+      <div class="btnrow" style="margin-top:6px"><button id="dbxclean" class="btn sm">清理已刪除的附件</button><button id="dbxoff" class="btn sm">中斷連結</button></div>
     </div>`;
   }
   return `<div class="card" id="dbxcard"><h2>${ic('cloud', 'ic-s')} Dropbox 自動備份</h2>
@@ -325,6 +406,7 @@ Dropbox 裡有 ${remote.length} 份備份（最新：${remote[0].info.label}）�
       } catch (err) { st.textContent = '還原失敗：' + err.message; }
     });
   });
+  on('dbxclean', () => dbxCleanSheet());
   on('dbxoff', async () => {
     if (!confirm('中斷和 Dropbox 的連結？已經備份的檔案會留在 Dropbox。')) return;
     await dbxDisconnect(); toast('已中斷連結'); viewSettings();
