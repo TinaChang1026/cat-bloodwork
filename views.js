@@ -54,9 +54,6 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     </select></label>
     <label class="field"><span>品種</span><input name="breed" value="${esc(c.breed)}"></label>
     <label class="field"><span>晶片號碼</span><input name="chip" inputmode="numeric" autocomplete="off" value="${esc(c.chip || '')}" placeholder="選填，通常是 15 位數字"></label>
-    <label class="field"><span>寵物登記</span><select name="registered">
-      ${[['', '未填'], ['yes', '已登記'], ['no', '未登記']].map(([v, l]) => `<option value="${v}" ${(c.registered || '') === v ? 'selected' : ''}>${l}</option>`).join('')}
-    </select></label>
     <label class="field"><span>血檢間隔（用來算下次血檢日）</span><select name="recheckMonths">
       ${[['', '不提醒'], ['1', '每 1 個月'], ['2', '每 2 個月'], ['3', '每 3 個月'], ['6', '每 6 個月'], ['12', '每年']]
         .map(([v, l]) => `<option value="${v}" ${String(c.recheckMonths || '') === v ? 'selected' : ''}>${l}</option>`).join('')}
@@ -98,8 +95,8 @@ async function viewCatForm(id, q = new URLSearchParams()) {
   $('#f').onsubmit = async e => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    for (const k of ['name', 'birthday', 'sex', 'breed', 'note', 'recheckMonths', 'chip', 'registered']) c[k] = String(fd.get(k) || '').trim();
-    c.chip = c.chip.replace(/\s+/g, '');
+    for (const k of ['name', 'birthday', 'sex', 'breed', 'note', 'recheckMonths', 'chip']) c[k] = String(fd.get(k) || '').trim();
+    c.chip = c.chip.replace(/\s+/g, ''); delete c.registered;   // v66 拿掉「寵物登記」（和晶片號碼重複）
     if (c.chip && !/^\d{9,15}$/.test(c.chip) && !confirm('晶片號碼通常是 15 位數字（舊型 10 位），確定要這樣存嗎？')) return;
     c.photo = photo;
     if (photoSrc) { c.photoSrc = photoSrc; c.photoCrop = photoCrop; } else { delete c.photoSrc; delete c.photoCrop; }
@@ -184,9 +181,9 @@ function tabOverview(ctx) {
       : '<div class="muted small" style="margin-top:6px">記錄疫苗或驅蟲時填「下次日期」，這裡會倒數，到期後每天提醒一次直到完成。</div>'}
   </div>`;
   // 身分資料：晶片號碼點一下複製
-  if (cat.chip || cat.registered) h += `<div class="card idcard"><div class="muted">身分資料</div>
+  if (cat.chip) h += `<div class="card idcard"><div class="muted">身分資料</div>
     ${cat.chip ? `<button type="button" class="chipno" id="chipcopy">晶片號碼　<b>${esc(cat.chip)}</b><span>${ic('paste', 'ic-s')} 複製</span></button>` : ''}
-    ${cat.registered ? `<div class="muted small" style="margin-top:4px">寵物登記：${cat.registered === 'yes' ? '已登記' : '未登記'}</div>` : ''}</div>`;
+    </div>`;
   const keys = ['CREA', 'SDMA', 'BUN', 'PHOS', 'HCT', 'ALT', 'T4', 'GLU', 'WEIGHT'];
   let avail = keys.map(k => itemByKey(ctx, k)).filter(i => i && seriesOf(ctx, i.key).length >= 2);
   // 曾經異常的項目也放進來
