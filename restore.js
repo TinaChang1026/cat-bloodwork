@@ -20,7 +20,7 @@ const RS_FIELD = { name: '名字', birthday: '生日', sex: '性別', breed: '�
   ranges: '參考範圍', extras: '其他項目', units: '單位', brand: '品牌', stock: '數量', lowAt: '補貨門檻', lowBy: '補貨提醒', icon: '圖示',
   unit: '單位', cycleDays: '週期（天）', lastDone: '上次完成', expiry: '效期', openedAt: '開封日', openDays: '開封後期限', mode: '提醒方式', cat: '類別',
   log: '完成紀錄', history: '完成紀錄', lastUsed: '上次使用', useCat: '扣庫存類別', useQty: '扣庫存數量', catIds: '適用貓咪', catId: '貓咪', price: '價格',
-  items: '參考範圍與自訂項目', supCatLow: '物品類別補貨門檻', weightUnit: '體重單位', ocrEngine: '照片辨識引擎' };
+  items: '參考範圍與自訂項目', supCatLow: '物品類別補貨門檻', weightUnit: '體重單位', ocrEngine: '照片辨識引擎', catOrder: '貓咪排列順序' };
 
 // 比對用：key 排序的 JSON；空值（null、''、undefined）視為沒有這個欄位；照片比大小
 const rsEmpty = v => v === undefined || v === null || v === '';
@@ -38,6 +38,7 @@ function rsVal(k, v) {
   if (rsEmpty(v)) return '—';
   if (v instanceof Blob) return `照片 ${rsSize(v.size)}`;
   if (typeof v === 'string' && v.startsWith('data:')) return `照片 ${rsSize(durlSize(v))}`;
+  if (k === 'catOrder' && Array.isArray(v)) return `${v.length} 隻`;
   if (k === 'weightUnit') return ({ kg: '公斤', jin: '台斤', g: '公克' })[v] || v;
   if (Array.isArray(v)) return v.length && typeof v[0] === 'object' ? `${v.length} 筆` : v.join('、');
   if (typeof v === 'object') return `${Object.keys(v).length} 項`;
@@ -126,7 +127,8 @@ async function rsBuild(sources, opt) {
       const st = src.raw.settings || {};
       const s = { items: Array.isArray(src.raw.items) ? src.raw.items : null,
         supCatLow: src.raw.supCatLow && typeof src.raw.supCatLow === 'object' && !Array.isArray(src.raw.supCatLow) ? src.raw.supCatLow : null,
-        weightUnit: ['kg', 'jin', 'g'].includes(st.weightUnit) ? st.weightUnit : null, ocrEngine: ['p6s', 'p6t', 'tess'].includes(st.ocrEngine) ? st.ocrEngine : null };
+        weightUnit: ['kg', 'jin', 'g'].includes(st.weightUnit) ? st.weightUnit : null, ocrEngine: ['p6s', 'p6t', 'tess'].includes(st.ocrEngine) ? st.ocrEngine : null,
+        catOrder: Array.isArray(st.catOrder) && st.catOrder.every(x => typeof x === 'string') ? st.catOrder : null };
       if (Object.values(s).some(x => x != null)) { settings = s; settingsFrom = src.label; }
     }
   }
@@ -175,7 +177,7 @@ async function rsBuild(sources, opt) {
     }
   }
   if (settings) {
-    const pset = { items: await dbGet('kv', 'items'), supCatLow: await dbGet('kv', 'supCatLow'), weightUnit: await dbGet('kv', 'weightUnit'), ocrEngine: await dbGet('kv', 'ocrEngine') };
+    const pset = { items: await dbGet('kv', 'items'), supCatLow: await dbGet('kv', 'supCatLow'), weightUnit: await dbGet('kv', 'weightUnit'), ocrEngine: await dbGet('kv', 'ocrEngine'), catOrder: await dbGet('kv', 'catOrder') };
     const cmp = Object.fromEntries(Object.keys(pset).filter(k => settings[k] != null).map(k => [k, pset[k]]));
     const bk = Object.fromEntries(Object.keys(cmp).map(k => [k, settings[k]]));
     const f = rsFields(cmp, bk);
@@ -457,7 +459,7 @@ async function rsApply(p, linked, prog) {
     await tx(['cats', 'reports', 'photos', 'events', 'supplies', 'kv'], 'readwrite', t => {
       puts.forEach(([s, v]) => t.objectStore(s).put(v));
       got.photos.forEach(ph => t.objectStore('photos').put(ph));
-      if (setRec) for (const k of ['items', 'supCatLow', 'weightUnit', 'ocrEngine']) if (setRec[k] != null) t.objectStore('kv').put(setRec[k], k);
+      if (setRec) for (const k of ['items', 'supCatLow', 'weightUnit', 'ocrEngine', 'catOrder']) if (setRec[k] != null) t.objectStore('kv').put(setRec[k], k);
     });
     if (setRec && typeof _wUnit !== 'undefined') _wUnit = null;
     // 驗證：寫進去的資料都讀得到

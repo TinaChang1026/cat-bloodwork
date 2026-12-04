@@ -436,13 +436,13 @@ function openAttachment(p, list, edit) {
 // 附件排序：有 order 的照 order，舊資料沒有就照原本順序
 const byOrder = list => list.map((p, k) => [p, Number.isFinite(p.order) ? p.order : 1e6 + k]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
 // 長按縮圖拖曳換位置：box 裡的 .ph[data-id]；放開後 onDone(新的 id 順序)。一般點一下照常開啟
-function enableReorder(box, onDone) {
+function enableReorder(box, onDone, sel = '.ph[data-id]') {
   let timer = 0, drag = null, start = null, justDragged = 0;
   const cancel = () => { clearTimeout(timer); timer = 0; };
-  box.addEventListener('contextmenu', e => { if (e.target.closest('.ph')) e.preventDefault(); });
+  box.addEventListener('contextmenu', e => { if (e.target.closest(sel)) e.preventDefault(); });
   box.addEventListener('touchstart', e => {
-    const el = e.target.closest('.ph[data-id]');
-    if (!el || e.touches.length > 1 || e.target.closest('.rm') || box.querySelectorAll('.ph[data-id]').length < 2) return;
+    const el = e.target.closest(sel);
+    if (!el || e.touches.length > 1 || e.target.closest('.rm') || box.querySelectorAll(sel).length < 2) return;
     start = { x: e.touches[0].clientX, y: e.touches[0].clientY };
     cancel();
     timer = setTimeout(() => { timer = 0; drag = el; el.classList.add('dragging'); box.classList.add('reordering'); navigator.vibrate?.(10); }, 450);
@@ -452,17 +452,17 @@ function enableReorder(box, onDone) {
     if (!drag) { if (timer && start && Math.hypot(t.clientX - start.x, t.clientY - start.y) > 8) cancel(); return; }
     e.preventDefault();   // 拖曳中不要捲動頁面
     drag.style.pointerEvents = 'none';
-    const over = document.elementFromPoint(t.clientX, t.clientY)?.closest('.ph[data-id]');
+    const over = document.elementFromPoint(t.clientX, t.clientY)?.closest(sel);
     drag.style.pointerEvents = '';
     if (!over || over === drag || over.parentNode !== drag.parentNode) return;
-    const items = [...box.querySelectorAll('.ph[data-id]')];
+    const items = [...box.querySelectorAll(sel)];
     over.parentNode.insertBefore(drag, items.indexOf(over) > items.indexOf(drag) ? over.nextSibling : over);
   }, { passive: false });
   const end = () => {
     cancel();
     if (!drag) return;
     drag.classList.remove('dragging'); box.classList.remove('reordering'); drag = null; justDragged = Date.now();
-    onDone([...box.querySelectorAll('.ph[data-id]')].map(x => x.dataset.id));
+    onDone([...box.querySelectorAll(sel)].map(x => x.dataset.id));
   };
   box.addEventListener('touchend', end);
   box.addEventListener('touchcancel', end);
@@ -608,12 +608,19 @@ function enableZoom(box, st) {
 
 /* ================= 路由 ================= */
 window.addEventListener('hashchange', route);
+// 貓咪排列順序（v89）：首頁編輯資料時長按拖曳調整，存在 kv catOrder（貓咪 id 陣列）；沒排過的依名字排在後面
+let CAT_ORDER = [];
+const sortCats = cats => {
+  const pos = id => { const i = CAT_ORDER.indexOf(id); return i < 0 ? 1e9 : i; };
+  return cats.sort((a, b) => pos(a.id) - pos(b.id) || a.name.localeCompare(b.name, 'zh-Hant'));
+};
 async function route() {
   // 換頁時關掉還開著的面板
   $$('.sheet-ov').forEach(x => x.remove());
   document.body.classList.remove('noscroll');
   const [path, qs] = (location.hash.slice(1) || '/').split('?');
   const p = path.split('/').filter(Boolean), q = new URLSearchParams(qs || '');
+  CAT_ORDER = await dbGet('kv', 'catOrder').catch(() => null) || [];
   try {
     if (!p.length) return await viewHome(q);
     if (p[0] === 'cat' && p[1] === 'new') return await viewCatForm(null);

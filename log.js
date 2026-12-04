@@ -31,7 +31,7 @@ const usesSheet = e => !e.isRange && ['diet', 'water', 'stool', 'urine', 'sympto
 /* ---------- 快速記錄面板 ---------- */
 async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
   if (type === 'weight') return openWeightSheet(catId);
-  const cats = (await dbAll('cats')).sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
+  const cats = sortCats(await dbAll('cats'));
   if (!cats.length) return alert('請先新增貓咪');
   const e = existing ? { ...existing } : { id: uid(), catId: catId || cats[0].id, type, date: date || today(), time: nowTime(), title: '', tags: [], value: null, dose: '', note: '' };
   // 最近用過的食物、藥名，方便快速選
@@ -147,7 +147,7 @@ function mediaStrip(list) {
 }
 async function viewLog(q, wrap = {}) {
   const [cats, events, reports, allMedia] = await Promise.all([dbAll('cats'), dbAll('events'), dbAll('reports'), dbAll('photos')]);
-  cats.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
+  sortCats(cats);
   const catsById = Object.fromEntries(cats.map(c => [c.id, c]));
   const evIds = new Set(events.map(e => e.id)), mediaOf = {};
   allMedia.forEach(p => { if (evIds.has(p.reportId)) (mediaOf[p.reportId] ||= []).push(p); });

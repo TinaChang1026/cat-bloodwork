@@ -221,7 +221,7 @@ function hospStatus(e, catId, reports, events) {
 /* ---------- 匯入頁 #/import?cat= ---------- */
 let hospPendingFiles = null;   // 從新增報告轉過來時，已選好的檔案
 async function viewHospImport(q) {
-  const cats = (await dbAll('cats')).sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
+  const cats = sortCats(await dbAll('cats'));
   const catId0 = q.get('cat') || '';
   const back = catId0 ? `#/report/new?cat=${encodeURIComponent(catId0)}` : '#/settings';
   render(`<div class="card"><h2>${ic('doc', 'ic-s')} 匯入醫院 PDF</h2>

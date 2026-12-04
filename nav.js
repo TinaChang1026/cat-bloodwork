@@ -25,7 +25,6 @@ function catStripHTML(cats, cur, hrefOf, allowAll) {
   return `<nav class="catstrip gstrip" aria-label="切換貓咪">${allowAll && cats.length > 1 ? `<a href="${hrefOf('all')}" class="${cur === 'all' ? 'on' : ''}"><span class="avatar allcats" style="width:40px;height:40px">${ic('paw')}</span><span>全部</span></a>` : ''}
     ${cats.map(o => `<a href="${hrefOf(o.id)}" class="${o.id === cur ? 'on' : ''}">${avatarHTML(o, 40)}<span>${esc(o.name)}</span></a>`).join('')}</nav>`;
 }
-const sortCats = cats => cats.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
 
 /* ================= 紀錄 ================= */
 const REC_MAIN = [['med', '醫療', 'reports'], ['daily', '日常', 'daily'], ['ana', '分析', 'charts']];

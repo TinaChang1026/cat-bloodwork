@@ -6,14 +6,14 @@
 async function viewHome(q = new URLSearchParams()) {
   const editing = q.get('edit') === '1';
   const cats = await dbAll('cats');
-  cats.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
+  sortCats(cats);
   const cards = [], wu = await weightUnit();
   for (const c of cats) {
     const ctx = await loadCat(c.id);
     const w = ctx.events.filter(e => e.type === 'weight' && e.value != null && !isNaN(+e.value)).pop();
     const sub = [c.breed, ageTxt(c.birthday)].filter(Boolean).join('・');
     // 首頁只放基本資料：照片、名字、性別、品種・年齡、最新體重（日期在貓咪頁的體重分頁）
-    cards.push(`<a class="catrow${editing ? ' editing' : ''}" href="${editing ? `#/cat/${c.id}/edit?from=home` : catURL(c.id)}">${avatarHTML(c, 64, true)}<div class="cr-main">
+    cards.push(`<a class="catrow${editing ? ' editing' : ''}" data-id="${c.id}" href="${editing ? `#/cat/${c.id}/edit?from=home` : catURL(c.id)}">${avatarHTML(c, 64, true)}<div class="cr-main">
         <b class="cr-name">${esc(c.name)}</b>
         ${c.sex ? `<span>${esc(sexTxt(c.sex))}</span>` : ''}
         ${sub ? `<span>${esc(sub)}</span>` : ''}
@@ -33,10 +33,13 @@ async function viewHome(q = new URLSearchParams()) {
       <div class="muted">${[al.bad.length ? `${al.bad.length} 項過期或開封太久` : '', al.warn.length ? `${al.warn.length} 項快到期或該補貨` : ''].filter(Boolean).join('　')}</div>
     </a>` : '';
   // 列表下方：編輯資料／完成；新增貓咪改成右下角的藍色浮動按鈕（和「新增報告」一樣）
-  const top = editing ? '<div class="muted small edithint">點選要編輯的貓咪</div>' : await draftBannerHTML() + dbxCard + alertCard;
-  render(top + (cards.length ? `<div class="catlist">${cards.join('')}</div>` : `<div class="empty"><div class="big">${ic('cat')}</div>還沒有貓咪資料<br>按右下角「新增貓咪」開始</div>`)
+  const top = editing ? `<div class="muted small edithint">點選要編輯的貓咪${cats.length > 1 ? '，長按拖曳可以調整順序' : ''}</div>` : await draftBannerHTML() + dbxCard + alertCard;
+  render(top + (cards.length ? `<div class="catlist${editing ? ' editlist' : ''}">${cards.join('')}</div>` : `<div class="empty"><div class="big">${ic('cat')}</div>還沒有貓咪資料<br>按右下角「新增貓咪」開始</div>`)
     + (cards.length ? (editing ? `<a class="addcat" href="#/">完成</a>` : `<a class="addcat" href="#/?edit=1">${ic('pencil', 'ic-s')} 編輯資料</a>`) : '')
     + `<a class="fab" href="#/cat/new">＋ 新增貓咪</a>`, { title: editing ? '編輯資料' : '貓咪' });
+  if (editing && cats.length > 1) enableReorder($('.catlist'), async ids => {
+    await dbPut('kv', ids, 'catOrder'); CAT_ORDER = ids; toast('已調整順序');
+  }, '.catrow[data-id]');
 }
 
 /* ================= 貓咪資料表單 ================= */
@@ -122,7 +125,7 @@ async function viewCat(id, q) {
   if (tab !== 'overview') return goReplace(catURL(id, Object.fromEntries(q)));   // 舊網址（?tab=reports…）轉到新位置
   const c = ctx.cat;
   rememberCat(id);
-  const allCats = (await dbAll('cats')).sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
+  const allCats = sortCats(await dbAll('cats'));
   const strip = allCats.length > 1 ? `<nav class="catstrip" aria-label="切換貓咪">${allCats.map(o =>
     `<a href="${catURL(o.id, { tab })}" class="${o.id === id ? 'on' : ''}">${avatarHTML(o, 44)}<span>${esc(o.name)}</span></a>`).join('')}</nav>` : '';
   const head = strip + `<div class="cathead">${allCats.length > 1 ? '' : avatarHTML(c, 44)}

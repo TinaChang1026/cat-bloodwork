@@ -214,7 +214,8 @@ async function buildBackupData(inlinePhotos = true) {
   const [cats0, reports, events, photos, items, supplies0] = await Promise.all([dbAll('cats'), dbAll('reports'), dbAll('events'), dbAll('photos'), dbGet('kv', 'items'), dbAll('supplies')]);
   const supCatLow = await dbGet('kv', 'supCatLow');
   // 小設定：體重單位、照片辨識引擎
-  const settings = { weightUnit: await dbGet('kv', 'weightUnit').catch(() => null), ocrEngine: await dbGet('kv', 'ocrEngine').catch(() => null) };
+  const settings = { weightUnit: await dbGet('kv', 'weightUnit').catch(() => null), ocrEngine: await dbGet('kv', 'ocrEngine').catch(() => null),
+    catOrder: await dbGet('kv', 'catOrder').catch(() => null) };
   const withPhoto = list => Promise.all(list.map(async o => ({ ...o, photo: o.photo ? await blobToDataURL(o.photo) : null,
     ...(o.photoSrc instanceof Blob ? { photoSrc: await blobToDataURL(o.photoSrc) } : { photoSrc: undefined }) })));
   const [cats, supplies] = await Promise.all([withPhoto(cats0), withPhoto(supplies0)]);

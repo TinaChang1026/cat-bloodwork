@@ -105,7 +105,7 @@ async function tabWeight(ctx, q) {
 
 /* ---------- 從下方滑出的快速記錄面板 ---------- */
 async function openWeightSheet(catId, existing) {
-  const cats = (await dbAll('cats')).sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
+  const cats = sortCats(await dbAll('cats'));
   const u = await weightUnit(), U = W_UNITS[u];
   let cur = existing ? existing.catId : catId;
   const ov = document.createElement('div');
