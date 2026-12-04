@@ -119,7 +119,7 @@ async function viewCatForm(id, q = new URLSearchParams()) {
       pedPhoto = await compressImage(f, 2400, 0.85); drawPed();
       if (await askConfirm('要從這張證明自動填寫資料嗎？\n讀到的資料會先列出來，勾選後才會填入。', { ok: '自動填寫', cancel: '不用' })) readPed();
     };
-    $('#pedocr').onclick = readPed;
+    const po = $('#pedocr'); if (po) po.onclick = readPed;
     const x = $('#pedx'); if (x) x.onclick = async () => { if (await askConfirm('移除血統證明照片？', { ok: '移除', danger: true })) { pedPhoto = null; drawPed(); } };
   };
   // 從證明照片辨識文字（和報告用同一個辨識引擎），找出欄位後讓使用者勾選填入

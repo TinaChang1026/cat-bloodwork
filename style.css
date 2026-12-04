@@ -1666,3 +1666,10 @@ body.setmode:not(:has(.savebar)):not(:has(.rsbar)):not(:has(.fab)) { padding-bot
 .alertcard.alertrow { display: flex; align-items: center; gap: 12px; }
 .alertrow .alertmain { flex: 1; min-width: 0; }
 .alertrow .alertgo { flex: none; white-space: nowrap; }
+
+/* v167 刪除按鈕改成灰底紅字（和其他按鈕、設定頁「清除所有資料」一致）：頁面上用卡片底色，面板裡用較深一階的灰 */
+.btn.danger { background: var(--surface-2); color: #d83b3b; }
+.btn.danger:active { background: var(--surface-2); opacity: .7; }
+.btn.danger.delbtn { background: var(--surface); }
+.sheet .btn.danger.delbtn { background: var(--surface-2); }
+.btn.danger:disabled { opacity: .4; }
