@@ -716,7 +716,7 @@ function careForm(s, isNew, cats, q) {
   render(`<form id="f" class="sform">
     ${isNew ? `<div class="flabel" style="margin:2px 4px 6px">常用</div>
       <div class="chips-nav scroll" style="margin:0 0 12px">${CARE_PRESETS.map(p => `<button type="button" class="chipbtn ${s.preset === p.id ? 'on' : ''}" data-p="${p.id}">${icOf(p.icon, 'ic-s')} ${p.name}</button>`).join('')}
-        <button type="button" class="chipbtn ${s.preset === 'blank' ? 'on' : ''}" data-p="blank">自訂</button></div>` : ''}
+        <button type="button" class="chipbtn ${s.preset === 'blank' ? 'on' : ''}" data-p="blank">${icOf('shapes', 'ic-s')} 自訂</button></div>` : ''}
     <div class="card">
       ${photoPick(photo, icon, `<input name="name" required value="${esc(s.name)}" placeholder="名稱，例如：全盆換砂" class="bigname">`)}
       <div class="frow" style="margin-top:8px"><span>圖案</span><button type="button" class="icchoose" id="icpick"><span class="supic">${icOf(icon)}</span>更換 ›</button></div>
@@ -743,13 +743,22 @@ function careForm(s, isNew, cats, q) {
   };
   wireForm(f, sync);
   $$('[data-days]', f).forEach(b => b.onclick = () => { el('cycleDays').value = b.dataset.days; sync(); });
-  $$('[data-p]', f).forEach(b => b.onclick = () => goReplace(`#/supply/new?t=care&p=${b.dataset.p}`));
   wirePhoto(() => photo, p => { photo = p; }, () => icon);
-  $('#icpick').onclick = () => openIconPicker(icon, n => {
+  const pickIcon = then => openIconPicker(icon, n => {
     icon = n; $('#icpick .supic').innerHTML = icOf(n);
     const pv = $('#pv .supic'); if (pv) pv.innerHTML = icOf(n);
+    if (then) then();
+  });
+  $('#icpick').onclick = () => pickIcon();
+  // 「自訂」：已經是空白表單時直接開圖案選擇（原本只是重新載入同一個空白表單，看起來像沒反應）；選好後到名稱欄
+  const custom = () => { $$('[data-p]', f).forEach(b => b.classList.toggle('on', b.dataset.p === 'blank')); pickIcon(() => el('name').focus()); };
+  $$('[data-p]', f).forEach(b => b.onclick = () => {
+    if (b.dataset.p !== 'blank') return goReplace(`#/supply/new?t=care&p=${b.dataset.p}`);
+    if (s.preset && s.preset !== 'blank') return goReplace('#/supply/new?t=care&p=blank&pick=1');
+    custom();
   });
   sync();
+  if (isNew && q && q.get('pick')) setTimeout(custom, 50);
 
   f.onsubmit = async e => {
     e.preventDefault();
