@@ -336,7 +336,7 @@ async function viewSupplies(q) {
     h += groups || `<div class="empty"><div class="big">${ic('box')}</div>${stockAll.length ? '沒有符合的品項' : '還沒有庫存紀錄<br>記下家裡有哪些貓砂、飼料、罐頭，<br>快用完時提醒補貨'}</div>`;
     if (nDone) h += `<label class="check showdone"><input type="checkbox" id="done" ${showDone ? 'checked' : ''}> 顯示已用完（${nDone}）</label>`;
     if (totalSpent) h += `<p class="muted small" style="text-align:center">${year} 年已記錄的花費：$${fmtNum(totalSpent)}</p>`;
-    h += `<p class="suplinks"><a class="linkbtn small" href="#/supplies/cats?from=${encodeURIComponent('#/supplies?tab=stock')}">編輯類別</a><a class="linkbtn small" href="#/supplies/names?from=${encodeURIComponent('#/supplies?tab=stock')}">品牌、商品與標籤</a></p>`;
+    h += `<p class="suplinks"><a class="linkbtn small" href="#/supplies/cats?from=${encodeURIComponent('#/supplies?tab=stock')}">編輯類別</a><a class="linkbtn small" href="#/supplies/names?from=${encodeURIComponent('#/supplies?tab=stock')}">編輯名稱</a></p>`;
     h += `<a class="fab" href="#/supply/new">＋ 新增品項</a>`;
   } else {
     const list = careAll.filter(mine).sort((a, b) => (nextCycle(a) || '9999').localeCompare(nextCycle(b) || '9999') || a.name.localeCompare(b.name, 'zh-Hant'));
@@ -1182,7 +1182,7 @@ async function viewSupNames(q) {
     <div class="sethd">標籤</div>
     <div class="setlist" id="nmt">${tags.map(t => `<button type="button" class="setrow" data-tag="${esc(t)}"><span class="settx"><b>${esc(t)}</b><small>${tagCnt(t) ? `${tagCnt(t)} 筆物品` : '還沒有物品'}</small></span>${setChev()}</button>`).join('')}
       <button type="button" class="setrow" id="nmadd"><span class="settx"><b class="accent">＋ 新增標籤</b></span></button></div>`,
-    { title: '品牌、商品與標籤', back });
+    { title: '編輯名稱', back });
   const reload = extra => { const u = new URLSearchParams(q); if (extra != null) u.set('open', extra); goReplace('#/supplies/names?' + u.toString()); };
   $('#nmb')?.addEventListener('click', e => {
     const g = e.target.closest('[data-g]');
