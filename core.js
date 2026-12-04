@@ -910,7 +910,7 @@ async function openImageEditor(blob) {
   const SKIP = 'input[type=range], textarea, canvas, .crop-wrap, .crop-stage, .ie-stage, .scroll, .chips-nav, .sheetcats, .usecats';
   document.addEventListener('touchstart', e => {
     st = null;
-    const sh = e.target.closest && e.target.closest('.sheet-ov.on > .sheet');
+    const sh = e.target.closest && e.target.closest('.sheet-ov.on > .sheet:not(.confirm)');
     if (!sh || e.touches.length > 1 || e.target.closest(SKIP) || sh.querySelector('.crop-stage, .ie-stage')) return;
     st = { sh, y: e.touches[0].clientY, x: e.touches[0].clientX, t: Date.now(), drag: false, dy: 0 };
   }, { passive: true });

@@ -38,31 +38,41 @@ async function viewSettings(sub) {
   const est = navigator.storage?.estimate ? await navigator.storage.estimate().catch(() => null) : null;
   const bOn = await badgeOn();
   const linked = !!s.refresh;
-  const status = linked ? `<div id="dbxprog" class="setnote"${_dbxProg ? '' : ' hidden'}>${esc(_dbxProg)}</div>
-      ${s.notice ? `<div class="setnote">${esc(s.notice)}</div>` : ''}` : '';
+  // 備份狀態：連結狀態和「資料是不是都備份了」分開看；只有成功備份、之後沒有變動才算「備份已完成」
+  const changed = +localStorage.getItem('catlab-changed') || 0;
+  const st = !linked ? { k: 'off', icon: 'cloud', t: '尚未設定自動備份', d: '連結 Dropbox 後，資料有變動會自動備份' }
+    : _dbxBusy ? { k: 'busy', icon: 'cycle', t: '備份中', d: _dbxProg || '正在上傳資料與附件' }
+    : s.error ? { k: 'bad', icon: 'warn', t: '上次備份沒有完成', d: s.error }
+    : !s.lastBackupAt ? { k: 'warn', icon: 'cloud', t: '還沒有備份', d: '按「立即備份」備份第一次' }
+    : changed > s.lastBackupAt ? { k: 'warn', icon: 'cloud', t: '有尚未備份的變更', d: '上次成功備份：' + whenTxt(s.lastBackupAt) + (navigator.onLine ? '' : '・等待網路連線') }
+    : { k: 'ok', icon: 'check', t: '備份已完成', d: '上次成功備份：' + whenTxt(s.lastBackupAt) + '・Dropbox' };
   render(`
-    <div class="sethd">備份與還原</div>
-    <div class="setlist">
-      ${setRow({ href: '#/settings/backup', icon: 'cloud', title: 'Dropbox 自動備份',
-        sub: linked ? (s.error && !_dbxBusy ? '<span class="bad">上次備份失敗，點進來看原因</span>' : '上次備份：' + (s.lastBackupAt ? whenTxt(s.lastBackupAt) : '尚未備份')) : '連結後自動備份，換手機也能還原',
-        right: linked ? `<span class="setval good">${ic('check', 'ic-s')} 已連結</span>` : '<span class="setval">未連結</span>' })}
-      ${status}
-      ${setRow({ href: '#/restore', icon: 'cycle', title: '還原資料', sub: linked ? '從 Dropbox 或備份檔選擇要還原的資料' : '從備份檔選擇要還原的資料' })}
-      ${setRow({ id: 'exp', icon: 'doc', title: '匯出備份檔', sub: '存到「檔案」或 iCloud・上次：' + (lastExport ? whenTxt(lastExport) : '還沒有') })}
+    <div class="bkstat ${st.k}">
+      <div class="bkhead"><span class="bkic">${ic(st.icon)}</span><span class="bktx"><b>${st.t}</b><small>${esc(st.d)}</small></span></div>
+      <div id="dbxprog" class="setnote"${_dbxProg && st.k !== 'busy' ? '' : ' hidden'}>${esc(_dbxProg)}</div>
+      ${s.notice ? `<div class="setnote">${esc(s.notice)}</div>` : ''}
+      <div class="bkbtns">${linked ? `<button type="button" id="dbxnow" class="btn primary">立即備份</button>` : `<a class="btn primary" href="#/settings/backup">設定自動備份</a>`}
+        <a class="btn tint" href="#/restore">還原資料</a></div>
     </div>
 
-    <div class="sethd">資料工具</div>
+    <div class="sethd">備份</div>
     <div class="setlist">
-      ${setRow({ href: '#/import', icon: 'hospital', title: '匯入醫院 PDF', sub: '醫院匯出的檢驗報告與門診病歷' })}
-      ${setRow({ href: '#/dups', icon: 'search', title: '檢查重複', sub: '找出重複的報告、紀錄與體重' })}
-      ${setRow({ id: 'files', icon: 'folder', title: '儲存空間', sub: '照片與檔案佔用的空間' + (linked ? '、清理 Dropbox 上已刪除的附件' : '') })}
+      ${setRow({ href: '#/settings/backup', icon: 'cloud', title: '自動備份', sub: linked ? '資料有變動、打開 app 時自動備份' : '尚未設定',
+        right: `<span class="setval">${linked ? 'Dropbox' : '未連結'}</span>` })}
+      ${setRow({ id: 'exp', icon: 'download', title: '下載備份檔', sub: '存到「檔案」或 iCloud Drive・上次：' + (lastExport ? whenTxt(lastExport) : '還沒有') })}
     </div>
 
     <div class="sethd">通知與提醒</div>
     <div class="setlist">
-      ${setRow({ id: 'icsall', icon: 'calendar', title: 'iPhone 行事曆', sub: '把待辦事項加入行事曆' })}
-      <div class="setrow"><span class="seti">${ic('bell')}</span><span class="settx"><b>App 圖示標記</b><small>${badgeSupported() ? '顯示待處理事項數量' : '需要 iOS 16.4 以上，並從主畫面圖示開啟'}</small></span>
-        <label class="switch"><input type="checkbox" id="badge" ${bOn ? 'checked' : ''} ${badgeSupported() ? '' : 'disabled'} aria-label="App 圖示標記"><span></span></label></div>
+      ${setRow({ id: 'icsall', icon: 'calendar', title: 'iPhone 行事曆', sub: '加入下次血檢、疫苗／驅蟲、用品到期等提醒' })}
+      <div class="setrow"><span class="seti">${ic('bell')}</span><span class="settx"><b>App 圖示數字</b><small>${badgeSupported() ? '顯示 3 天內到期與已過期的提醒數量' : '需要 iOS 16.4 以上，並從主畫面圖示開啟'}</small></span>
+        <label class="switch"><input type="checkbox" id="badge" ${bOn ? 'checked' : ''} ${badgeSupported() ? '' : 'disabled'} aria-label="App 圖示數字"><span></span></label></div>
+    </div>
+
+    <div class="sethd">資料管理</div>
+    <div class="setlist">
+      ${setRow({ id: 'files', icon: 'folder', title: '儲存空間', sub: '照片、影片與文件佔用的空間' + (linked ? '・清理 Dropbox' : '') })}
+      ${setRow({ href: '#/dups', icon: 'search', title: '資料整理', sub: '找出重複的報告、紀錄與體重' })}
     </div>
 
     <div class="sethd">其他</div>
@@ -72,13 +82,12 @@ async function viewSettings(sub) {
       ${setRow({ href: '#/settings/ranges', icon: 'list', title: '預設參考範圍', sub: '新報告帶入的下限、上限與自訂項目' })}
     </div>
 
-    <div class="setbtn wipebox"><button type="button" class="btn danger" id="wipe">清除所有資料</button></div>
+    <div class="setlist wipebox"><button type="button" class="setrow danger" id="wipe"><span class="settx"><b>清除所有資料</b></span></button></div>
 
     <p class="muted small setfoot">${est?.usage != null ? `這支手機上的資料約 ${fmtMB(est.usage)}` : ''}${persisted ? '・已設定為不會被系統自動清除' : ''}
       ${persisted === false ? '<br>從主畫面圖示開啟本 app，資料比較不會被系統清除。' : ''}
-      ${linked ? '' : '<br>還沒連結 Dropbox：換手機、刪除 app 或清除 Safari 資料，資料都會不見，請定期「匯出備份檔」存到「檔案」或 iCloud Drive。'}
       <br>貓咪日記</p>
-  `, { title: '設定', back: '#/' });
+  `, { title: '設定' });
 
   const showCached = async k => { const el = $('#ocrCached'); if (!el) return; el.textContent = k === 'tess' ? '在手機上辨識，照片不會上傳' : (await modelCached(k)) ? '模型已存在手機裡，可以離線辨識' : '第一次辨識時會下載模型'; };
   showCached(eng);

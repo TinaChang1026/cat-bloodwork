@@ -45,6 +45,7 @@ async function viewRecords(q) {
   const head = catStripHTML(cats, cur, id => recURL({ sec, cat: id }), allowAll)
     + `<nav class="mtabs">${REC_MAIN.map(([k, l, s]) => `<a href="${recURL({ sec: s, cat: cur })}" class="${main === k ? 'on' : ''}">${l}</a>`).join('')}</nav>`
     + (main === 'med' ? subTabs([['reports', '檢查報告'], ['visits', '就醫紀錄']], sec, cur)
+      + `<a class="medimp" href="#/import?${cur === 'all' ? '' : 'cat=' + encodeURIComponent(cur) + '&'}from=${encodeURIComponent(recURL({ sec, cat: cur }))}">${ic('hospital', 'ic-s')}<span>匯入醫院 PDF</span><small>檢驗報告、門診病歷</small><span class="setchev">${ic('chev')}</span></a>`
       : main === 'ana' ? subTabs([['charts', '血檢'], ['weight', '體重']], sec, cur) : '');
   if (sec === 'daily') return viewLog(q, { head, cat: cur === 'all' ? '' : cur, base: { sec: 'daily', cat: cur } });
   if (sec === 'visits') return viewVisits(cats, cur, head);
@@ -68,7 +69,7 @@ async function viewVisits(cats, cur, head) {
   const list = events.filter(e => e.type === 'visit' && byId[e.catId] && (cur === 'all' || e.catId === cur))
     .sort((a, b) => b.date.localeCompare(a.date) || (b.time || '').localeCompare(a.time || ''));
   let h = head, year = '';
-  if (!list.length) h += `<div class="empty"><div class="big">${ic('hospital')}</div>還沒有就醫紀錄<br><small>按右下角「＋ 新增就醫紀錄」記下看診的醫院與診斷，或從設定匯入醫院給的 PDF</small></div>`;
+  if (!list.length) h += `<div class="empty"><div class="big">${ic('hospital')}</div>還沒有就醫紀錄<br><small>按右下角「＋ 新增就醫紀錄」記下看診的醫院與診斷，或按上方「匯入醫院 PDF」</small></div>`;
   else h += '<div class="vlist">';
   for (const e of list) {
     const y = e.date.slice(0, 4);

@@ -1470,3 +1470,36 @@ details.rsolder { margin-top: 6px; }
 /* v129 清除所有資料 */
 .wipebox { margin-top: 28px; }
 .wipebox #wipe { width: 100%; min-height: 48px; }
+
+/* v130 設定首頁：備份狀態卡、清除資料改成紅字列、醫療頁匯入醫院 PDF 入口、確認視窗改成置中 */
+.bkstat { background: var(--surface); border-radius: 14px; padding: 16px; margin: 6px 0 4px; }
+.bkhead { display: flex; gap: 12px; align-items: center; }
+.bkic { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--icon-bg); color: var(--accent); }
+.bkic .ic { width: 22px; height: 22px; }
+.bkstat.ok .bkic { background: color-mix(in srgb, #2e9d5b 16%, transparent); color: #2e9d5b; }
+.bkstat.warn .bkic { background: color-mix(in srgb, #d99a1e 18%, transparent); color: #c98a10; }
+.bkstat.bad .bkic { background: color-mix(in srgb, #d83b3b 15%, transparent); color: #d83b3b; }
+.bkstat.busy .bkic .ic { animation: spin 1.2s linear infinite; }
+.bktx { display: flex; flex-direction: column; min-width: 0; }
+.bktx b { font-size: 17px; }
+.bktx small { color: var(--text-2); font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
+.bkstat .setnote { margin: 10px 0 0; padding: 0; }
+.bkbtns { display: flex; gap: 10px; margin-top: 14px; }
+.bkbtns .btn { flex: 1; min-height: 44px; justify-content: center; text-align: center; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.setlist.wipebox { margin-top: 28px; }
+.medimp { display: flex; align-items: center; gap: 8px; margin: 2px 0 10px; padding: 10px 14px; border-radius: 12px; background: var(--surface); color: var(--text); text-decoration: none; font-size: 15px; }
+.medimp > .ic:first-child { color: var(--accent); }
+.medimp span { font-weight: 600; }
+.medimp small { color: var(--text-2); font-size: 12px; flex: 1; }
+/* 確認視窗：置中、兩顆一樣寬的按鈕，刪除類用紅字（參考 iOS 與常見 app 的對話框） */
+.sheet-ov.confirm-ov { align-items: center; padding: 24px; }
+.sheet-ov.confirm-ov .sheet.confirm { width: 100%; max-width: 340px; border-radius: 22px; padding: 22px 18px 16px; transform: scale(.94); opacity: 0; transition: transform .18s ease-out, opacity .18s; max-height: 80vh; }
+.sheet-ov.confirm-ov.on .sheet.confirm { transform: none; opacity: 1; }
+.sheet.confirm h2 { margin: 0 4px 8px; font-size: 18px; }
+.sheet.confirm .cmsg { margin: 0 4px 18px; font-size: 16px; }
+.sheet.confirm .cbar { display: flex; gap: 10px; margin: 0; }
+.sheet.confirm .cbar .btn { flex: 1; min-height: 46px; border: 0; border-radius: 14px; background: var(--card2, rgba(127,127,127,.14)); font-weight: 700; color: var(--text); box-shadow: none; }
+.sheet.confirm .cbar .btn.primary { color: var(--accent-ink, var(--accent)); }
+.sheet.confirm .cbar .btn.danger { color: #d83b3b; }
+.vdate { width: auto; min-width: 44px; } .vdate b { white-space: nowrap; }
