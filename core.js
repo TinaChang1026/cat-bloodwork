@@ -100,6 +100,7 @@ function render(html, { title = '貓咪', back = null } = {}) {
   const h = location.hash;
   document.body.classList.toggle('formmode', /\/(new|edit)\b/.test(h));
   document.body.classList.toggle('setmode', /^#\/settings\//.test(h));
+  document.body.classList.toggle('cmpmode', /^#\/rec\?/.test(h) && /[?&]view=all\b/.test(h));   // 歷次比較：橫向時表格全螢幕
   const navOf = /^#\/suppl/.test(h) ? 'supplies' : /^#\/(rec|log|report|event)/.test(h) ? 'log' : /^#\/cal/.test(h) ? 'cal'
     : /^#\/(settings|restore|dups|import)/.test(h) ? 'settings' : 'cats';
   $$('.bottomnav a').forEach(a => a.classList.toggle('on', a.dataset.nav === navOf));

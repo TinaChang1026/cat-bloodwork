@@ -199,7 +199,7 @@ async function tabReports(ctx, q) {
     return {
       sub: { title: '歷次比較', back: listURL }, fab: '',
       html: `<div class="cmptop">
-          <div class="row-between"><span class="muted small">${span}</span><button type="button" class="linkbtn" id="csv">${ic('download', 'ic-s')} 匯出</button></div>
+          <div class="row-between"><span class="muted small">${span}<span class="landnote"> · 轉回直向可改期間與項目</span></span><button type="button" class="linkbtn" id="csv">${ic('download', 'ic-s')} 匯出</button></div>
           <div class="chips-nav scroll cmprng"><span class="lbl">期間</span>${[['all', '全部'], ['1m', '近 1 個月'], ['6m', '近半年'], ['1y', '近 1 年'], ['3y', '近 3 年']].map(([k, l]) => `<a class="chipbtn ${k === rng ? 'on' : ''}" href="${cu({ rng: k === 'all' ? '' : k, rf: '', rt: '' })}">${l}</a>`).join('')}</div>
           ${rng === 'custom' ? `<div class="cmpdates"><input type="date" id="rf" value="${esc(rf)}" aria-label="開始日期"><span>到</span><input type="date" id="rt" value="${esc(rt)}" aria-label="結束日期"></div>` : ''}
           <div class="unitseg cmpabn"><a class="${show === 'all' ? 'on' : ''}" href="${cu({ show: '', grp: '' })}">全部項目</a><a class="${show === 'abn' ? 'on' : ''}" href="${cu({ show: 'abn' })}">曾經異常</a><a class="${show === 'pick' ? 'on' : ''}" href="${cu({ show: 'pick', grp: '' })}" id="pickseg">指定項目</a></div>
@@ -214,8 +214,12 @@ async function tabReports(ctx, q) {
         const mw = $('#mw'); mw.scrollLeft = mw.scrollWidth; noBounce(mw);
         // 表格填滿到底部選單上方：上下捲動時日期列固定、左右捲動時項目欄固定
         const fit = () => { const nav = $('.bottomnav'), bot = nav && getComputedStyle(nav).display !== 'none' ? nav.getBoundingClientRect().top : innerHeight;
-          mw.style.maxHeight = Math.max(260, bot - mw.getBoundingClientRect().top - 34) + 'px'; };
-        fit(); window.addEventListener('resize', fit, { once: true });
+          const land = !$('.cmphint')?.offsetHeight;   // 橫向時說明列藏起來，表格直接到底
+          mw.style.maxHeight = Math.max(land ? 160 : 260, bot - mw.getBoundingClientRect().top - (land ? 8 : 34)) + 'px'; };
+        // 轉橫向／直向時重新算高度（換頁後舊的監聽會自己失效）
+        fit(); if (window._cmpFit) removeEventListener('resize', window._cmpFit);
+        window._cmpFit = () => { if (document.body.contains(mw)) fit(); else { removeEventListener('resize', window._cmpFit); window._cmpFit = null; } };
+        addEventListener('resize', window._cmpFit);
         const setDates = () => goReplace(cu({ rng: 'custom', rf: $('#rf').value, rt: $('#rt').value }));
         if ($('#rf')) { $('#rf').onchange = setDates; $('#rt').onchange = setDates; }
         const openPick = () => openItemPicker(ctx, allCols, picked, keys => { lsSet(PK, JSON.stringify(keys)); goReplace(cu({ show: 'pick', grp: '' })); });
