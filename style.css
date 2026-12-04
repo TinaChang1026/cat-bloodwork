@@ -1692,3 +1692,6 @@ body.setmode:not(:has(.savebar)):not(:has(.rsbar)):not(:has(.fab)) { padding-bot
 html { background: var(--bg); }
 /* v184 日常紀錄快速記錄格和上方分頁之間多留一點空間 */
 .quickrow { margin-top: 14px; }
+/* v185 規格清單展開時，旁邊的單位欄不跟著被拉高 */
+.specin { align-items: flex-start; }
+.sugg .sgempty { padding: 10px 14px; color: var(--text-2); font-size: 14px; }

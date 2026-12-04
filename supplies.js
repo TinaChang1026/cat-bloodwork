@@ -1136,22 +1136,34 @@ function wireSuggest(f, pool, after) {
     name: () => { const b = norm(el('sup_brand').value).toLowerCase();
       return uniq(inCat().filter(x => !b || norm(x.brand).toLowerCase() === b).map(x => ({ v: norm(x.name), brand: norm(x.brand) }))); },
     // 規格：數字＋單位一起選
-    // v180：規格也只列同品牌（有填時）、同商品名稱（有填時）用過的，不會出現別款的容量
+    // v185：規格列出這一類用過的全部容量，同品牌同商品的排最前面、同品牌其次（v180 只列完全同款，新商品就一筆都沒有）
     spec: () => { const b = norm(el('sup_brand').value).toLowerCase(), n = norm(el('sup_item').value).toLowerCase();
-      return uniq(inCat().filter(x => (!b || norm(x.brand).toLowerCase() === b) && (!n || norm(x.name).toLowerCase() === n)).map(x => ({ v: specOf(x), spec: numOf(x.spec), unit: x.specUnit || specDef(catKeyOf(x)) }))); },
+      return uniq(inCat().map(x => { const sb = !!b && norm(x.brand).toLowerCase() === b, sn = !!n && norm(x.name).toLowerCase() === n;
+        return { v: specOf(x), spec: numOf(x.spec), unit: x.specUnit || specDef(catKeyOf(x)), hit: sb && sn ? 2 : sb || (!b && sn) ? 1 : 0 }; })); },
   };
   for (const k of ['brand', 'name', 'spec']) {
     const inp = el({ spec: 'spec', brand: 'sup_brand', name: 'sup_item' }[k]), box = $('#sg-' + k, f);
     if (!inp || !box) continue;
     let hideT = 0;
-    const show = () => {
-      const t = norm(inp.value), m = match(lists[k](), t);
-      box.hidden = !m.length;
+    // v185：點進欄位時列出全部（已填內容的欄位也是，方便換成別的）；打字時才篩選；這一類還沒有記錄時顯示一行說明
+    const EMPTY = { brand: '這一類還沒有記錄過品牌', name: '還沒有記錄過這個品牌的商品', spec: '這一類還沒有記錄過規格' };
+    const show = all => {
+      const t = norm(inp.value), cur = k === 'spec' ? norm(t + ' ' + el('specUnit').value) : t, m = all ? lists[k]().filter(x => x.v.toLowerCase() !== cur.toLowerCase()).sort(order) : match(lists[k](), t);
+      if (!m.length) { box.hidden = !(all && !t); box.innerHTML = `<div class="sgempty">${EMPTY[k]}</div>`; box._m = []; return; }
+      box.hidden = false;
       box.innerHTML = m.map((x, i) => `<button type="button" data-i="${i}">${esc(x.v)}${k === 'name' && x.brand && !norm(el('sup_brand').value) ? `<small>${esc(x.brand)}</small>` : ''}</button>`).join('');
       box._m = m; box.scrollTop = 0;
     };
-    inp.addEventListener('input', () => { clearTimeout(hideT); show(); });
-    inp.addEventListener('focus', () => { clearTimeout(hideT); show(); });
+    // v185：清單在欄位下方，iPhone 跳出鍵盤後常被鍵盤或底部儲存列擋住，看起來像沒有列出：等鍵盤出來後把清單捲進看得到的範圍
+    const reveal = () => setTimeout(() => {
+      if (box.hidden || document.activeElement !== inp) return;
+      const vh = window.visualViewport ? visualViewport.height : innerHeight, bar = document.querySelector('.savebar');
+      const bottom = vh - (bar && getComputedStyle(bar).position === 'fixed' && bar.getBoundingClientRect().top < vh ? vh - bar.getBoundingClientRect().top : 0) - 8;
+      const r = box.getBoundingClientRect(), need = Math.min(r.bottom - bottom, inp.getBoundingClientRect().top - 70);
+      if (need > 0) window.scrollBy({ top: need, behavior: 'smooth' });
+    }, 350);
+    inp.addEventListener('input', () => { clearTimeout(hideT); show(false); });
+    inp.addEventListener('focus', () => { clearTimeout(hideT); show(true); reveal(); });
     inp.addEventListener('blur', () => { hideT = setTimeout(() => { box.hidden = true; }, 150); });
     // 按下時不讓輸入框失去焦點，鍵盤不會收起又跳出（清單可以上下捲）
     box.addEventListener('mousedown', e => e.preventDefault());
