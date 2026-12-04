@@ -107,7 +107,7 @@ async function viewCat(id, q) {
     `<a href="${catURL(o.id, { tab })}" class="${o.id === id ? 'on' : ''}">${avatarHTML(o, 44)}<span>${esc(o.name)}</span></a>`).join('')}</nav>` : '';
   const head = strip + `<div class="cathead">${allCats.length > 1 ? '' : avatarHTML(c, 44)}
       <div style="flex:1"><div class="muted">${[sexTxt(c.sex), ageTxt(c.birthday), c.breed].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</div></div>
-      <a href="#/cat/${id}/edit">編輯資料</a></div>
+      </div>
     <nav class="tabs">${tabs.map(([k, l]) => `<a href="${catURL(id, { tab: k })}" class="${tab === k ? 'on' : ''}">${l}</a>`).join('')}</nav>`;
   const fab = tab === 'calendar'
     ? `<a class="fab" href="#" data-logadd="diet" data-cat="${id}" data-date="${q.get('day') || today()}">＋ 新增紀錄</a>`
@@ -156,7 +156,7 @@ function tabOverview(ctx) {
   h += `<div class="card"><div class="muted">下次血檢</div>${due
     ? `<div class="row-between"><div><h2>${fmtDate(due)}</h2><div class="muted">${dueTxt(due)}（每 ${cat.recheckMonths} 個月）</div></div>
        <button class="btn" id="ics">加入行事曆</button></div>`
-    : `<div class="muted">${reports.length ? '到「編輯資料」設定血檢間隔，就會自動算出下次日期' : '輸入報告後會顯示'}</div>`}</div>`;
+    : `<div class="muted">${reports.length ? `<a href="#/cat/${cat.id}/edit">設定血檢間隔</a>，就會自動算出下次日期` : '輸入報告後會顯示'}</div>`}</div>`;
   const keys = ['CREA', 'SDMA', 'BUN', 'PHOS', 'HCT', 'ALT', 'T4', 'GLU', 'WEIGHT'];
   let avail = keys.map(k => itemByKey(ctx, k)).filter(i => i && seriesOf(ctx, i.key).length >= 2);
   // 曾經異常的項目也放進來
