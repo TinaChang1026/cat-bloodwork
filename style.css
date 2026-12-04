@@ -845,7 +845,11 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .cr-edit { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-ink); font-weight: 600; font-size: 15px; flex: none; }
 .cr-edit .ic { width: 17px; height: 17px; }
 
-/* v56 辨識進度：低調的卡片＋細進度條（主色、流動光澤），一直在動才不會像當機 */
+/* ===== v56：大頭照調整看得到完整照片 ===== */
+.crop-wrap { position: relative; overflow: hidden; border-radius: 14px; background: #000; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.crop-wrap .crop-stage { position: absolute; left: 50%; margin: 0; overflow: visible; border-radius: 0; background: none; transform: translateX(-50%); }
+
+/* v57 辨識進度：低調的卡片＋細進度條（主色、流動光澤），一直在動才不會像當機 */
 .ocrprog { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin: 12px 0; }
 .ocrprog .prow { display: flex; align-items: center; gap: 10px; }
 .ocrprog .pmsg { flex: 1; font-weight: 600; font-size: 15px; line-height: 1.35; }

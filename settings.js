@@ -112,7 +112,8 @@ async function photoToJSON(p) {
 }
 async function buildBackupData(inlinePhotos = true) {
   const [cats0, reports, events, photos, items, supplies0] = await Promise.all([dbAll('cats'), dbAll('reports'), dbAll('events'), dbAll('photos'), dbGet('kv', 'items'), dbAll('supplies')]);
-  const withPhoto = list => Promise.all(list.map(async o => ({ ...o, photo: o.photo ? await blobToDataURL(o.photo) : null })));
+  const withPhoto = list => Promise.all(list.map(async o => ({ ...o, photo: o.photo ? await blobToDataURL(o.photo) : null,
+    ...(o.photoSrc instanceof Blob ? { photoSrc: await blobToDataURL(o.photoSrc) } : { photoSrc: undefined }) })));
   const [cats, supplies] = await Promise.all([withPhoto(cats0), withPhoto(supplies0)]);
   return {
     app: 'catlab', version: 3, exportedAt: new Date().toISOString(), cats, reports, events, supplies, items: items || null,
@@ -185,7 +186,12 @@ async function importBackupData(raw) {
   if (v.fatal) { alert(v.fatal); return false; }
   const data = v.data;
   const events = data.events;
-  const unPhoto = list => Promise.all((list || []).map(async o => ({ ...o, photo: typeof o.photo === 'string' && o.photo.startsWith('data:') ? await dataURLToBlob(o.photo) : null })));
+  const isDataURL = v => typeof v === 'string' && v.startsWith('data:');
+  const unPhoto = list => Promise.all((list || []).map(async o => {
+    const x = { ...o, photo: isDataURL(o.photo) ? await dataURLToBlob(o.photo) : null };
+    if (isDataURL(o.photoSrc)) x.photoSrc = await dataURLToBlob(o.photoSrc); else { delete x.photoSrc; delete x.photoCrop; }
+    return x;
+  }));
   const cats = await unPhoto(data.cats), supplies = await unPhoto(data.supplies);
   const when = data.exportedAt ? new Date(data.exportedAt).toLocaleString('zh-TW', { hour12: false }) : '';
   if (!confirm(`備份時間：${when}\n內容：${cats.length} 隻貓、${data.reports.length} 份報告、${events.length} 筆紀錄、${supplies.length} 筆用品、${data.photos.length} 個附件（報告檔案、照片、影片）${v.notes.length ? '\n\n注意：\n・' + v.notes.join('\n・') : ''}\n\n相同的資料會以備份為準，手機上其他資料保留。要匯入嗎？`)) return false;

@@ -51,7 +51,7 @@
 
 ### IndexedDB（名稱 `catlab`，版本 3）
 
-- `cats`：`{ id, name, birthday, sex, breed, note, recheckMonths, photo(Blob) }`
+- `cats`：`{ id, name, birthday, sex, breed, note, recheckMonths, photo(Blob), photoSrc(Blob), photoCrop{l,t,s} }`：photo 是裁切後 512×512 的大頭照；photoSrc 是原始照片（壓縮到 1600 px）、photoCrop 是裁切位置（l、t＝左上角占原圖寬高的比例，s＝圓圈邊長占原圖短邊的比例），v56 起才有，舊資料沒有。
 - `reports`（索引 catId）：`{ id, catId, kind('blood'|'heart'|'special'|'pcr'|'gene'|'urine'|'imaging'|'physio'|'other'，見 core.js `REPORT_KINDS`；`num: true` 的血液／心臟／特殊檢驗以數值項目為主，`isNumKind`), title, date, clinic, note, values{KEY: 原始字串}, ranges{KEY:[lo,hi]}, extras[{name,result,detail}] }`。舊資料沒有 kind 時視為血液檢查。
 - `photos`（索引 reportId）：報告附件與紀錄的照片／影片 `{ id, reportId, kind('image'|'pdf'|'file'|'video'), name, blob, previews[] }`。**紀錄（events）的照片／影片也存在這裡，reportId 放紀錄的 id**（沒有升級資料庫）；影片的 previews[0] 是封面縮圖。刪紀錄要用 `deleteEvent`、存紀錄＋附件用 `saveEventMedia`（db.js），不要直接 `dbDel('events')`，否則照片會留在資料庫裡。
 - `events`（索引 catId）：日曆／日常紀錄 `{ id, catId, type, date, time, title, value, tags[], dose, temp, note, isRange, endDate }`。體重 = `type:'weight'`，value 單位 kg。
@@ -133,7 +133,9 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 
 → v55 首頁（貓咪）：列表下方原本的「＋ 新增貓咪」改成「編輯資料」（`#/?edit=1`，`viewHome(q)`）：編輯模式下卡片有藍框與「編輯」，點了進 `#/cat/:id/edit?from=home`，返回與儲存後都回到編輯清單，下方按「完成」回首頁；編輯模式不顯示草稿、用品、Dropbox 提醒。「＋ 新增貓咪」改成右下角藍色浮動按鈕（`.fab`，和「新增報告」一樣）。
 
-→ v56 OCR 穩定性與進度：
+→ v56 大頭照「調整位置」看得到完整照片：選照片時另存原圖 `photoSrc` 與裁切位置 `photoCrop`，`openPhotoCropper(file, crop, note)` 從上次的位置開始，回傳 `{ blob, crop }`；裁切畫面外框（`.crop-wrap`）比圓圈大，圓圈外的照片變暗但看得到，整個外框都能拖曳。舊資料只有裁切後的照片，按「調整位置」會提示重新選一次原照片。備份（手動、Dropbox）會一起帶 photoSrc（dataURL），還原時轉回 Blob。測試：本機模擬 iPhone，直式照片選取、放大拖曳、儲存後重開還原位置、舊資料提示、備份往返。
+
+→ v57 OCR 穩定性與進度：
   - 模型快取：PaddleOCR 模型改由頁面自己存進 Cache Storage `catlab-libs-v1`（importer.js `modelFetch`，傳給 `PaddleOCR.create({ fetch })`；邊下載邊存、顯示「下載辨識模型 x / 31 MB」），不再依賴 Service Worker（第一次打開 app、SW 還沒接手時下載的也會存）；sw.js 的 `LIB_HOSTS` 拿掉模型網域避免重複存。`navigator.storage.persist()` 請系統不要清掉。已下載過會顯示「載入辨識模型（已存在手機裡，不用網路）」；設定頁顯示這個引擎的模型是否已存在手機裡（`modelCached`）。實測：重新載入後再辨識，模型網域 0 個請求。
   - 進度：`#prog` 移到匯入方式下方，改成卡片（轉圈＋文字＋細進度條＋經過時間，`.ocrprog`）；下載佔 40%、之後每張平分；認字沒有百分比，用時間慢慢往前（`PHASES`、`progTick`），進度條有流動光澤，看得出沒當機。
   - 背景／被系統關掉：網頁 app 在背景會被 iOS 暫停，無法真的背景執行。改成可接續：開始辨識前把照片存進草稿 `pending { files, auto, tries }`，每辨識完一張就存一次（含已讀到的數值與日期）；重新打開時首頁草稿卡片顯示「辨識未完成」，按繼續會自動接著辨識剩下的；連續中斷兩次就不自動重跑，改顯示「重新辨識剩下的 N 張」並建議改用快速引擎。辨識中用 Wake Lock 讓螢幕不自動鎖定。
