@@ -353,9 +353,11 @@ async function viewSupplies(q) {
     const id = b.closest('.sup').dataset.id, s = await dbGet('supplies', id), act = b.dataset.act;
     if (act === 'done') return openCareDone(s, () => viewSupplies(q));
     if (act === 'restock') return openRestock(s, () => viewSupplies(q));
+    const wasOpen = act === 'use' && !!s.openedAt;
     if (act === 'use') {
       useStock(s, 1);
-      toast(s.stock > 0 ? `用掉 1 ${s.unit || supplyCat(s.cat).unit}，還剩 ${fmtNum(s.stock)}` : `${supName(s)} 用完了`);
+      if (wasOpen) s.openedAt = '';   // v192 開封的那一份用掉了，清除開封日期
+      if (!(wasOpen && s.stock > 0)) toast(s.stock > 0 ? `用掉 1 ${s.unit || supplyCat(s.cat).unit}，還剩 ${fmtNum(s.stock)}` : `${supName(s)} 用完了`);
     }
     if (act === 'open') { s.openedAt = today(); toast('已記錄開封日期'); }
     await dbPut('supplies', s);
@@ -372,7 +374,39 @@ async function viewSupplies(q) {
       if (t && t.isLow) toast(lowMsg(t.name, t));
     }
     const y = window.scrollY; await viewSupplies(q); window.scrollTo(0, y);
+    if (wasOpen && s.stock > 0) openNextOpen(s, () => viewSupplies(q));
   });
+}
+
+/* v192 用掉開封的那一份後：問要不要開封下一個（記開封日期） */
+function openNextOpen(s, after) {
+  const unit = s.unit || supplyCat(s.cat).unit;
+  const ov = document.createElement('div');
+  ov.className = 'sheet-ov';
+  ov.innerHTML = `<form class="sheet rstock" role="dialog" aria-label="開封下一個"><div class="grab"></div>
+    <h2 style="margin:0 0 4px">開封下一個？</h2>
+    <p class="muted small" style="margin:0 0 8px">${esc(supName(s))} 開封的那一份用完了，已清除開封日期（還剩 ${fmtNum(s.stock)} ${esc(unit)}）。有開新的一份就記下開封日期。</p>
+    ${dateRow('開封日期', 'openedAt', today())}
+    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">還沒開</button><button class="btn primary">記錄開封</button></div>
+  </form>`;
+  document.body.appendChild(ov);
+  requestAnimationFrame(() => ov.classList.add('on'));
+  const f = ov.querySelector('form'), el = n => f.elements.namedItem(n), close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
+  const sync = () => { $$('.dclr', f).forEach(b => { b.hidden = !el(b.dataset.clr).value; }); f.querySelector('.cbar .primary').disabled = !el('openedAt').value; };
+  $$('.dclr', f).forEach(b => b.onclick = () => { el(b.dataset.clr).value = ''; sync(); });
+  f.addEventListener('input', sync); f.addEventListener('change', sync); sync();
+  ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-a=cancel]')) close(); });
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const d = el('openedAt').value; if (!d) return;
+    const cur = await dbGet('supplies', s.id);
+    if (!cur) return close();
+    cur.openedAt = d;
+    await dbPut('supplies', cur);
+    toast('已記錄開封日期');
+    close();
+    if (after) { const y = window.scrollY; await after(); window.scrollTo(0, y); }
+  };
 }
 
 /* ---------- 定期照護按「已完成」：記日期，順便從庫存扣掉這次用的（例如換砂用了哪一款貓砂） ---------- */
