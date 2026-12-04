@@ -194,8 +194,8 @@ async function dbxSafetyCopy(prog = () => {}) {
 function dbxLabel(name) {
   let m = name.match(/^backup-(\d{4}-\d{2}-\d{2})\.json$/);
   if (m) return { kind: 0, key: m[1], label: fmtDate(m[1]) };
-  m = name.match(/^safe-(\d{4}-\d{2}-\d{2})-(\d{2})(\d{2})(-restore)?/);
-  if (m) return { kind: 1, key: m[1] + m[2] + m[3], label: `${fmtDate(m[1])} ${m[2]}:${m[3]}`, tag: m[4] ? '還原前另存' : '資料減少前另存' };
+  m = name.match(/^safe-(\d{4}-\d{2}-\d{2})-(\d{2})(\d{2})(-restore|-add)?/);
+  if (m) return { kind: 1, key: m[1] + m[2] + m[3], label: `${fmtDate(m[1])} ${m[2]}:${m[3]}`, tag: m[4] === '-restore' ? '還原前另存' : m[4] ? '補登資料' : '資料減少前另存' };
   m = name.match(/^month-(\d{4})-(\d{2})\.json$/);
   if (m) return { kind: 2, key: m[1] + m[2], label: `${m[1]} 年 ${+m[2]} 月`, tag: '每月保留' };
   return null;
