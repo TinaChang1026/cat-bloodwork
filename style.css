@@ -1723,3 +1723,7 @@ input[type=date] { cursor: pointer; }
 .sghead .sgwarn { margin-left: 6px; font-weight: 400; }
 .sghead .sgwarn .badge { white-space: normal; }
 .sghead > span:last-child { flex: none; }
+/* v189 物品庫存類別標題的類別名稱大一點（14px → 16px；警告與「共 N 項」維持原大小） */
+.sghead > span:first-child { font-size: 16px; }
+.sghead > span:first-child > .ic { width: 18px; height: 18px; }
+.sghead .sgwarn { font-size: 14px; }
