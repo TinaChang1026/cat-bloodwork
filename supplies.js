@@ -29,7 +29,7 @@ const BASE_CATS = [
   { k: 'can', label: '罐頭', icon: 'tinfish', unit: '罐' },
   { k: 'wet', label: '餐包', icon: 'pdrop', unit: '包' },
   { k: 'snack', label: '零食', icon: 'shrimp', unit: '包' },
-  { k: 'supplement', label: '保健品', icon: 'pill', unit: '瓶' },
+  { k: 'supplement', label: '保健品', icon: 'pill', unit: '盒' },
   { k: 'medicine', label: '醫療用品', icon: 'heartplus', unit: '盒' },
   { k: 'litter', label: '貓砂', icon: 'litcat', unit: '包' },
   { k: 'goods', label: '日用品', icon: 'cart2', unit: '個' },
@@ -38,7 +38,10 @@ const BASE_CATS = [
 let SUPPLY_CATS = BASE_CATS.map(c => ({ ...c }));
 const validSupCats = v => Array.isArray(v) && v.length && v.every(c => c && typeof c.k === 'string' && c.k && typeof c.label === 'string' && c.label.trim())
   && new Set(v.map(c => c.k)).size === v.length ? v.map(c => ({ k: c.k, label: c.label.trim(), icon: typeof c.icon === 'string' && c.icon ? c.icon : 'shapes', unit: typeof c.unit === 'string' && c.unit.trim() ? c.unit.trim() : '個' })) : null;
-async function loadSupCats() { SUPPLY_CATS = validSupCats(await dbGet('kv', 'supCats').catch(() => null)) || BASE_CATS.map(c => ({ ...c })); }
+async function loadSupCats() {
+  SUPPLY_CATS = validSupCats(await dbGet('kv', 'supCats').catch(() => null)) || BASE_CATS.map(c => ({ ...c }));
+  const sp = SUPPLY_CATS.find(c => c.k === 'supplement'); if (sp && sp.unit === '瓶') sp.unit = '盒';   // v191 保健品預設單位瓶→盒（只影響之後新增的）
+}
 // 類別被刪掉的用品（資料裡的 cat 不變）顯示在最後一個類別
 const supplyCat = k => SUPPLY_CATS.find(c => c.k === k) || SUPPLY_CATS[SUPPLY_CATS.length - 1];
 const catKeyOf = s => supplyCat(s.cat).k;
@@ -624,9 +627,10 @@ function updSums(f) {
 // v144 規格（選填）：一包／一罐多重，只有這幾類有；預設單位排第一，其他單位也能點，或自己輸入
 // 第一個是該類別的預設單位；快選一律 lb、kg、g、顆 的順序（貓砂多 L，v163）
 // v183：每個類別都能填規格（原本零食、醫療用品、日用品、其他和自訂類別沒有）；第一個是預設單位，沒列的類別預設 g
-const SPEC_UNITS = { dry: ['kg', 'lb', 'g'], can: ['g'], wet: ['g'], snack: ['g', '顆'], litter: ['kg', 'L', 'lb', 'g'], supplement: ['顆', 'g'], medicine: ['ml', '顆', 'g'], goods: ['個', 'g'] };
+const SPEC_UNITS = { dry: ['kg', 'lb', 'g'], can: ['g'], wet: ['g'], snack: ['g', '顆'], litter: ['kg', 'L', 'lb', 'g'], supplement: ['顆', 'g', 'ml', '包'], medicine: ['ml', '顆', 'g'], goods: ['個', 'g'] };
 const specDef = k => (SPEC_UNITS[k] || ['g'])[0];
-const specUnitsOf = k => ['lb', 'kg', 'g', '顆', ...(SPEC_UNITS[k] || []).filter(u => !['lb', 'kg', 'g', '顆'].includes(u))];
+const SPEC_CHIPS = { supplement: ['lb', 'kg', 'g', 'ml', '顆', '包'] };   // 快選順序（指定的類別）
+const specUnitsOf = k => SPEC_CHIPS[k] || ['lb', 'kg', 'g', '顆', ...(SPEC_UNITS[k] || []).filter(u => !['lb', 'kg', 'g', '顆'].includes(u))];
 const specTxt = s => numOf(s.spec) != null ? `${fmtNum(numOf(s.spec))} ${s.specUnit || specDef(s.cat)}` : '';
 // 範例不含容量（容量填在「規格」）
 const NAME_PH = { litter: '混合豆腐砂', dry: '室內成貓配方', can: '雞肉主食罐', wet: '鮪魚主食餐包', snack: '雞肉凍乾',
