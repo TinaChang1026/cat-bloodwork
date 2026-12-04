@@ -230,14 +230,14 @@ async function tabReports(ctx, q) {
   // 逐份
   const i = Math.min(Math.max(+q.get('i') || 0, 0), desc.length - 1), r = desc[i], from = q.get('from') || '';
   const nav = `<div class="pager">
-    ${i < desc.length - 1 ? `<a class="btn" href="${catURL(id, { tab: 'reports', view: 'paged', i: i + 1, from })}">‹ 較舊</a>` : '<span class="btn ghost">‹ 較舊</span>'}
+    ${i < desc.length - 1 ? `<a class="btn" href="${catURL(id, { tab: 'reports', view: 'paged', i: i + 1, from, style: q.get('style') === 'card' ? 'card' : '' })}">‹ 較舊</a>` : '<span class="btn ghost">‹ 較舊</span>'}
     <span class="muted">${i + 1} / ${desc.length}</span>
-    ${i > 0 ? `<a class="btn" href="${catURL(id, { tab: 'reports', view: 'paged', i: i - 1, from })}">較新 ›</a>` : '<span class="btn ghost">較新 ›</span>'}
+    ${i > 0 ? `<a class="btn" href="${catURL(id, { tab: 'reports', view: 'paged', i: i - 1, from, style: q.get('style') === 'card' ? 'card' : '' })}">較新 ›</a>` : '<span class="btn ghost">較新 ›</span>'}
   </div>`;
   const photos = byOrder(await dbByIdx('photos', 'reportId', r.id));
-  const style = q.get('style') || 'card', onlyAbn = q.get('only') === '1';
+  const style = q.get('style') === 'card' ? 'card' : 'table', onlyAbn = q.get('only') === '1';
   const cards = reportCardsHTML(ctx, r, onlyAbn);
-  const pu = ch => catURL(id, { tab: 'reports', view: 'paged', i, style, only: onlyAbn ? '1' : '', from, ...ch });
+  const pu = ch => catURL(id, { tab: 'reports', view: 'paged', i, style: style === 'card' ? 'card' : '', only: onlyAbn ? '1' : '', from, ...ch });
   return {
     sub: { title: '報告詳情', back: from || listURL }, fab: '',
     html: nav + `<div id="page">
@@ -249,7 +249,7 @@ async function tabReports(ctx, q) {
         <div class="photos repph">${photos.map(p => attThumb(p)).join('')}<label class="ph addph">${ic('plus')}加照片<input type="file" accept="image/*,application/pdf" multiple hidden id="addph"></label></div>
         <div class="muted small" style="margin-top:8px">${photos.length ? `點照片可以放大查看、編輯（裁切、旋轉）或刪除${photos.length > 1 ? '，左右滑換張；長按拖曳可以調整順序' : ''}` : '還沒有附上原始報告，可以按「加照片」補上照片或 PDF'}</div></div>
       ${cards.total ? `<div class="row-between" style="margin:4px 0 10px;gap:8px">
-        <div class="unitseg"><a class="${style === 'card' ? 'on' : ''}" href="${pu({ style: 'card' })}">卡片</a><a class="${style === 'table' ? 'on' : ''}" href="${pu({ style: 'table', only: '' })}">表格</a></div>
+        <div class="unitseg"><a class="${style === 'table' ? 'on' : ''}" href="${pu({ style: '', only: '' })}">表格</a><a class="${style === 'card' ? 'on' : ''}" href="${pu({ style: 'card' })}">卡片</a></div>
         ${style === 'card' ? `<div class="unitseg"><a class="${!onlyAbn ? 'on' : ''}" href="${pu({ only: '' })}">全部</a><a class="${onlyAbn ? 'on' : ''}" href="${pu({ only: '1' })}">需注意 ${cards.abnTotal}</a></div>` : ''}
       </div>` : ''}
       ${style === 'table' ? reportTablesHTML(ctx, r) : cards.html}
@@ -320,7 +320,7 @@ async function tabReports(ctx, q) {
         pg.style.transition = 'transform .2s ease-in, opacity .2s ease-in';
         pg.style.transform = `translateX(${dx < 0 ? -100 : 100}%)`; pg.style.opacity = '0';
         window._repSlide = dx < 0 ? 1 : -1;   // 新的一份從反方向滑進來
-        setTimeout(() => { location.replace(catURL(id, { tab: 'reports', view: 'paged', i: ni, from })); window.scrollTo(0, 0); }, 190);
+        setTimeout(() => { location.replace(catURL(id, { tab: 'reports', view: 'paged', i: ni, from, style: style === 'card' ? 'card' : '', only: onlyAbn ? '1' : '' })); window.scrollTo(0, 0); }, 190);
       };
       pg.addEventListener('touchend', end);
       pg.addEventListener('touchcancel', () => { if (st) { st = null; reset(); } });
