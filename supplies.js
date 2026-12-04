@@ -312,12 +312,7 @@ async function viewSupplies(q) {
 
   if (tab === 'stock') {
     const nDone = stockAll.filter(s => isDone(s) && (!forKind || catKeyOf(s) === forKind) && okBrand(s)).length;
-    // 依標籤提醒的合計（v151）：快用完的排前面
-    const tl = Object.entries(ttot).sort((a, b) => (b[1].isLow - a[1].isLow) || a[0].localeCompare(b[0], 'zh-Hant'));
-    if (tl.length && !forKind && !forBrand) h += `<div class="sgroup"><div class="sghead"><span>${icOf('list', 'ic-s')} 標籤合計</span><span>${tl.length} 個標籤</span></div>
-      <div class="card tagsum">${tl.map(([k, t]) => `<div class="tsrow ${t.isLow ? 'low' : ''}"><span class="stag">${esc(k)}</span><span class="muted small">${t.n} 款</span>
-        <span class="tsv">${t.mixed ? '單位不一致，無法加總' : `${fmtNum(t.total)} ${esc(t.unit)}${t.low != null ? `<small>／門檻 ${fmtNum(t.low)}</small>` : ''}`}</span>
-        ${t.isLow ? `<div class="tsbad">${lowBadge(k, t)}</div>` : ''}</div>`).join('')}</div></div>`;
+    // v173：不再顯示最上方的「標籤合計」卡（使用者要求只顯示各類別）；標籤合計不足時，物品卡片上有警告（v171）
     const groups = SUPPLY_CATS.filter(c => !forKind || c.k === forKind).map(c => {
       const items = stockAll.filter(s => catKeyOf(s) === c.k && okBrand(s) && (showDone || !isDone(s)));
       const t = totals[c.k];
