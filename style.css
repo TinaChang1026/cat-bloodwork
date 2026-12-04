@@ -973,3 +973,32 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .supphoto > .phcol { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
 .supphoto > .phcol .linkbtn { align-self: flex-start; }
 .srow .supname b { white-space: normal; overflow: visible; }
+
+/* v70 貓咪總覽 */
+.ovstats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.ovstats .card.stat { margin: 0; display: flex; flex-direction: column; gap: 2px; color: var(--text); min-width: 0; }
+.stat .sv { font-size: 24px; font-weight: 600; line-height: 1.25; margin: 2px 0; font-variant-numeric: tabular-nums; }
+.stat .sv small { font-size: 14px; font-weight: 500; color: var(--text-2); }
+.stat .ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stat .badge { margin-top: 4px; }
+.stat .acc { color: var(--accent-ink); font-weight: 600; margin-top: 4px; }
+.todaygrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+.tday { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 12px 4px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.tday .evi { width: 40px; height: 40px; margin-bottom: 2px; }
+.tday b { font-size: 14px; font-weight: 600; }
+.tday small { font-size: 11.5px; color: var(--text-2); white-space: nowrap; }
+.tday:not(.has) .evi { background: var(--surface-2); color: var(--text-2); }
+.tday.has small { color: var(--accent-ink); }
+.todos { padding-top: 6px; padding-bottom: 6px; }
+.todo { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.todos > .todo:first-child, .tlater > summary + .todo { border-top: 0; }
+.todo .tmain { flex: 1; min-width: 0; }
+.todo .tmain b { font-weight: 600; }
+.todo .tdays { font-size: 13px; color: var(--text-2); white-space: nowrap; }
+.todo .tact { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.todo.warn .tdays { color: #b07800; font-weight: 600; }
+.todo.bad .tdays { color: var(--critical); font-weight: 600; }
+.tlater { border-top: 1px solid var(--line); }
+.tlater > summary { padding: 10px 0; cursor: pointer; list-style: none; }
+.tnote { display: block; padding: 8px 0 4px; border-top: 1px solid var(--line); }
+.todos > .tnote:first-child { border-top: 0; }

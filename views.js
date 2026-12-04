@@ -144,65 +144,79 @@ function miniCard(ctx, item, from) {
 function drawMinis(ctx, from) {
   $$('.mchart').forEach(el => { const it = itemByKey(ctx, el.dataset.key); drawChart(el, it, seriesOf(ctx, it.key, from), { compact: true }); });
 }
-function tabOverview(ctx) {
-  const { cat, reports, events } = ctx, last = reports.filter(isBloodReport).pop() || reports[reports.length - 1];
+async function tabOverview(ctx) {
+  const { cat, reports, events } = ctx, t0 = today(), wu = await weightUnit();
+  const last = reports.filter(isBloodReport).pop() || reports[reports.length - 1];
   let h = '';
-  if (!last) {
-    h += `<div class="empty"><div class="big">${ic('drop')}</div>還沒有血檢報告<br>按「新增報告」輸入第一份</div>`;
-  } else {
-    const abn = ctx.items.filter(i => flagOf(last.values?.[i.key], last.ranges?.[i.key]));
-    h += `<a class="card" href="#/report/${encodeURIComponent(last.id)}">
-      <div class="row-between"><div><div class="muted">最近一次血檢</div><h2>${fmtDate(last.date)}</h2>
-      <div class="muted">${esc(last.clinic)}</div></div>${badgeHTML(last)}</div>
-      ${abn.length ? `<div class="chips">${abn.map(i => {
-        const f = flagOf(last.values[i.key], last.ranges?.[i.key]), d = deltaTxt(deltaOf(ctx, i.key, last));
-        return `<span class="chip flag-${f}" data-gloss="${esc(i.key)}">${esc(i.abbr)} ${esc(last.values[i.key])}${flagMark(f)}${d ? `<small>${d}</small>` : ''}</span>`;
-      }).join('')}</div><div class="muted small" style="margin-top:6px">小字是和上一次相比的變化</div>` : ''}
-    </a>`;
-  }
+  // ① 最新體重｜最近檢驗
   const ws = seriesOf(ctx, 'WEIGHT'), lw = ws[ws.length - 1], pw = ws[ws.length - 2];
-  h += `<div class="card"><div class="row-between"><div><div class="muted">體重</div>
-      ${lw ? `<h2>${esc(lw.raw)} kg <small class="muted" style="font-weight:400;font-size:14px">${pw ? deltaTxt(lw.num - pw.num) + ' kg' : ''}</small></h2>
-      <div class="muted small">${fmtDate(lw.date)}${ws.length > 1 ? ` · <a href="${catURL(cat.id, { tab: 'weight' })}">看體重紀錄 ›</a>` : ''}</div>`
-      : '<div class="muted">還沒有體重紀錄</div>'}</div>
-    <a class="btn" href="${catURL(cat.id, { tab: 'weight', add: 1 })}">＋ 記錄體重</a></div></div>`;
+  const dw = lw && pw ? lw.num - pw.num : null;
+  const wCard = lw ? `<a class="card stat" href="${catURL(cat.id, { tab: 'weight' })}"><div class="muted small">最新體重</div>
+      <div class="sv">${wFmt(lw.num, wu)}<small> ${W_UNITS[wu].label}</small></div>
+      <div class="muted small">${dw != null ? `較上次 ${dw > 0 ? '+' : dw < 0 ? '−' : '±'}${wFmt(Math.abs(dw), wu)} ${W_UNITS[wu].label}` : ''}</div>
+      <div class="muted small">${fmtDate(lw.date)}</div></a>`
+    : `<a class="card stat" href="${catURL(cat.id, { tab: 'weight', add: 1 })}"><div class="muted small">最新體重</div><div class="sv muted">—</div><div class="small acc">＋ 記錄體重</div></a>`;
+  const rCard = last ? `<a class="card stat" href="#/report/${encodeURIComponent(last.id)}"><div class="muted small">最近檢驗</div>
+      <div class="sv">${fmtDate(last.date).slice(5)}<small> ${last.date.slice(0, 4)}</small></div>
+      <div class="muted small ell">${esc(REPORT_KINDS.find(k => k.k === (last.kind || 'blood'))?.label || '')}${last.clinic ? '・' + esc(last.clinic) : ''}</div>
+      <div>${badgeHTML(last)}</div></a>`
+    : `<a class="card stat" href="#/report/new?cat=${cat.id}"><div class="muted small">最近檢驗</div><div class="sv muted">—</div><div class="small acc">＋ 新增報告</div></a>`;
+  h += `<div class="ovstats">${wCard}${rCard}</div>`;
+  // 最近檢驗需要注意的項目（小字是和上一次相比的變化）
+  if (last) {
+    const abn = ctx.items.filter(i => flagOf(last.values?.[i.key], last.ranges?.[i.key]));
+    if (abn.length) h += `<div class="card"><div class="row-between"><b>需注意的項目</b><span class="muted small">小字＝和上次比</span></div><div class="chips" style="margin-bottom:0">${abn.map(i => {
+      const f = flagOf(last.values[i.key], last.ranges?.[i.key]), d = deltaTxt(deltaOf(ctx, i.key, last));
+      return `<span class="chip flag-${f}" data-gloss="${esc(i.key)}">${esc(i.abbr)} ${esc(last.values[i.key])}${flagMark(f)}${d ? `<small>${d}</small>` : ''}</span>`;
+    }).join('')}</div></div>`;
+  }
+  // ② 今日紀錄：點一下直接開快速記錄
+  const todays = events.filter(e => e.date === t0);
+  h += `<div class="sec row-between"><span>今日紀錄</span><a href="#/log?cat=${cat.id}">歷史紀錄 ›</a></div>
+    <div class="todaygrid">${['diet', 'water', 'urine', 'stool'].map(k => {
+      const t = evType(k), list = todays.filter(e => e.type === k).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+      const lt = list.length ? list[list.length - 1].time : '';
+      return `<button type="button" class="tday ${list.length ? 'has' : ''}" data-logadd="${k}" data-cat="${cat.id}"><span class="evi">${icOf(t.icon)}</span>
+        <b>${t.label}</b><small>${list.length ? `${list.length} 次${lt ? '・' + lt : ''}` : '尚未紀錄'}</small></button>`;
+    }).join('')}</div>`;
+  // ③ 近期照護事項：下次血檢、疫苗／驅蟲、用品的定期照護（適用這隻貓或沒指定貓的）
+  const todo = [];
   const due = nextDue(ctx);
-  h += `<div class="card"><div class="muted">下次血檢</div>${due
-    ? `<div class="row-between"><div><h2>${fmtDate(due)}</h2><div class="muted">${dueTxt(due)}（每 ${cat.recheckMonths} 個月）</div></div>
-       <button class="btn" id="ics">加入行事曆</button></div>`
-    : `<div class="muted">${reports.length ? `<a href="#/cat/${cat.id}/edit">設定血檢間隔</a>，就會自動算出下次日期` : '輸入報告後會顯示'}</div>`}</div>`;
-  // 疫苗／驅蟲：每個項目的下次日期倒數
-  const vx = vaxDue(events), t0 = today();
-  h += `<div class="card"><div class="row-between"><div class="muted">疫苗／驅蟲</div>
-      <a href="#/event/new?cat=${cat.id}&type=vaccine">＋ 記錄</a></div>
-    ${vx.length ? vx.map(x => `<div class="vaxline ${x.date <= t0 ? 'due' : ''}"><div><b>${esc(x.label)}</b>
-        <div class="muted small">${fmtDate(x.date)}・<span class="${x.date < t0 ? 'flag-H' : ''}">${vaxDueTxt(x.date)}</span></div></div>
-        ${x.date <= t0 ? `<a class="btn primary sm" href="${vaxDoneURL(cat.id, x.e)}">完成了</a>` : ''}</div>`).join('')
-      : '<div class="muted small" style="margin-top:6px">記錄疫苗或驅蟲時填「下次日期」，這裡會倒數，到期後每天提醒一次直到完成。</div>'}
-  </div>`;
-  // 身分資料：晶片號碼點一下複製
-  if (cat.chip) h += `<div class="card idcard"><div class="muted">身分資料</div>
-    ${cat.chip ? `<button type="button" class="chipno" id="chipcopy">晶片號碼　<b>${esc(cat.chip)}</b><span>${ic('paste', 'ic-s')} 複製</span></button>` : ''}
-    </div>`;
+  if (due) todo.push({ date: due, icon: 'drop', title: '定期血檢', sub: `每 ${cat.recheckMonths} 個月`, done: `<a class="btn primary sm" href="#/report/new?cat=${cat.id}">新增報告</a>` });
+  vaxDue(events).forEach(x => todo.push({ date: x.date, icon: 'syringe', title: x.label, sub: '疫苗／驅蟲', done: `<a class="btn primary sm" href="${vaxDoneURL(cat.id, x.e)}">完成了</a>` }));
+  (await dbAll('supplies')).filter(s => isCare(s) && nextCycle(s) && (!(s.catIds || []).length || s.catIds.includes(cat.id)))
+    .forEach(s => todo.push({ date: nextCycle(s), icon: s.icon || 'cycle', title: s.name, sub: (s.catIds || []).length ? '用品' : '用品・共用', done: `<button type="button" class="btn primary sm" data-caredone="${s.id}">完成了</button>` }));
+  todo.sort((a, b) => a.date.localeCompare(b.date));
+  const soon = todo.filter(x => daysBetween(t0, x.date) <= 30), later = todo.filter(x => !soon.includes(x));
+  const row = x => { const n = daysBetween(t0, x.date);
+    return `<div class="todo ${n < 0 ? 'bad' : n <= 3 ? 'warn' : ''}"><span class="evi">${icOf(x.icon)}</span>
+      <div class="tmain"><b>${esc(x.title)}</b><div class="muted small">${fmtDate(x.date)}・${esc(x.sub)}</div></div>
+      ${n <= 0 ? `<span class="tact"><span class="tdays">${n < 0 ? `過了 ${-n} 天` : '今天'}</span>${x.done}</span>` : `<span class="tdays">${n} 天後</span>`}</div>`; };
+  h += `<div class="sec row-between"><span>近期照護事項</span><a href="#/event/new?cat=${cat.id}&type=vaccine">＋ 疫苗／驅蟲</a></div>
+    <div class="card todos">${soon.length ? soon.map(row).join('') : `<div class="muted small" style="padding:4px 0">30 天內沒有待辦事項</div>`}
+    ${later.length ? `<details class="tlater"><summary class="muted small">之後還有 ${later.length} 項</summary>${later.map(row).join('')}</details>` : ''}
+    ${!due ? `<div class="muted small tnote">${reports.length ? `<a href="#/cat/${cat.id}/edit">設定血檢間隔</a>，就會算出下次血檢日期` : '輸入第一份報告後，可以設定多久回診抽血一次'}</div>` : ''}
+    ${due ? `<button type="button" class="linkbtn small tnote" id="ics">${ic('calendar', 'ic-s')} 下次血檢加入行事曆</button>` : ''}</div>`;
+  // ④ 重點項目趨勢
   const keys = ['CREA', 'SDMA', 'BUN', 'PHOS', 'HCT', 'ALT', 'T4', 'GLU', 'WEIGHT'];
   let avail = keys.map(k => itemByKey(ctx, k)).filter(i => i && seriesOf(ctx, i.key).length >= 2);
-  // 曾經異常的項目也放進來
   ctx.items.forEach(i => { if (!avail.includes(i) && seriesOf(ctx, i.key).length >= 2 && reports.some(r => flagOf(r.values?.[i.key], r.ranges?.[i.key]))) avail.push(i); });
   avail = avail.slice(0, 8);
   if (avail.length) h += `<div class="sec row-between"><span>重點項目趨勢</span><a href="${catURL(cat.id, { tab: 'charts', mode: 'multi' })}">全部項目 ›</a></div>
     <div class="multi">${avail.map(i => miniCard(ctx, i)).join('')}</div>`;
-  const upcoming = events.filter(e => e.date > today()).slice(0, 3);
-  const recent = events.filter(e => e.date <= today()).slice(-5).reverse();
-  h += `<div class="card"><div class="row-between"><h3 style="margin:0">事件</h3><a href="${catURL(cat.id, { tab: 'calendar' })}">看日曆 ›</a></div>
-    ${upcoming.length ? `<div class="muted small" style="margin-top:8px">即將到來</div>${upcoming.map(eventRow).join('')}` : ''}
-    ${recent.length ? `<div class="muted small" style="margin-top:8px">最近</div>${recent.map(eventRow).join('')}`
-      : (upcoming.length ? '' : `<div class="muted" style="margin-top:8px">還沒有事件。可以在日曆記錄看診、用藥、症狀、體重等。</div>`)}
-  </div>`;
+  // ⑤ 最近紀錄（今天的飲食、飲水、尿尿、便便已經在上面）
+  const recent = events.filter(e => e.date <= t0 && !(e.date === t0 && ['diet', 'water', 'urine', 'stool'].includes(e.type))).slice(-3).reverse();
+  if (recent.length) h += `<div class="sec row-between"><span>最近紀錄</span><a href="${catURL(cat.id, { tab: 'calendar' })}">看日曆 ›</a></div>
+    <div class="card">${recent.map(eventRow).join('')}</div>`;
+  // ⑥ 身分資料：晶片號碼點一下複製
+  if (cat.chip) h += `<div class="card idcard"><div class="muted">身分資料</div>
+    <button type="button" class="chipno" id="chipcopy">晶片號碼　<b>${esc(cat.chip)}</b><span>${ic('paste', 'ic-s')} 複製</span></button></div>`;
   return {
     html: h,
     after() {
       drawMinis(ctx);
       const b = $('#ics'); if (b) b.onclick = () => downloadICS(`${cat.name} 血檢`, due, '貓咪血檢紀錄提醒');
+      $$('[data-caredone]').forEach(x => x.onclick = async () => { const s = await dbGet('supplies', x.dataset.caredone); if (s) openCareDone(s, () => route()); });
       const cp = $('#chipcopy'); if (cp) cp.onclick = async () => {
         try { await navigator.clipboard.writeText(cat.chip); toast('已複製晶片號碼'); } catch { prompt('長按複製晶片號碼', cat.chip); }
       };
