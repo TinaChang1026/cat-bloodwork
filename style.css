@@ -1731,3 +1731,5 @@ input[type=date] { cursor: pointer; }
 .sghead { margin-bottom: 10px; line-height: 1.35; }
 .sghead > span:first-child { font-size: 18px; gap: 6px; row-gap: 6px; }
 .sghead > span:first-child > .ic { width: 20px; height: 20px; }
+/* v194 OCR／僅存檔的選檔改成兩顆：拍照（直接開相機）、照片或檔案（iOS 選單：照片圖庫、選擇檔案） */
+.btn3.btn2 { grid-template-columns: repeat(2, 1fr); }

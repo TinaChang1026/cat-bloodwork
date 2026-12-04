@@ -237,10 +237,9 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     <datalist id="pathlist">${PATHOGENS.map(p => `<option value="${esc(p.name)}">`).join('')}</datalist>
     <datalist id="resopts"><option value="陰性"><option value="陽性"><option value="弱陽性"><option value="正常"><option value="異常"></datalist>`;
 
-  const picks = auto => `<div class="btn3">
+  const picks = auto => `<div class="btn3 btn2">
       <label class="btn">${ic('camera')}拍照<input type="file" accept="image/*" capture="environment" hidden class="pick" data-auto="${auto}"></label>
-      <label class="btn">${ic('photo')}相簿<input type="file" accept="image/*" multiple hidden class="pick" data-auto="${auto}"></label>
-      <label class="btn">${ic('folder')}檔案<input type="file" accept="image/*,application/pdf,.pdf,.txt,.csv,text/plain,text/csv" multiple hidden class="pick" data-auto="${auto}"></label>
+      <label class="btn">${ic('photo')}照片或檔案<input type="file" accept="image/*,application/pdf,.pdf,.txt,.csv,text/plain,text/csv" multiple hidden class="pick" data-auto="${auto}"></label>
     </div>`;
   const mode0 = archive ? 'file' : 'ocr';
   render(`<form id="f" class="rform">
