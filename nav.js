@@ -46,7 +46,6 @@ async function viewRecords(q) {
   const head = catStripHTML(cats, cur, id => recURL({ sec, cat: id }), allowAll)
     + `<nav class="mtabs">${REC_MAIN.map(([k, l, s]) => `<a href="${recURL({ sec: s, cat: cur })}" class="${main === k ? 'on' : ''}">${l}</a>`).join('')}</nav>`
     + (main === 'med' ? subTabs([['reports', '檢查報告'], ['visits', '就醫紀錄']], sec, cur)
-      + `<a class="medimp" href="#/import?${cur === 'all' ? '' : 'cat=' + encodeURIComponent(cur) + '&'}from=${encodeURIComponent(recURL({ sec, cat: cur }))}">${ic('hospital', 'ic-s')}<span>匯入醫院 PDF</span><small>檢驗報告、門診病歷</small><span class="setchev">${ic('chev')}</span></a>`
       : main === 'ana' ? subTabs([['charts', '血檢'], ['weight', '體重']], sec, cur) : '');
   if (sec === 'daily' || sec === 'all') return viewLog(q, { head, cat: cur === 'all' ? '' : cur, base: { sec, cat: cur }, mode: sec });
   if (sec === 'visits') return viewVisits(cats, cur, head);

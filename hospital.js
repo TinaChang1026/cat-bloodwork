@@ -292,7 +292,7 @@ async function viewHospImport(q) {
           <button type="button" class="linkbtn" data-all="${gi}">全選</button><button type="button" class="linkbtn" data-none="${gi}">全不選</button></div>
         ${g.entries.map((e, i) => entryHTML(e, i, hospStatus(e, g.catId, reports, events))).join('')}
       </div>`;
-    }).join('') + (state.bad.length ? `<div class="note">這些檔案看不出是醫院匯出的檢驗報告或病歷，沒有匯入：${state.bad.map(esc).join('、')}</div>` : '')
+    }).join('') + (state.bad.length ? `<div class="note">這些檔案看不出是醫院提供的檢驗報告或病歷，沒有匯入：${state.bad.map(esc).join('、')}</div>` : '')
       + (state.groups.length ? `<div class="savebar"><button type="button" class="btn primary" id="hgo"></button></div>` : '');
     const count = () => { const n = $$('#hres input[type=checkbox]:checked').length; const b = $('#hgo'); if (b) { b.textContent = n ? `匯入 ${n} 筆` : '沒有勾選要匯入的'; b.disabled = !n; } };
     $$('#hres select[data-g]').forEach(s => s.onchange = () => { state.groups[+s.dataset.g].catId = s.value; draw(reports, events); });
