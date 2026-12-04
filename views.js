@@ -129,17 +129,28 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     pedBusy = true;
     const st = $('#pedst'), btn = $('#pedocr');
     st.hidden = false; st.className = 'pedst'; st.textContent = '準備辨識…'; if (btn) btn.disabled = true;
+    // 辨識中被系統關掉（記憶體不足）時，下次打開這頁要提醒，不要讓使用者以為 app 壞了
+    try { localStorage.setItem('catlab-pedocr', String(Date.now())); } catch {}
     try {
-      const r = await processFile(new File([pedPhoto], 'pedigree.jpg', { type: pedPhoto.type || 'image/jpeg' }), true, t => { st.textContent = t; }, 'blood');
-      const found = parsePedigree(r.text || '');
+      ocrEngine = (await dbGet('kv', 'ocrEngine').catch(() => null)) || 'p6s';   // 用設定頁選的辨識引擎
+      const text = await pedOcrText(pedPhoto, t => { st.textContent = t; });
+      const found = parsePedigree(text || '');
       if (!Object.keys(found).length) { st.className = 'pedst w'; st.textContent = '沒有讀到證明上的資料。請確認照片清楚、整張證明都在畫面裡，或自己填寫。'; return; }
       st.hidden = true;
       openPedFill(found, $('#f'));
     } catch (e) {
       st.className = 'pedst w'; st.textContent = `辨識失敗：${e.message || e}（第一次需要網路下載辨識模型）`;
-    } finally { pedBusy = false; const b = $('#pedocr'); if (b) b.disabled = false; }
+    } finally { pedBusy = false; try { localStorage.removeItem('catlab-pedocr'); } catch {} const b = $('#pedocr'); if (b) b.disabled = false; }
   }
   drawPed();
+  {
+    let t = 0; try { t = +localStorage.getItem('catlab-pedocr') || 0; localStorage.removeItem('catlab-pedocr'); } catch {}
+    const st = $('#pedst');
+    if (t && Date.now() - t < 10 * 60e3 && st) {
+      st.hidden = false; st.className = 'pedst w';
+      st.textContent = '上次辨識證明照片時 app 被系統關掉了（可能是手機記憶體不夠）。可以到設定把「照片辨識引擎」改成快速，再試一次，或自己填寫。';
+    }
+  }
   wirePills($('#f'));
   const syncNeut = () => { const g = $('input[name=gender]:checked'); $$('input[name=neut]').forEach(x => x.disabled = !g); $('#neuthint').hidden = !!g; };
   $$('input[name=gender]').forEach(x => x.addEventListener('change', syncNeut)); syncNeut();

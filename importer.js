@@ -236,6 +236,21 @@ async function imageToCanvas(file, max, upscale = false) {
   g.drawImage(img, 0, 0, c.width, c.height);
   return c;
 }
+// 血統證明辨識（v168）：iPhone 上整張 2400 px 的證明（下半部是轉讓表格、字很多）辨識時可能記憶體不足被系統關掉。
+// 直式整頁照片只取上半部（登記資料都在上面），寬度最多 1600 px。
+async function pedOcrText(blob, onProgress) {
+  _lowConf = []; _usedEngine = ''; _progress = onProgress || (() => {});
+  _progress('處理照片…');
+  const img = await loadImage(blob);
+  const w0 = img.naturalWidth, h0 = img.naturalHeight;
+  const hSrc = h0 / w0 > 1.15 ? Math.round(h0 * 0.5) : h0;
+  const s = Math.min(1, 1600 / w0);
+  const c = document.createElement('canvas');
+  c.width = Math.round(w0 * s); c.height = Math.round(hSrc * s);
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(img, 0, 0, w0, hSrc, 0, 0, c.width, c.height);
+  try { return await ocrWithFallback(c, 'blood'); } finally { c.width = c.height = 0; }
+}
 const canvasToBlob = (c, q = 0.82) => new Promise(res => c.toBlob(res, 'image/jpeg', q));
 async function compressImage(file, max = 1600, q = 0.82) {
   try { return await canvasToBlob(await imageToCanvas(file, max), q); } catch { return file; }
