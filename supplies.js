@@ -556,8 +556,8 @@ function stockForm(s, isNew, cats, catLow, all) {
     <div class="catgrid">${SUPPLY_CATS.map(c => `<label><input type="radio" name="cat" value="${c.k}" ${c.k === s.cat ? 'checked' : ''}><span>${icOf(c.icon)}${c.label}</span></label>`).join('')}</div>
     <div class="flabel">商品資訊</div>
     <div class="card">
-      ${photoPick(photo, s.icon || supplyCat(s.cat).icon, `<input name="brand" value="${esc(s.brand || '')}" placeholder="品牌（選填）">
-        <input name="name" required value="${esc(s.name)}" placeholder="商品名稱，例如：${NAME_PH[s.cat] || ''}" style="margin-top:6px">`)}
+      ${photoPick(photo, s.icon || supplyCat(s.cat).icon, `<div class="sgwrap"><input name="sup_brand" value="${esc(s.brand || '')}" placeholder="品牌（選填）" autocomplete="off" autocorrect="off" spellcheck="false"><div class="sugg" id="sg-brand" hidden></div></div>
+        <div class="sgwrap" style="margin-top:6px"><input name="sup_name" required value="${esc(s.name)}" placeholder="商品名稱，例如：${NAME_PH[s.cat] || ''}" autocomplete="off" autocorrect="off" spellcheck="false"><div class="sugg" id="sg-name" hidden></div></div>`)}
       <div id="specrow" class="specrow" ${SPEC_UNITS[s.cat] ? '' : 'hidden'}>
         <div class="spechd">規格<small>（選填）</small></div>
         <div class="specin"><input name="spec" inputmode="decimal" value="${numOf(s.spec) != null ? esc(String(s.spec)) : ''}" placeholder="例如 1.8" aria-label="規格">
@@ -658,7 +658,7 @@ function stockForm(s, isNew, cats, catLow, all) {
       if (units.size > 1) note += `\n同類商品的單位不一致（${[...units].join('、')}），單位不同無法加總，請改成相同單位。`;
     }
     $('#lownote').textContent = note;
-    const ok = !!el('name').value.trim();
+    const ok = !!el('sup_name').value.trim();
     $('#savebtn').disabled = !ok;
     $('#savehint').textContent = ok ? '' : '請輸入商品名稱';
   };
@@ -676,7 +676,7 @@ function stockForm(s, isNew, cats, catLow, all) {
       f.querySelector(`input[name=lowBy][value=${by}]`).checked = true;
     }
     if (!catLowTouched) el('catLow').value = lowFor(c.k) ?? '';
-    el('name').placeholder = `商品名稱，例如：${NAME_PH[c.k] || ''}`;
+    el('sup_name').placeholder = `商品名稱，例如：${NAME_PH[c.k] || ''}`;
     s.icon = null;
     if (!photo) $('#pv .supic').innerHTML = icOf(c.icon);
     // 規格：單位沒改過（空白或是上一類的預設）就換成這一類的預設
@@ -692,12 +692,14 @@ function stockForm(s, isNew, cats, catLow, all) {
   $('#specchips').addEventListener('click', e => { const b = e.target.closest('button[data-u]'); if (!b) return; el('specUnit').value = b.dataset.u; specChips(); });
   el('specUnit').addEventListener('input', specChips);
   specChips();
+  wireSuggest(f, all.filter(x => !isCare(x) && x.id !== s.id), sync);
   wirePhoto(() => photo, p => { photo = p; }, () => supplyCat(f.querySelector('input[name=cat]:checked').value).icon);
   sync();
 
   const collect = () => {
     const fd = new FormData(f), o = { ...s }, str = k => String(fd.get(k) || '').trim();
-    for (const k of ['cat', 'name', 'brand', 'unit', 'date', 'store', 'expiry', 'openedAt', 'note']) o[k] = str(k);
+    for (const k of ['cat', 'unit', 'date', 'store', 'expiry', 'openedAt', 'note']) o[k] = str(k);
+    o.name = str('sup_name'); o.brand = str('sup_brand');
     for (const k of ['lowAt', 'price', 'openDays', 'qtyBought']) o[k] = numOrNull(str(k));
     const rows = bRows().map(x => ({ qty: x.qty, expiry: x.expiry }));
     if (rows.some(x => x.qty != null)) setBatches(o, rows);
@@ -871,4 +873,44 @@ function openSupCatSheet(c, cnt) {
     if (!await askConfirm(`刪除類別「${cur.label}」？${n ? `\n裡面的 ${n} 個用品不會刪除，會顯示在「${to.label}」，可以再編輯改到其他類別。` : ''}`, { ok: '刪除', danger: true })) return;
     await saveSupCats(rest); toast('已刪除類別'); close(); goReplace(location.hash);
   };
+}
+
+/* v148 品牌、商品名稱打字時列出存過的資料（不分大小寫，開頭符合的排前面）；只有這兩欄。
+   欄位名稱不用 name／brand，避免 iPhone 跳出「自動填寫聯絡人」 */
+function wireSuggest(f, pool, after) {
+  const el = n => f.elements.namedItem(n), norm = v => String(v || '').trim();
+  const uniq = arr => { const m = new Map(); arr.forEach(x => { const k = x.v.toLowerCase(); if (x.v && !m.has(k)) m.set(k, x); }); return [...m.values()]; };
+  const match = (list, t) => {
+    const lt = t.toLowerCase();
+    return list.filter(x => x.v.toLowerCase().includes(lt) && x.v.toLowerCase() !== lt)
+      .sort((a, b) => (a.v.toLowerCase().startsWith(lt) ? 0 : 1) - (b.v.toLowerCase().startsWith(lt) ? 0 : 1) || (b.hit || 0) - (a.hit || 0)).slice(0, 6);
+  };
+  const lists = {
+    brand: () => uniq(pool.map(x => ({ v: norm(x.brand) }))),
+    // 商品名稱：品牌相同的排前面；選了會順便帶入品牌（品牌還沒填時）
+    name: () => { const b = norm(el('sup_brand').value).toLowerCase();
+      return uniq(pool.map(x => ({ v: norm(x.name), brand: norm(x.brand), hit: b && norm(x.brand).toLowerCase() === b ? 1 : 0 }))); },
+  };
+  for (const k of ['brand', 'name']) {
+    const inp = el('sup_' + k), box = $('#sg-' + k, f);
+    const show = () => {
+      const t = norm(inp.value), m = t ? match(lists[k](), t) : [];
+      box.hidden = !m.length;
+      box.innerHTML = m.map((x, i) => `<button type="button" data-i="${i}">${esc(x.v)}${k === 'name' && x.brand && !norm(el('sup_brand').value) ? `<small>${esc(x.brand)}</small>` : ''}</button>`).join('');
+      box._m = m;
+    };
+    inp.addEventListener('input', () => { clearTimeout(hideT); show(); });
+    inp.addEventListener('focus', () => { clearTimeout(hideT); show(); });
+    let hideT = 0;
+    inp.addEventListener('blur', () => { hideT = setTimeout(() => { box.hidden = true; }, 150); });
+    // 按下時不讓輸入框失去焦點，鍵盤不會收起又跳出
+    box.addEventListener('pointerdown', e => e.preventDefault());
+    box.addEventListener('click', e => {
+      const b = e.target.closest('button[data-i]'); if (!b) return;
+      const x = box._m[+b.dataset.i];
+      inp.value = x.v;
+      if (k === 'name' && x.brand && !norm(el('sup_brand').value)) el('sup_brand').value = x.brand;
+      box.hidden = true; after && after();
+    });
+  }
 }
