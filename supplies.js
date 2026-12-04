@@ -3,7 +3,7 @@
 
 const SUPPLY_CATS = [
   { k: 'litter', label: '貓砂', icon: 'litcat', unit: '包' },
-  { k: 'dry', label: '飼料', icon: 'bowl', unit: '包' },
+  { k: 'dry', label: '飼料', icon: 'bagfish', unit: '包' },
   { k: 'can', label: '罐罐', icon: 'tinfish', unit: '罐' },
   { k: 'wet', label: '餐包', icon: 'pdrop', unit: '包' },
   { k: 'snack', label: '零食', icon: 'fish', unit: '包' },
