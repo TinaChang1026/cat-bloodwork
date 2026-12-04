@@ -1391,3 +1391,32 @@ label.field > small { display: block; margin-top: 4px; font-size: 12px; }
   body.cmpmode .cmpmx th, body.cmpmode .cmpmx td { padding-top: 6px; padding-bottom: 6px; }
 }
 .cmpmx th.sticky { width: 1%; }
+/* v110 庫存分批、用掉 1／補貨 */
+.srow.stk { flex-wrap: wrap; align-items: flex-start; }
+.srow.stk .supmain { align-items: flex-start; }
+.sqty { flex: none; white-space: nowrap; font-size: 14px; color: var(--text-2); padding-top: 2px; }
+.sqty b { font-size: 20px; color: var(--text); font-variant-numeric: tabular-nums; }
+.sbtns { flex-basis: 100%; display: flex; justify-content: flex-end; gap: 8px; }
+.sbtns button { height: 34px; padding: 0 16px; border-radius: 17px; border: 0; background: var(--surface-2); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.sbtns button.rs { background: var(--icon-bg); color: var(--accent-ink); }
+.flabel small { font-weight: 400; margin-left: 4px; }
+.bhead { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-2); padding: 2px 2px 4px; }
+.brow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.bhead + .brow { border-top: 0; }
+.brow .fstep input { width: 48px; }
+.bexp { flex: 1; display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; }
+.bexp input[type=date] { flex: 1; min-width: 0; max-width: 170px; }
+.bdel { flex: none; width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: var(--text-2); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.bdel[hidden] { display: none; }
+.bnote { flex-basis: 100%; font-size: 13px; text-align: right; }
+.bnote:empty { display: none; }
+.bnote.warn { color: #9a6700; }
+@media (prefers-color-scheme: dark) { .bnote.warn { color: #ffd66b; } }
+.bnote.bad { color: var(--critical); }
+#badd { margin: 6px 0 2px; }
+#btotal[hidden] { display: none; }
+.buys { margin-top: 10px; }
+.buy { display: flex; gap: 8px; font-size: 13px; padding: 6px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.buy span:last-child { margin-left: auto; color: var(--text-2); }
+.brow .fstep .u { display: none; }
+.bexp input[type=date] { max-width: 200px; }

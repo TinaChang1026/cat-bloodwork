@@ -17,7 +17,7 @@ const RS_CATS = [
 const RS_FIELD = { name: '名字', birthday: '生日', sex: '性別', breed: '品種', note: '備註', recheckMonths: '血檢間隔', chip: '晶片號碼', pedigree: '血統證明', pedOrg: '血統登記協會', pedNo: '血統證明號碼', pedName: '登記名', pedColor: '毛色', pedSire: '父親', pedDam: '母親', pedBreeder: '繁殖者', pedDate: '登記日期', pedPhoto: '血統證明照片',
   photo: '大頭照', photoSrc: '大頭照原圖', photoCrop: '大頭照位置', date: '日期', time: '時間', title: '內容', value: '數值', tags: '標籤', dose: '劑量',
   temp: '體溫', endDate: '結束日期', isRange: '期間', nextDate: '下次日期', vaxItem: '項目', type: '類型', kind: '類型', clinic: '醫院',
-  ranges: '參考範圍', extras: '其他項目', units: '單位', brand: '品牌', stock: '數量', lowAt: '補貨門檻', lowBy: '補貨提醒', icon: '圖示',
+  ranges: '參考範圍', extras: '其他項目', units: '單位', brand: '品牌', stock: '數量', batches: '各批數量與效期', buys: '補貨紀錄', lastExp: '上次補貨效期', lowAt: '補貨門檻', lowBy: '補貨提醒', icon: '圖示',
   unit: '單位', cycleDays: '週期（天）', lastDone: '上次完成', expiry: '效期', openedAt: '開封日', openDays: '開封後期限', mode: '提醒方式', cat: '類別',
   log: '完成紀錄', history: '完成紀錄', lastUsed: '上次使用', useCat: '扣庫存類別', useQty: '扣庫存數量', catIds: '適用貓咪', catId: '貓咪', price: '價格',
   items: '參考範圍與自訂項目', supCatLow: '物品類別補貨門檻', weightUnit: '體重單位', ocrEngine: '照片辨識引擎', catOrder: '貓咪排列順序' };

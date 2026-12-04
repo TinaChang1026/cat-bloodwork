@@ -33,6 +33,41 @@ const nextCycle = s => (isCare(s) && s.cycleDays) ? addDays(s.lastDone || s.date
 const lowByOf = s => s.lowBy || (modeOf(s) === 'record' ? 'none' : isCare(s) ? 'item' : s.cat === 'litter' ? 'cat' : 'item');
 const supName = s => [s.brand, s.name].filter(Boolean).join(' ');
 
+// 分批（v110）：batches [{ id, qty, expiry }]（選填）。有 batches 時 stock＝各批合計、expiry＝最早到期，
+// 其他程式照舊讀 stock／expiry。舊資料沒有 batches：把 stock＋expiry 當成一批。扣庫存一律先扣最早到期的那批。
+const byExp = (a, b) => (a.expiry || '9999').localeCompare(b.expiry || '9999');
+function batchesOf(s) {
+  if (Array.isArray(s.batches)) return s.batches.map(b => ({ ...b, qty: numOf(b.qty) })).filter(b => b.qty > 0).sort(byExp);
+  const n = numOf(s.stock);
+  return n > 0 ? [{ id: 'b0', qty: n, expiry: s.expiry || '' }] : [];
+}
+// 同一個有效期限的合併成一批
+function setBatches(s, list) {
+  const m = new Map();
+  for (const b of list) {
+    const q = numOf(b.qty), k = b.expiry || '';
+    if (!(q > 0)) continue;
+    if (m.has(k)) m.get(k).qty += q; else m.set(k, { id: b.id && b.id !== 'b0' ? b.id : uid(), qty: q, expiry: k });
+  }
+  s.batches = [...m.values()].sort(byExp);
+  s.stock = Math.round(s.batches.reduce((t, b) => t + b.qty, 0) * 100) / 100;
+  s.expiry = s.batches.find(b => b.expiry)?.expiry || '';
+  return s;
+}
+// 用掉 n 份，從最早到期的那批開始扣；回傳實際扣了多少
+function useStock(s, n) {
+  const list = batchesOf(s);
+  let left = n;
+  for (const b of list) { const d = Math.min(b.qty, left); b.qty -= d; left -= d; if (left <= 0) break; }
+  setBatches(s, list);
+  return n - left;
+}
+const expTag = exp => {
+  if (!exp) return null;
+  const d = daysBetween(today(), exp);
+  return d < 0 ? { lv: 'bad', text: `已過期 ${-d} 天` } : d <= 30 ? { lv: 'warn', text: d === 0 ? '今天到期' : `${d} 天後到期` } : null;
+};
+
 // 類別合計門檻存在 kv supCatLow { 類別: 數字或 null（不提醒） }；沒設定過就用該類別品項裡最大的補貨門檻
 async function getCatLow() { return (await dbGet('kv', 'supCatLow')) || {}; }
 function catTotals(all, catLow) {
@@ -56,9 +91,11 @@ function supplyStatus(s) {
   const usedUp = stock != null && stock <= 0;
   if (usedUp && !care) out.push({ lv: 'muted', icon: '', text: '已用完' });
   if (s.expiry && !usedUp) {
-    const d = daysBetween(t, s.expiry);
-    if (d < 0) out.push({ lv: 'bad', icon: 'alert', text: `已過期 ${-d} 天` });
-    else if (d <= 30) out.push({ lv: 'warn', icon: 'clock', text: d === 0 ? '今天到期' : `${d} 天後到期` });
+    const d = daysBetween(t, s.expiry), bl = batchesOf(s);
+    // 分好幾批時，只有最早那批快到期：註明是幾份
+    const part = bl.length > 1 ? `（${fmtNum(bl.filter(b => b.expiry === s.expiry).reduce((n, b) => n + b.qty, 0))} ${s.unit || supplyCat(s.cat).unit}）` : '';
+    if (d < 0) out.push({ lv: 'bad', icon: 'alert', text: `已過期 ${-d} 天${part}` });
+    else if (d <= 30) out.push({ lv: 'warn', icon: 'clock', text: (d === 0 ? '今天到期' : `${d} 天後到期`) + part });
   }
   if (s.openedAt && s.openDays && !usedUp) {
     const d = daysBetween(t, addDays(s.openedAt, +s.openDays));
@@ -95,23 +132,21 @@ const supIcon = s => s.photo ? `<img class="supimg" src="${blobURL(s.photo)}" al
 
 function stockRow(s, catsById) {
   const c = supplyCat(s.cat), stock = numOf(s.stock), st = supplyStatus(s).filter(x => x.lv !== 'muted');
-  const forCats = (s.catIds || []).map(id => catsById[id]?.name).filter(Boolean);
+  const forCats = (s.catIds || []).map(id => catsById[id]?.name).filter(Boolean), nb = batchesOf(s).length, unit = s.unit || c.unit;
   const meta = [
     s.openedAt && !isDone(s) ? `已開封 ${daysBetween(s.openedAt, today()) + 1} 天` : '',
-    s.expiry && !st.some(x => x.icon === 'alert' || x.icon === 'clock') ? `效期 ${fmtDate(s.expiry)}` : '',
+    s.expiry && !st.some(x => x.icon === 'alert' || x.icon === 'clock') ? `${nb > 1 ? '最早到期' : '效期'} ${fmtDate(s.expiry)}` : '',
+    nb > 1 ? `共 ${nb} 批` : '',
     forCats.length ? forCats.map(esc).join('、') : '',
     lowByOf(s) === 'item' && s.lowAt != null && stock != null ? `補貨門檻 ${fmtNum(s.lowAt)}` : '',
   ].filter(Boolean).join('・');
-  return `<div class="sup srow ${isDone(s) ? 'done' : ''}" data-id="${s.id}">
+  return `<div class="sup srow stk ${isDone(s) ? 'done' : ''}" data-id="${s.id}">
     <a class="supmain" href="#/supply/${s.id}/edit">${supIcon(s)}
       <div class="supname"><b>${esc(supName(s))}</b>${meta ? `<div class="muted small">${meta}</div>` : ''}
         ${st.length || (stock > 0 && s.openDays) ? `<div class="sbad">${badgesHTML(st)}${stock > 0 && s.openDays ? `<button type="button" class="linkbtn" data-act="open">${s.openedAt ? '開新的一份' : '今天開封'}</button>` : ''}</div>` : ''}
       </div></a>
-    ${stock != null ? `<div class="stepper" aria-label="庫存">
-      <button type="button" data-act="dec" aria-label="減少一個">−</button>
-      <span><b>${fmtNum(stock)}</b><small>${esc(s.unit || c.unit)}</small></span>
-      <button type="button" data-act="inc" aria-label="增加一個">＋</button>
-    </div>` : ''}
+    ${stock != null ? `<div class="sqty" aria-label="庫存"><b>${fmtNum(stock)}</b> ${esc(unit)}</div>
+    <div class="sbtns">${stock > 0 ? `<button type="button" data-act="use">用掉 1</button>` : ''}<button type="button" class="rs" data-act="restock">補貨</button></div>` : ''}
   </div>`;
 }
 
@@ -154,7 +189,8 @@ async function viewSupplies(q) {
   const nStock = stockAll.filter(needsAttn).length + Object.values(totals).filter(v => v.isLow).length;
   const nCare = careAll.filter(needsAttn).length;
   const year = today().slice(0, 4);
-  const totalSpent = all.filter(s => (s.date || '').startsWith(year)).reduce((t, s) => t + (numOf(s.price) || 0), 0);
+  const totalSpent = all.filter(s => (s.date || '').startsWith(year)).reduce((t, s) => t + (numOf(s.price) || 0), 0)
+    + all.flatMap(s => s.buys || []).filter(b => (b.date || '').startsWith(year)).reduce((t, b) => t + (numOf(b.price) || 0), 0);
 
   let h = `<nav class="seg segc suptabs">${[['stock', '物品庫存', nStock], ['care', '日常管理', nCare]].map(([k, l, n]) =>
     `<button type="button" data-tab="${k}" class="${k === tab ? 'on' : ''}">${l}${n ? `<span class="cnt">${n}</span>` : ''}</button>`).join('')}</nav>`;
@@ -193,12 +229,14 @@ async function viewSupplies(q) {
     ev.preventDefault(); ev.stopPropagation();
     const id = b.closest('.sup').dataset.id, s = await dbGet('supplies', id), act = b.dataset.act;
     if (act === 'done') return openCareDone(s, () => viewSupplies(q));
-    const stock = numOf(s.stock) ?? 0;
-    if (act === 'dec') { s.stock = Math.max(0, stock - 1); if (s.stock === 0) toast(`${supName(s)} 用完了`); }
-    if (act === 'inc') s.stock = stock + 1;
+    if (act === 'restock') return openRestock(s, () => viewSupplies(q));
+    if (act === 'use') {
+      useStock(s, 1);
+      toast(s.stock > 0 ? `用掉 1 ${s.unit || supplyCat(s.cat).unit}，還剩 ${fmtNum(s.stock)}` : `${supName(s)} 用完了`);
+    }
     if (act === 'open') { s.openedAt = today(); toast('已記錄開封日期'); }
     await dbPut('supplies', s);
-    if (act === 'dec' && lowByOf(s) === 'cat' && s.stock > 0) {
+    if (act === 'use' && lowByOf(s) === 'cat' && s.stock > 0) {
       const t = catTotals(await dbAll('supplies'), catLow)[s.cat];
       if (t && t.isLow) toast(`${supplyCat(s.cat).label}合計剩 ${fmtNum(t.total)} ${t.unit}，該補貨了`);
     }
@@ -268,7 +306,7 @@ async function openCareDone(s, after) {
     await dbPut('supplies', cur);
     for (const u of used) {
       const x = await dbGet('supplies', u.id);
-      if (x) { x.stock = Math.max(0, (numOf(x.stock) || 0) - u.qty); await dbPut('supplies', x); }
+      if (x) { useStock(x, u.qty); await dbPut('supplies', x); }
     }
     let msg = `已完成，下次 ${fmtDate(nextCycle(cur))}`;
     if (useOwn) msg += `，備品剩 ${fmtNum(cur.stock)} ${cur.unit || ''}`;
@@ -277,6 +315,62 @@ async function openCareDone(s, after) {
       if (t && t.isLow) msg += `；${uc.label}合計剩 ${fmtNum(t.total)} ${t.unit}，該補貨了`;
     }
     toast(msg); close();
+    if (after) { const y = window.scrollY; await after(); window.scrollTo(0, y); }
+  };
+}
+
+/* ---------- 補貨：記一批（數量＋有效期限），和現有某批同一天到期就合併；購買資訊選填，存在 buys ---------- */
+async function openRestock(s, after) {
+  const all = await dbAll('supplies'), unit = s.unit || supplyCat(s.cat).unit, bl = batchesOf(s);
+  const defExp = s.lastExp || (bl.length ? bl[bl.length - 1].expiry : s.expiry) || '';
+  const stores = [...new Set(all.flatMap(x => [x.store, ...(x.buys || []).map(b => b.store)]).map(v => (v || '').trim()).filter(Boolean))];
+  const ov = document.createElement('div');
+  ov.className = 'sheet-ov';
+  ov.innerHTML = `<form class="sheet rstock" role="dialog" aria-label="補貨"><div class="grab"></div>
+    <h2 style="margin:0 0 4px">補貨・${esc(supName(s))}</h2>
+    <p class="muted small" style="margin:0 0 8px">目前 ${fmtNum(numOf(s.stock) || 0)} ${esc(unit)}${bl.length > 1 ? `，分 ${bl.length} 批` : ''}</p>
+    <div class="frow" style="border-top:0"><span>補了幾${esc(unit)}</span>${stepperHTML('qty', 1, unit, { label: '補貨數量' })}</div>
+    ${dateRow('有效期限', 'expiry', defExp, '依包裝標示，可不填')}
+    <div class="muted small" id="rshint" style="margin:4px 0 8px"></div>
+    <details class="card opt"><summary><span class="sumt">${ic('cart')} 購買資訊</span><small id="rsbuy">選填</small></summary>
+      ${dateRow('購買日期', 'date', today())}
+      <div class="frow"><span>金額</span><input name="price" inputmode="decimal" placeholder="$" class="short"></div>
+      <label class="field" style="margin:8px 0 0"><span>購買通路</span><input name="store" list="rsstores" placeholder="選擇或輸入購買通路"></label>
+      <datalist id="rsstores">${stores.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+    </details>
+    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">補貨</button></div>
+  </form>`;
+  document.body.appendChild(ov);
+  requestAnimationFrame(() => ov.classList.add('on'));
+  const f = ov.querySelector('form'), el = n => f.elements.namedItem(n), close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
+  const sync = () => {
+    const q = numOf(el('qty').value) || 0, exp = el('expiry').value, same = bl.find(b => (b.expiry || '') === exp);
+    $$('.dclr', f).forEach(b => { b.hidden = !el(b.dataset.clr).value; });
+    const total = fmtNum((numOf(s.stock) || 0) + q);
+    $('#rshint', ov).textContent = !q ? '請填補了幾' + unit
+      : same ? `和現有${exp ? ` ${fmtDate(exp)} 到期` : '沒填效期'}的那批（${fmtNum(same.qty)} ${unit}）合併，補完共 ${total} ${unit}`
+      : bl.length ? `新增一批${exp ? `（${fmtDate(exp)} 到期）` : ''}，補完共 ${total} ${unit}、分 ${bl.length + 1} 批` : `補完共 ${total} ${unit}`;
+    const price = numOf(el('price').value);
+    $('#rsbuy', ov).textContent = [price != null ? `$${fmtNum(price)}` : '', el('store').value.trim()].filter(Boolean).join(' · ') || '選填';
+    f.querySelector('.cbar .primary').disabled = !q;
+  };
+  $$('.fstep button', f).forEach(b => b.onclick = () => { const i = b.parentElement.querySelector('input'); i.value = fmtNum(Math.max(0, (numOf(i.value) ?? 0) + +b.dataset.d)); sync(); });
+  $$('.dclr', f).forEach(b => b.onclick = () => { el(b.dataset.clr).value = ''; sync(); });
+  f.addEventListener('input', sync); f.addEventListener('change', sync); sync();
+  ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-a=cancel]')) close(); });
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const q = numOf(el('qty').value);
+    if (!(q > 0)) return;
+    const cur = await dbGet('supplies', s.id);
+    if (!cur) return close();
+    const exp = el('expiry').value, price = numOrNull(el('price').value), store = el('store').value.trim(), date = el('date').value || today();
+    setBatches(cur, [...batchesOf(cur), { qty: q, expiry: exp }]);
+    cur.lastExp = exp;
+    cur.buys = [...(cur.buys || []), { date, qty: q, expiry: exp, price, store }].slice(-50);
+    await dbPut('supplies', cur);
+    toast(`已補貨 ${fmtNum(q)} ${cur.unit || unit}，共 ${fmtNum(cur.stock)}`);
+    close();
     if (after) { const y = window.scrollY; await after(); window.scrollTo(0, y); }
   };
 }
@@ -316,7 +410,7 @@ async function viewSupplyForm(id, q) {
 function wireForm(f, sync0) {
   const sync = () => { sync0(); updSums(f); };
   f.addEventListener('input', sync); f.addEventListener('change', sync);
-  $$('.fstep button', f).forEach(b => b.onclick = () => {
+  $$('.fstep:not([data-b]) button', f).forEach(b => b.onclick = () => {
     const inp = b.parentElement.querySelector('input'), step = +b.parentElement.dataset.step;
     inp.value = fmtNum(Math.max(0, (numOf(inp.value) ?? 0) + step * +b.dataset.d)); sync();
   });
@@ -402,8 +496,12 @@ function stockForm(s, isNew, cats, catLow, all) {
       ${photoPick(photo, s.icon || supplyCat(s.cat).icon, `<input name="brand" value="${esc(s.brand || '')}" placeholder="品牌（選填）">
         <input name="name" required value="${esc(s.name)}" placeholder="商品名稱，例如：${NAME_PH[s.cat] || ''}" style="margin-top:6px">`)}
     </div>
+    <div class="flabel">庫存<small>（有效期限不同就分開記，用掉時先扣最早到期的）</small></div>
     <div class="card">
-      <div class="frow" style="border-top:0"><span>庫存數量</span>${stepperHTML('stock', s.stock, s.unit, { label: '庫存數量', ph: '不記' })}</div>
+      <div id="blist"></div>
+      <button type="button" class="linkbtn" id="badd">＋ 再加一批（不同有效期限）</button>
+      <input type="hidden" name="expiry" value="${esc(s.expiry || '')}">
+      <div class="frow" id="btotal"><span>合計</span><b id="btot"></b></div>
       <div class="frow"><span>庫存單位</span><input name="unit" value="${esc(s.unit || '')}" class="short"></div>
     </div>
     <div class="flabel">補貨提醒</div>
@@ -419,8 +517,7 @@ function stockForm(s, isNew, cats, catLow, all) {
     </div>
 
     <div class="flabel">選填</div>
-    <details class="card opt"><summary><span class="sumt">${ic('calendar')} 效期管理</span><small id="sum-exp"></small></summary>
-      ${dateRow('有效期限', 'expiry', s.expiry)}
+    <details class="card opt"><summary><span class="sumt">${ic('calendar')} 開封效期</span><small id="sum-exp"></small></summary>
       ${dateRow('開封日期', 'openedAt', s.openedAt)}
       <div class="frow"><span>開封後效期<br><small class="muted">依商品標示設定</small></span>${stepperHTML('openDays', s.openDays, '天', { label: '開封後效期天數', ph: '未設定', fixed: 1 })}</div>
       <div class="preview" id="expcalc"></div>
@@ -432,19 +529,49 @@ function stockForm(s, isNew, cats, catLow, all) {
       <div class="frow"><span>平均單價</span><span class="muted" id="unitp">—</span></div>
       <label class="field" style="margin:8px 0 0"><span>購買通路</span><input name="store" list="storelist" value="${esc(s.store || '')}" placeholder="選擇或輸入購買通路"></label>
       <datalist id="storelist">${stores.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+      ${(s.buys || []).length ? `<div class="buys"><div class="muted small">補貨紀錄</div>${s.buys.slice(-10).reverse().map(b =>
+        `<div class="buy"><span>${fmtDate(b.date)}</span><span>${fmtNum(b.qty)} ${esc(s.unit || '')}${b.expiry ? `・效期 ${fmtDate(b.expiry)}` : ''}</span><span>${[b.price != null ? '$' + fmtNum(b.price) : '', esc(b.store || '')].filter(Boolean).join(' · ')}</span></div>`).join('')}</div>` : ''}
     </details>
     ${catsNoteHTML(s, cats)}
 
-    ${isNew ? '' : `<div class="btnrow">
-      <button type="button" class="btn" id="again">${ic('cart')} 再買一次</button>
-      ${s.expiry ? `<button type="button" class="btn" id="ics">${ic('calendar')} 到期日加入行事曆</button>` : ''}</div>
+    ${isNew ? '' : `${s.expiry ? `<div class="btnrow"><button type="button" class="btn" id="ics">${ic('calendar')} 最早到期日加入行事曆</button></div>` : ''}
       <button type="button" id="del" class="btn danger block delbtn">刪除這個品項</button>`}
     <div class="savebar"><span id="savehint"></span><button class="btn primary" id="savebtn">儲存</button></div>
   </form>`, { title: isNew ? '新增用品' : '編輯用品', back: '#/supplies' });
 
   const f = $('#f'), el = n => f.elements.namedItem(n);
   let prevCat = supplyCat(s.cat), catLowTouched = false;
+  // 分批列：數量＋有效期限；沒填數量的列不算（全部沒填＝不記庫存）
+  const bRow = b => `<div class="brow"><div class="fstep" data-b><button type="button" data-d="-1" aria-label="減少">−</button>
+      <input name="bq" inputmode="decimal" value="${b.qty ?? ''}" placeholder="不記" aria-label="數量"><span class="u">${esc(el('unit')?.value ?? s.unit ?? '')}</span>
+      <button type="button" data-d="1" aria-label="增加">＋</button></div>
+    <div class="bexp"><input type="date" name="be" value="${esc(b.expiry || '')}" aria-label="有效期限"><button type="button" class="bdel" aria-label="刪除這批">${ic('trash')}</button></div>
+    <div class="bnote"></div></div>`;
+  const bl0 = numOf(s.stock) == null ? [{ qty: '', expiry: s.expiry || '' }] : batchesOf(s).length ? batchesOf(s) : [{ qty: 0, expiry: '' }];
+  $('#blist').innerHTML = `<div class="bhead"><span>數量</span><span>有效期限</span></div>` + bl0.map(bRow).join('');
+  const bRows = () => $$('#blist .brow', f).map(r => ({ r, qty: numOrNull(r.querySelector('[name=bq]').value.trim()), expiry: r.querySelector('[name=be]').value }));
+  const syncBatches = () => {
+    const rows = bRows(), has = rows.filter(x => x.qty > 0).sort(byExp), unit = el('unit').value.trim();
+    el('expiry').value = has.find(x => x.expiry)?.expiry || (has.length ? '' : rows[0]?.expiry || '');
+    rows.forEach(x => {
+      const t = x.qty > 0 ? expTag(x.expiry) : null, n = x.r.querySelector('.bnote');
+      n.className = 'bnote' + (t ? ' ' + t.lv : ''); n.textContent = t ? t.text : '';
+      x.r.querySelector('.bdel').hidden = rows.length < 2;
+    });
+    $('#btotal').hidden = rows.length < 2;
+    $('#btot').textContent = `${fmtNum(rows.reduce((n, x) => n + (x.qty > 0 ? x.qty : 0), 0))} ${unit}`;
+  };
+  $('#blist').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const row = b.closest('.brow');
+    if (b.dataset.d) { const i = row.querySelector('[name=bq]'); i.value = fmtNum(Math.max(0, (numOf(i.value) ?? 0) + +b.dataset.d)); }
+    if (b.classList.contains('bdel')) row.parentNode.removeChild(row);
+    sync();
+  });
+  $('#badd').onclick = () => { $('#blist').insertAdjacentHTML('beforeend', bRow({ qty: 1, expiry: '' })); sync(); };
   const sync = () => {
+    syncBatches();
     const c = supplyCat(f.querySelector('input[name=cat]:checked').value), unit = el('unit').value.trim(), by = f.querySelector('input[name=lowBy]:checked').value;
     $('#catlbl').textContent = c.label;
     $$('.fstep .u:not([data-fixed])', f).forEach(u => { u.textContent = unit; });
@@ -474,7 +601,8 @@ function stockForm(s, isNew, cats, catLow, all) {
     if (!el('unit').value || el('unit').value === prevCat.unit) el('unit').value = c.unit;
     if (isNew) {
       if (numOrNull(el('lowAt').value) === pd.low) el('lowAt').value = d.low;
-      if (numOrNull(el('stock').value) === pd.stock) el('stock').value = d.stock;
+      const q0 = f.querySelector('input[name=bq]');
+      if (q0 && numOrNull(q0.value) === pd.stock) q0.value = d.stock;
       const by = c.k === 'litter' ? 'cat' : 'item';
       f.querySelector(`input[name=lowBy][value=${by}]`).checked = true;
     }
@@ -490,7 +618,10 @@ function stockForm(s, isNew, cats, catLow, all) {
   const collect = () => {
     const fd = new FormData(f), o = { ...s }, str = k => String(fd.get(k) || '').trim();
     for (const k of ['cat', 'name', 'brand', 'unit', 'date', 'store', 'expiry', 'openedAt', 'note']) o[k] = str(k);
-    for (const k of ['stock', 'lowAt', 'price', 'openDays', 'qtyBought']) o[k] = numOrNull(str(k));
+    for (const k of ['lowAt', 'price', 'openDays', 'qtyBought']) o[k] = numOrNull(str(k));
+    const rows = bRows().map(x => ({ qty: x.qty, expiry: x.expiry }));
+    if (rows.some(x => x.qty != null)) setBatches(o, rows);
+    else { o.stock = null; delete o.batches; o.expiry = rows[0]?.expiry || ''; }
     o.mode = 'stock'; o.lowBy = str('lowBy') || 'item';
     o.catIds = catIdsOf(fd, s);
     o.photo = photo;
@@ -514,12 +645,6 @@ function stockForm(s, isNew, cats, catLow, all) {
     $('#del').onclick = async () => {
       if (!await askConfirm(`刪除「${supName(s)}」？`, { ok: '刪除', danger: true })) return;
       await dbDel('supplies', s.id); toast('已刪除'); location.hash = '#/supplies';
-    };
-    $('#again').onclick = async () => {
-      const cur = collect();
-      const n = { ...cur, id: uid(), date: today(), openedAt: '', expiry: '', history: [], stock: cur.qtyBought ?? cur.stock, qtyBought: cur.qtyBought ?? cur.stock };
-      await dbPut('supplies', n); await saveCatLow(n); toast('已新增一筆購買紀錄，可以填新的有效期限');
-      location.hash = `#/supply/${n.id}/edit`;
     };
     const ics = $('#ics');
     if (ics) ics.onclick = () => downloadICS(`${supName(s)} 到期`, s.expiry, `${supplyCat(s.cat).label}｜貓咪血檢紀錄提醒`);
