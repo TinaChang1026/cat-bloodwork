@@ -234,7 +234,7 @@ async function viewSupplies(q) {
   const nCare = careAll.filter(needsAttn).length;
   const year = today().slice(0, 4);
   const totalSpent = all.filter(s => (s.date || '').startsWith(year)).reduce((t, s) => t + (numOf(s.price) || 0), 0)
-    + all.flatMap(s => s.buys || []).filter(b => (b.date || '').startsWith(year)).reduce((t, b) => t + (numOf(b.price) || 0), 0);
+    + all.flatMap(s => s.buys || []).filter(b => (b.date || b.at || '').startsWith(year)).reduce((t, b) => t + (numOf(b.price) || 0), 0);
 
   let h = `<nav class="seg segc suptabs">${[['stock', '物品庫存', nStock], ['care', '日常管理', nCare]].map(([k, l, n]) =>
     `<button type="button" data-tab="${k}" class="${k === tab ? 'on' : ''}">${l}${n ? `<span class="cnt">${n}</span>` : ''}</button>`).join('')}</nav>`;
@@ -392,7 +392,7 @@ async function openRestock(s, after) {
     ${dateRow('有效期限', 'expiry', defExp, '依包裝標示，可不填')}
     <div class="muted small" id="rshint" style="margin:4px 0 8px"></div>
     <details class="card opt"><summary><span class="sumt">${ic('cart')} 購買資訊</span><small id="rsbuy">選填</small></summary>
-      ${dateRow('購買日期', 'date', today())}
+      ${dateRow('購買日期', 'date', '')}
       <div class="frow"><span>金額</span><input name="price" inputmode="decimal" placeholder="$" class="short"></div>
       <label class="field" style="margin:8px 0 0"><span>購買通路</span><input name="store" list="rsstores" placeholder="選擇或輸入購買通路"></label>
       <datalist id="rsstores">${stores.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
@@ -423,10 +423,10 @@ async function openRestock(s, after) {
     if (!(q > 0)) return;
     const cur = await dbGet('supplies', s.id);
     if (!cur) return close();
-    const exp = el('expiry').value, price = numOrNull(el('price').value), store = el('store').value.trim(), date = el('date').value || today();
+    const exp = el('expiry').value, price = numOrNull(el('price').value), store = el('store').value.trim(), date = el('date').value;
     setBatches(cur, [...batchesOf(cur), { qty: q, expiry: exp }]);
     cur.lastExp = exp;
-    cur.buys = [...(cur.buys || []), { date, qty: q, expiry: exp, price, store }].slice(-50);
+    cur.buys = [...(cur.buys || []), { date, at: today(), qty: q, expiry: exp, price, store }].slice(-50);
     await dbPut('supplies', cur);
     toast(`已補貨 ${fmtNum(q)} ${cur.unit || unit}，共 ${fmtNum(cur.stock)}`);
     close();
@@ -459,7 +459,7 @@ async function viewSupplyForm(id, q) {
     } else {
       const k = SUPPLY_CATS.some(c => c.k === q.get('c')) ? q.get('c') : SUPPLY_CATS[0].k, d = catDef(k);
       s = { id: uid(), mode: 'stock', icon: null, name: '', brand: '', cat: k, unit: supplyCat(k).unit, stock: d.stock, lowAt: d.low, lowBy: k === 'litter' ? 'cat' : 'item',
-        openDays: null, date: today(), price: null, store: '', expiry: '', openedAt: '', catIds: cats.length === 1 ? [cats[0].id] : [], note: '', photo: null };
+        openDays: null, date: '', price: null, store: '', expiry: '', openedAt: '', catIds: cats.length === 1 ? [cats[0].id] : [], note: '', photo: null };
     }
   }
   return care ? careForm(s, isNew, cats, q) : stockForm(s, isNew, cats, catLow, all);
@@ -593,13 +593,13 @@ function stockForm(s, isNew, cats, catLow, all) {
     </details>
     <details class="card opt"><summary><span class="sumt">${ic('cart')} 購買資訊</span><small id="sum-buy"></small></summary>
       ${dateRow('購買日期', 'date', s.date)}
-      <div class="frow"><span>購買數量</span>${stepperHTML('qtyBought', isNew ? '' : s.qtyBought, s.unit, { label: '購買數量', ph: isNew ? '同庫存' : '—' })}</div>
+      <div class="frow"><span>購買數量</span>${stepperHTML('qtyBought', s.qtyBought ?? '', s.unit, { label: '購買數量', ph: '—' })}</div>
       <div class="frow"><span>購買總金額</span><input name="price" inputmode="decimal" value="${s.price ?? ''}" placeholder="$" class="short"></div>
       <div class="frow"><span>平均單價</span><span class="muted" id="unitp">—</span></div>
       <label class="field" style="margin:8px 0 0"><span>購買通路</span><input name="store" list="storelist" value="${esc(s.store || '')}" placeholder="選擇或輸入購買通路"></label>
       <datalist id="storelist">${stores.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
       ${(s.buys || []).length ? `<div class="buys"><div class="muted small">補貨紀錄</div>${s.buys.slice(-10).reverse().map(b =>
-        `<div class="buy"><span>${sDate(b.date)}</span><span>${fmtNum(b.qty)} ${esc(s.unit || '')}${b.expiry ? `・效期 ${sDate(b.expiry)}` : ''}</span><span>${[b.price != null ? '$' + fmtNum(b.price) : '', esc(b.store || '')].filter(Boolean).join(' · ')}</span></div>`).join('')}</div>` : ''}
+        `<div class="buy"><span>${sDate(b.date || b.at || '')}</span><span>${fmtNum(b.qty)} ${esc(s.unit || '')}${b.expiry ? `・效期 ${sDate(b.expiry)}` : ''}</span><span>${[b.price != null ? '$' + fmtNum(b.price) : '', esc(b.store || '')].filter(Boolean).join(' · ')}</span></div>`).join('')}</div>` : ''}
     </details>
     ${catsNoteHTML(s, cats)}
 
@@ -707,7 +707,6 @@ function stockForm(s, isNew, cats, catLow, all) {
     o.mode = 'stock'; o.lowBy = str('lowBy') || 'item';
     o.catIds = catIdsOf(fd, s);
     o.photo = photo;
-    if (isNew && o.qtyBought == null) o.qtyBought = o.stock;
     return o;
   };
   const saveCatLow = async o => {
