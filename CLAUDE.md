@@ -51,7 +51,7 @@
 
 ### IndexedDB（名稱 `catlab`，版本 3）
 
-- `cats`：`{ id, name, birthday, sex, breed, note, recheckMonths, photo(Blob) }`
+- `cats`：`{ id, name, birthday, sex, breed, note, recheckMonths, photo(Blob), photoSrc(Blob), photoCrop{l,t,s} }`：photo 是裁切後 512×512 的大頭照；photoSrc 是原始照片（壓縮到 1600 px）、photoCrop 是裁切位置（l、t＝左上角占原圖寬高的比例，s＝圓圈邊長占原圖短邊的比例），v56 起才有，舊資料沒有。
 - `reports`（索引 catId）：`{ id, catId, kind('blood'|'heart'|'special'|'pcr'|'gene'|'urine'|'imaging'|'physio'|'other'，見 core.js `REPORT_KINDS`；`num: true` 的血液／心臟／特殊檢驗以數值項目為主，`isNumKind`), title, date, clinic, note, values{KEY: 原始字串}, ranges{KEY:[lo,hi]}, extras[{name,result,detail}] }`。舊資料沒有 kind 時視為血液檢查。
 - `photos`（索引 reportId）：報告附件與紀錄的照片／影片 `{ id, reportId, kind('image'|'pdf'|'file'|'video'), name, blob, previews[] }`。**紀錄（events）的照片／影片也存在這裡，reportId 放紀錄的 id**（沒有升級資料庫）；影片的 previews[0] 是封面縮圖。刪紀錄要用 `deleteEvent`、存紀錄＋附件用 `saveEventMedia`（db.js），不要直接 `dbDel('events')`，否則照片會留在資料庫裡。
 - `events`（索引 catId）：日曆／日常紀錄 `{ id, catId, type, date, time, title, value, tags[], dose, temp, note, isRange, endDate }`。體重 = `type:'weight'`，value 單位 kg。
@@ -132,6 +132,8 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 → v54 日常紀錄的附件也可以是 PDF 和其他文件（Word、Excel…）：欄位改名「照片／影片／文件（選填）」，選檔不設 accept（iOS 會出現相簿、拍照錄影、檔案三種來源）。PDF 用 `processFile(file, false)` 產生每頁縮圖（沒網路時照存，只是沒縮圖），kind `pdf`；其他檔案 kind `file`，上限 30 MB（`FILE_MAX_MB`）。檢視器：PDF 一頁一頁看；其他檔案顯示檔名與「無法在 app 裡預覽，請按分享／開啟原檔」（`.fileview`）。Dropbox 除了照片以外的附件（影片、PDF、文件，含報告的 PDF）都改成原檔上傳 `.bin`＋說明檔，舊的 JSON 格式照樣能還原。測試：本機 Chromium 模擬 iPhone，自製 1 頁 PDF＋2 KB 的 .docx，測新增、縮圖、時間軸、檢視器、模擬 Dropbox 上傳還原（大小與類型一致）、30 MB 上限。尚未在真機測。
 
 → v55 首頁（貓咪）：列表下方原本的「＋ 新增貓咪」改成「編輯資料」（`#/?edit=1`，`viewHome(q)`）：編輯模式下卡片有藍框與「編輯」，點了進 `#/cat/:id/edit?from=home`，返回與儲存後都回到編輯清單，下方按「完成」回首頁；編輯模式不顯示草稿、用品、Dropbox 提醒。「＋ 新增貓咪」改成右下角藍色浮動按鈕（`.fab`，和「新增報告」一樣）。
+
+→ v56 大頭照「調整位置」看得到完整照片：選照片時另存原圖 `photoSrc` 與裁切位置 `photoCrop`，`openPhotoCropper(file, crop, note)` 從上次的位置開始，回傳 `{ blob, crop }`；裁切畫面外框（`.crop-wrap`）比圓圈大，圓圈外的照片變暗但看得到，整個外框都能拖曳。舊資料只有裁切後的照片，按「調整位置」會提示重新選一次原照片。備份（手動、Dropbox）會一起帶 photoSrc（dataURL），還原時轉回 Blob。測試：本機模擬 iPhone，直式照片選取、放大拖曳、儲存後重開還原位置、舊資料提示、備份往返。
 
 ## 目前待辦／已知限制
 

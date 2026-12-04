@@ -39,7 +39,8 @@ async function viewCatForm(id, q = new URLSearchParams()) {
   const fromHome = q.get('from') === 'home';   // 從首頁「編輯資料」進來：返回、儲存後都回到編輯清單
   const c = id ? await dbGet('cats', id) : { id: uid(), name: '', birthday: '', sex: '', breed: '', note: '', recheckMonths: '6' };
   if (!c) return (location.hash = '#/');
-  let photo = c.photo || null;
+  // photo＝裁切後的大頭照（列表用）；photoSrc＝原始照片（壓縮過）、photoCrop＝裁切位置，「調整位置」才看得到完整照片
+  let photo = c.photo || null, photoSrc = c.photoSrc instanceof Blob ? c.photoSrc : null, photoCrop = c.photoCrop || null;
   render(`<form id="f" class="card">
     <div class="avatarpick"><div id="av"></div>
       <div><label class="btn sm">${ic('camera', 'ic-s')} 選大頭照<input type="file" accept="image/*" hidden id="avf"></label>
@@ -68,16 +69,23 @@ async function viewCatForm(id, q = new URLSearchParams()) {
   $('#avf').onchange = async e => {
     const f = e.target.files[0]; e.target.value = '';
     if (!f) return;
-    const out = await openPhotoCropper(f).catch(err => { alert(err.message || '無法開啟這張圖片'); return null; });
-    if (out) { photo = out; drawAv(); }
+    const src = await compressImage(f, 1600, 0.85);
+    const out = await openPhotoCropper(src).catch(err => { alert(err.message || '無法開啟這張圖片'); return null; });
+    if (out) { photo = out.blob; photoSrc = src; photoCrop = out.crop; drawAv(); }
   };
-  $('#avadj').onclick = async () => { const out = await openPhotoCropper(photo).catch(() => null); if (out) { photo = out; drawAv(); } };
-  $('#avx').onclick = () => { photo = null; drawAv(); };
+  $('#avadj').onclick = async () => {
+    // 舊資料只存了裁切後的照片，沒有原圖可以還原
+    const out = photoSrc ? await openPhotoCropper(photoSrc, photoCrop).catch(() => null)
+      : await openPhotoCropper(photo, null, '這張大頭照是舊版存的，只保留了裁切後的範圍。想看完整照片重新調整，請按「選大頭照」再選一次原照片。').catch(() => null);
+    if (out) { photo = out.blob; if (photoSrc) photoCrop = out.crop; drawAv(); }
+  };
+  $('#avx').onclick = () => { photo = photoSrc = photoCrop = null; drawAv(); };
   $('#f').onsubmit = async e => {
     e.preventDefault();
     const fd = new FormData(e.target);
     for (const k of ['name', 'birthday', 'sex', 'breed', 'note', 'recheckMonths']) c[k] = String(fd.get(k) || '').trim();
     c.photo = photo;
+    if (photoSrc) { c.photoSrc = photoSrc; c.photoCrop = photoCrop; } else { delete c.photoSrc; delete c.photoCrop; }
     await dbPut('cats', c);
     location.hash = fromHome ? '#/?edit=1' : catURL(c.id);
   };
@@ -197,21 +205,30 @@ document.addEventListener('click', async e => {
   toast('已刪除');
 });
 
-// 大頭照裁切：拖曳移動、雙指或滑桿縮放，圓圈內就是大頭照的樣子。回傳 512×512 的 Blob，取消回傳 null
-async function openPhotoCropper(file) {
+// 大頭照裁切：拖曳移動、雙指或滑桿縮放，圓圈內就是大頭照的樣子；圓圈外的部分變暗但看得到，可以看到整張照片。
+// crop＝上次的位置 { l, t, s }（左、上占原圖寬高的比例，s＝圓圈邊長占原圖短邊的比例）。
+// 回傳 { blob: 512×512 的 Blob, crop }，取消回傳 null
+async function openPhotoCropper(file, crop = null, note = '') {
   const img = await loadImage(file);
   const W = img.naturalWidth, H = img.naturalHeight;
   if (!W || !H) throw new Error('無法開啟這張圖片');
-  const S = Math.min(300, window.innerWidth - 60), base = S / Math.min(W, H), MAXZ = 5;
+  const S = Math.min(260, window.innerWidth - 90), base = S / Math.min(W, H), MAXZ = 5;
+  // 外框比圓圈大，直的、橫的照片超出圓圈的部分也看得到
+  const WH = Math.min(Math.round(S * 1.55), Math.round(window.innerHeight * 0.5));
   let z = 1, x = (S - W * base) / 2, y = (S - H * base) / 2;
+  if (crop && crop.s > 0) {
+    z = Math.min(MAXZ, Math.max(1, 1 / crop.s));
+    x = -crop.l * W * base * z; y = -crop.t * H * base * z;
+  }
   return new Promise(resolve => {
     const ov = document.createElement('div');
     ov.className = 'sheet-ov';
     ov.innerHTML = `<div class="sheet" role="dialog" aria-label="調整大頭照">
       <div class="grab"></div>
       <h2 style="margin:0 0 2px">調整大頭照</h2>
-      <p class="muted small" style="margin:0 0 12px">拖曳移動位置，用兩指或下方滑桿放大縮小。圓圈內就是大頭照。</p>
-      <div class="crop-stage" style="width:${S}px;height:${S}px"><img alt="" draggable="false"><div class="crop-ring"></div></div>
+      <p class="muted small" style="margin:0 0 12px">拖曳移動位置，用兩指或下方滑桿放大縮小。圓圈內就是大頭照，圓圈外變暗的部分是照片的其他範圍。</p>
+      ${note ? `<div class="note" style="margin-top:0">${esc(note)}</div>` : ''}
+      <div class="crop-wrap" style="height:${WH}px"><div class="crop-stage" style="width:${S}px;height:${S}px;top:${(WH - S) / 2}px"><img alt="" draggable="false"><div class="crop-ring"></div></div></div>
       <div class="crop-zoom"><span>－</span><input type="range" min="1" max="${MAXZ}" step="0.01" value="1" aria-label="縮放"><span>＋</span></div>
       <div class="crop-prev"><canvas width="112" height="112"></canvas><span class="muted small">列表上看起來的樣子</span></div>
       <div class="btnrow" style="margin-top:12px"><button type="button" class="btn" data-a="cancel">取消</button><button type="button" class="btn primary" data-a="ok">使用這張</button></div>
@@ -219,7 +236,7 @@ async function openPhotoCropper(file) {
     document.body.appendChild(ov);
     document.body.classList.add('noscroll');
     requestAnimationFrame(() => ov.classList.add('on'));
-    const stage = ov.querySelector('.crop-stage'), im = ov.querySelector('img'), range = ov.querySelector('input[type=range]');
+    const stage = ov.querySelector('.crop-stage'), wrap = ov.querySelector('.crop-wrap'), im = ov.querySelector('img'), range = ov.querySelector('input[type=range]');
     const pv = ov.querySelector('canvas').getContext('2d');
     const url = URL.createObjectURL(file); im.src = url;
     im.style.width = W + 'px'; im.style.height = H + 'px';
@@ -259,8 +276,9 @@ async function openPhotoCropper(file) {
       if (a.length >= 2) return { two: true, d: Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]), cx: (a[0][0] + a[1][0]) / 2, cy: (a[0][1] + a[1][1]) / 2 };
       return a.length ? { two: false, cx: a[0][0], cy: a[0][1] } : null;
     };
-    stage.addEventListener('pointerdown', e => { e.preventDefault(); stage.setPointerCapture?.(e.pointerId); pts.set(e.pointerId, local(e)); last = snap(); });
-    stage.addEventListener('pointermove', e => {
+    // 整個外框都能拖曳（不只圓圈內）
+    wrap.addEventListener('pointerdown', e => { e.preventDefault(); wrap.setPointerCapture?.(e.pointerId); pts.set(e.pointerId, local(e)); last = snap(); });
+    wrap.addEventListener('pointermove', e => {
       if (!pts.has(e.pointerId)) return;
       pts.set(e.pointerId, local(e));
       const now = snap();
@@ -271,9 +289,9 @@ async function openPhotoCropper(file) {
       last = now;
     });
     const up = e => { pts.delete(e.pointerId); last = snap(); };
-    stage.addEventListener('pointerup', up);
-    stage.addEventListener('pointercancel', up);
-    stage.addEventListener('wheel', e => { e.preventDefault(); const [cx, cy] = local(e); zoomTo(z * Math.exp(-e.deltaY / 300), cx, cy); }, { passive: false });
+    wrap.addEventListener('pointerup', up);
+    wrap.addEventListener('pointercancel', up);
+    wrap.addEventListener('wheel', e => { e.preventDefault(); const [cx, cy] = local(e); zoomTo(z * Math.exp(-e.deltaY / 300), cx, cy); }, { passive: false });
     range.oninput = () => zoomTo(+range.value);
     const close = val => {
       ov.classList.remove('on'); document.body.classList.remove('noscroll');
@@ -286,7 +304,7 @@ async function openPhotoCropper(file) {
         const sc = base * z, out = document.createElement('canvas');
         out.width = out.height = 512;
         out.getContext('2d').drawImage(img, -x / sc, -y / sc, S / sc, S / sc, 0, 0, 512, 512);
-        close(await canvasToBlob(out, 0.85));
+        close({ blob: await canvasToBlob(out, 0.85), crop: { l: -x / sc / W, t: -y / sc / H, s: 1 / z } });
       }
     });
   });
