@@ -258,10 +258,14 @@ async function openFilesSheet() {
     return { l, n: g.length, size: g.reduce((a, p) => a + (p.blob?.size || 0), 0) };
   }).filter(x => x.n);
   const localHTML = `<div class="setlist" style="margin:8px 0 0">${kinds.length ? kinds.map(x => `<div class="setkv"><span>${x.l}</span><b>${x.n} 個・${fmtMB(x.size)}</b></div>`).join('') : '<div class="setkv"><span class="muted">還沒有照片或檔案</span></div>'}</div>`;
+  // 整體用量與是否不會被系統清除（v166 從設定頁最下方移過來）
+  const est = navigator.storage?.estimate ? await navigator.storage.estimate().catch(() => null) : null;
+  const persisted = navigator.storage?.persisted ? await navigator.storage.persisted().catch(() => null) : null;
+  const totalHTML = est?.usage != null || persisted != null ? `<div class="setlist" style="margin:8px 0 12px">${est?.usage != null ? `<div class="setkv"><span>這支手機上的資料</span><b>約 ${fmtMB(est.usage)}</b></div>` : ''}${persisted != null ? `<div class="setkv"><span>系統自動清除</span><b>${persisted ? '不會清除' : '可能被清除'}</b></div>` : ''}</div>${persisted === false ? '<div class="muted small" style="margin:-4px 0 10px">從主畫面圖示開啟本 app，資料比較不會被系統清除。</div>' : ''}` : '';
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
-  ov.innerHTML = `<div class="sheet"><div class="grab"></div><h2 style="margin:0 0 6px">儲存空間</h2>
-    <div class="muted small">這支手機上的報告照片與紀錄附件：</div>${localHTML}
+  ov.innerHTML = `<div class="sheet"><div class="grab"></div><h2 style="margin:0 0 6px">儲存空間</h2>${totalHTML}
+    <div class="muted small">報告照片與紀錄附件：</div>${localHTML}
     <h3 style="margin:16px 0 4px;font-size:15px">Dropbox 上已刪除的附件</h3>
     <div id="dcbody"><div class="note" id="dcst">${linked ? '檢查中…' : '連結 Dropbox 後，可以在這裡清理 app 裡已經刪掉、但還留在 Dropbox 的附件。'}</div></div>
     <button type="button" class="btn block" data-close style="margin-top:10px">關閉</button></div>`;
