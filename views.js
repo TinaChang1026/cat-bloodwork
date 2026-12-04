@@ -26,8 +26,8 @@ async function viewHome(q = new URLSearchParams()) {
   const since = dbx.lastBackupAt || (dbx.connectedAt ? Date.parse(dbx.connectedAt) : 0);
   const stale = dbx.refresh && since && Date.now() - since > 7 * 864e5 && (+localStorage.getItem('catlab-changed') || 0) > (dbx.lastBackupAt || 0);
   const dbxMsg = !dbx.refresh ? '' : dbx.error ? ['Dropbox 備份出了問題', dbx.error] : dbx.notice ? ['Dropbox 已另外保留一份備份', dbx.notice]
-    : stale ? ['Dropbox 已經很久沒有備份', `上次成功備份是 ${dbx.lastBackupAt ? agoTxt(dbx.lastBackupAt) : '還沒有'}，之後的資料還沒備份。打開設定頁按「立即備份」。`] : '';
-  const dbxCard = dbxMsg ? `<a class="card alertcard" href="#/settings"><b>${ic('cloud', 'ic-s')} ${dbxMsg[0]}</b><div class="muted small">${esc(dbxMsg[1])}　點這裡處理 ›</div></a>` : '';
+    : stale ? ['Dropbox 已經很久沒有備份', `上次成功備份是 ${dbx.lastBackupAt ? agoTxt(dbx.lastBackupAt) : '還沒有'}，之後的資料還沒備份。到設定 →「Dropbox 自動備份」按「立即備份」。`] : '';
+  const dbxCard = dbxMsg ? `<a class="card alertcard" href="#/settings/backup"><b>${ic('cloud', 'ic-s')} ${dbxMsg[0]}</b><div class="muted small">${esc(dbxMsg[1])}　點這裡處理 ›</div></a>` : '';
   const al = await supplyAlerts();
   const alertCard = al.bad.length || al.warn.length ? `<a class="card alertcard" href="#/supplies">
       <div class="row-between"><b>${ic('box', 'ic-s')} 管理提醒</b><span>查看 ›</span></div>

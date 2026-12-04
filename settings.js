@@ -39,34 +39,30 @@ async function viewSettings(sub) {
   const bOn = await badgeOn();
   const linked = !!s.refresh;
   const status = linked ? `<div id="dbxprog" class="setnote"${_dbxProg ? '' : ' hidden'}>${esc(_dbxProg)}</div>
-      ${s.error && !_dbxBusy ? `<div class="setnote bad">${esc(s.error)}</div>` : ''}
       ${s.notice ? `<div class="setnote">${esc(s.notice)}</div>` : ''}` : '';
   render(`
+    <div class="sethd">備份與還原</div>
+    <div class="setlist">
+      ${setRow({ href: '#/settings/backup', icon: 'cloud', title: 'Dropbox 自動備份',
+        sub: linked ? (s.error && !_dbxBusy ? '<span class="bad">上次備份失敗，點進來看原因</span>' : '上次備份：' + (s.lastBackupAt ? whenTxt(s.lastBackupAt) : '尚未備份')) : '連結後自動備份，換手機也能還原',
+        right: linked ? `<span class="setval good">${ic('check', 'ic-s')} 已連結</span>` : '<span class="setval">未連結</span>' })}
+      ${status}
+      ${setRow({ href: '#/restore', icon: 'cycle', title: '還原資料', sub: linked ? '從 Dropbox 或備份檔選擇要還原的資料' : '從備份檔選擇要還原的資料' })}
+      ${setRow({ id: 'exp', icon: 'doc', title: '匯出備份檔', sub: '存到「檔案」或 iCloud・上次：' + (lastExport ? whenTxt(lastExport) : '還沒有') })}
+    </div>
+
+    <div class="sethd">資料工具</div>
+    <div class="setlist">
+      ${setRow({ href: '#/import', icon: 'hospital', title: '匯入醫院 PDF', sub: '醫院匯出的檢驗報告與門診病歷' })}
+      ${setRow({ href: '#/dups', icon: 'search', title: '檢查重複', sub: '找出重複的報告、紀錄與體重' })}
+      ${setRow({ id: 'files', icon: 'folder', title: '儲存空間', sub: '照片與檔案佔用的空間' + (linked ? '、清理 Dropbox 上已刪除的附件' : '') })}
+    </div>
+
     <div class="sethd">通知與提醒</div>
     <div class="setlist">
       ${setRow({ id: 'icsall', icon: 'calendar', title: 'iPhone 行事曆', sub: '把待辦事項加入行事曆' })}
       <div class="setrow"><span class="seti">${ic('bell')}</span><span class="settx"><b>App 圖示標記</b><small>${badgeSupported() ? '顯示待處理事項數量' : '需要 iOS 16.4 以上，並從主畫面圖示開啟'}</small></span>
         <label class="switch"><input type="checkbox" id="badge" ${bOn ? 'checked' : ''} ${badgeSupported() ? '' : 'disabled'} aria-label="App 圖示標記"><span></span></label></div>
-    </div>
-
-    <div class="sethd">雲端備份</div>
-    <div class="setlist">
-      ${setRow({ href: '#/settings/backup', icon: 'cloud', title: 'Dropbox', sub: linked ? '自動備份到你的 Dropbox' : '連結後自動備份，換手機也能還原',
-        right: linked ? `<span class="setval good">${ic('check', 'ic-s')} 已連結</span>` : '<span class="setval">未連結</span>' })}
-      ${linked ? `<div class="setkv"><span>上次備份</span><b>${s.lastBackupAt ? whenTxt(s.lastBackupAt) : '尚未備份'}</b></div>
-        <div class="setkv"><span>自動備份</span><b class="good">已啟用</b></div>
-        ${status}
-        <div class="setbtn"><button id="dbxnow" class="btn primary block">${ic('cloud', 'ic-s')} 立即備份</button></div>` : ''}
-    </div>
-
-    <div class="sethd">資料管理</div>
-    <div class="setlist">
-      ${linked ? setRow({ id: 'dbxres', icon: 'cycle', title: '還原備份', sub: '從 Dropbox 選一個日期還原' }) : ''}
-      ${setRow({ id: 'exp', icon: 'doc', title: '匯出資料', sub: '上次匯出：' + (lastExport ? whenTxt(lastExport) : '還沒有') })}
-      ${setRow({ id: 'impl', icon: 'download', title: '匯入資料', sub: '從匯出的備份檔還原', tag: 'label' }).replace('</label>', '<input id="imp" type="file" accept=".json,application/json" hidden></label>')}
-      ${setRow({ id: 'files', icon: 'folder', title: '附件管理', sub: '照片與檔案佔用的空間、清理已刪除的附件' })}
-      ${setRow({ href: '#/dups', icon: 'search', title: '檢查重複', sub: '找出重複的報告、紀錄與體重' })}
-      ${setRow({ href: '#/import', icon: 'hospital', title: '匯入醫院 PDF', sub: '醫院匯出的檢驗報告與門診病歷' })}
     </div>
 
     <div class="sethd">其他</div>
@@ -78,15 +74,14 @@ async function viewSettings(sub) {
 
     <p class="muted small setfoot">${est?.usage != null ? `這支手機上的資料約 ${fmtMB(est.usage)}` : ''}${persisted ? '・已設定為不會被系統自動清除' : ''}
       ${persisted === false ? '<br>從主畫面圖示開啟本 app，資料比較不會被系統清除。' : ''}
-      ${linked ? '' : '<br>還沒連結 Dropbox：換手機、刪除 app 或清除 Safari 資料，資料都會不見，請定期「匯出資料」存到「檔案」或 iCloud Drive。'}
-      <br>貓咪健康紀錄</p>
+      ${linked ? '' : '<br>還沒連結 Dropbox：換手機、刪除 app 或清除 Safari 資料，資料都會不見，請定期「匯出備份檔」存到「檔案」或 iCloud Drive。'}
+      <br>貓咪日記</p>
   `, { title: '設定', back: '#/' });
 
   const showCached = async k => { const el = $('#ocrCached'); if (!el) return; el.textContent = k === 'tess' ? '在手機上辨識，照片不會上傳' : (await modelCached(k)) ? '模型已存在手機裡，可以離線辨識' : '第一次辨識時會下載模型'; };
   showCached(eng);
   $('#ocrEng').onchange = async e => { await tx('kv', 'readwrite', t => t.objectStore('kv').put(e.target.value, 'ocrEngine'), { quiet: true }); toast('已切換辨識引擎'); showCached(e.target.value); };
   $('#exp').onclick = exportBackup;
-  $('#imp').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importBackup(f); };
   $('#files').onclick = () => openFilesSheet();
   bindDropboxCard();
   if (s.notice) setTimeout(() => dbxSave({ notice: null }), 1000);
@@ -117,31 +112,43 @@ async function viewBackupSettings() {
     render(`<div class="sethd">連結 Dropbox</div>
       <div class="setlist setpad">${dbxConnectHTML(s)}</div>
       <p class="muted small setfoot">資料只會上傳到你自己 Dropbox 裡這個 app 專用的資料夾。需要先在 Dropbox 開發者網站建立 App（App folder），把 App key 貼在上面。</p>`,
-      { title: '雲端備份', back: '#/settings' });
+      { title: 'Dropbox 自動備份', back: '#/settings' });
     return bindDropboxCard();
   }
-  render(`<div class="sethd">Dropbox</div>
-    <div class="setlist">
+  render(`<div class="setlist" style="margin-top:14px">
       <div class="setkv"><span>狀態</span><b class="good">${ic('check', 'ic-s')} 已連結</b></div>
       <div class="setkv"><span>上次備份</span><b>${s.lastBackupAt ? whenTxt(s.lastBackupAt) : '尚未備份'}</b></div>
-      ${s.connectedAt ? `<div class="setkv"><span>連結日期</span><b>${fmtDate(s.connectedAt.slice(0, 10))}</b></div>` : ''}
+      <div id="dbxprog" class="setnote"${_dbxProg ? '' : ' hidden'}>${esc(_dbxProg)}</div>
       ${s.error && !_dbxBusy ? `<div class="setnote bad">${esc(s.error)}</div>` : ''}
+      ${s.notice ? `<div class="setnote">${esc(s.notice)}</div>` : ''}
+      <div class="setbtn"><button id="dbxnow" class="btn primary block">${ic('cloud', 'ic-s')} 立即備份</button></div>
     </div>
-    <div class="sethd">備份紀錄</div>
+    <p class="muted small setfoot" style="margin-top:8px">資料有變動、打開 app 時會自動備份，平常不用手動按。</p>
+
+    <div class="sethd">Dropbox 裡的備份</div>
     <div class="setlist" id="bklist"><div class="setkv"><span class="muted">讀取中…</span></div></div>
-    <div class="sethd">保留方式</div>
-    <div class="setlist setpad muted small">打開 app、從背景回到 app，或資料有變動時會自動備份。<br>
-      ・每天一份，保留 30 天<br>・每個月另外留一份，保留 12 個月<br>・資料一下子少很多時，先另存一份減少前的備份（最多 10 份）<br>
-      照片與附件只上傳一次，存在 Dropbox 的 files 資料夾；在 app 裡刪掉的可以到「附件管理」清理。</div>
+    <p class="muted small setfoot" style="margin-top:8px">自動保留：每天一份（30 天）、每月一份（12 個月）；資料突然變少或還原前，會先多存一份。照片只上傳一次。</p>
+
+    <div class="setlist" style="margin-top:18px">
+      ${setRow({ href: '#/restore', icon: 'cycle', title: '還原資料', sub: '選一份備份，勾選要拿回來的資料' })}
+    </div>
+
     <div class="setlist" style="margin-top:22px"><button type="button" class="setrow danger" id="dbxoff"><span class="settx"><b>解除連結</b></span></button></div>
-    <p class="muted small setfoot">解除連結後，已經備份的檔案仍會留在 Dropbox。</p>`,
-    { title: '雲端備份', back: '#/settings' });
+    <p class="muted small setfoot">解除連結後不再自動備份，已備份的檔案仍留在 Dropbox。</p>`,
+    { title: 'Dropbox 自動備份', back: '#/settings' });
   bindDropboxCard();
+  if (s.notice) setTimeout(() => dbxSave({ notice: null }), 1000);
   const el = $('#bklist');
   try {
     const list = await dbxBackupList();
-    if (el) el.innerHTML = list.length ? list.map(f => `<div class="setkv"><span>${esc(f.info.label)}${f.info.tag ? `<small class="muted"> ・${f.info.tag}</small>` : ''}</span><b class="muted">${fmtMB(f.size)}</b></div>`).join('')
-      : '<div class="setkv"><span class="muted">還沒有備份</span></div>';
+    if (!el) return;
+    if (!list.length) { el.innerHTML = '<div class="setkv"><span class="muted">還沒有備份</span></div>'; return; }
+    const n = k => list.filter(f => f.info.kind === k).length;
+    const newest = list.filter(f => f.info.kind === 0)[0] || list[0];
+    const parts = [[0, '每天'], [2, '每月'], [1, '另存']].filter(([k]) => n(k)).map(([k, l]) => `${l} ${n(k)}`);
+    el.innerHTML = `<div class="setkv"><span>最新</span><b>${esc(newest.info.label)}</b></div>
+      <div class="setkv"><span>共 ${list.length} 份</span><b class="muted">${parts.join('・')}・${fmtMB(list.reduce((a, f) => a + f.size, 0))}</b></div>
+      <details class="bkmore"><summary>查看全部</summary>${list.map(f => `<div class="setkv"><span>${esc(f.info.label)}${f.info.tag ? `<small class="muted"> ・${f.info.tag}</small>` : ''}</span><b class="muted">${fmtMB(f.size)}</b></div>`).join('')}</details>`;
   } catch (e) { if (el) el.innerHTML = `<div class="setnote bad">讀取失敗：${esc(e.message)}</div>`; }
 }
 

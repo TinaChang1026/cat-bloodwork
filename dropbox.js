@@ -138,7 +138,7 @@ async function dbxAutoBackup(force = false) {
       const d = new Date(), p2 = n => String(n).padStart(2, '0');
       const safe = `/data/safe-${today()}-${p2(d.getHours())}${p2(d.getMinutes())}.json`;
       await dbxCall('/files/copy_v2', { from_path: name, to_path: safe, autorename: true }).catch(() => {});
-      await dbxSave({ notice: `資料比上次備份少了很多（${drops.join('、')}），已另外保留一份減少前的備份（${fmtDate(today())} ${p2(d.getHours())}:${p2(d.getMinutes())}）。如果是不小心刪掉的，可以按「從 Dropbox 還原」選它。` });
+      await dbxSave({ notice: `資料比上次備份少了很多（${drops.join('、')}），已另外保留一份減少前的備份（${fmtDate(today())} ${p2(d.getHours())}:${p2(d.getMinutes())}）。如果是不小心刪掉的，可以到設定的「還原資料」選它。` });
     }
     dbxProgress('備份中：上傳資料…');
     const json = JSON.stringify(await buildBackupData(false));
@@ -252,7 +252,7 @@ async function openFilesSheet() {
   const localHTML = `<div class="setlist" style="margin:8px 0 0">${kinds.length ? kinds.map(x => `<div class="setkv"><span>${x.l}</span><b>${x.n} 個・${fmtMB(x.size)}</b></div>`).join('') : '<div class="setkv"><span class="muted">還沒有照片或檔案</span></div>'}</div>`;
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
-  ov.innerHTML = `<div class="sheet"><div class="grab"></div><h2 style="margin:0 0 6px">附件管理</h2>
+  ov.innerHTML = `<div class="sheet"><div class="grab"></div><h2 style="margin:0 0 6px">儲存空間</h2>
     <div class="muted small">這支手機上的報告照片與紀錄附件：</div>${localHTML}
     <h3 style="margin:16px 0 4px;font-size:15px">Dropbox 上已刪除的附件</h3>
     <div id="dcbody"><div class="note" id="dcst">${linked ? '檢查中…' : '連結 Dropbox 後，可以在這裡清理 app 裡已經刪掉、但還留在 Dropbox 的附件。'}</div></div>
@@ -343,14 +343,14 @@ function bindDropboxCard() {
       const remote = await dbxBackupList().catch(() => []);
       if (!hasLocal) {
         alert(remote.length ? `已連結 Dropbox。
-Dropbox 裡有 ${remote.length} 份備份（最新：${remote[0].info.label}），接著請按「從 Dropbox 還原」把資料載入這支手機。` : '已連結 Dropbox。之後新增資料就會自動備份。');
+Dropbox 裡有 ${remote.length} 份備份（最新：${remote[0].info.label}），接著請按「還原資料」把資料載入這支手機。` : '已連結 Dropbox。之後新增資料就會自動備份。');
       } else {
-        history.replaceState(null, '', '#/settings'); await route();
+        history.replaceState(null, '', '#/settings/backup'); await route();
         toast('已連結 Dropbox，開始第一次備份');
         $('#dbxnow')?.click();   // 和「立即備份」一樣顯示進度
         return;
       }
-      location.hash = '#/settings';
+      location.hash = '#/settings/backup';
     } catch (e) { alert('連結失敗：' + e.message + '\n\n授權碼只能用一次；如果失敗，請重新按「① 前往 Dropbox 授權」取得新的授權碼。'); }
   });
   on('dbxnow', async () => {

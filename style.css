@@ -1455,3 +1455,11 @@ label.field > small { display: block; margin-top: 4px; font-size: 12px; }
 .lpick .chips { margin-top: 6px; }
 .lcount, .licon { margin-top: 8px; }
 .lcount small { font-weight: 400; }
+
+/* v124 備份與還原整理 */
+.settx small .bad { color: var(--critical); }
+details.bkmore > summary { list-style: none; padding: 12px 16px; color: var(--accent-ink, var(--accent)); font-size: 15px; cursor: pointer; }
+details.bkmore > summary::-webkit-details-marker { display: none; }
+details.bkmore > summary::after { content: " ›"; }
+details.bkmore[open] > summary::after { content: " ⌄"; }
+details.rsolder { margin-top: 6px; }
