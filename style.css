@@ -882,3 +882,16 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .drange { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin: 0 0 10px; }
 .drange span { color: var(--text-2); font-size: 14px; }
 .drange input { height: 44px; border-radius: 12px; font-size: 16px; font-weight: 600; }
+
+/* ===== v62：疫苗／驅蟲提醒、晶片號碼 ===== */
+.vaxline { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); margin-top: 8px; }
+.vaxline:first-of-type { border-top: 0; }
+.vaxline.due b { color: var(--critical); }
+.vaxlist { display: flex; flex-direction: column; gap: 10px; }
+.vaxrow { display: flex; align-items: center; gap: 12px; background: var(--surface-2); border-radius: 14px; padding: 12px; }
+.vaxrow .vx-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.vaxrow .vx-main b { font-size: 16px; }
+.vaxrow .linkbtn { align-self: flex-start; padding: 0; margin-top: 2px; border: 0; background: none; color: var(--text-2); text-decoration: underline; font-size: 12px; cursor: pointer; }
+.chipno { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 6px; padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.chipno b { color: var(--text); letter-spacing: .5px; font-variant-numeric: tabular-nums; }
+.chipno span { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; color: var(--accent-ink); font-size: 13px; font-weight: 600; }

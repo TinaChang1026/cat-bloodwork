@@ -51,10 +51,10 @@
 
 ### IndexedDB（名稱 `catlab`，版本 3）
 
-- `cats`：`{ id, name, birthday, sex, breed, note, recheckMonths, photo(Blob), photoSrc(Blob), photoCrop{l,t,s} }`：photo 是裁切後 512×512 的大頭照；photoSrc 是原始照片（壓縮到 1600 px）、photoCrop 是裁切位置（l、t＝左上角占原圖寬高的比例，s＝圓圈邊長占原圖短邊的比例），v56 起才有，舊資料沒有。
+- `cats`：`{ id, name, birthday, sex, breed, note, recheckMonths, photo(Blob), photoSrc(Blob), photoCrop{l,t,s}, chip, registered(''|'yes'|'no') }`：photo 是裁切後 512×512 的大頭照；photoSrc 是原始照片（壓縮到 1600 px）、photoCrop 是裁切位置（l、t＝左上角占原圖寬高的比例，s＝圓圈邊長占原圖短邊的比例），v56 起才有，舊資料沒有。
 - `reports`（索引 catId）：`{ id, catId, kind('blood'|'heart'|'special'|'pcr'|'gene'|'urine'|'imaging'|'physio'|'other'，見 core.js `REPORT_KINDS`；`num: true` 的血液／心臟／特殊檢驗以數值項目為主，`isNumKind`), title, date, clinic, note, values{KEY: 原始字串}, ranges{KEY:[lo,hi]}, extras[{name,result,detail}] }`。舊資料沒有 kind 時視為血液檢查。
 - `photos`（索引 reportId）：報告附件與紀錄的照片／影片 `{ id, reportId, kind('image'|'pdf'|'file'|'video'), name, blob, previews[] }`。**紀錄（events）的照片／影片也存在這裡，reportId 放紀錄的 id**（沒有升級資料庫）；影片的 previews[0] 是封面縮圖。刪紀錄要用 `deleteEvent`、存紀錄＋附件用 `saveEventMedia`（db.js），不要直接 `dbDel('events')`，否則照片會留在資料庫裡。
-- `events`（索引 catId）：日曆／日常紀錄 `{ id, catId, type, date, time, title, value, tags[], dose, temp, note, isRange, endDate }`。體重 = `type:'weight'`，value 單位 kg。
+- `events`（索引 catId）：日曆／日常紀錄 `{ id, catId, type, date, time, title, value, tags[], dose, temp, note, isRange, endDate }`。疫苗／驅蟲（type `vaccine`）另有 `vaxItem`（`VAX_ITEMS` 的 key：fvrcp／rabies／dewormIn／dewormOut／dewormAll／other）與 `nextDate`；舊資料沒有這兩個欄位，視為不提醒。體重 = `type:'weight'`，value 單位 kg。
 - `supplies`：用品 `{ id, name, cat, mode('stock'|'cycle'|'record'), stock, lowAt, unit, cycleDays, lastDone, expiry, openedAt, openDays, … }`
 - `kv`：`items`（使用者改過的參考範圍與自訂項目）、`weightUnit`、`dbx`（Dropbox 狀態）
 
@@ -150,7 +150,8 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 
 → v61 紀錄頁篩選預設都是「全部」（貓咪、類型、日期）；拿掉 v59 選檢驗報告時自動改日期的規則。
 
-→ v62 貓咪頁上方拿掉「編輯資料」（使用者想編輯報告時常誤按，進到貓咪資料）；編輯貓咪資料改從首頁「編輯資料」進入。總覽「下次血檢」的提示改成「設定血檢間隔」連結、體重頁改成「填寫生日」連結，直接開貓咪資料表單。
+→ v62 晶片號碼與疫苗／驅蟲提醒：貓咪資料新增「晶片號碼」（存時去空白，不是 9–15 位數字會先確認）與「寵物登記」（已登記／未登記），總覽有「身分資料」卡，點晶片號碼可複製。疫苗／驅蟲（完整事件表單）多「項目」（`VAX_ITEMS`，core.js）與「下次日期」（依常見間隔自動帶入：疫苗 12 個月、體內驅蟲 3 個月、體外與體內外 1 個月；註明以獸醫建議為準；可勾「不需要提醒」）；快速記錄面板選疫苗／驅蟲會轉到完整表單。`vaxDue(events)`：每隻貓每個項目只看最新一筆，有 nextDate 就是待辦，**記錄新的一筆＝完成**。顯示：總覽「疫苗／驅蟲」卡倒數（到期有「完成了」）、日曆在下次日期標鈴鐺並列出「預定」、事件列顯示項目與下次日期。提醒：`vaxDailyPopup`（app.js 啟動與切回前景時呼叫）每天第一次打開 app 跳出到期／過期清單（kv `vaxShown` 記今天已顯示），按「完成了」→ `#/event/new?cat=&type=vaccine&item=&done=1`，日期預設今天、可改成實際日期、細節選填，存檔後提醒停止並算出下次日期；「不再提醒」把最新一筆的 nextDate 清空；表單或報告辨識中不跳。行事曆匯出加入每個項目（前一天與當天 9 點提醒，`alarms`）；App 圖示數字加上 3 天內到期與已過期的項目。**網頁 app 關著時無法自己跳通知**（需要推播伺服器），所以「每天提醒」是打開 app 時跳出；要真的推播得另外架 Web Push。測試：本機 Chromium 模擬 iPhone，晶片與登記存取、自動帶入下次日期、過期跳出、同一天不重複、完成流程（帶入項目、存檔後停止）、不再提醒、總覽、日曆、行事曆匯出項目、圖示數字、快速面板轉完整表單。尚未在真機測。
+→ v63 貓咪頁上方拿掉「編輯資料」（使用者想編輯報告時常誤按，進到貓咪資料）；編輯貓咪資料改從首頁「編輯資料」進入。總覽「下次血檢」的提示改成「設定血檢間隔」連結、體重頁改成「填寫生日」連結，直接開貓咪資料表單。
 
 ## 目前待辦／已知限制
 

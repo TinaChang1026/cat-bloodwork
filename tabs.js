@@ -120,6 +120,8 @@ function tabCalendar(ctx, q) {
   const add = (d, k, v) => { (byDay[d] ||= { r: [], e: [] })[k].push(v); };
   ctx.reports.forEach(r => add(r.date, 'r', r));
   ctx.events.forEach(e => add(e.date, 'e', e));
+  const vx = vaxDue(ctx.events), vxBy = {};
+  vx.forEach(x => (vxBy[x.date] ||= []).push(x));
   let cells = '';
   for (let i = 0; i < startDow; i++) cells += '<span></span>';
   for (let d = 1; d <= nDays; d++) {
@@ -128,6 +130,7 @@ function tabCalendar(ctx, q) {
     x?.r.forEach(r => icons.push(repKind(r).icon));
     x?.e.forEach(e => icons.push(evType(e.type).icon));
     if (ds === due) icons.push('clock');
+    if (vxBy[ds]) icons.push('bell');
     const inr = ctx.events.some(e => e.isRange && e.date < ds && ds <= (e.endDate || t));
     cells += `<a class="day ${ds === sel ? 'sel' : ''} ${ds === t ? 'today' : ''} ${inr ? 'inr' : ''}" href="${catURL(id, { tab: 'calendar', month, day: ds })}">
       <span class="dn">${d}</span><span class="dic">${[...new Set(icons)].slice(0, 3).map(n => icOf(n)).join('')}</span></a>`;
@@ -138,9 +141,11 @@ function tabCalendar(ctx, q) {
       <div><b>${esc(repTitle(r))}</b><div class="muted">${[esc(r.clinic), reportSummary(r).txt].filter(Boolean).join(' · ')}</div></div></a>`).join('')
     + ctx.events.filter(e => e.date === sel || (e.isRange && e.date <= sel && sel <= (e.endDate || t)))
       .map(e => e.isRange && e.date !== sel ? eventRow(e).replace('</b>', `</b> <span class="badge muted">第 ${daysBetween(e.date, sel) + 1} 天</span>`) : eventRow(e)).join('')
-    + (sel === due ? `<div class="evrow"><span class="evi">${ic('clock')}</span><div><b>建議血檢日</b><div class="muted">依每 ${ctx.cat.recheckMonths} 個月計算</div></div></div>` : '');
+    + (sel === due ? `<div class="evrow"><span class="evi">${ic('clock')}</span><div><b>建議血檢日</b><div class="muted">依每 ${ctx.cat.recheckMonths} 個月計算</div></div></div>` : '')
+    + (vxBy[sel] || []).map(x => `<div class="evrow"><span class="evi">${ic('bell')}</span><div style="flex:1"><b>預定：${esc(x.label)}</b>
+        <div class="muted">${vaxDueTxt(x.date)}</div></div>${x.date <= t ? `<a class="btn primary sm" href="${vaxDoneURL(id, x.e)}">完成了</a>` : ''}</div>`).join('');
   const monthEvents = ctx.events.filter(e => e.date.startsWith(month) || (e.isRange && e.date <= `${month}-31` && (e.endDate || t) >= `${month}-01`));
-  const legend = [...EVENT_TYPES, ...REPORT_KINDS.filter(k => ctx.reports.some(r => (r.kind || 'blood') === k.k)), { icon: 'clock', label: '建議血檢日' }]
+  const legend = [...EVENT_TYPES, ...REPORT_KINDS.filter(k => ctx.reports.some(r => (r.kind || 'blood') === k.k)), { icon: 'clock', label: '建議血檢日' }, { icon: 'bell', label: '預定疫苗／驅蟲' }]
     .map(t => `<span class="lg">${icOf(t.icon, 'ic-s')} ${t.label}</span>`).join('') + '<span class="lg">▁ 期間進行中</span>';
   return {
     html: `<div class="card cal">
