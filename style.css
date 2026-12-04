@@ -1587,3 +1587,5 @@ body.setmode:not(:has(.savebar)):not(:has(.rsbar)):not(:has(.fab)) { padding-bot
 .tsrow .tsv small { font-weight: 400; color: var(--muted); }
 .tsrow.low .tsv { color: #c77700; }
 .tagadd[hidden] { display: none; }
+.brandsum { margin-bottom: 8px; }
+.brandsum .tsrow b { font-size: 15px; }
