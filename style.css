@@ -1653,3 +1653,11 @@ body.setmode:not(:has(.savebar)):not(:has(.rsbar)):not(:has(.fab)) { padding-bot
 /* v162 物品庫存：類別、品牌兩個下拉並排 */
 .supfilt { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .supfilt select { min-width: 0; text-overflow: ellipsis; }
+
+/* v163 歷史內容清單：點欄位就列出，最多約 6 列高、可捲動；品牌／商品名稱改用 search 欄位避免 iPhone 跳出自動填寫聯絡人 */
+/* 清單放在欄位正下方、把下面的欄位往下推（不蓋住商品名稱欄） */
+.sugg { position: static; margin-top: 4px; box-shadow: none; max-height: 272px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.specin .sgwrap { flex: 1; min-width: 0; position: relative; }
+.specin .sgwrap input { width: 100%; }
+.sgwrap input[type=search] { -webkit-appearance: none; appearance: none; }
+.sgwrap input[type=search]::-webkit-search-cancel-button, .sgwrap input[type=search]::-webkit-search-decoration { -webkit-appearance: none; display: none; }
