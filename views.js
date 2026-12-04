@@ -21,7 +21,12 @@ async function viewHome(q = new URLSearchParams()) {
       </div>${editing ? `<span class="cr-edit">${ic('pencil', 'ic-s')}編輯</span>` : '<span class="cr-chev" aria-hidden="true">›</span>'}</a>`);
   }
   const dbx = await dbxState();
-  const dbxCard = dbx.refresh && dbx.error ? `<a class="card alertcard" href="#/settings"><b>${ic('cloud', 'ic-s')} Dropbox 備份出了問題</b><div class="muted small">${esc(dbx.error)}　點這裡處理 ›</div></a>` : '';
+  // 有資料變動、但超過 7 天沒有成功備份
+  const since = dbx.lastBackupAt || (dbx.connectedAt ? Date.parse(dbx.connectedAt) : 0);
+  const stale = dbx.refresh && since && Date.now() - since > 7 * 864e5 && (+localStorage.getItem('catlab-changed') || 0) > (dbx.lastBackupAt || 0);
+  const dbxMsg = !dbx.refresh ? '' : dbx.error ? ['Dropbox 備份出了問題', dbx.error] : dbx.notice ? ['Dropbox 已另外保留一份備份', dbx.notice]
+    : stale ? ['Dropbox 已經很久沒有備份', `上次成功備份是 ${dbx.lastBackupAt ? agoTxt(dbx.lastBackupAt) : '還沒有'}，之後的資料還沒備份。打開設定頁按「立即備份」。`] : '';
+  const dbxCard = dbxMsg ? `<a class="card alertcard" href="#/settings"><b>${ic('cloud', 'ic-s')} ${dbxMsg[0]}</b><div class="muted small">${esc(dbxMsg[1])}　點這裡處理 ›</div></a>` : '';
   const al = await supplyAlerts();
   const alertCard = al.bad.length || al.warn.length ? `<a class="card alertcard" href="#/supplies">
       <div class="row-between"><b>${ic('box', 'ic-s')} 用品提醒</b><span>查看 ›</span></div>

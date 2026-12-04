@@ -3,14 +3,30 @@
    使用 OAuth PKCE（不需要伺服器、不需要密鑰）。授權碼用「複製貼上」的方式，
    在 iPhone 主畫面 app 裡最穩定。資料只上傳到使用者自己的 Dropbox 應用程式資料夾。
    /data/backup-YYYY-MM-DD.json  每天一份（不含報告照片），保留 30 天
-   /files/<照片id>.json          報告照片與 PDF，每個只上傳一次 */
+   /data/month-YYYY-MM.json      每個月第一次備份另存一份，保留 12 個月（超過 30 天才發現資料不見時用）
+   /data/safe-YYYY-MM-DD-HHMM.json  資料比上次備份少很多時，覆蓋前先把當天的備份複製一份，保留 10 份
+   /files/<照片id>.json（.bin）  報告照片與附件；內容改過（大小或編輯版本 rev 不同）會重傳 */
 const DBX = {
   auth: 'https://www.dropbox.com/oauth2/authorize',
   token: 'https://api.dropboxapi.com/oauth2/token',
   api: 'https://api.dropboxapi.com/2',
   content: 'https://content.dropboxapi.com/2',
-  keep: 30,
+  keep: 30, keepMonth: 12, keepSafe: 10,
 };
+// 附件的版本：大小＋編輯版本。舊版只記 id，沒編輯過的視為已上傳
+const dbxSig = p => `${p.id}@${p.blob?.size || 0}-${p.rev || 0}`;
+const dbxDone = (set, p) => set.has(dbxSig(p)) || (!p.rev && set.has(p.id));
+// 資料量（用來判斷是不是一下子少了很多）
+async function dbxCounts() {
+  const n = async s => (await dbAll(s)).length;
+  return { cats: await n('cats'), reports: await n('reports'), events: await n('events'), photos: await n('photos'), supplies: await n('supplies') };
+}
+const DBX_LABEL = { cats: '貓咪', reports: '報告', events: '紀錄', photos: '附件', supplies: '用品' };
+function dbxDrops(prev, now) {
+  if (!prev) return [];
+  return Object.keys(DBX_LABEL).filter(k => prev[k] > now[k] && (k === 'cats' || (prev[k] >= 3 && now[k] < prev[k] * 0.7)))
+    .map(k => `${DBX_LABEL[k]} ${prev[k]} → ${now[k]}`);
+}
 const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const randStr = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); return b64url(a).slice(0, n); };
 
@@ -116,27 +132,43 @@ async function dbxAutoBackup(force = false) {
   const started = Date.now();
   try {
     const name = `/data/backup-${today()}.json`;
+    // 安全機制：同一天的備份會被覆蓋；資料比上次備份少很多（例如不小心刪掉）時，先把今天原本的備份另存一份
+    const counts = await dbxCounts(), drops = dbxDrops(s.lastCounts, counts);
+    if (drops.length && s.lastBackupFile === name) {
+      const d = new Date(), p2 = n => String(n).padStart(2, '0');
+      const safe = `/data/safe-${today()}-${p2(d.getHours())}${p2(d.getMinutes())}.json`;
+      await dbxCall('/files/copy_v2', { from_path: name, to_path: safe, autorename: true }).catch(() => {});
+      await dbxSave({ notice: `資料比上次備份少了很多（${drops.join('、')}），已另外保留一份減少前的備份（${fmtDate(today())} ${p2(d.getHours())}:${p2(d.getMinutes())}）。如果是不小心刪掉的，可以按「從 Dropbox 還原」選它。` });
+    }
     dbxProgress('備份中：上傳資料…');
-    await dbxUpload(name, JSON.stringify(await buildBackupData(false)));
-    // 報告照片：只上傳還沒傳過的（每傳完一個就記下來，中斷後再按會接著傳）
+    const json = JSON.stringify(await buildBackupData(false));
+    await dbxUpload(name, json);
+    // 每個月第一次備份另存一份長期保留
+    const month = today().slice(0, 7);
+    if (s.monthFile !== month) { await dbxUpload(`/data/month-${month}.json`, json); await dbxSave({ monthFile: month }); }
+    // 附件：只上傳還沒傳過或內容改過的（每傳完一個就記下來，中斷後再按會接著傳）
     const uploaded = new Set(s.uploaded || []);
-    const todo = (await dbAll('photos')).filter(p => !uploaded.has(p.id));
+    const todo = (await dbAll('photos')).filter(p => !dbxDone(uploaded, p));
     for (const [i, p] of todo.entries()) {
       dbxProgress(`備份中：上傳照片與附件 ${i + 1} / ${todo.length}（第一次比較久，中斷了再按「立即備份」會接著傳）`);
       if (p.kind && p.kind !== 'image') {
         // 影片、PDF、文件：原檔直接上傳（不轉成文字，省記憶體也省空間），另存一個說明檔（含縮圖）
         await dbxUpload(`/files/${p.id}.bin`, p.blob);
-        await dbxUpload(`/files/${p.id}.json`, JSON.stringify({ id: p.id, reportId: p.reportId, kind: p.kind, name: p.name || '', type: p.blob.type || 'application/octet-stream', raw: true,
+        await dbxUpload(`/files/${p.id}.json`, JSON.stringify({ id: p.id, reportId: p.reportId, kind: p.kind, name: p.name || '', ...photoMeta(p), type: p.blob.type || 'application/octet-stream', raw: true,
           previews: p.previews ? await Promise.all(p.previews.map(blobToDataURL)) : undefined }));
       } else await dbxUpload(`/files/${p.id}.json`, JSON.stringify(await photoToJSON(p)));
-      uploaded.add(p.id);
+      [...uploaded].forEach(x => { if (x === p.id || x.startsWith(p.id + '@')) uploaded.delete(x); });
+      uploaded.add(dbxSig(p));
       await dbxSave({ uploaded: [...uploaded] });
     }
-    // 只保留最近 30 份
-    const files = (await dbxList('/data')).sort((a, b) => b.name.localeCompare(a.name));
-    for (const f of files.slice(DBX.keep)) await dbxCall('/files/delete_v2', { path: f.path_lower }).catch(() => {});
+    // 每天的保留 30 份、每月的 12 份、少很多時另存的 10 份
     dbxProgress('備份中：整理舊的備份…');
-    await dbxSave({ lastBackupAt: started, lastBackupFile: name, error: null });
+    const files = (await dbxList('/data')).sort((a, b) => b.name.localeCompare(a.name));
+    const old = [[/^backup-/, DBX.keep], [/^month-/, DBX.keepMonth], [/^safe-/, DBX.keepSafe]].flatMap(([re, n]) => files.filter(f => re.test(f.name)).slice(n));
+    for (const f of old) await dbxCall('/files/delete_v2', { path: f.path_lower }).catch(() => {});
+    await dbxSave({ lastBackupAt: started, lastBackupFile: name, lastCounts: counts, error: null });
+    // 備份途中又改了資料：等一下再備份一次
+    if ((+localStorage.getItem('catlab-changed') || 0) > started) { clearTimeout(_dbxTimer); _dbxTimer = setTimeout(() => dbxAutoBackup().catch(() => {}), 15000); }
     return true;
   } catch (e) {
     await dbxSave({ error: e.message });
@@ -144,24 +176,43 @@ async function dbxAutoBackup(force = false) {
     return false;
   } finally { _dbxBusy = false; dbxProgress(''); }
 }
+// 還原清單：每天的備份在前（新到舊），接著另存的、每月的
+function dbxLabel(name) {
+  let m = name.match(/^backup-(\d{4}-\d{2}-\d{2})\.json$/);
+  if (m) return { kind: 0, key: m[1], label: fmtDate(m[1]) };
+  m = name.match(/^safe-(\d{4}-\d{2}-\d{2})-(\d{2})(\d{2})/);
+  if (m) return { kind: 1, key: m[1] + m[2] + m[3], label: `${fmtDate(m[1])} ${m[2]}:${m[3]}`, tag: '資料減少前另存' };
+  m = name.match(/^month-(\d{4})-(\d{2})\.json$/);
+  if (m) return { kind: 2, key: m[1] + m[2], label: `${m[1]} 年 ${+m[2]} 月`, tag: '每月保留' };
+  return null;
+}
 async function dbxBackupList() {
-  return (await dbxList('/data')).filter(f => /^backup-\d{4}-\d{2}-\d{2}\.json$/.test(f.name)).sort((a, b) => b.name.localeCompare(a.name));
+  return (await dbxList('/data')).map(f => ({ ...f, info: dbxLabel(f.name) })).filter(f => f.info)
+    .sort((a, b) => a.info.kind - b.info.kind || b.info.key.localeCompare(a.info.key));
 }
 async function dbxRestore(path, onProgress = () => {}) {
   onProgress('下載資料…');
   const data = JSON.parse(await dbxDownload(path));
   const refs = data.photos || [], full = [];
+  let missing = 0;
   for (let i = 0; i < refs.length; i++) {
     onProgress(`下載報告照片 ${i + 1}/${refs.length}…`);
     try {
       const m = JSON.parse(await dbxDownload(`/files/${refs[i].id}.json`));
       if (m.raw) m.blob = new Blob([await dbxDownload(`/files/${m.id}.bin`, true)], { type: m.type || (m.kind === 'video' ? 'video/quicktime' : 'application/octet-stream') });
+      // 排列順序以備份當時的清單為準（排序不會重傳照片檔）
+      if (Number.isFinite(refs[i].order)) m.order = refs[i].order; else delete m.order;
       full.push(m);
-    } catch { /* 照片遺失就略過 */ }
+    } catch { missing++; }   // 下載失敗：在確認畫面告訴使用者
   }
   data.photos = full;
+  data._missing = missing;
   const ok = await importBackupData(data);
-  if (ok) await dbxSave({ uploaded: full.map(p => p.id) });
+  if (ok) {
+    const all = await dbAll('photos');
+    await dbxSave({ uploaded: all.filter(p => full.some(f => f.id === p.id)).map(dbxSig) });
+    if (missing) alert(`還原完成，但有 ${missing} 個附件下載失敗，沒有還原。其他資料都已還原。`);
+  }
   return ok;
 }
 async function dbxDisconnect() {
@@ -184,7 +235,9 @@ async function dropboxCardHTML() {
       <div>${ic('check', 'ic-s')} 已連結${s.lastBackupAt ? ` · 上次備份 <b>${agoTxt(s.lastBackupAt)}</b>（${new Date(s.lastBackupAt).toLocaleString('zh-TW', { hour12: false })}）` : ' · 尚未備份'}</div>
       <div id="dbxprog" class="note"${_dbxProg ? '' : ' hidden'}>${esc(_dbxProg)}</div>
       ${s.error && !_dbxBusy ? `<div class="note" style="color:var(--critical)">${esc(s.error)}</div>` : ''}
-      <div class="muted small" style="margin-top:6px">打開 app 或資料有變動時會自動上傳到 Dropbox 的「應用程式」資料夾，每天一份、保留最近 30 天。</div>
+      ${s.notice ? `<div class="note">${esc(s.notice)}</div>` : ''}
+      <div class="muted small" style="margin-top:6px">打開 app 或資料有變動時會自動上傳到 Dropbox 的「應用程式」資料夾：每天一份保留 30 天，另外每個月留一份保留 12 個月；資料一下子少很多時，會先另存一份減少前的備份。<br>
+        報告照片與附件存在 Dropbox 的 files 資料夾，刪掉的照片也會留著（舊備份還原時用得到）；想清除可以在 Dropbox 裡刪掉這個 app 的資料夾，再按「立即備份」重新上傳。</div>
       <div class="btnrow"><button id="dbxnow" class="btn primary">立即備份</button><button id="dbxres" class="btn">從 Dropbox 還原</button></div>
       <div class="btnrow" style="margin-top:6px"><button id="dbxoff" class="btn sm">中斷連結</button></div>
     </div>`;
@@ -225,7 +278,7 @@ function bindDropboxCard() {
       const remote = await dbxBackupList().catch(() => []);
       if (!hasLocal) {
         alert(remote.length ? `已連結 Dropbox。
-Dropbox 裡有 ${remote.length} 份備份（最新：${fmtDate(remote[0].name.slice(7, 17))}），接著請按「從 Dropbox 還原」把資料載入這支手機。` : '已連結 Dropbox。之後新增資料就會自動備份。');
+Dropbox 裡有 ${remote.length} 份備份（最新：${remote[0].info.label}），接著請按「從 Dropbox 還原」把資料載入這支手機。` : '已連結 Dropbox。之後新增資料就會自動備份。');
       } else {
         await viewSettings();
         toast('已連結 Dropbox，開始第一次備份');
@@ -249,12 +302,13 @@ Dropbox 裡有 ${remote.length} 份備份（最新：${fmtDate(remote[0].name.sl
     let list;
     try { list = await dbxBackupList(); } catch (e) { return alert('讀取失敗：' + e.message); }
     if (!list.length) return alert('Dropbox 裡還沒有備份');
+    const kindTitle = ['', '資料減少前另存', '每月保留'];
     const ov = document.createElement('div');
     ov.className = 'sheet-ov';
     ov.innerHTML = `<div class="sheet"><div class="grab"></div><h2 style="margin:0 0 6px">從 Dropbox 還原</h2>
       <div class="muted small">選一個日期。還原會把備份裡的資料加回這支手機（相同的資料以備份為準，手機上其他資料保留）。</div>
-      <div id="dbxlist" style="margin-top:10px">${list.map(f => `<button type="button" class="btn block" style="margin-bottom:8px;justify-content:space-between" data-p="${esc(f.path_lower)}">
-        <span>${fmtDate(f.name.slice(7, 17))}</span><span class="muted small">${Math.max(1, Math.round(f.size / 1024))} KB</span></button>`).join('')}</div>
+      <div id="dbxlist" style="margin-top:10px">${list.map((f, i) => `${f.info.kind && list[i - 1]?.info.kind !== f.info.kind ? `<div class="muted small" style="margin:10px 2px 6px">${kindTitle[f.info.kind]}</div>` : ''}<button type="button" class="btn block" style="margin-bottom:8px;justify-content:space-between" data-p="${esc(f.path_lower)}">
+        <span>${esc(f.info.label)}</span><span class="muted small">${Math.max(1, Math.round(f.size / 1024))} KB</span></button>`).join('')}</div>
       <div id="dbxst" class="note" hidden></div>
       <button type="button" class="btn block" data-close>取消</button></div>`;
     document.body.appendChild(ov); document.body.classList.add('noscroll');

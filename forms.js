@@ -321,7 +321,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       const p = list.find(x => x.id === el.dataset.id);
       const drop = x => { if (oldPhotos.includes(x)) removed.add(x.id); else added.splice(added.indexOf(x), 1); };
       // 檢視器裡可以編輯（裁切、旋轉、放大縮小）或刪除；按「儲存」才寫進資料庫
-      const edit = { save: (x, blob) => { x.blob = blob; if (oldPhotos.includes(x)) editedOld.add(x.id); }, del: x => drop(x), done: () => { drawPhotos(); saveDraft(); } };
+      const edit = { save: (x, blob) => { x.blob = blob; x.rev = Date.now(); if (oldPhotos.includes(x)) editedOld.add(x.id); }, del: x => drop(x), done: () => { drawPhotos(); saveDraft(); } };
       el.addEventListener('click', e => { if (!e.target.closest('.rm')) openAttachment(p, list, edit); });
       el.querySelector('.rm').onclick = () => { drop(p); drawPhotos(); saveDraft(); };
     });

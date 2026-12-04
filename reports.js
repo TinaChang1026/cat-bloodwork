@@ -201,7 +201,7 @@ async function tabReports(ctx, q) {
     after() {
       // 檢視器裡可以編輯（裁切、旋轉、放大縮小）或刪除，改完直接存
       const edit = {
-        save: (p, blob) => dbPut('photos', { ...p, blob }),
+        save: (p, blob) => dbPut('photos', { ...p, blob, rev: Date.now() }),
         del: p => dbDel('photos', p.id),
         done: () => route(),
       };

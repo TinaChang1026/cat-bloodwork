@@ -88,6 +88,7 @@ async function viewSettings() {
   };
   $('#exp').onclick = exportBackup;
   bindDropboxCard();
+  dbxState().then(s => { if (s.notice) setTimeout(() => dbxSave({ notice: null }), 1000); });
   $('#icsall').onclick = async () => {
     const list = await allReminders();
     if (!list.length) return alert('目前沒有未來的提醒日期。\n先在貓咪資料設定血檢間隔，或幫用品填有效期限／週期。');
@@ -106,19 +107,23 @@ async function viewSettings() {
 const blobToDataURL = b => new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); });
 const dataURLToBlob = async u => (await fetch(u)).blob();
 // 備份資料：inlinePhotos = true 時把報告照片一起放進檔案（手動匯出用）；false 時只放照片清單（Dropbox 照片另外上傳）
+// 附件的排列順序（v58）與編輯版本（v73）也要備份
+const photoMeta = p => ({ ...(Number.isFinite(p.order) ? { order: p.order } : {}), ...(p.rev ? { rev: p.rev } : {}) });
 async function photoToJSON(p) {
-  return { id: p.id, reportId: p.reportId, kind: p.kind || 'image', name: p.name || '',
+  return { id: p.id, reportId: p.reportId, kind: p.kind || 'image', name: p.name || '', ...photoMeta(p),
     data: await blobToDataURL(p.blob), previews: p.previews ? await Promise.all(p.previews.map(blobToDataURL)) : undefined };
 }
 async function buildBackupData(inlinePhotos = true) {
   const [cats0, reports, events, photos, items, supplies0] = await Promise.all([dbAll('cats'), dbAll('reports'), dbAll('events'), dbAll('photos'), dbGet('kv', 'items'), dbAll('supplies')]);
   const supCatLow = await dbGet('kv', 'supCatLow');
+  // 小設定：體重單位、照片辨識引擎
+  const settings = { weightUnit: await dbGet('kv', 'weightUnit').catch(() => null), ocrEngine: await dbGet('kv', 'ocrEngine').catch(() => null) };
   const withPhoto = list => Promise.all(list.map(async o => ({ ...o, photo: o.photo ? await blobToDataURL(o.photo) : null,
     ...(o.photoSrc instanceof Blob ? { photoSrc: await blobToDataURL(o.photoSrc) } : { photoSrc: undefined }) })));
   const [cats, supplies] = await Promise.all([withPhoto(cats0), withPhoto(supplies0)]);
   return {
-    app: 'catlab', version: 3, exportedAt: new Date().toISOString(), cats, reports, events, supplies, items: items || null, supCatLow: supCatLow || undefined,
-    photos: inlinePhotos ? await Promise.all(photos.map(photoToJSON)) : photos.map(p => ({ id: p.id, reportId: p.reportId })),
+    app: 'catlab', version: 3, exportedAt: new Date().toISOString(), cats, reports, events, supplies, items: items || null, supCatLow: supCatLow || undefined, settings,
+    photos: inlinePhotos ? await Promise.all(photos.map(photoToJSON)) : photos.map(p => ({ id: p.id, reportId: p.reportId, ...photoMeta(p) })),
   };
 }
 // 手動匯出：照片一張一張轉成文字接進檔案，每幾張就併進 Blob 釋放記憶體，
@@ -195,11 +200,12 @@ async function importBackupData(raw) {
   }));
   const cats = await unPhoto(data.cats), supplies = await unPhoto(data.supplies);
   const when = data.exportedAt ? new Date(data.exportedAt).toLocaleString('zh-TW', { hour12: false }) : '';
+  if (raw._missing) v.notes.unshift(`${raw._missing} 個附件從 Dropbox 下載失敗，這次不會還原（其他資料照常還原）`);
   if (!confirm(`備份時間：${when}\n內容：${cats.length} 隻貓、${data.reports.length} 份報告、${events.length} 筆紀錄、${supplies.length} 筆用品、${data.photos.length} 個附件（報告檔案、照片、影片）${v.notes.length ? '\n\n注意：\n・' + v.notes.join('\n・') : ''}\n\n相同的資料會以備份為準，手機上其他資料保留。要匯入嗎？`)) return false;
   // 一張一張轉回檔案，轉完就丟掉文字版，降低記憶體高峰
   const photos = [];
   for (const p of data.photos) {
-    photos.push({ id: p.id, reportId: p.reportId, kind: p.kind || 'image', name: p.name || '',
+    photos.push({ id: p.id, reportId: p.reportId, kind: p.kind || 'image', name: p.name || '', ...photoMeta(p),
       blob: p.blob instanceof Blob ? p.blob : await dataURLToBlob(p.data),
       previews: p.previews ? await Promise.all(p.previews.map(dataURLToBlob)) : undefined });
     p.data = p.previews = p.blob = null;
@@ -212,6 +218,10 @@ async function importBackupData(raw) {
     photos.forEach(p => t.objectStore('photos').put(p));
     if (data.items) t.objectStore('kv').put(data.items, 'items');
     if (data.supCatLow && typeof data.supCatLow === 'object' && !Array.isArray(data.supCatLow)) t.objectStore('kv').put(data.supCatLow, 'supCatLow');
+    const st = data.settings || {};
+    if (['kg', 'jin', 'g'].includes(st.weightUnit)) t.objectStore('kv').put(st.weightUnit, 'weightUnit');
+    if (['p6s', 'p6t', 'tess'].includes(st.ocrEngine)) t.objectStore('kv').put(st.ocrEngine, 'ocrEngine');
   });
+  if (typeof _wUnit !== 'undefined') _wUnit = null;
   return true;
 }
