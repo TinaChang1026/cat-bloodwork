@@ -245,7 +245,7 @@ function stockRow(s, catsById, ttot = {}) {
   return `<div class="sup srow stk ${isDone(s) ? 'done' : ''}" data-id="${s.id}">
     <a class="supmain" href="#/supply/${s.id}/edit">${supIcon(s)}
       <div class="supname">${(s.brand || '').trim() ? `<div class="sbrand">${esc(s.brand.trim())}</div>` : ''}<b>${esc((s.brand || '').trim() ? (s.name || '') : supName(s))}</b>${meta ? `<div class="muted small">${meta}</div>` : ''}
-        ${st.length || (stock > 0 && s.openDays) ? `<div class="sbad">${badgesHTML(st)}${stock > 0 && s.openDays ? `<button type="button" class="linkbtn" data-act="open">${s.openedAt ? '開新的一份' : '今天開封'}</button>` : ''}</div>` : ''}
+        ${st.length ? `<div class="sbad">${badgesHTML(st)}</div>` : ''}
       </div></a>
     ${stock != null ? `<div class="sqty" aria-label="庫存"><b>${fmtNum(stock)}</b> ${esc(unit)}</div>
     <div class="sbtns">${stock > 0 ? `<button type="button" data-act="use">用掉 1</button>` : ''}<button type="button" class="rs" data-act="restock">補貨</button></div>` : ''}
