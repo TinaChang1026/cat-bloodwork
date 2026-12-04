@@ -1,5 +1,5 @@
 'use strict';
-/* ================= 用品：分成「庫存」（貓砂、飼料、罐頭…還有多少）與「定期照護」（全盆換砂、換濾心…多久做一次） ================= */
+/* ================= 用品：分成「庫存」（貓砂、飼料、罐頭…還有多少）與「日常管理」（v77 起的名稱，原本叫定期照護：全盆換砂、換濾心…多久做一次） ================= */
 
 const SUPPLY_CATS = [
   { k: 'litter', label: '貓砂', icon: 'litter', unit: '包' },
@@ -133,7 +133,7 @@ function careCard(s) {
       <div class="supname"><b>${esc(s.name)}</b><div class="muted small">每 ${fmtNum(s.cycleDays)} 天一次</div></div>
       <span class="cdue ${lv}"><small>${dl}</small>${dv}</span></a>
     <div class="cprog ${lv}"><i style="width:${pct.toFixed(0)}%"></i></div>
-    <div class="muted small">已過 ${passed} / ${fmtNum(cyc)} 天</div>
+    <div class="muted small">已使用 ${passed} / ${fmtNum(cyc)} 天</div>
     <div class="cfoot"><div class="cdates">
         ${s.lastDone ? `<div class="muted small">上次完成：${fmtDate(s.lastDone)}</div>` : ''}
         ${nx ? `<div class="cnext">預計下次：${fmtDate(nx)}</div>` : ''}
@@ -156,7 +156,7 @@ async function viewSupplies(q) {
   const year = today().slice(0, 4);
   const totalSpent = all.filter(s => (s.date || '').startsWith(year)).reduce((t, s) => t + (numOf(s.price) || 0), 0);
 
-  let h = `<nav class="seg segc suptabs">${[['stock', '庫存', nStock], ['care', '定期照護', nCare]].map(([k, l, n]) =>
+  let h = `<nav class="seg segc suptabs">${[['stock', '用品庫存', nStock], ['care', '日常管理', nCare]].map(([k, l, n]) =>
     `<button type="button" data-tab="${k}" class="${k === tab ? 'on' : ''}">${l}${n ? `<span class="cnt">${n}</span>` : ''}</button>`).join('')}</nav>`;
   if (cats.length > 1 && all.length) h += `<div class="filters"><select id="forCat"><option value="">所有貓咪</option>${cats.map(c => `<option value="${c.id}" ${c.id === forCat ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>`;
 
@@ -180,11 +180,11 @@ async function viewSupplies(q) {
     h += `<a class="fab" href="#/supply/new">＋ 新增品項</a>`;
   } else {
     const list = careAll.filter(mine).sort((a, b) => (nextCycle(a) || '9999').localeCompare(nextCycle(b) || '9999') || a.name.localeCompare(b.name, 'zh-Hant'));
-    h += list.length ? list.map(careCard).join('') : `<div class="empty"><div class="big">${ic('cycle')}</div>還沒有定期照護項目<br>例如全盆換砂、換飲水機濾心，<br>時間到了會提醒</div>`;
+    h += list.length ? list.map(careCard).join('') : `<div class="empty"><div class="big">${ic('cycle')}</div>還沒有日常管理事項<br>例如全盆換砂、換飲水機濾心，<br>時間到了會提醒</div>`;
     h += `<p class="muted small" style="text-align:center">疫苗及驅蟲請到各隻貓咪的總覽管理</p>`;
-    h += `<a class="fab" href="#/supply/new?t=care">＋ 新增定期照護</a>`;
+    h += `<a class="fab" href="#/supply/new?t=care">＋ 新增事項</a>`;
   }
-  render(h, { title: '用品' });
+  render(h, { title: '管理' });
 
   $$('.suptabs [data-tab]').forEach(b => b.onclick = () => location.replace(url({ tab: b.dataset.tab, done: '' })));
   $('#done') && ($('#done').onchange = e => location.replace(url({ done: e.target.checked ? '1' : '' })));
@@ -495,7 +495,7 @@ function careForm(s, isNew, cats, q) {
       ${hist.length ? `<div class="card" style="margin-top:12px"><div class="flabel" style="margin-top:0">完成紀錄</div>${hist.map(x => `<div class="hrow"><b>${fmtDate(x.date)}</b>
         <span class="muted small">${[(x.used || []).map(u => `${esc(u.name)} ${fmtNum(u.qty)}`).join('、'), esc(x.note || '')].filter(Boolean).join('・')}</span></div>`).join('')}</div>` : ''}`}
     <div class="savebar"><span id="savehint"></span><button class="btn primary">儲存</button></div>
-  </form>`, { title: isNew ? '新增定期照護' : '編輯定期照護', back: '#/supplies?tab=care' });
+  </form>`, { title: isNew ? '新增日常管理事項' : '編輯日常管理事項', back: '#/supplies?tab=care' });
 
   const f = $('#f'), el = n => f.elements.namedItem(n);
   const sync = () => {

@@ -29,7 +29,7 @@ async function viewHome(q = new URLSearchParams()) {
   const dbxCard = dbxMsg ? `<a class="card alertcard" href="#/settings"><b>${ic('cloud', 'ic-s')} ${dbxMsg[0]}</b><div class="muted small">${esc(dbxMsg[1])}　點這裡處理 ›</div></a>` : '';
   const al = await supplyAlerts();
   const alertCard = al.bad.length || al.warn.length ? `<a class="card alertcard" href="#/supplies">
-      <div class="row-between"><b>${ic('box', 'ic-s')} 用品提醒</b><span>查看 ›</span></div>
+      <div class="row-between"><b>${ic('box', 'ic-s')} 管理提醒</b><span>查看 ›</span></div>
       <div class="muted">${[al.bad.length ? `${al.bad.length} 項過期或開封太久` : '', al.warn.length ? `${al.warn.length} 項快到期或該補貨` : ''].filter(Boolean).join('　')}</div>
     </a>` : '';
   // 列表下方：編輯資料／完成；新增貓咪改成右下角的藍色浮動按鈕（和「新增報告」一樣）
@@ -190,7 +190,7 @@ async function tabOverview(ctx) {
   if (due) todo.push({ date: due, icon: 'drop', title: '定期血檢', sub: `每 ${cat.recheckMonths} 個月`, done: c => `<a class="btn ${c} sm" href="#/report/new?cat=${cat.id}">已完成</a>` });
   vaxDue(events).forEach(x => todo.push({ date: x.date, icon: 'syringe', title: x.label, sub: '疫苗／驅蟲', done: c => `<a class="btn ${c} sm" href="${vaxDoneURL(cat.id, x.e)}">已完成</a>` }));
   (await dbAll('supplies')).filter(s => isCare(s) && nextCycle(s) && (!(s.catIds || []).length || s.catIds.includes(cat.id)))
-    .forEach(s => todo.push({ date: nextCycle(s), icon: s.icon || 'cycle', title: s.name, sub: (s.catIds || []).length ? '用品' : '用品・共用', done: c => `<button type="button" class="btn ${c} sm" data-caredone="${s.id}">已完成</button>` }));
+    .forEach(s => todo.push({ date: nextCycle(s), icon: s.icon || 'cycle', title: s.name, sub: (s.catIds || []).length ? '日常管理' : '日常管理・共用', done: c => `<button type="button" class="btn ${c} sm" data-caredone="${s.id}">已完成</button>` }));
   todo.sort((a, b) => a.date.localeCompare(b.date));
   const soon = todo.filter(x => daysBetween(t0, x.date) <= 30), later = todo.filter(x => !soon.includes(x));
   const row = x => { const n = daysBetween(t0, x.date);

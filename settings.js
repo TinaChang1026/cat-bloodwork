@@ -91,7 +91,7 @@ async function viewSettings(sub) {
   $('#icsall').onclick = async () => {
     const list = await allReminders();
     if (!list.length) return alert('目前沒有未來的提醒日期。\n先在貓咪資料設定血檢間隔，或幫用品填有效期限／週期。');
-    if (!confirm(`將加入 ${list.length} 個提醒（下次血檢、疫苗／驅蟲、用品到期與定期照護，前一天與當天提醒）：\n` + list.slice(0, 8).map(x => `${fmtDate(x.date)} ${x.title}`).join('\n') + (list.length > 8 ? '\n…' : '') + '\n\n接著在 iPhone 上選「全部加入」。加入後，iPhone 行事曆的小工具也看得到倒數；日期變動後可以再加入一次（舊的可在行事曆裡刪除）。')) return;
+    if (!confirm(`將加入 ${list.length} 個提醒（下次血檢、疫苗／驅蟲、用品到期與日常管理事項，前一天與當天提醒）：\n` + list.slice(0, 8).map(x => `${fmtDate(x.date)} ${x.title}`).join('\n') + (list.length > 8 ? '\n…' : '') + '\n\n接著在 iPhone 上選「全部加入」。加入後，iPhone 行事曆的小工具也看得到倒數；日期變動後可以再加入一次（舊的可在行事曆裡刪除）。')) return;
     downloadICSList(list, 'cat-reminders.ics');
   };
   $('#badge').onchange = async e => {
