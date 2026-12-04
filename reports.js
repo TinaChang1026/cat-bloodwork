@@ -69,6 +69,38 @@ function reportCardsHTML(ctx, r, onlyAbn) {
   return { html: body, total, abnTotal };
 }
 
+// 歷次比較「指定項目」：列出這隻貓所有報告驗過的項目，依分類勾選
+function openItemPicker(ctx, cols, picked, onApply) {
+  const sel = new Set(picked);
+  const items = ctx.items.filter(i => cols.some(r => r.values?.[i.key] != null && r.values[i.key] !== ''));
+  const exNames = [...new Set(cols.flatMap(r => (r.extras || []).map(x => x.name)))];
+  const groups = GROUPS.map(g => [g, items.filter(i => i.group === g).map(i => [i.key, i.abbr, i.name])]).filter(x => x[1].length);
+  if (exNames.length) groups.push(['其他項目', exNames.map(n => ['x:' + n, n, ''])]);
+  const ov = document.createElement('div');
+  ov.className = 'sheet-ov';
+  ov.innerHTML = `<div class="sheet pksheet" role="dialog" aria-label="指定比較項目"><div class="grab"></div>
+    <div class="row-between"><h2 style="margin:0">指定比較項目</h2><button type="button" class="linkbtn" data-a="clear">全部清除</button></div>
+    <div class="muted small" style="margin:4px 2px 10px">勾選想一起比較的項目，例如腎臟追蹤：BUN、CREA、SDMA、PHOS</div>
+    <div class="pklist">${groups.map(([g, list]) => `<div class="pkgrp"><div class="pkhd"><span>${esc(g)}</span><button type="button" class="linkbtn" data-g="${esc(g)}">全選</button></div>
+      <div class="pkitems">${list.map(([k, a, n]) => `<label class="pkit"><input type="checkbox" value="${esc(k)}" data-g="${esc(g)}" ${sel.has(k) ? 'checked' : ''}><span><b>${esc(a)}</b>${n ? `<small>${esc(n)}</small>` : ''}</span></label>`).join('')}</div></div>`).join('')}</div>
+    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button type="button" class="btn primary" data-a="ok"></button></div></div>`;
+  document.body.appendChild(ov);
+  requestAnimationFrame(() => ov.classList.add('on'));
+  const close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
+  const boxes = () => [...ov.querySelectorAll('.pkit input')];
+  const upd = () => { const n = boxes().filter(b => b.checked).length; const ok = ov.querySelector('[data-a=ok]'); ok.textContent = n ? `比較這 ${n} 項` : '請至少選一項'; ok.disabled = !n; };
+  ov.addEventListener('change', upd);
+  ov.addEventListener('click', e => {
+    if (e.target === ov) return close();
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.g) { const bs = boxes().filter(x => x.dataset.g === b.dataset.g), all = bs.every(x => x.checked); bs.forEach(x => { x.checked = !all; }); upd(); }
+    else if (b.dataset.a === 'clear') { boxes().forEach(x => { x.checked = false; }); upd(); }
+    else if (b.dataset.a === 'cancel') close();
+    else if (b.dataset.a === 'ok') { const keys = boxes().filter(x => x.checked).map(x => x.value); close(); onApply(keys); }
+  });
+  upd();
+}
+
 async function tabReports(ctx, q) {
   const id = ctx.cat.id, view = q.get('view') || 'list';
   // 列表是主頁；點報告進詳情、按「歷次比較」進比較表，兩者都是次頁面，左上角返回列表
@@ -119,14 +151,24 @@ async function tabReports(ctx, q) {
   }
 
   if (view === 'all') {
-    const onlyAbn = q.get('abn') === '1', grp = q.get('grp') || '';
-    const cols = ctx.reports.filter(hasData);
-    const extraNames = [...new Set(cols.flatMap(r => (r.extras || []).map(x => x.name)))]
-      .filter(n => !onlyAbn || cols.some(r => (r.extras || []).some(x => x.name === n && flagOf(x.result))));
+    // 顯示：全部項目／曾經異常／指定項目（指定的項目記在這支手機，每隻貓分開）
+    const show = ['all', 'abn', 'pick'].includes(q.get('show')) ? q.get('show') : q.get('abn') === '1' ? 'abn' : 'all';
+    const onlyAbn = show === 'abn', grp = show === 'pick' ? '' : (q.get('grp') || '');
+    const PK = 'catlab-cmpkeys-' + id;
+    let picked = []; try { picked = JSON.parse(lsGet(PK) || '[]'); } catch { picked = []; }
+    const pickSet = new Set(picked);
+    // 時間範圍：全部／近 1、2、3 年／自訂（起訖日留空的一邊不限）
+    const rng = ['all', '1y', '2y', '3y', 'custom'].includes(q.get('rng')) ? q.get('rng') : 'all';
+    const rf = rng === 'custom' ? (q.get('rf') || '') : (rangeFrom(rng) || ''), rt = rng === 'custom' ? (q.get('rt') || '') : '';
+    const allCols = ctx.reports.filter(hasData);
+    const cols = allCols.filter(r => (!rf || r.date >= rf) && (!rt || r.date <= rt));
     const exOf = (r, n) => (r.extras || []).find(x => x.name === n);
+    let extraNames = [...new Set(cols.flatMap(r => (r.extras || []).map(x => x.name)))]
+      .filter(n => !onlyAbn || cols.some(r => (r.extras || []).some(x => x.name === n && flagOf(x.result))));
     let used = ctx.items.filter(i => cols.some(r => r.values?.[i.key] != null && r.values[i.key] !== ''));
     if (onlyAbn) used = used.filter(i => cols.some(r => flagOf(r.values?.[i.key], r.ranges?.[i.key])));
     if (grp) used = used.filter(i => i.group === grp);
+    if (show === 'pick') { used = used.filter(i => pickSet.has(i.key)); extraNames = extraNames.filter(n => pickSet.has('x:' + n)); }
     let rows = '';
     for (const g of GROUPS) {
       const gi = used.filter(i => i.group === g);
@@ -146,14 +188,18 @@ async function tabReports(ctx, q) {
     }
     const allUsed = ctx.items.filter(i => cols.some(r => r.values?.[i.key] != null && r.values[i.key] !== ''));
     const grpsHave = GROUPS.filter(g => allUsed.some(i => i.group === g)).concat(cols.some(r => (r.extras || []).length) ? ['其他項目'] : []);
-    const cu = ch => catURL(id, { tab: 'reports', view: 'all', abn: onlyAbn ? '1' : '', grp, ...ch });
-    const span = cols.length ? `${cols.length} 份報告 · ${fmtDate(cols[0].date).slice(0, 7)} – ${fmtDate(cols[cols.length - 1].date).slice(0, 7)}` : '';
+    const cu = ch => catURL(id, { tab: 'reports', view: 'all', show: show === 'all' ? '' : show, grp, rng: rng === 'all' ? '' : rng, rf: rng === 'custom' ? rf : '', rt: rng === 'custom' ? rt : '', ...ch });
+    const span = cols.length ? `${cols.length} / ${allCols.length} 份報告 · ${fmtDate(cols[0].date).slice(0, 7)} – ${fmtDate(cols[cols.length - 1].date).slice(0, 7)}` : `${allCols.length} 份報告，這段期間沒有`;
+    const nPick = show === 'pick' ? used.length + extraNames.length : picked.length;
     return {
       sub: { title: '歷次比較', back: listURL }, fab: '',
       html: `<div class="cmptop">
           <div class="row-between"><span class="muted small">${span}</span><button type="button" class="linkbtn" id="csv">${ic('download', 'ic-s')} 匯出</button></div>
-          <div class="unitseg cmpabn"><a class="${onlyAbn ? '' : 'on'}" href="${cu({ abn: '' })}">全部項目</a><a class="${onlyAbn ? 'on' : ''}" href="${cu({ abn: '1' })}">曾經異常</a></div>
-          ${grpsHave.length > 1 ? `<div class="chips-nav scroll cmpgrp">${[['', '全部分類'], ...grpsHave.map(g => [g, g])].map(([g, l]) => `<a class="chipbtn ${g === grp ? 'on' : ''}" href="${cu({ grp: g })}">${l}</a>`).join('')}</div>` : ''}
+          <div class="chips-nav scroll cmprng"><span class="lbl">期間</span>${[['all', '全部'], ['1y', '近 1 年'], ['2y', '近 2 年'], ['3y', '近 3 年'], ['custom', '自訂']].map(([k, l]) => `<a class="chipbtn ${k === rng ? 'on' : ''}" href="${cu({ rng: k === 'all' ? '' : k, rf: '', rt: '' })}">${l}</a>`).join('')}</div>
+          ${rng === 'custom' ? `<div class="cmpdates"><input type="date" id="rf" value="${esc(rf)}" aria-label="開始日期"><span>到</span><input type="date" id="rt" value="${esc(rt)}" aria-label="結束日期"></div>` : ''}
+          <div class="unitseg cmpabn"><a class="${show === 'all' ? 'on' : ''}" href="${cu({ show: '', grp: '' })}">全部項目</a><a class="${show === 'abn' ? 'on' : ''}" href="${cu({ show: 'abn' })}">曾經異常</a><a class="${show === 'pick' ? 'on' : ''}" href="${cu({ show: 'pick', grp: '' })}" id="pickseg">指定項目</a></div>
+          ${show === 'pick' ? `<button type="button" class="pickbar" id="pickedit"><span>${picked.length ? `已指定 ${picked.length} 項${nPick < picked.length ? `（這段期間有 ${nPick} 項）` : ''}` : '還沒有指定項目'}</span><b>${picked.length ? '修改' : '選擇項目'} ›</b></button>` : ''}
+          ${show !== 'pick' && grpsHave.length > 1 ? `<div class="chips-nav scroll cmpgrp">${[['', '全部分類'], ...grpsHave.map(g => [g, g])].map(([g, l]) => `<a class="chipbtn ${g === grp ? 'on' : ''}" href="${cu({ grp: g })}">${l}</a>`).join('')}</div>` : ''}
         </div>
         <div class="cmpwrap" id="mw"><table class="matrix cmpmx">
           <thead><tr><th class="sticky corner">項目</th>${cols.map((r, k) => `<th class="${k === cols.length - 1 ? 'last' : ''}"><a href="#/report/${encodeURIComponent(r.id)}?from=${encodeURIComponent(location.hash)}"><small>${r.date.slice(0, 4)}</small>${r.date.slice(5).replace('-', '/')}</a></th>`).join('')}</tr></thead>
@@ -165,6 +211,11 @@ async function tabReports(ctx, q) {
         const fit = () => { const nav = $('.bottomnav'), bot = nav && getComputedStyle(nav).display !== 'none' ? nav.getBoundingClientRect().top : innerHeight;
           mw.style.maxHeight = Math.max(260, bot - mw.getBoundingClientRect().top - 34) + 'px'; };
         fit(); window.addEventListener('resize', fit, { once: true });
+        const setDates = () => goReplace(cu({ rng: 'custom', rf: $('#rf').value, rt: $('#rt').value }));
+        if ($('#rf')) { $('#rf').onchange = setDates; $('#rt').onchange = setDates; }
+        const openPick = () => openItemPicker(ctx, allCols, picked, keys => { lsSet(PK, JSON.stringify(keys)); goReplace(cu({ show: 'pick', grp: '' })); });
+        if ($('#pickedit')) $('#pickedit').onclick = openPick;
+        if (show === 'pick' && !picked.length) openPick();
         $('#csv').onclick = () => {
           const cell = s => `"${String(s ?? '').replace(/"/g, '""')}"`;
           const lines = [['項目', '名稱', '單位', ...cols.map(r => r.date)].map(cell).join(',')];
