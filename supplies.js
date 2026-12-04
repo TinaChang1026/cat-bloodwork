@@ -5,16 +5,16 @@ const SUPPLY_CATS = [
   { k: 'litter', label: '貓砂', icon: 'litter', unit: '包' },
   { k: 'dry', label: '乾糧', icon: 'bowl', unit: '包' },
   { k: 'can', label: '罐頭', icon: 'can', unit: '罐' },
-  { k: 'wet', label: '餐包／濕食', icon: 'pouch', unit: '包' },
+  { k: 'wet', label: '餐包', icon: 'pouch', unit: '包' },
   { k: 'snack', label: '零食', icon: 'fish', unit: '包' },
   { k: 'supplement', label: '保健品', icon: 'bottle', unit: '瓶' },
   { k: 'medicine', label: '藥品', icon: 'pill', unit: '盒' },
-  { k: 'goods', label: '日用品', icon: 'toy', unit: '個' },
-  { k: 'other', label: '其他', icon: 'box', unit: '個' },
+  { k: 'goods', label: '日用品', icon: 'comb', unit: '個' },
+  { k: 'other', label: '其他', icon: 'shapes', unit: '個' },
 ];
 const supplyCat = k => SUPPLY_CATS.find(c => c.k === k) || SUPPLY_CATS[SUPPLY_CATS.length - 1];
 // 新增庫存品項時帶入的預設：數量、補貨門檻、開封後使用期限（天）
-const CAT_DEF = { litter: { stock: 2, low: 2 }, can: { stock: 12, low: 6, openDays: 2 }, wet: { stock: 12, low: 6, openDays: 2 }, dry: { openDays: 42 }, snack: { openDays: 30 } };
+const CAT_DEF = { litter: { stock: 2, low: 2 }, can: { stock: 12, low: 6 }, wet: { stock: 12, low: 6 } };
 const catDef = k => ({ stock: 1, low: 1, openDays: null, ...(CAT_DEF[k] || {}) });
 
 // 定期照護的常用項目（疫苗、驅蟲在各隻貓咪的「疫苗／驅蟲」管理，不放在這裡）
@@ -306,19 +306,22 @@ async function viewSupplyForm(id, q) {
     } else {
       const k = SUPPLY_CATS.some(c => c.k === q.get('c')) ? q.get('c') : 'litter', d = catDef(k);
       s = { id: uid(), mode: 'stock', icon: null, name: '', brand: '', cat: k, unit: supplyCat(k).unit, stock: d.stock, lowAt: d.low, lowBy: k === 'litter' ? 'cat' : 'item',
-        openDays: d.openDays, date: today(), price: null, store: '', expiry: '', openedAt: '', catIds: cats.length === 1 ? [cats[0].id] : [], note: '', photo: null };
+        openDays: null, date: today(), price: null, store: '', expiry: '', openedAt: '', catIds: cats.length === 1 ? [cats[0].id] : [], note: '', photo: null };
     }
   }
   return care ? careForm(s, isNew, cats, q) : stockForm(s, isNew, cats, catLow, all);
 }
 
 // 共用：步進鈕、照片
-function wireForm(f, sync) {
+function wireForm(f, sync0) {
+  const sync = () => { sync0(); updSums(f); };
   f.addEventListener('input', sync); f.addEventListener('change', sync);
   $$('.fstep button', f).forEach(b => b.onclick = () => {
     const inp = b.parentElement.querySelector('input'), step = +b.parentElement.dataset.step;
     inp.value = fmtNum(Math.max(0, (numOf(inp.value) ?? 0) + step * +b.dataset.d)); sync();
   });
+  $$('.dclr', f).forEach(b => b.onclick = () => { f.elements.namedItem(b.dataset.clr).value = ''; sync(); });
+  updSums(f);
 }
 function wirePhoto(get, set, iconOf) {
   const show = () => {
@@ -334,53 +337,101 @@ function wirePhoto(get, set, iconOf) {
 const photoPick = (photo, icon, inner) => `<div class="supphoto">
     <label class="phpick" id="pv" title="換照片">${photo ? `<img src="${blobURL(photo)}" alt="">` : `<span class="supic">${icOf(icon)}</span>`}<input type="file" accept="image/*" hidden id="ph"></label>
     <div class="phcol">${inner}<button type="button" class="linkbtn" id="phx" ${photo ? '' : 'hidden'}>移除照片</button></div></div>`;
-const catsNoteHTML = (s, cats) => `<details class="card opt" ${(s.catIds || []).length > 0 && cats.length > 1 || s.note ? 'open' : ''}><summary><span class="sumt">${ic('cat')} 適用貓咪與備註</span><small>${cats.length > 1 ? '多貓時可以分開篩選' : '任何想記的話'}</small></summary>
-    ${cats.length ? `<div class="catpick">${cats.map(c => `<label class="check"><input type="checkbox" name="catIds" value="${c.id}" ${(s.catIds || []).includes(c.id) ? 'checked' : ''}> ${esc(c.name)}</label>`).join('')}</div>` : ''}
-    <textarea name="note" placeholder="備註">${esc(s.note || '')}</textarea></details>`;
+// 使用對象：沒指定貓咪＝所有貓咪共用（catIds 空陣列）；只有一隻貓時不顯示，保留原本的設定
+const catsNoteHTML = (s, cats) => {
+  const ids = s.catIds || [], some = cats.length > 1 && ids.some(i => cats.some(c => c.id === i));
+  return `${cats.length > 1 ? `<details class="card opt"><summary><span class="sumt">${ic('cat')} 使用對象</span><small id="sum-who"></small></summary>
+      <div class="scope"><label class="check"><input type="radio" name="catScope" value="all" ${some ? '' : 'checked'}> 所有貓咪共用</label>
+        <label class="check"><input type="radio" name="catScope" value="some" ${some ? 'checked' : ''}> 指定貓咪</label></div>
+      <div class="catpick" id="catpick">${cats.map(c => `<label class="check"><input type="checkbox" name="catIds" value="${c.id}" ${ids.includes(c.id) ? 'checked' : ''}> ${esc(c.name)}</label>`).join('')}</div>
+    </details>` : ''}
+    <details class="card opt"><summary><span class="sumt">${ic('note')} 備註</span><small id="sum-note"></small></summary>
+      <textarea name="note" class="autogrow" placeholder="任何想記的話">${esc(s.note || '')}</textarea></details>`;
+};
+const catIdsOf = (fd, s) => fd.get('catScope') == null ? (s.catIds || []) : fd.get('catScope') === 'some' ? fd.getAll('catIds') : [];
+// 日期欄：整列寬、可以清除（iPhone 的日期欄自己清不掉）
+const dateRow = (label, name, val, sub = '') => `<div class="frow daterow"><span>${label}${sub ? `<br><small class="muted">${sub}</small>` : ''}</span>
+  <div class="dwrap"><input type="date" name="${name}" value="${esc(val || '')}"><button type="button" class="dclr" data-clr="${name}" ${val ? '' : 'hidden'}>清除</button></div></div>`;
+// 預計到期日＝有效期限與「開封日＋開封後效期」較早的那個
+function expCalc(exp, opened, days) {
+  const c = [];
+  if (exp) c.push([exp, '有效期限']);
+  if (opened && +days > 0) c.push([addDays(opened, +days), '開封後效期']);
+  return c.sort((a, b) => a[0].localeCompare(b[0]))[0] || null;
+}
+// 收合區塊的摘要（沒填顯示「未設定／未填寫」）
+function updSums(f) {
+  const v = n => { const e = f.elements.namedItem(n); return e && e.value != null ? String(e.value).trim() : ''; };
+  const put = (id, txt) => { const e = $('#' + id); if (e) e.textContent = txt; };
+  $$('.dclr', f).forEach(b => { b.hidden = !v(b.dataset.clr); });
+  if ($('#sum-exp')) {
+    const x = expCalc(v('expiry'), v('openedAt'), numOf(v('openDays')));
+    put('sum-exp', x ? `預計到期 ${fmtDate(x[0])}` : v('openedAt') ? `開封 ${fmtDate(v('openedAt'))}` : '未設定');
+    $('#expcalc').innerHTML = x ? `預計到期日 <b>${fmtDate(x[0])}</b>（${dueTxt(x[0])}，依${x[1]}）` : '填了有效期限，或開封日期加開封後效期，就會算出預計到期日';
+  }
+  if ($('#sum-buy')) {
+    const price = numOf(v('price')), qty = numOf(v('qtyBought')), u = v('unit');
+    put('sum-buy', [v('date') ? fmtDate(v('date')) : '', price != null ? `$${fmtNum(price)}` : '', v('store')].filter(Boolean).join(' · ') || '未填寫');
+    $('#unitp').textContent = price != null && qty > 0 ? `$${fmtNum(Math.round(price / qty * 10) / 10)} / ${u || '個'}` : '—';
+  }
+  if ($('#sum-who')) {
+    const some = f.querySelector('input[name=catScope]:checked')?.value === 'some';
+    $('#catpick').hidden = !some;
+    const names = $$('input[name=catIds]:checked', f).map(i => i.parentElement.textContent.trim());
+    put('sum-who', some && names.length ? names.join('、') : '所有貓咪共用');
+  }
+  if ($('#sum-note')) { const n = v('note'); put('sum-note', n ? (n.length > 16 ? n.slice(0, 16) + '…' : n) : '未填寫'); }
+}
+// 商品名稱的範例（依類別）
+const NAME_PH = { litter: '混合豆腐砂 6L', dry: '室內成貓配方 2kg', can: '雞肉主食罐 80g', wet: '鮪魚主食餐包 85g', snack: '雞肉凍乾 50g',
+  supplement: '益生菌粉 30g', medicine: '眼藥水 5mL', goods: '飲水機濾芯', other: '請輸入商品名稱' };
 
-/* 庫存品項：類別、品牌、名稱／款式、數量、補貨提醒（類別合計／這一款／不提醒） */
+/* 庫存品項：類別、商品資訊、庫存、補貨提醒（依類別／依單品／不提醒）、效期、購買資訊、使用對象、備註 */
 function stockForm(s, isNew, cats, catLow, all) {
   let photo = s.photo || null;
   const lowBy = lowByOf(s);
   // 類別門檻：設定過就用設定的（null＝不提醒），沒設定過用該類別品項裡最大的門檻，再沒有就用預設
   const tots = catTotals(all, catLow), lowFor = k => k in catLow ? catLow[k] : (tots[k]?.low ?? catDef(k).low);
   const initCatLow = lowFor(s.cat);
+  const stores = [...new Set(all.map(x => (x.store || '').trim()).filter(Boolean))];
   render(`<form id="f" class="sform">
+    <div class="flabel">類別</div>
+    <div class="catgrid">${SUPPLY_CATS.map(c => `<label><input type="radio" name="cat" value="${c.k}" ${c.k === s.cat ? 'checked' : ''}><span>${icOf(c.icon)}${c.label}</span></label>`).join('')}</div>
+    <div class="flabel">商品資訊</div>
     <div class="card">
-      <div class="flabel" style="margin-top:2px">類別</div>
-      <div class="chips-nav scroll" style="margin:0">${SUPPLY_CATS.map(c => `<label class="chipradio"><input type="radio" name="cat" value="${c.k}" ${c.k === s.cat ? 'checked' : ''}><span>${icOf(c.icon, 'ic-s')} ${c.label}</span></label>`).join('')}</div>
-      <div class="flabel">品牌與款式</div>
-      ${photoPick(photo, s.icon || supplyCat(s.cat).icon, `<input name="brand" value="${esc(s.brand || '')}" placeholder="品牌，例如：Pidan">
-        <input name="name" required value="${esc(s.name)}" placeholder="款式，例如：混合豆腐砂 6L" style="margin-top:6px">`)}
+      ${photoPick(photo, s.icon || supplyCat(s.cat).icon, `<input name="brand" value="${esc(s.brand || '')}" placeholder="品牌（選填）">
+        <input name="name" required value="${esc(s.name)}" placeholder="商品名稱，例如：${NAME_PH[s.cat] || ''}" style="margin-top:6px">`)}
     </div>
     <div class="card">
-      <div class="frow" style="border-top:0"><span>目前有</span>${stepperHTML('stock', s.stock, s.unit, { label: '數量', ph: '不記' })}</div>
-      <div class="frow"><span>單位</span><input name="unit" value="${esc(s.unit || '')}" class="short"></div>
+      <div class="frow" style="border-top:0"><span>庫存數量</span>${stepperHTML('stock', s.stock, s.unit, { label: '庫存數量', ph: '不記' })}</div>
+      <div class="frow"><span>庫存單位</span><input name="unit" value="${esc(s.unit || '')}" class="short"></div>
     </div>
-    <div class="sechead"><span>補貨提醒</span></div>
+    <div class="flabel">補貨提醒</div>
     <div class="card lowpick">
-      <label class="lopt"><input type="radio" name="lowBy" value="cat" ${lowBy === 'cat' ? 'checked' : ''}><div><b><span id="catlbl"></span>合計</b>
-        <div class="muted small">不管哪個牌子，加起來不夠就提醒<span id="catrec"></span></div>
-        <div class="frow lowset" data-for="cat"><span>剩幾<span class="uu"></span>以下提醒</span>${stepperHTML('catLow', initCatLow, s.unit, { label: '類別補貨門檻', ph: '不提醒' })}</div></div></label>
-      <label class="lopt"><input type="radio" name="lowBy" value="item" ${lowBy === 'item' ? 'checked' : ''}><div><b>只算這一款</b>
-        <div class="muted small">例如只吃這一款飼料、這一種藥</div>
-        <div class="frow lowset" data-for="item"><span>剩幾<span class="uu"></span>以下提醒</span>${stepperHTML('lowAt', s.lowAt, s.unit, { label: '補貨門檻', ph: '不提醒' })}</div></div></label>
-      <label class="lopt"><input type="radio" name="lowBy" value="none" ${lowBy === 'none' ? 'checked' : ''}><div><b>不提醒</b><div class="muted small">只記錄有多少</div></div></label>
-      <div class="muted small" id="catnote" style="padding-top:8px"></div>
+      <label class="lopt"><input type="radio" name="lowBy" value="cat" ${lowBy === 'cat' ? 'checked' : ''}><div><b>依類別提醒</b>
+        <div class="muted small">依同類商品的總庫存提醒：<span id="catlbl"></span>不分品牌加起來計算</div>
+        <div class="frow lowset" data-for="cat"><span>提醒門檻</span>${stepperHTML('catLow', initCatLow, s.unit, { label: '類別提醒門檻', ph: '不提醒' })}</div></div></label>
+      <label class="lopt"><input type="radio" name="lowBy" value="item" ${lowBy === 'item' ? 'checked' : ''}><div><b>依單品提醒</b>
+        <div class="muted small">依此商品的庫存提醒</div>
+        <div class="frow lowset" data-for="item"><span>提醒門檻</span>${stepperHTML('lowAt', s.lowAt, s.unit, { label: '提醒門檻', ph: '不提醒' })}</div></div></label>
+      <label class="lopt"><input type="radio" name="lowBy" value="none" ${lowBy === 'none' ? 'checked' : ''}><div><b>不提醒</b><div class="muted small">僅記錄庫存</div></div></label>
+      <div class="muted small" id="lownote" style="padding-top:8px"></div>
     </div>
 
-    <div class="sechead"><span>選填</span></div>
-    <details class="card opt" ${s.expiry || s.openedAt ? 'open' : ''}><summary><span class="sumt">${ic('calendar')} 效期與開封</span><small>到期、開封太久會提醒</small></summary>
-      <div class="frow"><span>有效期限</span><input type="date" name="expiry" value="${esc(s.expiry || '')}"></div>
-      <div class="frow"><span>開封日期</span><input type="date" name="openedAt" value="${esc(s.openedAt || '')}"></div>
-      <div class="frow"><span>開封後使用期限<br><small class="muted">依產品標示</small></span>${stepperHTML('openDays', s.openDays, '天', { label: '開封後天數', ph: '不提醒', fixed: 1 })}</div>
+    <div class="flabel">選填</div>
+    <details class="card opt"><summary><span class="sumt">${ic('calendar')} 效期管理</span><small id="sum-exp"></small></summary>
+      ${dateRow('有效期限', 'expiry', s.expiry)}
+      ${dateRow('開封日期', 'openedAt', s.openedAt)}
+      <div class="frow"><span>開封後效期<br><small class="muted">依商品標示設定</small></span>${stepperHTML('openDays', s.openDays, '天', { label: '開封後效期天數', ph: '未設定', fixed: 1 })}</div>
+      <div class="preview" id="expcalc"></div>
     </details>
-    <details class="card opt" ${s.price || s.store ? 'open' : ''}><summary><span class="sumt">${ic('cart')} 價格與購買通路</span><small>購買日期、價格、在哪買</small></summary>
-      <div class="grid2">
-        <label class="field"><span>購買日期</span><input name="date" type="date" value="${esc(s.date || '')}"></label>
-        <label class="field"><span>價格</span><input name="price" inputmode="decimal" value="${s.price ?? ''}" placeholder="$"></label>
-      </div>
-      <label class="field" style="margin:0"><span>購買通路</span><input name="store" value="${esc(s.store || '')}" placeholder="例如：蝦皮、寵物店"></label>
+    <details class="card opt"><summary><span class="sumt">${ic('cart')} 購買資訊</span><small id="sum-buy"></small></summary>
+      ${dateRow('購買日期', 'date', s.date)}
+      <div class="frow"><span>購買數量</span>${stepperHTML('qtyBought', isNew ? '' : s.qtyBought, s.unit, { label: '購買數量', ph: isNew ? '同庫存' : '—' })}</div>
+      <div class="frow"><span>購買總金額</span><input name="price" inputmode="decimal" value="${s.price ?? ''}" placeholder="$" class="short"></div>
+      <div class="frow"><span>平均單價</span><span class="muted" id="unitp">—</span></div>
+      <label class="field" style="margin:8px 0 0"><span>購買通路</span><input name="store" list="storelist" value="${esc(s.store || '')}" placeholder="選擇或輸入購買通路"></label>
+      <datalist id="storelist">${stores.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
     </details>
     ${catsNoteHTML(s, cats)}
 
@@ -388,21 +439,32 @@ function stockForm(s, isNew, cats, catLow, all) {
       <button type="button" class="btn" id="again">${ic('cart')} 再買一次</button>
       ${s.expiry ? `<button type="button" class="btn" id="ics">${ic('calendar')} 到期日加入行事曆</button>` : ''}</div>
       <button type="button" id="del" class="btn danger block delbtn">刪除這個品項</button>`}
-    <div class="savebar"><span id="savehint"></span><button class="btn primary">儲存</button></div>
-  </form>`, { title: isNew ? '新增品項' : '編輯品項', back: '#/supplies' });
+    <div class="savebar"><span id="savehint"></span><button class="btn primary" id="savebtn">儲存</button></div>
+  </form>`, { title: isNew ? '新增用品' : '編輯用品', back: '#/supplies' });
 
   const f = $('#f'), el = n => f.elements.namedItem(n);
   let prevCat = supplyCat(s.cat), catLowTouched = false;
   const sync = () => {
-    const c = supplyCat(f.querySelector('input[name=cat]:checked').value), unit = el('unit').value, by = f.querySelector('input[name=lowBy]:checked').value;
+    const c = supplyCat(f.querySelector('input[name=cat]:checked').value), unit = el('unit').value.trim(), by = f.querySelector('input[name=lowBy]:checked').value;
     $('#catlbl').textContent = c.label;
-    $('#catrec').textContent = c.k === 'litter' ? '（貓砂建議用這個）' : '';
-    $$('.uu', f).forEach(u => { u.textContent = unit; });
     $$('.fstep .u:not([data-fixed])', f).forEach(u => { u.textContent = unit; });
     $$('.lowset', f).forEach(x => { x.hidden = x.dataset.for !== by; });
-    $('#catnote').textContent = by === 'cat' ? `門檻是整個「${c.label}」類別共用的，改了會套用到所有選「${c.label}合計」的品項` : '';
+    let note = '';
+    if (by !== 'none') {
+      const n = numOf(el(by === 'cat' ? 'catLow' : 'lowAt').value);
+      note = n == null ? '門檻空白，不會提醒。' : `庫存剩餘 ${fmtNum(n)} ${unit || '個'}以下時提醒。`;
+    }
+    if (by === 'cat') {
+      // 同類別「依類別提醒」的品項單位要一樣才能加總
+      const units = new Set(all.filter(x => x.id !== s.id && x.cat === c.k && !isCare(x) && lowByOf(x) === 'cat').map(x => (x.unit || c.unit).trim()));
+      units.add(unit || c.unit);
+      note += `門檻是「${c.label}」類別共用的，改了會套用到同類別所有依類別提醒的商品。`;
+      if (units.size > 1) note += `\n同類商品的單位不一致（${[...units].join('、')}），單位不同無法加總，請改成相同單位。`;
+    }
+    $('#lownote').textContent = note;
     const ok = !!el('name').value.trim();
-    $('#savehint').textContent = ok ? '' : '請先填款式／名稱';
+    $('#savebtn').disabled = !ok;
+    $('#savehint').textContent = ok ? '' : '請輸入商品名稱';
   };
   wireForm(f, sync);
   el('catLow').addEventListener('input', () => { catLowTouched = true; });
@@ -411,13 +473,13 @@ function stockForm(s, isNew, cats, catLow, all) {
     const c = supplyCat(r.value), d = catDef(c.k), pd = catDef(prevCat.k);
     if (!el('unit').value || el('unit').value === prevCat.unit) el('unit').value = c.unit;
     if (isNew) {
-      if (numOrNull(el('openDays').value) === pd.openDays) el('openDays').value = d.openDays ?? '';
       if (numOrNull(el('lowAt').value) === pd.low) el('lowAt').value = d.low;
       if (numOrNull(el('stock').value) === pd.stock) el('stock').value = d.stock;
       const by = c.k === 'litter' ? 'cat' : 'item';
       f.querySelector(`input[name=lowBy][value=${by}]`).checked = true;
     }
     if (!catLowTouched) el('catLow').value = lowFor(c.k) ?? '';
+    el('name').placeholder = `商品名稱，例如：${NAME_PH[c.k] || ''}`;
     s.icon = null;
     if (!photo) $('#pv .supic').innerHTML = icOf(c.icon);
     prevCat = c; sync();
@@ -428,11 +490,11 @@ function stockForm(s, isNew, cats, catLow, all) {
   const collect = () => {
     const fd = new FormData(f), o = { ...s }, str = k => String(fd.get(k) || '').trim();
     for (const k of ['cat', 'name', 'brand', 'unit', 'date', 'store', 'expiry', 'openedAt', 'note']) o[k] = str(k);
-    for (const k of ['stock', 'lowAt', 'price', 'openDays']) o[k] = numOrNull(str(k));
+    for (const k of ['stock', 'lowAt', 'price', 'openDays', 'qtyBought']) o[k] = numOrNull(str(k));
     o.mode = 'stock'; o.lowBy = str('lowBy') || 'item';
-    o.catIds = fd.getAll('catIds');
+    o.catIds = catIdsOf(fd, s);
     o.photo = photo;
-    if (isNew) o.qtyBought = o.stock;
+    if (isNew && o.qtyBought == null) o.qtyBought = o.stock;
     return o;
   };
   const saveCatLow = async o => {
@@ -522,7 +584,7 @@ function careForm(s, isNew, cats, q) {
     if (!o.name) return toast('請先填名稱');
     if (!(o.cycleDays > 0)) return toast('請設定多久一次');
     if (!o.useCat) o.useQty = null;
-    o.mode = 'cycle'; o.catIds = fd.getAll('catIds'); o.photo = photo;
+    o.mode = 'cycle'; o.catIds = catIdsOf(fd, s); o.photo = photo;
     delete o.preset;
     await dbPut('supplies', o); toast('已儲存');
     location.hash = '#/supplies?tab=care';

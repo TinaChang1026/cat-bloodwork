@@ -71,9 +71,10 @@ function reportCardsHTML(ctx, r, onlyAbn) {
 
 async function tabReports(ctx, q) {
   const id = ctx.cat.id, view = q.get('view') || 'list';
-  const segH = seg([['list', '列表'], ['paged', '詳情'], ['all', '歷次比較']], view, v => catURL(id, { tab: 'reports', view: v })).replace('class="seg"', 'class="seg mini"');
+  // 列表是主頁；點報告進詳情、按「歷次比較」進比較表，兩者都是次頁面，左上角返回列表
+  const listURL = catURL(id, { tab: 'reports' });
   const desc = [...ctx.reports].reverse();
-  if (!desc.length) return { html: segH + `<div class="empty"><div class="big">${ic('drop')}</div>還沒有血檢報告</div>` };
+  if (!desc.length) return { html: `<div class="empty"><div class="big">${ic('drop')}</div>還沒有血檢報告</div>` };
 
   if (view === 'list') {
     // 年份分組＋類型篩選、搜尋、只看異常（在畫面上直接篩，不重新載入）
@@ -92,7 +93,8 @@ async function tabReports(ctx, q) {
         <div class="rc-main"><b>${esc(repTitle(r))}</b><small>${meta}${r.clinic ? ' · ' + esc(r.clinic) : ''}</small></div>${badgeHTML(r)}</a>`;
     });
     return {
-      html: segH + `<div class="rfilter">
+      html: `${desc.filter(hasData).length > 1 ? `<a class="cmpentry" href="${catURL(id, { tab: 'reports', view: 'all' })}"><span class="evi">${ic('table')}</span><span><b>歷次比較</b><small>${desc.filter(hasData).length} 份報告的數值並排比較</small></span>${ic('chevr', 'ic-s')}</a>` : ''}
+        <div class="rfilter">
           <input type="search" id="rq" placeholder="搜尋名稱、醫院、項目" autocomplete="off">
           <div class="chips-nav scroll">${[['', '全部類型'], ...kinds.map(k => [k.k, k.label])].map(([k, l]) => `<button type="button" class="chipbtn ${k ? '' : 'on'}" data-rk="${k}">${l}</button>`).join('')}
             <button type="button" class="chipbtn" id="rabn">只看異常</button></div>
@@ -144,13 +146,14 @@ async function tabReports(ctx, q) {
         return `<td class="${f ? 'flag-' + f : ''}">${x ? esc(x.result) + flagMark(f) : '<span class="muted">–</span>'}</td>`; }).join('')}</tr>`).join('');
     }
     return {
-      html: segH + `<div class="filters">
+      sub: { title: '歷次比較', back: listURL }, fab: '',
+      html: `<div class="filters">
           <label class="check"><input type="checkbox" id="abn" ${onlyAbn ? 'checked' : ''}> 只看曾經異常的項目</label>
           <select id="grp"><option value="">全部分類</option>${GROUPS.concat('其他項目').map(g => `<option ${g === grp ? 'selected' : ''}>${g}</option>`).join('')}</select>
         </div>
         <div class="card" style="padding:8px 6px">
           <div class="matrix-wrap" id="mw"><table class="matrix">
-            <thead><tr><th class="sticky">項目</th>${cols.map(r => `<th><a href="#/report/${encodeURIComponent(r.id)}">${fmtDate(r.date)}</a></th>`).join('')}</tr></thead>
+            <thead><tr><th class="sticky">項目</th>${cols.map(r => `<th><a href="#/report/${encodeURIComponent(r.id)}?from=${encodeURIComponent(location.hash)}">${fmtDate(r.date)}</a></th>`).join('')}</tr></thead>
             <tbody>${rows || `<tr><td class="muted" style="text-align:left">沒有符合的項目</td></tr>`}</tbody></table></div>
           <div class="muted small" style="padding:6px 10px">點項目名稱看白話說明，點日期看那一份報告。左右滑動看更多日期。</div>
         </div>
@@ -182,7 +185,8 @@ async function tabReports(ctx, q) {
   const cards = reportCardsHTML(ctx, r, onlyAbn);
   const pu = ch => catURL(id, { tab: 'reports', view: 'paged', i, style, only: onlyAbn ? '1' : '', from, ...ch });
   return {
-    html: segH + nav + `<div id="page">
+    sub: { title: '報告詳情', back: from || listURL }, fab: '',
+    html: nav + `<div id="page">
       <div class="card"><div class="row-between">
         <div><h2>${fmtDate(r.date)}</h2><div class="muted">${icOf(repKind(r).icon, 'ic-s')} ${esc(repTitle(r))}${r.clinic ? ' · ' + esc(r.clinic) : ''}</div></div>${badgeHTML(r)}</div>
         ${r.note ? `<div style="margin-top:8px;white-space:pre-wrap">${esc(r.note)}</div>` : ''}

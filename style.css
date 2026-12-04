@@ -1257,3 +1257,32 @@ nav.seg.mini a { margin: 0; border-bottom: 0; padding: 6px 14px; }
 .vnraw { border-top: 1px solid var(--line); padding-top: 8px; }
 .vnraw .evnote { font-size: 14px; color: var(--text-2); margin-top: 6px; }
 .edhint { text-align: center; margin: 8px 0 0; }
+
+/* ===== v94 報告列表的歷次比較入口 ===== */
+.cmpentry { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 12px; background: var(--surface); border-radius: 14px; color: var(--text); text-decoration: none; }
+.cmpentry .evi { width: 38px; height: 38px; border-radius: 11px; background: var(--icon-bg); color: var(--accent-ink); display: grid; place-items: center; flex: none; }
+.cmpentry .evi .ic { width: 22px; height: 22px; }
+.cmpentry > span:nth-child(2) { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.cmpentry small { color: var(--text-2); font-size: 13px; }
+.cmpentry > .ic { color: var(--text-2); }
+
+/* ===== v94 新增用品 ===== */
+.sform .flabel { font-size: 13px; font-weight: 600; color: var(--text-2); margin: 16px 4px 8px; }
+.sform > .flabel:first-child { margin-top: 2px; }
+.catgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.catgrid label { cursor: pointer; position: relative; }
+.catgrid input { position: absolute; opacity: 0; pointer-events: none; }
+.catgrid span { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px 10px; border-radius: 14px; background: var(--surface); border: 1.5px solid transparent; font-size: 14px; color: var(--text); }
+.catgrid span .ic { width: 26px; height: 26px; color: var(--text-2); }
+.catgrid input:checked + span { background: var(--icon-bg); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.catgrid input:checked + span .ic { color: var(--accent-ink); }
+.catgrid input:focus-visible + span { outline: 2px solid var(--accent); }
+.daterow { flex-wrap: wrap; }
+.daterow .dwrap { display: flex; align-items: center; gap: 8px; flex: 1 1 170px; justify-content: flex-end; min-width: 0; }
+.daterow .dwrap input[type=date] { flex: 1; min-width: 140px; max-width: 200px; }
+.dclr { border: 0; background: none; color: var(--accent-ink); font-size: 14px; padding: 6px 2px; cursor: pointer; flex: none; }
+#lownote { white-space: pre-line; }
+.scope { display: flex; gap: 22px; padding: 4px 0 10px; }
+.scope label { flex: none; display: flex; align-items: center; gap: 8px; white-space: nowrap; margin: 0; }
+.scope input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--accent); }
+.catpick[hidden] { display: none; }

@@ -53,8 +53,10 @@ async function viewRecords(q) {
   const fn = { reports: tabReports, charts: tabCharts, weight: tabWeight }[sec];
   const body = await fn(ctx, q);
   const fab = `<a class="fab" href="#/report/new?cat=${cur}">＋ 新增檢查報告</a>`;
-  const from = /^#\/(cal|cat\/|rec\?sec=(daily|visits))/.test(q.get('from') || '') ? q.get('from') : '';   // 從日曆、總覽等打開時可以返回
-  render(await draftBannerHTML(cur) + head + body.html + (body.fab ?? fab), { title: '紀錄', ...(from ? { back: from } : {}) });
+  const from = /^#\/(cal|cat\/|rec\?sec=(daily|visits|reports))/.test(q.get('from') || '') ? q.get('from') : '';   // 從日曆、總覽等打開時可以返回
+  // 報告詳情、歷次比較是次頁面：不顯示貓咪列與分頁，左上角返回
+  if (body.sub) render(body.html + (body.fab ?? fab), { title: body.sub.title, back: from || body.sub.back });
+  else render(await draftBannerHTML(cur) + head + body.html + (body.fab ?? fab), { title: '紀錄', ...(from ? { back: from } : {}) });
   body.after?.();
 }
 
