@@ -242,12 +242,6 @@ async function exportBackup() {
   await shareOrDownload(new File([blob], `貓咪血檢備份-${today()}-${stamp}.json`, { type: 'application/json' }));
   await tx('kv', 'readwrite', t => t.objectStore('kv').put(Date.now(), 'lastExport'), { quiet: true }).catch(() => {});
 }
-async function importBackup(file) {
-  let data;
-  try { data = JSON.parse(await file.text()); } catch { return alert('檔案格式不對'); }
-  const when = data && data.exportedAt ? fmtDate(String(data.exportedAt).slice(0, 10)) : '';
-  if (await openRestore(data, { title: `匯入${when ? ' ' + when + ' 的' : ''}備份檔`, source: 'file', fetchPhotos: fileFetchPhotos })) location.hash = '#/';
-}
 // 檢查備份檔：格式、版本、每筆資料的必要欄位、報告和附件是否對得上。回傳 { fatal, notes, data }
 const BACKUP_VERSION = 3;
 function validateBackup(data, existingCatIds = new Set()) {

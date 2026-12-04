@@ -1082,3 +1082,40 @@ div.rsrow { flex-wrap: wrap; }
 .rsbar { position: sticky; bottom: 0; display: flex; gap: 10px; padding: 12px 0 calc(14px + var(--safe-b)); background: var(--surface); margin-top: 10px; }
 .rsbar .btn { flex: 1; }
 .rsbar .btn.primary { flex: 2; }
+
+/* ===== v79 還原備份（全頁） ===== */
+body.setmode.formmode .bottomnav { display: none; }
+.rsstep { font-size: 13px; font-weight: 600; color: var(--accent-ink); margin: 4px 4px 0; }
+.rsver { margin-top: 10px; }
+.rsum.three { grid-template-columns: repeat(3, 1fr); }
+.rsum i { font-style: normal; font-size: 11px; }
+.rsfilter { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 4px; }
+.rsfilter .kindsel { width: 100%; }
+.rscat { background: var(--surface); border-radius: 14px; margin-bottom: 10px; overflow: hidden; }
+.rscath { display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; }
+.rscath input { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
+.rsph { width: 22px; flex: none; }
+.setchev.up .ic { transform: rotate(180deg); }
+.rsitems { border-top: 1px solid var(--line); }
+.rsitems .rsrow { width: 100%; border: 0; background: none; font: inherit; color: var(--text); text-align: left; padding: 11px 14px; cursor: pointer; }
+.rsitems .rsrow + .rsrow { border-top: 1px solid var(--line); }
+.rschoice { font-size: 13px; font-weight: 600; white-space: nowrap; padding: 4px 8px; border-radius: 8px; }
+.rschoice.none { color: var(--critical); background: var(--critical-bg); }
+.rschoice.phone { color: var(--text-2); background: var(--surface-2); }
+.rschoice.backup { color: var(--accent-ink); background: var(--icon-bg); }
+.rswarn { color: var(--critical) !important; }
+.rsfoot { margin: 12px 4px; line-height: 1.6; }
+.rsbar span { flex: 1; align-self: center; }
+.rsbar .btn.disabled { pointer-events: none; opacity: .5; }
+.rsload { display: flex; align-items: center; gap: 10px; margin: 14px 4px; color: var(--text-2); font-size: 14px; }
+.rsload[hidden] { display: none; }
+.rsload .ocrspin { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent-ink); animation: ocrspin .9s linear infinite; }
+.rscmp { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+.rscmp th, .rscmp td { padding: 8px 6px; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
+.rscmp thead th { border-top: 0; color: var(--text-2); font-weight: 600; font-size: 13px; }
+.rscmp tbody th { color: var(--text-2); font-weight: 500; width: 28%; }
+.rscmp tbody td:last-child { color: var(--accent-ink); font-weight: 600; }
+.rsdone { text-align: center; margin: 20px 0 14px; }
+.rsdone .seti.big { width: 56px; height: 56px; border-radius: 16px; margin: 0 auto 8px; }
+.rsdone .seti.big .ic { width: 30px; height: 30px; }
+.setkv .bad { color: var(--critical); }

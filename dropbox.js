@@ -204,28 +204,6 @@ async function dbxBackupList() {
   return (await dbxList('/data')).map(f => ({ ...f, info: dbxLabel(f.name) })).filter(f => f.info)
     .sort((a, b) => a.info.kind - b.info.kind || b.info.key.localeCompare(a.info.key));
 }
-async function dbxRestore(path, label, onProgress = () => {}) {
-  onProgress('下載資料…');
-  const data = JSON.parse(await dbxDownload(path));
-  return openRestore(data, { title: `還原 ${label} 的備份`, source: 'dropbox', fetchPhotos: dbxFetchPhotos });
-}
-async function dbxFetchPhotos(refs, prog) {
-  const photos = []; let missing = 0;
-  for (const [i, r] of refs.entries()) {
-    prog(`下載附件 ${i + 1} / ${refs.length}…`);
-    try {
-      const m = JSON.parse(await dbxDownload(`/files/${r.id}.json`));
-      if (m.raw) m.blob = new Blob([await dbxDownload(`/files/${m.id}.bin`, true)], { type: m.type || (m.kind === 'video' ? 'video/quicktime' : 'application/octet-stream') });
-      else if (typeof m.data === 'string') m.blob = await dataURLToBlob(m.data);
-      if (!(m.blob instanceof Blob)) throw new Error('bad');
-      photos.push({ id: m.id, reportId: m.reportId, kind: m.kind || 'image', name: m.name || '', blob: m.blob,
-        previews: m.previews ? await Promise.all(m.previews.map(dataURLToBlob)) : undefined,
-        // 排列順序與編輯版本以備份當時的清單為準
-        ...photoMeta(r) });
-    } catch { missing++; }
-  }
-  return { photos, missing };
-}
 /* ---------- 清理已刪除的附件 ----------
    設定 → 資料管理 → 附件管理（openFilesSheet）。app 裡刪掉的照片，Dropbox 的 files 資料夾還留著。只有「這支手機沒有、而且 Dropbox 上每一份備份都用不到」的才算可以清理；
    還被舊備份用到的另外列出（刪掉後，還原那份舊備份會少這些附件），要使用者再確認才刪。 */
@@ -386,37 +364,7 @@ Dropbox 裡有 ${remote.length} 份備份（最新：${remote[0].info.label}）�
     } catch (e) { alert('備份失敗：' + e.message + '\n\n已經上傳的照片不會重傳，再按一次「立即備份」會接著傳。'); }
     if (location.hash.startsWith('#/settings')) route();
   });
-  on('dbxres', async () => {
-    let list;
-    try { list = await dbxBackupList(); } catch (e) { return alert('讀取失敗：' + e.message); }
-    if (!list.length) return alert('Dropbox 裡還沒有備份');
-    const kindTitle = ['', '另存的備份', '每月保留'];
-    const ov = document.createElement('div');
-    ov.className = 'sheet-ov';
-    ov.innerHTML = `<div class="sheet"><div class="grab"></div><h2 style="margin:0 0 6px">從 Dropbox 還原</h2>
-      <div class="muted small">選一個日期。接下來會先和手機上的資料比對，再由你選要還原哪些。</div>
-      <div id="dbxlist" style="margin-top:10px">${list.map((f, i) => `${f.info.kind && list[i - 1]?.info.kind !== f.info.kind ? `<div class="muted small" style="margin:10px 2px 6px">${kindTitle[f.info.kind]}</div>` : ''}<button type="button" class="btn block" style="margin-bottom:8px;justify-content:space-between" data-p="${esc(f.path_lower)}">
-        <span>${esc(f.info.label)}${f.info.kind === 1 ? `<small class="muted"> ・${f.info.tag}</small>` : ''}</span><span class="muted small">${Math.max(1, Math.round(f.size / 1024))} KB</span></button>`).join('')}</div>
-      <div id="dbxst" class="note" hidden></div>
-      <button type="button" class="btn block" data-close>取消</button></div>`;
-    document.body.appendChild(ov); document.body.classList.add('noscroll');
-    requestAnimationFrame(() => ov.classList.add('on'));
-    const close = () => { ov.classList.remove('on'); document.body.classList.remove('noscroll'); setTimeout(() => ov.remove(), 220); };
-    ov.addEventListener('click', async e => {
-      if (e.target === ov || e.target.closest('[data-close]')) return close();
-      const b = e.target.closest('[data-p]'); if (!b) return;
-      const st = $('#dbxst', ov);
-      try {
-        st.hidden = false;
-        const f = list.find(x => x.path_lower === b.dataset.p);
-        const label = f ? f.info.label + (f.info.tag ? `（${f.info.tag}）` : '') : '';
-        st.textContent = '下載資料…';
-        const data = JSON.parse(await dbxDownload(b.dataset.p));
-        close();
-        if (await openRestore(data, { title: `還原 ${label} 的備份`, source: 'dropbox', fetchPhotos: dbxFetchPhotos })) location.hash = '#/';
-      } catch (err) { st.textContent = '還原失敗：' + err.message; }
-    });
-  });
+  on('dbxres', () => { location.hash = '#/restore'; });
   on('dbxoff', async () => {
     if (!confirm('解除和 Dropbox 的連結？之後不會再自動備份，已經備份的檔案會留在 Dropbox。')) return;
     await dbxDisconnect(); toast('已解除連結'); location.hash = '#/settings';
