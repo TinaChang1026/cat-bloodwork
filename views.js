@@ -29,9 +29,10 @@ async function viewHome(q = new URLSearchParams()) {
     : stale ? ['Dropbox 已經很久沒有備份', `上次成功備份是 ${dbx.lastBackupAt ? agoTxt(dbx.lastBackupAt) : '還沒有'}，之後的資料還沒備份。到設定 →「Dropbox 自動備份」按「立即備份」。`] : '';
   const dbxCard = dbxMsg ? `<a class="card alertcard" href="#/settings/backup"><b>${ic('cloud', 'ic-s')} ${dbxMsg[0]}</b><div class="muted small">${esc(dbxMsg[1])}　點這裡處理 ›</div></a>` : '';
   const al = await supplyAlerts();
-  const alertCard = al.bad.length || al.warn.length ? `<a class="card alertcard" href="#/supplies">
-      <div class="row-between"><b>${ic('box', 'ic-s')} 管理提醒</b><span>查看 ›</span></div>
-      <div class="muted">${[al.bad.length ? `${al.bad.length} 項過期或開封太久` : '', al.warn.length ? `${al.warn.length} 項快到期或該補貨` : ''].filter(Boolean).join('　')}</div>
+  const alertCard = al.bad.length || al.warn.length ? `<a class="card alertcard alertrow" href="#/supplies">
+      <div class="alertmain"><b>${ic('box', 'ic-s')} 管理提醒</b>
+      <div class="muted">${[al.bad.length ? `${al.bad.length} 項過期或開封太久` : '', al.warn.length ? `${al.warn.length} 項快到期或該補貨` : ''].filter(Boolean).join('　')}</div></div>
+      <span class="alertgo">查看 ›</span>
     </a>` : '';
   // 列表下方：編輯資料／完成；新增貓咪改成右下角的藍色浮動按鈕（和「新增報告」一樣）
   const top = editing ? `<div class="muted small edithint">點選要編輯的貓咪${cats.length > 1 ? '，長按拖曳可以調整順序' : ''}</div>` : await draftBannerHTML() + dbxCard + alertCard;

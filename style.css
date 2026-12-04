@@ -1661,3 +1661,8 @@ body.setmode:not(:has(.savebar)):not(:has(.rsbar)):not(:has(.fab)) { padding-bot
 .specin .sgwrap input { width: 100%; }
 .sgwrap input[type=search] { -webkit-appearance: none; appearance: none; }
 .sgwrap input[type=search]::-webkit-search-cancel-button, .sgwrap input[type=search]::-webkit-search-decoration { -webkit-appearance: none; display: none; }
+
+/* v165 首頁管理提醒：「查看 ›」在整張卡片上下置中 */
+.alertcard.alertrow { display: flex; align-items: center; gap: 12px; }
+.alertrow .alertmain { flex: 1; min-width: 0; }
+.alertrow .alertgo { flex: none; white-space: nowrap; }
