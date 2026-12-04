@@ -1,10 +1,10 @@
-const CACHE = 'catlab-v81';
+const CACHE = 'catlab-v82';
 // 辨識元件（pdf.js、Tesseract 與語言檔、PaddleOCR 與模型）放在獨立快取，改版時不刪，離線也能辨識
 const LIB_CACHE = 'catlab-libs-v1';
 // PaddleOCR 模型（paddle-model-ecology.bj.bcebos.com）由頁面自己存進同一個快取（importer.js modelFetch），這裡不重複存
 const LIB_HOSTS = ['cdn.jsdelivr.net', 'tessdata.projectnaptha.com'];
 const ASSETS = [
-  './', './index.html', './style.css', './app.js', './icons.js', './chart.js', './importer.js', './supplies.js', './weight.js', './glossary.js', './log.js', './dropbox.js', './db.js', './items.js', './core.js', './views.js', './reports.js', './tabs.js', './forms.js', './settings.js', './restore.js', './hospital.js', './manifest.webmanifest',
+  './', './index.html', './style.css', './app.js', './icons.js', './chart.js', './importer.js', './supplies.js', './weight.js', './glossary.js', './log.js', './dropbox.js', './db.js', './items.js', './core.js', './views.js', './reports.js', './tabs.js', './forms.js', './settings.js', './restore.js', './hospital.js', './dups.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'
 ];
 

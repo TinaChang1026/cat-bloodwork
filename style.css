@@ -1137,3 +1137,13 @@ body.setmode.formmode .bottomnav { display: none; }
 .hosp-abn { color: var(--critical); }
 #hgo { margin: 4px 0 24px; }
 a.orow { text-decoration: none; }
+
+/* v82 檢查重複 */
+.dupnote { margin: 4px 4px 12px; }
+.duphd { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.duprow { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.duprow input { margin-top: 4px; width: 18px; height: 18px; flex: none; accent-color: #d83b3b; }
+.duptx { flex: 1; min-width: 0; font-size: 14px; line-height: 1.45; }
+.duptx small { display: block; color: var(--text-2); }
+.duplink { flex: none; font-size: 14px; color: var(--accent-ink); text-decoration: none; padding-top: 2px; }
+#dupdel { margin-bottom: 6px; }

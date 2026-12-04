@@ -223,7 +223,7 @@ let hospPendingFiles = null;   // 從新增報告轉過來時，已選好的檔�
 async function viewHospImport(q) {
   const cats = (await dbAll('cats')).sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
   const catId0 = q.get('cat') || '';
-  const back = catId0 ? `#/report/new?cat=${encodeURIComponent(catId0)}` : '#/';
+  const back = catId0 ? `#/report/new?cat=${encodeURIComponent(catId0)}` : '#/settings';
   render(`<div class="card"><h2>${ic('doc', 'ic-s')} 匯入醫院 PDF</h2>
       <div class="muted">醫院系統匯出的<b>檢驗報告</b>與<b>門診病歷</b> PDF，可以一次選多個檔案：</div>
       <ul class="hosp-how muted small"><li>檢驗報告會依日期拆成一份一份（同一天的血球與生化合成一份），附上原始頁面</li>

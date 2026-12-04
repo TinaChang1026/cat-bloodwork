@@ -183,6 +183,14 @@ async function rsBuild(sources, opt) {
       versions: [{ rec: settings, from: [settingsFrom] }], ver: 0, st: Object.values(cmp).every(x => x == null) ? 'missing' : 'diff', sort: '' });
     else same.settings++;
   }
+  // 手機上沒有這一筆，但已經有內容相同的另一筆（例如同一份醫院 PDF 在手機上匯入過、又還原補登檔）：標出來，「全選」不勾
+  const phRep = [...phone.reports.values()], phEv = [...phone.events.values()];
+  items.forEach(it => {
+    if (it.st !== 'missing' || !it.versions) return;
+    const rec = it.versions[0].rec;
+    const why = it.store === 'reports' ? phRep.map(o => dupReportWhy(rec, o)).find(Boolean) : it.store === 'events' ? phEv.map(o => dupEventWhy(rec, o)).find(Boolean) : '';
+    if (why) it.dup = why;
+  });
   items.sort((a, b) => a.sort < b.sort ? 1 : a.sort > b.sort ? -1 : 0);
   items.forEach(it => { (it.refs || []).forEach(r => { r._size = refSize(r); r._gone = refGone(r); }); });
   return { items, only, same, notes, phoneCats: new Set(pc.map(c => c.id)), phPhotos, multi: sources.length > 1 };
@@ -267,7 +275,7 @@ function rsViewDiff() {
   $('#rscat')?.addEventListener('change', e => { m.filterCat = e.target.value; rsDrawCats(); });
   $$('[data-show]').forEach(b => b.onclick = () => { m.show = b.dataset.show; $$('[data-show]').forEach(x => x.classList.toggle('on', x === b)); rsDrawCats(); });
   $('#rsallm')?.addEventListener('click', () => {
-    const vis = rsVisible().filter(it => it.st === 'missing');
+    const vis = rsVisible().filter(it => it.st === 'missing' && !it.dup);
     const all = vis.every(it => m.sel.get(it.key));
     vis.forEach(it => rsSetMiss(it, !all)); rsDrawCats();
   });
@@ -281,7 +289,7 @@ function rsViewDiff() {
   });
   box?.addEventListener('change', e => {
     const t = e.target;
-    if (t.dataset.gc) { const l = rsVisible().filter(it => it.c === t.dataset.gc && it.st === 'missing'); l.forEach(it => rsSetMiss(it, t.checked)); }
+    if (t.dataset.gc) { const l = rsVisible().filter(it => it.c === t.dataset.gc && it.st === 'missing' && (!t.checked || !it.dup)); l.forEach(it => rsSetMiss(it, t.checked)); }
     else if (t.dataset.k) rsSetMiss(m.items.find(it => it.key === t.dataset.k), t.checked);
     rsDrawCats();
   });
@@ -304,14 +312,14 @@ function rsDrawCats() {
   box.innerHTML = RS_CATS.map(([c, l, icon]) => {
     const list = vis.filter(it => it.c === c); if (!list.length) return '';
     const miss = list.filter(it => it.st === 'missing'), diff = list.filter(it => it.st === 'diff' && !it.hist), hist = list.filter(it => it.hist);
-    const nOn = miss.filter(it => m.sel.get(it.key)).length, open = m.open.has(c);
+    const nOn = miss.filter(it => m.sel.get(it.key)).length, open = m.open.has(c), missOk = miss.filter(it => !it.dup);
     const left = diff.filter(it => !m.sel.get(it.key)).length;
     return `<div class="rscat"><div class="rscath" data-open="${c}">
-        ${miss.length ? `<input type="checkbox" data-gc="${c}" ${nOn === miss.length ? 'checked' : ''} aria-label="全選${l}">` : '<span class="rsph"></span>'}
+        ${miss.length ? `<input type="checkbox" data-gc="${c}" ${nOn && missOk.every(it => m.sel.get(it.key)) ? 'checked' : ''} aria-label="全選${l}">` : '<span class="rsph"></span>'}
         <span class="seti">${ic(icon)}</span><span class="settx"><b>${l}</b><small>${[miss.length ? `可還原 ${miss.length}` : '', diff.length ? `內容不同 ${diff.length}${left ? `（${left} 筆待選）` : ''}` : '', hist.length ? `舊版本 ${hist.length}` : ''].filter(Boolean).join('・')}</small></span>
         <span class="setchev${open ? ' up' : ''}">${ic('chev')}</span></div>
       ${open ? `<div class="rsitems">${list.map(it => it.st === 'missing'
-        ? `<label class="rsrow"><input type="checkbox" data-k="${esc(it.key)}" ${m.sel.get(it.key) ? 'checked' : ''}><span class="rstx"><b>${esc(it.label)}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}${(it.refs || []).some(r => r._gone) ? '<small class="rswarn">部分附件已不在備份裡</small>' : ''}</span></label>`
+        ? `<label class="rsrow"><input type="checkbox" data-k="${esc(it.key)}" ${m.sel.get(it.key) ? 'checked' : ''}><span class="rstx"><b>${esc(it.label)}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}${it.dup ? `<small class="rswarn">手機上已有相同內容（${esc(it.dup)}），全選時不會勾</small>` : ''}${(it.refs || []).some(r => r._gone) ? '<small class="rswarn">部分附件已不在備份裡</small>' : ''}</span></label>`
         : `<button type="button" class="rsrow" data-cmp="${esc(it.key)}"><span class="rstx"><b>${esc(it.label)}</b><small>${esc(it.sub || '')}</small></span>
             <span class="rschoice ${m.sel.get(it.key) || 'none'}">${m.sel.get(it.key) === 'backup' ? (it.hist ? '使用舊版本' : '使用備份') : m.sel.get(it.key) === 'phone' ? '保留目前' : '請選擇'}</span>${setChev()}</button>`).join('')}</div>` : ''}
     </div>`;
@@ -320,14 +328,14 @@ function rsDrawCats() {
   RS_CATS.forEach(([c]) => {
     const cb = $(`input[data-gc="${c}"]`, box); if (!cb) return;
     const miss = vis.filter(it => it.c === c && it.st === 'missing'), n = miss.filter(it => m.sel.get(it.key)).length;
-    cb.indeterminate = n > 0 && n < miss.length;
+    cb.indeterminate = n > 0 && !cb.checked;
   });
   const left = m.items.filter(it => it.st === 'diff' && !m.sel.get(it.key)).length, n = m.items.filter(rsChosen).length;
   const info = $('#rsinfo'), nx = $('#rsnext');
   if (info) info.textContent = left ? `還有 ${left} 筆內容不同還沒選` : `已選取 ${n} 筆`;
   if (nx) nx.disabled = !!left || !n;
   const am = $('#rsallm');
-  if (am) { const vm = vis.filter(it => it.st === 'missing'); am.textContent = vm.length && vm.every(it => m.sel.get(it.key)) ? '取消選取可還原' : '選取所有可還原'; }
+  if (am) { const vm = vis.filter(it => it.st === 'missing' && !it.dup); am.textContent = vm.length && vm.every(it => m.sel.get(it.key)) ? '取消選取可還原' : '選取所有可還原'; }
 }
 // 逐筆比較：只列不同的欄位；搜尋所有備份時可以選歷史版本
 function rsCompare(it) {

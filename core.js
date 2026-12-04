@@ -625,6 +625,7 @@ async function route() {
     if (p[0] === 'settings') return await viewSettings(p[1]);
     if (p[0] === 'restore') return await viewRestore(p[1]);
     if (p[0] === 'import') return await viewHospImport(q);
+    if (p[0] === 'dups') return await viewDups();
     location.hash = '#/';
   } catch (e) {
     console.error(e);
@@ -660,6 +661,25 @@ function askChoice(title, msg, choices) {
 // 回傳 'new'（沒有重複或仍要新增）、舊紀錄（要取代）、null（取消）
 const evSig = e => JSON.stringify([e.type, e.type === 'weight' ? +(+e.value || 0).toFixed(2) : e.value ?? null, (e.tags || []).slice().sort(),
   String(e.title || '').trim(), String(e.note || '').trim(), String(e.dose || '').trim(), e.vaxItem || '', e.temp ?? null]);
+// 兩筆是不是重複（同一隻貓）：回傳原因，不是就回傳 ''。「檢查重複」（dups.js）與還原（restore.js）共用
+const dupBlank = v => v === undefined || v === null || String(v).trim() === '';
+function dupReportWhy(a, b) {
+  if (!a || !b || a.id === b.id || a.catId !== b.catId) return '';
+  if (a.src && a.src === b.src) return '同一份醫院資料';
+  if (a.date !== b.date) return '';
+  const ks = Object.keys(a.values || {}).filter(k => !dupBlank(a.values[k]) && !dupBlank(b.values?.[k]));
+  const same = ks.filter(k => String(a.values[k]).trim() === String(b.values[k]).trim()).length;
+  return same >= 3 && same / ks.length >= 0.8 ? `同一天、${same} 項數值相同` : '';
+}
+const evMins = t => /^\d\d:\d\d/.test(t || '') ? +t.slice(0, 2) * 60 + +t.slice(3, 5) : null;
+function dupEventWhy(a, b) {
+  if (!a || !b || a.id === b.id || a.catId !== b.catId || a.type !== b.type) return '';
+  if (a.src && a.src === b.src) return '同一份醫院資料';
+  if (a.date !== b.date) return '';
+  if (a.type === 'weight') return a.value != null && b.value != null && Math.abs(+a.value - +b.value) < 0.01 ? '同一天、同樣的體重' : '';
+  const ma = evMins(a.time), mb = evMins(b.time);
+  return evSig(a) === evSig(b) && (ma == null || mb == null || Math.abs(ma - mb) <= 30) ? '同一天、內容相同' : '';
+}
 async function checkDupEvent(e) {
   const mins = t => /^\d\d:\d\d/.test(t || '') ? +t.slice(0, 2) * 60 + +t.slice(3, 5) : null;
   const old = (await dbByIdx('events', 'catId', e.catId)).find(o => o.id !== e.id && o.date === e.date && evSig(o) === evSig(e)

@@ -44,13 +44,14 @@
 | `forms.js` | 事件表單、報告表單（匯入、確認結果、待核對、草稿、單位檢查） |
 | `settings.js` | 設定、手動備份匯出、匯入（`validateBackup` 先檢查） |
 | `restore.js` | 比對還原（Dropbox 還原與匯入資料共用）：`openRestore`、`rsBuild`、`rsApply` |
+| `dups.js` | 檢查重複（`#/dups`，設定頁「資料管理」）：用 core.js `dupReportWhy`／`dupEventWhy` 把重複的報告、紀錄、體重分組，勾選刪除 |
 | `hospital.js` | 匯入醫院匯出的 PDF（`#/import`）：檢驗紀錄依日期拆成報告、門診病歷變成看診紀錄＋體重；直接讀 PDF 文字層，不用 OCR |
 | `app.js` | 啟動：Service Worker 註冊與更新提示、`route()`（必須是最後載入的檔案） |
 | `sw.js` | 快取優先、背景更新；辨識元件放獨立快取 `catlab-libs-v1`（改版不刪） |
 | `style.css` | 依版本往下附加的樣式；深色模式用 CSS 變數 |
 
 路由是 hash：`#/`、`#/cat/:id?tab=overview|reports|charts|weight|calendar`、`#/report/new?cat=&kind=&archive=1`、`#/report/:id/edit`、`#/event/new`、`#/log`、`#/supplies`、`#/supply/new?p=`、`#/settings`（次頁面 `/backup`、`/ranges`）。
-路由是 hash：`#/`、`#/cat/:id?tab=overview|reports|charts|weight|calendar`、`#/report/new?cat=&kind=&archive=1`、`#/report/:id/edit`、`#/event/new`、`#/log`、`#/supplies`、`#/supply/new?p=`、`#/settings`、`#/import?cat=`（匯入醫院 PDF）。
+路由是 hash：`#/`、`#/cat/:id?tab=overview|reports|charts|weight|calendar`、`#/report/new?cat=&kind=&archive=1`、`#/report/:id/edit`、`#/event/new`、`#/log`、`#/supplies`、`#/supply/new?p=`、`#/settings`、`#/import?cat=`（匯入醫院 PDF）、`#/dups`（檢查重複）。
 
 ### IndexedDB（名稱 `catlab`，版本 3）
 
@@ -211,6 +212,13 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
   - 依「寵物：」名稱分組並自動對應 app 裡的貓（可改），每筆可勾選；新增選填欄位 `src`（報告、紀錄，例如 `hosp:病歷號:2026-07-22`），之前匯入過的、或同一天已有 8 成數值相同的報告預設不勾，醫院給的累積 PDF 可直接再匯入只加新的。
   - 入口：新增報告「其他方式 → 醫院匯出的 PDF」；在 OCR 選了這種 PDF 會先問要不要改用匯入醫院 PDF（`hospSniff`）。
   - 測試：本機 Chromium 模擬 iPhone，用使用者提供的成功動物醫院 PDF（兩隻貓的檢驗紀錄 19 頁＋5 頁、門診病歷 33 份；**含個資，只放暫存資料夾，測完已刪**）：檢驗 21 天全部拆對、抽查數值與 PDF 一致、V check 歸到正確日期；病歷 33 份全部讀到日期、體重、體溫與內容；再匯入一次全部顯示「之前匯入過」；報告、圖表、體重、日曆、紀錄頁正常。尚未在真機測（iPhone 上畫 PDF 頁面的速度與記憶體）。
+
+→ v82 檢查重複：
+  - 判斷規則共用（core.js）：`dupReportWhy(a, b)` 同一隻貓且同一個 `src`（同一份醫院資料），或同一天、3 項以上且 8 成數值相同；`dupEventWhy(a, b)` 同一隻貓、同類型，同一個 `src`，或同一天且體重相差 < 0.01 kg（體重）／`evSig` 相同且時間差 30 分鐘內（其他紀錄）。
+  - 設定 → 資料管理 →「檢查重複」（dups.js，`#/dups`）：重複的連成一組（A=B、B=C 同一組），每組預設保留資料最完整的一筆（附件多、項目多、有內容的優先，一樣就留最早的），其他打勾刪除；可點「查看」；一組全部打勾會擋下；刪除前確認，用 `deleteReport`／`deleteEvent`（附件一起刪）。
+  - 還原（restore.js `rsBuild`）：手機上沒有這一筆、但已有內容相同的另一筆（例如同一份醫院 PDF 在手機匯入過、又還原補登檔，編號不同）→ `it.dup`，清單顯示紅字「手機上已有相同內容」，「選取所有可還原」與分類全選不勾，仍可單獨勾。
+  - 設定 → 資料管理也加「匯入醫院 PDF」入口（`#/import`，返回設定頁）。
+  - 測試：本機 Chromium，造重複資料（醫院 PDF 匯入兩次、手動與匯入同一天同數值、同一天同體重、30 分鐘內相同便便紀錄）與不算重複的（不同天、不同貓、只有 1 項相同、體重不同、超過 30 分鐘）：分組與預設保留正確、全部打勾會擋、刪除只刪勾選的；還原備份檔時重複的 3 筆標紅字、全選只勾 2 筆新的、可手動勾；無 JS 錯誤。尚未在真機測。
 
 ## 目前待辦／已知限制
 
