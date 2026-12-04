@@ -443,9 +443,9 @@ async function route() {
   const [path, qs] = (location.hash.slice(1) || '/').split('?');
   const p = path.split('/').filter(Boolean), q = new URLSearchParams(qs || '');
   try {
-    if (!p.length) return await viewHome();
+    if (!p.length) return await viewHome(q);
     if (p[0] === 'cat' && p[1] === 'new') return await viewCatForm(null);
-    if (p[0] === 'cat' && p[2] === 'edit') return await viewCatForm(p[1]);
+    if (p[0] === 'cat' && p[2] === 'edit') return await viewCatForm(p[1], q);
     if (p[0] === 'cat') return await viewCat(p[1], q);
     if (p[0] === 'report' && p[1] === 'new') return await viewReportForm(null, q.get('cat'), q);
     if (p[0] === 'report' && p[2] === 'edit') return await viewReportForm(p[1]);

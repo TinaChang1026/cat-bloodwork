@@ -836,3 +836,11 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .viewer .fileview .ic { width: 48px; height: 48px; color: #ccc; }
 .viewer .fileview b { font-size: 17px; word-break: break-all; }
 .viewer .fileview span { font-size: 14px; color: #bbb; line-height: 1.6; }
+
+/* ===== v55：首頁「編輯資料」模式、新增貓咪浮動按鈕 ===== */
+.addcat { gap: 6px; }
+.addcat .ic { width: 18px; height: 18px; }
+.edithint { margin: 0 4px 10px; }
+.catrow.editing { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.cr-edit { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-ink); font-weight: 600; font-size: 15px; flex: none; }
+.cr-edit .ic { width: 17px; height: 17px; }

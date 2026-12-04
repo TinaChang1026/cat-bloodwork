@@ -131,6 +131,8 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 
 → v54 日常紀錄的附件也可以是 PDF 和其他文件（Word、Excel…）：欄位改名「照片／影片／文件（選填）」，選檔不設 accept（iOS 會出現相簿、拍照錄影、檔案三種來源）。PDF 用 `processFile(file, false)` 產生每頁縮圖（沒網路時照存，只是沒縮圖），kind `pdf`；其他檔案 kind `file`，上限 30 MB（`FILE_MAX_MB`）。檢視器：PDF 一頁一頁看；其他檔案顯示檔名與「無法在 app 裡預覽，請按分享／開啟原檔」（`.fileview`）。Dropbox 除了照片以外的附件（影片、PDF、文件，含報告的 PDF）都改成原檔上傳 `.bin`＋說明檔，舊的 JSON 格式照樣能還原。測試：本機 Chromium 模擬 iPhone，自製 1 頁 PDF＋2 KB 的 .docx，測新增、縮圖、時間軸、檢視器、模擬 Dropbox 上傳還原（大小與類型一致）、30 MB 上限。尚未在真機測。
 
+→ v55 首頁（貓咪）：列表下方原本的「＋ 新增貓咪」改成「編輯資料」（`#/?edit=1`，`viewHome(q)`）：編輯模式下卡片有藍框與「編輯」，點了進 `#/cat/:id/edit?from=home`，返回與儲存後都回到編輯清單，下方按「完成」回首頁；編輯模式不顯示草稿、用品、Dropbox 提醒。「＋ 新增貓咪」改成右下角藍色浮動按鈕（`.fab`，和「新增報告」一樣）。
+
 ## 目前待辦／已知限制
 
 - Dropbox 只用模擬伺服器測過，使用者尚未實際連結（需要使用者自己在 Dropbox 開發者網站建立 App folder 型 app、勾選 files.metadata.read／files.content.write／files.content.read，再把 App key 貼進 app 設定）。
