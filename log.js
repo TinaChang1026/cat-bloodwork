@@ -145,20 +145,19 @@ function mediaStrip(list) {
     return `<span class="lm">${img ? `<img src="${blobURL(img)}" alt="">` : ic(p.kind === 'video' ? 'video' : p.kind === 'image' ? 'photo' : 'doc')}${p.kind === 'video' ? `<i>${ic('play')}</i>` : ''}${more}</span>`;
   }).join('')}</div>`;
 }
-async function viewLog(q) {
+async function viewLog(q, wrap = {}) {
   const [cats, events, reports, allMedia] = await Promise.all([dbAll('cats'), dbAll('events'), dbAll('reports'), dbAll('photos')]);
   cats.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
   const catsById = Object.fromEntries(cats.map(c => [c.id, c]));
   const evIds = new Set(events.map(e => e.id)), mediaOf = {};
   allMedia.forEach(p => { if (evIds.has(p.reportId)) (mediaOf[p.reportId] ||= []).push(p); });
-  const cat = q.get('cat') || '', type = q.get('type') || '', range = q.get('range') || 'all';
+  const cat = 'cat' in wrap ? wrap.cat : q.get('cat') || '', type = q.get('type') || '', range = q.get('range') || 'all';
   // 日期：近 N 天、全部，或自訂區間（range=custom&from=&to=，沒填的那一邊不限）
   const custom = range === 'custom';
   const dFrom = custom ? q.get('from') || '' : range === 'all' ? '' : addDays(today(), -(+range) + 1);
   const dTo = custom ? q.get('to') || '' : '';
-  const url = ch => '#/log?' + new URLSearchParams(Object.entries({ cat, type, range, ...(custom ? { from: dFrom, to: dTo } : {}), ...ch }).filter(([, v]) => v)).toString();
-  let list = events.filter(e => catsById[e.catId]).map(e => ({ kind: 'e', date: e.date, time: e.time || '', e }))
-    .concat(reports.filter(r => catsById[r.catId]).map(r => ({ kind: 'r', date: r.date, time: '', r })));
+  const url = ch => '#/rec?' + new URLSearchParams(Object.entries({ ...(wrap.base || { sec: 'daily', cat }), type, range, ...(custom ? { from: dFrom, to: dTo } : {}), ...ch }).filter(([, v]) => v)).toString();
+  let list = events.filter(e => catsById[e.catId]).map(e => ({ kind: 'e', date: e.date, time: e.time || '', e }));   // 報告在「醫療」
   if (cat) list = list.filter(x => (x.e || x.r).catId === cat);
   if (type) list = list.filter(x => type === 'report' ? x.kind === 'r' : x.e?.type === type);
   const latest = list.reduce((m, x) => x.date > m ? x.date : m, '');   // 篩選日期前最近一筆（這段期間沒有時提示）
@@ -179,8 +178,7 @@ async function viewLog(q) {
     ${sum.length ? `<div class="card todaysum"><b>今天${cat ? '・' + esc(catsById[cat]?.name || '') : ''}</b><div>${sum.join('　')}</div></div>` : ''}
     <div class="sec" style="margin-top:6px">歷史紀錄</div>
     <div class="filt3">
-      <label><span>貓咪</span><select id="fc"><option value="">全部</option>${cats.map(c => `<option value="${c.id}" ${c.id === cat ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
-      <label><span>類型</span><select id="ft"><option value="">全部</option><option value="report" ${type === 'report' ? 'selected' : ''}>檢驗報告</option>${EVENT_TYPES.map(t => `<option value="${t.k}" ${t.k === type ? 'selected' : ''}>${t.label}</option>`).join('')}</select></label>
+      <label><span>類型</span><select id="ft"><option value="">全部</option>${EVENT_TYPES.map(t => `<option value="${t.k}" ${t.k === type ? 'selected' : ''}>${t.label}</option>`).join('')}</select></label>
       <label><span>日期</span><select id="fr">${[['all', '全部'], ['7', '近 7 天'], ['30', '近 30 天'], ['90', '近 3 個月'], ['365', '近 1 年'], ['custom', '指定區間']].map(([v, l]) => `<option value="${v}" ${v === range ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     </div>
     ${custom ? `<div class="drange"><input type="date" id="fd1" value="${dFrom}" max="${dTo || ''}" aria-label="開始日期"><span>到</span><input type="date" id="fd2" value="${dTo}" min="${dFrom || ''}" aria-label="結束日期"></div>` : ''}`;
@@ -207,8 +205,7 @@ async function viewLog(q) {
         ${e.note ? `<div class="muted small clamp">${esc(e.note)}</div>` : ''}${mediaStrip(mediaOf[e.id])}</div></a>`;
     }
   }
-  render(h, { title: '紀錄' });
-  $('#fc').onchange = ev => location.replace(url({ cat: ev.target.value }));
+  render((wrap.head || '') + h, { title: '紀錄' });
   $('#ft').onchange = ev => location.replace(url({ type: ev.target.value }));
   $('#fr').onchange = ev => location.replace(url(ev.target.value === 'custom' ? { range: 'custom', from: dFrom || addDays(today(), -29), to: dTo || today() } : { range: ev.target.value, from: '', to: '' }));
   if (custom) {

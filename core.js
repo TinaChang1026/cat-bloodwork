@@ -99,9 +99,10 @@ function render(html, { title = '貓咪', back = null } = {}) {
   $('#app').innerHTML = html;
   const h = location.hash;
   document.body.classList.toggle('formmode', /\/(new|edit)\b/.test(h));
-  document.body.classList.toggle('setmode', /^#\/settings/.test(h));
-  $$('.bottomnav a').forEach(a => a.classList.toggle('on',
-    a.dataset.nav === 'supplies' ? /^#\/suppl/.test(h) : a.dataset.nav === 'log' ? /^#\/log/.test(h) : !/^#\/(suppl|settings|log)/.test(h)));
+  document.body.classList.toggle('setmode', /^#\/settings\//.test(h));
+  const navOf = /^#\/suppl/.test(h) ? 'supplies' : /^#\/(rec|log|report|event)/.test(h) ? 'log' : /^#\/cal/.test(h) ? 'cal'
+    : /^#\/(settings|restore|dups|import)/.test(h) ? 'settings' : 'cats';
+  $$('.bottomnav a').forEach(a => a.classList.toggle('on', a.dataset.nav === navOf));
 }
 // 貓咪大頭照；沒有照片時用名字第一個字，顏色固定跟著這隻貓
 const AVATAR_COLORS = ['#257de0', '#f47230', '#00b894', '#d28e05', '#e24d8b', '#008a17', '#6a4ce2', '#ec4647'];
@@ -148,10 +149,15 @@ const badgeHTML = r => { const s = reportSummary(r); return `<span class="badge 
 function goReplace(url) {
   if (location.hash === url) route(); else location.replace(url);
 }
+// 舊的貓咪分頁網址轉到新位置（v86）：報告／圖表／體重 → 紀錄，日曆 → 日曆，總覽 → 貓咪頁
 function catURL(id, params = {}) {
+  const { tab, ...rest } = params;
   const q = new URLSearchParams();
-  Object.entries(params).forEach(([k, v]) => { if (v != null && v !== '') q.set(k, v); });
-  return `#/cat/${id}?${q}`;
+  const put = o => Object.entries(o).forEach(([k, v]) => { if (v != null && v !== '') q.set(k, v); });
+  if (['reports', 'charts', 'weight'].includes(tab)) { put({ sec: tab, cat: id }); put(rest); return `#/rec?${q}`; }
+  if (tab === 'calendar') { put({ cat: id }); put(rest); return `#/cal?${q}`; }
+  put(rest);
+  return `#/cat/${id}${String(q) ? '?' + q : ''}`;
 }
 function seg(options, cur, hrefOf) {
   return `<nav class="seg">${options.map(([k, l]) => `<a href="${hrefOf(k)}" class="${k === cur ? 'on' : ''}">${l}</a>`).join('')}</nav>`;
@@ -618,7 +624,9 @@ async function route() {
     if (p[0] === 'report') return await gotoReport(p[1]);
     if (p[0] === 'event' && p[1] === 'new') return await viewEventForm(null, q.get('cat'), q.get('date'), q.get('type'), q.get('range'), q);
     if (p[0] === 'supplies') return await viewSupplies(q);
-    if (p[0] === 'log') return await viewLog(q);
+    if (p[0] === 'log') { q.set('sec', 'daily'); return goReplace('#/rec?' + q); }
+    if (p[0] === 'rec') return await viewRecords(q);
+    if (p[0] === 'cal') return await viewCalendarPage(q);
     if (p[0] === 'supply' && p[1] === 'new') return await viewSupplyForm(null, q);
     if (p[0] === 'supply' && p[2] === 'edit') return await viewSupplyForm(p[1], q);
     if (p[0] === 'event' && p[2] === 'edit') return await viewEventForm(p[1], null, null, null, null, q);

@@ -46,12 +46,13 @@
 | `restore.js` | 比對還原（Dropbox 還原與匯入資料共用）：`openRestore`、`rsBuild`、`rsApply` |
 | `dups.js` | 檢查重複（`#/dups`，設定頁「資料管理」）：用 core.js `dupReportWhy`／`dupEventWhy` 把重複的報告、紀錄、體重分組，勾選刪除 |
 | `hospital.js` | 匯入醫院匯出的 PDF（`#/import`）：檢驗紀錄依日期拆成報告、門診病歷變成看診紀錄＋體重；直接讀 PDF 文字層，不用 OCR |
+| `nav.js` | 導覽（v86）：紀錄頁 `viewRecords`（`#/rec?sec=reports|visits|daily|charts|weight&cat=`，醫療＝報告｜就醫、日常、分析＝血檢｜體重）、就醫列表 `viewVisits`、日曆頁 `viewCalendarPage`（`#/cal?cat=`）；上方貓咪頭像列 `catStripHTML`，目前的貓存 localStorage `catlab-cur`／`catlab-cur1`（`curCatOf`、`rememberCat`）。在 restore.js 之後載入 |
 | `app.js` | 啟動：Service Worker 註冊與更新提示、`route()`（必須是最後載入的檔案） |
 | `sw.js` | 快取優先、背景更新；辨識元件放獨立快取 `catlab-libs-v1`（改版不刪） |
 | `style.css` | 依版本往下附加的樣式；深色模式用 CSS 變數 |
 
 路由是 hash：`#/`、`#/cat/:id?tab=overview|reports|charts|weight|calendar`、`#/report/new?cat=&kind=&archive=1`、`#/report/:id/edit`、`#/event/new`、`#/event/:id`（詳情）、`#/log`、`#/supplies`、`#/supply/new?p=`、`#/settings`（次頁面 `/backup`、`/ranges`）。
-路由是 hash：`#/`、`#/cat/:id?tab=overview|reports|charts|weight|calendar`、`#/report/new?cat=&kind=&archive=1`、`#/report/:id/edit`、`#/event/new`、`#/event/:id`（詳情）、`#/log`、`#/supplies`、`#/supply/new?p=`、`#/settings`、`#/import?cat=`（匯入醫院 PDF）、`#/dups`（檢查重複）。
+路由是 hash：`#/`、`#/cat/:id?tab=overview|reports|charts|weight|calendar`、`#/report/new?cat=&kind=&archive=1`、`#/report/:id/edit`、`#/event/new`、`#/event/:id`（詳情）、`#/log`、`#/supplies`、`#/supply/new?p=`、`#/settings`、`#/import?cat=`（匯入醫院 PDF）、`#/dups`（檢查重複）。v86 起：`#/rec?sec=&cat=`（紀錄）、`#/cal?cat=`（日曆）；舊的 `#/cat/:id?tab=reports|charts|weight|calendar` 與 `#/log` 會轉到新網址（`catURL` 也已改成產生新網址），`#/cat/:id` 只剩總覽。
 
 ### IndexedDB（名稱 `catlab`，版本 3）
 
@@ -226,8 +227,11 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 
 → v85 還原第 2 步底部按鈕列：沒有可還原或內容不同的資料時，只顯示一顆全寬按鈕（備份檔匯入「完成」回設定頁、Dropbox「選其他備份」回選擇備份），不再出現沒反應的「下一步」；按鈕列改用頁面底色、按鈕 48px 高、說明文字垂直置中。
 
+→ v86 導覽重整（設計重新規劃第一階段）：底部選單改成五個「貓咪｜紀錄｜管理｜日曆｜設定」，右上齒輪隱藏。貓咪頁只留總覽（摘要）；報告、圖表、體重搬到「紀錄」（新檔 nav.js，`#/rec`）：上方貓咪頭像列切換（就醫、日常可選「全部」），主分頁「醫療｜日常｜分析」，醫療再分「報告｜就醫」、分析再分「血檢｜體重」；報告分頁的檢視切換改成小標籤「列表／詳情／歷次比較」。就醫＝看診紀錄（type visit）依年份列出，全部模式新增時先問是哪隻貓。日常＝原本的紀錄時間軸（不再混報告，貓咪篩選改用上方頭像列）。日曆移到底部選單（`#/cal`）。選過的貓咪各頁同步（localStorage，讀不到就用第一隻）。舊網址自動轉址。測試：本機 Chromium 模擬 iPhone，各頁底部選單亮對、舊網址轉址、貓咪記憶、全部模式新增就醫、報告詳情返回，無 JS 錯誤。尚未在真機測。
+
 ## 目前待辦／已知限制
 
+- 設計重新規劃（v86 起，使用者選定）：①導覽五個選單（v86 完成）→ 按鈕規則統一 → ②就醫精簡版（費用、下次回診、同一天的報告）→ ③日曆所有貓咪一起看、提醒、匯入 iPhone 日曆。
 - 使用者同意的後續順序（v68 起）：用品（v68 完成）→ 貓咪總覽（v71 完成）→ 設定頁（v75 完成分組清單與上次備份時間）→ 比對還原（v76 完成，v79 改成整頁流程）。之後還有：體重頁加變化百分比與近 30／90 天變化量；日常紀錄自動帶入上次選的貓咪；CLAUDE.md 版本紀錄移到 CHANGELOG.md；style.css 慢慢清理重複樣式。
 
 - Dropbox：使用者已在 iPhone 實際連結並備份成功（2026/12/4）。還原尚未在真機測。

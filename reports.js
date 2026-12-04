@@ -71,7 +71,7 @@ function reportCardsHTML(ctx, r, onlyAbn) {
 
 async function tabReports(ctx, q) {
   const id = ctx.cat.id, view = q.get('view') || 'list';
-  const segH = seg([['list', '報告列表'], ['paged', '報告詳情'], ['all', '歷次比較']], view, v => catURL(id, { tab: 'reports', view: v }));
+  const segH = seg([['list', '列表'], ['paged', '詳情'], ['all', '歷次比較']], view, v => catURL(id, { tab: 'reports', view: v })).replace('class="seg"', 'class="seg mini"');
   const desc = [...ctx.reports].reverse();
   if (!desc.length) return { html: segH + `<div class="empty"><div class="big">${ic('drop')}</div>還沒有血檢報告</div>` };
 

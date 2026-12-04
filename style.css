@@ -1166,3 +1166,32 @@ a.orow { text-decoration: none; }
 .rsbar span { font-size: 14px; line-height: 1.4; }
 .rsbar .btn { min-height: 48px; display: flex; align-items: center; justify-content: center; }
 .rsbar span:empty { display: none; }
+
+/* ===== v86 導覽重整 ===== */
+#settings { display: none; }
+.bottomnav a { font-size: 11px; }
+.gstrip { margin: 0 0 6px; }
+.avatar.allcats { display: inline-grid; place-items: center; background: var(--icon-bg); color: var(--accent-ink); border-radius: 50%; }
+.avatar.allcats .ic { width: 22px; height: 22px; }
+.rtabs { margin-bottom: 10px; }
+.rtabs + .seg { margin-bottom: 12px; }
+.vcard { padding: 0 14px; }
+.vrow { display: flex; gap: 12px; align-items: center; padding: 12px 0; color: var(--text); }
+.vrow + .vrow { border-top: 1px solid var(--line); }
+.vdate { width: 44px; flex: none; text-align: center; display: flex; flex-direction: column; }
+.vdate b { font-size: 16px; }
+.vdate small { color: var(--text-2); font-size: 12px; }
+.vmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.vmain b { font-size: 16px; }
+.clamp1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mtabs { display: flex; gap: 22px; border-bottom: 1px solid var(--line); margin: 4px 2px 12px; }
+.mtabs a { padding: 8px 2px 9px; font-size: 17px; font-weight: 600; color: var(--text-2); border-bottom: 2.5px solid transparent; margin-bottom: -1px; }
+.mtabs a.on { color: var(--text); border-color: var(--accent); }
+.subtabs { margin-bottom: 12px; }
+.seg.mini { gap: 8px; border: 0; justify-content: flex-start; }
+.seg.mini a { flex: none; padding: 6px 14px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); font-size: 14px; border: 0; }
+.seg.mini a.on { background: var(--icon-bg); color: var(--accent-ink); }
+.vmain .catchip { align-self: flex-start; }
+.seg.mini { background: none; padding: 0; box-shadow: none; margin: 0 0 12px; }
+nav.seg.mini { gap: 8px; border-bottom: 0; }
+nav.seg.mini a { margin: 0; border-bottom: 0; padding: 6px 14px; }

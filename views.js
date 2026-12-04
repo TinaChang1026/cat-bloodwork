@@ -119,21 +119,18 @@ async function viewCat(id, q) {
   const ctx = await loadCat(id);
   if (!ctx) return (location.hash = '#/');
   const tab = q.get('tab') || 'overview';
+  if (tab !== 'overview') return goReplace(catURL(id, Object.fromEntries(q)));   // 舊網址（?tab=reports…）轉到新位置
   const c = ctx.cat;
-  const tabs = [['overview', '總覽'], ['reports', '報告'], ['charts', '圖表'], ['weight', '體重'], ['calendar', '日曆']];
+  rememberCat(id);
   const allCats = (await dbAll('cats')).sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
   const strip = allCats.length > 1 ? `<nav class="catstrip" aria-label="切換貓咪">${allCats.map(o =>
     `<a href="${catURL(o.id, { tab })}" class="${o.id === id ? 'on' : ''}">${avatarHTML(o, 44)}<span>${esc(o.name)}</span></a>`).join('')}</nav>` : '';
   const head = strip + `<div class="cathead">${allCats.length > 1 ? '' : avatarHTML(c, 44)}
       <div style="flex:1"><div class="muted">${[sexTxt(c.sex), ageTxt(c.birthday), c.breed].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</div></div>
       </div>
-    <nav class="tabs">${tabs.map(([k, l]) => `<a href="${catURL(id, { tab: k })}" class="${tab === k ? 'on' : ''}">${l}</a>`).join('')}</nav>`;
-  const fab = tab === 'calendar'
-    ? `<a class="fab" href="#" data-logadd="diet" data-cat="${id}" data-date="${q.get('day') || today()}">＋ 新增紀錄</a>`
-    : `<a class="fab" href="#/report/new?cat=${id}">＋ 新增報告</a>`;
-  const fn = { overview: tabOverview, reports: tabReports, charts: tabCharts, weight: tabWeight, calendar: tabCalendar }[tab] || tabOverview;
-  const body = await fn(ctx, q);
-  render(await draftBannerHTML(c.id) + head + body.html + (body.fab ?? fab), { title: c.name, back: '#/' });
+    `;
+  const body = await tabOverview(ctx, q);
+  render(await draftBannerHTML(c.id) + head + body.html + (body.fab ?? ''), { title: c.name, back: '#/' });
   body.after?.();
 }
 
@@ -177,7 +174,7 @@ async function tabOverview(ctx) {
   }
   // ② 今日紀錄：點一下直接開快速記錄
   const todays = events.filter(e => e.date === t0);
-  h += `<div class="sec row-between"><span>今日紀錄</span><a href="#/log?cat=${cat.id}">歷史紀錄 ›</a></div>
+  h += `<div class="sec row-between"><span>今日紀錄</span><a href="#/rec?sec=daily&cat=${cat.id}">歷史紀錄 ›</a></div>
     <div class="todaygrid">${['diet', 'water', 'urine', 'stool'].map(k => {
       const t = evType(k), list = todays.filter(e => e.type === k).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
       const lt = list.length ? list[list.length - 1].time : '';
