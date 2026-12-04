@@ -43,7 +43,8 @@ async function loadSupCats() { SUPPLY_CATS = validSupCats(await dbGet('kv', 'sup
 const supplyCat = k => SUPPLY_CATS.find(c => c.k === k) || SUPPLY_CATS[SUPPLY_CATS.length - 1];
 const catKeyOf = s => supplyCat(s.cat).k;
 // 新增庫存品項時帶入的預設：數量、補貨門檻、開封後使用期限（天）
-const CAT_DEF = { litter: { stock: 2, low: 2 }, can: { stock: 12, low: 6 }, wet: { stock: 12, low: 6 } };
+// 新增物品的數量一律預設 1（v159）；low 是單品提醒門檻的預設
+const CAT_DEF = { litter: { low: 2 }, can: { low: 6 }, wet: { low: 6 } };
 const catDef = k => ({ stock: 1, low: 1, openDays: null, ...(CAT_DEF[k] || {}) });
 
 // 定期照護的常用項目（疫苗、驅蟲在各隻貓咪的「疫苗／驅蟲」管理，不放在這裡）
@@ -126,10 +127,15 @@ async function getCatLow() { return (await dbGet('kv', 'supCatLow')) || {}; }
 const DEF_TAGS = ['豆腐砂', '礦砂', '木薯砂', '台罐', '德罐', '紐西蘭罐', '幼貓飼料', '幼貓罐頭', '牙刷', '罐頭勺', '牙膏', '心臟保健品', '魚油'];
 async function getTags() { const v = await dbGet('kv', 'supTags'); return Array.isArray(v) ? v.filter(x => typeof x === 'string' && x.trim()) : DEF_TAGS.slice(); }
 async function getTagLow() { return (await dbGet('kv', 'supTagLow')) || {}; }
-const tagOf = s => lowByOf(s) === 'tag' && !isCare(s) ? String(s.tag || '').trim() : '';
+// v159：每個物品都可以有標籤（可多選，選填欄位 tags）；v151 的舊資料只有 tag（單一、只在依標籤提醒時）
+const tagsOf = s => [...new Set((Array.isArray(s.tags) ? s.tags : s.tag ? [s.tag] : []).map(t => String(t).trim()).filter(Boolean))];
+// 依標籤提醒時算進哪些標籤的合計
+const remTags = s => lowByOf(s) === 'tag' && !isCare(s) ? tagsOf(s) : [];
+const normName = v => String(v || '').trim().replace(/\s+/g, ' ').toLowerCase();
+const sameProduct = (a, b) => normName(a.brand) === normName(b.brand) && normName(a.name) === normName(b.name);
 function tagTotals(all, tagLow) {
   const out = {}, by = new Map();
-  all.forEach(s => { const t = tagOf(s); if (t) { if (!by.has(t)) by.set(t, []); by.get(t).push(s); } });
+  all.forEach(s => remTags(s).forEach(t => { if (!by.has(t)) by.set(t, []); by.get(t).push(s); }));
   for (const [t, items] of by) {
     const units = [...new Set(items.map(s => s.unit || supplyCat(s.cat).unit))];
     const total = items.reduce((n, s) => n + (numOf(s.stock) || 0), 0);
@@ -158,6 +164,8 @@ function brandTotals(all, brandLow) {
   return out;
 }
 const lowMsg = (name, t) => `${name}合計剩 ${fmtNum(t.total)} ${t.unit}，該補貨了`;
+// 警告一律用同一種小標籤（v159）：該補貨＝黃色＋警示圖示、快到期＝黃色＋時鐘、過期＝紅色
+const lowBadge = (name, t) => `<span class="badge warn">${icOf('warn', 'ic-s')} ${esc(lowMsg(name, t))}</span>`;
 function catTotals(all, catLow) {
   const out = {};
   for (const c of SUPPLY_CATS) {
@@ -198,7 +206,7 @@ function supplyStatus(s) {
   }
   const low = numOrNull(s.lowAt);
   if (lowByOf(s) === 'item' && low != null && stock != null && stock <= low && !(usedUp && !care))
-    out.push({ lv: 'warn', icon: 'warn', text: stock <= 0 ? '備品用完了，該補貨' : '庫存不足，該補貨了' });
+    out.push({ lv: 'warn', icon: 'warn', text: stock <= 0 ? (care ? '備品用完了，該補貨了' : '用完了，該補貨了') : `庫存剩 ${fmtNum(stock)} ${s.unit || (care ? '' : supplyCat(s.cat).unit)}，該補貨了` });
   return out;
 }
 const worstLv = s => Math.min(9, ...supplyStatus(s).map(x => LV_ORDER[x.lv]));
@@ -225,7 +233,7 @@ function stockRow(s, catsById) {
   const forCats = (s.catIds || []).map(id => catsById[id]?.name).filter(Boolean), nb = batchesOf(s).length, unit = s.unit || c.unit;
   const meta = [
     specTxt(s),
-    tagOf(s) ? `<span class="stag">${esc(tagOf(s))}</span>` : '',
+    tagsOf(s).map(t => `<span class="stag">${esc(t)}</span>`).join(' '),
     s.openedAt && !isDone(s) ? `已開封 ${daysBetween(s.openedAt, today()) + 1} 天` : '',
     s.expiry && !st.some(x => x.icon === 'alert' || x.icon === 'clock') ? `${nb > 1 ? '最早到期' : '效期'} ${sDate(s.expiry)}` : '',
     nb > 1 ? `共 ${nb} 批` : '',
@@ -293,7 +301,8 @@ async function viewSupplies(q) {
     const tl = Object.entries(ttot).sort((a, b) => (b[1].isLow - a[1].isLow) || a[0].localeCompare(b[0], 'zh-Hant'));
     if (tl.length) h += `<div class="sgroup"><div class="sghead"><span>${icOf('list', 'ic-s')} 標籤合計</span><span>${tl.length} 個標籤</span></div>
       <div class="card tagsum">${tl.map(([k, t]) => `<div class="tsrow ${t.isLow ? 'low' : ''}"><span class="stag">${esc(k)}</span><span class="muted small">${t.n} 款</span>
-        <span class="tsv">${t.mixed ? '單位不一致，無法加總' : `${t.isLow ? icOf('warn', 'ic-s') : ''}${fmtNum(t.total)} ${esc(t.unit)}${t.low != null ? `<small>／門檻 ${fmtNum(t.low)}</small>` : ''}`}</span></div>`).join('')}</div></div>`;
+        <span class="tsv">${t.mixed ? '單位不一致，無法加總' : `${fmtNum(t.total)} ${esc(t.unit)}${t.low != null ? `<small>／門檻 ${fmtNum(t.low)}</small>` : ''}`}</span>
+        ${t.isLow ? `<div class="tsbad">${lowBadge(k, t)}</div>` : ''}</div>`).join('')}</div></div>`;
     const groups = SUPPLY_CATS.map(c => {
       const items = stockAll.filter(s => catKeyOf(s) === c.k && mine(s) && (showDone || !isDone(s)));
       const t = totals[c.k];
@@ -301,19 +310,20 @@ async function viewSupplies(q) {
       const bl = Object.values(btot).filter(b => b.cat === c.k).sort((a, b) => (b.isLow - a.isLow) || a.name.localeCompare(b.name, 'zh-Hant'));
       if (!items.length && !(t && t.isLow) && !bl.some(b => b.isLow)) return '';
       items.sort((a, b) => worstLv(a) - worstLv(b) || supName(a).localeCompare(supName(b), 'zh-Hant'));
-      const head = t && !t.mixed ? `合計 ${fmtNum(t.total)} ${esc(t.unit)}${t.low != null ? `・補貨門檻 ${fmtNum(t.low)} ${esc(t.unit)}` : ''}`
+      const head = t && !t.mixed ? `合計 ${fmtNum(t.total)} ${esc(t.unit)}${t.low != null ? `・門檻 ${fmtNum(t.low)}` : ''}`
         : (() => { const us = [...new Set(items.map(s => s.unit || c.unit))], has = items.filter(s => numOf(s.stock) != null);
           return us.length === 1 && has.length ? `合計 ${fmtNum(has.reduce((n, s) => n + numOf(s.stock), 0))} ${esc(us[0])}` : `${items.length} 款`; })();
-      return `<div class="sgroup"><div class="sghead ${t && t.isLow ? 'low' : ''}"><span>${icOf(c.icon, 'ic-s')} ${c.label}</span><span>${t && t.isLow ? icOf('warn', 'ic-s') : ''}${head}</span></div>
-        ${t && t.isLow ? `<div class="sglow">${c.label}${t.total <= 0 ? '都用完了' : '快用完了'}，該補貨了</div>` : ''}
+      return `<div class="sgroup"><div class="sghead"><span>${icOf(c.icon, 'ic-s')} ${c.label}</span><span>${head}</span></div>
+        ${t && t.isLow ? `<div class="sgalert">${lowBadge(c.label, t)}</div>` : ''}
         ${bl.length ? `<div class="card tagsum brandsum">${bl.map(b => `<div class="tsrow ${b.isLow ? 'low' : ''}"><b>${esc(b.name.slice(0, -c.label.length - 1))}</b><span class="muted small">品牌合計・${b.n} 款</span>
-          <span class="tsv">${b.mixed ? '單位不一致，無法加總' : `${b.isLow ? icOf('warn', 'ic-s') : ''}${fmtNum(b.total)} ${esc(b.unit)}${b.low != null ? `<small>／門檻 ${fmtNum(b.low)}</small>` : ''}`}</span></div>`).join('')}</div>` : ''}
+          <span class="tsv">${b.mixed ? '單位不一致，無法加總' : `${fmtNum(b.total)} ${esc(b.unit)}${b.low != null ? `<small>／門檻 ${fmtNum(b.low)}</small>` : ''}`}</span>
+          ${b.isLow ? `<div class="tsbad">${lowBadge(b.name, b)}</div>` : ''}</div>`).join('')}</div>` : ''}
         <div class="card slist">${items.map(s => stockRow(s, catsById)).join('') || `<div class="muted small" style="padding:8px 0">目前沒有庫存</div>`}</div></div>`;
     }).join('');
     h += groups || `<div class="empty"><div class="big">${ic('box')}</div>${stockAll.length ? '沒有符合的品項' : '還沒有庫存紀錄<br>記下家裡有哪些貓砂、飼料、罐頭，<br>快用完時提醒補貨'}</div>`;
     if (nDone) h += `<label class="check showdone"><input type="checkbox" id="done" ${showDone ? 'checked' : ''}> 顯示已用完（${nDone}）</label>`;
     if (totalSpent) h += `<p class="muted small" style="text-align:center">${year} 年已記錄的花費：$${fmtNum(totalSpent)}</p>`;
-    h += `<p style="text-align:center;margin:6px 0 0"><a class="linkbtn small" href="#/supplies/cats?from=${encodeURIComponent('#/supplies?tab=stock')}">編輯類別</a></p>`;
+    h += `<p class="suplinks"><a class="linkbtn small" href="#/supplies/cats?from=${encodeURIComponent('#/supplies?tab=stock')}">編輯類別</a><a class="linkbtn small" href="#/supplies/names?from=${encodeURIComponent('#/supplies?tab=stock')}">品牌、商品與標籤</a></p>`;
     h += `<a class="fab" href="#/supply/new">＋ 新增品項</a>`;
   } else {
     const list = careAll.filter(mine).sort((a, b) => (nextCycle(a) || '9999').localeCompare(nextCycle(b) || '9999') || a.name.localeCompare(b.name, 'zh-Hant'));
@@ -341,9 +351,9 @@ async function viewSupplies(q) {
       const t = catTotals(await dbAll('supplies'), catLow)[s.cat];
       if (t && t.isLow) toast(`${supplyCat(s.cat).label}合計剩 ${fmtNum(t.total)} ${t.unit}，該補貨了`);
     }
-    if (act === 'use' && tagOf(s) && s.stock > 0) {
-      const t = tagTotals(await dbAll('supplies'), tagLow)[tagOf(s)];
-      if (t && t.isLow) toast(lowMsg(tagOf(s), t));
+    if (act === 'use' && remTags(s).length && s.stock > 0) {
+      const tt = tagTotals(await dbAll('supplies'), tagLow), lows = remTags(s).filter(k => tt[k]?.isLow);
+      if (lows.length) toast(lows.map(k => lowMsg(k, tt[k])).join('；'));
     }
     if (act === 'use' && brandOf(s) && s.stock > 0) {
       const t = brandTotals(await dbAll('supplies'), brandLow)[brandOf(s)];
@@ -438,7 +448,7 @@ async function openCareDone(s, after) {
       const t = catTotals(await dbAll('supplies'), catLow)[ck];
       if (t && t.isLow) msg += `；${supplyCat(ck).label}合計剩 ${fmtNum(t.total)} ${t.unit}，該補貨了`;
       const after2 = await dbAll('supplies'), tt = tagTotals(after2, await getTagLow());
-      [...new Set(used.map(u => tagOf(after2.find(x => x.id === u.id) || {})).filter(Boolean))].forEach(k => { if (tt[k]?.isLow) msg += '；' + lowMsg(k, tt[k]); });
+      [...new Set(used.flatMap(u => remTags(after2.find(x => x.id === u.id) || {})))].forEach(k => { if (tt[k]?.isLow) msg += '；' + lowMsg(k, tt[k]); });
       const bt = brandTotals(after2, await getBrandLow());
       [...new Set(used.map(u => brandOf(after2.find(x => x.id === u.id) || {})).filter(Boolean))].forEach(k => { if (bt[k]?.isLow) msg += '；' + lowMsg(bt[k].name, bt[k]); });
     }
@@ -527,9 +537,8 @@ async function viewSupplyForm(id, q) {
 }
 const applyLowDef = (s, d) => {
   if (!d || !['cat', 'item', 'tag', 'brand', 'none'].includes(d.lowBy)) return;
-  s.lowBy = d.lowBy === 'tag' && !d.tag ? 'item' : d.lowBy;
+  s.lowBy = d.lowBy;
   if ('lowAt' in d) s.lowAt = numOrNull(d.lowAt);
-  if (s.lowBy === 'tag') s.tag = d.tag; else delete s.tag;
 };
 
 // 共用：步進鈕、照片
@@ -626,8 +635,9 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   const ttots = tagTotals(all.filter(x => x.id !== s.id), tagLow), tagLowFor = t => t in tagLow ? tagLow[t] : (ttots[t]?.low ?? numOrNull(s.lowAt));
   const btots = brandTotals(all.filter(x => x.id !== s.id), brandLow), brandLowFor = k => k in brandLow ? brandLow[k] : (btots[k]?.low ?? numOrNull(s.lowAt));
   const curBK = () => { const b = el('sup_brand').value.trim(); return b ? brandKey(f.querySelector('input[name=cat]:checked').value, b) : ''; };
-  let curTag = tagOf(s) || (lowBy === 'tag' ? String(s.tag || '') : '');
-  if (curTag && !tags.includes(curTag)) tags.push(curTag);
+  let curTags = tagsOf(s), tagsTouched = false;
+  curTags.forEach(t => { if (!tags.includes(t)) tags.push(t); });
+  const tlVals = {}, tlTouched = new Set();   // 各標籤的門檻（同標籤共用）
   const stores = [...new Set(all.map(x => (x.store || '').trim()).filter(Boolean))];
   render(`<form id="f" class="sform">
     <div class="flabel flrow">類別<a class="linkbtn small" href="#/supplies/cats?from=${encodeURIComponent(location.hash)}">編輯類別</a></div>
@@ -641,6 +651,11 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
         <div class="specin"><input name="spec" inputmode="decimal" value="${numOf(s.spec) != null ? esc(String(s.spec)) : ''}" placeholder="例如 1.8" aria-label="規格">
           <input name="specUnit" value="${esc(s.specUnit || (SPEC_UNITS[s.cat] || [''])[0])}" aria-label="規格單位" maxlength="8"></div>
         <div class="specchips" id="specchips"></div>
+      </div>
+      <div class="tagrow">
+        <div class="spechd tghd"><span>標籤<small>（選填，可多選；同品牌同商品會一起套用）</small></span><a class="linkbtn small" href="#/supplies/names?from=${encodeURIComponent(location.hash)}">管理</a></div>
+        <div class="tagpick" id="tagpick"></div>
+        <div class="tagadd" id="tagadd" hidden><input id="tagnew" maxlength="12" placeholder="新標籤名稱" autocomplete="off"><button type="button" class="btn sm" id="tagcancel">取消</button><button type="button" class="btn sm primary" id="tagok">加入</button></div>
       </div>
     </div>
     <div class="flabel">庫存<small>（用掉時先扣最早到期的）</small></div>
@@ -664,10 +679,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
         <div class="frow lowset" data-for="item"><span>提醒門檻</span>${stepperHTML('lowAt', s.lowAt, s.unit, { label: '提醒門檻', ph: '不提醒' })}</div></div></label>
       <label class="lopt"><input type="radio" name="lowBy" value="tag" ${lowBy === 'tag' ? 'checked' : ''}><div><b>依標籤提醒</b>
         <div class="muted small">同標籤不分品牌加起來算，例如豆腐砂、台罐</div>
-        <div class="lowset" data-for="tag"><input type="hidden" name="tag" value="${esc(curTag)}">
-          <div class="tagpick" id="tagpick"></div>
-          <div class="tagadd" id="tagadd" hidden><input id="tagnew" maxlength="12" placeholder="新標籤名稱" autocomplete="off"><button type="button" class="btn sm primary" id="tagok">加入</button></div>
-          <div class="frow" id="tagthr"><span>提醒門檻</span>${stepperHTML('tagLow', curTag ? tagLowFor(curTag) : '', s.unit, { label: '標籤提醒門檻', ph: '不提醒' })}</div></div></div></label>
+        <div class="lowset" data-for="tag"><div id="tagthr"></div></div></div></label>
       <label class="lopt"><input type="radio" name="lowBy" value="none" ${lowBy === 'none' ? 'checked' : ''}><div><b>不提醒</b><div class="muted small">僅記錄庫存</div></div></label>
       <div class="muted small" id="lownote" style="padding-top:8px"></div>
     </div>
@@ -697,7 +709,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
 
   const f = $('#f'), el = n => f.elements.namedItem(n);
   let lowByTouched = false;
-  let prevCat = supplyCat(s.cat), catLowTouched = false, tagLowTouched = false, tagEdit = false, brandLowTouched = false, prevBK = '';
+  let prevCat = supplyCat(s.cat), catLowTouched = false, brandLowTouched = false, prevBK = '';
   // 分批列：數量＋有效期限；沒填數量的列不算（全部沒填＝不記庫存）
   const bRow = b => `<div class="brow"><div class="fstep" data-b><button type="button" data-d="-1" aria-label="減少">−</button>
       <input name="bq" inputmode="decimal" value="${b.qty ?? ''}" placeholder="不記" aria-label="數量"><span class="u">${esc(el('unit')?.value ?? s.unit ?? '')}</span>
@@ -738,11 +750,19 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     const bk = curBK(), bname = el('sup_brand').value.trim();
     // 品牌或類別換了：門檻沒動過就帶入這個品牌設定過的門檻
     if (bk !== prevBK) { if (bk && !brandLowTouched && (bk in brandLow || btots[bk])) el('brandLow').value = brandLowFor(bk) ?? ''; prevBK = bk; }
-    if (by === 'tag' && !curTag) note = '請選一個標籤（可以新增）';
+    // 同品牌同商品已經存過標籤：自動帶入（還沒自己點過標籤時）
+    if (!tagsTouched && !curTags.length) {
+      const twin = all.find(x => x.id !== s.id && !isCare(x) && el('sup_name').value.trim() && sameProduct(x, { brand: el('sup_brand').value, name: el('sup_name').value }) && tagsOf(x).length);
+      if (twin) { curTags = tagsOf(twin); curTags.forEach(t => { if (!tags.includes(t)) tags.push(t); }); tagUI(); }
+    }
+    drawThr();
+    if (by === 'tag' && !curTags.length) note = '請在上方「標籤」選一個或多個';
     else if (by === 'brand' && !bk) note = '請在上方填品牌';
     else if (by !== 'none') {
-      const n = numOf(el(by === 'cat' ? 'catLow' : by === 'tag' ? 'tagLow' : by === 'brand' ? 'brandLow' : 'lowAt').value);
-      note = n == null ? '門檻空白，不會提醒。' : `${by === 'cat' ? c.label + '合計' : by === 'tag' ? curTag + '合計' : by === 'brand' ? `${bname} ${c.label}合計` : '庫存'}剩 ${fmtNum(n)} ${unit || '個'}以下時提醒`;
+      const n = by === 'tag' ? null : numOf(el(by === 'cat' ? 'catLow' : by === 'brand' ? 'brandLow' : 'lowAt').value);
+      note = by === 'tag' ? (curTags.length > 1 ? '每個標籤各自加總，剩下的數量到各自的門檻時提醒（同標籤共用門檻）' : '')
+        : n == null ? '門檻空白，不會提醒。' : `${by === 'cat' ? c.label + '合計' : by === 'brand' ? `${bname} ${c.label}合計` : '庫存'}剩 ${fmtNum(n)} ${unit || '個'}以下時提醒`;
+      if (by === 'tag' && curTags.length === 1) { const v = numOf(tlVals[curTags[0]]); note = v == null ? '門檻空白，不會提醒。' : `${curTags[0]}合計剩 ${fmtNum(v)} ${unit || '個'}以下時提醒（同標籤共用這個門檻）`; }
     }
     if (by === 'brand' && bk) {
       const same = all.filter(x => x.id !== s.id && brandOf(x) === bk);
@@ -751,15 +771,12 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
       if (same.length) note += `\n這個品牌的${c.label}另外還有 ${same.length} 款`;
       if (units.size > 1) note += `\n同品牌商品的單位不一致（${[...units].join('、')}），單位不同無法加總，請改成相同單位。`;
     }
-    $('#tagthr').hidden = !curTag;
-    if (by === 'tag' && curTag) {
-      const units = new Set(all.filter(x => x.id !== s.id && tagOf(x) === curTag).map(x => (x.unit || supplyCat(x.cat).unit).trim()));
-      units.add(unit || c.unit);
-      note += '（同標籤共用這個門檻）';
-      const others = all.filter(x => x.id !== s.id && tagOf(x) === curTag).length;
-      if (others) note += `\n這個標籤另外還有 ${others} 款`;
-      if (units.size > 1) note += `\n同標籤商品的單位不一致（${[...units].join('、')}），單位不同無法加總，請改成相同單位。`;
-    }
+    if (by === 'tag') curTags.forEach(t => {
+      const same = all.filter(x => x.id !== s.id && remTags(x).includes(t));
+      const units = new Set(same.map(x => (x.unit || supplyCat(x.cat).unit).trim())); units.add(unit || c.unit);
+      if (same.length) note += `\n「${t}」另外還有 ${same.length} 款`;
+      if (units.size > 1) note += `\n「${t}」的商品單位不一致（${[...units].join('、')}），單位不同無法加總，請改成相同單位。`;
+    });
     if (by === 'cat') {
       // 同類別「依類別提醒」的品項單位要一樣才能加總
       const units = new Set(all.filter(x => x.id !== s.id && catKeyOf(x) === c.k && !isCare(x) && lowByOf(x) === 'cat').map(x => (x.unit || c.unit).trim()));
@@ -768,53 +785,60 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
       if (units.size > 1) note += `\n同類商品的單位不一致（${[...units].join('、')}），單位不同無法加總，請改成相同單位。`;
     }
     $('#lownote').textContent = note;
-    const okName = !!el('sup_name').value.trim(), okTag = by !== 'tag' || !!curTag, okBrand = by !== 'brand' || !!bk;
+    const okName = !!el('sup_name').value.trim(), okTag = by !== 'tag' || curTags.length > 0, okBrand = by !== 'brand' || !!bk;
     $('#savebtn').disabled = !(okName && okTag && okBrand);
-    $('#savehint').textContent = !okName ? '請輸入商品名稱' : !okTag ? '請選一個標籤' : !okBrand ? '依品牌提醒要填品牌' : '';
+    $('#savehint').textContent = !okName ? '請輸入商品名稱' : !okTag ? '依標籤提醒要選標籤' : !okBrand ? '依品牌提醒要填品牌' : '';
   };
-  // 標籤：點一下選（再點取消），「＋ 新增」加自己的，「編輯」時點標籤移除（已設定這個標籤的物品不受影響）
-  const tagUI = () => {
-    $('#tagpick').innerHTML = tags.map(t => `<button type="button" class="tagbtn ${t === curTag ? 'on' : ''}" data-t="${esc(t)}">${esc(t)}${tagEdit ? ' ×' : ''}</button>`).join('')
-      + (tagEdit ? '' : `<button type="button" class="tagbtn add" data-add>＋ 新增</button>`)
-      + `<button type="button" class="linkbtn small" data-edit>${tagEdit ? '完成' : '編輯'}</button>`;
-    $('#tagpick').classList.toggle('editing', tagEdit);
-  };
-  const setTag = t => {
-    curTag = t; el('tag').value = t;
-    if (t && !tagLowTouched) el('tagLow').value = tagLowFor(t) ?? '';
-    tagUI(); sync();
-  };
+  // 標籤：點一下選、再點取消（可多選），「＋ 新增」加自己的；改名、刪除在「管理」頁
+  function tagUI() {
+    $('#tagpick').innerHTML = tags.map(t => `<button type="button" class="tagbtn ${curTags.includes(t) ? 'on' : ''}" data-t="${esc(t)}">${esc(t)}</button>`).join('')
+      + `<button type="button" class="tagbtn add" data-add>＋ 新增</button>`;
+  }
+  // 依標籤提醒：每個選到的標籤一個門檻
+  function drawThr() {
+    const box = $('#tagthr'), unit = el('unit').value.trim();
+    curTags.forEach(t => { if (!(t in tlVals)) tlVals[t] = tagLowFor(t) ?? ''; });
+    const key = curTags.join('\u0001') + '|' + unit;
+    if (box.dataset.k === key) return;
+    box.dataset.k = key;
+    box.innerHTML = curTags.length ? curTags.map(t => `<div class="frow"><span>${esc(t)}<small class="muted">合計門檻</small></span>
+      <div class="fstep" data-b data-tl="${esc(t)}"><button type="button" data-d="-1" aria-label="減少">−</button><input inputmode="decimal" value="${esc(String(tlVals[t] ?? ''))}" placeholder="不提醒" aria-label="${esc(t)}提醒門檻"><span class="u">${esc(unit)}</span><button type="button" data-d="1" aria-label="增加">＋</button></div></div>`).join('')
+      : '<div class="muted small" style="padding:8px 0 2px">請先在上方「標籤」選一個或多個</div>';
+  }
+  $('#tagthr').addEventListener('click', e => {
+    const b = e.target.closest('button[data-d]'); if (!b) return;
+    const st = b.closest('[data-tl]'), i = st.querySelector('input'), t = st.dataset.tl;
+    i.value = fmtNum(Math.max(0, (numOf(i.value) ?? 0) + +b.dataset.d)); tlVals[t] = i.value; tlTouched.add(t); sync();
+  });
+  $('#tagthr').addEventListener('input', e => { const st = e.target.closest('[data-tl]'); if (st) { tlVals[st.dataset.tl] = e.target.value; tlTouched.add(st.dataset.tl); } });
   const saveTags = () => dbPut('kv', tags.slice(), 'supTags');
-  $('#tagpick').addEventListener('click', async e => {
+  $('#tagpick').addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.edit != null) { tagEdit = !tagEdit; $('#tagadd').hidden = true; return tagUI(); }
     if (b.dataset.add != null) { $('#tagadd').hidden = false; $('#tagnew').focus(); return; }
     const t = b.dataset.t;
-    if (tagEdit) {
-      if (!await askConfirm(`移除標籤「${t}」？\n已設定這個標籤的物品照常計算。`, { ok: '移除', danger: true })) return;
-      tags.splice(tags.indexOf(t), 1); await saveTags();
-      if (t === curTag) setTag(''); else tagUI();
-      return;
-    }
-    setTag(t === curTag ? '' : t);
+    tagsTouched = true;
+    curTags = curTags.includes(t) ? curTags.filter(x => x !== t) : [...curTags, t];
+    tagUI(); sync();
   });
   const addTag = async () => {
     const t = $('#tagnew').value.trim().replace(/\s+/g, ' ');
     if (!t) return;
     if (!tags.includes(t)) { tags.push(t); await saveTags(); }
-    $('#tagnew').value = ''; $('#tagadd').hidden = true; setTag(t);
+    tagsTouched = true;
+    if (!curTags.includes(t)) curTags = [...curTags, t];
+    $('#tagnew').value = ''; $('#tagadd').hidden = true; tagUI(); sync();
   };
   $('#tagok').onclick = addTag;
+  $('#tagcancel').onclick = () => { $('#tagnew').value = ''; $('#tagadd').hidden = true; };
   $('#tagnew').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addTag(); } });
   tagUI();
   wireForm(f, sync);
-  el('tagLow').addEventListener('input', () => { tagLowTouched = true; });
   el('brandLow').addEventListener('input', () => { brandLowTouched = true; });
   $$('input[name=lowBy]', f).forEach(r => r.addEventListener('change', () => { lowByTouched = true; }));
   prevBK = curBK();
   el('catLow').addEventListener('input', () => { catLowTouched = true; });
-  $$('.fstep button', f).forEach(b => b.addEventListener('click', () => { const n = b.closest('.fstep').querySelector('input').name; if (n === 'catLow') catLowTouched = true; if (n === 'tagLow') tagLowTouched = true; if (n === 'brandLow') brandLowTouched = true; }));
+  $$('.fstep button', f).forEach(b => b.addEventListener('click', () => { const n = b.closest('.fstep').querySelector('input').name; if (n === 'catLow') catLowTouched = true; if (n === 'brandLow') brandLowTouched = true; }));
   $$('input[name=cat]', f).forEach(r => r.addEventListener('change', () => {
     const c = supplyCat(r.value), d = catDef(c.k), pd = catDef(prevCat.k);
     if (!el('unit').value || el('unit').value === prevCat.unit) el('unit').value = c.unit;
@@ -828,7 +852,6 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
         const by = t.lowBy || (c.k === 'litter' ? 'cat' : 'item');
         f.querySelector(`input[name=lowBy][value=${by}]`).checked = true;
         el('lowAt').value = t.lowAt ?? '';
-        if (by === 'tag') { if (t.tag && !tags.includes(t.tag)) tags.push(t.tag); setTag(t.tag); } else if (curTag) setTag('');
       }
     }
     if (!catLowTouched) el('catLow').value = lowFor(c.k) ?? '';
@@ -864,7 +887,9 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     else { delete o.spec; delete o.specUnit; }
     o.mode = 'stock'; o.lowBy = str('lowBy') || 'item';
     if (o.lowBy === 'brand' && !o.brand) o.lowBy = 'item';
-    if (o.lowBy === 'tag' && str('tag')) o.tag = str('tag'); else { delete o.tag; if (o.lowBy === 'tag') o.lowBy = 'item'; }
+    delete o.tag;
+    if (curTags.length) o.tags = curTags.slice(); else delete o.tags;
+    if (o.lowBy === 'tag' && !curTags.length) o.lowBy = 'item';
     o.catIds = catIdsOf(fd, s);
     o.photo = photo;
     return o;
@@ -876,9 +901,20 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     if (cur[o.cat] !== v) await dbPut('kv', { ...cur, [o.cat]: v }, 'supCatLow');
   };
   const saveTagLow = async o => {
-    if (o.lowBy !== 'tag' || !o.tag) return;
-    const v = numOrNull(String(el('tagLow').value).trim()), cur = await getTagLow();
-    if (cur[o.tag] !== v) await dbPut('kv', { ...cur, [o.tag]: v }, 'supTagLow');
+    if (o.lowBy !== 'tag') return;
+    const cur = await getTagLow(), nx = { ...cur };
+    (o.tags || []).forEach(t => { const v = numOrNull(String(tlVals[t] ?? '').trim()); if (tlTouched.has(t) || !(t in cur)) nx[t] = v; });
+    if (JSON.stringify(nx) !== JSON.stringify(cur)) await dbPut('kv', nx, 'supTagLow');
+  };
+  // 同品牌同商品的其他物品：標籤一起改成一樣
+  const syncTwins = async o => {
+    for (const x of await dbAll('supplies')) {
+      if (x.id === o.id || isCare(x) || !sameProduct(x, o)) continue;
+      if (JSON.stringify(tagsOf(x)) === JSON.stringify(o.tags || [])) continue;
+      const y = { ...x }; delete y.tag;
+      if ((o.tags || []).length) y.tags = o.tags.slice(); else { delete y.tags; if (y.lowBy === 'tag') y.lowBy = 'item'; }
+      await dbPut('supplies', y);
+    }
   };
   const saveBrandLow = async o => {
     if (o.lowBy !== 'brand' || !o.brand) return;
@@ -889,8 +925,8 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     e.preventDefault();
     const o = collect();
     if (!o.name) return toast('請先填款式／名稱');
-    await dbPut('supplies', o); await saveCatLow(o); await saveTagLow(o); await saveBrandLow(o);
-    const ld = await getLowDef(), nd = { lowBy: o.lowBy, lowAt: o.lowAt ?? null, ...(o.lowBy === 'tag' ? { tag: o.tag } : {}) };
+    await dbPut('supplies', o); await saveCatLow(o); await saveTagLow(o); await saveBrandLow(o); await syncTwins(o);
+    const ld = await getLowDef(), nd = { lowBy: o.lowBy, lowAt: o.lowAt ?? null };
     if (JSON.stringify(ld[o.cat]) !== JSON.stringify(nd)) await dbPut('kv', { ...ld, [o.cat]: nd }, 'supLowDef');
     toast('已儲存');
     location.hash = '#/supplies';
@@ -1084,4 +1120,137 @@ function wireSuggest(f, pool, after) {
       box.hidden = true; after && after();
     });
   }
+}
+
+/* ---------- 品牌、商品與標籤（v159，#/supplies/names）：改名稱、標籤後同名的物品全部一起套用 ---------- */
+async function viewSupNames(q) {
+  const from = q.get('from') || '', back = /^#\/suppl/.test(from) ? from : '#/supplies?tab=stock';
+  const all = (await dbAll('supplies')).filter(s => !isCare(s)), tags = await getTags();
+  tagsOfAll(all).forEach(t => { if (!tags.includes(t)) tags.push(t); });
+  // 品牌分組（不分大小寫、多餘空白），顯示最常用的寫法
+  const groups = new Map();
+  for (const s of all) {
+    const bk = normName(s.brand);
+    if (!groups.has(bk)) groups.set(bk, { key: bk, names: new Map(), spell: {} });
+    const g = groups.get(bk), b = String(s.brand || '').trim();
+    g.spell[b] = (g.spell[b] || 0) + 1;
+    const nk = normName(s.name);
+    if (!g.names.has(nk)) g.names.set(nk, { key: nk, items: [] });
+    g.names.get(nk).items.push(s);
+  }
+  const spellOf = g => Object.entries(g.spell).sort((a, b) => b[1] - a[1])[0][0];
+  const list = [...groups.values()].sort((a, b) => (a.key === '') - (b.key === '') || spellOf(a).localeCompare(spellOf(b), 'zh-Hant'));
+  const open = new Set((q.get('open') || '').split('\u0001').filter(Boolean));
+  const tagCnt = t => all.filter(s => tagsOf(s).includes(t)).length;
+  render(`<p class="muted small" style="margin:4px 2px 10px">改這裡的名稱或標籤，同名的物品會全部一起改。</p>
+    <div class="sethd">品牌與商品</div>
+    ${list.length ? `<div class="setlist" id="nmb">${list.map(g => {
+      const b = spellOf(g), ns = [...g.names.values()].sort((x, y) => x.items[0].name.localeCompare(y.items[0].name, 'zh-Hant')), on = open.has(g.key) || list.length === 1;
+      return `<div class="nmgrp"><button type="button" class="setrow" data-g="${esc(g.key)}"><span class="settx"><b>${b ? esc(b) : '<span class="muted">（沒填品牌）</span>'}</b><small>${ns.length} 種商品・${ns.reduce((n, x) => n + x.items.length, 0)} 筆</small></span><span class="setchev${on ? ' dn' : ''}">${ic('chev')}</span></button>
+        ${on ? `<div class="nmsub">${b ? `<button type="button" class="nmrow nmbrand" data-brand="${esc(g.key)}"><span>${ic('pencil', 'ic-s')} 修改品牌名稱</span></button>` : ''}
+          ${ns.map(n => { const s0 = n.items[0], tg = [...new Set(n.items.flatMap(tagsOf))];
+            return `<button type="button" class="nmrow" data-brand="${esc(g.key)}" data-name="${esc(n.key)}"><span class="settx"><b>${esc(s0.name)}</b>
+              <small>${esc(supplyCat(s0.cat).label)}${n.items.length > 1 ? `・${n.items.length} 筆` : ''}</small>${tg.length ? `<span class="nmtags">${tg.map(t => `<span class="stag">${esc(t)}</span>`).join('')}</span>` : ''}</span>${setChev()}</button>`; }).join('')}</div>` : ''}</div>`;
+    }).join('')}</div>` : '<div class="setlist setpad muted small">還沒有物品</div>'}
+    <div class="sethd">標籤</div>
+    <div class="setlist" id="nmt">${tags.map(t => `<button type="button" class="setrow" data-tag="${esc(t)}"><span class="settx"><b>${esc(t)}</b><small>${tagCnt(t) ? `${tagCnt(t)} 筆物品` : '還沒有物品'}</small></span>${setChev()}</button>`).join('')}
+      <button type="button" class="setrow" id="nmadd"><span class="settx"><b class="accent">＋ 新增標籤</b></span></button></div>`,
+    { title: '品牌、商品與標籤', back });
+  const reload = extra => { const u = new URLSearchParams(q); if (extra != null) u.set('open', extra); goReplace('#/supplies/names?' + u.toString()); };
+  $('#nmb')?.addEventListener('click', e => {
+    const g = e.target.closest('[data-g]');
+    if (g) { const k = g.dataset.g; open.has(k) ? open.delete(k) : open.add(k); return reload([...open].join('\u0001')); }
+    const r = e.target.closest('.nmrow'); if (!r) return;
+    const grp = groups.get(r.dataset.brand);
+    if (r.classList.contains('nmbrand')) return nmBrandSheet(spellOf(grp), [...grp.names.values()].flatMap(n => n.items), () => reload());
+    nmProductSheet(grp.names.get(r.dataset.name).items, tags, () => reload());
+  });
+  $('#nmt').addEventListener('click', e => {
+    if (e.target.closest('#nmadd')) return nmTagSheet(null, tags, all, () => reload());
+    const r = e.target.closest('[data-tag]'); if (r) nmTagSheet(r.dataset.tag, tags, all, () => reload());
+  });
+}
+const tagsOfAll = all => [...new Set(all.flatMap(tagsOf))];
+function nmSheet(title, body, onOk, extra = '') {
+  const ov = document.createElement('div');
+  ov.className = 'sheet-ov';
+  ov.innerHTML = `<form class="sheet nmsheet" role="dialog" aria-label="${esc(title)}"><div class="grab"></div><h2 style="margin:0 0 12px">${esc(title)}</h2>${body}${extra}
+    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div></form>`;
+  document.body.appendChild(ov);
+  requestAnimationFrame(() => ov.classList.add('on'));
+  const f = ov.querySelector('form'), close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
+  ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-a=cancel]')) close(); });
+  f.onsubmit = async e => { e.preventDefault(); if (await onOk(f) !== false) close(); };
+  return { ov, f, close };
+}
+// 改品牌名稱：這個品牌的物品全部改，依品牌提醒的門檻跟著搬
+function nmBrandSheet(brand, items, after) {
+  nmSheet('修改品牌名稱', `<label class="field"><span>品牌名稱</span><input name="v" value="${esc(brand)}" maxlength="40" required autocomplete="off"></label>
+    <p class="muted small" style="margin:6px 0 0">${items.length} 筆物品會一起改。</p>`, async f => {
+    const v = f.elements.namedItem('v').value.trim().replace(/\s+/g, ' ');
+    if (!v) { toast('請輸入品牌名稱'); return false; }
+    if (v === brand) return;
+    const bl = await getBrandLow(), nb = { ...bl };
+    for (const s of items) {
+      const ok = brandKey(catKeyOf(s), s.brand), nk = brandKey(catKeyOf(s), v);
+      if (ok in bl && !(nk in nb)) nb[nk] = bl[ok];
+      await dbPut('supplies', { ...s, brand: v });
+    }
+    if (JSON.stringify(nb) !== JSON.stringify(bl)) await dbPut('kv', nb, 'supBrandLow');
+    toast(`已改成「${v}」`); after();
+  });
+}
+// 改商品名稱與標籤：同品牌同商品的物品全部一起改
+function nmProductSheet(items, tags, after) {
+  const s0 = items[0];
+  let cur = [...new Set(items.flatMap(tagsOf))];
+  const pick = () => tags.map(t => `<button type="button" class="tagbtn ${cur.includes(t) ? 'on' : ''}" data-t="${esc(t)}">${esc(t)}</button>`).join('');
+  const { ov } = nmSheet('修改商品', `<label class="field"><span>商品名稱${s0.brand ? `<small class="muted">（${esc(s0.brand)}）</small>` : ''}</span><input name="v" value="${esc(s0.name)}" maxlength="60" required autocomplete="off"></label>
+    <div class="flabel" style="margin-top:12px">標籤<small>（可多選）</small></div><div class="tagpick" id="nmpick">${pick()}</div>
+    <p class="muted small" style="margin:8px 0 0">${items.length > 1 ? `${items.length} 筆同名的物品會一起改。` : ''}</p>`, async f => {
+    const v = f.elements.namedItem('v').value.trim().replace(/\s+/g, ' ');
+    if (!v) { toast('請輸入商品名稱'); return false; }
+    for (const s of items) {
+      const y = { ...s, name: v }; delete y.tag;
+      if (cur.length) y.tags = cur.slice(); else { delete y.tags; if (y.lowBy === 'tag') y.lowBy = 'item'; }
+      await dbPut('supplies', y);
+    }
+    toast('已儲存'); after();
+  });
+  $('#nmpick', ov).addEventListener('click', e => {
+    const b = e.target.closest('[data-t]'); if (!b) return;
+    const t = b.dataset.t; cur = cur.includes(t) ? cur.filter(x => x !== t) : [...cur, t];
+    $('#nmpick', ov).innerHTML = pick();
+  });
+}
+// 標籤：新增、改名（物品與門檻一起改）、刪除（從物品拿掉）
+function nmTagSheet(tag, tags, all, after) {
+  const used = tag ? all.filter(s => tagsOf(s).includes(tag)) : [];
+  const { ov, close } = nmSheet(tag ? '修改標籤' : '新增標籤', `<label class="field"><span>標籤名稱</span><input name="v" value="${esc(tag || '')}" maxlength="12" required autocomplete="off" placeholder="例如：豆腐砂"></label>
+    ${tag ? `<p class="muted small" style="margin:6px 0 0">${used.length ? `${used.length} 筆物品有這個標籤，改名會一起改。` : '還沒有物品用這個標籤。'}</p>` : ''}`, async f => {
+    const v = f.elements.namedItem('v').value.trim().replace(/\s+/g, ' ');
+    if (!v) { toast('請輸入標籤名稱'); return false; }
+    if (v !== tag && tags.includes(v) && !tag) { toast('已經有這個標籤'); return false; }
+    const list = tags.slice();
+    if (!tag) { list.push(v); await dbPut('kv', list, 'supTags'); toast('已新增標籤'); return after(); }
+    if (v === tag) return;
+    const i = list.indexOf(tag); if (i >= 0) list.splice(i, 1, ...(list.includes(v) ? [] : [v]));
+    await dbPut('kv', list, 'supTags');
+    const tl = await getTagLow();
+    if (tag in tl) { const nx = { ...tl }; if (!(v in nx)) nx[v] = tl[tag]; delete nx[tag]; await dbPut('kv', nx, 'supTagLow'); }
+    for (const s of used) { const y = { ...s }; delete y.tag; y.tags = [...new Set(tagsOf(s).map(t => t === tag ? v : t))]; await dbPut('supplies', y); }
+    toast(`已改成「${v}」`); after();
+  }, tag ? `<button type="button" class="btn danger" id="nmdel" style="width:100%;margin-top:16px">刪除這個標籤</button>` : '');
+  const del = $('#nmdel', ov);
+  if (del) del.onclick = async () => {
+    if (!await askConfirm(`刪除標籤「${tag}」？${used.length ? `\n${used.length} 筆物品會拿掉這個標籤，物品本身不會刪除。` : ''}`, { ok: '刪除', danger: true })) return;
+    await dbPut('kv', tags.filter(t => t !== tag), 'supTags');
+    const tl = await getTagLow(); if (tag in tl) { const nx = { ...tl }; delete nx[tag]; await dbPut('kv', nx, 'supTagLow'); }
+    for (const s of used) {
+      const y = { ...s }; delete y.tag; const rest = tagsOf(s).filter(t => t !== tag);
+      if (rest.length) y.tags = rest; else { delete y.tags; if (y.lowBy === 'tag') y.lowBy = 'item'; }
+      await dbPut('supplies', y);
+    }
+    toast('已刪除標籤'); close(); after();
+  };
 }

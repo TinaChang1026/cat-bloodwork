@@ -710,6 +710,7 @@ async function route() {
     if (p[0] === 'report') return await gotoReport(p[1], q);
     if (p[0] === 'event' && p[1] === 'new') return await viewEventForm(null, q.get('cat'), q.get('date'), q.get('type'), q.get('range'), q);
     if (p[0] === 'supplies' && p[1] === 'cats') return await viewSupCats(q);
+    if (p[0] === 'supplies' && p[1] === 'names') return await viewSupNames(q);
     if (p[0] === 'supplies') return await viewSupplies(q);
     if (p[0] === 'log') { q.set('sec', 'daily'); return goReplace('#/rec?' + q); }
     if (p[0] === 'rec') return await viewRecords(q);

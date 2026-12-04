@@ -1603,3 +1603,33 @@ body.setmode:not(:has(.savebar)):not(:has(.rsbar)):not(:has(.fab)) { padding-bot
 .wctrl .chips-nav::-webkit-scrollbar { display: none; }
 .wctrl .chipbtn { padding-left: 10px; padding-right: 10px; }
 .wctrl .unitseg button { padding: 5px 9px; }
+
+/* v159 標籤列（商品資訊裡）、警告統一成小標籤、品牌與標籤管理頁 */
+.tagrow { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.tghd { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.tghd small { font-weight: 400; }
+.tagpick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 0; }
+.tagbtn { display: inline-flex; align-items: center; justify-content: center; height: 34px; padding: 0 12px; line-height: 1; border-radius: 999px; box-sizing: border-box; }
+.tagbtn.add { border: 1px dashed var(--accent-ink); background: transparent; }
+.tagadd { margin-top: 8px; align-items: center; }
+.tagadd .btn { flex: none; }
+.lowset[data-for=tag] .frow > span { display: flex; flex-direction: column; }
+.lowset[data-for=tag] .frow small { font-size: 12px; }
+.sghead.low > span:last-child { color: var(--text-2); font-weight: 400; }
+.sgalert { margin: 0 4px 8px; }
+.sgalert .badge, .tsbad .badge { white-space: normal; }
+.tsrow { flex-wrap: wrap; }
+.tsbad { flex-basis: 100%; }
+.tsrow.low .tsv { color: inherit; }
+.suplinks { display: flex; justify-content: center; gap: 18px; margin: 6px 0 0; }
+.nmsub { padding: 0 0 4px 12px; border-top: 1px solid var(--line); }
+.nmrow { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 10px 12px 10px 4px; font: inherit; color: var(--text); }
+.nmrow:last-child { border-bottom: 0; }
+.nmrow .settx { flex: 1; min-width: 0; }
+.nmbrand { color: var(--accent-ink); font-size: 14px; }
+.nmbrand span { display: inline-flex; align-items: center; gap: 6px; }
+.nmtags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.accent { color: var(--accent-ink); }
+.setchev.dn .ic { transform: none; }
+.sghead.low > span:last-child { color: var(--text-2); font-weight: 400; }
+.sglow { display: none; }
