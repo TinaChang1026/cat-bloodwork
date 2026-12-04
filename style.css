@@ -1594,7 +1594,7 @@ body.setmode:not(:has(.savebar)):not(:has(.rsbar)):not(:has(.fab)) { padding-bot
 /* v157 紀錄頁篩選只有類型、日期兩個：左右各半，日期靠右邊 */
 .filt3 { grid-template-columns: 1fr 1fr; }
 /* v157 管理頁「所有貓咪」和紀錄頁篩選同一種樣式（整列寬、上下箭頭） */
-.filters select#forCat { flex: 1; width: 100%; -webkit-appearance: none; appearance: none; height: 44px; padding: 0 30px 0 12px; border-radius: 12px; border: 1px solid var(--line); background-color: var(--surface); font-size: 16px; font-weight: 700; color: var(--text);
+.filters select#forCat, .filters select#forKind { flex: 1; width: 100%; -webkit-appearance: none; appearance: none; height: 44px; padding: 0 30px 0 12px; border-radius: 12px; border: 1px solid var(--line); background-color: var(--surface); font-size: 16px; font-weight: 700; color: var(--text);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m8 9.5 4-4 4 4M8 14.5l4 4 4-4'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 8px center; background-size: 18px; }
 /* v157 體重頁：期間在左、單位在右，同一排 */
@@ -1646,3 +1646,6 @@ body.setmode:not(:has(.savebar)):not(:has(.rsbar)):not(:has(.fab)) { padding-bot
 .pfv { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; word-break: break-word; }
 .pfv b { font-weight: 600; }
 .pfv small { color: var(--text-2); font-size: 12px; }
+
+/* v161 物品庫存類別篩選，樣式同所有貓咪下拉 */
+.filters select#forKind { width: 100%; }

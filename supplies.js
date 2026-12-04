@@ -279,8 +279,8 @@ function careCard(s) {
 async function viewSupplies(q) {
   const [all, cats, catLow, tagLow, brandLow] = await Promise.all([dbAll('supplies'), dbAll('cats'), getCatLow(), getTagLow(), getBrandLow()]);
   const catsById = Object.fromEntries(cats.map(c => [c.id, c]));
-  const tab = q.get('tab') === 'care' ? 'care' : 'stock', showDone = q.get('done') === '1', forCat = q.get('cat') || '';
-  const url = ch => '#/supplies?' + new URLSearchParams(Object.entries({ tab, done: showDone ? '1' : '', cat: forCat, ...ch }).filter(([, v]) => v && v !== 'stock')).toString();
+  const tab = q.get('tab') === 'care' ? 'care' : 'stock', showDone = q.get('done') === '1', forCat = q.get('cat') || '', forKind = q.get('k') || '';
+  const url = ch => '#/supplies?' + new URLSearchParams(Object.entries({ tab, done: showDone ? '1' : '', cat: forCat, k: forKind, ...ch }).filter(([, v]) => v && v !== 'stock')).toString();
   const mine = s => !forCat || !(s.catIds || []).length || (s.catIds || []).includes(forCat);
   const stockAll = all.filter(s => !isCare(s)), careAll = all.filter(isCare);
   const totals = catTotals(all, catLow);
@@ -293,18 +293,21 @@ async function viewSupplies(q) {
 
   let h = `<nav class="seg segc suptabs">${[['stock', '物品庫存', nStock], ['care', '日常管理', nCare]].map(([k, l, n]) =>
     `<button type="button" data-tab="${k}" class="${k === tab ? 'on' : ''}">${l}${n ? `<span class="cnt">${n}</span>` : ''}</button>`).join('')}</nav>`;
-  if (cats.length > 1 && all.length) h += `<div class="filters"><select id="forCat"><option value="">所有貓咪</option>${cats.map(c => `<option value="${c.id}" ${c.id === forCat ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>`;
+  // 物品庫存依類別篩選（v161，網址 k）；日常管理依貓咪篩選
+  const kinds = SUPPLY_CATS.map(c => [c, stockAll.filter(s => catKeyOf(s) === c.k && (showDone || !isDone(s))).length]).filter(([, n]) => n);
+  if (tab === 'stock' && kinds.length > 1) h += `<div class="filters"><select id="forKind" aria-label="類別"><option value="">全部（${kinds.reduce((t, [, n]) => t + n, 0)}）</option>${kinds.map(([c, n]) => `<option value="${c.k}" ${c.k === forKind ? 'selected' : ''}>${esc(c.label)}（${n}）</option>`).join('')}</select></div>`;
+  if (tab === 'care' && cats.length > 1 && careAll.length) h += `<div class="filters"><select id="forCat"><option value="">所有貓咪</option>${cats.map(c => `<option value="${c.id}" ${c.id === forCat ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>`;
 
   if (tab === 'stock') {
-    const nDone = stockAll.filter(s => isDone(s) && mine(s)).length;
+    const nDone = stockAll.filter(s => isDone(s) && (!forKind || catKeyOf(s) === forKind)).length;
     // 依標籤提醒的合計（v151）：快用完的排前面
     const tl = Object.entries(ttot).sort((a, b) => (b[1].isLow - a[1].isLow) || a[0].localeCompare(b[0], 'zh-Hant'));
-    if (tl.length) h += `<div class="sgroup"><div class="sghead"><span>${icOf('list', 'ic-s')} 標籤合計</span><span>${tl.length} 個標籤</span></div>
+    if (tl.length && !forKind) h += `<div class="sgroup"><div class="sghead"><span>${icOf('list', 'ic-s')} 標籤合計</span><span>${tl.length} 個標籤</span></div>
       <div class="card tagsum">${tl.map(([k, t]) => `<div class="tsrow ${t.isLow ? 'low' : ''}"><span class="stag">${esc(k)}</span><span class="muted small">${t.n} 款</span>
         <span class="tsv">${t.mixed ? '單位不一致，無法加總' : `${fmtNum(t.total)} ${esc(t.unit)}${t.low != null ? `<small>／門檻 ${fmtNum(t.low)}</small>` : ''}`}</span>
         ${t.isLow ? `<div class="tsbad">${lowBadge(k, t)}</div>` : ''}</div>`).join('')}</div></div>`;
-    const groups = SUPPLY_CATS.map(c => {
-      const items = stockAll.filter(s => catKeyOf(s) === c.k && mine(s) && (showDone || !isDone(s)));
+    const groups = SUPPLY_CATS.filter(c => !forKind || c.k === forKind).map(c => {
+      const items = stockAll.filter(s => catKeyOf(s) === c.k && (showDone || !isDone(s)));
       const t = totals[c.k];
       // 這一類依品牌提醒的合計（v152）
       const bl = Object.values(btot).filter(b => b.cat === c.k).sort((a, b) => (b.isLow - a.isLow) || a.name.localeCompare(b.name, 'zh-Hant'));
@@ -336,6 +339,7 @@ async function viewSupplies(q) {
   $$('.suptabs [data-tab]').forEach(b => b.onclick = () => location.replace(url({ tab: b.dataset.tab, done: '' })));
   $('#done') && ($('#done').onchange = e => location.replace(url({ done: e.target.checked ? '1' : '' })));
   $('#forCat') && ($('#forCat').onchange = e => location.replace(url({ cat: e.target.value })));
+  $('#forKind') && ($('#forKind').onchange = e => location.replace(url({ k: e.target.value })));
   $$('.sup [data-act]').forEach(b => b.onclick = async ev => {
     ev.preventDefault(); ev.stopPropagation();
     const id = b.closest('.sup').dataset.id, s = await dbGet('supplies', id), act = b.dataset.act;
