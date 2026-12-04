@@ -1688,3 +1688,5 @@ body.setmode:not(:has(.savebar)):not(:has(.rsbar)):not(:has(.fab)) { padding-bot
 .srow .supname > .muted { font-weight: 400; margin-top: 4px; }
 /* v178 字重：商品名稱（700）＞品牌（500）＞資訊（400） */
 .srow .supname .sbrand { font-weight: 500; }
+/* v181 html 也用頁面底色（重新載入、捲到邊緣時不會露出白色） */
+html { background: var(--bg); }
