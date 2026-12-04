@@ -1119,3 +1119,10 @@ body.setmode.formmode .bottomnav { display: none; }
 .rsdone .seti.big { width: 56px; height: 56px; border-radius: 16px; margin: 0 auto 8px; }
 .rsdone .seti.big .ic { width: 30px; height: 30px; }
 .setkv .bad { color: var(--critical); }
+
+/* ===== v81 事件表單 ===== */
+#f textarea.autogrow { min-height: 120px; resize: none; overflow: hidden; line-height: 1.5; }
+.evbtns { display: flex; flex-direction: column; gap: 12px; margin-top: 22px; }
+.evbtns .btn { margin: 0; }
+#f .typegrid { margin-bottom: 16px; }
+#rangebox { margin-bottom: 14px; }

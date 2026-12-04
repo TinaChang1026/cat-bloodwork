@@ -75,8 +75,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
     if (c.tags) h += `<div class="field" style="margin-top:10px"><span class="muted small">狀況（可複選）</span><div class="chips">${c.tags.map(t =>
       `<button type="button" class="chipbtn tag ${(e.tags || []).includes(t) ? 'on' : ''} ${(c.abn || []).includes(t) ? 'abn' : ''}" data-tag="${t}">${t}</button>`).join('')}</div></div>`;
     $('#lfields', ov).innerHTML = h;
-    $('#lmore', ov).innerHTML = ['visit', 'vaccine', 'treatment', 'med', 'diet'].includes(e.type)
-      ? `需要記錄一段期間（例如處方飼料、療程）？<a href="#/event/${existing ? e.id + '/edit' : `new?cat=${e.catId}&date=${el('date').value}&type=${e.type}&range=1`}" data-a="full">用完整表單</a>` : '';
+    $('#lmore', ov).innerHTML = '';
   };
   const sync = () => { // 把畫面上的值存回 e
     e.date = el('date').value; e.time = el('time').value; e.note = el('note').value.trim();

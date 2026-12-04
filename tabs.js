@@ -13,9 +13,7 @@ function tabCharts(ctx, q) {
   if (!all.length) return { html: segH + `<div class="empty">至少要有一份報告（或一筆體重）才能畫圖</div>` };
   const evs = showEv ? ctx.events.filter(e => e.type !== 'weight' && (!from || (e.isRange ? (e.endDate || today()) >= from : e.date >= from))) : [];
   const evToggle = `<label class="check" style="margin:8px 0 0"><input type="checkbox" id="ev" ${showEv ? 'checked' : ''}> 在圖上標出日曆事件</label>`;
-  const noRangeHint = !ctx.events.some(e => e.isRange)
-    ? `<div class="note">${ic('bulb', 'ic-s')} 在日曆新增「一段期間」的事件，例如開始吃處方飼料、皮下點滴療程，就會以色帶顯示在圖上，方便比較治療前後的變化。
-        <a class="btn sm" style="margin-top:8px" href="#/event/new?cat=${id}&type=treatment&range=1">＋ 新增期間事件</a></div>` : '';
+  const noRangeHint = '';
   const bindEv = () => { $('#ev').onchange = e => location.replace(catURL(id, { tab: 'charts', ...keep, mode, ev: e.target.checked ? '' : '0' })); };
 
   if (mode === 'multi') {

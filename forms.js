@@ -2,6 +2,14 @@
 /* 事件表單、報告表單（匯入、確認結果、草稿）（原本都在 app.js；依 index.html 的順序載入，共用全域函式） */
 
 /* ================= 事件表單 ================= */
+// 各類型的欄位名稱（看診的備註＝診斷紀錄）
+const EV_FIELDS = {
+  visit: ['看診醫院／事由', '例如：成功動物醫院 門診', '診斷紀錄', '醫師、診斷、檢查結果、處置、醫囑…'],
+  treatment: ['治療項目', '例如：皮下點滴、洗牙', '治療內容', '做了什麼、貓咪的反應…'],
+  med: ['藥名', '例如：止吐藥', '用法與說明', '劑量、次數、療程天數（依獸醫處方）…'],
+  symptom: ['症狀', '例如：嘔吐、食慾變差', '症狀描述', '什麼時候開始、次數、樣子…'],
+};
+const evFields = ty => EV_FIELDS[ty] || ['標題', '例如：換新的貓砂', '備註', ''];
 async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchParams()) {
   const e = id ? await dbGet('events', id) : { id: uid(), catId, date: date || today(), type: evType(type).k === type ? type : 'visit', title: '', note: '', value: null, isRange: isRange === '1', endDate: '' };
   // 從提醒按「已完成」進來：帶入同一個項目，日期預設今天
@@ -12,10 +20,10 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   if (!c) return (location.hash = '#/');
   const back = catURL(e.catId, { tab: 'calendar', day: e.date });
   render(`${doneFlow ? `<div class="note">${ic('check', 'ic-s')} 記錄「${esc(vaxLabel(e))}」實際完成的日期，細節可以自由填寫。儲存後提醒就會停止，並依新的日期算出下次提醒。</div>` : ''}<form id="f" class="card">
-    <label class="field"><span id="dlabel">日期 *</span><input name="date" type="date" required value="${esc(e.date)}"></label>
     <div class="field"><span class="muted small">類型</span><div class="typegrid">
       ${EVENT_TYPES.map(t => `<label class="typebtn"><input type="radio" name="type" value="${t.k}" ${t.k === e.type ? 'checked' : ''}><span>${icOf(t.icon)}<br>${t.label}</span></label>`).join('')}
     </div></div>
+    <label class="field"><span id="dlabel">日期 *</span><input name="date" type="date" required value="${esc(e.date)}"></label>
     <div id="vaxbox">
       <label class="field"><span>項目</span><select name="vaxItem"><option value="">未指定（不提醒）</option>
         ${VAX_ITEMS.map(v => `<option value="${v.k}" ${v.k === e.vaxItem ? 'selected' : ''}>${v.label}</option>`).join('')}</select></label>
@@ -24,28 +32,34 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
         <label class="check" style="margin:6px 0 0"><input type="checkbox" name="noRemind" ${id && e.vaxItem && !e.nextDate ? 'checked' : ''}> 不需要提醒</label>
         <div class="muted small" id="nexthint"></div></div>
     </div>
-    <div id="rangebox"><label class="check"><input type="checkbox" name="isRange" ${e.isRange ? 'checked' : ''}> 這是一段期間（例如：吃處方飼料、打皮下點滴、用藥療程）</label>
+    <div id="rangebox" ${e.isRange ? '' : 'hidden'}><input type="checkbox" name="isRange" hidden ${e.isRange ? 'checked' : ''}>
       <div id="rf" class="field"><span class="muted small">結束日期</span>
         <div class="row-between"><input type="date" name="endDate" value="${esc(e.endDate || '')}" style="flex:1">
         <label class="check" style="margin:0;flex:none"><input type="checkbox" name="ongoing" ${e.isRange && !e.endDate ? 'checked' : ''}> 還在持續</label></div></div></div>
     <label class="field" id="wf"><span>體重（kg）</span><input name="value" inputmode="decimal" value="${e.value ?? ''}"></label>
-    <label class="field"><span>標題</span><input name="title" value="${esc(e.title)}" placeholder="例如：開始吃腎臟處方飼料、嘔吐、回診"></label>
-    <label class="field"><span>備註</span><textarea name="note">${esc(e.note)}</textarea></label>
+    <label class="field"><span id="tlabel">標題</span><input name="title" value="${esc(e.title)}"></label>
+    <label class="field" id="nf"><span id="nlabel">備註</span><textarea name="note" class="autogrow">${esc(e.note)}</textarea></label>
     <div class="field" id="emedia"></div>
-    <button class="btn primary block">儲存</button>
-    ${id ? `<div class="btnrow"><button type="button" id="del" class="btn danger">刪除事件</button></div>` : ''}
+    <div class="evbtns"><button class="btn primary block">儲存</button>
+    ${id ? `<button type="button" id="del" class="btn danger block">刪除事件</button>` : ''}</div>
   </form>`, { title: `${c.name} · ${id ? '編輯事件' : '新增事件'}`, back });
   const f0 = $('#f');
   const media = mediaField($('#emedia'), id ? await dbByIdx('photos', 'reportId', e.id) : [], e.id);
+  // 內容欄依文字自動變高，不用在小框框裡捲
+  const grow = () => { const n = f0.note; n.style.height = 'auto'; n.style.height = Math.max(n.scrollHeight + 2, 120) + 'px'; };
+  f0.note.addEventListener('input', grow);
   const syncW = () => {
     const ty = $('input[name=type]:checked').value, w = ty === 'weight', vx = ty === 'vaccine', r = !w && !vx && f0.isRange.checked;
-    $('#wf').hidden = !w; $('#rangebox').hidden = w || vx; $('#rf').hidden = !r; $('#emedia').hidden = w;
+    $('#wf').hidden = !w; $('#rangebox').hidden = w || vx || !e.isRange; $('#rf').hidden = !r; $('#emedia').hidden = w;
+    const [tl, tp, nl, np] = evFields(ty);
+    $('#tlabel').textContent = tl; $('#nlabel').textContent = nl; f0.note.placeholder = np;
     $('#vaxbox').hidden = !vx;
     const it = vaxItem(f0.vaxItem.value);
     $('#nextf').hidden = !it;
     f0.nextDate.disabled = f0.noRemind.checked;
     $('#nexthint').textContent = it?.months ? `已依常見間隔（${it.months >= 12 ? it.months / 12 + ' 年' : it.months + ' 個月'}）帶入，請以獸醫建議為準，可以修改。` : it ? '請填獸醫建議的下次日期。' : '';
-    f0.elements.namedItem('title').placeholder = vx ? (it && it.k !== 'other' ? '選填，例如：品牌、施打醫院' : '例如：貓白血病疫苗') : '例如：開始吃腎臟處方飼料、嘔吐、回診';
+    f0.elements.namedItem('title').placeholder = vx ? (it && it.k !== 'other' ? '選填，例如：品牌、施打醫院' : '例如：貓白血病疫苗') : tp;
+    grow();
     f0.endDate.disabled = f0.ongoing.checked;
     $('#dlabel').textContent = r ? '開始日期 *' : '日期 *';
   };
