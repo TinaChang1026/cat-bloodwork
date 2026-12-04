@@ -145,7 +145,8 @@ function tabCalendar(ctx, q) {
         <div class="muted">${vaxDueTxt(x.date)}</div></div><a class="btn ${x.date <= t ? 'primary' : 'tint'} sm" href="${vaxDoneURL(id, x.e)}">已完成</a></div>`).join('');
   const monthEvents = ctx.events.filter(e => e.date.startsWith(month) || (e.isRange && e.date <= `${month}-31` && (e.endDate || t) >= `${month}-01`));
   const legend = [...EVENT_TYPES, ...REPORT_KINDS.filter(k => ctx.reports.some(r => (r.kind || 'blood') === k.k)), { icon: 'clock', label: '建議血檢日' }, { icon: 'bell', label: '預定疫苗／驅蟲' }]
-    .map(t => `<span class="lg">${icOf(t.icon, 'ic-s')} ${t.label}</span>`).join('') + '<span class="lg">▁ 期間進行中</span>';
+    .map(t => `<span class="lg">${icOf(t.icon, 'ic-s')} ${t.label}</span>`).join('')
+    + (monthEvents.some(e => e.isRange) ? '<span class="lg">▁ 期間進行中</span>' : '');
   return {
     html: `<div class="card cal">
         <div class="row-between calhead">
