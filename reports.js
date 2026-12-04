@@ -205,7 +205,8 @@ async function tabReports(ctx, q) {
         if (ids.join() === photos.map(p => p.id).join()) return;
         photos.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
         photos.forEach((p, k) => { p.order = k; });
-        await tx('photos', 'readwrite', t => photos.forEach(p => t.objectStore('photos').put(p)));
+        const fresh = await Promise.all(photos.map(p => freshBlobs(p)));   // 照片另存一份新的（見 db.js freshBlobs）
+        await tx('photos', 'readwrite', t => fresh.forEach(p => t.objectStore('photos').put(p)));
         toast('已調整順序');
       });
       $('#del').onclick = async () => {

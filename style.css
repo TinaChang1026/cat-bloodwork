@@ -898,3 +898,6 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 
 /* v64 辨識退回舊版引擎時的提醒 */
 #summary .w { color: var(--critical); font-size: 14px; line-height: 1.5; margin: 6px 0 4px; }
+
+/* v65 大頭照讀不到的提示 */
+#avbad { color: var(--critical); font-size: 14px; line-height: 1.5; margin: 4px 0 10px; }

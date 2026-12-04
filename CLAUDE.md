@@ -155,6 +155,8 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 
 → v64 Vcheck 心臟小票（成功動物醫院 NT-proBNP／fTnI）辨識修正：使用者手機上 PaddleOCR 沒成功、退回 Tesseract，把說明文字讀成 Na 107、NT-proBNP 0.20。`parseOcrText` 先用 `dropNoise` 拿掉小票說明列（Operator、Version、Interpretation、「< 100 pmol/L: Normal」這類判讀標準、If NT-proBNP results are…）；`applyBelowAbove`：「= Below 50.00」記成「<50.00」（Above → >，名稱讀錯時用同樣數字找項目）。退回 Tesseract 時確認結果頁顯示紅字提醒（`#sEng`，來源顯示「Tesseract（改用舊版）」）。回歸：22 張真實照片 × 2 種模式，只有這份報告結果改變。**手機為什麼 PaddleOCR 失敗還不知道**（記憶體或模型下載），尚未在真機確認。
 
+→ v65 修正大頭照變成「?」：使用者只改晶片號碼、照片沒換就存檔後，照片壞掉。推測是 iOS Safari 的 IndexedDB 問題：從資料庫讀出的 Blob 原封不動再 put 回去（覆蓋舊紀錄）時，照片檔可能被刪掉。修正：`freshBlobs`（db.js）存檔前把 Blob 讀出來另做一份新的；`dbPut` 一律套用（貓咪、用品），報告照片換順序（reports.js）、編輯報告存附件（forms.js）、草稿恢復（`restoreDraft` 先換新、`flushDraft` 等 `freshP`）也套用。**以後任何把讀出來的 Blob 再寫回資料庫的地方都要先 `freshBlobs`。** 已經壞掉的照片救不回來：`img.avatar` 載入失敗改顯示貓臉圖示（app.js）；貓咪資料表單用 `createImageBitmap` 檢查，讀不到就提示（原始照片還在→按「調整位置」重做，否則重新選照片）。Chromium 無法重現這個 iOS 問題，只測了功能沒壞，**尚未在真機驗證**。
+
 ## 目前待辦／已知限制
 
 - Dropbox 只用模擬伺服器測過，使用者尚未實際連結（需要使用者自己在 Dropbox 開發者網站建立 App folder 型 app、勾選 files.metadata.read／files.content.write／files.content.read，再把 App key 貼進 app 設定）。

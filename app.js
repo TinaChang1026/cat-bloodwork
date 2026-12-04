@@ -1,6 +1,14 @@
 'use strict';
 // 不能縮放整個畫面（雙指放大、點兩下放大）；看照片有自己的縮放（core.js enableZoom）
 ['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+// 大頭照讀不出來（照片檔已損壞）：改顯示預設的貓臉圖示，不要出現「?」
+document.addEventListener('error', e => {
+  const im = e.target;
+  if (!(im instanceof HTMLImageElement) || !im.classList.contains('avatar')) return;
+  const sp = document.createElement('span');
+  sp.className = 'avatar face'; sp.style.cssText = im.style.cssText; sp.innerHTML = ic('cat'); sp.title = '照片讀不到，請到編輯資料重新選照片';
+  im.replaceWith(sp);
+}, true);
 /* 啟動：Service Worker 更新提示、第一次載入（原本都在 app.js；依 index.html 的順序載入，共用全域函式） */
 
 /* ================= 啟動 ================= */

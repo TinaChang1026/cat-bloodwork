@@ -567,13 +567,21 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const flushDraft = async () => {
     clearTimeout(draftTimer);
     if (id || !dirty || !$('#f.rform')) return;
+    await freshP;   // 從草稿恢復的附件要先另存成新的，才能再寫回草稿
     try { await tx('kv', 'readwrite', t => t.objectStore('kv').put(collectDraft(), 'draft'), { quiet: true }); } catch (e) { console.error(e); }
   };
   const saveDraft = () => { if (id) return; dirty = true; clearTimeout(draftTimer); draftTimer = setTimeout(flushDraft, 700); };
   window.flushDraft = flushDraft;
   $('#f').addEventListener('input', e => { if (e.target.id !== 'pastetxt') saveDraft(); });
   $('#f').addEventListener('change', e => { if (!e.target.classList.contains('pick') && e.target.id !== 'pastetxt') saveDraft(); });
-  const restoreDraft = d => {
+  let freshP = Promise.resolve();
+  const restoreDraft = async d => {
+    // 草稿裡的附件是從資料庫讀出來的：先另存一份新的（見 db.js freshBlobs），之後自動存草稿、正式儲存都不會弄壞照片
+    freshP = (async () => {
+      for (const p of d.added || []) { p.blob = await freshBlobs(p.blob); if (p.previews) p.previews = await freshBlobs(p.previews); }
+      for (const x of d.pending?.files || []) x.blob = await freshBlobs(x.blob);
+    })();
+    await freshP;
     $('select[name=kind]').value = REPORT_KINDS.some(k => k.k === d.kind) ? d.kind : 'blood'; $('select[name=kind]').onchange();
     $('input[name=date]').value = d.date || r.date; $('input[name=clinic]').value = d.clinic || '';
     $('input[name=title]').value = d.title || ''; $('textarea[name=note]').value = d.note || '';
@@ -659,11 +667,12 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     saving = true; $('#savebtn').disabled = true;
     try {
       r.updatedAt = new Date().toISOString();
+      // 附件順序存在 order（舊資料沒有這個欄位，照原本順序顯示）；調整過順序才重寫舊的附件。照片另存一份新的（見 db.js freshBlobs）
+      const puts = await Promise.all(attList().map((p, k) => added.includes(p) || ord ? freshBlobs({ ...p, reportId: r.id, order: k }) : null));
       await tx(['reports', 'photos'], 'readwrite', t => {
         t.objectStore('reports').put(r);
         removed.forEach(pid => t.objectStore('photos').delete(pid));
-        // 附件順序存在 order（舊資料沒有這個欄位，照原本順序顯示）；調整過順序才重寫舊的附件
-        attList().forEach((p, k) => { if (added.includes(p) || ord) t.objectStore('photos').put({ ...p, reportId: r.id, order: k }); });
+        puts.forEach(p => p && t.objectStore('photos').put(p));
       });
       clearTimeout(draftTimer); dirty = false;
       if (!id) await clearDraft();

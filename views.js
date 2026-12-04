@@ -46,6 +46,7 @@ async function viewCatForm(id, q = new URLSearchParams()) {
       <div><label class="btn sm">${ic('camera', 'ic-s')} 選大頭照<input type="file" accept="image/*" hidden id="avf"></label>
       <button type="button" class="btn sm" id="avadj">調整位置</button>
       <button type="button" class="btn sm" id="avx">移除照片</button></div></div>
+    <div class="w small" id="avbad" hidden></div>
     <label class="field"><span>名字 *</span><input name="name" required value="${esc(c.name)}"></label>
     <label class="field"><span>生日</span><input name="birthday" type="date" value="${esc(c.birthday)}"></label>
     <label class="field"><span>性別</span><select name="sex">
@@ -69,6 +70,16 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     $('#avx').hidden = $('#avadj').hidden = !photo;
   };
   drawAv();
+  // 照片檔讀不到（iOS 的資料庫問題弄壞的）：提示重新選照片；原始照片還在的話按「調整位置」就能重做大頭照
+  const readable = async b => { try { (await createImageBitmap(b)).close?.(); return true; } catch (e) { return false; } };
+  (async () => {
+    if (!photo || await readable(photo)) return;
+    const srcOk = photoSrc && await readable(photoSrc);
+    if (!srcOk) { photo = photoSrc = photoCrop = null; drawAv(); }
+    const w = $('#avbad'); if (!w) return;
+    w.hidden = false;
+    w.textContent = srcOk ? '大頭照讀不到了，按「調整位置」重新裁切一次就能修好。' : '大頭照讀不到了，請按「選大頭照」重新選一張。';
+  })();
   $('input[name=name]').oninput = drawAv;
   $('#avf').onchange = async e => {
     const f = e.target.files[0]; e.target.value = '';

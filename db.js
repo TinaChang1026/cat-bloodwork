@@ -36,7 +36,18 @@ async function tx(stores, mode, fn, opts = {}) {
 const dbGet = (s, k) => tx(s, 'readonly', t => t.objectStore(s).get(k));
 const dbAll = s => tx(s, 'readonly', t => t.objectStore(s).getAll());
 const dbByIdx = (s, i, v) => tx(s, 'readonly', t => t.objectStore(s).index(i).getAll(v));
-const dbPut = (s, v, k) => tx(s, 'readwrite', t => k === undefined ? t.objectStore(s).put(v) : t.objectStore(s).put(v, k));
+// iOS Safari：從資料庫讀出來的照片（Blob）原封不動再存回去，舊紀錄被覆蓋時照片檔可能被系統刪掉，畫面變成「?」。
+// 所以存檔前一律把 Blob 讀出來、另做一份新的（照片、影片、PDF、預覽圖都一樣）。讀不出來的（已經壞掉）照原樣保留
+async function freshBlobs(v, depth = 0) {
+  if (v instanceof Blob) { try { return new Blob([await v.arrayBuffer()], { type: v.type }); } catch (e) { return v; } }
+  if (depth > 4 || !v || typeof v !== 'object') return v;
+  if (Array.isArray(v)) return Promise.all(v.map(x => freshBlobs(x, depth + 1)));
+  if (Object.getPrototypeOf(v) !== Object.prototype) return v;
+  const o = {};
+  for (const [k, x] of Object.entries(v)) o[k] = await freshBlobs(x, depth + 1);
+  return o;
+}
+const dbPut = async (s, v, k) => { v = await freshBlobs(v); return tx(s, 'readwrite', t => k === undefined ? t.objectStore(s).put(v) : t.objectStore(s).put(v, k)); };
 const dbDel = (s, k) => tx(s, 'readwrite', t => t.objectStore(s).delete(k));
 
 async function deleteReport(id) {
