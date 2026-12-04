@@ -1727,3 +1727,7 @@ input[type=date] { cursor: pointer; }
 .sghead > span:first-child { font-size: 16px; }
 .sghead > span:first-child > .ic { width: 18px; height: 18px; }
 .sghead .sgwarn { font-size: 14px; }
+/* v190 類別名稱再大一點（18px）、行距與和下方卡片的距離加大 */
+.sghead { margin-bottom: 10px; line-height: 1.35; }
+.sghead > span:first-child { font-size: 18px; gap: 6px; row-gap: 6px; }
+.sghead > span:first-child > .ic { width: 20px; height: 20px; }
