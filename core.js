@@ -576,6 +576,21 @@ function mediaField(box, existing, ownerId) {
 }
 
 // 整個 app 不能縮放（見 app.js），看照片時用這個自己的縮放：雙指縮放、點兩下放大／還原、放大後單指拖曳
+// 可上下左右捲的區塊（歷次比較表）：iPhone 捲到邊緣還能再拉（橡皮筋回彈），固定的表頭、項目欄會跟著被拉開。
+// 新版 Safari 認得 overscroll-behavior: none；舊版用這個：捲到邊緣還往外拉時擋掉。
+function noBounce(el) {
+  let x0 = 0, y0 = 0, dir = '';
+  el.addEventListener('touchstart', e => { if (e.touches.length !== 1) return; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dir = ''; }, { passive: true });
+  el.addEventListener('touchmove', e => {
+    if (e.touches.length !== 1) return;
+    const dx = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0;
+    if (!dir) { if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return; dir = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'; }
+    const maxX = el.scrollWidth - el.clientWidth, maxY = el.scrollHeight - el.clientHeight;
+    const out = dir === 'x' ? (dx > 0 && el.scrollLeft <= 0) || (dx < 0 && el.scrollLeft >= maxX - 1)
+      : (dy > 0 && el.scrollTop <= 0) || (dy < 0 && el.scrollTop >= maxY - 1);
+    if (out && e.cancelable) e.preventDefault();
+  }, { passive: false });
+}
 function enableZoom(box, st) {
   let s = 1, tx = 0, ty = 0, g = null, lastTap = 0, moved = false;
   const base = () => { const r = st.getBoundingClientRect(); return { x: r.left - tx, y: r.top - ty }; };

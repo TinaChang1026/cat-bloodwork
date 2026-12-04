@@ -211,7 +211,7 @@ async function tabReports(ctx, q) {
           <tbody>${rows || `<tr><td class="muted" style="text-align:left">沒有符合的項目</td></tr>`}</tbody></table></div>
         <div class="muted small cmphint">點項目名稱看白話說明，點日期打開那份報告；左右滑看更早的報告</div>`,
       after() {
-        const mw = $('#mw'); mw.scrollLeft = mw.scrollWidth;
+        const mw = $('#mw'); mw.scrollLeft = mw.scrollWidth; noBounce(mw);
         // 表格填滿到底部選單上方：上下捲動時日期列固定、左右捲動時項目欄固定
         const fit = () => { const nav = $('.bottomnav'), bot = nav && getComputedStyle(nav).display !== 'none' ? nav.getBoundingClientRect().top : innerHeight;
           mw.style.maxHeight = Math.max(260, bot - mw.getBoundingClientRect().top - 34) + 'px'; };

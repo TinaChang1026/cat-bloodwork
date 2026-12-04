@@ -1297,7 +1297,7 @@ nav.seg.mini a { margin: 0; border-bottom: 0; padding: 6px 14px; }
 .cmpabn a { flex: 1; text-align: center; }
 .cmpgrp { margin: 0; }
 .cmpgrp .chipbtn.on { background: var(--icon-bg); color: var(--accent-ink); }
-.cmpwrap { overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; background: var(--surface); border-radius: 14px; scrollbar-width: none; }
+.cmpwrap { overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: none; background: var(--surface); border-radius: 14px; scrollbar-width: none; }
 .cmpwrap::-webkit-scrollbar { display: none; }
 .cmpmx { min-width: 100%; }
 .cmpmx thead th { position: sticky; top: 0; z-index: 2; background: var(--surface); padding-top: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
