@@ -148,6 +148,8 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 
 → v60 紀錄頁日期選項：全部、近 7 天、近 30 天、近 3 個月、近 1 年、指定區間（`#/log?range=custom&from=&to=`，下方出現兩個日期欄位，留空的一邊不限）；不是今年的日期標題顯示年份。
 
+→ v61 紀錄頁篩選預設都是「全部」（貓咪、類型、日期）；拿掉 v59 選檢驗報告時自動改日期的規則。
+
 ## 目前待辦／已知限制
 
 - Dropbox 只用模擬伺服器測過，使用者尚未實際連結（需要使用者自己在 Dropbox 開發者網站建立 App folder 型 app、勾選 files.metadata.read／files.content.write／files.content.read，再把 App key 貼進 app 設定）。

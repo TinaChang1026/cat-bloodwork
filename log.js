@@ -146,7 +146,7 @@ async function viewLog(q) {
   const catsById = Object.fromEntries(cats.map(c => [c.id, c]));
   const evIds = new Set(events.map(e => e.id)), mediaOf = {};
   allMedia.forEach(p => { if (evIds.has(p.reportId)) (mediaOf[p.reportId] ||= []).push(p); });
-  const cat = q.get('cat') || '', type = q.get('type') || '', range = q.get('range') || '30';
+  const cat = q.get('cat') || '', type = q.get('type') || '', range = q.get('range') || 'all';
   // 日期：近 N 天、全部，或自訂區間（range=custom&from=&to=，沒填的那一邊不限）
   const custom = range === 'custom';
   const dFrom = custom ? q.get('from') || '' : range === 'all' ? '' : addDays(today(), -(+range) + 1);
@@ -204,8 +204,7 @@ async function viewLog(q) {
   }
   render(h, { title: '紀錄' });
   $('#fc').onchange = ev => location.replace(url({ cat: ev.target.value }));
-  // 檢驗報告通常幾個月才一份，選這個類型時日期改成「全部」
-  $('#ft').onchange = ev => location.replace(url({ type: ev.target.value, ...(ev.target.value === 'report' && range === '30' ? { range: 'all' } : {}) }));
+  $('#ft').onchange = ev => location.replace(url({ type: ev.target.value }));
   $('#fr').onchange = ev => location.replace(url(ev.target.value === 'custom' ? { range: 'custom', from: dFrom || addDays(today(), -29), to: dTo || today() } : { range: ev.target.value, from: '', to: '' }));
   if (custom) {
     $('#fd1').onchange = ev => location.replace(url({ from: ev.target.value }));
