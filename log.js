@@ -50,6 +50,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
     </div>
     <div id="lfields"></div>
     <label class="field" style="margin-top:10px"><span>備註</span><input name="note" value="${esc(e.note || '')}" placeholder="選填"></label>
+    <div class="field" id="lmedia" style="margin-top:10px"></div>
     <div class="muted small" id="lmore"></div>
     <div class="btnrow"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
     <datalist id="dietlist">${[...new Set(recent.filter(x => x.type === 'diet').map(x => x.title))].slice(0, 15).map(t => `<option value="${esc(t)}">`).join('')}</datalist>
@@ -60,6 +61,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
   requestAnimationFrame(() => ov.classList.add('on'));
   const f = $('form', ov), el = n => f.elements.namedItem(n);
   const close = () => { ov.classList.remove('on'); document.body.classList.remove('noscroll'); setTimeout(() => ov.remove(), 220); };
+  const media = mediaField($('#lmedia', ov), existing ? await dbByIdx('photos', 'reportId', e.id) : [], e.id);
 
   const drawFields = () => {
     const c = LOG_CFG[e.type] || { title: '內容', titlePh: '例如：回診、剪指甲' };
@@ -87,7 +89,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
     const a = ev.target.closest('[data-a]')?.dataset.a;
     if (ev.target === ov || a === 'cancel') return close();
     if (a === 'full') { close(); return; }
-    if (a === 'del' && confirm('刪除這筆紀錄？')) { await dbDel('events', e.id); close(); toast('已刪除'); route(); return; }
+    if (a === 'del' && confirm(media.list.length ? '刪除這筆紀錄和它的照片／影片？' : '刪除這筆紀錄？')) { await deleteEvent(e.id); close(); toast('已刪除'); route(); return; }
     if (cb) { e.catId = cb.dataset.cat; $$('.sheetcats button', ov).forEach(b => b.classList.toggle('on', b === cb)); }
     if (t) {
       sync();
@@ -106,12 +108,13 @@ async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
   });
   f.onsubmit = async ev => {
     ev.preventDefault(); sync();
-    const c = LOG_CFG[e.type];
-    if (c?.tags && !e.tags.length && !e.note) return toast('請選擇狀況');
+    if (media.busy) return toast('照片／影片還在處理中');
+    const c = LOG_CFG[e.type], hasMedia = media.list.length > 0;
+    if (c?.tags && !e.tags.length && !e.note && !hasMedia) return toast('請選擇狀況');
     if (e.type === 'water' && !(e.value > 0)) return toast('請輸入喝水量');
     if (['diet', 'med'].includes(e.type) && !e.title) return toast(`請填${c.title}`);
-    if (!c && !e.title && !e.note) return toast('請填內容');
-    await dbPut('events', e);
+    if (!c && !e.title && !e.note && !hasMedia) return toast('請填內容');
+    await saveEventMedia(e, media);
     close(); toast('已儲存');
     route();
   };
@@ -127,10 +130,22 @@ document.addEventListener('click', async ev => {
 });
 
 /* ---------- 歷史紀錄（時間軸） ---------- */
+// 紀錄卡片上的小縮圖（最多 4 張，其餘顯示 +N）
+function mediaStrip(list) {
+  if (!list?.length) return '';
+  const show = list.slice(0, 4);
+  return `<div class="lmedia">${show.map((p, i) => {
+    const img = p.kind === 'video' ? p.previews?.[0] : p.blob;
+    const more = i === show.length - 1 && list.length > show.length ? `<span class="more">+${list.length - show.length}</span>` : '';
+    return `<span class="lm">${img ? `<img src="${blobURL(img)}" alt="">` : ic(p.kind === 'video' ? 'video' : 'photo')}${p.kind === 'video' ? `<i>${ic('play')}</i>` : ''}${more}</span>`;
+  }).join('')}</div>`;
+}
 async function viewLog(q) {
-  const [cats, events, reports] = await Promise.all([dbAll('cats'), dbAll('events'), dbAll('reports')]);
+  const [cats, events, reports, allMedia] = await Promise.all([dbAll('cats'), dbAll('events'), dbAll('reports'), dbAll('photos')]);
   cats.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
   const catsById = Object.fromEntries(cats.map(c => [c.id, c]));
+  const evIds = new Set(events.map(e => e.id)), mediaOf = {};
+  allMedia.forEach(p => { if (evIds.has(p.reportId)) (mediaOf[p.reportId] ||= []).push(p); });
   const cat = q.get('cat') || '', type = q.get('type') || '', range = q.get('range') || '30';
   const from = range === 'all' ? '' : addDays(today(), -(+range) + 1);
   const url = ch => '#/log?' + new URLSearchParams(Object.entries({ cat, type, range, ...ch }).filter(([, v]) => v)).toString();
@@ -177,8 +192,8 @@ async function viewLog(q) {
       const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : e.type === 'weight' ? `href="${catURL(e.catId, { tab: 'weight', edit: e.id })}"` : `href="#/event/${e.id}/edit"`;
       h += `<a class="logrow ${abn ? 'abn' : ''}" ${attrs}><span class="evi">${icOf(t.icon)}</span><div class="lmain">
         <div class="row-between"><b>${t.label}紀錄 ${chip}</b><span class="muted small">${e.time || ''}</span></div>
-        <div>${esc(evSummary(e)) || '<span class="muted">—</span>'}${abn ? ' <span class="badge bad">異常</span>' : ''}${e.isRange ? `<span class="muted small"> · 到 ${e.endDate ? fmtDate(e.endDate) : '持續中'}</span>` : ''}</div>
-        ${e.note ? `<div class="muted small clamp">${esc(e.note)}</div>` : ''}</div></a>`;
+        <div>${esc(evSummary(e)) || `<span class="muted">${mediaOf[e.id] ? `照片／影片 ${mediaOf[e.id].length} 個` : '—'}</span>`}${abn ? ' <span class="badge bad">異常</span>' : ''}${e.isRange ? `<span class="muted small"> · 到 ${e.endDate ? fmtDate(e.endDate) : '持續中'}</span>` : ''}</div>
+        ${e.note ? `<div class="muted small clamp">${esc(e.note)}</div>` : ''}${mediaStrip(mediaOf[e.id])}</div></a>`;
     }
   }
   render(h, { title: '紀錄' });

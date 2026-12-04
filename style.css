@@ -812,3 +812,21 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 
 /* v52 草稿卡片：刪除＋繼續 */
 .draftcard .dbtns { display: flex; gap: 8px; flex: none; }
+
+/* ===== v53：紀錄的照片／影片 ===== */
+.photos.media { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); margin-top: 6px; }
+.photos.media .ph { aspect-ratio: 1; cursor: pointer; }
+.photos .addm { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 1.5px dashed var(--line); background: none; color: var(--accent); cursor: pointer; }
+.photos .addm .ic { width: 26px; height: 26px; }
+.photos .addm small { font-size: 12px; }
+.playbadge { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 34px; height: 34px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; pointer-events: none; }
+.playbadge .ic { width: 16px; height: 16px; fill: currentColor; margin-left: 2px; }
+.lmedia { display: flex; gap: 6px; margin-top: 8px; }
+.lmedia .lm { position: relative; width: 52px; height: 52px; border-radius: 8px; overflow: hidden; background: var(--surface-2); display: grid; place-items: center; color: var(--text-2); flex: none; }
+.lmedia .lm img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lmedia .lm > .ic { width: 22px; height: 22px; }
+.lmedia .lm i { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.25); color: #fff; }
+.lmedia .lm i .ic { width: 16px; height: 16px; fill: currentColor; }
+.lmedia .more { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.5); color: #fff; font-weight: 600; font-size: 14px; }
+.viewer.vidview .vpages { justify-content: center; min-height: calc(100% - 60px); }
+.viewer.vidview video { width: 100%; max-height: calc(100vh - 90px); background: #000; border-radius: 8px; }

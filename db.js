@@ -46,11 +46,30 @@ async function deleteReport(id) {
     photos.forEach(p => t.objectStore('photos').delete(p.id));
   });
 }
+// 刪除紀錄（連同它的照片／影片，存在 photos、reportId＝紀錄 id）
+async function deleteEvent(id) {
+  const media = await dbByIdx('photos', 'reportId', id);
+  await tx(['events', 'photos'], 'readwrite', t => {
+    t.objectStore('events').delete(id);
+    media.forEach(p => t.objectStore('photos').delete(p.id));
+  });
+}
+// 儲存紀錄與照片／影片的增減（同一個交易，避免只存一半）
+async function saveEventMedia(e, st) {
+  await tx(['events', 'photos'], 'readwrite', t => {
+    t.objectStore('events').put(e);
+    if (!st) return;
+    st.removed.forEach(pid => t.objectStore('photos').delete(pid));
+    st.added.forEach(p => t.objectStore('photos').put({ ...p, reportId: e.id }));
+  });
+}
 async function deleteCat(id) {
   const [reports, events] = await Promise.all([dbByIdx('reports', 'catId', id), dbByIdx('events', 'catId', id)]);
   for (const r of reports) await deleteReport(r.id);
-  await tx(['cats', 'events'], 'readwrite', t => {
+  const media = (await Promise.all(events.map(e => dbByIdx('photos', 'reportId', e.id)))).flat();
+  await tx(['cats', 'events', 'photos'], 'readwrite', t => {
     t.objectStore('cats').delete(id);
     events.forEach(e => t.objectStore('events').delete(e.id));
+    media.forEach(p => t.objectStore('photos').delete(p.id));
   });
 }

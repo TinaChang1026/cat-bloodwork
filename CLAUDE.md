@@ -53,7 +53,7 @@
 
 - `cats`：`{ id, name, birthday, sex, breed, note, recheckMonths, photo(Blob) }`
 - `reports`（索引 catId）：`{ id, catId, kind('blood'|'heart'|'special'|'pcr'|'gene'|'urine'|'imaging'|'physio'|'other'，見 core.js `REPORT_KINDS`；`num: true` 的血液／心臟／特殊檢驗以數值項目為主，`isNumKind`), title, date, clinic, note, values{KEY: 原始字串}, ranges{KEY:[lo,hi]}, extras[{name,result,detail}] }`。舊資料沒有 kind 時視為血液檢查。
-- `photos`（索引 reportId）：報告附件 `{ id, reportId, kind('image'|'pdf'|'file'), name, blob, previews[] }`
+- `photos`（索引 reportId）：報告附件與紀錄的照片／影片 `{ id, reportId, kind('image'|'pdf'|'file'|'video'), name, blob, previews[] }`。**紀錄（events）的照片／影片也存在這裡，reportId 放紀錄的 id**（沒有升級資料庫）；影片的 previews[0] 是封面縮圖。刪紀錄要用 `deleteEvent`、存紀錄＋附件用 `saveEventMedia`（db.js），不要直接 `dbDel('events')`，否則照片會留在資料庫裡。
 - `events`（索引 catId）：日曆／日常紀錄 `{ id, catId, type, date, time, title, value, tags[], dose, temp, note, isRange, endDate }`。體重 = `type:'weight'`，value 單位 kg。
 - `supplies`：用品 `{ id, name, cat, mode('stock'|'cycle'|'record'), stock, lowAt, unit, cycleDays, lastDone, expiry, openedAt, openDays, … }`
 - `kv`：`items`（使用者改過的參考範圍與自訂項目）、`weightUnit`、`dbx`（Dropbox 狀態）
@@ -126,6 +126,8 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 → v51 新增報告的匯入方式順序改為「OCR｜捷徑｜僅存檔」，預設開 OCR（`?archive=1` 仍開僅存檔）。
 
 → v52 「有一份尚未完成的報告」卡片（首頁與貓咪頁）在「繼續」左邊加「刪除」（`[data-draftdel]`，views.js 全域點擊，擋掉卡片連結），確認後清除 kv `draft` 並移除卡片。
+
+→ v53 日常紀錄可加照片／影片：快速記錄面板與完整事件表單都有「照片／影片（選填）」欄位（`mediaField`，core.js），可一次選多個；照片用 `compressImage` 壓縮，影片存原檔、上限 50 MB（`VIDEO_MAX_MB`，太大會提醒先剪短），封面用 `videoPoster` 取 0.5 秒畫面（讀不到就顯示影片圖示）。只有照片／影片、沒選狀況也能儲存。紀錄時間軸卡片顯示最多 4 張小縮圖（`mediaStrip`，log.js），影片有播放符號；點縮圖在檢視器裡看（影片用內建播放器，可「分享／儲存影片」，不套用縮放）。備份：`validateBackup` 的附件可以屬於報告或紀錄；手動匯出照常把影片轉成文字放進檔案（檔案會變大）；Dropbox 影片改成原檔上傳 `/files/{id}.bin`＋說明檔 `/files/{id}.json`（`raw: true`），還原時下載原檔，`importBackupData` 也接受直接給的 `blob`。新增圖示 `video`、`play`。測試：本機 Chromium 模擬 iPhone，用畫布產生的照片與 MediaRecorder 錄的 webm 影片測新增、編輯、移除、刪除（照片一起刪）、手動備份往返、模擬 Dropbox 上傳與還原、50 MB 上限、完整事件表單。**尚未在真機 Safari 測過**（iPhone 的 .mov／HEVC 封面擷取、大影片的記憶體）。
 
 ## 目前待辦／已知限制
 
