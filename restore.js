@@ -441,7 +441,7 @@ async function rsFetch(refs, prog) {
       } else m = { ...r, blob: r.blob instanceof Blob ? r.blob : typeof r.data === 'string' ? await dataURLToBlob(r.data) : null };
       if (!(m.blob instanceof Blob)) throw new Error('附件內容損壞');
       photos.push({ id: r.id, reportId: r.reportId, kind: m.kind || 'image', name: m.name || '', blob: m.blob,
-        previews: m.previews ? await Promise.all(m.previews.map(x => x instanceof Blob ? x : dataURLToBlob(x))) : undefined, ...photoMeta(r) });
+        ...(m.previews ? { previews: await Promise.all(m.previews.map(x => x instanceof Blob ? x : dataURLToBlob(x))) } : {}), ...photoMeta(r) });
     } catch (e) { failed.push({ ref: r, reason: /409|not_found/.test(e.message) ? '已不在 Dropbox' : navigator.onLine ? e.message : '網路中斷' }); }
   }
   return { photos, failed };
@@ -456,6 +456,7 @@ async function rsApply(p, linked, prog) {
     const isDataURL = v => typeof v === 'string' && v.startsWith('data:');
     const unPhoto = async o => {
       const x = { ...o, photo: isDataURL(o.photo) ? await dataURLToBlob(o.photo) : o.photo instanceof Blob ? o.photo : null };
+      if (!('photo' in o)) delete x.photo;   // 原本就沒有這個欄位：不要多出 photo: null（v153，還原後和原本一模一樣）
       if (isDataURL(o.photoSrc)) x.photoSrc = await dataURLToBlob(o.photoSrc); else if (!(o.photoSrc instanceof Blob)) { delete x.photoSrc; delete x.photoCrop; }
       if (isDataURL(o.pedPhoto)) x.pedPhoto = await dataURLToBlob(o.pedPhoto); else if (!(o.pedPhoto instanceof Blob)) delete x.pedPhoto;
       return x;

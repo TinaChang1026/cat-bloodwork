@@ -238,7 +238,7 @@ async function buildBackupData(inlinePhotos = true) {
     catOrder: await dbGet('kv', 'catOrder').catch(() => null), supCats: await dbGet('kv', 'supCats').catch(() => null),
     supTags: await dbGet('kv', 'supTags').catch(() => null), supTagLow: await dbGet('kv', 'supTagLow').catch(() => null),
     supBrandLow: await dbGet('kv', 'supBrandLow').catch(() => null) };
-  const withPhoto = list => Promise.all(list.map(async o => ({ ...o, photo: o.photo ? await blobToDataURL(o.photo) : null,
+  const withPhoto = list => Promise.all(list.map(async o => ({ ...o, ...('photo' in o ? { photo: o.photo ? await blobToDataURL(o.photo) : null } : {}),
     ...(o.photoSrc instanceof Blob ? { photoSrc: await blobToDataURL(o.photoSrc) } : { photoSrc: undefined }),
     ...(o.pedPhoto instanceof Blob ? { pedPhoto: await blobToDataURL(o.pedPhoto) } : { pedPhoto: undefined }) })));
   const [cats, supplies] = await Promise.all([withPhoto(cats0), withPhoto(supplies0)]);
