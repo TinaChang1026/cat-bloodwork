@@ -1695,3 +1695,24 @@ html { background: var(--bg); }
 /* v185 規格清單展開時，旁邊的單位欄不跟著被拉高 */
 .specin { align-items: flex-start; }
 .sugg .sgempty { padding: 10px 14px; color: var(--text-2); font-size: 14px; }
+/* v186 快速記錄格上方再多 20px（使用者指定） */
+.quickrow { margin-top: 34px; }
+/* v186 自己的日期選擇面板（openDatePicker） */
+.dpick .dphd { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 10px; }
+.dpick .dpym { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; font: inherit; font-size: 19px; font-weight: 700; color: var(--text); padding: 6px 2px; }
+.dpick .dpym .ic { color: var(--accent-ink); }
+.dpick .dpym.on { color: var(--accent-ink); }
+.dpick .ic.flip { transform: rotate(180deg); }
+.dpick .dpnav { display: flex; gap: 6px; }
+.dpick .dpnav button { width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--accent-ink); font-size: 24px; line-height: 1; }
+.dpick .dpnav button:disabled { opacity: .3; }
+.dpick .dpwk, .dpick .dpgrid { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; }
+.dpick .dpwk span { font-size: 13px; color: var(--text-2); padding-bottom: 6px; }
+.dpick .dpgrid { row-gap: 4px; }
+.dpick .dpgrid button { justify-self: center; width: 42px; height: 42px; border: 0; border-radius: 50%; background: none; font: inherit; font-size: 18px; color: var(--text); }
+.dpick .dpgrid button.now { color: var(--accent-ink); font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--accent); }
+.dpick .dpgrid button.on { background: var(--accent); color: #fff; font-weight: 700; box-shadow: none; }
+.dpick .dpgrid button:disabled { opacity: .25; }
+.dpick .mgrid button:disabled { opacity: .3; }
+.dpick .cbar { margin-top: 14px; }
+input[type=date] { cursor: pointer; }

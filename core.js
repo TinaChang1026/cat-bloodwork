@@ -1031,3 +1031,83 @@ async function openImageEditor(blob) {
     else if (v) v.querySelector('[data-a=close]')?.click();
   });
 })();
+
+/* ---------- v186 自己的日期選擇（取代 iPhone 原生的日期面板） ----------
+   原生面板點年份月份、選好後按打勾會直接關掉，還沒選到日子。改成：點任何日期欄位開這個面板，
+   點上方「2026年10月 ⌄」切到年份月份，選了月份回到那個月的月曆，點日子才填入並關閉。
+   欄位本身仍是 input[type=date]（值、min／max、input／change 事件都照舊），所以各頁的程式不用改。 */
+function openDatePicker(inp) {
+  if (!inp || inp.disabled || document.querySelector('.dpick')) return;
+  const t = today(), cur = /^\d{4}-\d\d-\d\d$/.test(inp.value) ? inp.value : '';
+  const min = inp.min || '', max = inp.max || '';
+  let y = +(cur || (max && max < t ? max : t)).slice(0, 4), m = +(cur || (max && max < t ? max : t)).slice(5, 7), mode = 'day';
+  const ty = +t.slice(0, 4);
+  const yLo = min ? +min.slice(0, 4) : Math.min(ty - 30, y), yHi = max ? +max.slice(0, 4) : Math.max(ty + 5, y);
+  const p2 = n => String(n).padStart(2, '0'), ok = d => (!min || d >= min) && (!max || d <= max);
+  const ov = document.createElement('div');
+  ov.className = 'sheet-ov';
+  ov.innerHTML = `<div class="sheet calsheet dpick" role="dialog" aria-label="選擇日期"><div class="grab"></div><div class="dpbody"></div>
+    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button>
+      ${!inp.required && cur ? '<button type="button" class="btn" data-a="clear">清除</button>' : ''}
+      ${ok(t) ? '<button type="button" class="btn tint" data-a="today">今天</button>' : ''}</div></div>`;
+  const body = $('.dpbody', ov);
+  const draw = () => {
+    if (mode === 'day') {
+      const first = new Date(y, m - 1, 1).getDay(), days = new Date(y, m, 0).getDate();
+      const prevOk = !min || `${y}-${p2(m)}` > min.slice(0, 7), nextOk = !max || `${y}-${p2(m)}` < max.slice(0, 7);
+      let g = '';
+      for (let i = 0; i < first; i++) g += '<span></span>';
+      for (let d = 1; d <= days; d++) {
+        const k = `${y}-${p2(m)}-${p2(d)}`;
+        g += `<button type="button" data-d="${k}" class="${k === cur ? 'on' : ''} ${k === t ? 'now' : ''}" ${ok(k) ? '' : 'disabled'}>${d}</button>`;
+      }
+      body.innerHTML = `<div class="dphd"><button type="button" class="dpym" data-a="ym">${y}年${m}月 ${ic('chev', 'ic-s')}</button>
+        <span class="dpnav"><button type="button" data-a="prev" aria-label="上個月" ${prevOk ? '' : 'disabled'}>‹</button><button type="button" data-a="next" aria-label="下個月" ${nextOk ? '' : 'disabled'}>›</button></span></div>
+        <div class="dpwk">${'日一二三四五六'.split('').map(w => `<span>${w}</span>`).join('')}</div><div class="dpgrid">${g}</div>`;
+    } else {
+      const yrs = []; for (let i = yHi; i >= yLo; i--) yrs.push(i);
+      body.innerHTML = `<div class="dphd"><button type="button" class="dpym on" data-a="day">${y}年${m}月 ${ic('chev', 'ic-s flip')}</button></div>
+        <div class="yrs">${yrs.map(i => `<button type="button" data-yr="${i}" class="${i === y ? 'on' : ''}">${i}</button>`).join('')}</div>
+        <div class="mgrid">${Array.from({ length: 12 }, (_, i) => { const k = `${y}-${p2(i + 1)}`;
+          const dis = (min && k < min.slice(0, 7)) || (max && k > max.slice(0, 7));
+          return `<button type="button" data-mon="${i + 1}" class="${i + 1 === m ? 'on' : ''} ${k === t.slice(0, 7) ? 'now' : ''}" ${dis ? 'disabled' : ''}>${i + 1} 月</button>`; }).join('')}</div>`;
+      requestAnimationFrame(() => $('.yrs .on', ov)?.scrollIntoView({ inline: 'center', block: 'nearest' }));
+    }
+  };
+  const close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
+  const set = v => { inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); close(); };
+  ov.addEventListener('click', e => {
+    if (e.target === ov) return close();
+    const a = e.target.closest('[data-a]')?.dataset.a, b = e.target.closest('button');
+    if (a === 'cancel') return close();
+    if (a === 'clear') return set('');
+    if (a === 'today') return set(t);
+    if (a === 'ym') { mode = 'ym'; return draw(); }
+    if (a === 'day') { mode = 'day'; return draw(); }
+    if (a === 'prev' || a === 'next') { m += a === 'prev' ? -1 : 1; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } return draw(); }
+    if (b?.dataset.yr) { y = +b.dataset.yr; return draw(); }
+    // 選了月份：回到那個月的月曆，讓使用者再點日子
+    if (b?.dataset.mon) { m = +b.dataset.mon; mode = 'day'; return draw(); }
+    if (b?.dataset.d && !b.disabled) return set(b.dataset.d);
+  });
+  draw();
+  document.body.appendChild(ov);
+  requestAnimationFrame(() => ov.classList.add('on'));
+}
+(() => {
+  const isDate = el => el && el.tagName === 'INPUT' && el.type === 'date' && !el.disabled;
+  let sx = 0, sy = 0, last = 0;
+  const open = inp => { if (Date.now() - last < 500) return; last = Date.now(); inp.blur(); openDatePicker(inp); };
+  document.addEventListener('touchstart', e => { const p = e.touches[0]; sx = p.clientX; sy = p.clientY; }, { capture: true, passive: true });
+  // 觸控：放開時擋掉原生面板（沒有拖動才算點一下）
+  document.addEventListener('touchend', e => {
+    if (!isDate(e.target)) return;
+    const p = e.changedTouches[0]; if (Math.abs(p.clientX - sx) > 10 || Math.abs(p.clientY - sy) > 10) return;
+    e.preventDefault(); open(e.target);
+  }, { capture: true, passive: false });
+  document.addEventListener('mousedown', e => { if (isDate(e.target)) e.preventDefault(); }, true);
+  document.addEventListener('click', e => { if (isDate(e.target)) { e.preventDefault(); open(e.target); } }, true);
+  // 點欄位旁的文字（label）或用鍵盤移到欄位時也開自己的面板
+  document.addEventListener('focusin', e => { if (isDate(e.target)) open(e.target); });
+  document.addEventListener('keydown', e => { if (isDate(e.target) && !['Tab', 'Escape'].includes(e.key)) e.preventDefault(); }, true);
+})();
