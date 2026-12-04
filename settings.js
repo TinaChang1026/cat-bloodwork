@@ -81,6 +81,7 @@ async function viewSettings(sub) {
     </div>
 
     <div class="setlist wipebox"><button type="button" class="setrow danger" id="wipe"><span class="settx"><b>清除所有資料</b></span></button></div>
+    <p class="muted small appname">貓咪日記</p>
 
   `, { title: '設定' });
 

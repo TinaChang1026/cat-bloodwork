@@ -96,12 +96,16 @@ function toast(msg) {
 }
 let objectURLs = [];
 function blobURL(b) { const u = URL.createObjectURL(b); objectURLs.push(u); return u; }
-function render(html, { title = '貓咪', back = null } = {}) {
+function render(html, { title = '貓咪', back = null, action = null } = {}) {
   const old = objectURLs; objectURLs = [];
   setTimeout(() => old.forEach(u => URL.revokeObjectURL(u)), 5000);  // 等舊圖片不再載入再釋放
   $('#title').textContent = title;
   const b = $('#back');
   if (back) { b.hidden = false; b.href = back; } else b.hidden = true;
+  // 標題列右上角的文字按鈕（v169，例如貓咪頁的「編輯」）：action = { href, label, icon }
+  let ha = $('#hdact');
+  if (!ha) { ha = document.createElement('a'); ha.id = 'hdact'; ha.className = 'hdact'; $('#title').after(ha); }
+  if (action) { ha.hidden = false; ha.href = action.href; ha.innerHTML = `${action.icon ? ic(action.icon, 'ic-s') : ''}${esc(action.label)}`; } else ha.hidden = true;
   $('#app').innerHTML = html;
   const h = location.hash;
   document.body.classList.toggle('formmode', /\/(new|edit)\b/.test(h));
