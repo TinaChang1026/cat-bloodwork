@@ -801,3 +801,7 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .repph .ph { aspect-ratio: 3/4; border: 1px solid var(--line); cursor: zoom-in; }
 .repph img { object-position: top center; }
 .sumbar.two { grid-template-columns: repeat(2, 1fr); }
+
+/* v49 刪除按鈕紅底白字（深淺色同一個紅，白字才看得清楚） */
+.btn.danger { background: #d83b3b; color: #fff; }
+.btn.danger:active { background: #b92f2f; }

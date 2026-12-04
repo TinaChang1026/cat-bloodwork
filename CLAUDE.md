@@ -119,6 +119,8 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 
 → v48 報告詳情底部的摘要（報告日期／需注意）整個拿掉，和上方報告卡片重複；只留衛教說明。
 
+→ v49 刪除按鈕（`.btn.danger`，報告、事件、紀錄、體重、用品、貓咪）改成紅底白字，深淺色模式都用 #d83b3b。
+
 ## 目前待辦／已知限制
 
 - Dropbox 只用模擬伺服器測過，使用者尚未實際連結（需要使用者自己在 Dropbox 開發者網站建立 App folder 型 app、勾選 files.metadata.read／files.content.write／files.content.read，再把 App key 貼進 app 設定）。
