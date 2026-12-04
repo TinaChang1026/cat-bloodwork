@@ -164,6 +164,8 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 
 → v68 用品重新規劃：分成「庫存」（家裡有哪些品牌、款式、各幾包）與「定期照護」（全盆換砂、換濾心多久做一次）兩頁（`#/supplies?tab=stock|care`，分頁上有提醒數字）。庫存依類別分組，組標題顯示合計；補貨提醒三選一（選填欄位 `lowBy`）：類別合計（貓砂預設，門檻存在 kv `supCatLow {類別: 數字或 null}`，備份會帶；沒設定過就用該類別品項最大的 `lowAt`）／只算這一款（其他類別預設，`lowAt`）／不提醒（舊的 `record` 視為不提醒）。`catTotals` 算各類別合計，`supplyAlerts` 會把合計不足算成一項 warn。品牌 `brand` 與款式 `name` 分開填，顯示用 `supName`。定期照護只設一個天數；常用項目 `CARE_PRESETS`（全盆換砂 35 天、飲水機濾心、換貓抓板），驅蟲不再放這裡（舊資料照常顯示）。按「完成了」開 `openCareDone`：可改日期，若設了「完成時從庫存扣」（`useCat`、`useQty`）就列出該類別有庫存的每一款，自己選這次用哪款幾包（預選順序：上次用的那款 `lastUsed`＞只有一款有庫存＞都不選），顯示扣完的合計與是否會提醒補貨；有備品的（濾心）勾選扣一份；完成紀錄存在選填欄位 `log [{date, note, used}]`，編輯頁顯示。舊資料不用轉換。測試：本機 Chromium 模擬 iPhone，舊資料分組與合計、類別門檻存 kv、單款門檻、已用完切換、加減、新增品項換類別帶預設、照護完成（兩款貓砂手選、上次那款預選、只剩一款自動選、扣庫存與補貨提示、濾心扣備品）、首頁提醒、行事曆、備份帶 supCatLow，無 JS 錯誤。尚未在真機測。
 
+→ v69 修正 Dropbox「① 前往 Dropbox 授權」在 iPhone 按了沒反應：原本先 await（算 PKCE、寫 IndexedDB）再 `window.open`，iOS 認為不是使用者直接觸發而擋掉。改成真正的連結 `<a target=_blank>`：輸入 App key 時就用 `dbxPrepare` 算好網址放進 href，按下直接開；還沒備好時提示再按一次。同一個 App key 沿用已存的 verifier（授權回來 app 若被重新載入，授權碼仍對得上）。測試：本機 Chromium，沒填 key 會擋、網址與 challenge 正確、重新進設定頁 verifier 不變。尚未在真機測。
+
 ## 目前待辦／已知限制
 
 - Dropbox 只用模擬伺服器測過，使用者尚未實際連結（需要使用者自己在 Dropbox 開發者網站建立 App folder 型 app、勾選 files.metadata.read／files.content.write／files.content.read，再把 App key 貼進 app 設定）。

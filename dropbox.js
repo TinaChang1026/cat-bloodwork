@@ -21,13 +21,16 @@ async function dbxSave(patch) {
   return s;
 }
 
-// ① 開啟 Dropbox 授權頁（會在 Safari 打開，授權後畫面會顯示一組授權碼）
-async function dbxStart(appKey) {
-  const verifier = randStr(64);
+// ① 準備 Dropbox 授權頁網址（會在 Safari 打開，授權後畫面會顯示一組授權碼）
+// iOS 只允許「使用者直接按下」時開新頁面；先 await 再 window.open 會被擋掉、看起來沒反應，
+// 所以先把網址算好放進真正的連結 <a target=_blank>，按下時直接開。
+// 同一個 App key 沿用已存的 verifier：授權回來後 app 若被重新載入，網址不會換掉，授權碼仍對得上。
+async function dbxPrepare(appKey) {
+  const s = await dbxState();
+  const verifier = (s.appKey === appKey && s.verifier) || randStr(64);
   const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
-  await dbxSave({ appKey, verifier });
-  const u = `${DBX.auth}?client_id=${encodeURIComponent(appKey)}&response_type=code&code_challenge=${challenge}&code_challenge_method=S256&token_access_type=offline`;
-  window.open(u, '_blank');
+  if (s.appKey !== appKey || s.verifier !== verifier) await dbxSave({ appKey, verifier });
+  return `${DBX.auth}?client_id=${encodeURIComponent(appKey)}&response_type=code&code_challenge=${challenge}&code_challenge_method=S256&token_access_type=offline`;
 }
 // ② 用授權碼換取長期有效的 refresh token
 async function dbxFinish(code) {
@@ -170,18 +173,30 @@ async function dropboxCardHTML() {
   return `<div class="card" id="dbxcard"><h2>${ic('cloud', 'ic-s')} Dropbox 自動備份</h2>
     <div class="muted">連結後，打開 app 或資料有變動就會自動備份到你的 Dropbox，不用再手動匯出。</div>
     <label class="field" style="margin-top:12px"><span>App key</span><input id="dbxkey" value="${esc(s.appKey || '')}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="在 Dropbox 開發者網站取得"></label>
-    <button id="dbxgo" class="btn primary block">① 前往 Dropbox 授權</button>
+    <a id="dbxgo" class="btn primary block" href="#" target="_blank" rel="noopener" style="text-decoration:none;box-sizing:border-box">① 前往 Dropbox 授權</a>
     <label class="field" style="margin-top:12px"><span>② 授權後，把 Dropbox 顯示的授權碼貼在這裡</span><input id="dbxcode" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <button id="dbxfin" class="btn block">③ 完成連結</button>
   </div>`;
 }
 function bindDropboxCard() {
   const on = (id, fn) => { const el = $('#' + id); if (el) el.onclick = fn; };
-  on('dbxgo', async () => {
-    const k = $('#dbxkey').value.trim();
-    if (!k) return alert('請先貼上 App key');
-    await dbxStart(k);
-  });
+  const go = $('#dbxgo'), keyIn = $('#dbxkey');
+  if (go && keyIn) {
+    let seq = 0;
+    const prep = async () => {
+      const k = keyIn.value.trim(), my = ++seq;
+      go.dataset.ready = ''; go.href = '#';
+      if (!k) return;
+      const u = await dbxPrepare(k).catch(() => '');
+      if (u && my === seq) { go.href = u; go.dataset.ready = '1'; }
+    };
+    keyIn.addEventListener('input', prep); prep();
+    go.onclick = e => {
+      if (go.dataset.ready) return;   // 網址已備好：讓連結自己開啟
+      e.preventDefault();
+      alert(keyIn.value.trim() ? '正在準備授權頁，請再按一次' : '請先貼上 App key');
+    };
+  }
   on('dbxfin', async () => {
     const code = $('#dbxcode').value.trim();
     if (!code) return alert('請貼上 Dropbox 顯示的授權碼');
