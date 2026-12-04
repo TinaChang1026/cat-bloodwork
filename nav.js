@@ -27,8 +27,9 @@ function catStripHTML(cats, cur, hrefOf, allowAll) {
 }
 
 /* ================= 紀錄 ================= */
-const REC_MAIN = [['daily', '日常', 'daily'], ['med', '醫療', 'reports'], ['ana', '分析', 'charts']];
-const secMain = s => s === 'visits' || s === 'reports' ? 'med' : s === 'daily' ? 'daily' : 'ana';
+// v150 全部紀錄（日常＋就醫＋檢查報告依時間）｜日常紀錄（快速紀錄的類型）｜醫療紀錄（檢查報告、就醫）｜分析
+const REC_MAIN = [['all', '全部紀錄', 'all'], ['daily', '日常紀錄', 'daily'], ['med', '醫療紀錄', 'reports'], ['ana', '分析', 'charts']];
+const secMain = s => s === 'visits' || s === 'reports' ? 'med' : s === 'daily' ? 'daily' : s === 'all' ? 'all' : 'ana';
 function recURL(params) {
   const q = new URLSearchParams();
   Object.entries(params).forEach(([k, v]) => { if (v != null && v !== '') q.set(k, v); });
@@ -38,8 +39,8 @@ const subTabs = (opts, sec, cur) => `<nav class="tabs subtabs">${opts.map(([s, l
 async function viewRecords(q) {
   const cats = sortCats(await dbAll('cats'));
   if (!cats.length) return render(`<div class="empty"><div class="big">${ic('cat')}</div>還沒有貓咪<br><a class="btn primary" style="margin-top:12px" href="#/cat/new">＋ 新增貓咪</a></div>`, { title: '紀錄' });
-  const sec = ['reports', 'visits', 'daily', 'charts', 'weight'].includes(q.get('sec')) ? q.get('sec') : 'daily';
-  const allowAll = sec === 'visits' || sec === 'daily';
+  const sec = ['all', 'reports', 'visits', 'daily', 'charts', 'weight'].includes(q.get('sec')) ? q.get('sec') : 'all';
+  const allowAll = sec === 'visits' || sec === 'daily' || sec === 'all';
   const cur = curCatOf(cats, q.get('cat'), allowAll);
   const main = secMain(sec);
   const head = catStripHTML(cats, cur, id => recURL({ sec, cat: id }), allowAll)
@@ -47,26 +48,27 @@ async function viewRecords(q) {
     + (main === 'med' ? subTabs([['reports', '檢查報告'], ['visits', '就醫紀錄']], sec, cur)
       + `<a class="medimp" href="#/import?${cur === 'all' ? '' : 'cat=' + encodeURIComponent(cur) + '&'}from=${encodeURIComponent(recURL({ sec, cat: cur }))}">${ic('hospital', 'ic-s')}<span>匯入醫院 PDF</span><small>檢驗報告、門診病歷</small><span class="setchev">${ic('chev')}</span></a>`
       : main === 'ana' ? subTabs([['charts', '血檢'], ['weight', '體重']], sec, cur) : '');
-  if (sec === 'daily') return viewLog(q, { head, cat: cur === 'all' ? '' : cur, base: { sec: 'daily', cat: cur } });
+  if (sec === 'daily' || sec === 'all') return viewLog(q, { head, cat: cur === 'all' ? '' : cur, base: { sec, cat: cur }, mode: sec });
   if (sec === 'visits') return viewVisits(cats, cur, head);
   const ctx = await loadCat(cur);
   if (!ctx) return goReplace('#/');
   const fn = { reports: tabReports, charts: tabCharts, weight: tabWeight }[sec];
   const body = await fn(ctx, q);
   const fab = `<a class="fab" href="#/report/new?cat=${cur}">＋ 新增檢查報告</a>`;
-  const from = /^#\/(cal|cat\/|rec\?sec=(daily|visits|reports)|event\/)/.test(q.get('from') || '') ? q.get('from') : '';   // 從日曆、總覽等打開時可以返回
+  const from = /^#\/(cal|cat\/|rec\?sec=(all|daily|visits|reports)|event\/)/.test(q.get('from') || '') ? q.get('from') : '';   // 從日曆、總覽等打開時可以返回
   // 報告詳情、歷次比較是次頁面：不顯示貓咪列與分頁，左上角返回
   if (body.sub) render(body.html + (body.fab ?? fab), { title: body.sub.title, back: from || body.sub.back });
   else render(await draftBannerHTML(cur) + head + body.html + (body.fab ?? fab), { title: '紀錄', ...(from ? { back: from } : {}) });
   body.after?.();
 }
 
-/* ---------- 就醫 ---------- */
+/* ---------- 就醫（看診、治療、疫苗／驅蟲） ---------- */
+const MED_EV = ['visit', 'treatment', 'vaccine'];
 async function viewVisits(cats, cur, head) {
   const byId = Object.fromEntries(cats.map(c => [c.id, c]));
   const [events, media] = await Promise.all([dbAll('events'), dbAll('photos')]);
   const nMedia = {}; media.forEach(p => { nMedia[p.reportId] = (nMedia[p.reportId] || 0) + 1; });
-  const list = events.filter(e => e.type === 'visit' && byId[e.catId] && (cur === 'all' || e.catId === cur))
+  const list = events.filter(e => MED_EV.includes(e.type) && byId[e.catId] && (cur === 'all' || e.catId === cur))
     .sort((a, b) => b.date.localeCompare(a.date) || (b.time || '').localeCompare(a.time || ''));
   let h = head, year = '';
   if (!list.length) h += `<div class="empty"><div class="big">${ic('hospital')}</div>還沒有就醫紀錄<br><small>按右下角「＋ 新增就醫紀錄」記下看診的醫院與診斷，或按上方「匯入醫院 PDF」</small></div>`;
@@ -76,7 +78,7 @@ async function viewVisits(cats, cur, head) {
     if (y !== year) { if (year) h += '</div>'; year = y; h += `<div class="sec">${y}</div><div class="card vcard">`; }
     const c = byId[e.catId], first = visitSummary(e.note, e.date);
     h += `<a class="vrow" href="#/event/${e.id}"><div class="vdate"><b>${fmtMD(e.date)}</b><small>${'日一二三四五六'[new Date(e.date + 'T00:00').getDay()]}</small></div>
-      <div class="vmain"><b>${esc(e.title || '看診')}</b>${cur === 'all' ? ` <span class="catchip">${avatarHTML(c, 20)}${esc(c.name)}</span>` : ''}
+      <div class="vmain"><b>${e.type !== 'visit' ? `<span class="vtype">${evType(e.type).label}</span>` : ''}${esc(e.title || (e.type === 'vaccine' ? vaxLabel(e) : evType(e.type).label))}</b>${cur === 'all' ? ` <span class="catchip">${avatarHTML(c, 20)}${esc(c.name)}</span>` : ''}
         ${first ? `<div class="muted small clamp1">${esc(first)}</div>` : ''}
         ${nMedia[e.id] ? `<div class="muted small">${ic('clip', 'ic-s')} ${nMedia[e.id]} 個附件</div>` : ''}</div>
       <span class="setchev">${ic('chev')}</span></a>`;

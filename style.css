@@ -1564,3 +1564,8 @@ body.setmode:not(:has(.savebar)):not(:has(.rsbar)):not(:has(.fab)) { padding-bot
 
 /* v149 頭像列「全部」圓圈裡改成文字 All */
 .avatar.allcats { font-size: 14px; font-weight: 700; letter-spacing: .02em; }
+
+/* v150 紀錄頁四個主分頁；就醫紀錄的類型小標 */
+.mtabs { gap: 16px; }
+.mtabs a { font-size: 16px; white-space: nowrap; }
+.vtype { display: inline-block; font-size: 12px; font-weight: 600; color: var(--accent-ink); background: var(--icon-bg); border-radius: 6px; padding: 1px 6px; margin-right: 6px; vertical-align: 2px; }

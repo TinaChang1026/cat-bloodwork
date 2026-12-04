@@ -197,7 +197,10 @@ async function viewLog(q, wrap = {}) {
   const dFrom = custom ? q.get('from') || '' : range === 'all' ? '' : addDays(today(), -(+range) + 1);
   const dTo = custom ? q.get('to') || '' : '';
   const url = ch => '#/rec?' + new URLSearchParams(Object.entries({ ...(wrap.base || { sec: 'daily', cat }), type, range, ...(custom ? { from: dFrom, to: dTo } : {}), ...ch }).filter(([, v]) => v)).toString();
-  let list = events.filter(e => catsById[e.catId]).map(e => ({ kind: 'e', date: e.date, time: e.time || '', e }));   // 報告在「醫療」
+  // v150 日常紀錄只放快速紀錄的類型（含其他）；全部紀錄＝所有紀錄＋檢查報告
+  const isAll = wrap.mode === 'all', DAILY = [...QUICK_TYPES, 'other'];
+  let list = events.filter(e => catsById[e.catId] && (isAll || DAILY.includes(e.type))).map(e => ({ kind: 'e', date: e.date, time: e.time || '', e }));
+  if (isAll) list = list.concat(reports.filter(r => catsById[r.catId] && r.date).map(r => ({ kind: 'r', date: r.date, time: '', r })));
   if (cat) list = list.filter(x => (x.e || x.r).catId === cat);
   if (type) list = list.filter(x => type === 'report' ? x.kind === 'r' : x.e?.type === type);
   const latest = list.reduce((m, x) => x.date > m ? x.date : m, '');   // 篩選日期前最近一筆（這段期間沒有時提示）
@@ -213,12 +216,12 @@ async function viewLog(q, wrap = {}) {
     count('urine') ? `尿尿 ${count('urine')} 次` : '', todayEv.some(isAbnEvent) ? '有異常紀錄' : ''].filter(Boolean);
 
   const dow = d => '日一二三四五六'[new Date(d + 'T00:00').getDay()];
-  let h = `<div class="quickrow">${QUICK_TYPES.map(k => { const t = evType(k);
-    return `<button type="button" data-logadd="${k}" data-cat="${cat || (cats.length === 1 ? cats[0].id : '')}"><span>${icOf(t.icon)}</span>${t.label}</button>`; }).join('')}</div>
-    ${sum.length ? `<div class="card todaysum"><b>今天${cat ? '・' + esc(catsById[cat]?.name || '') : ''}</b><div>${sum.join('　')}</div></div>` : ''}
-    <div class="sec" style="margin-top:6px">歷史紀錄</div>
+  let h = `${isAll ? "" : `<div class="quickrow">${QUICK_TYPES.map(k => { const t = evType(k);
+    return `<button type="button" data-logadd="${k}" data-cat="${cat || (cats.length === 1 ? cats[0].id : '')}"><span>${icOf(t.icon)}</span>${t.label}</button>`; }).join('')}</div>`}
+    ${!isAll && sum.length ? `<div class="card todaysum"><b>今天${cat ? '・' + esc(catsById[cat]?.name || '') : ''}</b><div>${sum.join('　')}</div></div>` : ''}
+    ${isAll ? '' : '<div class="sec" style="margin-top:6px">歷史紀錄</div>'}
     <div class="filt3">
-      <label><span>類型</span><select id="ft"><option value="">全部</option>${EVENT_TYPES.map(t => `<option value="${t.k}" ${t.k === type ? 'selected' : ''}>${t.label}</option>`).join('')}</select></label>
+      <label><span>類型</span><select id="ft"><option value="">全部</option>${(isAll ? [...EVENT_TYPES, { k: 'report', label: '檢查報告' }] : EVENT_TYPES.filter(t => DAILY.includes(t.k))).map(t => `<option value="${t.k}" ${t.k === type ? 'selected' : ''}>${t.label}</option>`).join('')}</select></label>
       <label><span>日期</span><select id="fr">${[['all', '全部'], ['7', '近 7 天'], ['30', '近 30 天'], ['90', '近 3 個月'], ['365', '近 1 年'], ['custom', '指定區間']].map(([v, l]) => `<option value="${v}" ${v === range ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     </div>
     ${custom ? `<div class="drange"><input type="date" id="fd1" value="${dFrom}" max="${dTo || ''}" aria-label="開始日期"><span>到</span><input type="date" id="fd2" value="${dTo}" min="${dFrom || ''}" aria-label="結束日期"></div>` : ''}`;
