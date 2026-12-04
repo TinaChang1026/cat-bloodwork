@@ -140,7 +140,7 @@ async function openWeightSheet(catId, existing) {
     const a = e.target.closest('[data-a]')?.dataset.a, cb = e.target.closest('[data-cat]');
     if (e.target === ov || a === 'cancel') return close();
     if (cb) { cur = cb.dataset.cat; $$('.sheetcats button', ov).forEach(b => b.classList.toggle('on', b === cb)); hint(); }
-    if (a === 'del' && confirm('刪除這筆體重紀錄？')) { await dbDel('events', existing.id); close(); toast('已刪除'); route(); }
+    if (a === 'del' && confirm('刪除這筆體重紀錄？')) { await deleteEvent(existing.id); close(); toast('已刪除'); route(); }
   });
   f.onsubmit = async e => {
     e.preventDefault();

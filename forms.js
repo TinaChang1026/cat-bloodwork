@@ -20,19 +20,22 @@ async function viewEventForm(id, catId, date, type, isRange) {
     <label class="field" id="wf"><span>體重（kg）</span><input name="value" inputmode="decimal" value="${e.value ?? ''}"></label>
     <label class="field"><span>標題</span><input name="title" value="${esc(e.title)}" placeholder="例如：開始吃腎臟處方飼料、嘔吐、回診"></label>
     <label class="field"><span>備註</span><textarea name="note">${esc(e.note)}</textarea></label>
+    <div class="field" id="emedia"></div>
     <button class="btn primary block">儲存</button>
     ${id ? `<div class="btnrow"><button type="button" id="del" class="btn danger">刪除事件</button></div>` : ''}
   </form>`, { title: `${c.name} · ${id ? '編輯事件' : '新增事件'}`, back });
   const f0 = $('#f');
+  const media = mediaField($('#emedia'), id ? await dbByIdx('photos', 'reportId', e.id) : [], e.id);
   const syncW = () => {
     const w = $('input[name=type]:checked').value === 'weight', r = !w && f0.isRange.checked;
-    $('#wf').hidden = !w; $('#rangebox').hidden = w; $('#rf').hidden = !r;
+    $('#wf').hidden = !w; $('#rangebox').hidden = w; $('#rf').hidden = !r; $('#emedia').hidden = w;
     f0.endDate.disabled = f0.ongoing.checked;
     $('#dlabel').textContent = r ? '開始日期 *' : '日期 *';
   };
   f0.addEventListener('change', syncW); syncW();
   $('#f').onsubmit = async ev => {
     ev.preventDefault();
+    if (media.busy) return toast('附件還在處理中');
     const fd = new FormData(ev.target);
     e.date = fd.get('date'); e.type = fd.get('type');
     e.title = String(fd.get('title') || '').trim(); e.note = String(fd.get('note') || '').trim();
@@ -42,12 +45,12 @@ async function viewEventForm(id, catId, date, type, isRange) {
     if (e.isRange && !fd.get('ongoing') && !e.endDate) return alert('請填結束日期，或勾選「還在持續」');
     if (e.endDate && e.endDate < e.date) return alert('結束日期不能早於開始日期');
     if (e.type === 'weight' && e.value == null) return alert('請輸入體重');
-    await dbPut('events', e); toast('已儲存');
+    await saveEventMedia(e, e.type === 'weight' ? null : media); toast('已儲存');
     location.hash = catURL(e.catId, { tab: 'calendar', day: e.date });
   };
   if (id) $('#del').onclick = async () => {
-    if (!confirm('刪除這個事件？')) return;
-    await dbDel('events', id); toast('已刪除'); location.hash = back;
+    if (!confirm(media.list.length ? '刪除這個事件和它的附件？' : '刪除這個事件？')) return;
+    await deleteEvent(id); toast('已刪除'); location.hash = back;
   };
 }
 

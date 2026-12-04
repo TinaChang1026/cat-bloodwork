@@ -53,7 +53,7 @@
 
 - `cats`：`{ id, name, birthday, sex, breed, note, recheckMonths, photo(Blob) }`
 - `reports`（索引 catId）：`{ id, catId, kind('blood'|'heart'|'special'|'pcr'|'gene'|'urine'|'imaging'|'physio'|'other'，見 core.js `REPORT_KINDS`；`num: true` 的血液／心臟／特殊檢驗以數值項目為主，`isNumKind`), title, date, clinic, note, values{KEY: 原始字串}, ranges{KEY:[lo,hi]}, extras[{name,result,detail}] }`。舊資料沒有 kind 時視為血液檢查。
-- `photos`（索引 reportId）：報告附件 `{ id, reportId, kind('image'|'pdf'|'file'), name, blob, previews[] }`
+- `photos`（索引 reportId）：報告附件與紀錄的照片／影片 `{ id, reportId, kind('image'|'pdf'|'file'|'video'), name, blob, previews[] }`。**紀錄（events）的照片／影片也存在這裡，reportId 放紀錄的 id**（沒有升級資料庫）；影片的 previews[0] 是封面縮圖。刪紀錄要用 `deleteEvent`、存紀錄＋附件用 `saveEventMedia`（db.js），不要直接 `dbDel('events')`，否則照片會留在資料庫裡。
 - `events`（索引 catId）：日曆／日常紀錄 `{ id, catId, type, date, time, title, value, tags[], dose, temp, note, isRange, endDate }`。體重 = `type:'weight'`，value 單位 kg。
 - `supplies`：用品 `{ id, name, cat, mode('stock'|'cycle'|'record'), stock, lowAt, unit, cycleDays, lastDone, expiry, openedAt, openDays, … }`
 - `kv`：`items`（使用者改過的參考範圍與自訂項目）、`weightUnit`、`dbx`（Dropbox 狀態）
@@ -127,7 +127,13 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 
 → v52 「有一份尚未完成的報告」卡片（首頁與貓咪頁）在「繼續」左邊加「刪除」（`[data-draftdel]`，views.js 全域點擊，擋掉卡片連結），確認後清除 kv `draft` 並移除卡片。
 
-→ v53 OCR 穩定性與進度：
+→ v53 日常紀錄可加照片／影片：快速記錄面板與完整事件表單都有「照片／影片（選填）」欄位（`mediaField`，core.js），可一次選多個；照片用 `compressImage` 壓縮，影片存原檔、上限 50 MB（`VIDEO_MAX_MB`，太大會提醒先剪短），封面用 `videoPoster` 取 0.5 秒畫面（讀不到就顯示影片圖示）。只有照片／影片、沒選狀況也能儲存。紀錄時間軸卡片顯示最多 4 張小縮圖（`mediaStrip`，log.js），影片有播放符號；點縮圖在檢視器裡看（影片用內建播放器，可「分享／儲存影片」，不套用縮放）。備份：`validateBackup` 的附件可以屬於報告或紀錄；手動匯出照常把影片轉成文字放進檔案（檔案會變大）；Dropbox 影片改成原檔上傳 `/files/{id}.bin`＋說明檔 `/files/{id}.json`（`raw: true`），還原時下載原檔，`importBackupData` 也接受直接給的 `blob`。新增圖示 `video`、`play`。測試：本機 Chromium 模擬 iPhone，用畫布產生的照片與 MediaRecorder 錄的 webm 影片測新增、編輯、移除、刪除（照片一起刪）、手動備份往返、模擬 Dropbox 上傳與還原、50 MB 上限、完整事件表單。**尚未在真機 Safari 測過**（iPhone 的 .mov／HEVC 封面擷取、大影片的記憶體）。
+
+→ v54 日常紀錄的附件也可以是 PDF 和其他文件（Word、Excel…）：欄位改名「照片／影片／文件（選填）」，選檔不設 accept（iOS 會出現相簿、拍照錄影、檔案三種來源）。PDF 用 `processFile(file, false)` 產生每頁縮圖（沒網路時照存，只是沒縮圖），kind `pdf`；其他檔案 kind `file`，上限 30 MB（`FILE_MAX_MB`）。檢視器：PDF 一頁一頁看；其他檔案顯示檔名與「無法在 app 裡預覽，請按分享／開啟原檔」（`.fileview`）。Dropbox 除了照片以外的附件（影片、PDF、文件，含報告的 PDF）都改成原檔上傳 `.bin`＋說明檔，舊的 JSON 格式照樣能還原。測試：本機 Chromium 模擬 iPhone，自製 1 頁 PDF＋2 KB 的 .docx，測新增、縮圖、時間軸、檢視器、模擬 Dropbox 上傳還原（大小與類型一致）、30 MB 上限。尚未在真機測。
+
+→ v55 首頁（貓咪）：列表下方原本的「＋ 新增貓咪」改成「編輯資料」（`#/?edit=1`，`viewHome(q)`）：編輯模式下卡片有藍框與「編輯」，點了進 `#/cat/:id/edit?from=home`，返回與儲存後都回到編輯清單，下方按「完成」回首頁；編輯模式不顯示草稿、用品、Dropbox 提醒。「＋ 新增貓咪」改成右下角藍色浮動按鈕（`.fab`，和「新增報告」一樣）。
+
+→ v56 OCR 穩定性與進度：
   - 模型快取：PaddleOCR 模型改由頁面自己存進 Cache Storage `catlab-libs-v1`（importer.js `modelFetch`，傳給 `PaddleOCR.create({ fetch })`；邊下載邊存、顯示「下載辨識模型 x / 31 MB」），不再依賴 Service Worker（第一次打開 app、SW 還沒接手時下載的也會存）；sw.js 的 `LIB_HOSTS` 拿掉模型網域避免重複存。`navigator.storage.persist()` 請系統不要清掉。已下載過會顯示「載入辨識模型（已存在手機裡，不用網路）」；設定頁顯示這個引擎的模型是否已存在手機裡（`modelCached`）。實測：重新載入後再辨識，模型網域 0 個請求。
   - 進度：`#prog` 移到匯入方式下方，改成卡片（轉圈＋文字＋細進度條＋經過時間，`.ocrprog`）；下載佔 40%、之後每張平分；認字沒有百分比，用時間慢慢往前（`PHASES`、`progTick`），進度條有流動光澤，看得出沒當機。
   - 背景／被系統關掉：網頁 app 在背景會被 iOS 暫停，無法真的背景執行。改成可接續：開始辨識前把照片存進草稿 `pending { files, auto, tries }`，每辨識完一張就存一次（含已讀到的數值與日期）；重新打開時首頁草稿卡片顯示「辨識未完成」，按繼續會自動接著辨識剩下的；連續中斷兩次就不自動重跑，改顯示「重新辨識剩下的 N 張」並建議改用快速引擎。辨識中用 Wake Lock 讓螢幕不自動鎖定。

@@ -813,7 +813,39 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 /* v52 草稿卡片：刪除＋繼續 */
 .draftcard .dbtns { display: flex; gap: 8px; flex: none; }
 
-/* v53 辨識進度：低調的卡片＋細進度條（主色、流動光澤），一直在動才不會像當機 */
+/* ===== v53：紀錄的照片／影片 ===== */
+.photos.media { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); margin-top: 6px; }
+.photos.media .ph { aspect-ratio: 1; cursor: pointer; }
+.photos .addm { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 1.5px dashed var(--line); background: none; color: var(--accent); cursor: pointer; }
+.photos .addm .ic { width: 26px; height: 26px; }
+.photos .addm small { font-size: 12px; }
+.playbadge { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 34px; height: 34px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; pointer-events: none; }
+.playbadge .ic { width: 16px; height: 16px; fill: currentColor; margin-left: 2px; }
+.lmedia { display: flex; gap: 6px; margin-top: 8px; }
+.lmedia .lm { position: relative; width: 52px; height: 52px; border-radius: 8px; overflow: hidden; background: var(--surface-2); display: grid; place-items: center; color: var(--text-2); flex: none; }
+.lmedia .lm img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lmedia .lm > .ic { width: 22px; height: 22px; }
+.lmedia .lm i { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.25); color: #fff; }
+.lmedia .lm i .ic { width: 16px; height: 16px; fill: currentColor; }
+.lmedia .more { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.5); color: #fff; font-weight: 600; font-size: 14px; }
+.viewer.vidview .vpages { justify-content: center; min-height: calc(100% - 60px); }
+.viewer.vidview video { width: 100%; max-height: calc(100vh - 90px); background: #000; border-radius: 8px; }
+
+/* ===== v54：紀錄的文件附件 ===== */
+.viewer .fileview { color: #fff; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; margin-top: 30vh; padding: 0 24px; }
+.viewer .fileview .ic { width: 48px; height: 48px; color: #ccc; }
+.viewer .fileview b { font-size: 17px; word-break: break-all; }
+.viewer .fileview span { font-size: 14px; color: #bbb; line-height: 1.6; }
+
+/* ===== v55：首頁「編輯資料」模式、新增貓咪浮動按鈕 ===== */
+.addcat { gap: 6px; }
+.addcat .ic { width: 18px; height: 18px; }
+.edithint { margin: 0 4px 10px; }
+.catrow.editing { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.cr-edit { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-ink); font-weight: 600; font-size: 15px; flex: none; }
+.cr-edit .ic { width: 17px; height: 17px; }
+
+/* v56 辨識進度：低調的卡片＋細進度條（主色、流動光澤），一直在動才不會像當機 */
 .ocrprog { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin: 12px 0; }
 .ocrprog .prow { display: flex; align-items: center; gap: 10px; }
 .ocrprog .pmsg { flex: 1; font-weight: 600; font-size: 15px; line-height: 1.35; }

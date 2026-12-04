@@ -2,7 +2,9 @@
 /* 首頁、貓咪資料表單、貓咪頁、總覽、圖示、捷徑設定、草稿提示（原本都在 app.js；依 index.html 的順序載入，共用全域函式） */
 
 /* ================= 首頁：貓咪列表 ================= */
-async function viewHome() {
+// 首頁：q 有 edit=1 時是「編輯資料」模式，點貓咪直接進資料表單
+async function viewHome(q = new URLSearchParams()) {
+  const editing = q.get('edit') === '1';
   const cats = await dbAll('cats');
   cats.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
   const cards = [], wu = await weightUnit();
@@ -11,12 +13,12 @@ async function viewHome() {
     const w = ctx.events.filter(e => e.type === 'weight' && e.value != null && !isNaN(+e.value)).pop();
     const sub = [c.breed, ageTxt(c.birthday)].filter(Boolean).join('・');
     // 首頁只放基本資料：照片、名字、性別、品種・年齡、最新體重（日期在貓咪頁的體重分頁）
-    cards.push(`<a class="catrow" href="${catURL(c.id)}">${avatarHTML(c, 64, true)}<div class="cr-main">
+    cards.push(`<a class="catrow${editing ? ' editing' : ''}" href="${editing ? `#/cat/${c.id}/edit?from=home` : catURL(c.id)}">${avatarHTML(c, 64, true)}<div class="cr-main">
         <b class="cr-name">${esc(c.name)}</b>
         ${c.sex ? `<span>${esc(sexTxt(c.sex))}</span>` : ''}
         ${sub ? `<span>${esc(sub)}</span>` : ''}
         ${w ? `<span>體重　<b class="cr-w">${wFmt(+w.value, wu)} ${W_UNITS[wu].label}</b></span>` : ''}
-      </div><span class="cr-chev" aria-hidden="true">›</span></a>`);
+      </div>${editing ? `<span class="cr-edit">${ic('pencil', 'ic-s')}編輯</span>` : '<span class="cr-chev" aria-hidden="true">›</span>'}</a>`);
   }
   const dbx = await dbxState();
   const dbxCard = dbx.refresh && dbx.error ? `<a class="card alertcard" href="#/settings"><b>${ic('cloud', 'ic-s')} Dropbox 備份出了問題</b><div class="muted small">${esc(dbx.error)}　點這裡處理 ›</div></a>` : '';
@@ -25,12 +27,16 @@ async function viewHome() {
       <div class="row-between"><b>${ic('box', 'ic-s')} 用品提醒</b><span>查看 ›</span></div>
       <div class="muted">${[al.bad.length ? `${al.bad.length} 項過期或開封太久` : '', al.warn.length ? `${al.warn.length} 項快到期或該補貨` : ''].filter(Boolean).join('　')}</div>
     </a>` : '';
-  render(await draftBannerHTML() + dbxCard + alertCard + (cards.length ? `<div class="catlist">${cards.join('')}</div>` : `<div class="empty"><div class="big">${ic('cat')}</div>還沒有貓咪資料</div>`)
-    + `<a class="addcat" href="#/cat/new">＋ 新增貓咪</a>`, { title: '貓咪' });
+  // 列表下方：編輯資料／完成；新增貓咪改成右下角的藍色浮動按鈕（和「新增報告」一樣）
+  const top = editing ? '<div class="muted small edithint">點選要編輯的貓咪</div>' : await draftBannerHTML() + dbxCard + alertCard;
+  render(top + (cards.length ? `<div class="catlist">${cards.join('')}</div>` : `<div class="empty"><div class="big">${ic('cat')}</div>還沒有貓咪資料<br>按右下角「新增貓咪」開始</div>`)
+    + (cards.length ? (editing ? `<a class="addcat" href="#/">完成</a>` : `<a class="addcat" href="#/?edit=1">${ic('pencil', 'ic-s')} 編輯資料</a>`) : '')
+    + `<a class="fab" href="#/cat/new">＋ 新增貓咪</a>`, { title: editing ? '編輯資料' : '貓咪' });
 }
 
 /* ================= 貓咪資料表單 ================= */
-async function viewCatForm(id) {
+async function viewCatForm(id, q = new URLSearchParams()) {
+  const fromHome = q.get('from') === 'home';   // 從首頁「編輯資料」進來：返回、儲存後都回到編輯清單
   const c = id ? await dbGet('cats', id) : { id: uid(), name: '', birthday: '', sex: '', breed: '', note: '', recheckMonths: '6' };
   if (!c) return (location.hash = '#/');
   let photo = c.photo || null;
@@ -52,7 +58,7 @@ async function viewCatForm(id) {
     <label class="field"><span>備註（病史、用藥等）</span><textarea name="note">${esc(c.note)}</textarea></label>
     <button class="btn primary block">儲存</button>
     ${id ? `<div class="btnrow"><button type="button" id="del" class="btn danger">刪除這隻貓和所有資料</button></div>` : ''}
-  </form>`, { title: id ? '編輯貓咪' : '新增貓咪', back: id ? catURL(id) : '#/' });
+  </form>`, { title: id ? '編輯貓咪' : '新增貓咪', back: fromHome ? '#/?edit=1' : id ? catURL(id) : '#/' });
   const drawAv = () => {
     $('#av').innerHTML = avatarHTML({ ...c, name: $('input[name=name]').value || c.name || '?', photo }, 96);
     $('#avx').hidden = $('#avadj').hidden = !photo;
@@ -73,7 +79,7 @@ async function viewCatForm(id) {
     for (const k of ['name', 'birthday', 'sex', 'breed', 'note', 'recheckMonths']) c[k] = String(fd.get(k) || '').trim();
     c.photo = photo;
     await dbPut('cats', c);
-    location.hash = catURL(c.id);
+    location.hash = fromHome ? '#/?edit=1' : catURL(c.id);
   };
   if (id) $('#del').onclick = async () => {
     if (!confirm(`確定刪除「${c.name}」和牠的所有報告、事件？無法復原。`)) return;

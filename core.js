@@ -272,29 +272,126 @@ function eventRow(e) {
 /* ---------- 附件顯示 ---------- */
 function attThumb(p, removable) {
   p.kind ||= 'image';
-  const img = p.kind === 'pdf' ? p.previews?.[0] : p.kind === 'image' ? p.blob : null;
+  const img = p.kind === 'pdf' || p.kind === 'video' ? p.previews?.[0] : p.kind === 'image' ? p.blob : null;
   return `<div class="ph" data-id="${p.id}">
-    ${img ? `<img src="${blobURL(img)}" alt="">` : `<div class="fileic">${ic('doc')}<small>${esc(p.name || '檔案')}</small></div>`}
+    ${img ? `<img src="${blobURL(img)}" alt="">` : `<div class="fileic">${ic(p.kind === 'video' ? 'video' : 'doc')}<small>${esc(p.name || (p.kind === 'video' ? '影片' : '檔案'))}</small></div>`}
     ${p.kind === 'pdf' ? '<span class="tag">PDF</span>' : ''}
+    ${p.kind === 'video' ? `<span class="playbadge">${ic('play')}</span>` : ''}
     ${removable ? `<button type="button" class="rm" aria-label="移除">✕</button>` : ''}</div>`;
 }
 function openAttachment(p) {
   p.kind ||= 'image';
+  const vid = p.kind === 'video';
   const pages = p.kind === 'pdf' ? (p.previews || []) : p.kind === 'image' ? [p.blob] : [];
   const v = document.createElement('div');
-  v.className = 'viewer';
-  const urls = pages.map(b => URL.createObjectURL(b));
+  v.className = 'viewer' + (vid ? ' vidview' : '');
+  const urls = (vid ? [p.blob] : pages).map(b => URL.createObjectURL(b));
   v.innerHTML = `<div class="vbar"><button class="btn" data-a="close">✕ 關閉</button>
-      ${p.kind !== 'image' ? `<button class="btn" data-a="share">分享／開啟原檔</button>` : ''}</div>
-    <div class="vpages">${urls.map(u => `<img src="${u}" alt="">`).join('') || `<p style="color:#fff">${esc(p.name)}</p>`}</div>`;
+      ${p.kind !== 'image' ? `<button class="btn" data-a="share">${vid ? '分享／儲存影片' : '分享／開啟原檔'}</button>` : ''}</div>
+    <div class="vpages">${vid ? `<video src="${urls[0]}" controls playsinline autoplay></video>`
+      : urls.map(u => `<img src="${u}" alt="">`).join('') || `<div class="fileview">${ic('doc')}<b>${esc(p.name || '檔案')}</b><span>這種檔案無法在 app 裡預覽，<br>請按上方「分享／開啟原檔」用其他 App 打開。</span></div>`}</div>`;
   v.onclick = async e => {
     const a = e.target.dataset.a;
-    if (a === 'share') { await shareOrDownload(new File([p.blob], p.name || 'report', { type: p.blob.type })); return; }
+    if (a === 'share') { await shareOrDownload(new File([p.blob], p.name || (vid ? 'video.mov' : 'report'), { type: p.blob.type })); return; }
     if (a === 'close' || (e.target === v && !v.classList.contains('zoomed'))) { urls.forEach(u => URL.revokeObjectURL(u)); v.remove(); }
   };
   document.body.appendChild(v);
-  enableZoom(v, v.querySelector('.vpages'));
+  if (!vid) enableZoom(v, v.querySelector('.vpages'));   // 影片用播放器自己的控制，不套用縮放
 }
+
+/* ---------- 紀錄的照片／影片 ---------- */
+// 和報告附件存在同一個 photos 表，reportId 放「紀錄的 id」，所以備份、Dropbox、刪除都沿用同一套
+const VIDEO_MAX_MB = 50, FILE_MAX_MB = 30;
+const isVideoFile = f => /^video\//.test(f.type || '') || /\.(mov|mp4|m4v|webm|3gp)$/i.test(f.name || '');
+// 影片封面：取 0.5 秒的畫面做縮圖；讀不到（格式不支援、逾時）就用影片圖示
+function videoPoster(file) {
+  return new Promise(res => {
+    const v = document.createElement('video'), u = URL.createObjectURL(file);
+    let done = false;
+    const fin = b => { if (done) return; done = true; clearTimeout(tm); URL.revokeObjectURL(u); v.removeAttribute('src'); res(b); };
+    const tm = setTimeout(() => fin(null), 8000);
+    v.muted = true; v.playsInline = true; v.preload = 'auto';
+    v.onloadeddata = () => { try { v.currentTime = Math.min(0.5, (v.duration || 1) / 2); } catch { fin(null); } };
+    v.onseeked = () => {
+      try {
+        const s = Math.min(1, 480 / Math.max(v.videoWidth, v.videoHeight, 1));
+        const c = document.createElement('canvas');
+        c.width = Math.round(v.videoWidth * s); c.height = Math.round(v.videoHeight * s);
+        if (!c.width || !c.height) return fin(null);
+        c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+        c.toBlob(b => fin(b), 'image/jpeg', 0.8);
+      } catch { fin(null); }
+    };
+    v.onerror = () => fin(null);
+    v.src = u;
+  });
+}
+// 選到的檔案 → 附件；照片會壓縮，影片與文件原檔保存（太大會拒絕）；PDF 另外產生每頁縮圖
+async function fileToMedia(file, ownerId) {
+  if (isVideoFile(file)) {
+    if (file.size > VIDEO_MAX_MB * 1048576) {
+      alert(`影片太大（${(file.size / 1048576).toFixed(0)} MB），上限 ${VIDEO_MAX_MB} MB。
+請先在「照片」App 裡剪短（大約 30 秒以內），或用較低的錄影畫質。`);
+      return null;
+    }
+    const poster = await videoPoster(file);
+    return { id: uid(), reportId: ownerId, kind: 'video', name: file.name || 'video.mov',
+      blob: new Blob([file], { type: file.type || 'video/quicktime' }), previews: poster ? [poster] : undefined };
+  }
+  if (/^image\//.test(file.type || '') || /\.(jpe?g|png|heic|heif|webp|gif)$/i.test(file.name || ''))
+    return { id: uid(), reportId: ownerId, kind: 'image', name: file.name || 'photo.jpg', blob: await compressImage(file) };
+  if (file.size > FILE_MAX_MB * 1048576) {
+    alert(`「${file.name || '檔案'}」太大（${(file.size / 1048576).toFixed(0)} MB），上限 ${FILE_MAX_MB} MB。`);
+    return null;
+  }
+  const blob = new Blob([file], { type: file.type || 'application/octet-stream' });
+  if (isPdf(file)) {
+    // 用報告匯入同一套 pdf.js 產生縮圖；沒網路或檔案有問題時照樣存原檔，只是沒有縮圖
+    let previews;
+    try { previews = (await processFile(file, false)).att.previews; } catch { previews = undefined; }
+    return { id: uid(), reportId: ownerId, kind: 'pdf', name: file.name || 'document.pdf', blob, previews: previews?.length ? previews : undefined };
+  }
+  return { id: uid(), reportId: ownerId, kind: 'file', name: file.name || '檔案', blob };
+}
+// 附件欄位（照片、影片、PDF、其他文件）：box 會畫出縮圖與「加入」按鈕；回傳的 st 在儲存時用 st.added、st.removed
+function mediaField(box, existing, ownerId) {
+  const st = { list: [...existing], added: [], removed: new Set(), busy: false };
+  const draw = () => {
+    box.innerHTML = `<span class="muted small">照片／影片／文件（選填）</span>
+      <div class="photos media">${st.list.map(p => attThumb(p, true)).join('')}
+        <label class="ph addm">${ic('camera')}<small>${st.busy ? '處理中…' : '加入'}</small>
+          <input type="file" multiple hidden ${st.busy ? 'disabled' : ''}></label></div>`;
+  };
+  box.addEventListener('click', ev => {
+    const ph = ev.target.closest('.ph[data-id]');
+    if (!ph) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const p = st.list.find(x => x.id === ph.dataset.id);
+    if (ev.target.closest('.rm')) {
+      if (!confirm(p.kind === 'video' ? '移除這段影片？' : p.kind === 'image' ? '移除這張照片？' : `移除「${p.name || '這個檔案'}」？`)) return;
+      st.list = st.list.filter(x => x !== p);
+      if (st.added.includes(p)) st.added = st.added.filter(x => x !== p); else st.removed.add(p.id);
+      draw();
+    } else if (p) openAttachment(p);
+  });
+  box.addEventListener('change', async ev => {
+    const inp = ev.target.closest('input[type=file]');
+    if (!inp) return;
+    const files = [...inp.files]; inp.value = '';
+    if (!files.length) return;
+    st.busy = true; draw();
+    let skipped = 0;
+    for (const f of files) {
+      try { const m = await fileToMedia(f, ownerId); if (m) { st.list.push(m); st.added.push(m); } else skipped++; }
+      catch { skipped++; }
+    }
+    st.busy = false; draw();
+    if (skipped && files.length > 1) toast(`有 ${skipped} 個檔案沒有加入`);
+  });
+  draw();
+  return st;
+}
+
 // 整個 app 不能縮放（見 app.js），看照片時用這個自己的縮放：雙指縮放、點兩下放大／還原、放大後單指拖曳
 function enableZoom(box, st) {
   let s = 1, tx = 0, ty = 0, g = null, lastTap = 0, moved = false;
@@ -346,9 +443,9 @@ async function route() {
   const [path, qs] = (location.hash.slice(1) || '/').split('?');
   const p = path.split('/').filter(Boolean), q = new URLSearchParams(qs || '');
   try {
-    if (!p.length) return await viewHome();
+    if (!p.length) return await viewHome(q);
     if (p[0] === 'cat' && p[1] === 'new') return await viewCatForm(null);
-    if (p[0] === 'cat' && p[2] === 'edit') return await viewCatForm(p[1]);
+    if (p[0] === 'cat' && p[2] === 'edit') return await viewCatForm(p[1], q);
     if (p[0] === 'cat') return await viewCat(p[1], q);
     if (p[0] === 'report' && p[1] === 'new') return await viewReportForm(null, q.get('cat'), q);
     if (p[0] === 'report' && p[2] === 'edit') return await viewReportForm(p[1]);

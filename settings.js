@@ -166,13 +166,15 @@ function validateBackup(data, existingCatIds = new Set()) {
     && (r.values == null || typeof r.values === 'object') && (r.extras == null || Array.isArray(r.extras)), '報告');
   const events = keep(data.events, e => e && typeof e.id === 'string' && isDate(e.date) && catIds.has(e.catId), '紀錄');
   const supplies = keep(data.supplies, x => x && typeof x.id === 'string' && typeof x.name === 'string', '用品');
-  const repIds = new Set(reports.map(r => r.id));
+  // 附件屬於報告或日常紀錄（紀錄的照片／影片 reportId＝紀錄 id）
+  const ownerIds = new Set([...reports.map(r => r.id), ...events.map(e => e.id)]);
   const allPhotos = data.photos || [];
-  const photos = allPhotos.filter(p => p && typeof p.id === 'string' && typeof p.data === 'string' && p.data.startsWith('data:') && repIds.has(p.reportId));
-  const refsOnly = allPhotos.filter(p => p && !p.data).length;
-  if (refsOnly) notes.push(`${refsOnly} 個報告檔案不在這個備份檔裡（例如 Dropbox 備份的照片另外存放）`);
+  const hasData = p => (typeof p.data === 'string' && p.data.startsWith('data:')) || (typeof Blob !== 'undefined' && p.blob instanceof Blob);
+  const photos = allPhotos.filter(p => p && typeof p.id === 'string' && hasData(p) && ownerIds.has(p.reportId));
+  const refsOnly = allPhotos.filter(p => p && !p.data && !p.blob).length;
+  if (refsOnly) notes.push(`${refsOnly} 個附件不在這個備份檔裡（例如 Dropbox 備份的照片另外存放）`);
   const broken = allPhotos.length - photos.length - refsOnly;
-  if (broken) notes.push(`${broken} 個報告檔案損壞或找不到對應的報告，會略過`);
+  if (broken) notes.push(`${broken} 個附件損壞或找不到對應的報告／紀錄，會略過`);
   if (data.items != null && !Array.isArray(data.items)) { notes.push('自訂項目設定格式不對，會略過'); data.items = null; }
   return { notes, data: { ...data, cats, reports, events, supplies, photos } };
 }
@@ -186,14 +188,14 @@ async function importBackupData(raw) {
   const unPhoto = list => Promise.all((list || []).map(async o => ({ ...o, photo: typeof o.photo === 'string' && o.photo.startsWith('data:') ? await dataURLToBlob(o.photo) : null })));
   const cats = await unPhoto(data.cats), supplies = await unPhoto(data.supplies);
   const when = data.exportedAt ? new Date(data.exportedAt).toLocaleString('zh-TW', { hour12: false }) : '';
-  if (!confirm(`備份時間：${when}\n內容：${cats.length} 隻貓、${data.reports.length} 份報告、${events.length} 筆紀錄、${supplies.length} 筆用品、${data.photos.length} 個報告檔案${v.notes.length ? '\n\n注意：\n・' + v.notes.join('\n・') : ''}\n\n相同的資料會以備份為準，手機上其他資料保留。要匯入嗎？`)) return false;
+  if (!confirm(`備份時間：${when}\n內容：${cats.length} 隻貓、${data.reports.length} 份報告、${events.length} 筆紀錄、${supplies.length} 筆用品、${data.photos.length} 個附件（報告檔案、照片、影片）${v.notes.length ? '\n\n注意：\n・' + v.notes.join('\n・') : ''}\n\n相同的資料會以備份為準，手機上其他資料保留。要匯入嗎？`)) return false;
   // 一張一張轉回檔案，轉完就丟掉文字版，降低記憶體高峰
   const photos = [];
   for (const p of data.photos) {
     photos.push({ id: p.id, reportId: p.reportId, kind: p.kind || 'image', name: p.name || '',
-      blob: await dataURLToBlob(p.data),
+      blob: p.blob instanceof Blob ? p.blob : await dataURLToBlob(p.data),
       previews: p.previews ? await Promise.all(p.previews.map(dataURLToBlob)) : undefined });
-    p.data = p.previews = null;
+    p.data = p.previews = p.blob = null;
   }
   await tx(['cats', 'reports', 'photos', 'events', 'supplies', 'kv'], 'readwrite', t => {
     cats.forEach(c => t.objectStore('cats').put(c));
