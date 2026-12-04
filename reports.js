@@ -196,7 +196,7 @@ async function tabReports(ctx, q) {
       </div>` : ''}
       ${style === 'table' ? reportTablesHTML(ctx, r) : cards.html}
       ${cards.total ? `<p class="muted small" style="margin-top:14px">說明為一般衛教資訊，幫助你在看診前先了解，不能取代獸醫診斷；請以報告上的參考範圍與醫師判讀為準。點任一張卡片可以看完整說明。</p>` : ''}
-      <div class="btnrow"><a class="btn primary" href="#/report/${r.id}/edit">編輯</a><button id="del" class="btn danger">刪除</button></div>
+      <div class="btnrow"><a class="btn tint" href="#/report/${r.id}/edit">編輯</a><button id="del" class="btn danger">刪除</button></div>
       </div>`,
     after() {
       $$('.photos .ph').forEach(el => el.onclick = () => openAttachment(photos.find(p => p.id === el.dataset.id)));
