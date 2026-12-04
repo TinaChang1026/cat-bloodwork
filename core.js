@@ -688,21 +688,27 @@ function enableZoom(box, st) {
 }
 
 /* ================= 路由 ================= */
-// 換頁時的捲動位置（v174）：進到另一頁一律從最上面開始；回到上一頁時回到原本捲到的位置；
-// 同一頁只是網址參數改變（篩選、分頁、換報告）時維持原位
-const _nav = [];   // [{ path, hash, y }]
-const pathOf = h => (h.slice(1) || '/').split('?')[0];
+// 換頁時的捲動位置（v174，v175 補強）：進到另一頁一律從最上面開始；回到上一頁時回到原本捲到的位置；
+// 同一頁只是篩選、換報告、切顯示方式時維持原位。「另一頁」＝路徑不同，或分頁參數（sec／view／tab，紀錄與日曆再加 cat）不同
+const _nav = [];   // [{ key, hash, y }]
+const pageKey = h => {
+  const [path, qs] = (h.slice(1) || '/').split('?'), q = new URLSearchParams(qs || '');
+  const keys = ['sec', 'view', 'tab', ...(/^\/(rec|cal)\b/.test(path) ? ['cat'] : [])];
+  return path + '?' + keys.map(k => k + '=' + (q.get(k) || '')).join('&');
+};
+try { history.scrollRestoration = 'manual'; } catch {}   // 不讓瀏覽器自己還原位置（iOS 會和這裡的處理打架）
+const toY = y => { const go = () => { window.scrollTo(0, y); if (document.scrollingElement) document.scrollingElement.scrollTop = y; }; go(); requestAnimationFrame(go); setTimeout(go, 60); };
 window.addEventListener('hashchange', async e => {
   const from = e.oldURL ? '#' + (e.oldURL.split('#')[1] || '') : '', to = location.hash || '#/';
   const y = scrollY;
-  if (_nav.length && _nav[_nav.length - 1].hash === from) _nav[_nav.length - 1].y = y; else _nav.push({ path: pathOf(from), hash: from, y });
-  const samePath = pathOf(from) === pathOf(to);
+  if (_nav.length && _nav[_nav.length - 1].hash === from) _nav[_nav.length - 1].y = y; else _nav.push({ key: pageKey(from), hash: from, y });
+  const same = pageKey(from) === pageKey(to);
   const prev = _nav.length >= 2 ? _nav[_nav.length - 2] : null;
-  const back = !samePath && prev && prev.hash === to;
-  if (back) _nav.pop(); else if (!samePath) _nav.push({ path: pathOf(to), hash: to, y: 0 }); else _nav[_nav.length - 1].hash = to;
+  const back = !same && prev && prev.hash === to;
+  if (back) _nav.pop(); else if (!same) _nav.push({ key: pageKey(to), hash: to, y: 0 }); else _nav[_nav.length - 1].hash = to;
   if (_nav.length > 30) _nav.splice(0, _nav.length - 30);
   await route();
-  if (back) scrollTo(0, prev.y); else if (!samePath) scrollTo(0, 0);
+  if (back) toY(prev.y); else if (!same) toY(0);
 });
 // 貓咪排列順序（v89）：首頁編輯資料時長按拖曳調整，存在 kv catOrder（貓咪 id 陣列）；沒排過的依名字排在後面
 let CAT_ORDER = [];
