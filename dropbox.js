@@ -180,10 +180,18 @@ async function dbxUploadPending(s, onProg) {
   }
 }
 // 還原前另存：手機目前的資料（含還沒上傳的附件）存成 /data/safe-日期-時分-restore.json；失敗就丟出錯誤，不還原
+// 手機資料和最新的備份一樣時不另存，回傳 'same'
 async function dbxSafetyCopy(prog = () => {}) {
   if (_dbxBusy) throw new Error('正在備份中，請等備份完成再還原');
   _dbxBusy = true;
   try {
+    // 手機資料在上次備份後沒有變動、而且那份備份還在 Dropbox：最新的備份就是手機目前的資料，不再另存一份重複的
+    const st = await dbxState(), changed = +localStorage.getItem('catlab-changed') || 0;
+    if (st.lastBackupAt && st.lastBackupFile && changed <= st.lastBackupAt) {
+      prog('確認最新的備份…');
+      const name = st.lastBackupFile.split('/').pop();
+      if ((await dbxBackupList()).some(f => f.name === name)) return 'same';
+    }
     prog('還原前先另存手機目前的資料…');
     await dbxUploadPending(await dbxState(), (i, n) => prog(`還原前先另存手機目前的資料：附件 ${i} / ${n}`));
     const d = new Date(), p2 = n => String(n).padStart(2, '0');
