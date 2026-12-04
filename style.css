@@ -1718,3 +1718,8 @@ html { background: var(--bg); }
 input[type=date] { cursor: pointer; }
 /* v187 品牌卡右邊「共 N 項」用灰色小字，和類別標題一致 */
 .brandsum .tsv small { color: var(--text-2); font-weight: 400; font-size: 14px; }
+/* v188 類別的補貨警告接在類別名稱後面（同一行，太長時才換行） */
+.sghead > span:first-child { flex-wrap: wrap; min-width: 0; }
+.sghead .sgwarn { margin-left: 6px; font-weight: 400; }
+.sghead .sgwarn .badge { white-space: normal; }
+.sghead > span:last-child { flex: none; }

@@ -322,8 +322,7 @@ async function viewSupplies(q) {
       items.sort((a, b) => worstLv(a) - worstLv(b) || supName(a).localeCompare(supName(b), 'zh-Hant'));
       // v187：類別標題一律只寫「共 N 項」（使用者指定，不再寫合計包數與門檻；不足時下方黃色警告照常）
       const head = `共 ${items.length} 項`;
-      return `<div class="sgroup"><div class="sghead"><span>${icOf(c.icon, 'ic-s')} ${c.label}</span><span>${head}</span></div>
-        ${t && t.isLow ? `<div class="sgalert">${lowBadge(c.label, t)}</div>` : ''}
+      return `<div class="sgroup"><div class="sghead"><span>${icOf(c.icon, 'ic-s')} ${c.label}${t && t.isLow ? `<span class="sgwarn">${lowBadge(c.label, t)}</span>` : ''}</span><span>${head}</span></div>
         ${bl.length ? `<div class="card tagsum brandsum">${bl.map(b => `<div class="tsrow ${b.isLow ? 'low' : ''}"><b>${esc(b.name.slice(0, -c.label.length - 1))}</b><span class="tsv"><small>共 ${b.n} 項</small></span>
           ${b.isLow ? `<div class="tsbad">${lowBadge(b.name, b)}</div>` : ''}</div>`).join('')}</div>` : ''}
         <div class="card slist">${items.map(s => stockRow(s, catsById, ttot)).join('') || `<div class="muted small" style="padding:8px 0">目前沒有庫存</div>`}</div></div>`;
