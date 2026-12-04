@@ -138,8 +138,7 @@ async function viewBackupSettings() {
   const el = $('#bklist');
   try {
     const list = await dbxBackupList();
-    const tags = ['', '資料減少前另存', '每月保留'];
-    if (el) el.innerHTML = list.length ? list.map(f => `<div class="setkv"><span>${esc(f.info.label)}${f.info.kind ? `<small class="muted"> ・${tags[f.info.kind]}</small>` : ''}</span><b class="muted">${fmtMB(f.size)}</b></div>`).join('')
+    if (el) el.innerHTML = list.length ? list.map(f => `<div class="setkv"><span>${esc(f.info.label)}${f.info.tag ? `<small class="muted"> ・${f.info.tag}</small>` : ''}</span><b class="muted">${fmtMB(f.size)}</b></div>`).join('')
       : '<div class="setkv"><span class="muted">還沒有備份</span></div>';
   } catch (e) { if (el) el.innerHTML = `<div class="setnote bad">讀取失敗：${esc(e.message)}</div>`; }
 }
@@ -246,7 +245,8 @@ async function exportBackup() {
 async function importBackup(file) {
   let data;
   try { data = JSON.parse(await file.text()); } catch { return alert('檔案格式不對'); }
-  if (await importBackupData(data)) { toast('匯入完成'); location.hash = '#/'; }
+  const when = data && data.exportedAt ? fmtDate(String(data.exportedAt).slice(0, 10)) : '';
+  if (await openRestore(data, { title: `匯入${when ? ' ' + when + ' 的' : ''}備份檔`, source: 'file', fetchPhotos: fileFetchPhotos })) location.hash = '#/';
 }
 // 檢查備份檔：格式、版本、每筆資料的必要欄位、報告和附件是否對得上。回傳 { fatal, notes, data }
 const BACKUP_VERSION = 3;
@@ -282,42 +282,3 @@ function validateBackup(data, existingCatIds = new Set()) {
   return { notes, data: { ...data, cats, reports, events, supplies, photos } };
 }
 // 回傳 true = 已匯入
-async function importBackupData(raw) {
-  const existing = new Set((await dbAll('cats')).map(c => c.id));
-  const v = validateBackup(raw, existing);
-  if (v.fatal) { alert(v.fatal); return false; }
-  const data = v.data;
-  const events = data.events;
-  const isDataURL = v => typeof v === 'string' && v.startsWith('data:');
-  const unPhoto = list => Promise.all((list || []).map(async o => {
-    const x = { ...o, photo: isDataURL(o.photo) ? await dataURLToBlob(o.photo) : null };
-    if (isDataURL(o.photoSrc)) x.photoSrc = await dataURLToBlob(o.photoSrc); else { delete x.photoSrc; delete x.photoCrop; }
-    return x;
-  }));
-  const cats = await unPhoto(data.cats), supplies = await unPhoto(data.supplies);
-  const when = data.exportedAt ? new Date(data.exportedAt).toLocaleString('zh-TW', { hour12: false }) : '';
-  if (raw._missing) v.notes.unshift(`${raw._missing} 個附件從 Dropbox 下載失敗，這次不會還原（其他資料照常還原）`);
-  if (!confirm(`備份時間：${when}\n內容：${cats.length} 隻貓、${data.reports.length} 份報告、${events.length} 筆紀錄、${supplies.length} 筆用品、${data.photos.length} 個附件（報告檔案、照片、影片）${v.notes.length ? '\n\n注意：\n・' + v.notes.join('\n・') : ''}\n\n相同的資料會以備份為準，手機上其他資料保留。要匯入嗎？`)) return false;
-  // 一張一張轉回檔案，轉完就丟掉文字版，降低記憶體高峰
-  const photos = [];
-  for (const p of data.photos) {
-    photos.push({ id: p.id, reportId: p.reportId, kind: p.kind || 'image', name: p.name || '', ...photoMeta(p),
-      blob: p.blob instanceof Blob ? p.blob : await dataURLToBlob(p.data),
-      previews: p.previews ? await Promise.all(p.previews.map(dataURLToBlob)) : undefined });
-    p.data = p.previews = p.blob = null;
-  }
-  await tx(['cats', 'reports', 'photos', 'events', 'supplies', 'kv'], 'readwrite', t => {
-    cats.forEach(c => t.objectStore('cats').put(c));
-    supplies.forEach(x => t.objectStore('supplies').put(x));
-    data.reports.forEach(r => t.objectStore('reports').put(r));
-    events.forEach(e => t.objectStore('events').put(e));
-    photos.forEach(p => t.objectStore('photos').put(p));
-    if (data.items) t.objectStore('kv').put(data.items, 'items');
-    if (data.supCatLow && typeof data.supCatLow === 'object' && !Array.isArray(data.supCatLow)) t.objectStore('kv').put(data.supCatLow, 'supCatLow');
-    const st = data.settings || {};
-    if (['kg', 'jin', 'g'].includes(st.weightUnit)) t.objectStore('kv').put(st.weightUnit, 'weightUnit');
-    if (['p6s', 'p6t', 'tess'].includes(st.ocrEngine)) t.objectStore('kv').put(st.ocrEngine, 'ocrEngine');
-  });
-  if (typeof _wUnit !== 'undefined') _wUnit = null;
-  return true;
-}

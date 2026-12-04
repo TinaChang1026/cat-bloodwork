@@ -146,21 +146,7 @@ async function dbxAutoBackup(force = false) {
     // 每個月第一次備份另存一份長期保留
     const month = today().slice(0, 7);
     if (s.monthFile !== month) { await dbxUpload(`/data/month-${month}.json`, json); await dbxSave({ monthFile: month }); }
-    // 附件：只上傳還沒傳過或內容改過的（每傳完一個就記下來，中斷後再按會接著傳）
-    const uploaded = new Set(s.uploaded || []);
-    const todo = (await dbAll('photos')).filter(p => !dbxDone(uploaded, p));
-    for (const [i, p] of todo.entries()) {
-      dbxProgress(`備份中：上傳照片與附件 ${i + 1} / ${todo.length}（第一次比較久，中斷了再按「立即備份」會接著傳）`);
-      if (p.kind && p.kind !== 'image') {
-        // 影片、PDF、文件：原檔直接上傳（不轉成文字，省記憶體也省空間），另存一個說明檔（含縮圖）
-        await dbxUpload(`/files/${p.id}.bin`, p.blob);
-        await dbxUpload(`/files/${p.id}.json`, JSON.stringify({ id: p.id, reportId: p.reportId, kind: p.kind, name: p.name || '', ...photoMeta(p), type: p.blob.type || 'application/octet-stream', raw: true,
-          previews: p.previews ? await Promise.all(p.previews.map(blobToDataURL)) : undefined }));
-      } else await dbxUpload(`/files/${p.id}.json`, JSON.stringify(await photoToJSON(p)));
-      [...uploaded].forEach(x => { if (x === p.id || x.startsWith(p.id + '@')) uploaded.delete(x); });
-      uploaded.add(dbxSig(p));
-      await dbxSave({ uploaded: [...uploaded] });
-    }
+    await dbxUploadPending(s, (i, n) => dbxProgress(`備份中：上傳照片與附件 ${i} / ${n}（第一次比較久，中斷了再按「立即備份」會接著傳）`));
     // 每天的保留 30 份、每月的 12 份、少很多時另存的 10 份
     dbxProgress('備份中：整理舊的備份…');
     const files = (await dbxList('/data')).sort((a, b) => b.name.localeCompare(a.name));
@@ -176,12 +162,40 @@ async function dbxAutoBackup(force = false) {
     return false;
   } finally { _dbxBusy = false; dbxProgress(''); }
 }
+// 附件：只上傳還沒傳過或內容改過的（每傳完一個就記下來，中斷後再按會接著傳）
+async function dbxUploadPending(s, onProg) {
+  const uploaded = new Set(s.uploaded || []);
+  const todo = (await dbAll('photos')).filter(p => !dbxDone(uploaded, p));
+  for (const [i, p] of todo.entries()) {
+    onProg(i + 1, todo.length);
+    if (p.kind && p.kind !== 'image') {
+      // 影片、PDF、文件：原檔直接上傳（不轉成文字，省記憶體也省空間），另存一個說明檔（含縮圖）
+      await dbxUpload(`/files/${p.id}.bin`, p.blob);
+      await dbxUpload(`/files/${p.id}.json`, JSON.stringify({ id: p.id, reportId: p.reportId, kind: p.kind, name: p.name || '', ...photoMeta(p), type: p.blob.type || 'application/octet-stream', raw: true,
+        previews: p.previews ? await Promise.all(p.previews.map(blobToDataURL)) : undefined }));
+    } else await dbxUpload(`/files/${p.id}.json`, JSON.stringify(await photoToJSON(p)));
+    [...uploaded].forEach(x => { if (x === p.id || x.startsWith(p.id + '@')) uploaded.delete(x); });
+    uploaded.add(dbxSig(p));
+    await dbxSave({ uploaded: [...uploaded] });
+  }
+}
+// 還原前另存：手機目前的資料（含還沒上傳的附件）存成 /data/safe-日期-時分-restore.json；失敗就丟出錯誤，不還原
+async function dbxSafetyCopy(prog = () => {}) {
+  if (_dbxBusy) throw new Error('正在備份中，請等備份完成再還原');
+  _dbxBusy = true;
+  try {
+    prog('還原前先另存手機目前的資料…');
+    await dbxUploadPending(await dbxState(), (i, n) => prog(`還原前先另存手機目前的資料：附件 ${i} / ${n}`));
+    const d = new Date(), p2 = n => String(n).padStart(2, '0');
+    await dbxUpload(`/data/safe-${today()}-${p2(d.getHours())}${p2(d.getMinutes())}-restore.json`, JSON.stringify(await buildBackupData(false)));
+  } finally { _dbxBusy = false; }
+}
 // 還原清單：每天的備份在前（新到舊），接著另存的、每月的
 function dbxLabel(name) {
   let m = name.match(/^backup-(\d{4}-\d{2}-\d{2})\.json$/);
   if (m) return { kind: 0, key: m[1], label: fmtDate(m[1]) };
-  m = name.match(/^safe-(\d{4}-\d{2}-\d{2})-(\d{2})(\d{2})/);
-  if (m) return { kind: 1, key: m[1] + m[2] + m[3], label: `${fmtDate(m[1])} ${m[2]}:${m[3]}`, tag: '資料減少前另存' };
+  m = name.match(/^safe-(\d{4}-\d{2}-\d{2})-(\d{2})(\d{2})(-restore)?/);
+  if (m) return { kind: 1, key: m[1] + m[2] + m[3], label: `${fmtDate(m[1])} ${m[2]}:${m[3]}`, tag: m[4] ? '還原前另存' : '資料減少前另存' };
   m = name.match(/^month-(\d{4})-(\d{2})\.json$/);
   if (m) return { kind: 2, key: m[1] + m[2], label: `${m[1]} 年 ${+m[2]} 月`, tag: '每月保留' };
   return null;
@@ -190,30 +204,27 @@ async function dbxBackupList() {
   return (await dbxList('/data')).map(f => ({ ...f, info: dbxLabel(f.name) })).filter(f => f.info)
     .sort((a, b) => a.info.kind - b.info.kind || b.info.key.localeCompare(a.info.key));
 }
-async function dbxRestore(path, onProgress = () => {}) {
+async function dbxRestore(path, label, onProgress = () => {}) {
   onProgress('下載資料…');
   const data = JSON.parse(await dbxDownload(path));
-  const refs = data.photos || [], full = [];
-  let missing = 0;
-  for (let i = 0; i < refs.length; i++) {
-    onProgress(`下載報告照片 ${i + 1}/${refs.length}…`);
+  return openRestore(data, { title: `還原 ${label} 的備份`, source: 'dropbox', fetchPhotos: dbxFetchPhotos });
+}
+async function dbxFetchPhotos(refs, prog) {
+  const photos = []; let missing = 0;
+  for (const [i, r] of refs.entries()) {
+    prog(`下載附件 ${i + 1} / ${refs.length}…`);
     try {
-      const m = JSON.parse(await dbxDownload(`/files/${refs[i].id}.json`));
+      const m = JSON.parse(await dbxDownload(`/files/${r.id}.json`));
       if (m.raw) m.blob = new Blob([await dbxDownload(`/files/${m.id}.bin`, true)], { type: m.type || (m.kind === 'video' ? 'video/quicktime' : 'application/octet-stream') });
-      // 排列順序以備份當時的清單為準（排序不會重傳照片檔）
-      if (Number.isFinite(refs[i].order)) m.order = refs[i].order; else delete m.order;
-      full.push(m);
-    } catch { missing++; }   // 下載失敗：在確認畫面告訴使用者
+      else if (typeof m.data === 'string') m.blob = await dataURLToBlob(m.data);
+      if (!(m.blob instanceof Blob)) throw new Error('bad');
+      photos.push({ id: m.id, reportId: m.reportId, kind: m.kind || 'image', name: m.name || '', blob: m.blob,
+        previews: m.previews ? await Promise.all(m.previews.map(dataURLToBlob)) : undefined,
+        // 排列順序與編輯版本以備份當時的清單為準
+        ...photoMeta(r) });
+    } catch { missing++; }
   }
-  data.photos = full;
-  data._missing = missing;
-  const ok = await importBackupData(data);
-  if (ok) {
-    const all = await dbAll('photos');
-    await dbxSave({ uploaded: all.filter(p => full.some(f => f.id === p.id)).map(dbxSig) });
-    if (missing) alert(`還原完成，但有 ${missing} 個附件下載失敗，沒有還原。其他資料都已還原。`);
-  }
-  return ok;
+  return { photos, missing };
 }
 /* ---------- 清理已刪除的附件 ----------
    設定 → 資料管理 → 附件管理（openFilesSheet）。app 裡刪掉的照片，Dropbox 的 files 資料夾還留著。只有「這支手機沒有、而且 Dropbox 上每一份備份都用不到」的才算可以清理；
@@ -379,13 +390,13 @@ Dropbox 裡有 ${remote.length} 份備份（最新：${remote[0].info.label}）�
     let list;
     try { list = await dbxBackupList(); } catch (e) { return alert('讀取失敗：' + e.message); }
     if (!list.length) return alert('Dropbox 裡還沒有備份');
-    const kindTitle = ['', '資料減少前另存', '每月保留'];
+    const kindTitle = ['', '另存的備份', '每月保留'];
     const ov = document.createElement('div');
     ov.className = 'sheet-ov';
     ov.innerHTML = `<div class="sheet"><div class="grab"></div><h2 style="margin:0 0 6px">從 Dropbox 還原</h2>
-      <div class="muted small">選一個日期。還原會把備份裡的資料加回這支手機（相同的資料以備份為準，手機上其他資料保留）。</div>
+      <div class="muted small">選一個日期。接下來會先和手機上的資料比對，再由你選要還原哪些。</div>
       <div id="dbxlist" style="margin-top:10px">${list.map((f, i) => `${f.info.kind && list[i - 1]?.info.kind !== f.info.kind ? `<div class="muted small" style="margin:10px 2px 6px">${kindTitle[f.info.kind]}</div>` : ''}<button type="button" class="btn block" style="margin-bottom:8px;justify-content:space-between" data-p="${esc(f.path_lower)}">
-        <span>${esc(f.info.label)}</span><span class="muted small">${Math.max(1, Math.round(f.size / 1024))} KB</span></button>`).join('')}</div>
+        <span>${esc(f.info.label)}${f.info.kind === 1 ? `<small class="muted"> ・${f.info.tag}</small>` : ''}</span><span class="muted small">${Math.max(1, Math.round(f.size / 1024))} KB</span></button>`).join('')}</div>
       <div id="dbxst" class="note" hidden></div>
       <button type="button" class="btn block" data-close>取消</button></div>`;
     document.body.appendChild(ov); document.body.classList.add('noscroll');
@@ -397,8 +408,12 @@ Dropbox 裡有 ${remote.length} 份備份（最新：${remote[0].info.label}）�
       const st = $('#dbxst', ov);
       try {
         st.hidden = false;
-        const ok = await dbxRestore(b.dataset.p, m => { st.textContent = m; });
-        if (ok) { close(); toast('還原完成'); location.hash = '#/'; } else st.hidden = true;
+        const f = list.find(x => x.path_lower === b.dataset.p);
+        const label = f ? f.info.label + (f.info.tag ? `（${f.info.tag}）` : '') : '';
+        st.textContent = '下載資料…';
+        const data = JSON.parse(await dbxDownload(b.dataset.p));
+        close();
+        if (await openRestore(data, { title: `還原 ${label} 的備份`, source: 'dropbox', fetchPhotos: dbxFetchPhotos })) location.hash = '#/';
       } catch (err) { st.textContent = '還原失敗：' + err.message; }
     });
   });

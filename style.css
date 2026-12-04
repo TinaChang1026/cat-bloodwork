@@ -1056,3 +1056,29 @@ div.setrow:active { background: none; }
 .switch input:disabled + span { opacity: .5; }
 .btn:disabled { opacity: .5; }
 #ocrEng { font-size: 15px; text-overflow: ellipsis; }
+
+/* ===== v76 比對還原 ===== */
+.rsheet { padding-bottom: 0; }
+.rsum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0 6px; }
+.rsum span { background: var(--surface-2); border-radius: 10px; padding: 8px 4px; text-align: center; font-size: 12px; color: var(--text-2); display: flex; flex-direction: column; gap: 2px; }
+.rsum b { font-size: 18px; color: var(--text); }
+.rshd { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 18px 2px 4px; flex-wrap: wrap; }
+.rshd span { display: flex; gap: 6px; }
+.rsnote { margin: 0 2px 8px; }
+.rsheet .setlist { background: var(--surface-2); }
+.rsrow { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+.rsrow + .rsrow { border-top: 1px solid var(--line); }
+.rsrow input[type=checkbox] { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
+.rstx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rstx b { font-size: 15px; font-weight: 600; }
+.rstx small { font-size: 13px; color: var(--text-2); }
+div.rsrow { flex-wrap: wrap; }
+.rsseg { display: flex; gap: 6px; width: 100%; }
+.rsseg button { flex: 1; border: 1px solid var(--line); background: var(--surface); color: var(--text-2); border-radius: 10px; padding: 7px 4px; font: inherit; font-size: 14px; font-weight: 600; }
+.rsseg button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.rsgh { display: flex; justify-content: space-between; align-items: center; margin: 12px 2px 6px; }
+.rsgh label { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; }
+.rsgh input { width: 20px; height: 20px; accent-color: var(--accent); }
+.rsbar { position: sticky; bottom: 0; display: flex; gap: 10px; padding: 12px 0 calc(14px + var(--safe-b)); background: var(--surface); margin-top: 10px; }
+.rsbar .btn { flex: 1; }
+.rsbar .btn.primary { flex: 2; }
