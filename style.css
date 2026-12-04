@@ -1315,6 +1315,8 @@ nav.seg.mini a { margin: 0; border-bottom: 0; padding: 6px 14px; }
 .cmprng { margin: 0; align-items: center; }
 .cmprng .lbl { flex: none; font-size: 13px; color: var(--text-2); margin-right: 2px; }
 .cmprng .chipbtn.on { background: var(--icon-bg); color: var(--accent-ink); }
+.cmprng .chipbtn { padding-left: 10px; padding-right: 10px; }
+.cmprng { gap: 5px; }
 .cmpdates { display: flex; align-items: center; gap: 8px; }
 .cmpdates input { flex: 1; min-width: 0; }
 .cmpdates span { flex: none; color: var(--text-2); font-size: 14px; }

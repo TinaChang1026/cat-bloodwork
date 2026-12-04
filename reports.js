@@ -161,9 +161,10 @@ async function tabReports(ctx, q) {
     const PK = 'catlab-cmpkeys-' + id;
     let picked = []; try { picked = JSON.parse(lsGet(PK) || '[]'); } catch { picked = []; }
     const pickSet = new Set(picked);
-    // 時間範圍：全部／近 1、2、3 年／自訂（起訖日留空的一邊不限）
-    const rng = ['all', '1y', '2y', '3y', 'custom'].includes(q.get('rng')) ? q.get('rng') : 'all';
-    const rf = rng === 'custom' ? (q.get('rf') || '') : (rangeFrom(rng) || ''), rt = rng === 'custom' ? (q.get('rt') || '') : '';
+    // 時間範圍：全部／近 1 個月／近半年／近 1 年／近 3 年（舊網址的 2y、custom 照常可用）
+    const RNG_M = { '1m': 1, '6m': 6, '1y': 12, '2y': 24, '3y': 36 };
+    const rng = q.get('rng') in RNG_M || q.get('rng') === 'custom' ? q.get('rng') : 'all';
+    const rf = rng === 'custom' ? (q.get('rf') || '') : RNG_M[rng] ? addMonths(today(), -RNG_M[rng]) : '', rt = rng === 'custom' ? (q.get('rt') || '') : '';
     const allCols = ctx.reports.filter(hasData);
     const cols = allCols.filter(r => (!rf || r.date >= rf) && (!rt || r.date <= rt));
     const exOf = (r, n) => (r.extras || []).find(x => x.name === n);
@@ -199,7 +200,7 @@ async function tabReports(ctx, q) {
       sub: { title: '歷次比較', back: listURL }, fab: '',
       html: `<div class="cmptop">
           <div class="row-between"><span class="muted small">${span}</span><button type="button" class="linkbtn" id="csv">${ic('download', 'ic-s')} 匯出</button></div>
-          <div class="chips-nav scroll cmprng"><span class="lbl">期間</span>${[['all', '全部'], ['1y', '近 1 年'], ['2y', '近 2 年'], ['3y', '近 3 年'], ['custom', '自訂']].map(([k, l]) => `<a class="chipbtn ${k === rng ? 'on' : ''}" href="${cu({ rng: k === 'all' ? '' : k, rf: '', rt: '' })}">${l}</a>`).join('')}</div>
+          <div class="chips-nav scroll cmprng"><span class="lbl">期間</span>${[['all', '全部'], ['1m', '近 1 個月'], ['6m', '近半年'], ['1y', '近 1 年'], ['3y', '近 3 年']].map(([k, l]) => `<a class="chipbtn ${k === rng ? 'on' : ''}" href="${cu({ rng: k === 'all' ? '' : k, rf: '', rt: '' })}">${l}</a>`).join('')}</div>
           ${rng === 'custom' ? `<div class="cmpdates"><input type="date" id="rf" value="${esc(rf)}" aria-label="開始日期"><span>到</span><input type="date" id="rt" value="${esc(rt)}" aria-label="結束日期"></div>` : ''}
           <div class="unitseg cmpabn"><a class="${show === 'all' ? 'on' : ''}" href="${cu({ show: '', grp: '' })}">全部項目</a><a class="${show === 'abn' ? 'on' : ''}" href="${cu({ show: 'abn' })}">曾經異常</a><a class="${show === 'pick' ? 'on' : ''}" href="${cu({ show: 'pick', grp: '' })}" id="pickseg">指定項目</a></div>
           ${show === 'pick' ? `<button type="button" class="pickbar" id="pickedit"><span>${picked.length ? `已指定 ${picked.length} 項${nPick < picked.length ? `（這段期間有 ${nPick} 項）` : ''}` : '還沒有指定項目'}</span><b>${picked.length ? '修改' : '選擇項目'} ›</b></button>` : ''}
