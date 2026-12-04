@@ -1518,3 +1518,12 @@ html, body { overscroll-behavior-y: none; }
 .sheet:not(.confirm) > .cbar, .sheet:not(.confirm) form > .cbar { position: sticky; bottom: calc(-18px - var(--safe-b)); z-index: 2; margin-left: -18px; margin-right: -18px;
   padding: 10px 18px calc(18px + var(--safe-b)); background: var(--surface); }
 .sheet { overscroll-behavior: contain; }
+
+/* v138 頁面最下面不留一大片空白：只預留底部選單／浮動按鈕／固定按鈕列真正需要的高度 */
+body { padding-bottom: calc(58px + var(--safe-b)); }
+body:has(.fab) { padding-bottom: calc(146px + var(--safe-b)); }
+body:has(.savebar), body:has(.rsbar) { padding-bottom: calc(70px + var(--safe-b)); }
+body:has(.savebar.editbar span) { padding-bottom: calc(92px + var(--safe-b)); }
+body:has(.savebar):has(.fab) { padding-bottom: calc(146px + var(--safe-b)); }
+body.formmode:not(:has(.savebar)):not(:has(.rsbar)):not(:has(.fab)),
+body.setmode:not(:has(.savebar)):not(:has(.rsbar)):not(:has(.fab)) { padding-bottom: calc(28px + var(--safe-b)); }
