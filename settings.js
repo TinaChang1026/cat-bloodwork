@@ -2,14 +2,151 @@
 /* 設定、手動備份與還原（原本都在 app.js；依 index.html 的順序載入，共用全域函式） */
 
 /* ================= 設定：項目、備份 ================= */
-async function viewSettings() {
-  const items = await getItems();
+/* ---------- 設定（v75 改成分組清單：主頁只放常用操作與狀態，細節放次頁面） ----------
+   #/settings          通知與提醒、雲端備份、資料管理、其他
+   #/settings/backup   Dropbox 連結、備份紀錄、保留方式、解除連結
+   #/settings/ranges   預設參考範圍、自訂項目 */
+const setChev = () => `<span class="setchev">${ic('chev')}</span>`;
+const setRow = ({ id = '', href = '', icon, title, sub = '', right = '', chev = true, tag = '' }) => {
+  const inner = `<span class="seti">${ic(icon)}</span><span class="settx"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span>${right}${chev ? setChev() : ''}`;
+  if (tag === 'label') return `<label class="setrow"${id ? ` id="${id}"` : ''}>${inner}</label>`;
+  if (href) return `<a class="setrow" href="${href}"${id ? ` id="${id}"` : ''}>${inner}</a>`;
+  return `<button type="button" class="setrow"${id ? ` id="${id}"` : ''}>${inner}</button>`;
+};
+// 上次備份：今天 12:01／昨天 21:30／2026/12/01 08:10
+function whenTxt(ts) {
+  const d = new Date(ts), p2 = n => String(n).padStart(2, '0'), hm = `${p2(d.getHours())}:${p2(d.getMinutes())}`;
+  const ds = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+  if (ds === today()) return '今天 ' + hm;
+  if (ds === addDays(today(), -1)) return '昨天 ' + hm;
+  return fmtDate(ds) + ' ' + hm;
+}
+// App 圖示標記：kv badgeOn（舊資料沒有：有通知權限就視為開啟）
+const badgeSupported = () => 'setAppBadge' in navigator && !!window.Notification;
+async function badgeOn() {
+  if (!badgeSupported() || Notification.permission !== 'granted') return false;
+  return (await dbGet('kv', 'badgeOn').catch(() => null)) !== false;
+}
+
+async function viewSettings(sub) {
+  if (sub === 'backup') return viewBackupSettings();
+  if (sub === 'ranges') return viewRangeSettings();
+  const s = await dbxState();
   const persisted = navigator.storage?.persisted ? await navigator.storage.persisted() : null;
-  const dbxHTML = await dropboxCardHTML();
   const lastExport = await dbGet('kv', 'lastExport').catch(() => null);
   const eng = (await dbGet('kv', 'ocrEngine').catch(() => null)) || 'p6s';
   const est = navigator.storage?.estimate ? await navigator.storage.estimate().catch(() => null) : null;
-  const mb = n => n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + ' MB';
+  const bOn = await badgeOn();
+  const linked = !!s.refresh;
+  const status = linked ? `<div id="dbxprog" class="setnote"${_dbxProg ? '' : ' hidden'}>${esc(_dbxProg)}</div>
+      ${s.error && !_dbxBusy ? `<div class="setnote bad">${esc(s.error)}</div>` : ''}
+      ${s.notice ? `<div class="setnote">${esc(s.notice)}</div>` : ''}` : '';
+  render(`
+    <div class="sethd">通知與提醒</div>
+    <div class="setlist">
+      ${setRow({ id: 'icsall', icon: 'calendar', title: 'iPhone 行事曆', sub: '把待辦事項加入行事曆' })}
+      <div class="setrow"><span class="seti">${ic('bell')}</span><span class="settx"><b>App 圖示標記</b><small>${badgeSupported() ? '顯示待處理事項數量' : '需要 iOS 16.4 以上，並從主畫面圖示開啟'}</small></span>
+        <label class="switch"><input type="checkbox" id="badge" ${bOn ? 'checked' : ''} ${badgeSupported() ? '' : 'disabled'} aria-label="App 圖示標記"><span></span></label></div>
+    </div>
+
+    <div class="sethd">雲端備份</div>
+    <div class="setlist">
+      ${setRow({ href: '#/settings/backup', icon: 'cloud', title: 'Dropbox', sub: linked ? '自動備份到你的 Dropbox' : '連結後自動備份，換手機也能還原',
+        right: linked ? `<span class="setval good">${ic('check', 'ic-s')} 已連結</span>` : '<span class="setval">未連結</span>' })}
+      ${linked ? `<div class="setkv"><span>上次備份</span><b>${s.lastBackupAt ? whenTxt(s.lastBackupAt) : '尚未備份'}</b></div>
+        <div class="setkv"><span>自動備份</span><b class="good">已啟用</b></div>
+        ${status}
+        <div class="setbtn"><button id="dbxnow" class="btn primary block">${ic('cloud', 'ic-s')} 立即備份</button></div>` : ''}
+    </div>
+
+    <div class="sethd">資料管理</div>
+    <div class="setlist">
+      ${linked ? setRow({ id: 'dbxres', icon: 'cycle', title: '還原備份', sub: '從 Dropbox 選一個日期還原' }) : ''}
+      ${setRow({ id: 'exp', icon: 'doc', title: '匯出資料', sub: '上次匯出：' + (lastExport ? whenTxt(lastExport) : '還沒有') })}
+      ${setRow({ id: 'impl', icon: 'download', title: '匯入資料', sub: '從匯出的備份檔還原', tag: 'label' }).replace('</label>', '<input id="imp" type="file" accept=".json,application/json" hidden></label>')}
+      ${setRow({ id: 'files', icon: 'folder', title: '附件管理', sub: '照片與檔案佔用的空間、清理已刪除的附件' })}
+    </div>
+
+    <div class="sethd">其他</div>
+    <div class="setlist">
+      <div class="setrow"><span class="seti">${ic('viewfinder')}</span><span class="settx"><b>照片辨識引擎</b><small id="ocrCached">在手機上辨識，照片不會上傳</small></span></div>
+      <div class="setbtn" style="padding-top:0"><select id="ocrEng" class="kindsel" style="width:100%">${Object.entries(OCR_ENGINES).map(([k, l]) => `<option value="${k}" ${k === eng ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      ${setRow({ href: '#/settings/ranges', icon: 'list', title: '預設參考範圍', sub: '新報告帶入的下限、上限與自訂項目' })}
+    </div>
+
+    <p class="muted small setfoot">${est?.usage != null ? `這支手機上的資料約 ${fmtMB(est.usage)}` : ''}${persisted ? '・已設定為不會被系統自動清除' : ''}
+      ${persisted === false ? '<br>從主畫面圖示開啟本 app，資料比較不會被系統清除。' : ''}
+      ${linked ? '' : '<br>還沒連結 Dropbox：換手機、刪除 app 或清除 Safari 資料，資料都會不見，請定期「匯出資料」存到「檔案」或 iCloud Drive。'}
+      <br>貓咪健康紀錄</p>
+  `, { title: '設定', back: '#/' });
+
+  const showCached = async k => { const el = $('#ocrCached'); if (!el) return; el.textContent = k === 'tess' ? '在手機上辨識，照片不會上傳' : (await modelCached(k)) ? '模型已存在手機裡，可以離線辨識' : '第一次辨識時會下載模型'; };
+  showCached(eng);
+  $('#ocrEng').onchange = async e => { await tx('kv', 'readwrite', t => t.objectStore('kv').put(e.target.value, 'ocrEngine'), { quiet: true }); toast('已切換辨識引擎'); showCached(e.target.value); };
+  $('#exp').onclick = exportBackup;
+  $('#imp').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importBackup(f); };
+  $('#files').onclick = () => openFilesSheet();
+  bindDropboxCard();
+  if (s.notice) setTimeout(() => dbxSave({ notice: null }), 1000);
+  $('#icsall').onclick = async () => {
+    const list = await allReminders();
+    if (!list.length) return alert('目前沒有未來的提醒日期。\n先在貓咪資料設定血檢間隔，或幫用品填有效期限／週期。');
+    if (!confirm(`將加入 ${list.length} 個提醒（下次血檢、疫苗／驅蟲、用品到期與定期照護，前一天與當天提醒）：\n` + list.slice(0, 8).map(x => `${fmtDate(x.date)} ${x.title}`).join('\n') + (list.length > 8 ? '\n…' : '') + '\n\n接著在 iPhone 上選「全部加入」。加入後，iPhone 行事曆的小工具也看得到倒數；日期變動後可以再加入一次（舊的可在行事曆裡刪除）。')) return;
+    downloadICSList(list, 'cat-reminders.ics');
+  };
+  $('#badge').onchange = async e => {
+    const el = e.target;
+    if (!el.checked) {
+      await tx('kv', 'readwrite', t => t.objectStore('kv').put(false, 'badgeOn'), { quiet: true });
+      navigator.clearAppBadge?.().catch?.(() => {});
+      return toast('已關閉圖示標記');
+    }
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') { el.checked = false; return alert('沒有取得通知權限。可以到 iPhone「設定 → 通知」找到本 app 開啟後再試一次。'); }
+    await tx('kv', 'readwrite', t => t.objectStore('kv').put(true, 'badgeOn'), { quiet: true });
+    await updateBadge(); toast(`已開啟，目前 ${await attentionCount()} 項需要注意`);
+  };
+}
+
+// 雲端備份次頁面：連結、備份紀錄、保留方式、解除連結
+async function viewBackupSettings() {
+  const s = await dbxState();
+  if (!s.refresh) {
+    render(`<div class="sethd">連結 Dropbox</div>
+      <div class="setlist setpad">${dbxConnectHTML(s)}</div>
+      <p class="muted small setfoot">資料只會上傳到你自己 Dropbox 裡這個 app 專用的資料夾。需要先在 Dropbox 開發者網站建立 App（App folder），把 App key 貼在上面。</p>`,
+      { title: '雲端備份', back: '#/settings' });
+    return bindDropboxCard();
+  }
+  render(`<div class="sethd">Dropbox</div>
+    <div class="setlist">
+      <div class="setkv"><span>狀態</span><b class="good">${ic('check', 'ic-s')} 已連結</b></div>
+      <div class="setkv"><span>上次備份</span><b>${s.lastBackupAt ? whenTxt(s.lastBackupAt) : '尚未備份'}</b></div>
+      ${s.connectedAt ? `<div class="setkv"><span>連結日期</span><b>${fmtDate(s.connectedAt.slice(0, 10))}</b></div>` : ''}
+      ${s.error && !_dbxBusy ? `<div class="setnote bad">${esc(s.error)}</div>` : ''}
+    </div>
+    <div class="sethd">備份紀錄</div>
+    <div class="setlist" id="bklist"><div class="setkv"><span class="muted">讀取中…</span></div></div>
+    <div class="sethd">保留方式</div>
+    <div class="setlist setpad muted small">打開 app、從背景回到 app，或資料有變動時會自動備份。<br>
+      ・每天一份，保留 30 天<br>・每個月另外留一份，保留 12 個月<br>・資料一下子少很多時，先另存一份減少前的備份（最多 10 份）<br>
+      照片與附件只上傳一次，存在 Dropbox 的 files 資料夾；在 app 裡刪掉的可以到「附件管理」清理。</div>
+    <div class="setlist" style="margin-top:22px"><button type="button" class="setrow danger" id="dbxoff"><span class="settx"><b>解除連結</b></span></button></div>
+    <p class="muted small setfoot">解除連結後，已經備份的檔案仍會留在 Dropbox。</p>`,
+    { title: '雲端備份', back: '#/settings' });
+  bindDropboxCard();
+  const el = $('#bklist');
+  try {
+    const list = await dbxBackupList();
+    const tags = ['', '資料減少前另存', '每月保留'];
+    if (el) el.innerHTML = list.length ? list.map(f => `<div class="setkv"><span>${esc(f.info.label)}${f.info.kind ? `<small class="muted"> ・${tags[f.info.kind]}</small>` : ''}</span><b class="muted">${fmtMB(f.size)}</b></div>`).join('')
+      : '<div class="setkv"><span class="muted">還沒有備份</span></div>';
+  } catch (e) { if (el) el.innerHTML = `<div class="setnote bad">讀取失敗：${esc(e.message)}</div>`; }
+}
+
+// 預設參考範圍次頁面
+async function viewRangeSettings() {
+  const items = await getItems();
   const rows = GROUPS.map(g => {
     const gi = items.filter(i => i.group === g);
     return `<details class="group"><summary>${g}（${gi.length}）</summary><div class="items settings-items">
@@ -21,28 +158,7 @@ async function viewSettings() {
       </div>`).join('')}</div></details>`;
   }).join('');
   render(`
-    <div class="card"><h2>桌面提醒</h2>
-      <div class="muted">網頁 app 無法做 iOS 桌面小工具，改用這兩個方法在不打開 app 時也看得到提醒：</div>
-      <div class="btnrow" style="flex-direction:column">
-        <button id="icsall" class="btn primary">${ic('calendar')} 把所有倒數加入 iPhone 行事曆</button>
-        <button id="badge" class="btn">${ic('bell')} 在 App 圖示顯示提醒數字</button></div>
-      <div class="note">• 行事曆：會加入下次血檢、用品到期、週期處理日，並提前提醒。加入後，iPhone 內建的「行事曆」桌面小工具和鎖定畫面小工具就能看到倒數。日期變動後可以再加入一次（舊的可在行事曆裡刪除）。<br>
-        • 圖示數字：顯示「需要注意的用品＋7 天內要血檢」的數量，需要 iOS 16.4 以上並從主畫面圖示開啟本 app。</div>
-    </div>
-    ${dbxHTML}
-    <div class="card"><h2>手動備份</h2>
-      <div class="muted">資料預設儲存在這支手機的這個 app 裡；開啟 Dropbox 備份後，備份也會存到你的 Dropbox。沒有備份的話，換手機、刪除 app 或清除 Safari 資料都會不見，請定期匯出備份（存到「檔案」或 iCloud Drive）。照片辨識（OCR）在手機上進行，照片不會上傳。</div>
-      <div class="btnrow"><button id="exp" class="btn primary">匯出備份</button>
-      <label class="btn">匯入備份<input id="imp" type="file" accept=".json,application/json" hidden></label></div>
-      <div class="muted small" style="margin-top:8px">上次手動匯出：${lastExport ? new Date(lastExport).toLocaleString('zh-TW', { hour12: false }) : '還沒有'}${est?.usage != null ? `<br>這個 app 目前使用 ${mb(est.usage)}${est.quota ? `（可用約 ${mb(est.quota)}）` : ''}` : ''}${persisted ? '<br>已設定為不會被系統自動清除' : ''}</div>
-      ${persisted === false ? `<div class="note">提示：從主畫面圖示開啟本 app，資料比較不會被系統清除。</div>` : ''}
-    </div>
-    <div class="card"><h2>照片辨識引擎</h2>
-      <select id="ocrEng" class="kindsel" style="width:100%;margin-top:4px">${Object.entries(OCR_ENGINES).map(([k, l]) => `<option value="${k}" ${k === eng ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      <div class="muted small" style="margin-top:8px">在手機上辨識，照片不會上傳。辨識元件第一次使用時下載，之後離線也能用。如果手機記憶體不足而辨識失敗，會自動改用下一個引擎。</div>
-      <div class="muted small" id="ocrCached" style="margin-top:6px"></div></div>
-    <div class="card"><h2>預設參考範圍</h2>
-      <div class="muted">新報告會帶入這裡的範圍（下限／上限）。已存的報告不受影響。留空的項目各儀器差異大，會以報告上的範圍為準（自動辨識時會一併讀入）。</div></div>
+    <p class="muted" style="margin:4px 2px 12px">新報告會帶入這裡的範圍（下限／上限），已存的報告不受影響。留空的項目各儀器差異大，以報告上的範圍為準（自動辨識時會一併讀入）。</p>
     ${rows}
     <div class="btnrow" style="margin-bottom:16px"><button id="saveR" class="btn primary">儲存範圍修改</button><button id="reset" class="btn">還原預設範圍</button></div>
     <div class="card"><h2>新增自訂項目</h2>
@@ -56,26 +172,22 @@ async function viewSettings() {
         <button class="btn block">新增項目</button>
       </form></div>
     <p class="muted small" style="text-align:center;margin-top:24px">預設範圍僅供參考，請以檢驗報告與獸醫判讀為準。</p>
-  `, { title: '設定', back: '#/' });
-
+  `, { title: '預設參考範圍', back: '#/settings' });
   const collect = () => items.map(i => {
     const row = $(`.irow[data-key="${CSS.escape(i.key)}"]`);
     return row && $('.lo', row) ? { ...i, lo: numOrNull($('.lo', row).value.trim()), hi: numOrNull($('.hi', row).value.trim()) } : i;
   });
-  const showCached = async k => { const el = $('#ocrCached'); if (!el) return; el.textContent = k === 'tess' ? '' : (await modelCached(k)) ? '這個引擎的模型已存在手機裡，更新 app 不用重新下載。' : '這個引擎的模型還沒下載，第一次辨識時會下載。'; };
-  showCached(eng);
-  $('#ocrEng').onchange = async e => { await tx('kv', 'readwrite', t => t.objectStore('kv').put(e.target.value, 'ocrEngine'), { quiet: true }); toast('已切換辨識引擎'); showCached(e.target.value); };
   $('#saveR').onclick = async () => { await dbPut('kv', collect(), 'items'); toast('已儲存'); };
   $('#reset').onclick = async () => {
     if (!confirm('把內建項目的參考範圍還原成預設值？（自訂項目會保留）')) return;
     const cur = await getItems();
     await dbPut('kv', cur.map(i => i.custom ? i : { ...DEFAULT_ITEMS.find(d => d.key === i.key) }), 'items');
-    toast('已還原'); viewSettings();
+    toast('已還原'); viewRangeSettings();
   };
   $$('.settings-items .del').forEach(b => b.onclick = async () => {
     const key = b.closest('.irow').dataset.key;
     if (!confirm('刪除這個自訂項目？已存在報告裡的數值不會被刪，但不再顯示在表格和圖表。')) return;
-    await dbPut('kv', collect().filter(i => i.key !== key), 'items'); viewSettings();
+    await dbPut('kv', collect().filter(i => i.key !== key), 'items'); viewRangeSettings();
   });
   $('#addf').onsubmit = async e => {
     e.preventDefault();
@@ -84,24 +196,8 @@ async function viewSettings() {
     if (cur.some(i => i.abbr.toUpperCase() === abbr.toUpperCase())) return alert('已經有這個項目了');
     cur.push({ key: 'C_' + abbr.toUpperCase(), abbr, name: String(fd.get('name') || '').trim() || abbr, unit: String(fd.get('unit') || '').trim(),
       lo: numOrNull(fd.get('lo')), hi: numOrNull(fd.get('hi')), group: fd.get('group'), custom: true });
-    await dbPut('kv', cur, 'items'); toast('已新增'); viewSettings();
+    await dbPut('kv', cur, 'items'); toast('已新增'); viewRangeSettings();
   };
-  $('#exp').onclick = exportBackup;
-  bindDropboxCard();
-  dbxState().then(s => { if (s.notice) setTimeout(() => dbxSave({ notice: null }), 1000); });
-  $('#icsall').onclick = async () => {
-    const list = await allReminders();
-    if (!list.length) return alert('目前沒有未來的提醒日期。\n先在貓咪資料設定血檢間隔，或幫用品填有效期限／週期。');
-    if (!confirm(`將加入 ${list.length} 個提醒：\n` + list.slice(0, 8).map(x => `${fmtDate(x.date)} ${x.title}`).join('\n') + (list.length > 8 ? '\n…' : '') + '\n\n接著在 iPhone 上選「全部加入」。')) return;
-    downloadICSList(list, 'cat-reminders.ics');
-  };
-  $('#badge').onclick = async () => {
-    if (!('setAppBadge' in navigator) || !window.Notification) return alert('這個功能需要 iOS 16.4 以上，並且從主畫面的 app 圖示開啟（不是 Safari 分頁）。');
-    const perm = await Notification.requestPermission();
-    if (perm !== 'granted') return alert('沒有取得通知權限。可以到 iPhone「設定 → 通知 → 貓咪血檢」開啟後再試一次。');
-    await updateBadge(); toast(`已開啟，目前 ${await attentionCount()} 項需要注意`);
-  };
-  $('#imp').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importBackup(f); };
 }
 
 const blobToDataURL = b => new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); });

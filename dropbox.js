@@ -216,7 +216,7 @@ async function dbxRestore(path, onProgress = () => {}) {
   return ok;
 }
 /* ---------- 清理已刪除的附件 ----------
-   app 裡刪掉的照片，Dropbox 的 files 資料夾還留著。只有「這支手機沒有、而且 Dropbox 上每一份備份都用不到」的才算可以清理；
+   設定 → 資料管理 → 附件管理（openFilesSheet）。app 裡刪掉的照片，Dropbox 的 files 資料夾還留著。只有「這支手機沒有、而且 Dropbox 上每一份備份都用不到」的才算可以清理；
    還被舊備份用到的另外列出（刪掉後，還原那份舊備份會少這些附件），要使用者再確認才刪。 */
 const fmtMB = b => !b ? '0 KB' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
 async function dbxScanFiles(onProgress = () => {}) {
@@ -254,13 +254,19 @@ async function dbxDeleteGroups(groups, onProgress = () => {}) {
   await dbxSave({ uploaded: (s.uploaded || []).filter(x => !gone.has(x.split('@')[0])) });
   return n;
 }
-async function dbxCleanSheet() {
-  if (_dbxBusy) return alert('正在備份中，請等備份完成再清理。');
-  if (!navigator.onLine) return alert('目前沒有網路，連上網路後再試一次。');
+async function openFilesSheet() {
+  const photos = await dbAll('photos'), linked = !!(await dbxState()).refresh;
+  const kinds = [['image', '照片'], ['video', '影片'], ['doc', 'PDF 與文件']].map(([k, l]) => {
+    const g = photos.filter(p => (k === 'doc' ? p.kind === 'pdf' || p.kind === 'file' : (p.kind || 'image') === k));
+    return { l, n: g.length, size: g.reduce((a, p) => a + (p.blob?.size || 0), 0) };
+  }).filter(x => x.n);
+  const localHTML = `<div class="setlist" style="margin:8px 0 0">${kinds.length ? kinds.map(x => `<div class="setkv"><span>${x.l}</span><b>${x.n} 個・${fmtMB(x.size)}</b></div>`).join('') : '<div class="setkv"><span class="muted">還沒有照片或檔案</span></div>'}</div>`;
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
-  ov.innerHTML = `<div class="sheet"><div class="grab"></div><h2 style="margin:0 0 6px">清理已刪除的附件</h2>
-    <div id="dcbody"><div class="note" id="dcst">檢查中…</div></div>
+  ov.innerHTML = `<div class="sheet"><div class="grab"></div><h2 style="margin:0 0 6px">附件管理</h2>
+    <div class="muted small">這支手機上的報告照片與紀錄附件：</div>${localHTML}
+    <h3 style="margin:16px 0 4px;font-size:15px">Dropbox 上已刪除的附件</h3>
+    <div id="dcbody"><div class="note" id="dcst">${linked ? '檢查中…' : '連結 Dropbox 後，可以在這裡清理 app 裡已經刪掉、但還留在 Dropbox 的附件。'}</div></div>
     <button type="button" class="btn block" data-close style="margin-top:10px">關閉</button></div>`;
   document.body.appendChild(ov); document.body.classList.add('noscroll');
   requestAnimationFrame(() => ov.classList.add('on'));
@@ -269,6 +275,9 @@ async function dbxCleanSheet() {
   const body = $('#dcbody', ov), st = m => { const el = $('#dcst', ov); if (el) el.textContent = m; };
   // 檢查與刪除期間暫停自動備份，避免互相干擾
   const run = async fn => { _dbxBusy = true; ov.dataset.busy = '1'; try { return await fn(); } finally { _dbxBusy = false; delete ov.dataset.busy; } };
+  if (!linked) return;
+  if (_dbxBusy) return st('正在備份中，等備份完成再打開這裡就能清理。');
+  if (!navigator.onLine) return st('目前沒有網路，連上網路後再打開這裡就能清理。');
   let r;
   try { r = await run(() => dbxScanFiles(st)); }
   catch (e) { body.innerHTML = `<div class="note" style="color:var(--critical)">${esc('檢查失敗：' + e.message)}</div>`; return; }
@@ -309,27 +318,13 @@ function agoTxt(ts) {
   const h = Math.round(m / 60); if (h < 24) return `${h} 小時前`;
   return `${Math.round(h / 24)} 天前`;
 }
-async function dropboxCardHTML() {
-  const s = await dbxState();
-  if (s.refresh) {
-    return `<div class="card" id="dbxcard"><h2>${ic('cloud', 'ic-s')} Dropbox 自動備份</h2>
-      <div>${ic('check', 'ic-s')} 已連結${s.lastBackupAt ? ` · 上次備份 <b>${agoTxt(s.lastBackupAt)}</b>（${new Date(s.lastBackupAt).toLocaleString('zh-TW', { hour12: false })}）` : ' · 尚未備份'}</div>
-      <div id="dbxprog" class="note"${_dbxProg ? '' : ' hidden'}>${esc(_dbxProg)}</div>
-      ${s.error && !_dbxBusy ? `<div class="note" style="color:var(--critical)">${esc(s.error)}</div>` : ''}
-      ${s.notice ? `<div class="note">${esc(s.notice)}</div>` : ''}
-      <div class="muted small" style="margin-top:6px">打開 app 或資料有變動時會自動上傳到 Dropbox 的「應用程式」資料夾：每天一份保留 30 天，另外每個月留一份保留 12 個月；資料一下子少很多時，會先另存一份減少前的備份。<br>
-        報告照片與附件存在 Dropbox 的 files 資料夾；在 app 裡刪掉的照片不會自動從 Dropbox 刪除，可以按「清理已刪除的附件」。</div>
-      <div class="btnrow"><button id="dbxnow" class="btn primary">立即備份</button><button id="dbxres" class="btn">從 Dropbox 還原</button></div>
-      <div class="btnrow" style="margin-top:6px"><button id="dbxclean" class="btn sm">清理已刪除的附件</button><button id="dbxoff" class="btn sm">中斷連結</button></div>
-    </div>`;
-  }
-  return `<div class="card" id="dbxcard"><h2>${ic('cloud', 'ic-s')} Dropbox 自動備份</h2>
-    <div class="muted">連結後，打開 app 或資料有變動就會自動備份到你的 Dropbox，不用再手動匯出。</div>
+// 連結 Dropbox 的表單（雲端備份次頁面，尚未連結時）
+function dbxConnectHTML(s) {
+  return `<div class="muted small">連結後，打開 app 或資料有變動就會自動備份到你的 Dropbox，不用再手動匯出。</div>
     <label class="field" style="margin-top:12px"><span>App key</span><input id="dbxkey" value="${esc(s.appKey || '')}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="在 Dropbox 開發者網站取得"></label>
     <a id="dbxgo" class="btn primary block" href="#" target="_blank" rel="noopener" style="text-decoration:none;box-sizing:border-box">① 前往 Dropbox 授權</a>
     <label class="field" style="margin-top:12px"><span>② 授權後，把 Dropbox 顯示的授權碼貼在這裡</span><input id="dbxcode" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-    <button id="dbxfin" class="btn block">③ 完成連結</button>
-  </div>`;
+    <button id="dbxfin" class="btn block">③ 完成連結</button>`;
 }
 function bindDropboxCard() {
   const on = (id, fn) => { const el = $('#' + id); if (el) el.onclick = fn; };
@@ -361,23 +356,24 @@ function bindDropboxCard() {
         alert(remote.length ? `已連結 Dropbox。
 Dropbox 裡有 ${remote.length} 份備份（最新：${remote[0].info.label}），接著請按「從 Dropbox 還原」把資料載入這支手機。` : '已連結 Dropbox。之後新增資料就會自動備份。');
       } else {
-        await viewSettings();
+        history.replaceState(null, '', '#/settings'); await route();
         toast('已連結 Dropbox，開始第一次備份');
         $('#dbxnow')?.click();   // 和「立即備份」一樣顯示進度
         return;
       }
-      viewSettings();
+      location.hash = '#/settings';
     } catch (e) { alert('連結失敗：' + e.message + '\n\n授權碼只能用一次；如果失敗，請重新按「① 前往 Dropbox 授權」取得新的授權碼。'); }
   });
   on('dbxnow', async () => {
     if (_dbxBusy) return alert('正在備份中，進度顯示在按鈕上方，請稍候。');
     if (!navigator.onLine) return alert('目前沒有網路，連上網路後再試一次。');
     const b = $('#dbxnow'); b.disabled = true; b.textContent = '備份中…';
+    const pg = $('#dbxprog'); if (pg && !_dbxProg) { pg.hidden = false; pg.textContent = '備份中…'; }
     try {
       if (await dbxAutoBackup(true)) toast('已備份到 Dropbox');
       else if (!(await dbAll('cats')).length) alert('手機上還沒有貓咪資料，先不備份（避免空資料蓋掉 Dropbox 上的備份）。');
     } catch (e) { alert('備份失敗：' + e.message + '\n\n已經上傳的照片不會重傳，再按一次「立即備份」會接著傳。'); }
-    if (location.hash.startsWith('#/settings')) viewSettings();
+    if (location.hash.startsWith('#/settings')) route();
   });
   on('dbxres', async () => {
     let list;
@@ -406,10 +402,9 @@ Dropbox 裡有 ${remote.length} 份備份（最新：${remote[0].info.label}）�
       } catch (err) { st.textContent = '還原失敗：' + err.message; }
     });
   });
-  on('dbxclean', () => dbxCleanSheet());
   on('dbxoff', async () => {
-    if (!confirm('中斷和 Dropbox 的連結？已經備份的檔案會留在 Dropbox。')) return;
-    await dbxDisconnect(); toast('已中斷連結'); viewSettings();
+    if (!confirm('解除和 Dropbox 的連結？之後不會再自動備份，已經備份的檔案會留在 Dropbox。')) return;
+    await dbxDisconnect(); toast('已解除連結'); location.hash = '#/settings';
   });
 }
 

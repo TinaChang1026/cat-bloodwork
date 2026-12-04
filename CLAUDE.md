@@ -47,7 +47,7 @@
 | `sw.js` | 快取優先、背景更新；辨識元件放獨立快取 `catlab-libs-v1`（改版不刪） |
 | `style.css` | 依版本往下附加的樣式；深色模式用 CSS 變數 |
 
-路由是 hash：`#/`、`#/cat/:id?tab=overview|reports|charts|weight|calendar`、`#/report/new?cat=&kind=&archive=1`、`#/report/:id/edit`、`#/event/new`、`#/log`、`#/supplies`、`#/supply/new?p=`、`#/settings`。
+路由是 hash：`#/`、`#/cat/:id?tab=overview|reports|charts|weight|calendar`、`#/report/new?cat=&kind=&archive=1`、`#/report/:id/edit`、`#/event/new`、`#/log`、`#/supplies`、`#/supply/new?p=`、`#/settings`（次頁面 `/backup`、`/ranges`）。
 
 ### IndexedDB（名稱 `catlab`，版本 3）
 
@@ -188,9 +188,12 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 
 → v74 清理已刪除的附件（設定頁 Dropbox 卡片「清理已刪除的附件」，`dbxCleanSheet`／`dbxScanFiles`／`dbxDeleteGroups`，dropbox.js）：app 裡刪掉的照片原本會一直留在 Dropbox 的 files 資料夾。清理前讀 /files 清單與 /data 裡每一份備份（每天、每月、另存）的附件清單：手機還在用的不動；手機沒有、所有備份也用不到的列為「可以清理」；手機沒有但舊備份還用得到的另外列出，建議留著，要按紅色「連同這些一起清理」並確認才刪（之後還原那些舊備份會少這些附件，`_missing` 會提示）。任何一份備份讀不到就整個停止；手機上沒有貓咪資料時不清理；檢查與刪除期間暫停自動備份；刪除後同步移除 `uploaded` 裡的紀錄。測試：本機 Chromium 模擬 Dropbox，確認每月備份與「資料減少前另存」引用的附件不會被當成可清理、兩種清理、備份損壞時停止、沒有貓咪時停止、v73 備份回歸，無 JS 錯誤。尚未在真機測。
 
+
+→ v75 設定頁改成 iOS 設定風格的分組清單（settings.js，樣式 `.sethd`／`.setlist`／`.setrow`／`.setkv`／`.switch`）：主頁只放常用操作與狀態，分「通知與提醒」（iPhone 行事曆、App 圖示標記開關）、「雲端備份」（Dropbox 已連結／未連結、上次備份「今天 12:01」`whenTxt`、自動備份、立即備份）、「資料管理」（還原備份〔已連結才顯示〕、匯出資料、匯入資料、附件管理）、「其他」（照片辨識引擎、預設參考範圍）。次頁面：`#/settings/backup`（`viewBackupSettings`：未連結時是連結表單 `dbxConnectHTML`；已連結時顯示狀態、備份紀錄〔日期、大小〕、保留方式、解除連結）、`#/settings/ranges`（`viewRangeSettings`，原本的範圍與自訂項目）。設定頁隱藏底部選單與右上齒輪（body `setmode`）。圖示標記開關存 kv `badgeOn`（舊資料沒有：有通知權限就視為開啟），關掉時 `updateBadge` 清除數字；不支援的裝置開關停用並說明。附件管理（`openFilesSheet`，取代 v74 的清理面板）先列出手機上照片／影片／PDF 與文件的數量與大小，已連結再檢查 Dropbox 可清理的附件。「中斷連結」改名「解除連結」。功能都保留，只是換位置。測試：本機 Chromium 模擬 iPhone 淺色／深色，未連結與已連結兩種主頁、連結表單、備份紀錄、附件管理、範圍頁、立即備份更新時間、解除連結回設定頁，v73／v74 回歸，無 JS 錯誤。尚未在真機測（圖示標記開關需 iOS 16.4 以上從主畫面開啟）。
+
 ## 目前待辦／已知限制
 
-- 使用者同意的後續順序（v68 起）：用品（v68 完成）→ 貓咪總覽（v71 完成）→ **備份頁**（設定頁整理成「資料與備份」：還原前先顯示會匯入幾筆、還原前自動先匯出一份、顯示上次成功備份時間；先給預覽）。之後還有：體重頁加變化百分比與近 30／90 天變化量；日常紀錄自動帶入上次選的貓咪；CLAUDE.md 版本紀錄移到 CHANGELOG.md；style.css 慢慢清理重複樣式。
+- 使用者同意的後續順序（v68 起）：用品（v68 完成）→ 貓咪總覽（v71 完成）→ 設定頁（v75 完成分組清單與上次備份時間）→ **還原前先顯示會匯入幾筆、還原前自動先匯出一份**。之後還有：體重頁加變化百分比與近 30／90 天變化量；日常紀錄自動帶入上次選的貓咪；CLAUDE.md 版本紀錄移到 CHANGELOG.md；style.css 慢慢清理重複樣式。
 
 - Dropbox：使用者已在 iPhone 實際連結並備份成功（2026/12/4）。還原尚未在真機測。
 - 照片 OCR 準確度有限，結果都標黃色請使用者核對；外送報告的日期格常讀不到，會提醒確認日期。

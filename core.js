@@ -99,6 +99,7 @@ function render(html, { title = '貓咪', back = null } = {}) {
   $('#app').innerHTML = html;
   const h = location.hash;
   document.body.classList.toggle('formmode', /\/(new|edit)\b/.test(h));
+  document.body.classList.toggle('setmode', /^#\/settings/.test(h));
   $$('.bottomnav a').forEach(a => a.classList.toggle('on',
     a.dataset.nav === 'supplies' ? /^#\/suppl/.test(h) : a.dataset.nav === 'log' ? /^#\/log/.test(h) : !/^#\/(suppl|settings|log)/.test(h)));
 }
@@ -212,6 +213,7 @@ async function attentionCount() {
 }
 async function updateBadge() {
   if (!('setAppBadge' in navigator) || !window.Notification || Notification.permission !== 'granted') return;
+  if ((await dbGet('kv', 'badgeOn').catch(() => null)) === false) return navigator.clearAppBadge();   // 設定頁關掉了
   const n = await attentionCount();
   if (n) navigator.setAppBadge(n); else navigator.clearAppBadge();
 }
@@ -620,7 +622,7 @@ async function route() {
     if (p[0] === 'supply' && p[1] === 'new') return await viewSupplyForm(null, q);
     if (p[0] === 'supply' && p[2] === 'edit') return await viewSupplyForm(p[1], q);
     if (p[0] === 'event' && p[2] === 'edit') return await viewEventForm(p[1]);
-    if (p[0] === 'settings') return await viewSettings();
+    if (p[0] === 'settings') return await viewSettings(p[1]);
     location.hash = '#/';
   } catch (e) {
     console.error(e);
