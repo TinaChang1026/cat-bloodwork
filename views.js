@@ -324,7 +324,7 @@ async function tabOverview(ctx) {
     html: h,
     after() {
       drawMinis(ctx);
-      const b = $('#ics'); if (b) b.onclick = () => downloadICS(`${cat.name} 血檢`, due, '貓咪血檢紀錄提醒');
+      const b = $('#ics'); if (b) b.onclick = () => downloadICS(`${cat.name} 血檢`, due, '貓咪日記提醒');
       $$('[data-caredone]').forEach(x => x.onclick = async () => { const s = await dbGet('supplies', x.dataset.caredone); if (s) openCareDone(s, () => route()); });
     },
   };

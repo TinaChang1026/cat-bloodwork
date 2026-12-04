@@ -1,6 +1,6 @@
 {
-  "name": "貓咪血檢紀錄",
-  "short_name": "貓咪血檢",
+  "name": "貓咪日記",
+  "short_name": "貓咪日記",
   "lang": "zh-Hant",
   "start_url": "./",
   "scope": "./",

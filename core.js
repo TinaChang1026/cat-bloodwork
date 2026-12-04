@@ -197,7 +197,7 @@ function downloadICSList(items, filename = 'reminders.ics') {
   const ev = items.map(x => {
     const d = x.date.replace(/-/g, ''), end = addDays(x.date, 1).replace(/-/g, '');
     return ['BEGIN:VEVENT', `UID:${x.uid}@catlab`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${end}`,
-      `SUMMARY:${icsEsc(x.title)}`, `DESCRIPTION:${icsEsc(x.desc || '貓咪血檢紀錄提醒')}`,
+      `SUMMARY:${icsEsc(x.title)}`, `DESCRIPTION:${icsEsc(x.desc || '貓咪日記提醒')}`,
       ...(x.alarms || [`-P${x.alarmDays ?? 1}D`]).flatMap(tr => ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEsc(x.title)}`, `TRIGGER:${tr}`, 'END:VALARM']),
       'END:VEVENT'].join('\r\n');
   });

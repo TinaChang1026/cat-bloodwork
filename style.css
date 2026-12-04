@@ -1425,3 +1425,12 @@ label.field > small { display: block; margin-top: 4px; font-size: 12px; }
 .linkcard .rcard { background: var(--surface-2); margin: 8px 0 0; padding: 10px 12px; }
 .linkcard .rcard b { font-size: 15px; }
 .linkcard .evrow:last-child { border-bottom: 0; }
+
+/* v117 「管理」頁日期欄位顯示 2026/12/04：自己的文字蓋在原生日期欄位上 */
+.sdw { position: relative; display: block; min-width: 0; }
+.sdw input[type=date] { color: transparent; -webkit-text-fill-color: transparent; width: 100%; max-width: none; }
+.sdw .sdv { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 12px; pointer-events: none; color: var(--text); font-size: 16px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sdw .sdv.ph { color: var(--text-2); }
+.frow .sdw { width: auto; }
+.daterow .dwrap .sdw { flex: 1; min-width: 140px; max-width: 200px; }
+.bexp .sdw { flex: 1; min-width: 0; max-width: 170px; }

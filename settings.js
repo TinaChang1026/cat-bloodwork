@@ -243,7 +243,7 @@ async function exportBackup() {
   toast('準備備份檔…');
   const blob = await buildBackupBlob((i, n) => toast(`準備備份檔… 報告檔案 ${i}/${n}`));
   const stamp = new Date().toTimeString().slice(0, 5).replace(':', '');
-  await shareOrDownload(new File([blob], `貓咪血檢備份-${today()}-${stamp}.json`, { type: 'application/json' }));
+  await shareOrDownload(new File([blob], `貓咪日記備份-${today()}-${stamp}.json`, { type: 'application/json' }));
   await tx('kv', 'readwrite', t => t.objectStore('kv').put(Date.now(), 'lastExport'), { quiet: true }).catch(() => {});
 }
 // 檢查備份檔：格式、版本、每筆資料的必要欄位、報告和附件是否對得上。回傳 { fatal, notes, data }
