@@ -244,7 +244,7 @@ function stockRow(s, catsById, ttot = {}) {
   ].filter(Boolean).join('・');
   return `<div class="sup srow stk ${isDone(s) ? 'done' : ''}" data-id="${s.id}">
     <a class="supmain" href="#/supply/${s.id}/edit">${supIcon(s)}
-      <div class="supname"><b>${esc(supName(s))}</b>${meta ? `<div class="muted small">${meta}</div>` : ''}
+      <div class="supname">${(s.brand || '').trim() ? `<div class="sbrand">${esc(s.brand.trim())}</div>` : ''}<b>${esc((s.brand || '').trim() ? (s.name || '') : supName(s))}</b>${meta ? `<div class="muted small">${meta}</div>` : ''}
         ${st.length || (stock > 0 && s.openDays) ? `<div class="sbad">${badgesHTML(st)}${stock > 0 && s.openDays ? `<button type="button" class="linkbtn" data-act="open">${s.openedAt ? '開新的一份' : '今天開封'}</button>` : ''}</div>` : ''}
       </div></a>
     ${stock != null ? `<div class="sqty" aria-label="庫存"><b>${fmtNum(stock)}</b> ${esc(unit)}</div>
