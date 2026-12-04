@@ -306,7 +306,7 @@ async function wipeAllData() {
   if (_dbxBusy) return alert('正在備份或還原，請等完成後再清除');
   const [cats, reps, evs, ph, sup, s] = await Promise.all(['cats', 'reports', 'events', 'photos', 'supplies'].map(dbAll).concat(dbxState()));
   const changed = +localStorage.getItem('catlab-changed') || 0;
-  const bk = !s.refresh ? '還沒連結 Dropbox，清除後無法從雲端找回。建議先按「匯出備份檔」存一份。'
+  const bk = !s.refresh ? '還沒連結 Dropbox，清除後無法從雲端找回。建議先按「下載備份檔」存一份。'
     : s.lastBackupAt && changed <= s.lastBackupAt ? `Dropbox 已備份到最新（${whenTxt(s.lastBackupAt)}），清除後可以用「還原資料」找回。`
     : '有資料還沒備份到 Dropbox，建議先到「Dropbox 自動備份」按「立即備份」。';
   const n = [[cats, '隻貓咪'], [reps, '份報告'], [evs, '筆紀錄與體重'], [ph, '個照片與附件'], [sup, '項用品']].filter(x => x[0].length).map(x => x[0].length + ' ' + x[1]).join('、');

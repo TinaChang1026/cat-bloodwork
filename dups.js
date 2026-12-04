@@ -64,8 +64,8 @@ async function viewDups() {
       ${groups.map((g, gi) => `<div class="card dupgrp" data-g="${gi}">
         <div class="duphd"><b>${esc(catName(g.items[0].catId))}・${g.store === 'reports' ? '檢驗報告' : evType(g.items[0].type).label}</b><span class="muted small">${esc(g.why)}</span></div>
         ${g.items.map(x => rowHTML(x, g.store)).join('')}</div>`).join('')}
-      <button type="button" class="btn danger block" id="dupdel"></button>
-      <div class="muted small dupnote">刪除後無法在 app 裡復原；有 Dropbox 備份的話，可以從備份還原。</div>`
+      <div class="muted small dupnote">刪除後無法在 app 裡復原；有 Dropbox 備份的話，可以從備份還原。</div>
+      <div class="savebar"><button type="button" class="btn danger" id="dupdel"></button></div>`
     : `<div class="note ok">${ic('check', 'ic-s')} 沒有找到重複的資料。</div>`}`, { title: '檢查重複', back: '#/settings' });
   if (!groups.length) return;
   const btn = $('#dupdel');

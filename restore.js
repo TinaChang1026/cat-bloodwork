@@ -228,7 +228,7 @@ async function rsViewPick() {
     <div class="sethd">Dropbox</div><div id="rspk"><div class="setlist"><div class="setkv"><span class="muted">讀取備份清單…</span></div></div></div>
     <div class="sethd">備份檔</div>
     <div class="setlist"><label class="setrow"><span class="seti">${ic('download')}</span>
-      <span class="settx"><b>從備份檔還原</b><small>選「匯出備份檔」存下來的檔案</small></span>${setChev()}<input id="rsfile" type="file" accept=".json,application/json" hidden></label></div>
+      <span class="settx"><b>從備份檔還原</b><small>選「下載備份檔」存下來的檔案</small></span>${setChev()}<input id="rsfile" type="file" accept=".json,application/json" hidden></label></div>
     <div id="rsload" class="rsload" hidden><div class="ocrspin"></div><span></span></div>`, { title: '還原資料', back: '#/settings' });
   $('#rsfile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importBackup(f); };
   const box = $('#rspk'), msg = h => { box.innerHTML = `<div class="setlist setpad muted small">${h}</div>`; };
@@ -408,7 +408,7 @@ async function rsViewConfirm() {
     <div class="setlist">${byCat.map(([l, list]) => `<div class="setkv"><span>${l}</span><b>${[list.filter(it => it.st === 'missing').length ? `新增 ${list.filter(it => it.st === 'missing').length}` : '', list.filter(it => it.st === 'diff').length ? `覆蓋 ${list.filter(it => it.st === 'diff').length}` : ''].filter(Boolean).join('・')}</b></div>`).join('')}</div>
     ${p.gone.length ? `<div class="note warnnote">${p.gone.length} 個附件已不在備份裡（可能在「儲存空間」清理過），無法還原；其他資料照常還原。</div>` : ''}
     ${p.over ? `<div class="note">${p.over} 筆會用備份的內容覆蓋目前的資料。</div>` : ''}
-    <div class="muted small rsfoot">${linked ? '還原前會先把手機目前的資料另存一份到 Dropbox（「還原前另存」；手機資料和最新的備份一樣時不重複另存）。' : m.phoneCats.size ? '還沒連結 Dropbox，無法自動另存；如果擔心，可以先到設定「匯出備份檔」。' : ''}還原只會新增或覆蓋上面這些資料，不會刪除任何東西；中途失敗的話手機上的資料不會改變。</div>
+    <div class="muted small rsfoot">${linked ? '還原前會先把手機目前的資料另存一份到 Dropbox（「還原前另存」；手機資料和最新的備份一樣時不重複另存）。' : m.phoneCats.size ? '還沒連結 Dropbox，無法自動另存；如果擔心，可以先到設定「下載備份檔」。' : ''}還原只會新增或覆蓋上面這些資料，不會刪除任何東西；中途失敗的話手機上的資料不會改變。</div>
     <div id="rsload" class="rsload" hidden><div class="ocrspin"></div><span></span></div>
     <div class="rsbar"><span></span><button type="button" class="btn primary" id="rsgo">確認還原 ${p.chosen.length} 筆</button></div>`,
     { title: '還原資料', back: '#/restore/diff' });
