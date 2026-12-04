@@ -23,7 +23,8 @@ new MutationObserver(() => {
   document.querySelectorAll('.cdone, .rstock').forEach(slashDates);
 }).observe(document.body, { childList: true, subtree: true });
 
-const SUPPLY_CATS = [
+// v147 類別可自己編輯（名稱、圖案、預設單位、順序、新增、刪除），存在 kv supCats（完整清單、依順序）；沒改過就用內建的 BASE_CATS
+const BASE_CATS = [
   { k: 'dry', label: '飼料', icon: 'bagfish', unit: '包' },
   { k: 'can', label: '罐頭', icon: 'tinfish', unit: '罐' },
   { k: 'wet', label: '餐包', icon: 'pdrop', unit: '包' },
@@ -34,7 +35,13 @@ const SUPPLY_CATS = [
   { k: 'goods', label: '日用品', icon: 'cart2', unit: '個' },
   { k: 'other', label: '其他', icon: 'shapes', unit: '個' },
 ];
+let SUPPLY_CATS = BASE_CATS.map(c => ({ ...c }));
+const validSupCats = v => Array.isArray(v) && v.length && v.every(c => c && typeof c.k === 'string' && c.k && typeof c.label === 'string' && c.label.trim())
+  && new Set(v.map(c => c.k)).size === v.length ? v.map(c => ({ k: c.k, label: c.label.trim(), icon: typeof c.icon === 'string' && c.icon ? c.icon : 'shapes', unit: typeof c.unit === 'string' && c.unit.trim() ? c.unit.trim() : '個' })) : null;
+async function loadSupCats() { SUPPLY_CATS = validSupCats(await dbGet('kv', 'supCats').catch(() => null)) || BASE_CATS.map(c => ({ ...c })); }
+// 類別被刪掉的用品（資料裡的 cat 不變）顯示在最後一個類別
 const supplyCat = k => SUPPLY_CATS.find(c => c.k === k) || SUPPLY_CATS[SUPPLY_CATS.length - 1];
+const catKeyOf = s => supplyCat(s.cat).k;
 // 新增庫存品項時帶入的預設：數量、補貨門檻、開封後使用期限（天）
 const CAT_DEF = { litter: { stock: 2, low: 2 }, can: { stock: 12, low: 6 }, wet: { stock: 12, low: 6 } };
 const catDef = k => ({ stock: 1, low: 1, openDays: null, ...(CAT_DEF[k] || {}) });
@@ -53,12 +60,12 @@ const CARE_ICONS = [
   ['生活', ['paw', 'toy', 'ball', 'wand', 'carrier', 'home', 'cake', 'gift', 'camera', 'star',
     'scale', 'cart2', 'box', 'shield', 'calendar', 'bell', 'clock', 'heart', 'sparkle', 'shapes']],
 ];
-function openIconPicker(cur, pick) {
+function openIconPicker(cur, pick, extra) {
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
   ov.innerHTML = `<div class="sheet icpicker" role="dialog" aria-label="選擇圖案"><div class="grab"></div>
     <h2 style="margin:0 0 8px">選擇圖案</h2>
-    ${CARE_ICONS.map(([t, list]) => `<div class="flabel">${t}</div><div class="icgrid">${list.map(n => `<button type="button" class="${n === cur ? 'on' : ''}" data-ic="${n}" aria-label="${n}">${ic(n)}</button>`).join('')}</div>`).join('')}
+    ${[...(extra || []), ...CARE_ICONS].map(([t, list]) => `<div class="flabel">${t}</div><div class="icgrid">${list.map(n => `<button type="button" class="${n === cur ? 'on' : ''}" data-ic="${n}" aria-label="${n}">${ic(n)}</button>`).join('')}</div>`).join('')}
     <div class="cbar"><button type="button" class="btn" data-a="cancel">取消</button></div></div>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
@@ -118,7 +125,7 @@ async function getCatLow() { return (await dbGet('kv', 'supCatLow')) || {}; }
 function catTotals(all, catLow) {
   const out = {};
   for (const c of SUPPLY_CATS) {
-    const items = all.filter(s => s.cat === c.k && !isCare(s) && lowByOf(s) === 'cat');
+    const items = all.filter(s => catKeyOf(s) === c.k && !isCare(s) && lowByOf(s) === 'cat');
     if (!items.length) continue;
     const units = [...new Set(items.map(s => s.unit || c.unit))];
     const total = items.reduce((t, s) => t + (numOf(s.stock) || 0), 0);
@@ -243,7 +250,7 @@ async function viewSupplies(q) {
   if (tab === 'stock') {
     const nDone = stockAll.filter(s => isDone(s) && mine(s)).length;
     const groups = SUPPLY_CATS.map(c => {
-      const items = stockAll.filter(s => s.cat === c.k && mine(s) && (showDone || !isDone(s)));
+      const items = stockAll.filter(s => catKeyOf(s) === c.k && mine(s) && (showDone || !isDone(s)));
       const t = totals[c.k];
       if (!items.length && !(t && t.isLow)) return '';
       items.sort((a, b) => worstLv(a) - worstLv(b) || supName(a).localeCompare(supName(b), 'zh-Hant'));
@@ -257,6 +264,7 @@ async function viewSupplies(q) {
     h += groups || `<div class="empty"><div class="big">${ic('box')}</div>${stockAll.length ? '沒有符合的品項' : '還沒有庫存紀錄<br>記下家裡有哪些貓砂、飼料、罐頭，<br>快用完時提醒補貨'}</div>`;
     if (nDone) h += `<label class="check showdone"><input type="checkbox" id="done" ${showDone ? 'checked' : ''}> 顯示已用完（${nDone}）</label>`;
     if (totalSpent) h += `<p class="muted small" style="text-align:center">${year} 年已記錄的花費：$${fmtNum(totalSpent)}</p>`;
+    h += `<p style="text-align:center;margin:6px 0 0"><a class="linkbtn small" href="#/supplies/cats?from=${encodeURIComponent('#/supplies?tab=stock')}">編輯類別</a></p>`;
     h += `<a class="fab" href="#/supply/new">＋ 新增品項</a>`;
   } else {
     const list = careAll.filter(mine).sort((a, b) => (nextCycle(a) || '9999').localeCompare(nextCycle(b) || '9999') || a.name.localeCompare(b.name, 'zh-Hant'));
@@ -292,7 +300,7 @@ async function viewSupplies(q) {
 async function openCareDone(s, after) {
   const [all, catLow] = await Promise.all([dbAll('supplies'), getCatLow()]);
   // 完成時才選這次用了哪一類、哪一款（v111）；預設上次選的類別（useCat，舊資料或常用項目預設的也算）
-  const stockOf = k => all.filter(x => x.cat === k && !isCare(x) && numOf(x.stock) > 0).sort((a, b) => supName(a).localeCompare(supName(b), 'zh-Hant'));
+  const stockOf = k => all.filter(x => catKeyOf(x) === k && !isCare(x) && numOf(x.stock) > 0).sort((a, b) => supName(a).localeCompare(supName(b), 'zh-Hant'));
   const ucats = SUPPLY_CATS.filter(c => stockOf(c.k).length);
   const lastX = s.lastUsed && all.find(x => x.id === s.lastUsed.id);
   let ck = [s.useCat, lastX?.cat].find(k => k && ucats.some(c => c.k === k)) || '', qty = {};
@@ -540,10 +548,11 @@ function stockForm(s, isNew, cats, catLow, all) {
   const lowBy = lowByOf(s);
   // 類別門檻：設定過就用設定的（null＝不提醒），沒設定過用該類別品項裡最大的門檻，再沒有就用預設
   const tots = catTotals(all, catLow), lowFor = k => k in catLow ? catLow[k] : (tots[k]?.low ?? catDef(k).low);
+  s.cat = catKeyOf(s);
   const initCatLow = lowFor(s.cat);
   const stores = [...new Set(all.map(x => (x.store || '').trim()).filter(Boolean))];
   render(`<form id="f" class="sform">
-    <div class="flabel">類別</div>
+    <div class="flabel flrow">類別<a class="linkbtn small" href="#/supplies/cats?from=${encodeURIComponent(location.hash)}">編輯類別</a></div>
     <div class="catgrid">${SUPPLY_CATS.map(c => `<label><input type="radio" name="cat" value="${c.k}" ${c.k === s.cat ? 'checked' : ''}><span>${icOf(c.icon)}${c.label}</span></label>`).join('')}</div>
     <div class="flabel">商品資訊</div>
     <div class="card">
@@ -643,7 +652,7 @@ function stockForm(s, isNew, cats, catLow, all) {
     }
     if (by === 'cat') {
       // 同類別「依類別提醒」的品項單位要一樣才能加總
-      const units = new Set(all.filter(x => x.id !== s.id && x.cat === c.k && !isCare(x) && lowByOf(x) === 'cat').map(x => (x.unit || c.unit).trim()));
+      const units = new Set(all.filter(x => x.id !== s.id && catKeyOf(x) === c.k && !isCare(x) && lowByOf(x) === 'cat').map(x => (x.unit || c.unit).trim()));
       units.add(unit || c.unit);
       note += '（同類共用這個門檻）';
       if (units.size > 1) note += `\n同類商品的單位不一致（${[...units].join('、')}），單位不同無法加總，請改成相同單位。`;
@@ -789,5 +798,77 @@ function careForm(s, isNew, cats, q) {
   if (!isNew) $('#del').onclick = async () => {
     if (!await askConfirm(`刪除「${s.name}」？`, { ok: '刪除', danger: true })) return;
     await dbDel('supplies', s.id); toast('已刪除'); location.hash = '#/supplies?tab=care';
+  };
+}
+
+/* ---------- v147 編輯物品類別（#/supplies/cats?from=）：名稱、圖案、預設單位、順序（長按拖曳）、新增、刪除 ---------- */
+const SUPCAT_ICONS = ['bagfish', 'tinfish', 'pdrop', 'shrimp', 'pill', 'heartplus', 'litcat', 'cart2', 'shapes', 'fish', 'can', 'pouch', 'comb', 'box', 'toy'];
+async function saveSupCats(list) {
+  await dbPut('kv', list.map(c => ({ k: c.k, label: c.label, icon: c.icon, unit: c.unit })), 'supCats');
+  SUPPLY_CATS = list;
+}
+async function viewSupCats(q) {
+  const from = q.get('from') || '', back = /^#\/suppl/.test(from) ? from : '#/supplies?tab=stock';
+  const all = (await dbAll('supplies')).filter(s => !isCare(s));
+  const cnt = k => all.filter(s => catKeyOf(s) === k).length;
+  const custom = !!validSupCats(await dbGet('kv', 'supCats').catch(() => null));
+  render(`<p class="muted small" style="margin:4px 2px 10px">點類別修改名稱、圖案、預設單位；長按拖曳調整順序。</p>
+    <div class="card scatlist" id="scl">${SUPPLY_CATS.map(c => `<div class="scrow" role="button" tabindex="0" data-id="${esc(c.k)}">
+      <span class="supic" aria-hidden="true">${icOf(c.icon)}</span>
+      <span class="scname"><b>${esc(c.label)}</b><small class="muted">預設單位 ${esc(c.unit)}${cnt(c.k) ? `・${cnt(c.k)} 個用品` : ''}</small></span>
+      <span class="chev">${ic('chevr')}</span></div>`).join('')}</div>
+    <button type="button" class="btn tint" id="scadd" style="width:100%;margin-top:12px">＋ 新增類別</button>
+    ${custom ? `<p style="text-align:center;margin-top:18px"><button type="button" class="linkbtn" id="screset">還原預設類別</button></p>` : ''}`,
+    { title: '編輯類別', back });
+  const box = $('#scl');
+  enableReorder(box, async ids => {
+    await saveSupCats(ids.map(k => SUPPLY_CATS.find(c => c.k === k)));
+    toast('已調整順序');
+  }, '.scrow');
+  box.addEventListener('click', e => { const r = e.target.closest('.scrow'); if (r) openSupCatSheet(SUPPLY_CATS.find(c => c.k === r.dataset.id), cnt); });
+  $('#scadd').onclick = () => openSupCatSheet(null, cnt);
+  const rs = $('#screset');
+  if (rs) rs.onclick = async () => {
+    const gone = SUPPLY_CATS.filter(c => !BASE_CATS.some(b => b.k === c.k) && cnt(c.k));
+    const msg = '類別的名稱、圖案、單位與順序都回到預設，自己新增的類別會移除。'
+      + (gone.length ? `\n${gone.map(c => `「${c.label}」`).join('')}裡的用品會顯示在「${BASE_CATS[BASE_CATS.length - 1].label}」。` : '') + '\n用品資料不會刪除。';
+    if (!await askConfirm(msg, { ok: '還原預設' })) return;
+    await dbDel('kv', 'supCats'); await loadSupCats(); toast('已還原預設類別'); goReplace(location.hash);
+  };
+}
+function openSupCatSheet(c, cnt) {
+  const isNew = !c, cur = c ? { ...c } : { k: 'c' + uid(), label: '', icon: 'shapes', unit: '個' };
+  const n = isNew ? 0 : cnt(cur.k), last = SUPPLY_CATS.length < 2;
+  const ov = document.createElement('div');
+  ov.className = 'sheet-ov';
+  ov.innerHTML = `<form class="sheet scsheet" role="dialog" aria-label="${isNew ? '新增類別' : '編輯類別'}"><div class="grab"></div>
+    <h2 style="margin:0 0 12px">${isNew ? '新增類別' : '編輯類別'}</h2>
+    <div class="scedit"><button type="button" class="scic" id="scic" aria-label="更換圖案">${icOf(cur.icon)}<small>更換</small></button>
+      <div style="flex:1;min-width:0"><label class="field" style="margin:0 0 8px"><span>名稱</span><input name="label" value="${esc(cur.label)}" maxlength="12" placeholder="例如：玩具" required></label>
+        <label class="field" style="margin:0"><span>預設單位</span><input name="unit" value="${esc(cur.unit)}" maxlength="6" placeholder="個"></label></div></div>
+    <p class="muted small" style="margin:8px 0 0">預設單位只影響之後新增的用品，已存的用品單位不變。</p>
+    ${isNew ? '' : `<button type="button" class="btn danger" id="scdel" style="width:100%;margin-top:16px" ${last ? 'disabled' : ''}>刪除這個類別</button>`}
+    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">${isNew ? '新增' : '儲存'}</button></div>
+  </form>`;
+  document.body.appendChild(ov);
+  requestAnimationFrame(() => ov.classList.add('on'));
+  const f = ov.querySelector('form'), el = k => f.elements.namedItem(k), close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
+  ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-a=cancel]')) close(); });
+  $('#scic', ov).onclick = () => openIconPicker(cur.icon, i => { cur.icon = i; $('#scic', ov).innerHTML = `${icOf(i)}<small>更換</small>`; }, [['類別', SUPCAT_ICONS]]);
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const label = el('label').value.trim(), unit = el('unit').value.trim() || '個';
+    if (!label) return toast('請輸入名稱');
+    if (SUPPLY_CATS.some(x => x.k !== cur.k && x.label === label)) return toast('已經有同名的類別');
+    const list = SUPPLY_CATS.map(x => ({ ...x }));
+    const o = { ...cur, label, unit };
+    if (isNew) list.push(o); else list[list.findIndex(x => x.k === cur.k)] = o;
+    await saveSupCats(list); toast(isNew ? '已新增類別' : '已儲存'); close(); goReplace(location.hash);
+  };
+  const del = $('#scdel', ov);
+  if (del) del.onclick = async () => {
+    const rest = SUPPLY_CATS.filter(x => x.k !== cur.k), to = rest[rest.length - 1];
+    if (!await askConfirm(`刪除類別「${cur.label}」？${n ? `\n裡面的 ${n} 個用品不會刪除，會顯示在「${to.label}」，可以再編輯改到其他類別。` : ''}`, { ok: '刪除', danger: true })) return;
+    await saveSupCats(rest); toast('已刪除類別'); close(); goReplace(location.hash);
   };
 }

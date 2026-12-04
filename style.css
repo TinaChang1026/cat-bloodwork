@@ -1537,3 +1537,19 @@ body.setmode:not(:has(.savebar)):not(:has(.rsbar)):not(:has(.fab)) { padding-bot
 .specchips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 .specchips button { border: 0; border-radius: 999px; padding: 6px 14px; background: var(--surface-2); color: var(--text-2); font: inherit; font-size: 14px; cursor: pointer; }
 .specchips button.on { background: var(--icon-bg); color: var(--accent-ink); font-weight: 600; }
+
+/* v147 編輯物品類別 */
+.flabel.flrow { display: flex; justify-content: space-between; align-items: baseline; }
+.flabel.flrow .linkbtn { font-size: 14px; font-weight: 500; }
+.scatlist { padding: 4px 14px; }
+.scrow { display: flex; align-items: center; gap: 12px; padding: 10px 0; cursor: pointer; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; background: var(--surface); }
+.scrow + .scrow { border-top: 1px solid var(--line); }
+.scrow .scname { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.scrow .scname small { font-size: 13px; margin-top: 2px; }
+.scrow .chev { color: var(--text-2); display: flex; }
+.scrow.dragging { transform: scale(1.03); box-shadow: 0 8px 22px rgba(0,0,0,.25); border-radius: 12px; position: relative; z-index: 2; }
+.scatlist.reordering .scrow:not(.dragging) { opacity: .75; }
+.scedit { display: flex; gap: 14px; align-items: flex-start; }
+.scic { flex: none; width: 76px; height: 92px; border: 0; border-radius: 16px; background: var(--icon-bg); color: var(--accent); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font: inherit; cursor: pointer; margin-top: 22px; }
+.scic .ic { width: 32px; height: 32px; }
+.scic small { font-size: 12px; color: var(--accent-ink); }

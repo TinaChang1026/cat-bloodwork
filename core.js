@@ -698,6 +698,7 @@ async function route() {
   const [path, qs] = (location.hash.slice(1) || '/').split('?');
   const p = path.split('/').filter(Boolean), q = new URLSearchParams(qs || '');
   CAT_ORDER = await dbGet('kv', 'catOrder').catch(() => null) || [];
+  await loadSupCats();
   try {
     if (!p.length) return await viewHome(q);
     if (p[0] === 'cat' && p[1] === 'new') return await viewCatForm(null);
@@ -708,6 +709,7 @@ async function route() {
     if (p[0] === 'report' && p[2] === 'edit') return await viewReportForm(p[1]);
     if (p[0] === 'report') return await gotoReport(p[1], q);
     if (p[0] === 'event' && p[1] === 'new') return await viewEventForm(null, q.get('cat'), q.get('date'), q.get('type'), q.get('range'), q);
+    if (p[0] === 'supplies' && p[1] === 'cats') return await viewSupCats(q);
     if (p[0] === 'supplies') return await viewSupplies(q);
     if (p[0] === 'log') { q.set('sec', 'daily'); return goReplace('#/rec?' + q); }
     if (p[0] === 'rec') return await viewRecords(q);
