@@ -138,7 +138,7 @@ function stockRow(s, catsById) {
     s.expiry && !st.some(x => x.icon === 'alert' || x.icon === 'clock') ? `${nb > 1 ? '最早到期' : '效期'} ${fmtDate(s.expiry)}` : '',
     nb > 1 ? `共 ${nb} 批` : '',
     forCats.length ? forCats.map(esc).join('、') : '',
-    lowByOf(s) === 'item' && s.lowAt != null && stock != null ? `補貨門檻 ${fmtNum(s.lowAt)}` : '',
+    lowByOf(s) === 'item' && s.lowAt != null && stock != null && !st.some(x => x.icon === 'warn') ? `補貨門檻 ${fmtNum(s.lowAt)}` : '',
   ].filter(Boolean).join('・');
   return `<div class="sup srow stk ${isDone(s) ? 'done' : ''}" data-id="${s.id}">
     <a class="supmain" href="#/supply/${s.id}/edit">${supIcon(s)}
@@ -159,7 +159,6 @@ function careCard(s) {
   // 剩餘天數：還有幾天（藍）、3 天內（黃）、今天、已超過（紅）
   const [dl, dv] = d == null ? ['', ''] : d < 0 ? ['已超過', `${-d} 天`] : d === 0 ? ['預計', '今天'] : ['剩餘', `${d} 天`];
   const info = [
-    s.lastUsed ? `上次用 ${esc(s.lastUsed.name)} ${fmtNum(s.lastUsed.qty)}` : '',
     stock != null ? `備品剩 ${fmtNum(stock)} ${esc(s.unit || '')}` : '',
   ].filter(Boolean).join('・');
   const other = st.filter(x => x.icon !== 'cycle');
@@ -168,10 +167,9 @@ function careCard(s) {
       <div class="supname"><b>${esc(s.name)}</b><div class="muted small">每 ${fmtNum(s.cycleDays)} 天一次</div></div>
       <span class="cdue ${lv}"><small>${dl}</small>${dv}</span></a>
     <div class="cprog ${lv}"><i style="width:${pct.toFixed(0)}%"></i></div>
-    <div class="muted small">已使用 ${passed} / ${fmtNum(cyc)} 天</div>
     <div class="cfoot"><div class="cdates">
-        ${s.lastDone ? `<div class="muted small">上次完成：${fmtDate(s.lastDone)}</div>` : ''}
-        ${nx ? `<div class="cnext">預計下次：${fmtDate(nx)}</div>` : ''}
+        ${nx ? `<div class="cnext">下次 ${fmtDate(nx)}</div>` : ''}
+        ${s.lastDone ? `<div class="muted small">上次 ${fmtDate(s.lastDone)}${s.lastUsed ? `・用了 ${esc(s.lastUsed.name)} ${fmtNum(s.lastUsed.qty)}${s.lastUsed.unit ? ' ' + esc(s.lastUsed.unit) : ''}` : ''}</div>` : ''}
         ${info ? `<div class="muted small">${info}</div>` : ''}
         ${other.length ? `<div class="sbad">${badgesHTML(other)}</div>` : ''}</div>
       <button type="button" class="btn sm primary nowrap" data-act="done">已完成</button></div>
@@ -267,7 +265,7 @@ async function openCareDone(s, after) {
     <h2 style="margin:0 0 4px">${esc(s.name)}・完成</h2>
     <p class="muted small" style="margin:0 0 12px">記錄實際做的日期，下次會從這天開始算</p>
     <div class="frow" style="border-top:0"><span>日期<br><small class="muted" id="cdnext"></small></span><input type="date" name="date" value="${today()}" max="${today()}" required></div>
-    ${ucats.length ? `<div class="flabel">這次用掉的物品<small>（從庫存扣，可以不選）</small></div>
+    ${ucats.length ? `<div class="flabel">這次用掉的物品</div>
       <div class="chips usecats">${[['', '不扣'], ...ucats.map(c => [c.k, c.label])].map(([k, l]) => `<button type="button" class="chipbtn" data-uc="${k}">${l}</button>`).join('')}</div>
       <div id="usebox"></div><div class="muted small" id="usehint" style="margin-top:6px"></div>` : ''}
     ${own != null && own > 0 ? `<label class="check" style="margin-top:12px"><input type="checkbox" name="own" checked> 用掉一份備品（目前 ${fmtNum(own)} ${esc(s.unit || '')}）</label>` : ''}
@@ -310,7 +308,7 @@ async function openCareDone(s, after) {
     const d = f.elements.namedItem('date').value || today(), note = f.elements.namedItem('note').value.trim();
     const cur = await dbGet('supplies', s.id);
     if (!cur) return close();
-    const used = (ck ? stockOf(ck) : []).filter(x => qty[x.id] > 0).map(x => ({ id: x.id, name: supName(x), qty: qty[x.id] }));
+    const used = (ck ? stockOf(ck) : []).filter(x => qty[x.id] > 0).map(x => ({ id: x.id, name: supName(x), qty: qty[x.id], unit: x.unit || supplyCat(x.cat).unit }));
     if (!cur.lastDone || d >= cur.lastDone) cur.lastDone = d;
     cur.history = [...(cur.history || []), d].sort().slice(-50);
     cur.log = [...(cur.log || []), { date: d, note, used }].slice(-50);
@@ -344,7 +342,7 @@ async function openRestock(s, after) {
   ov.innerHTML = `<form class="sheet rstock" role="dialog" aria-label="補貨"><div class="grab"></div>
     <h2 style="margin:0 0 4px">補貨・${esc(supName(s))}</h2>
     <p class="muted small" style="margin:0 0 8px">目前 ${fmtNum(numOf(s.stock) || 0)} ${esc(unit)}${bl.length > 1 ? `，分 ${bl.length} 批` : ''}</p>
-    <div class="frow" style="border-top:0"><span>補了幾${esc(unit)}</span>${stepperHTML('qty', 1, unit, { label: '補貨數量' })}</div>
+    <div class="frow" style="border-top:0"><span>數量</span>${stepperHTML('qty', 1, unit, { label: '補貨數量' })}</div>
     ${dateRow('有效期限', 'expiry', defExp, '依包裝標示，可不填')}
     <div class="muted small" id="rshint" style="margin:4px 0 8px"></div>
     <details class="card opt"><summary><span class="sumt">${ic('cart')} 購買資訊</span><small id="rsbuy">選填</small></summary>
@@ -362,7 +360,7 @@ async function openRestock(s, after) {
     const q = numOf(el('qty').value) || 0, exp = el('expiry').value, same = bl.find(b => (b.expiry || '') === exp);
     $$('.dclr', f).forEach(b => { b.hidden = !el(b.dataset.clr).value; });
     const total = fmtNum((numOf(s.stock) || 0) + q);
-    $('#rshint', ov).textContent = !q ? '請填補了幾' + unit
+    $('#rshint', ov).textContent = !q ? '請填數量'
       : same ? `和現有${exp ? ` ${fmtDate(exp)} 到期` : '沒填效期'}的那批（${fmtNum(same.qty)} ${unit}）合併，補完共 ${total} ${unit}`
       : bl.length ? `新增一批${exp ? `（${fmtDate(exp)} 到期）` : ''}，補完共 ${total} ${unit}、分 ${bl.length + 1} 批` : `補完共 ${total} ${unit}`;
     const price = numOf(el('price').value);
@@ -474,9 +472,9 @@ function updSums(f) {
   const put = (id, txt) => { const e = $('#' + id); if (e) e.textContent = txt; };
   $$('.dclr', f).forEach(b => { b.hidden = !v(b.dataset.clr); });
   if ($('#sum-exp')) {
-    const x = expCalc(v('expiry'), v('openedAt'), numOf(v('openDays')));
-    put('sum-exp', x ? `預計到期 ${fmtDate(x[0])}` : v('openedAt') ? `開封 ${fmtDate(v('openedAt'))}` : '未設定');
-    $('#expcalc').innerHTML = x ? `預計到期日 <b>${fmtDate(x[0])}</b>（${dueTxt(x[0])}，依${x[1]}）` : '填了有效期限，或開封日期加開封後效期，就會算出預計到期日';
+    const x = expCalc('', v('openedAt'), numOf(v('openDays')));
+    put('sum-exp', x ? `開封後 ${fmtDate(x[0])} 前用完` : v('openedAt') ? `開封 ${fmtDate(v('openedAt'))}` : '未設定');
+    $('#expcalc').innerHTML = x ? `開封後要在 <b>${fmtDate(x[0])}</b> 前用完（${dueTxt(x[0])}）` : '填開封日期和開封後效期，會算出要在哪天前用完';
   }
   if ($('#sum-buy')) {
     const price = numOf(v('price')), qty = numOf(v('qtyBought')), u = v('unit');
@@ -511,10 +509,10 @@ function stockForm(s, isNew, cats, catLow, all) {
       ${photoPick(photo, s.icon || supplyCat(s.cat).icon, `<input name="brand" value="${esc(s.brand || '')}" placeholder="品牌（選填）">
         <input name="name" required value="${esc(s.name)}" placeholder="商品名稱，例如：${NAME_PH[s.cat] || ''}" style="margin-top:6px">`)}
     </div>
-    <div class="flabel">庫存<small>（有效期限不同就分開記，用掉時先扣最早到期的）</small></div>
+    <div class="flabel">庫存<small>（用掉時先扣最早到期的）</small></div>
     <div class="card">
       <div id="blist"></div>
-      <button type="button" class="linkbtn" id="badd">＋ 再加一批（不同有效期限）</button>
+      <button type="button" class="linkbtn" id="badd">＋ 再加一批</button>
       <input type="hidden" name="expiry" value="${esc(s.expiry || '')}">
       <div class="frow" id="btotal"><span>合計</span><b id="btot"></b></div>
       <div class="frow"><span>庫存單位</span><input name="unit" value="${esc(s.unit || '')}" class="short"></div>
@@ -522,10 +520,10 @@ function stockForm(s, isNew, cats, catLow, all) {
     <div class="flabel">補貨提醒</div>
     <div class="card lowpick">
       <label class="lopt"><input type="radio" name="lowBy" value="cat" ${lowBy === 'cat' ? 'checked' : ''}><div><b>依類別提醒</b>
-        <div class="muted small">依同類商品的總庫存提醒：<span id="catlbl"></span>不分品牌加起來計算</div>
+        <div class="muted small"><span id="catlbl"></span>不分品牌加起來算</div>
         <div class="frow lowset" data-for="cat"><span>提醒門檻</span>${stepperHTML('catLow', initCatLow, s.unit, { label: '類別提醒門檻', ph: '不提醒' })}</div></div></label>
       <label class="lopt"><input type="radio" name="lowBy" value="item" ${lowBy === 'item' ? 'checked' : ''}><div><b>依單品提醒</b>
-        <div class="muted small">依此商品的庫存提醒</div>
+        <div class="muted small">只算這一款</div>
         <div class="frow lowset" data-for="item"><span>提醒門檻</span>${stepperHTML('lowAt', s.lowAt, s.unit, { label: '提醒門檻', ph: '不提醒' })}</div></div></label>
       <label class="lopt"><input type="radio" name="lowBy" value="none" ${lowBy === 'none' ? 'checked' : ''}><div><b>不提醒</b><div class="muted small">僅記錄庫存</div></div></label>
       <div class="muted small" id="lownote" style="padding-top:8px"></div>
@@ -594,13 +592,13 @@ function stockForm(s, isNew, cats, catLow, all) {
     let note = '';
     if (by !== 'none') {
       const n = numOf(el(by === 'cat' ? 'catLow' : 'lowAt').value);
-      note = n == null ? '門檻空白，不會提醒。' : `庫存剩餘 ${fmtNum(n)} ${unit || '個'}以下時提醒。`;
+      note = n == null ? '門檻空白，不會提醒。' : `${by === 'cat' ? c.label + '合計' : '庫存'}剩 ${fmtNum(n)} ${unit || '個'}以下時提醒`;
     }
     if (by === 'cat') {
       // 同類別「依類別提醒」的品項單位要一樣才能加總
       const units = new Set(all.filter(x => x.id !== s.id && x.cat === c.k && !isCare(x) && lowByOf(x) === 'cat').map(x => (x.unit || c.unit).trim()));
       units.add(unit || c.unit);
-      note += `門檻是「${c.label}」類別共用的，改了會套用到同類別所有依類別提醒的商品。`;
+      note += '（同類共用這個門檻）';
       if (units.size > 1) note += `\n同類商品的單位不一致（${[...units].join('、')}），單位不同無法加總，請改成相同單位。`;
     }
     $('#lownote').textContent = note;
@@ -692,7 +690,7 @@ function careForm(s, isNew, cats, q) {
   const f = $('#f'), el = n => f.elements.namedItem(n);
   const sync = () => {
     const days = numOf(el('cycleDays').value), last = el('lastDone').value;
-    $('#cycprev').textContent = days > 0 && last ? `上次 ${fmtDate(last)} → 下次 ${fmtDate(addDays(last, days))}（${dueTxt(addDays(last, days))}）` : '';
+    $('#cycprev').textContent = days > 0 && last ? `下次 ${fmtDate(addDays(last, days))}（${dueTxt(addDays(last, days))}）` : '';
     $$('[data-days]', f).forEach(b => b.classList.toggle('on', +b.dataset.days === days));
     // 備品欄位已拿掉（v112）；舊資料的 stock／lowAt／unit 保留不動
     $('#savehint').textContent = el('name').value.trim() ? '' : '請先填名稱';
