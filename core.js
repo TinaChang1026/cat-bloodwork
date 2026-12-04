@@ -365,6 +365,11 @@ function rangeFrom(range) {
   const m = { '1y': 1, '2y': 2, '3y': 3 }[range];
   return m ? addYears(today(), -m) : null;
 }
+// 列表裡的內容摘要：看診紀錄用整理過的一句話（v113，不顯示醫院原文裡的「看診醫師：」「2026/11/20：」），其他照原文
+const noteLine = e => {
+  const t = e.type === 'visit' && typeof visitSummary === 'function' ? visitSummary(e.note || '', e.date) || e.note : e.note;
+  return t ? `<div class="muted clamp">${esc(t)}</div>` : '';
+};
 function eventRow(e) {
   const t = evType(e.type);
   const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : `href="${e.type === 'weight' ? catURL(e.catId, { tab: 'weight', edit: e.id }) : `#/event/${e.id}`}"`;
@@ -373,14 +378,14 @@ function eventRow(e) {
   return `<a class="evrow" ${attrs}><span class="evi" aria-hidden="true">${icOf(t.icon)}</span>
     <div><b>${esc(['diet', 'med', 'visit', 'vaccine', 'treatment', 'other'].includes(e.type) && e.title ? e.title : t.label)}</b>${abn ? ' <span class="badge bad">異常</span>' : ''}
     <div class="muted">${e.isRange ? `${fmtDate(e.date)} – ${e.endDate ? fmtDate(e.endDate) : '持續中'}` : fmtDate(e.date) + (e.time ? ' ' + e.time : '')} · ${t.label}${sm && !(['diet', 'med'].includes(e.type) && sm === e.title) ? ` · ${esc(sm)}` : ''}</div>
-    ${e.note ? `<div class="muted clamp">${esc(e.note)}</div>` : ''}</div></a>`;
+    ${noteLine(e)}</div></a>`;
 }
 
 function eventRowVax(e, t, attrs, sm) {
   return `<a class="evrow" ${attrs}><span class="evi" aria-hidden="true">${icOf(t.icon)}</span>
     <div><b>${esc(vaxLabel(e))}</b>
     <div class="muted">${fmtDate(e.date)}${e.time ? ' ' + e.time : ''} · ${t.label}${e.nextDate ? ` · 下次 ${fmtDate(e.nextDate)}` : ''}</div>
-    ${e.note ? `<div class="muted clamp">${esc(e.note)}</div>` : ''}</div></a>`;
+    ${noteLine(e)}</div></a>`;
 }
 
 /* ---------- 附件顯示 ---------- */

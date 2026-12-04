@@ -91,7 +91,7 @@ function tabCharts(ctx, q) {
         <tr><th>日期</th><th class="ra">數值</th><th class="ra">比上次</th><th class="ra">狀態</th></tr>
         ${descPts.map((p, k) => {
           const f = flagOf(p.raw, p.range || [sel.lo, sel.hi]), prev = descPts[k + 1];
-          return `<tr><td>${fmtDate(p.date)}</td><td class="v ${f ? 'flag-' + f : ''}">${esc(p.raw)}</td>
+          return `<tr><td class="nowrap">${fmtDate(p.date)}</td><td class="v ${f ? 'flag-' + f : ''}">${esc(p.raw)}</td>
             <td class="d">${prev ? deltaTxt(p.num - prev.num) : ''}</td><td class="r ${f ? 'flag-' + f : ''}">${statusTxt(p.raw, p.range || [sel.lo, sel.hi])}</td></tr>`;
         }).join('')}
       </table></div>`,

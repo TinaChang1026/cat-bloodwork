@@ -166,7 +166,7 @@ function drawCompare(el, panels, events = [], opts = {}) {
     if (t > t1) break;
     const dd = new Date(t), x = X(t);
     s += `<line class="grid" x1="${x}" x2="${x}" y1="${titleH - 4}" y2="${axisY + 4}" stroke-dasharray="0"/>`;
-    s += `<text class="ax" x="${x}" y="${axisY + 16}" text-anchor="middle">${dd.getUTCFullYear()}/${String(dd.getUTCMonth() + 1).padStart(2, '0')}</text>`;
+    s += `<text class="ax" x="${x}" y="${axisY + 16}" text-anchor="middle">${dd.getUTCFullYear()}年${dd.getUTCMonth() + 1}月</text>`;
   }
   // 期間的長條與名稱
   ranges.forEach((e, j) => {
