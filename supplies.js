@@ -156,7 +156,7 @@ async function viewSupplies(q) {
   const year = today().slice(0, 4);
   const totalSpent = all.filter(s => (s.date || '').startsWith(year)).reduce((t, s) => t + (numOf(s.price) || 0), 0);
 
-  let h = `<nav class="seg segc suptabs">${[['stock', '用品庫存', nStock], ['care', '日常管理', nCare]].map(([k, l, n]) =>
+  let h = `<nav class="seg segc suptabs">${[['stock', '物品庫存', nStock], ['care', '日常管理', nCare]].map(([k, l, n]) =>
     `<button type="button" data-tab="${k}" class="${k === tab ? 'on' : ''}">${l}${n ? `<span class="cnt">${n}</span>` : ''}</button>`).join('')}</nav>`;
   if (cats.length > 1 && all.length) h += `<div class="filters"><select id="forCat"><option value="">所有貓咪</option>${cats.map(c => `<option value="${c.id}" ${c.id === forCat ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>`;
 
