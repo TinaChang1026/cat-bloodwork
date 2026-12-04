@@ -1569,3 +1569,21 @@ body.setmode:not(:has(.savebar)):not(:has(.rsbar)):not(:has(.fab)) { padding-bot
 .mtabs { gap: 16px; }
 .mtabs a { font-size: 16px; white-space: nowrap; }
 .vtype { display: inline-block; font-size: 12px; font-weight: 600; color: var(--accent-ink); background: var(--icon-bg); border-radius: 6px; padding: 1px 6px; margin-right: 6px; vertical-align: 2px; }
+
+/* v151 物品標籤 */
+.tagpick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 4px; }
+.tagbtn { border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 999px; padding: 5px 11px; font: inherit; font-size: 14px; }
+.tagbtn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.tagbtn.add { border-style: dashed; color: var(--accent-ink); }
+.tagpick.editing .tagbtn { color: #d83b3b; border-color: #d83b3b55; }
+.tagpick.editing .tagbtn.on { background: transparent; }
+.tagadd { display: flex; gap: 6px; margin: 4px 0 6px; }
+.tagadd input { flex: 1; min-width: 0; }
+.stag { display: inline-block; padding: 0 7px; border-radius: 6px; background: var(--icon-bg); color: var(--accent-ink); font-size: 12px; line-height: 18px; }
+.tagsum { padding-top: 4px; padding-bottom: 4px; }
+.tsrow { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-top: 1px solid var(--line); }
+.tsrow:first-child { border-top: 0; }
+.tsrow .tsv { margin-left: auto; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
+.tsrow .tsv small { font-weight: 400; color: var(--muted); }
+.tsrow.low .tsv { color: #c77700; }
+.tagadd[hidden] { display: none; }
