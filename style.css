@@ -1369,3 +1369,7 @@ div.field { display: block; margin-bottom: 12px; }
 div.field > span { display: block; font-size: 14px; color: var(--text-2); margin-bottom: 6px; }
 div.field > small { display: block; margin-top: 4px; }
 div.field > small[hidden] { display: none; }
+
+/* v103 貓咪資料：選填標示 */
+.field > span .opt { font-style: normal; font-size: 12px; color: var(--text-2); opacity: .75; margin-left: 6px; font-weight: 400; }
+label.field > small { display: block; margin-top: 4px; font-size: 12px; }

@@ -48,7 +48,7 @@ async function viewHome(q = new URLSearchParams()) {
 async function viewCatForm(id, q = new URLSearchParams()) {
   const fromHome = q.get('from') === 'home';   // 從首頁「編輯資料」進來：返回、儲存後都回到編輯清單
   const fromInfo = id && q.get('from') === 'info';   // 從「基本資料」頁進來：回到基本資料
-  const c = id ? await dbGet('cats', id) : { id: uid(), name: '', birthday: '', sex: '', breed: '', note: '', recheckMonths: '6' };
+  const c = id ? await dbGet('cats', id) : { id: uid(), name: '', birthday: '', sex: '', breed: '', note: '', recheckMonths: '' };   // 血檢間隔不預設，使用者自己選才提醒
   if (!c) return (location.hash = '#/');
   // photo＝裁切後的大頭照（列表用）；photoSrc＝原始照片（壓縮過）、photoCrop＝裁切位置，「調整位置」才看得到完整照片
   // 性別存成一個欄位（「公（已結紮）」「公」「母（已結紮）」「母」，和舊資料相同），畫面上拆成性別、結紮兩個選項
@@ -63,23 +63,23 @@ async function viewCatForm(id, q = new URLSearchParams()) {
       <button type="button" class="btn sm" id="avx">移除照片</button></div></div>
     <div class="w small" id="avbad" hidden></div>
     <label class="field"><span>名字 *</span><input name="name" required value="${esc(c.name)}"></label>
-    <label class="field"><span>生日</span><input name="birthday" type="date" value="${esc(c.birthday)}"></label>
-    <div class="field"><span>性別</span>${pillsHTML('gender', [['公', '公'], ['母', '母']], sexG)}</div>
-    <div class="field"><span>結紮</span>${pillsHTML('neut', [['yes', '已結紮'], ['no', '未結紮']], sexG ? (sexN ? 'yes' : 'no') : '')}
+    <label class="field"><span>生日<em class="opt">選填</em></span><input name="birthday" type="date" value="${esc(c.birthday)}"></label>
+    <div class="field"><span>性別<em class="opt">選填</em></span>${pillsHTML('gender', [['公', '公'], ['母', '母']], sexG)}</div>
+    <div class="field"><span>結紮<em class="opt">選填</em></span>${pillsHTML('neut', [['yes', '已結紮'], ['no', '未結紮']], sexG ? (sexN ? 'yes' : 'no') : '')}
       <small class="muted" id="neuthint" ${sexG ? 'hidden' : ''}>先選性別</small></div>
-    <label class="field"><span>品種</span><input name="breed" id="breed" value="${esc(c.breed)}" placeholder="點下面選，或自己輸入" autocomplete="off"></label>
+    <label class="field"><span>品種<em class="opt">選填</em></span><input name="breed" id="breed" value="${esc(c.breed)}" placeholder="點下面選，或自己輸入" autocomplete="off"></label>
     <div class="breedchips" id="breeds">${breeds.map(b => `<button type="button" data-b="${esc(b)}" class="${b === c.breed ? 'on' : ''}">${esc(b)}</button>`).join('')}</div>
-    <label class="field"><span>晶片號碼</span><input name="chip" inputmode="numeric" autocomplete="off" value="${esc(c.chip || '')}" placeholder="選填，通常是 15 位數字"></label>
-    <div class="field"><span>血統證明（綠單）</span>${pillsHTML('pedigree', [['yes', '有'], ['no', '沒有']], c.pedigree || '')}</div>
+    <label class="field"><span>晶片號碼<em class="opt">選填</em></span><input name="chip" inputmode="numeric" autocomplete="off" value="${esc(c.chip || '')}" placeholder="通常是 15 位數字"></label>
+    <div class="field"><span>血統證明（綠單）<em class="opt">選填</em></span>${pillsHTML('pedigree', [['yes', '有'], ['no', '沒有']], c.pedigree || '')}</div>
     <div id="pedbox" ${c.pedigree === 'yes' ? '' : 'hidden'}>
-      <label class="field"><span>登記協會</span><select name="pedOrg">${['', 'CFA', 'TICA', 'WCF', 'FIFe', 'ACFA', '其他'].map(o => `<option value="${o}" ${o === (c.pedOrg || '') ? 'selected' : ''}>${o || '未填'}</option>`).join('')}</select></label>
-      <label class="field"><span>證明號碼</span><input name="pedNo" autocomplete="off" value="${esc(c.pedNo || '')}" placeholder="選填"></label>
+      <label class="field"><span>登記協會<em class="opt">選填</em></span><select name="pedOrg">${['', 'CFA', 'TICA', 'WCF', 'FIFe', 'ACFA', '其他'].map(o => `<option value="${o}" ${o === (c.pedOrg || '') ? 'selected' : ''}>${o || '未填'}</option>`).join('')}</select></label>
+      <label class="field"><span>證明號碼<em class="opt">選填</em></span><input name="pedNo" autocomplete="off" value="${esc(c.pedNo || '')}"></label>
     </div>
-    <label class="field"><span>血檢間隔（用來算下次血檢日）</span><select name="recheckMonths">
+    <label class="field"><span>血檢間隔<em class="opt">選填</em></span><select name="recheckMonths">
       ${[['', '不提醒'], ['1', '每 1 個月'], ['2', '每 2 個月'], ['3', '每 3 個月'], ['6', '每 6 個月'], ['12', '每年']]
         .map(([v, l]) => `<option value="${v}" ${String(c.recheckMonths || '') === v ? 'selected' : ''}>${l}</option>`).join('')}
-    </select></label>
-    <label class="field"><span>備註（病史、用藥等）</span><textarea name="note">${esc(c.note)}</textarea></label>
+    </select><small class="muted">選了才會算下次血檢日並提醒，請依獸醫建議</small></label>
+    <label class="field"><span>備註<em class="opt">選填</em></span><textarea name="note" placeholder="病史、用藥等">${esc(c.note)}</textarea></label>
     ${id ? `<button type="button" id="del" class="btn danger block delbtn">刪除這隻貓和所有資料</button>` : ''}
     <div class="savebar"><button class="btn primary">儲存</button></div>
   </form>`, { title: id ? '編輯貓咪' : '新增貓咪', back: fromHome ? '#/?edit=1' : fromInfo ? `#/cat/${id}/info` : id ? catURL(id) : '#/' });
