@@ -192,7 +192,7 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     c.photo = photo;
     if (photoSrc) { c.photoSrc = photoSrc; c.photoCrop = photoCrop; } else { delete c.photoSrc; delete c.photoCrop; }
     await dbPut('cats', c);
-    location.hash = fromHome ? '#/?edit=1' : fromInfo ? `#/cat/${c.id}/info` : catURL(c.id);
+    location.hash = fromHome ? '#/?edit=1' : fromInfo ? `#/cat/${c.id}/info` : id ? backTo(catURL(c.id)) : catURL(c.id);
   };
   if (id) $('#del').onclick = async () => {
     if (!await askConfirm(`確定刪除「${c.name}」和牠的所有報告、事件？無法復原。`, { ok: '刪除', danger: true })) return;

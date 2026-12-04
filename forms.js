@@ -100,11 +100,11 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     if (dup !== 'new') await replaceOldEvent(dup.id, e.id, !(e.type !== 'weight' && media.list.length));
     toast(dup !== 'new' ? '已取代舊紀錄' : '已儲存');
     if (fromView && dup === 'new') return history.back();
-    location.hash = id && dup === 'new' ? `#/event/${e.id}` : catURL(e.catId, { tab: 'calendar', day: e.date });
+    location.hash = dup === 'new' ? backTo(id ? `#/event/${e.id}` : catURL(e.catId, { tab: 'calendar', day: e.date })) : backTo(catURL(e.catId, { tab: 'calendar', day: e.date }), id);
   };
   if (id) $('#del').onclick = async () => {
     if (!await askConfirm(media.list.length ? '刪除這個事件和它的附件？' : '刪除這個事件？', { ok: '刪除', danger: true })) return;
-    await deleteEvent(id); toast('已刪除'); location.hash = catURL(e.catId, { tab: 'calendar', day: e.date });
+    await deleteEvent(id); toast('已刪除'); location.hash = backTo(catURL(e.catId, { tab: 'calendar', day: e.date }), id);
   };
 }
 
@@ -355,7 +355,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   $('#tonext').onclick = () => goStep(2);
   if (id) $('#del').onclick = async () => {
     if (!await askConfirm(`確定刪除 ${fmtDate(r.date)} 的報告？（附件一起刪除）`, { ok: '刪除', danger: true })) return;
-    await deleteReport(id); toast('已刪除'); goReplace(catURL(r.catId, { tab: 'reports', view: 'list' }));
+    await deleteReport(id); toast('已刪除'); { const b = backTo(catURL(r.catId, { tab: 'reports', view: 'list' }), id); goReplace(/view=paged/.test(b) ? catURL(r.catId, { tab: 'reports', view: 'list' }) : b); }
   };
   // 匯入方式：捷徑｜OCR｜僅存檔
   $$('[data-mode]').forEach(b => b.onclick = () => {

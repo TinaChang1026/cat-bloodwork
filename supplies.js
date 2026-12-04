@@ -994,12 +994,12 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     const ld = await getLowDef(), nd = { lowBy: o.lowBy, lowAt: o.lowAt ?? null };
     if (JSON.stringify(ld[o.cat]) !== JSON.stringify(nd)) await dbPut('kv', { ...ld, [o.cat]: nd }, 'supLowDef');
     toast('已儲存');
-    location.hash = '#/supplies';
+    location.hash = backTo('#/supplies');
   };
   if (!isNew) {
     $('#del').onclick = async () => {
       if (!await askConfirm(`刪除「${supName(s)}」？`, { ok: '刪除', danger: true })) return;
-      await dbDel('supplies', s.id); toast('已刪除'); location.hash = '#/supplies';
+      await dbDel('supplies', s.id); toast('已刪除'); location.hash = backTo('#/supplies');
     };
     const ics = $('#ics');
     if (ics) ics.onclick = () => downloadICS(`${supName(s)} 到期`, s.expiry, `${supplyCat(s.cat).label}｜貓咪日記提醒`);
@@ -1067,11 +1067,11 @@ function careForm(s, isNew, cats, q) {
     o.mode = 'cycle'; o.catIds = catIdsOf(fd, s); o.photo = photo; o.icon = icon;
     delete o.preset;
     await dbPut('supplies', o); toast('已儲存');
-    location.hash = '#/supplies?tab=care';
+    location.hash = backTo('#/supplies?tab=care');
   };
   if (!isNew) $('#del').onclick = async () => {
     if (!await askConfirm(`刪除「${s.name}」？`, { ok: '刪除', danger: true })) return;
-    await dbDel('supplies', s.id); toast('已刪除'); location.hash = '#/supplies?tab=care';
+    await dbDel('supplies', s.id); toast('已刪除'); location.hash = backTo('#/supplies?tab=care');
   };
 }
 

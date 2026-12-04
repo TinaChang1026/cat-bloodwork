@@ -97,6 +97,7 @@ function toast(msg) {
 let objectURLs = [];
 function blobURL(b) { const u = URL.createObjectURL(b); objectURLs.push(u); return u; }
 function render(html, { title = '貓咪', back = null, action = null } = {}) {
+  if (back) back = backTo(back);
   const old = objectURLs; objectURLs = [];
   setTimeout(() => old.forEach(u => URL.revokeObjectURL(u)), 5000);  // 等舊圖片不再載入再釋放
   $('#title').textContent = title;
@@ -696,6 +697,17 @@ const pageKey = h => {
   const keys = ['sec', 'view', 'tab', ...(/^\/(rec|cal)\b/.test(path) ? ['cat'] : [])];
   return path + '?' + keys.map(k => k + '=' + (q.get(k) || '')).join('&');
 };
+// v193 返回／儲存後回到「來的那一頁」（含篩選、分頁）：上一頁不是表單、匯入或還原流程，也不是剛刪掉的那筆（skip）時用上一頁，否則用預設網址
+const FORMISH = /\/(new|edit)\b|^#\/supply\/|^#\/restore|^#\/import/;
+function backTo(def, skip) {
+  const cur = location.hash || '#/';
+  for (let i = _nav.length - 1; i >= 0; i--) {
+    const h = _nav[i].hash;
+    if (h === cur) continue;
+    return FORMISH.test(h) || (skip && h.includes(skip)) ? def : h;
+  }
+  return def;
+}
 try { history.scrollRestoration = 'manual'; } catch {}   // 不讓瀏覽器自己還原位置（iOS 會和這裡的處理打架）
 const toY = y => { const go = () => { window.scrollTo(0, y); if (document.scrollingElement) document.scrollingElement.scrollTop = y; }; go(); requestAnimationFrame(go); setTimeout(go, 60); };
 window.addEventListener('hashchange', async e => {
