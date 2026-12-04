@@ -52,6 +52,10 @@ async function viewCatForm(id, q = new URLSearchParams()) {
       ${['', '公（已結紮）', '公', '母（已結紮）', '母'].map(s => `<option ${s === c.sex ? 'selected' : ''} value="${s}">${s || '未填'}</option>`).join('')}
     </select></label>
     <label class="field"><span>品種</span><input name="breed" value="${esc(c.breed)}"></label>
+    <label class="field"><span>晶片號碼</span><input name="chip" inputmode="numeric" autocomplete="off" value="${esc(c.chip || '')}" placeholder="選填，通常是 15 位數字"></label>
+    <label class="field"><span>寵物登記</span><select name="registered">
+      ${[['', '未填'], ['yes', '已登記'], ['no', '未登記']].map(([v, l]) => `<option value="${v}" ${(c.registered || '') === v ? 'selected' : ''}>${l}</option>`).join('')}
+    </select></label>
     <label class="field"><span>血檢間隔（用來算下次血檢日）</span><select name="recheckMonths">
       ${[['', '不提醒'], ['1', '每 1 個月'], ['2', '每 2 個月'], ['3', '每 3 個月'], ['6', '每 6 個月'], ['12', '每年']]
         .map(([v, l]) => `<option value="${v}" ${String(c.recheckMonths || '') === v ? 'selected' : ''}>${l}</option>`).join('')}
@@ -83,7 +87,9 @@ async function viewCatForm(id, q = new URLSearchParams()) {
   $('#f').onsubmit = async e => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    for (const k of ['name', 'birthday', 'sex', 'breed', 'note', 'recheckMonths']) c[k] = String(fd.get(k) || '').trim();
+    for (const k of ['name', 'birthday', 'sex', 'breed', 'note', 'recheckMonths', 'chip', 'registered']) c[k] = String(fd.get(k) || '').trim();
+    c.chip = c.chip.replace(/\s+/g, '');
+    if (c.chip && !/^\d{9,15}$/.test(c.chip) && !confirm('晶片號碼通常是 15 位數字（舊型 10 位），確定要這樣存嗎？')) return;
     c.photo = photo;
     if (photoSrc) { c.photoSrc = photoSrc; c.photoCrop = photoCrop; } else { delete c.photoSrc; delete c.photoCrop; }
     await dbPut('cats', c);
@@ -157,6 +163,19 @@ function tabOverview(ctx) {
     ? `<div class="row-between"><div><h2>${fmtDate(due)}</h2><div class="muted">${dueTxt(due)}（每 ${cat.recheckMonths} 個月）</div></div>
        <button class="btn" id="ics">加入行事曆</button></div>`
     : `<div class="muted">${reports.length ? '到「編輯資料」設定血檢間隔，就會自動算出下次日期' : '輸入報告後會顯示'}</div>`}</div>`;
+  // 疫苗／驅蟲：每個項目的下次日期倒數
+  const vx = vaxDue(events), t0 = today();
+  h += `<div class="card"><div class="row-between"><div class="muted">疫苗／驅蟲</div>
+      <a href="#/event/new?cat=${cat.id}&type=vaccine">＋ 記錄</a></div>
+    ${vx.length ? vx.map(x => `<div class="vaxline ${x.date <= t0 ? 'due' : ''}"><div><b>${esc(x.label)}</b>
+        <div class="muted small">${fmtDate(x.date)}・<span class="${x.date < t0 ? 'flag-H' : ''}">${vaxDueTxt(x.date)}</span></div></div>
+        ${x.date <= t0 ? `<a class="btn primary sm" href="${vaxDoneURL(cat.id, x.e)}">完成了</a>` : ''}</div>`).join('')
+      : '<div class="muted small" style="margin-top:6px">記錄疫苗或驅蟲時填「下次日期」，這裡會倒數，到期後每天提醒一次直到完成。</div>'}
+  </div>`;
+  // 身分資料：晶片號碼點一下複製
+  if (cat.chip || cat.registered) h += `<div class="card idcard"><div class="muted">身分資料</div>
+    ${cat.chip ? `<button type="button" class="chipno" id="chipcopy">晶片號碼　<b>${esc(cat.chip)}</b><span>${ic('paste', 'ic-s')} 複製</span></button>` : ''}
+    ${cat.registered ? `<div class="muted small" style="margin-top:4px">寵物登記：${cat.registered === 'yes' ? '已登記' : '未登記'}</div>` : ''}</div>`;
   const keys = ['CREA', 'SDMA', 'BUN', 'PHOS', 'HCT', 'ALT', 'T4', 'GLU', 'WEIGHT'];
   let avail = keys.map(k => itemByKey(ctx, k)).filter(i => i && seriesOf(ctx, i.key).length >= 2);
   // 曾經異常的項目也放進來
@@ -176,6 +195,9 @@ function tabOverview(ctx) {
     after() {
       drawMinis(ctx);
       const b = $('#ics'); if (b) b.onclick = () => downloadICS(`${cat.name} 血檢`, due, '貓咪血檢紀錄提醒');
+      const cp = $('#chipcopy'); if (cp) cp.onclick = async () => {
+        try { await navigator.clipboard.writeText(cat.chip); toast('已複製晶片號碼'); } catch { prompt('長按複製晶片號碼', cat.chip); }
+      };
     },
   };
 }

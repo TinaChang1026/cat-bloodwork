@@ -41,3 +41,8 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 navigator.storage?.persist?.().catch(() => {});
 route();
+// 疫苗／驅蟲到期：每天第一次打開（或切回前景）時提醒一次
+setTimeout(() => vaxDailyPopup().catch(() => {}), 1200);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') setTimeout(() => vaxDailyPopup().catch(() => {}), 800);
+});

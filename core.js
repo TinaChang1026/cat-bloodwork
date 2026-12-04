@@ -172,7 +172,8 @@ function downloadICSList(items, filename = 'reminders.ics') {
     const d = x.date.replace(/-/g, ''), end = addDays(x.date, 1).replace(/-/g, '');
     return ['BEGIN:VEVENT', `UID:${x.uid}@catlab`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${end}`,
       `SUMMARY:${icsEsc(x.title)}`, `DESCRIPTION:${icsEsc(x.desc || '貓咪血檢紀錄提醒')}`,
-      'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEsc(x.title)}`, `TRIGGER:-P${x.alarmDays ?? 1}D`, 'END:VALARM', 'END:VEVENT'].join('\r\n');
+      ...(x.alarms || [`-P${x.alarmDays ?? 1}D`]).flatMap(tr => ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEsc(x.title)}`, `TRIGGER:${tr}`, 'END:VALARM']),
+      'END:VEVENT'].join('\r\n');
   });
   const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//catlab//TW', 'X-WR-CALNAME:貓咪提醒', ...ev, 'END:VCALENDAR'].join('\r\n');
   const a = document.createElement('a');
@@ -186,6 +187,9 @@ async function allReminders() {
   for (const c of await dbAll('cats')) {
     const ctx = await loadCat(c.id), due = nextDue(ctx);
     if (due && due >= t) out.push({ uid: `due-${c.id}-${due}`, title: `${c.name} 血檢`, date: due, alarmDays: 3 });
+    // 疫苗／驅蟲：前一天和當天早上 9 點各提醒一次；已過期的放在今天
+    vaxDue(ctx.events).forEach(x => out.push({ uid: `vax-${x.e.id}-${x.date}`, title: `${c.name} ${x.label}`, date: x.date < t ? t : x.date,
+      desc: '在 app 按「完成了」記錄實際日期。間隔請以獸醫建議為準。', alarms: ['-PT15H', 'PT9H'] }));
   }
   for (const s of await dbAll('supplies')) {
     if (typeof isDone === 'function' && isDone(s)) continue;
@@ -199,13 +203,88 @@ async function allReminders() {
 async function attentionCount() {
   const al = await supplyAlerts();
   let n = al.bad.length + al.warn.length;
-  for (const c of await dbAll('cats')) { const d = nextDue(await loadCat(c.id)); if (d && daysBetween(today(), d) <= 7) n++; }
+  for (const c of await dbAll('cats')) {
+    const ctx = await loadCat(c.id), d = nextDue(ctx);
+    if (d && daysBetween(today(), d) <= 7) n++;
+    n += vaxDue(ctx.events).filter(x => daysBetween(today(), x.date) <= 3).length;   // 疫苗／驅蟲：3 天內到期或已過期
+  }
   return n;
 }
 async function updateBadge() {
   if (!('setAppBadge' in navigator) || !window.Notification || Notification.permission !== 'granted') return;
   const n = await attentionCount();
   if (n) navigator.setAppBadge(n); else navigator.clearAppBadge();
+}
+
+/* ---------- 疫苗／驅蟲：項目、下次日期、每日提醒 ---------- */
+// months＝常見間隔，只用來先帶入「下次日期」，一律以獸醫建議為準（可以改）
+const VAX_ITEMS = [
+  { k: 'fvrcp', label: '三合一疫苗', months: 12 },
+  { k: 'rabies', label: '狂犬病疫苗', months: 12 },
+  { k: 'dewormIn', label: '體內驅蟲', months: 3 },
+  { k: 'dewormOut', label: '體外驅蟲', months: 1 },
+  { k: 'dewormAll', label: '體內外驅蟲', months: 1 },
+  { k: 'other', label: '其他', months: 0 },
+];
+const vaxItem = k => VAX_ITEMS.find(v => v.k === k) || null;
+const vaxLabel = e => (e.vaxItem && e.vaxItem !== 'other' && vaxItem(e.vaxItem)?.label) || e.title || '疫苗／驅蟲';
+// 同一隻貓、同一個項目只看最新一筆；最新一筆有「下次日期」就是待辦。記錄新的一筆＝完成
+function vaxDue(events) {
+  const latest = {};
+  for (const e of events) {
+    if (e.type !== 'vaccine' || !e.vaxItem) continue;
+    const g = e.vaxItem === 'other' ? 'other:' + (e.title || '') : e.vaxItem, cur = latest[g];
+    if (!cur || e.date > cur.date || (e.date === cur.date && (e.time || '') >= (cur.time || ''))) latest[g] = e;
+  }
+  return Object.values(latest).filter(e => e.nextDate).map(e => ({ e, label: vaxLabel(e), date: e.nextDate }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+function vaxDueTxt(d) { const n = daysBetween(today(), d); return n > 0 ? `還有 ${n} 天` : n === 0 ? '就是今天' : `已過 ${-n} 天`; }
+// 「完成了」：開新增紀錄，帶入同一個項目，日期預設今天（可改成實際完成的日期）
+const vaxDoneURL = (catId, e) => `#/event/new?cat=${catId}&type=vaccine&item=${e.vaxItem}&done=1${e.vaxItem === 'other' && e.title ? '&title=' + encodeURIComponent(e.title) : ''}`;
+async function vaxStopRemind(e) {
+  const cur = await dbGet('events', e.id);
+  if (cur) { cur.nextDate = ''; await dbPut('events', cur); }
+}
+// 所有貓咪今天到期或已過期的項目
+async function vaxOverdue() {
+  const out = [], t = today();
+  for (const c of await dbAll('cats')) vaxDue(await dbByIdx('events', 'catId', c.id)).filter(x => x.date <= t).forEach(x => out.push({ ...x, cat: c }));
+  return out;
+}
+// 每天第一次打開 app 時跳出一次，直到記錄完成或選「不再提醒」
+async function vaxDailyPopup(force = false) {
+  if ($('.sheet-ov') || document.body.classList.contains('formmode') || window.reportBusy) return;
+  const t = today();
+  if (!force && (await dbGet('kv', 'vaxShown').catch(() => null)) === t) return;
+  const list = await vaxOverdue();
+  if (!list.length) return;
+  await tx('kv', 'readwrite', s => s.objectStore('kv').put(t, 'vaxShown'), { quiet: true });
+  const ov = document.createElement('div');
+  ov.className = 'sheet-ov';
+  const rows = () => list.map((x, i) => `<div class="vaxrow" data-i="${i}">${avatarHTML(x.cat, 40)}
+      <div class="vx-main"><b>${esc(x.cat.name)}・${esc(x.label)}</b><span class="${x.date < t ? 'flag-H' : ''}">預定 ${fmtDate(x.date)}，${vaxDueTxt(x.date)}</span>
+        <button type="button" class="linkbtn small" data-a="stop">不再提醒</button></div>
+      <button type="button" class="btn primary sm" data-a="done">完成了</button></div>`).join('');
+  ov.innerHTML = `<div class="sheet" role="dialog" aria-label="疫苗／驅蟲提醒">
+    <div class="grab"></div>
+    <h2 style="margin:0 0 4px">${ic('bell', 'ic-s')} 疫苗／驅蟲提醒</h2>
+    <p class="muted small" style="margin:0 0 10px">按「完成了」記錄實際完成的日期，就不會再提醒。還沒完成的話，明天打開 app 會再提醒一次。</p>
+    <div class="vaxlist">${rows()}</div>
+    <div class="btnrow"><button type="button" class="btn" data-a="later">今天先不要</button></div></div>`;
+  document.body.appendChild(ov);
+  document.body.classList.add('noscroll');
+  requestAnimationFrame(() => ov.classList.add('on'));
+  const close = () => { ov.classList.remove('on'); document.body.classList.remove('noscroll'); setTimeout(() => ov.remove(), 220); };
+  ov.addEventListener('click', async ev => {
+    const a = ev.target.closest('[data-a]')?.dataset.a, x = list[+ev.target.closest('[data-i]')?.dataset.i];
+    if (ev.target === ov || a === 'later') return close();
+    if (a === 'done' && x) { close(); location.hash = vaxDoneURL(x.cat.id, x.e); }
+    if (a === 'stop' && x && confirm(`「${x.cat.name}・${x.label}」不再提醒？\n（之後記錄新的一筆並填下次日期，就會重新提醒）`)) {
+      await vaxStopRemind(x.e); list.splice(list.indexOf(x), 1);
+      if (!list.length) { close(); toast('已關閉提醒'); route(); } else $('.vaxlist', ov).innerHTML = rows();
+    }
+  });
 }
 
 /* ---------- 單隻貓的資料 ---------- */
@@ -263,9 +342,17 @@ function eventRow(e) {
   const t = evType(e.type);
   const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : `href="${e.type === 'weight' ? catURL(e.catId, { tab: 'weight', edit: e.id }) : `#/event/${e.id}/edit`}"`;
   const sm = evSummary(e), abn = isAbnEvent(e);
+  if (e.type === 'vaccine' && e.vaxItem) return eventRowVax(e, t, attrs, sm);
   return `<a class="evrow" ${attrs}><span class="evi" aria-hidden="true">${icOf(t.icon)}</span>
     <div><b>${esc(['diet', 'med', 'visit', 'vaccine', 'treatment', 'other'].includes(e.type) && e.title ? e.title : t.label)}</b>${abn ? ' <span class="badge bad">異常</span>' : ''}
     <div class="muted">${e.isRange ? `${fmtDate(e.date)} – ${e.endDate ? fmtDate(e.endDate) : '持續中'}` : fmtDate(e.date) + (e.time ? ' ' + e.time : '')} · ${t.label}${sm && !(['diet', 'med'].includes(e.type) && sm === e.title) ? ` · ${esc(sm)}` : ''}</div>
+    ${e.note ? `<div class="muted clamp">${esc(e.note)}</div>` : ''}</div></a>`;
+}
+
+function eventRowVax(e, t, attrs, sm) {
+  return `<a class="evrow" ${attrs}><span class="evi" aria-hidden="true">${icOf(t.icon)}</span>
+    <div><b>${esc(vaxLabel(e))}</b>
+    <div class="muted">${fmtDate(e.date)}${e.time ? ' ' + e.time : ''} · ${t.label}${e.nextDate ? ` · 下次 ${fmtDate(e.nextDate)}` : ''}</div>
     ${e.note ? `<div class="muted clamp">${esc(e.note)}</div>` : ''}</div></a>`;
 }
 
@@ -513,7 +600,7 @@ async function route() {
     if (p[0] === 'report' && p[1] === 'new') return await viewReportForm(null, q.get('cat'), q);
     if (p[0] === 'report' && p[2] === 'edit') return await viewReportForm(p[1]);
     if (p[0] === 'report') return await gotoReport(p[1]);
-    if (p[0] === 'event' && p[1] === 'new') return await viewEventForm(null, q.get('cat'), q.get('date'), q.get('type'), q.get('range'));
+    if (p[0] === 'event' && p[1] === 'new') return await viewEventForm(null, q.get('cat'), q.get('date'), q.get('type'), q.get('range'), q);
     if (p[0] === 'supplies') return await viewSupplies(q);
     if (p[0] === 'log') return await viewLog(q);
     if (p[0] === 'supply' && p[1] === 'new') return await viewSupplyForm(null, q);

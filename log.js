@@ -20,6 +20,7 @@ function evSummary(e) {
     case 'diet': return [e.title, e.value != null ? `${fmtNum(e.value)} g` : ''].filter(Boolean).join(' · ');
     case 'stool': case 'urine': case 'symptom': return (e.tags || []).join('、') || e.title || '';
     case 'med': return [e.title, e.dose].filter(Boolean).join(' · ');
+    case 'vaccine': return e.vaxItem ? [vaxLabel(e), e.nextDate ? `下次 ${fmtDate(e.nextDate)}` : ''].filter(Boolean).join(' · ') : e.title || '';
     default: return e.title || '';
   }
 }
@@ -94,6 +95,8 @@ async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
     if (t) {
       sync();
       if (t.dataset.t === 'weight') { close(); return openWeightSheet(e.catId); }
+      // 疫苗／驅蟲要選項目、下次日期，用完整表單
+      if (t.dataset.t === 'vaccine' && !existing) { close(); location.hash = `#/event/new?cat=${e.catId}&date=${el('date').value}&type=vaccine`; return; }
       e.type = t.dataset.t; e.tags = [];
       $$('.ltypes button', ov).forEach(b => b.classList.toggle('on', b === t)); drawFields();
     }
