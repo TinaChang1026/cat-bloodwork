@@ -836,9 +836,24 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     if (b.dataset.add != null) { $('#tagadd').hidden = false; $('#tagnew').focus(); return; }
     const t = b.dataset.t;
     tagsTouched = true;
-    curTags = curTags.includes(t) ? curTags.filter(x => x !== t) : [...curTags, t];
+    const adding = !curTags.includes(t);
+    curTags = adding ? [...curTags, t] : curTags.filter(x => x !== t);
+    if (adding) tagDef(t);
     tagUI(); sync();
   });
+  // v172：選了標籤、還沒自己改過補貨提醒時，帶入同類別、同標籤的其他物品上次的設定（依標籤＝共用門檻；依單品＝那款的門檻數量）
+  function tagDef(t) {
+    if (lowByTouched) return;
+    const k = f.querySelector('input[name=cat]:checked').value;
+    const same = all.filter(x => x.id !== s.id && !isCare(x) && catKeyOf(x) === k && tagsOf(x).includes(t));
+    if (!same.length) return;
+    const ref = same.filter(x => lowByOf(x) === 'tag').pop() || same.filter(x => lowByOf(x) === 'item' && numOrNull(x.lowAt) != null).pop();
+    if (!ref) return;
+    const by = lowByOf(ref), r = f.querySelector(`input[name=lowBy][value="${by}"]`);
+    if (r) r.checked = true;
+    if (by === 'tag') { if (!tlTouched.has(t)) tlVals[t] = tagLowFor(t) ?? ''; }
+    else el('lowAt').value = fmtNum(numOrNull(ref.lowAt));
+  }
   const addTag = async () => {
     const t = $('#tagnew').value.trim().replace(/\s+/g, ' ');
     if (!t) return;
