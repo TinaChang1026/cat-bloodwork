@@ -171,9 +171,9 @@ async function tabOverview(ctx) {
   h += `<div class="ovstats">${wCard}${rCard}</div>`;
   // 最近檢驗需要注意的項目（小字是和上一次相比的變化）
   if (last) {
-    const abn = ctx.items.filter(i => flagOf(last.values?.[i.key], last.ranges?.[i.key]));
+    const abn = ctx.items.filter(i => flagOf(last.values?.[i.key], rngOf(last, i.key)));
     if (abn.length) h += `<div class="card"><div class="row-between"><b>需注意的項目</b><span class="muted small">小字＝和上次比</span></div><div class="chips" style="margin-bottom:0">${abn.map(i => {
-      const f = flagOf(last.values[i.key], last.ranges?.[i.key]), d = deltaTxt(deltaOf(ctx, i.key, last));
+      const f = flagOf(last.values[i.key], rngOf(last, i.key)), d = deltaTxt(deltaOf(ctx, i.key, last));
       return `<span class="chip flag-${f}" data-gloss="${esc(i.key)}">${esc(i.abbr)} ${esc(last.values[i.key])}${flagMark(f)}${d ? `<small>${d}</small>` : ''}</span>`;
     }).join('')}</div></div>`;
   }
@@ -207,7 +207,7 @@ async function tabOverview(ctx) {
   // ④ 重點項目趨勢
   const keys = ['CREA', 'SDMA', 'BUN', 'PHOS', 'HCT', 'ALT', 'T4', 'GLU', 'WEIGHT'];
   let avail = keys.map(k => itemByKey(ctx, k)).filter(i => i && seriesOf(ctx, i.key).length >= 2);
-  ctx.items.forEach(i => { if (!avail.includes(i) && seriesOf(ctx, i.key).length >= 2 && reports.some(r => flagOf(r.values?.[i.key], r.ranges?.[i.key]))) avail.push(i); });
+  ctx.items.forEach(i => { if (!avail.includes(i) && seriesOf(ctx, i.key).length >= 2 && reports.some(r => flagOf(r.values?.[i.key], rngOf(r, i.key)))) avail.push(i); });
   avail = avail.slice(0, 8);
   if (avail.length) h += `<div class="sec row-between"><span>重點項目趨勢</span><a href="${catURL(cat.id, { tab: 'charts', mode: 'multi' })}">全部項目 ›</a></div>
     <div class="multi">${avail.map(i => miniCard(ctx, i)).join('')}</div>`;

@@ -209,7 +209,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     const filled = gi.filter(i => r.values[i.key] != null && r.values[i.key] !== '').length;
     return `<details class="group" data-g="${g}" ${(!id && isBloodReport(r) && CORE_GROUPS.includes(g)) || filled ? 'open' : ''}><summary>${g}${filled ? `<span class="muted small">已填 ${filled}</span>` : ''}</summary><div class="items">
       ${gi.map(i => {
-        const rg = r.ranges?.[i.key] || [i.lo, i.hi], v = r.values[i.key] ?? '';
+        const rg = hasRng(r.ranges?.[i.key]) ? r.ranges[i.key] : otherUnit(r, i) ? [null, null] : [i.lo, i.hi], v = r.values[i.key] ?? '';
         const ou = otherUnit(r, i);
         return `<div class="irow ${v !== '' ? 'filled' : ''}" data-key="${esc(i.key)}" ${ou ? `data-unit="${esc(ou)}"` : ''}>
           <div class="nm"><b>${esc(i.abbr)}</b><small>${esc(i.name)}</small></div>

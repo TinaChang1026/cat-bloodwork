@@ -109,10 +109,10 @@ const evType = k => EVENT_TYPES.find(t => t.k === k) || EVENT_TYPES[EVENT_TYPES.
 
 async function getItems() {
   const saved = await dbGet('kv', 'items');
-  if (!saved) return DEFAULT_ITEMS.map(i => ({ ...i }));
+  if (!saved) return (ITEMS_NOW = DEFAULT_ITEMS.map(i => ({ ...i })));
   // 內建項目一律用最新的名稱、分類、順序，只保留使用者改過的參考範圍；自訂項目接在後面
   const defs = new Set(DEFAULT_ITEMS.map(d => d.key)), savedMap = new Map(saved.map(i => [i.key, i]));
-  const out = DEFAULT_ITEMS.map(d => { const sv = savedMap.get(d.key); return sv ? { ...d, lo: sv.lo, hi: sv.hi } : { ...d }; });
+  const out = DEFAULT_ITEMS.map(d => { const sv = savedMap.get(d.key); return sv ? { ...d, lo: sv.lo === undefined ? d.lo : sv.lo, hi: sv.hi === undefined ? d.hi : sv.hi } : { ...d }; });
   saved.filter(i => !defs.has(i.key)).forEach(i => out.push({ ...i, group: GROUPS.includes(i.group) ? i.group : '其他' }));
-  return out;
+  return (ITEMS_NOW = out);
 }

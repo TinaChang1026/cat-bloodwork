@@ -11,6 +11,18 @@ const HOSP_SESSION = /檢驗(?:時間|日期)\s*[:：]\s*(\d{4})\/(\d{1,2})\/(\d
 const HOSP_VALUE = /^([<>≤≥])?\s*(-?\d+(?:\.\d+)?)$/;
 const HOSP_QUAL = /^(疑似|陰性|陽性|弱陽性|negative|positive|normal|abnormal|neg|pos)$/i;
 const HOSP_RANGE = /^(-?\d+(?:\.\d+)?)?\s*[~～]\s*(-?\d+(?:\.\d+)?)?$/;
+// 其他寫法的範圍：「6.54-12.20」「6.54 – 12.20」「<0.5」「≤ 1.6」「> 5」
+const HOSP_RANGE2 = /^(\d+(?:\.\d+)?)\s*[-–—]\s*(\d+(?:\.\d+)?)$|^([<≤]|<=)\s*(\d+(?:\.\d+)?)$|^([>≥]|>=)\s*(\d+(?:\.\d+)?)$/;
+function hospRange(s) {
+  s = String(s || '').trim();
+  let m = s.match(HOSP_RANGE);
+  if (m) return m[1] != null || m[2] != null ? [m[1] != null ? +m[1] : null, m[2] != null ? +m[2] : null] : null;
+  m = s.match(HOSP_RANGE2);
+  if (!m) return undefined;   // 不是範圍
+  if (m[1] != null) return +m[1] <= +m[2] ? [+m[1], +m[2]] : undefined;
+  if (m[4] != null) return [null, +m[4]];
+  return [+m[6], null];
+}
 const pad2 = n => String(n).padStart(2, '0');
 const hospDate = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
 
@@ -73,7 +85,7 @@ function hospRow(cols, pend) {
   for (let i = 0; i < cols.length; i++) {
     const c = cols[i].replace(/^\*\s*/, '');
     if (HOSP_VALUE.test(c) || HOSP_QUAL.test(c)) { vi = i; break; }
-    if (HOSP_RANGE.test(cols[i])) break;
+    if (hospRange(cols[i]) !== undefined && !HOSP_VALUE.test(cols[i])) break;
   }
   if (vi < 0) return null;
   const names = cols.slice(0, vi).filter(c => c !== '*');
@@ -84,10 +96,15 @@ function hospRow(cols, pend) {
   if (!/^%?[A-Za-z]/.test(code)) return null;
   const raw = cols[vi].replace(/^\*\s*/, ''), vm = raw.match(HOSP_VALUE);
   const value = vm ? (vm[1] || '') + vm[2] : raw;
-  let unit = '', range = null, j = vi + 1;
-  if (cols[j] && !HOSP_RANGE.test(cols[j])) { unit = cols[j]; j++; }
-  const rm = cols[j] && cols[j].match(HOSP_RANGE);
-  if (rm && (rm[1] != null || rm[2] != null)) range = [rm[1] != null ? +rm[1] : null, rm[2] != null ? +rm[2] : null];
+  // 數值後面：單位、（有時有 H／L／↑ 之類的標記）、範圍。範圍可能被拆成兩欄（「6.54~」「12.20」）
+  let unit = '', range = null;
+  for (let j = vi + 1; j < Math.min(cols.length, vi + 4); j++) {
+    let c = cols[j];
+    if (/[~～\-–]$/.test(c) && /^\d+(\.\d+)?$/.test(cols[j + 1] || '')) c += cols[j + 1];
+    const rg = hospRange(c);
+    if (rg !== undefined) { range = rg; break; }
+    if (!unit && j === vi + 1 && !/^[HLN*↑↓]$/i.test(c)) unit = c;
+  }
   return { code, zh, value, unit, range };
 }
 function parseHospLab(pages) {

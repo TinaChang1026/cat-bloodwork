@@ -131,7 +131,19 @@ const repKind = r => REPORT_KINDS.find(k => k.k === (r.kind || 'blood')) || REPO
 const repTitle = r => r.title || repKind(r).label;
 const isBloodReport = r => (r.kind || 'blood') === 'blood';
 const isNumKind = k => !!REPORT_KINDS.find(x => x.k === (k || 'blood'))?.num;
-const abnormalKeys = r => Object.keys(r.values || {}).filter(k => flagOf(r.values[k], r.ranges?.[k]))
+// 參考範圍：報告上有就用報告的；報告沒存範圍（或上下限都空白）時，用這個項目的預設範圍（設定頁可改）。
+// 單位和平常不同（例如 mmol/L）時不套預設，避免用錯單位判斷。
+let ITEMS_NOW = null;   // getItems() 讀到的最新項目（含使用者改過的範圍）
+const hasRng = g => Array.isArray(g) && (g[0] != null || g[1] != null);
+function defRngOf(r, k) {
+  const it = (ITEMS_NOW || DEFAULT_ITEMS).find(i => i.key === k);
+  if (!it || it.qual || (it.lo == null && it.hi == null)) return null;
+  if (r.units?.[k] && unitDiffers(r.units[k], it.unit)) return null;
+  return [it.lo ?? null, it.hi ?? null];
+}
+const rngOf = (r, k) => hasRng(r?.ranges?.[k]) ? r.ranges[k] : defRngOf(r || {}, k);
+const rngIsDef = (r, k) => !hasRng(r?.ranges?.[k]) && !!defRngOf(r || {}, k);
+const abnormalKeys = r => Object.keys(r.values || {}).filter(k => flagOf(r.values[k], rngOf(r, k)))
   .concat((r.extras || []).filter(x => flagOf(x.result)).map(x => 'x:' + x.name));
 const hasData = r => Object.keys(r.values || {}).length + (r.extras || []).length > 0;
 // 報告摘要：異常幾項／全部正常／有幾項無法判定／僅存檔
@@ -139,7 +151,7 @@ function reportSummary(r) {
   const n = abnormalKeys(r).length;
   if (n) return { cls: 'bad', txt: `${n} 項異常` };
   if (!hasData(r)) return { cls: 'muted', txt: '僅存檔' };
-  const sts = Object.keys(r.values || {}).map(k => statusOf(r.values[k], r.ranges?.[k])).concat((r.extras || []).map(x => statusOf(x.result))).filter(Boolean);
+  const sts = Object.keys(r.values || {}).map(k => statusOf(r.values[k], rngOf(r, k))).concat((r.extras || []).map(x => statusOf(x.result))).filter(Boolean);
   const unk = sts.filter(s => s === 'X' || s === 'U').length;
   if (!unk) return { cls: 'ok', txt: !Object.keys(r.values || {}).length && (r.extras || []).every(x => qualOf(x.result) === 'neg') ? '均為陰性' : '全部正常' };
   return { cls: 'muted', txt: unk === sts.length ? `${unk} 項未判定` : `未見異常 · ${unk} 項未判定` };
@@ -309,7 +321,7 @@ function seriesOf(ctx, key, from) {
   let pts = key === 'WEIGHT'
     ? ctx.events.filter(e => e.type === 'weight' && numOf(e.value) != null).map(e => ({ date: e.date, raw: String(e.value), num: numOf(e.value), range: null }))
     : ctx.reports.filter(r => !otherUnit(r, ctx.items.find(i => i.key === key)))   // 單位不同的不放進同一條趨勢線
-      .map(r => ({ date: r.date, raw: r.values?.[key], num: numOf(r.values?.[key]), range: r.ranges?.[key] })).filter(p => p.num != null);
+      .map(r => ({ date: r.date, raw: r.values?.[key], num: numOf(r.values?.[key]), range: rngOf(r, key) })).filter(p => p.num != null);
   if (from) pts = pts.filter(p => p.date >= from);
   return pts;
 }

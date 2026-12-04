@@ -5,17 +5,17 @@
 function reportTablesHTML(ctx, r, onlyAbn = false) {
   let body = '';
   for (const g of GROUPS) {
-    const gi = ctx.items.filter(i => i.group === g && r.values?.[i.key] != null && r.values[i.key] !== '' && (!onlyAbn || flagOf(r.values[i.key], r.ranges?.[i.key])));
+    const gi = ctx.items.filter(i => i.group === g && r.values?.[i.key] != null && r.values[i.key] !== '' && (!onlyAbn || flagOf(r.values[i.key], rngOf(r, i.key))));
     if (!gi.length) continue;
     body += `<div class="card"><h3>${g}</h3><table class="rtable">
       <colgroup><col style="width:36%"><col style="width:23%"><col style="width:17%"><col style="width:24%"></colgroup>
       <tr><th>項目</th><th class="ra">數值</th><th class="ra">比上次</th><th class="ra">參考範圍</th></tr>
       ${gi.map(i => {
-        const f = flagOf(r.values[i.key], r.ranges?.[i.key]);
+        const f = flagOf(r.values[i.key], rngOf(r, i.key));
         return `<tr class="${f ? 'abn-' + f : ''}"><td class="nm" data-gloss="${esc(i.key)}"><span class="gltap">${esc(i.abbr)}</span><small>${esc(i.name)}</small></td>
-          <td class="v ${f ? 'flag-' + f : ''}">${esc(r.values[i.key])}${flagMark(f)}<small>${esc(i.unit)}</small></td>
+          <td class="v ${f ? 'flag-' + f : ''}">${esc(r.values[i.key])}${flagMark(f)}<small>${esc(otherUnit(r, i) || i.unit)}</small></td>
           <td class="d">${deltaTxt(deltaOf(ctx, i.key, r))}</td>
-          <td class="r">${rangeTxt(r.ranges?.[i.key])}</td></tr>`;
+          <td class="r">${rangeTxt(rngOf(r, i.key))}${rngIsDef(r, i.key) ? '<small class="defrng">預設</small>' : ''}</td></tr>`;
       }).join('')}</table></div>`;
   }
   // 不在項目清單裡的數值（例如已刪除的自訂項目）
@@ -33,13 +33,13 @@ function reportTablesHTML(ctx, r, onlyAbn = false) {
   return body || '<div class="empty" style="padding:20px">這份報告只留存檔案，沒有輸入數值</div>';
 }
 function itemCardHTML(ctx, r, i) {
-  const raw = r.values[i.key], f = flagOf(raw, r.ranges?.[i.key]), st = statusOf(raw, r.ranges?.[i.key]), g = GLOSSARY[i.key];
-  const d = deltaTxt(deltaOf(ctx, i.key, r)), rg = rangeTxt(r.ranges?.[i.key]);
+  const raw = r.values[i.key], f = flagOf(raw, rngOf(r, i.key)), st = statusOf(raw, rngOf(r, i.key)), g = GLOSSARY[i.key];
+  const d = deltaTxt(deltaOf(ctx, i.key, r)), rg = rangeTxt(rngOf(r, i.key));
   const why = f && g ? (f === 'L' ? g.lo : g.hi) : null;
   return `<div class="icard ${f ? 'abn abn-' + f : ''}" data-gloss="${esc(i.key)}">
     <div class="row-between" style="align-items:flex-start">
       <div><div class="ic-abbr">${esc(i.abbr)}</div><div class="muted small">${esc(i.name)}</div></div>
-      <div class="ra"><div class="ic-val ${f ? 'flag-' + f : ''}">${esc(raw)}<small> ${esc(otherUnit(r, i) || i.unit)}</small></div>${rg ? `<div class="muted small">參考 ${rg}</div>` : ''}</div>
+      <div class="ra"><div class="ic-val ${f ? 'flag-' + f : ''}">${esc(raw)}<small> ${esc(otherUnit(r, i) || i.unit)}</small></div>${rg ? `<div class="muted small">參考 ${rg}${rngIsDef(r, i.key) ? '（預設）' : ''}</div>` : ''}</div>
     </div>
     <div class="row-between ic-meta"><span class="muted small">${d ? '比上次 ' + d : ''}${cmpOf(raw) ? `${d ? ' · ' : ''}檢測界限值` : ''}${otherUnit(r, i) ? '單位和平常不同，未列入趨勢比較' : ''}</span><span class="badge ${statusCls(st)}">${FLAG_TXT[st]}</span></div>
     ${g ? `<div class="ic-what">${esc(g.what)}</div>` : ''}
@@ -52,7 +52,7 @@ function reportCardsHTML(ctx, r, onlyAbn) {
   for (const g of GROUPS) {
     const gi = ctx.items.filter(i => i.group === g && r.values?.[i.key] != null && r.values[i.key] !== '');
     if (!gi.length) continue;
-    const ab = gi.filter(i => flagOf(r.values[i.key], r.ranges?.[i.key]));
+    const ab = gi.filter(i => flagOf(r.values[i.key], rngOf(r, i.key)));
     total += gi.length; abnTotal += ab.length;
     const show = onlyAbn ? ab : gi;
     if (!show.length) continue;
@@ -171,7 +171,7 @@ async function tabReports(ctx, q) {
     let extraNames = [...new Set(cols.flatMap(r => (r.extras || []).map(x => x.name)))]
       .filter(n => !onlyAbn || cols.some(r => (r.extras || []).some(x => x.name === n && flagOf(x.result))));
     let used = ctx.items.filter(i => cols.some(r => r.values?.[i.key] != null && r.values[i.key] !== ''));
-    if (onlyAbn) used = used.filter(i => cols.some(r => flagOf(r.values?.[i.key], r.ranges?.[i.key])));
+    if (onlyAbn) used = used.filter(i => cols.some(r => flagOf(r.values?.[i.key], rngOf(r, i.key))));
     if (grp) used = used.filter(i => i.group === grp);
     if (show === 'pick') { used = used.filter(i => pickSet.has(i.key)); extraNames = extraNames.filter(n => pickSet.has('x:' + n)); }
     let rows = '';
@@ -181,7 +181,7 @@ async function tabReports(ctx, q) {
       rows += `<tr class="gh"><th class="sticky">${g}</th>${cols.map((r, k) => `<td class="${k === cols.length - 1 ? 'last' : ''}"></td>`).join('')}</tr>`;
       rows += gi.map(i => `<tr data-key="${esc(i.key)}"><th class="sticky" data-gloss="${esc(i.key)}"><span class="gltap">${esc(i.abbr)}</span><small>${esc(i.unit)}</small></th>
         ${cols.map(r => {
-          const raw = r.values?.[i.key], f = flagOf(raw, r.ranges?.[i.key]);
+          const raw = r.values?.[i.key], f = flagOf(raw, rngOf(r, i.key));
           const ou = otherUnit(r, i);
           return `<td class="${f ? 'flag-' + f : ''}${r === cols[cols.length - 1] ? ' last' : ''}">${raw != null && raw !== '' ? esc(raw) + flagMark(f) + (ou ? `<small class="muted"> ${esc(ou)}</small>` : '') : '<span class="muted">–</span>'}</td>`;
         }).join('')}</tr>`).join('');

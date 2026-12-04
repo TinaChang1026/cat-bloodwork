@@ -1339,3 +1339,6 @@ nav.seg.mini a { margin: 0; border-bottom: 0; padding: 6px 14px; }
 .yearhead { display: flex; justify-content: space-between; align-items: center; }
 .cmplink { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-ink); font-size: 14px; font-weight: 600; padding: 4px 0 4px 8px; }
 .cmplink[hidden] { display: none; }
+
+/* v100 報告沒存參考範圍時顯示預設範圍 */
+.rtable td.r .defrng { display: block; font-size: 11px; color: var(--text-2); opacity: .8; }
