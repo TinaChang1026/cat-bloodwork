@@ -25,7 +25,7 @@ new MutationObserver(() => {
 
 const SUPPLY_CATS = [
   { k: 'dry', label: '飼料', icon: 'bagfish', unit: '包' },
-  { k: 'can', label: '罐罐', icon: 'tinfish', unit: '罐' },
+  { k: 'can', label: '罐頭', icon: 'tinfish', unit: '罐' },
   { k: 'wet', label: '餐包', icon: 'pdrop', unit: '包' },
   { k: 'snack', label: '零食', icon: 'fish', unit: '包' },
   { k: 'supplement', label: '保健品', icon: 'pill', unit: '瓶' },
@@ -253,7 +253,7 @@ async function viewSupplies(q) {
         ${t && t.isLow ? `<div class="sglow">${c.label}${t.total <= 0 ? '都用完了' : '快用完了'}，該補貨了</div>` : ''}
         <div class="card slist">${items.map(s => stockRow(s, catsById)).join('') || `<div class="muted small" style="padding:8px 0">目前沒有庫存</div>`}</div></div>`;
     }).join('');
-    h += groups || `<div class="empty"><div class="big">${ic('box')}</div>${stockAll.length ? '沒有符合的品項' : '還沒有庫存紀錄<br>記下家裡有哪些貓砂、飼料、罐罐，<br>快用完時提醒補貨'}</div>`;
+    h += groups || `<div class="empty"><div class="big">${ic('box')}</div>${stockAll.length ? '沒有符合的品項' : '還沒有庫存紀錄<br>記下家裡有哪些貓砂、飼料、罐頭，<br>快用完時提醒補貨'}</div>`;
     if (nDone) h += `<label class="check showdone"><input type="checkbox" id="done" ${showDone ? 'checked' : ''}> 顯示已用完（${nDone}）</label>`;
     if (totalSpent) h += `<p class="muted small" style="text-align:center">${year} 年已記錄的花費：$${fmtNum(totalSpent)}</p>`;
     h += `<a class="fab" href="#/supply/new">＋ 新增品項</a>`;
