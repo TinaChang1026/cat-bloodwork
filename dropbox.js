@@ -308,9 +308,12 @@ function agoTxt(ts) {
   return `${Math.round(h / 24)} 天前`;
 }
 // 連結 Dropbox 的表單（雲端備份次頁面，尚未連結時）
+// 使用者自己的 Dropbox App（cat-backup-Tina）的 App key：只是公開的識別碼（PKCE 不用 App secret），預先填好，重新連結時不用再去開發者網站找
+const DBX_DEFAULT_KEY = 'pap2c5v0teyqzun';
 function dbxConnectHTML(s) {
   return `<div class="muted small">連結後，打開 app 或資料有變動就會自動備份到你的 Dropbox，不用再手動匯出。</div>
-    <label class="field" style="margin-top:12px"><span>App key</span><input id="dbxkey" value="${esc(s.appKey || '')}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="在 Dropbox 開發者網站取得"></label>
+    <label class="field" style="margin-top:12px"><span>App key</span><input id="dbxkey" value="${esc(s.appKey || DBX_DEFAULT_KEY)}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="在 Dropbox 開發者網站取得"></label>
+    <div class="muted small" style="margin:-4px 2px 10px">已預先填好，直接按 ①。</div>
     <a id="dbxgo" class="btn primary block" href="#" target="_blank" rel="noopener" style="text-decoration:none;box-sizing:border-box">① 前往 Dropbox 授權</a>
     <label class="field" style="margin-top:12px"><span>② 授權後，把 Dropbox 顯示的授權碼貼在這裡</span><input id="dbxcode" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <button id="dbxfin" class="btn block">③ 完成連結</button>`;
