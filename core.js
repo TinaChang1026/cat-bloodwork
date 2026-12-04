@@ -871,3 +871,41 @@ async function openImageEditor(blob) {
     requestAnimationFrame(layout);
   });
 }
+
+// 面板往下滑關閉（v118）：從面板頂端（面板內容沒有往下捲時）往下拉，超過 1/4 高度或快速一甩就關閉，等於按取消／點背景
+(() => {
+  let st = null;
+  const SKIP = 'input[type=range], textarea, canvas, .crop-wrap, .crop-stage, .ie-stage, .scroll, .chips-nav, .sheetcats, .usecats';
+  document.addEventListener('touchstart', e => {
+    st = null;
+    const sh = e.target.closest && e.target.closest('.sheet-ov.on > .sheet');
+    if (!sh || e.touches.length > 1 || e.target.closest(SKIP) || sh.querySelector('.crop-stage, .ie-stage')) return;
+    st = { sh, y: e.touches[0].clientY, x: e.touches[0].clientX, t: Date.now(), drag: false, dy: 0 };
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!st) return;
+    const t = e.touches[0], dy = t.clientY - st.y, dx = t.clientX - st.x;
+    if (!st.drag) {
+      if (Math.abs(dy) < 8 && Math.abs(dx) < 8) return;
+      if (dy <= 0 || Math.abs(dx) > Math.abs(dy) || st.sh.scrollTop > 0) { st = null; return; }
+      st.drag = true; st.sh.style.transition = 'none';
+    }
+    e.preventDefault();
+    st.dy = Math.max(0, t.clientY - st.y); st.sh.style.transform = `translateY(${st.dy}px)`;
+  }, { passive: false });
+  const end = () => {
+    const s = st; st = null;
+    if (!s || !s.drag) return;
+    s.sh.style.transition = '';
+    const fast = s.dy > 40 && s.dy / Math.max(1, Date.now() - s.t) > 0.5;
+    if (s.dy > Math.min(160, s.sh.offsetHeight * 0.25) || fast) {
+      const ov = s.sh.parentNode;
+      s.sh.style.transform = 'translateY(100%)';
+      ov.dispatchEvent(new MouseEvent('click', { bubbles: true }));   // 各面板點背景＝取消
+      // 面板沒有關（例如要先確認）就彈回來
+      setTimeout(() => { if (document.body.contains(ov) && ov.classList.contains('on')) s.sh.style.transform = ''; }, 350);
+    } else s.sh.style.transform = '';
+  };
+  document.addEventListener('touchend', end);
+  document.addEventListener('touchcancel', end);
+})();

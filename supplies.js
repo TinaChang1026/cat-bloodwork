@@ -43,8 +43,29 @@ const catDef = k => ({ stock: 1, low: 1, openDays: null, ...(CAT_DEF[k] || {}) }
 const CARE_PRESETS = [
   { id: 'litter-change', icon: 'cycle', name: '全盆換砂', cat: 'litter', cycleDays: 35, useCat: 'litter', useQty: 2 },
   { id: 'filter', icon: 'filter', name: '飲水機濾心', cat: 'goods', cycleDays: 30 },
-  { id: 'scratcher', icon: 'paw', name: '換貓抓板', cat: 'goods', cycleDays: 90 },
+  { id: 'eyedrop', icon: 'dropper', name: '點藥', cat: 'medicine', cycleDays: 30 },   // v118 取代「換貓抓板」；天數依獸醫指示自己改
 ];
+// 日常管理可選的圖案（v118）：常用 10 個＋備選 20 個，存在事項的 icon
+const CARE_ICONS = [
+  ['常用', ['cycle', 'filter', 'dropper', 'litcat', 'scissors', 'toothbrush', 'comb', 'bath', 'paw', 'bowl']],
+  ['備選', ['drops', 'pills', 'syringe', 'heartplus', 'thermo', 'scale', 'toy', 'fish', 'can', 'bagfish',
+    'cart2', 'box', 'leaf', 'sparkle', 'bell', 'calendar', 'clock', 'heart', 'shapes', 'litter']],
+];
+function openIconPicker(cur, pick) {
+  const ov = document.createElement('div');
+  ov.className = 'sheet-ov';
+  ov.innerHTML = `<div class="sheet icpicker" role="dialog" aria-label="選擇圖案"><div class="grab"></div>
+    <h2 style="margin:0 0 8px">選擇圖案</h2>
+    ${CARE_ICONS.map(([t, list]) => `<div class="flabel">${t}</div><div class="icgrid">${list.map(n => `<button type="button" class="${n === cur ? 'on' : ''}" data-ic="${n}" aria-label="${n}">${ic(n)}</button>`).join('')}</div>`).join('')}
+    <div class="cbar"><button type="button" class="btn" data-a="cancel">取消</button></div></div>`;
+  document.body.appendChild(ov);
+  requestAnimationFrame(() => ov.classList.add('on'));
+  const close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 250); };
+  ov.addEventListener('click', e => {
+    if (e.target === ov || e.target.closest('[data-a=cancel]')) return close();
+    const b = e.target.closest('[data-ic]'); if (b) { pick(b.dataset.ic); close(); }
+  });
+}
 
 const addDays = (s, n) => new Date(Date.parse(s) + n * 864e5).toISOString().slice(0, 10);
 const LV_ORDER = { bad: 0, warn: 1, muted: 3 };
@@ -688,14 +709,15 @@ function stockForm(s, isNew, cats, catLow, all) {
 
 /* 定期照護：名稱、多久一次、上次執行的日期（完成時才選扣哪些庫存） */
 function careForm(s, isNew, cats, q) {
-  let photo = s.photo || null;
+  let photo = s.photo || null, icon = s.icon || 'cycle';
   const hist = (s.log && s.log.length ? s.log : (s.history || []).map(d => ({ date: d }))).slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
   render(`<form id="f" class="sform">
     ${isNew ? `<div class="flabel" style="margin:2px 4px 6px">常用</div>
       <div class="chips-nav scroll" style="margin:0 0 12px">${CARE_PRESETS.map(p => `<button type="button" class="chipbtn ${s.preset === p.id ? 'on' : ''}" data-p="${p.id}">${icOf(p.icon, 'ic-s')} ${p.name}</button>`).join('')}
         <button type="button" class="chipbtn ${s.preset === 'blank' ? 'on' : ''}" data-p="blank">自訂</button></div>` : ''}
     <div class="card">
-      ${photoPick(photo, s.icon || 'cycle', `<input name="name" required value="${esc(s.name)}" placeholder="名稱，例如：全盆換砂" class="bigname">`)}
+      ${photoPick(photo, icon, `<input name="name" required value="${esc(s.name)}" placeholder="名稱，例如：全盆換砂" class="bigname">`)}
+      <div class="frow" style="margin-top:8px"><span>圖案</span><button type="button" class="icchoose" id="icpick"><span class="supic">${icOf(icon)}</span>更換 ›</button></div>
       <div class="frow" style="margin-top:8px"><span>多久一次</span>${stepperHTML('cycleDays', s.cycleDays ?? 30, '天', { label: '週期天數', fixed: 1 })}</div>
       <div class="chips" style="margin:2px 0 10px">${[7, 14, 30, 35, 60, 90].map(n => `<button type="button" class="chipbtn" data-days="${n}">${n} 天</button>`).join('')}</div>
       <div class="frow"><span>上次執行的日期</span><input type="date" name="lastDone" value="${esc(s.lastDone || today())}" max="${today()}"></div>
@@ -720,7 +742,11 @@ function careForm(s, isNew, cats, q) {
   wireForm(f, sync);
   $$('[data-days]', f).forEach(b => b.onclick = () => { el('cycleDays').value = b.dataset.days; sync(); });
   $$('[data-p]', f).forEach(b => b.onclick = () => goReplace(`#/supply/new?t=care&p=${b.dataset.p}`));
-  wirePhoto(() => photo, p => { photo = p; }, () => s.icon || 'cycle');
+  wirePhoto(() => photo, p => { photo = p; }, () => icon);
+  $('#icpick').onclick = () => openIconPicker(icon, n => {
+    icon = n; $('#icpick .supic').innerHTML = icOf(n);
+    const pv = $('#pv .supic'); if (pv) pv.innerHTML = icOf(n);
+  });
   sync();
 
   f.onsubmit = async e => {
@@ -730,7 +756,7 @@ function careForm(s, isNew, cats, q) {
     for (const k of ['cycleDays']) o[k] = numOrNull(str(k));
     if (!o.name) return toast('請先填名稱');
     if (!(o.cycleDays > 0)) return toast('請設定多久一次');
-    o.mode = 'cycle'; o.catIds = catIdsOf(fd, s); o.photo = photo;
+    o.mode = 'cycle'; o.catIds = catIdsOf(fd, s); o.photo = photo; o.icon = icon;
     delete o.preset;
     await dbPut('supplies', o); toast('已儲存');
     location.hash = '#/supplies?tab=care';
