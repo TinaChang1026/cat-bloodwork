@@ -1463,3 +1463,6 @@ details.bkmore > summary::-webkit-details-marker { display: none; }
 details.bkmore > summary::after { content: " ›"; }
 details.bkmore[open] > summary::after { content: " ⌄"; }
 details.rsolder { margin-top: 6px; }
+
+/* v126 還原第 2 步：全選在左下、下一步在右下 */
+#rsallm { margin-right: auto; }

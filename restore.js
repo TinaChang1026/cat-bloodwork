@@ -278,10 +278,10 @@ function rsViewDiff() {
     ${!m.items.length ? '<div class="note ok">備份裡的資料手機上都有，而且內容相同，不需要還原。</div>' : `
     <div class="rsfilter">${cats.length > 1 ? `<select id="rscat" class="kindsel"><option value="">全部貓咪</option>${cats.map(([id, n]) => `<option value="${esc(id)}" ${m.filterCat === id ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : ''}
       <nav class="seg segc"><button type="button" data-show="diff" class="${m.show === 'diff' ? 'on' : ''}">全部差異</button><button type="button" data-show="missing" class="${m.show === 'missing' ? 'on' : ''}">可還原</button><button type="button" data-show="changed" class="${m.show === 'changed' ? 'on' : ''}">內容不同</button></nav></div>
-    <div class="rshd"><b>選擇還原項目</b>${cnt('missing') ? '<button type="button" class="btn sm tint" id="rsallm">選取所有可還原</button>' : ''}</div>
+    <div class="rshd"><b>選擇還原項目</b>${m.items.length ? '<span id="rsinfo" class="muted small"></span>' : ''}</div>
     <div id="rscats"></div>
     <p class="muted small rsfoot">未選取的資料保持目前版本；僅在本機的 ${nOnly} 筆不會變動。內容不同的每一筆都要選「保留目前」或「使用備份」。</p>`}
-    ${m.items.length ? '<div class="rsbar"><span id="rsinfo" class="muted small"></span><button type="button" class="btn primary" id="rsnext">下一步 ›</button></div>'
+    ${m.items.length ? `<div class="rsbar">${cnt('missing') ? '<button type="button" class="btn tint" id="rsallm">全選</button>' : '<span></span>'}<button type="button" class="btn primary" id="rsnext">下一步 ›</button></div>`
       : `<div class="rsbar"><a class="btn primary" href="#/restore">選其他備份</a></div>`}`,
     { title: '還原資料', back: '#/restore' });
   document.body.classList.add('formmode');
@@ -349,7 +349,7 @@ function rsDrawCats() {
   if (info) info.textContent = left ? `還有 ${left} 筆內容不同還沒選` : `已選取 ${n} 筆`;
   if (nx) nx.disabled = !!left || !n;
   const am = $('#rsallm');
-  if (am) { const vm = vis.filter(it => it.st === 'missing' && !it.dup); am.textContent = vm.length && vm.every(it => m.sel.get(it.key)) ? '取消選取可還原' : '選取所有可還原'; }
+  if (am) { const vm = vis.filter(it => it.st === 'missing' && !it.dup); am.textContent = vm.length && vm.every(it => m.sel.get(it.key)) ? '取消全選' : '全選'; }
 }
 // 逐筆比較：只列不同的欄位；搜尋所有備份時可以選歷史版本
 function rsCompare(it) {
