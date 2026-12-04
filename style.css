@@ -809,3 +809,6 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 /* v50 報告詳情的「編輯」淺藍底藍字 */
 .btn.tint { background: var(--icon-bg); color: var(--accent-ink); }
 .btn.tint:active { filter: brightness(.95); }
+
+/* v52 草稿卡片：刪除＋繼續 */
+.draftcard .dbtns { display: flex; gap: 8px; flex: none; }

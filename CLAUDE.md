@@ -125,6 +125,8 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 
 → v51 新增報告的匯入方式順序改為「OCR｜捷徑｜僅存檔」，預設開 OCR（`?archive=1` 仍開僅存檔）。
 
+→ v52 「有一份尚未完成的報告」卡片（首頁與貓咪頁）在「繼續」左邊加「刪除」（`[data-draftdel]`，views.js 全域點擊，擋掉卡片連結），確認後清除 kv `draft` 並移除卡片。
+
 ## 目前待辦／已知限制
 
 - Dropbox 只用模擬伺服器測過，使用者尚未實際連結（需要使用者自己在 Dropbox 開發者網站建立 App folder 型 app、勾選 files.metadata.read／files.content.write／files.content.read，再把 App key 貼進 app 設定）。

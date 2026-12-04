@@ -178,8 +178,18 @@ async function draftBannerHTML(onlyCat) {
   const c = await dbGet('cats', d.catId);
   if (!c) return '';
   const n = (d.rows || []).filter(x => String(x.v || '').trim()).length + (d.extras || []).length;
-  return `<a class="card draftcard" href="#/report/new?cat=${encodeURIComponent(d.catId)}&draft=1"><div><b>有一份尚未完成的報告</b><small>${esc(c.name)} · ${esc(REPORT_KINDS.find(k => k.k === d.kind)?.label || '')}${n ? ` · ${n} 項` : ''} · 最後編輯 ${draftTime(d.at)}</small></div><span class="btn sm primary">繼續</span></a>`;
+  return `<a class="card draftcard" href="#/report/new?cat=${encodeURIComponent(d.catId)}&draft=1"><div><b>有一份尚未完成的報告</b><small>${esc(c.name)} · ${esc(REPORT_KINDS.find(k => k.k === d.kind)?.label || '')}${n ? ` · ${n} 項` : ''} · 最後編輯 ${draftTime(d.at)}</small></div><span class="dbtns"><button type="button" class="btn sm danger" data-draftdel>刪除</button><span class="btn sm primary">繼續</span></span></a>`;
 }
+// 草稿卡片上的「刪除」：卡片本身是連結，要擋掉換頁
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-draftdel]');
+  if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  if (!confirm('刪除這份尚未完成的報告？')) return;
+  await clearDraft();
+  b.closest('.draftcard')?.remove();
+  toast('已刪除');
+});
 
 // 大頭照裁切：拖曳移動、雙指或滑桿縮放，圓圈內就是大頭照的樣子。回傳 512×512 的 Blob，取消回傳 null
 async function openPhotoCropper(file) {
