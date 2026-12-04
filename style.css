@@ -1466,3 +1466,7 @@ details.rsolder { margin-top: 6px; }
 
 /* v126 還原第 2 步：全選在左下、下一步在右下 */
 #rsallm { margin-right: auto; }
+
+/* v129 清除所有資料 */
+.wipebox { margin-top: 28px; }
+.wipebox #wipe { width: 100%; min-height: 48px; }

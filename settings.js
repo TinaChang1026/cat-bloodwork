@@ -72,6 +72,8 @@ async function viewSettings(sub) {
       ${setRow({ href: '#/settings/ranges', icon: 'list', title: '預設參考範圍', sub: '新報告帶入的下限、上限與自訂項目' })}
     </div>
 
+    <div class="setbtn wipebox"><button type="button" class="btn danger" id="wipe">清除所有資料</button></div>
+
     <p class="muted small setfoot">${est?.usage != null ? `這支手機上的資料約 ${fmtMB(est.usage)}` : ''}${persisted ? '・已設定為不會被系統自動清除' : ''}
       ${persisted === false ? '<br>從主畫面圖示開啟本 app，資料比較不會被系統清除。' : ''}
       ${linked ? '' : '<br>還沒連結 Dropbox：換手機、刪除 app 或清除 Safari 資料，資料都會不見，請定期「匯出備份檔」存到「檔案」或 iCloud Drive。'}
@@ -82,6 +84,7 @@ async function viewSettings(sub) {
   showCached(eng);
   $('#ocrEng').onchange = async e => { await tx('kv', 'readwrite', t => t.objectStore('kv').put(e.target.value, 'ocrEngine'), { quiet: true }); toast('已切換辨識引擎'); showCached(e.target.value); };
   $('#exp').onclick = exportBackup;
+  $('#wipe').onclick = wipeAllData;
   $('#files').onclick = () => openFilesSheet();
   bindDropboxCard();
   if (s.notice) setTimeout(() => dbxSave({ notice: null }), 1000);
@@ -287,3 +290,27 @@ function validateBackup(data, existingCatIds = new Set()) {
   return { notes, data: { ...data, cats, reports, events, supplies, photos } };
 }
 // 回傳 true = 已匯入
+
+// 清除所有資料（設定最下方）：二次確認後清空這支手機上的資料庫與本 app 的 localStorage，Dropbox 雲端的備份不動。
+// 辨識模型快取（catlab-libs-v1）不是使用者資料，保留，免得重新下載。
+async function wipeAllData() {
+  if (_dbxBusy) return alert('正在備份或還原，請等完成後再清除');
+  const [cats, reps, evs, ph, sup, s] = await Promise.all(['cats', 'reports', 'events', 'photos', 'supplies'].map(dbAll).concat(dbxState()));
+  const changed = +localStorage.getItem('catlab-changed') || 0;
+  const bk = !s.refresh ? '還沒連結 Dropbox，清除後無法從雲端找回。建議先按「匯出備份檔」存一份。'
+    : s.lastBackupAt && changed <= s.lastBackupAt ? `Dropbox 已備份到最新（${whenTxt(s.lastBackupAt)}），清除後可以用「還原資料」找回。`
+    : '有資料還沒備份到 Dropbox，建議先到「Dropbox 自動備份」按「立即備份」。';
+  const n = [[cats, '隻貓咪'], [reps, '份報告'], [evs, '筆紀錄與體重'], [ph, '個照片與附件'], [sup, '項用品']].filter(x => x[0].length).map(x => x[0].length + ' ' + x[1]).join('、');
+  if (!await askConfirm(`會刪除這支手機上的所有資料${n ? '：' + n : ''}，以及所有設定與 Dropbox 連結。\n\n${bk}\n\nDropbox 雲端裡的備份不會被刪除。`, { title: '清除所有資料？', ok: '繼續', danger: true })) return;
+  if (!await askConfirm('清除後無法復原。確定要永久刪除這支手機上的所有資料嗎？', { title: '最後確認', ok: '永久清除', cancel: '不要清除', danger: true })) return;
+  clearTimeout(_dbxTimer);
+  try {
+    const stores = ['cats', 'reports', 'photos', 'events', 'supplies', 'kv'];
+    await tx(stores, 'readwrite', t => { stores.forEach(n => t.objectStore(n).clear()); }, { quiet: true });
+    Object.keys(localStorage).filter(k => k.startsWith('catlab')).forEach(k => localStorage.removeItem(k));
+  } catch (e) { return alert('清除失敗：' + e.message + '\n資料沒有被刪除，請稍後再試。'); }
+  navigator.clearAppBadge?.().catch?.(() => {});
+  alert('已清除所有資料');
+  location.replace(location.pathname + '#/');
+  location.reload();
+}
