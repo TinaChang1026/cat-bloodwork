@@ -974,7 +974,7 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .supphoto > .phcol .linkbtn { align-self: flex-start; }
 .srow .supname b { white-space: normal; overflow: visible; }
 
-/* v70 貓咪總覽 */
+/* v71 貓咪總覽 */
 .ovstats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
 .ovstats .card.stat { margin: 0; display: flex; flex-direction: column; gap: 2px; color: var(--text); min-width: 0; }
 .stat .sv { font-size: 24px; font-weight: 600; line-height: 1.25; margin: 2px 0; font-variant-numeric: tabular-nums; }
@@ -1002,3 +1002,14 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .tlater > summary { padding: 10px 0; cursor: pointer; list-style: none; }
 .tnote { display: block; padding: 8px 0 4px; border-top: 1px solid var(--line); }
 .todos > .tnote:first-child { border-top: 0; }
+
+/* v71 定期照護卡片：剩餘天數、已過天數、上次／預計下次 */
+.care .cdue { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; font-size: 24px; font-weight: 700; color: var(--accent-ink); }
+.care .cdue small { font-size: 12px; font-weight: 500; color: var(--text-2); margin-bottom: 3px; }
+.care .cprog { margin: 12px 0 6px; }
+.care .cfoot { margin-top: 8px; align-items: flex-end; }
+.care .cdates { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.care .cnext { font-weight: 700; font-size: 15px; }
+.care.warn .cnext { color: #b07800; }
+.care.bad .cnext { color: var(--critical); }
+.care .supname { flex: 1; }

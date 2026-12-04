@@ -183,9 +183,9 @@ async function tabOverview(ctx) {
   const todo = [];
   const due = nextDue(ctx);
   if (due) todo.push({ date: due, icon: 'drop', title: '定期血檢', sub: `每 ${cat.recheckMonths} 個月`, done: `<a class="btn primary sm" href="#/report/new?cat=${cat.id}">新增報告</a>` });
-  vaxDue(events).forEach(x => todo.push({ date: x.date, icon: 'syringe', title: x.label, sub: '疫苗／驅蟲', done: `<a class="btn primary sm" href="${vaxDoneURL(cat.id, x.e)}">完成了</a>` }));
+  vaxDue(events).forEach(x => todo.push({ date: x.date, icon: 'syringe', title: x.label, sub: '疫苗／驅蟲', done: `<a class="btn primary sm" href="${vaxDoneURL(cat.id, x.e)}">標記完成</a>` }));
   (await dbAll('supplies')).filter(s => isCare(s) && nextCycle(s) && (!(s.catIds || []).length || s.catIds.includes(cat.id)))
-    .forEach(s => todo.push({ date: nextCycle(s), icon: s.icon || 'cycle', title: s.name, sub: (s.catIds || []).length ? '用品' : '用品・共用', done: `<button type="button" class="btn primary sm" data-caredone="${s.id}">完成了</button>` }));
+    .forEach(s => todo.push({ date: nextCycle(s), icon: s.icon || 'cycle', title: s.name, sub: (s.catIds || []).length ? '用品' : '用品・共用', done: `<button type="button" class="btn primary sm" data-caredone="${s.id}">標記完成</button>` }));
   todo.sort((a, b) => a.date.localeCompare(b.date));
   const soon = todo.filter(x => daysBetween(t0, x.date) <= 30), later = todo.filter(x => !soon.includes(x));
   const row = x => { const n = daysBetween(t0, x.date);

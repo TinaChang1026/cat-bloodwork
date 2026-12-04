@@ -117,23 +117,29 @@ function stockRow(s, catsById) {
 
 function careCard(s) {
   const nx = nextCycle(s), st = supplyStatus(s), d = nx ? daysBetween(today(), nx) : null;
-  const passed = s.lastDone ? daysBetween(s.lastDone, today()) : 0, pct = s.cycleDays ? Math.min(100, Math.max(0, passed / s.cycleDays * 100)) : 0;
+  const passed = Math.max(0, daysBetween(s.lastDone || s.date || today(), today())), cyc = +s.cycleDays || 0;
+  const pct = cyc ? Math.min(100, passed / cyc * 100) : 0;
   const lv = d == null ? '' : d < 0 ? 'bad' : d <= 3 ? 'warn' : '';
   const stock = numOf(s.stock);
+  // 剩餘天數：還有幾天（藍）、3 天內（黃）、今天、已超過（紅）
+  const [dl, dv] = d == null ? ['', ''] : d < 0 ? ['已超過', `${-d} 天`] : d === 0 ? ['預計', '今天'] : ['剩餘', `${d} 天`];
   const info = [
-    nx ? `下次 ${fmtDate(nx)}` : '',
-    s.useCat ? `換一次約用 ${fmtNum(s.useQty || 1)} ${esc(supplyCat(s.useCat).unit)}${esc(supplyCat(s.useCat).label)}` : '',
+    s.useCat ? `每次約用 ${fmtNum(s.useQty || 1)} ${esc(supplyCat(s.useCat).unit)}${esc(supplyCat(s.useCat).label)}` : '',
     stock != null ? `備品剩 ${fmtNum(stock)} ${esc(s.unit || '')}` : '',
   ].filter(Boolean).join('・');
   const other = st.filter(x => x.icon !== 'cycle');
   return `<div class="card sup care ${lv}" data-id="${s.id}">
     <a class="supmain" href="#/supply/${s.id}/edit">${supIcon(s)}
-      <div class="supname"><b>${esc(s.name)}</b><div class="muted small">每 ${fmtNum(s.cycleDays)} 天${s.lastDone ? `・上次 ${fmtDate(s.lastDone)}` : ''}</div></div>
-      <span class="cdue ${lv}">${d == null ? '' : d < 0 ? '該處理了' : d === 0 ? '今天' : `${d} 天後`}</span></a>
+      <div class="supname"><b>${esc(s.name)}</b><div class="muted small">每 ${fmtNum(s.cycleDays)} 天一次</div></div>
+      <span class="cdue ${lv}"><small>${dl}</small>${dv}</span></a>
     <div class="cprog ${lv}"><i style="width:${pct.toFixed(0)}%"></i></div>
-    <div class="cfoot"><div class="muted small">${s.lastDone ? `第 ${passed + 1} 天` : ''}${info ? (s.lastDone ? '・' : '') + info : ''}
-      ${other.length ? `<div class="sbad">${badgesHTML(other)}</div>` : ''}</div>
-      <button type="button" class="btn sm primary nowrap" data-act="done">完成了</button></div>
+    <div class="muted small">已過 ${passed} / ${fmtNum(cyc)} 天</div>
+    <div class="cfoot"><div class="cdates">
+        ${s.lastDone ? `<div class="muted small">上次完成：${fmtDate(s.lastDone)}</div>` : ''}
+        ${nx ? `<div class="cnext">預計下次：${fmtDate(nx)}</div>` : ''}
+        ${info ? `<div class="muted small">${info}</div>` : ''}
+        ${other.length ? `<div class="sbad">${badgesHTML(other)}</div>` : ''}</div>
+      <button type="button" class="btn sm primary nowrap" data-act="done">標記完成</button></div>
   </div>`;
 }
 
@@ -175,8 +181,8 @@ async function viewSupplies(q) {
   } else {
     const list = careAll.filter(mine).sort((a, b) => (nextCycle(a) || '9999').localeCompare(nextCycle(b) || '9999') || a.name.localeCompare(b.name, 'zh-Hant'));
     h += list.length ? list.map(careCard).join('') : `<div class="empty"><div class="big">${ic('cycle')}</div>還沒有定期照護項目<br>例如全盆換砂、換飲水機濾心，<br>時間到了會提醒</div>`;
-    h += `<p class="muted small" style="text-align:center">疫苗、驅蟲在各隻貓咪的「疫苗／驅蟲」管理</p>`;
-    h += `<a class="fab" href="#/supply/new?t=care">＋ 新增照護項目</a>`;
+    h += `<p class="muted small" style="text-align:center">疫苗及驅蟲請到各隻貓咪的總覽管理</p>`;
+    h += `<a class="fab" href="#/supply/new?t=care">＋ 新增定期照護</a>`;
   }
   render(h, { title: '用品' });
 
@@ -489,7 +495,7 @@ function careForm(s, isNew, cats, q) {
       ${hist.length ? `<div class="card" style="margin-top:12px"><div class="flabel" style="margin-top:0">完成紀錄</div>${hist.map(x => `<div class="hrow"><b>${fmtDate(x.date)}</b>
         <span class="muted small">${[(x.used || []).map(u => `${esc(u.name)} ${fmtNum(u.qty)}`).join('、'), esc(x.note || '')].filter(Boolean).join('・')}</span></div>`).join('')}</div>` : ''}`}
     <div class="savebar"><span id="savehint"></span><button class="btn primary">儲存</button></div>
-  </form>`, { title: isNew ? '新增照護項目' : '編輯照護項目', back: '#/supplies?tab=care' });
+  </form>`, { title: isNew ? '新增定期照護' : '編輯定期照護', back: '#/supplies?tab=care' });
 
   const f = $('#f'), el = n => f.elements.namedItem(n);
   const sync = () => {
@@ -498,7 +504,7 @@ function careForm(s, isNew, cats, q) {
     $$('[data-days]', f).forEach(b => b.classList.toggle('on', +b.dataset.days === days));
     $('#useq').hidden = !uc;
     $('#useq .u').textContent = uc ? supplyCat(uc).unit : '';
-    $('#usenote').textContent = uc ? `按「完成了」時會列出庫存裡的${supplyCat(uc).label}，選這次用了哪一款、幾${supplyCat(uc).unit}` : '';
+    $('#usenote').textContent = uc ? `按「標記完成」時會列出庫存裡的${supplyCat(uc).label}，選這次用了哪一款、幾${supplyCat(uc).unit}` : '';
     $$('.fstep .u:not([data-fixed])', f).forEach(u => { if (u.closest('#useq')) return; u.textContent = el('unit').value; });
     $('#savehint').textContent = el('name').value.trim() ? '' : '請先填名稱';
   };
