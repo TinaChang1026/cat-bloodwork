@@ -504,7 +504,7 @@ function stepperHTML(name, val, unit, opts = {}) {
 }
 
 async function viewSupplyForm(id, q) {
-  const [cats, catLow, all, tags, tagLow, brandLow] = await Promise.all([dbAll('cats'), getCatLow(), dbAll('supplies'), getTags(), getTagLow(), getBrandLow()]);
+  const [cats, catLow, all, tags, tagLow, brandLow, lowDef] = await Promise.all([dbAll('cats'), getCatLow(), dbAll('supplies'), getTags(), getTagLow(), getBrandLow(), getLowDef()]);
   let s = id ? await dbGet('supplies', id) : null;
   if (id && !s) return (location.hash = '#/supplies');
   const isNew = !id;
@@ -520,10 +520,17 @@ async function viewSupplyForm(id, q) {
       const k = SUPPLY_CATS.some(c => c.k === q.get('c')) ? q.get('c') : SUPPLY_CATS[0].k, d = catDef(k);
       s = { id: uid(), mode: 'stock', icon: null, name: '', brand: '', cat: k, unit: supplyCat(k).unit, stock: d.stock, lowAt: d.low, lowBy: k === 'litter' ? 'cat' : 'item',
         openDays: null, date: '', price: null, store: '', expiry: '', openedAt: '', catIds: cats.length === 1 ? [cats[0].id] : [], note: '', photo: null };
+      applyLowDef(s, lowDef[k]);
     }
   }
-  return care ? careForm(s, isNew, cats, q) : stockForm(s, isNew, cats, catLow, all, tags, tagLow, brandLow);
+  return care ? careForm(s, isNew, cats, q) : stockForm(s, isNew, cats, catLow, all, tags, tagLow, brandLow, lowDef);
 }
+const applyLowDef = (s, d) => {
+  if (!d || !['cat', 'item', 'tag', 'brand', 'none'].includes(d.lowBy)) return;
+  s.lowBy = d.lowBy === 'tag' && !d.tag ? 'item' : d.lowBy;
+  if ('lowAt' in d) s.lowAt = numOrNull(d.lowAt);
+  if (s.lowBy === 'tag') s.tag = d.tag; else delete s.tag;
+};
 
 // 共用：步進鈕、照片
 function wireForm(f, sync0) {
@@ -600,11 +607,15 @@ function updSums(f) {
 const SPEC_UNITS = { dry: ['kg', 'lb', 'g'], can: ['g'], wet: ['g'], litter: ['kg', 'L', 'lb', 'g'], supplement: ['顆', 'g'] };
 const specUnitsOf = k => { const d = SPEC_UNITS[k] || []; return [...d, ...['g', 'kg', 'lb', '顆'].filter(u => !d.includes(u))]; };
 const specTxt = s => SPEC_UNITS[s.cat] && numOf(s.spec) != null ? `${fmtNum(numOf(s.spec))} ${s.specUnit || SPEC_UNITS[s.cat][0]}` : '';
-const NAME_PH = { litter: '混合豆腐砂 6L', dry: '室內成貓配方 2kg', can: '雞肉主食罐 80g', wet: '鮪魚主食餐包 85g', snack: '雞肉凍乾 50g',
-  supplement: '益生菌粉 30g', medicine: '眼藥水 5mL', goods: '飲水機濾芯', other: '請輸入商品名稱' };
+// 範例不含容量（容量填在「規格」）
+const NAME_PH = { litter: '混合豆腐砂', dry: '室內成貓配方', can: '雞肉主食罐', wet: '鮪魚主食餐包', snack: '雞肉凍乾',
+  supplement: '益生菌粉', medicine: '眼藥水', goods: '飲水機濾芯' };
+const namePH = k => NAME_PH[k] ? `商品名稱，例如：${NAME_PH[k]}` : '商品名稱';
+// 補貨提醒的預設：各類別記住上次存的設定（v156，kv supLowDef { 類別: { lowBy, lowAt, tag } }）
+async function getLowDef() { return (await dbGet('kv', 'supLowDef')) || {}; }
 
 /* 庫存品項：類別、商品資訊、庫存、補貨提醒（依類別／依單品／不提醒）、效期、購買資訊、使用對象、備註 */
-function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow = {}, brandLow = {}) {
+function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow = {}, brandLow = {}, lowDef = {}) {
   let photo = s.photo || null;
   const lowBy = lowByOf(s);
   // 類別門檻：設定過就用設定的（null＝不提醒），沒設定過用該類別品項裡最大的門檻，再沒有就用預設
@@ -624,7 +635,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     <div class="flabel">商品資訊</div>
     <div class="card">
       ${photoPick(photo, s.icon || supplyCat(s.cat).icon, `<div class="sgwrap"><input name="sup_brand" value="${esc(s.brand || '')}" placeholder="品牌（選填）" autocomplete="off" autocorrect="off" spellcheck="false"><div class="sugg" id="sg-brand" hidden></div></div>
-        <div class="sgwrap" style="margin-top:6px"><input name="sup_name" required value="${esc(s.name)}" placeholder="商品名稱，例如：${NAME_PH[s.cat] || ''}" autocomplete="off" autocorrect="off" spellcheck="false"><div class="sugg" id="sg-name" hidden></div></div>`)}
+        <div class="sgwrap" style="margin-top:6px"><input name="sup_name" required value="${esc(s.name)}" placeholder="${namePH(s.cat)}" autocomplete="off" autocorrect="off" spellcheck="false"><div class="sugg" id="sg-name" hidden></div></div>`)}
       <div id="specrow" class="specrow" ${SPEC_UNITS[s.cat] ? '' : 'hidden'}>
         <div class="spechd">規格<small>（選填）</small></div>
         <div class="specin"><input name="spec" inputmode="decimal" value="${numOf(s.spec) != null ? esc(String(s.spec)) : ''}" placeholder="例如 1.8" aria-label="規格">
@@ -685,6 +696,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   </form>`, { title: isNew ? '新增用品' : '編輯用品', back: '#/supplies' });
 
   const f = $('#f'), el = n => f.elements.namedItem(n);
+  let lowByTouched = false;
   let prevCat = supplyCat(s.cat), catLowTouched = false, tagLowTouched = false, tagEdit = false, brandLowTouched = false, prevBK = '';
   // 分批列：數量＋有效期限；沒填數量的列不算（全部沒填＝不記庫存）
   const bRow = b => `<div class="brow"><div class="fstep" data-b><button type="button" data-d="-1" aria-label="減少">−</button>
@@ -799,6 +811,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   wireForm(f, sync);
   el('tagLow').addEventListener('input', () => { tagLowTouched = true; });
   el('brandLow').addEventListener('input', () => { brandLowTouched = true; });
+  $$('input[name=lowBy]', f).forEach(r => r.addEventListener('change', () => { lowByTouched = true; }));
   prevBK = curBK();
   el('catLow').addEventListener('input', () => { catLowTouched = true; });
   $$('.fstep button', f).forEach(b => b.addEventListener('click', () => { const n = b.closest('.fstep').querySelector('input').name; if (n === 'catLow') catLowTouched = true; if (n === 'tagLow') tagLowTouched = true; if (n === 'brandLow') brandLowTouched = true; }));
@@ -809,11 +822,17 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
       if (numOrNull(el('lowAt').value) === pd.low) el('lowAt').value = d.low;
       const q0 = f.querySelector('input[name=bq]');
       if (q0 && numOrNull(q0.value) === pd.stock) q0.value = d.stock;
-      const by = c.k === 'litter' ? 'cat' : 'item';
-      if (!['tag', 'brand'].includes(f.querySelector('input[name=lowBy]:checked').value)) f.querySelector(`input[name=lowBy][value=${by}]`).checked = true;
+      // 補貨提醒：還沒自己改過就換成這一類上次存的設定（沒有的話貓砂依類別、其他依單品）
+      if (!lowByTouched) {
+        const ld = lowDef[c.k], t = { lowAt: d.low }; applyLowDef(t, ld);
+        const by = t.lowBy || (c.k === 'litter' ? 'cat' : 'item');
+        f.querySelector(`input[name=lowBy][value=${by}]`).checked = true;
+        el('lowAt').value = t.lowAt ?? '';
+        if (by === 'tag') { if (t.tag && !tags.includes(t.tag)) tags.push(t.tag); setTag(t.tag); } else if (curTag) setTag('');
+      }
     }
     if (!catLowTouched) el('catLow').value = lowFor(c.k) ?? '';
-    el('sup_name').placeholder = `商品名稱，例如：${NAME_PH[c.k] || ''}`;
+    el('sup_name').placeholder = namePH(c.k);
     s.icon = null;
     if (!photo) $('#pv .supic').innerHTML = icOf(c.icon);
     // 規格：單位沒改過（空白或是上一類的預設）就換成這一類的預設
@@ -870,7 +889,10 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     e.preventDefault();
     const o = collect();
     if (!o.name) return toast('請先填款式／名稱');
-    await dbPut('supplies', o); await saveCatLow(o); await saveTagLow(o); await saveBrandLow(o); toast('已儲存');
+    await dbPut('supplies', o); await saveCatLow(o); await saveTagLow(o); await saveBrandLow(o);
+    const ld = await getLowDef(), nd = { lowBy: o.lowBy, lowAt: o.lowAt ?? null, ...(o.lowBy === 'tag' ? { tag: o.tag } : {}) };
+    if (JSON.stringify(ld[o.cat]) !== JSON.stringify(nd)) await dbPut('kv', { ...ld, [o.cat]: nd }, 'supLowDef');
+    toast('已儲存');
     location.hash = '#/supplies';
   };
   if (!isNew) {

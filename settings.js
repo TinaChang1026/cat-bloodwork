@@ -237,7 +237,7 @@ async function buildBackupData(inlinePhotos = true) {
   const settings = { weightUnit: await dbGet('kv', 'weightUnit').catch(() => null), ocrEngine: await dbGet('kv', 'ocrEngine').catch(() => null),
     catOrder: await dbGet('kv', 'catOrder').catch(() => null), supCats: await dbGet('kv', 'supCats').catch(() => null),
     supTags: await dbGet('kv', 'supTags').catch(() => null), supTagLow: await dbGet('kv', 'supTagLow').catch(() => null),
-    supBrandLow: await dbGet('kv', 'supBrandLow').catch(() => null) };
+    supBrandLow: await dbGet('kv', 'supBrandLow').catch(() => null), supLowDef: await dbGet('kv', 'supLowDef').catch(() => null) };
   const withPhoto = list => Promise.all(list.map(async o => ({ ...o, ...('photo' in o ? { photo: o.photo ? await blobToDataURL(o.photo) : null } : {}),
     ...(o.photoSrc instanceof Blob ? { photoSrc: await blobToDataURL(o.photoSrc) } : { photoSrc: undefined }),
     ...(o.pedPhoto instanceof Blob ? { pedPhoto: await blobToDataURL(o.pedPhoto) } : { pedPhoto: undefined }) })));

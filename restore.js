@@ -20,7 +20,7 @@ const RS_FIELD = { color: '顏色', size: '尿塊大小', count: '尿塊數量',
   ranges: '參考範圍', extras: '其他項目', units: '單位', brand: '品牌', stock: '數量', batches: '各批數量與效期', buys: '補貨紀錄', lastExp: '上次補貨效期', lowAt: '補貨門檻', lowBy: '補貨提醒', spec: '規格', specUnit: '規格單位', icon: '圖示',
   unit: '單位', cycleDays: '週期（天）', lastDone: '上次完成', expiry: '效期', openedAt: '開封日', openDays: '開封後期限', mode: '提醒方式', cat: '類別',
   log: '完成紀錄', history: '完成紀錄', lastUsed: '上次使用', useCat: '扣庫存類別', useQty: '扣庫存數量', catIds: '適用貓咪', catId: '貓咪', price: '價格',
-  items: '參考範圍與自訂項目', supCatLow: '物品類別補貨門檻', weightUnit: '體重單位', ocrEngine: '照片辨識引擎', catOrder: '貓咪排列順序', supCats: '物品類別', supTags: '物品標籤', supTagLow: '物品標籤補貨門檻', supBrandLow: '物品品牌補貨門檻', tag: '標籤' };
+  items: '參考範圍與自訂項目', supCatLow: '物品類別補貨門檻', weightUnit: '體重單位', ocrEngine: '照片辨識引擎', catOrder: '貓咪排列順序', supCats: '物品類別', supTags: '物品標籤', supTagLow: '物品標籤補貨門檻', supBrandLow: '物品品牌補貨門檻', supLowDef: '新增物品的補貨提醒預設', tag: '標籤' };
 
 // 比對用：key 排序的 JSON；空值（null、''、undefined）視為沒有這個欄位；照片比大小
 const rsEmpty = v => v === undefined || v === null || v === '';
@@ -134,7 +134,8 @@ async function rsBuild(sources, opt) {
         supCats: validSupCats(st.supCats),
         supTags: Array.isArray(st.supTags) && st.supTags.every(x => typeof x === 'string') ? st.supTags : null,
         supTagLow: st.supTagLow && typeof st.supTagLow === 'object' && !Array.isArray(st.supTagLow) ? st.supTagLow : null,
-        supBrandLow: st.supBrandLow && typeof st.supBrandLow === 'object' && !Array.isArray(st.supBrandLow) ? st.supBrandLow : null };
+        supBrandLow: st.supBrandLow && typeof st.supBrandLow === 'object' && !Array.isArray(st.supBrandLow) ? st.supBrandLow : null,
+        supLowDef: st.supLowDef && typeof st.supLowDef === 'object' && !Array.isArray(st.supLowDef) ? st.supLowDef : null };
       if (Object.values(s).some(x => x != null)) { settings = s; settingsFrom = src.label; }
     }
   }
@@ -183,7 +184,7 @@ async function rsBuild(sources, opt) {
     }
   }
   if (settings) {
-    const pset = { items: await dbGet('kv', 'items'), supCatLow: await dbGet('kv', 'supCatLow'), weightUnit: await dbGet('kv', 'weightUnit'), ocrEngine: await dbGet('kv', 'ocrEngine'), catOrder: await dbGet('kv', 'catOrder'), supCats: await dbGet('kv', 'supCats'), supTags: await dbGet('kv', 'supTags'), supTagLow: await dbGet('kv', 'supTagLow'), supBrandLow: await dbGet('kv', 'supBrandLow') };
+    const pset = { items: await dbGet('kv', 'items'), supCatLow: await dbGet('kv', 'supCatLow'), weightUnit: await dbGet('kv', 'weightUnit'), ocrEngine: await dbGet('kv', 'ocrEngine'), catOrder: await dbGet('kv', 'catOrder'), supCats: await dbGet('kv', 'supCats'), supTags: await dbGet('kv', 'supTags'), supTagLow: await dbGet('kv', 'supTagLow'), supBrandLow: await dbGet('kv', 'supBrandLow'), supLowDef: await dbGet('kv', 'supLowDef') };
     const cmp = Object.fromEntries(Object.keys(pset).filter(k => settings[k] != null).map(k => [k, pset[k]]));
     const bk = Object.fromEntries(Object.keys(cmp).map(k => [k, settings[k]]));
     const f = rsFields(cmp, bk);
@@ -478,7 +479,7 @@ async function rsApply(p, linked, prog) {
     await tx(['cats', 'reports', 'photos', 'events', 'supplies', 'kv'], 'readwrite', t => {
       puts.forEach(([s, v]) => t.objectStore(s).put(v));
       got.photos.forEach(ph => t.objectStore('photos').put(ph));
-      if (setRec) for (const k of ['items', 'supCatLow', 'weightUnit', 'ocrEngine', 'catOrder', 'supCats', 'supTags', 'supTagLow', 'supBrandLow']) if (setRec[k] != null) t.objectStore('kv').put(setRec[k], k);
+      if (setRec) for (const k of ['items', 'supCatLow', 'weightUnit', 'ocrEngine', 'catOrder', 'supCats', 'supTags', 'supTagLow', 'supBrandLow', 'supLowDef']) if (setRec[k] != null) t.objectStore('kv').put(setRec[k], k);
     });
     if (setRec && typeof _wUnit !== 'undefined') _wUnit = null;
     // 驗證：寫進去的資料都讀得到
