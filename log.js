@@ -71,8 +71,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
     <div class="muted small" id="lmore"></div>
     <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
     ${existing ? '<button type="button" class="btn danger block delbtn" data-a="del">刪除這筆紀錄</button>' : ''}
-    <datalist id="dietlist">${[...new Set(recent.filter(x => x.type === 'diet').map(x => x.title))].slice(0, 15).map(t => `<option value="${esc(t)}">`).join('')}</datalist>
-    <datalist id="medlist">${[...new Set(recent.filter(x => x.type === 'med').map(x => x.title))].slice(0, 15).map(t => `<option value="${esc(t)}">`).join('')}</datalist>
+    <datalist id="dietlist"></datalist><datalist id="medlist"></datalist>
   </form>`;
   document.body.appendChild(ov);
   document.body.classList.add('noscroll');
@@ -84,6 +83,13 @@ async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
 
   const pickHTML = p => `<div class="field lpick"><span class="muted small">${p.label}</span><div class="chips">${p.opts.map(o =>
     `<button type="button" class="chipbtn ${e[p.k] === o ? 'on' : ''} ${(p.abn || []).includes(o) ? 'abn' : ''}" data-pk="${p.k}" data-pv="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`;
+  // v180：最近用過的食物、藥名只列「這隻貓」的，用藥再分一般藥與皮下輸液（原本列出所有貓、輸液和藥混在一起）
+  const fillLists = () => {
+    const fluid = isFluid(e), mine = recent.filter(x => x.catId === e.catId && x.id !== e.id);
+    const opts = arr => [...new Set(arr.map(x => x.title.trim()))].slice(0, 15).map(t => `<option value="${esc(t)}">`).join('');
+    $('#dietlist', ov).innerHTML = opts(mine.filter(x => x.type === 'diet'));
+    $('#medlist', ov).innerHTML = opts(mine.filter(x => x.type === 'med' && isFluid(x) === fluid));
+  };
   const drawFields = () => {
     const c = LOG_CFG[e.type] || { title: '內容', titlePh: '例如：回診、剪指甲' }, fluid = isFluid(e), picks = c.picks || [];
     let h = '';
@@ -100,6 +106,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
     if (c.count) h += `<div class="frow lcount"><span>${c.count.label}<small class="muted">（選填）</small></span><div class="stepper"><button type="button" data-cnt="-1" aria-label="減少">−</button><b id="lcnt">${e.count ?? '—'}</b><button type="button" data-cnt="1" aria-label="增加">＋</button><span class="u">${c.count.unit}</span></div></div>`;
     picks.slice(e.type === 'med' ? 1 : 0).filter(p => !p.only || fluid).forEach(p => { h += pickHTML(p); });
     $('#lfields', ov).innerHTML = h;
+    fillLists();
     $('#lmore', ov).innerHTML = '';
   };
   const sync = () => { // 把畫面上的值存回 e
@@ -115,7 +122,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
     if (ev.target === ov || a === 'cancel') return close();
     if (a === 'full') { close(); return; }
     if (a === 'del' && await askConfirm(media.list.length ? '刪除這筆紀錄和它的附件？' : '刪除這筆紀錄？', { ok: '刪除', danger: true })) { await deleteEvent(e.id); close(); toast('已刪除'); route(); return; }
-    if (cb) { e.catId = cb.dataset.cat; $$('.sheetcats button', ov).forEach(b => b.classList.toggle('on', b === cb)); }
+    if (cb) { e.catId = cb.dataset.cat; $$('.sheetcats button', ov).forEach(b => b.classList.toggle('on', b === cb)); fillLists(); }
     if (t) {
       sync();
       if (t.dataset.t === 'weight') { close(); return openWeightSheet(e.catId); }

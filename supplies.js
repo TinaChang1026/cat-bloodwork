@@ -979,7 +979,7 @@ function careForm(s, isNew, cats, q) {
       <div class="chips-nav scroll" style="margin:0 0 12px">${CARE_PRESETS.map(p => `<button type="button" class="chipbtn ${s.preset === p.id ? 'on' : ''}" data-p="${p.id}">${icOf(p.icon, 'ic-s')} ${p.name}</button>`).join('')}
         <button type="button" class="chipbtn ${s.preset === 'blank' ? 'on' : ''}" data-p="blank">${icOf('shapes', 'ic-s')} 自訂</button></div>` : ''}
     <div class="card">
-      ${photoPick(photo, icon, `<input name="name" required value="${esc(s.name)}" placeholder="名稱，例如：全盆換砂" class="bigname">`)}
+      ${photoPick(photo, icon, `<input name="care_nm" required value="${esc(s.name)}" placeholder="名\u200b稱，例如：全盆換砂" class="bigname" autocomplete="off" autocorrect="off" spellcheck="false">`)}
       <div class="frow" style="margin-top:8px"><span>圖案</span><button type="button" class="icchoose" id="icpick"><span class="supic">${icOf(icon)}</span>更換 ›</button></div>
       <div class="frow" style="margin-top:8px"><span>多久一次</span>${stepperHTML('cycleDays', s.cycleDays ?? 30, '天', { label: '週期天數', fixed: 1 })}</div>
       <div class="chips" style="margin:2px 0 10px">${[7, 14, 30, 35, 60, 90].map(n => `<button type="button" class="chipbtn" data-days="${n}">${n} 天</button>`).join('')}</div>
@@ -1000,7 +1000,7 @@ function careForm(s, isNew, cats, q) {
     $('#cycprev').textContent = days > 0 && last ? `下次：${sDate(addDays(last, days))}（${dueTxt(addDays(last, days))}）` : '';
     $$('[data-days]', f).forEach(b => b.classList.toggle('on', +b.dataset.days === days));
     // 備品欄位已拿掉（v112）；舊資料的 stock／lowAt／unit 保留不動
-    $('#savehint').textContent = el('name').value.trim() ? '' : '請先填名稱';
+    $('#savehint').textContent = el('care_nm').value.trim() ? '' : '請先填名稱';
   };
   wireForm(f, sync);
   $$('[data-days]', f).forEach(b => b.onclick = () => { el('cycleDays').value = b.dataset.days; sync(); });
@@ -1012,7 +1012,7 @@ function careForm(s, isNew, cats, q) {
   });
   $('#icpick').onclick = () => pickIcon();
   // 「自訂」：已經是空白表單時直接開圖案選擇（原本只是重新載入同一個空白表單，看起來像沒反應）；選好後到名稱欄
-  const custom = () => { $$('[data-p]', f).forEach(b => b.classList.toggle('on', b.dataset.p === 'blank')); pickIcon(() => el('name').focus()); };
+  const custom = () => { $$('[data-p]', f).forEach(b => b.classList.toggle('on', b.dataset.p === 'blank')); pickIcon(() => el('care_nm').focus()); };
   $$('[data-p]', f).forEach(b => b.onclick = () => {
     if (b.dataset.p !== 'blank') return goReplace(`#/supply/new?t=care&p=${b.dataset.p}`);
     if (s.preset && s.preset !== 'blank') return goReplace('#/supply/new?t=care&p=blank&pick=1');
@@ -1024,7 +1024,7 @@ function careForm(s, isNew, cats, q) {
   f.onsubmit = async e => {
     e.preventDefault();
     const fd = new FormData(f), o = { ...s }, str = k => String(fd.get(k) || '').trim();
-    for (const k of ['name', 'lastDone', 'note']) o[k] = str(k);
+    for (const k of ['name', 'lastDone', 'note']) o[k] = str(k === 'name' ? 'care_nm' : k);
     for (const k of ['cycleDays']) o[k] = numOrNull(str(k));
     if (!o.name) return toast('請先填名稱');
     if (!(o.cycleDays > 0)) return toast('請設定多久一次');
@@ -1135,7 +1135,9 @@ function wireSuggest(f, pool, after) {
     name: () => { const b = norm(el('sup_brand').value).toLowerCase();
       return uniq(inCat().filter(x => !b || norm(x.brand).toLowerCase() === b).map(x => ({ v: norm(x.name), brand: norm(x.brand) }))); },
     // 規格：數字＋單位一起選
-    spec: () => uniq(inCat().map(x => ({ v: specOf(x), spec: numOf(x.spec), unit: x.specUnit || (SPEC_UNITS[catKeyOf(x)] || [''])[0] }))),
+    // v180：規格也只列同品牌（有填時）、同商品名稱（有填時）用過的，不會出現別款的容量
+    spec: () => { const b = norm(el('sup_brand').value).toLowerCase(), n = norm(el('sup_item').value).toLowerCase();
+      return uniq(inCat().filter(x => (!b || norm(x.brand).toLowerCase() === b) && (!n || norm(x.name).toLowerCase() === n)).map(x => ({ v: specOf(x), spec: numOf(x.spec), unit: x.specUnit || (SPEC_UNITS[catKeyOf(x)] || [''])[0] }))); },
   };
   for (const k of ['brand', 'name', 'spec']) {
     const inp = el({ spec: 'spec', brand: 'sup_brand', name: 'sup_item' }[k]), box = $('#sg-' + k, f);

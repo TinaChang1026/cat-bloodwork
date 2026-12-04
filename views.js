@@ -63,7 +63,7 @@ async function viewCatForm(id, q = new URLSearchParams()) {
       <button type="button" class="btn sm tint" id="avadj">調整位置</button>
       <button type="button" class="btn sm tint" id="avx">移除照片</button></div></div>
     <div class="w small" id="avbad" hidden></div>
-    <label class="field"><span>名字 *</span><input name="name" required value="${esc(c.name)}"></label>
+    <label class="field"><span>名&#8203;字 *</span><input name="pet_nm" required value="${esc(c.name)}" autocomplete="off" autocorrect="off" spellcheck="false"></label>
     <label class="field"><span>生日<em class="opt">選填</em></span><input name="birthday" type="date" value="${esc(c.birthday)}"></label>
     <div class="field"><span>性別<em class="opt">選填</em></span>${pillsHTML('gender', [['公', '公'], ['母', '母']], sexG)}</div>
     <div class="field"><span>結紮<em class="opt">選填</em></span>${pillsHTML('neut', [['yes', '已結紮'], ['no', '未結紮']], sexG ? (sexN ? 'yes' : 'no') : '')}
@@ -88,7 +88,7 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     <div class="savebar"><button class="btn primary">儲存</button></div>
   </form>`, { title: id ? '編輯貓咪' : '新增貓咪', back: fromHome ? '#/?edit=1' : fromInfo ? `#/cat/${id}/info` : id ? catURL(id) : '#/' });
   const drawAv = () => {
-    $('#av').innerHTML = avatarHTML({ ...c, name: $('input[name=name]').value || c.name || '?', photo }, 96);
+    $('#av').innerHTML = avatarHTML({ ...c, name: $('input[name=pet_nm]').value || c.name || '?', photo }, 96);
     $('#avx').hidden = $('#avadj').hidden = !photo;
   };
   drawAv();
@@ -102,7 +102,7 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     w.hidden = false;
     w.textContent = srcOk ? '大頭照讀不到了，按「調整位置」重新裁切一次就能修好。' : '大頭照讀不到了，請按「選大頭照」重新選一張。';
   })();
-  $('input[name=name]').oninput = drawAv;
+  $('input[name=pet_nm]').oninput = drawAv;
   // 血統證明照片（選填欄位 pedPhoto，存在貓咪資料裡，備份會一起帶）
   let pedPhoto = c.pedPhoto instanceof Blob ? c.pedPhoto : null;
   const drawPed = () => {
@@ -174,7 +174,7 @@ async function viewCatForm(id, q = new URLSearchParams()) {
   $('#f').onsubmit = async e => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    for (const k of ['name', 'birthday', 'breed', 'note', 'recheckMonths', 'chip']) c[k] = String(fd.get(k) || '').trim();
+    for (const k of ['name', 'birthday', 'breed', 'note', 'recheckMonths', 'chip']) c[k] = String(fd.get(k === 'name' ? 'pet_nm' : k) || '').trim();   // v180：欄位不叫 name，iPhone 才不會跳出自動填寫聯絡人
     const g = fd.get('gender') || '';
     c.sex = g ? g + (fd.get('neut') === 'yes' ? '（已結紮）' : '') : '';
     // 血統證明（選填欄位，舊資料沒有）：沒填就不存

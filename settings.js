@@ -181,7 +181,7 @@ async function viewRangeSettings() {
     <div class="card"><h2>新增自訂項目</h2>
       <form id="addf">
         <label class="field"><span>縮寫 *（例：UPC）</span><input name="abbr" required></label>
-        <label class="field"><span>中文名稱</span><input name="name"></label>
+        <label class="field"><span>中文名&#8203;稱</span><input name="zh_lbl" autocomplete="off" autocorrect="off" spellcheck="false"></label>
         <label class="field"><span>單位</span><input name="unit"></label>
         <div class="row-between"><label class="field" style="flex:1"><span>下限</span><input name="lo" inputmode="decimal"></label>
         <label class="field" style="flex:1"><span>上限</span><input name="hi" inputmode="decimal"></label></div>
@@ -211,7 +211,7 @@ async function viewRangeSettings() {
     const fd = new FormData(e.target), abbr = String(fd.get('abbr')).trim();
     const cur = collect();
     if (cur.some(i => i.abbr.toUpperCase() === abbr.toUpperCase())) return alert('已經有這個項目了');
-    cur.push({ key: 'C_' + abbr.toUpperCase(), abbr, name: String(fd.get('name') || '').trim() || abbr, unit: String(fd.get('unit') || '').trim(),
+    cur.push({ key: 'C_' + abbr.toUpperCase(), abbr, name: String(fd.get('zh_lbl') || '').trim() || abbr, unit: String(fd.get('unit') || '').trim(),
       lo: numOrNull(fd.get('lo')), hi: numOrNull(fd.get('hi')), group: fd.get('group'), custom: true });
     await dbPut('kv', cur, 'items'); toast('已新增'); viewRangeSettings();
   };
