@@ -189,7 +189,7 @@ async function allReminders() {
     if (due && due >= t) out.push({ uid: `due-${c.id}-${due}`, title: `${c.name} 血檢`, date: due, alarmDays: 3 });
     // 疫苗／驅蟲：前一天和當天早上 9 點各提醒一次；已過期的放在今天
     vaxDue(ctx.events).forEach(x => out.push({ uid: `vax-${x.e.id}-${x.date}`, title: `${c.name} ${x.label}`, date: x.date < t ? t : x.date,
-      desc: '在 app 按「完成了」記錄實際日期。間隔請以獸醫建議為準。', alarms: ['-PT15H', 'PT9H'] }));
+      desc: '在 app 按「已完成」記錄實際日期。間隔請以獸醫建議為準。', alarms: ['-PT15H', 'PT9H'] }));
   }
   for (const s of await dbAll('supplies')) {
     if (typeof isDone === 'function' && isDone(s)) continue;
@@ -240,7 +240,7 @@ function vaxDue(events) {
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 function vaxDueTxt(d) { const n = daysBetween(today(), d); return n > 0 ? `還有 ${n} 天` : n === 0 ? '就是今天' : `已過 ${-n} 天`; }
-// 「完成了」：開新增紀錄，帶入同一個項目，日期預設今天（可改成實際完成的日期）
+// 「已完成」：開新增紀錄，帶入同一個項目，日期預設今天（可改成實際完成的日期）
 const vaxDoneURL = (catId, e) => `#/event/new?cat=${catId}&type=vaccine&item=${e.vaxItem}&done=1${e.vaxItem === 'other' && e.title ? '&title=' + encodeURIComponent(e.title) : ''}`;
 async function vaxStopRemind(e) {
   const cur = await dbGet('events', e.id);
@@ -265,11 +265,11 @@ async function vaxDailyPopup(force = false) {
   const rows = () => list.map((x, i) => `<div class="vaxrow" data-i="${i}">${avatarHTML(x.cat, 40)}
       <div class="vx-main"><b>${esc(x.cat.name)}・${esc(x.label)}</b><span class="${x.date < t ? 'flag-H' : ''}">預定 ${fmtDate(x.date)}，${vaxDueTxt(x.date)}</span>
         <button type="button" class="linkbtn small" data-a="stop">不再提醒</button></div>
-      <button type="button" class="btn primary sm" data-a="done">完成了</button></div>`).join('');
+      <button type="button" class="btn primary sm" data-a="done">已完成</button></div>`).join('');
   ov.innerHTML = `<div class="sheet" role="dialog" aria-label="疫苗／驅蟲提醒">
     <div class="grab"></div>
     <h2 style="margin:0 0 4px">${ic('bell', 'ic-s')} 疫苗／驅蟲提醒</h2>
-    <p class="muted small" style="margin:0 0 10px">按「完成了」記錄實際完成的日期，就不會再提醒。還沒完成的話，明天打開 app 會再提醒一次。</p>
+    <p class="muted small" style="margin:0 0 10px">按「已完成」記錄實際完成的日期，就不會再提醒。還沒完成的話，明天打開 app 會再提醒一次。</p>
     <div class="vaxlist">${rows()}</div>
     <div class="btnrow"><button type="button" class="btn" data-a="later">今天先不要</button></div></div>`;
   document.body.appendChild(ov);

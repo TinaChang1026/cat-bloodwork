@@ -139,7 +139,7 @@ function careCard(s) {
         ${nx ? `<div class="cnext">預計下次：${fmtDate(nx)}</div>` : ''}
         ${info ? `<div class="muted small">${info}</div>` : ''}
         ${other.length ? `<div class="sbad">${badgesHTML(other)}</div>` : ''}</div>
-      <button type="button" class="btn sm primary nowrap" data-act="done">標記完成</button></div>
+      <button type="button" class="btn sm primary nowrap" data-act="done">已完成</button></div>
   </div>`;
 }
 
@@ -206,7 +206,7 @@ async function viewSupplies(q) {
   });
 }
 
-/* ---------- 定期照護按「完成了」：記日期，順便從庫存扣掉這次用的（例如換砂用了哪一款貓砂） ---------- */
+/* ---------- 定期照護按「已完成」：記日期，順便從庫存扣掉這次用的（例如換砂用了哪一款貓砂） ---------- */
 async function openCareDone(s, after) {
   const [all, catLow] = await Promise.all([dbAll('supplies'), getCatLow()]);
   const uc = s.useCat ? supplyCat(s.useCat) : null;
@@ -504,7 +504,7 @@ function careForm(s, isNew, cats, q) {
     $$('[data-days]', f).forEach(b => b.classList.toggle('on', +b.dataset.days === days));
     $('#useq').hidden = !uc;
     $('#useq .u').textContent = uc ? supplyCat(uc).unit : '';
-    $('#usenote').textContent = uc ? `按「標記完成」時會列出庫存裡的${supplyCat(uc).label}，選這次用了哪一款、幾${supplyCat(uc).unit}` : '';
+    $('#usenote').textContent = uc ? `按「已完成」時會列出庫存裡的${supplyCat(uc).label}，選這次用了哪一款、幾${supplyCat(uc).unit}` : '';
     $$('.fstep .u:not([data-fixed])', f).forEach(u => { if (u.closest('#useq')) return; u.textContent = el('unit').value; });
     $('#savehint').textContent = el('name').value.trim() ? '' : '請先填名稱';
   };

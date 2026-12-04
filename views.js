@@ -179,19 +179,19 @@ async function tabOverview(ctx) {
       return `<button type="button" class="tday ${list.length ? 'has' : ''}" data-logadd="${k}" data-cat="${cat.id}"><span class="evi">${icOf(t.icon)}</span>
         <b>${t.label}</b><small>${list.length ? `${list.length} 次${lt ? '・' + lt : ''}` : '尚未紀錄'}</small></button>`;
     }).join('')}</div>`;
-  // ③ 近期照護事項：下次血檢、疫苗／驅蟲、用品的定期照護（適用這隻貓或沒指定貓的）
+  // ③ 近期照護事項：下次血檢、疫苗／驅蟲、用品的定期照護（適用這隻貓或沒指定貓的）。每一項都有「已完成」，可以提早做
   const todo = [];
   const due = nextDue(ctx);
-  if (due) todo.push({ date: due, icon: 'drop', title: '定期血檢', sub: `每 ${cat.recheckMonths} 個月`, done: `<a class="btn primary sm" href="#/report/new?cat=${cat.id}">新增報告</a>` });
-  vaxDue(events).forEach(x => todo.push({ date: x.date, icon: 'syringe', title: x.label, sub: '疫苗／驅蟲', done: `<a class="btn primary sm" href="${vaxDoneURL(cat.id, x.e)}">標記完成</a>` }));
+  if (due) todo.push({ date: due, icon: 'drop', title: '定期血檢', sub: `每 ${cat.recheckMonths} 個月`, done: c => `<a class="btn ${c} sm" href="#/report/new?cat=${cat.id}">已完成</a>` });
+  vaxDue(events).forEach(x => todo.push({ date: x.date, icon: 'syringe', title: x.label, sub: '疫苗／驅蟲', done: c => `<a class="btn ${c} sm" href="${vaxDoneURL(cat.id, x.e)}">已完成</a>` }));
   (await dbAll('supplies')).filter(s => isCare(s) && nextCycle(s) && (!(s.catIds || []).length || s.catIds.includes(cat.id)))
-    .forEach(s => todo.push({ date: nextCycle(s), icon: s.icon || 'cycle', title: s.name, sub: (s.catIds || []).length ? '用品' : '用品・共用', done: `<button type="button" class="btn primary sm" data-caredone="${s.id}">標記完成</button>` }));
+    .forEach(s => todo.push({ date: nextCycle(s), icon: s.icon || 'cycle', title: s.name, sub: (s.catIds || []).length ? '用品' : '用品・共用', done: c => `<button type="button" class="btn ${c} sm" data-caredone="${s.id}">已完成</button>` }));
   todo.sort((a, b) => a.date.localeCompare(b.date));
   const soon = todo.filter(x => daysBetween(t0, x.date) <= 30), later = todo.filter(x => !soon.includes(x));
   const row = x => { const n = daysBetween(t0, x.date);
     return `<div class="todo ${n < 0 ? 'bad' : n <= 3 ? 'warn' : ''}"><span class="evi">${icOf(x.icon)}</span>
       <div class="tmain"><b>${esc(x.title)}</b><div class="muted small">${fmtDate(x.date)}・${esc(x.sub)}</div></div>
-      ${n <= 0 ? `<span class="tact"><span class="tdays">${n < 0 ? `過了 ${-n} 天` : '今天'}</span>${x.done}</span>` : `<span class="tdays">${n} 天後</span>`}</div>`; };
+      <span class="tact"><span class="tdays">${n < 0 ? `過了 ${-n} 天` : n === 0 ? '今天' : `${n} 天後`}</span>${x.done(n <= 3 ? 'primary' : 'tint')}</span></div>`; };
   h += `<div class="sec row-between"><span>近期照護事項</span><a href="#/event/new?cat=${cat.id}&type=vaccine">＋ 疫苗／驅蟲</a></div>
     <div class="card todos">${soon.length ? soon.map(row).join('') : `<div class="muted small" style="padding:4px 0">30 天內沒有待辦事項</div>`}
     ${later.length ? `<details class="tlater"><summary class="muted small">之後還有 ${later.length} 項</summary>${later.map(row).join('')}</details>` : ''}

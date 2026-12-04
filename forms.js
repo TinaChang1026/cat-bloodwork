@@ -4,7 +4,7 @@
 /* ================= 事件表單 ================= */
 async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchParams()) {
   const e = id ? await dbGet('events', id) : { id: uid(), catId, date: date || today(), type: evType(type).k === type ? type : 'visit', title: '', note: '', value: null, isRange: isRange === '1', endDate: '' };
-  // 從提醒按「完成了」進來：帶入同一個項目，日期預設今天
+  // 從提醒按「已完成」進來：帶入同一個項目，日期預設今天
   const doneFlow = !id && q.get('done') === '1';
   if (!id && vaxItem(q.get('item'))) { e.vaxItem = q.get('item'); if (q.get('title')) e.title = q.get('title'); }
   if (!e) return (location.hash = '#/');
