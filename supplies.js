@@ -228,8 +228,10 @@ async function supplyAlerts() {
 const badgesHTML = st => st.map(x => `<span class="badge ${x.cls || x.lv}">${x.icon ? icOf(x.icon, 'ic-s') + ' ' : ''}${x.text}</span>`).join('');
 const supIcon = s => s.photo ? `<img class="supimg" src="${blobURL(s.photo)}" alt="">` : `<span class="supic" aria-hidden="true">${icOf(s.icon || supplyCat(s.cat).icon)}</span>`;
 
-function stockRow(s, catsById) {
+function stockRow(s, catsById, ttot = {}) {
   const c = supplyCat(s.cat), stock = numOf(s.stock), st = supplyStatus(s).filter(x => x.lv !== 'muted');
+  // v171：依標籤提醒、這個標籤合計已到門檻時，卡片上也顯示（原本只在最上方「標籤合計」卡，看物品時看不到）
+  if (!isDone(s)) remTags(s).forEach(t => { const v = ttot[t]; if (v && v.isLow) st.unshift({ lv: 'warn', icon: 'warn', text: esc(lowMsg(t, v)) }); });
   const forCats = (s.catIds || []).map(id => catsById[id]?.name).filter(Boolean), nb = batchesOf(s).length, unit = s.unit || c.unit;
   const meta = [
     specTxt(s),
@@ -331,7 +333,7 @@ async function viewSupplies(q) {
         ${bl.length ? `<div class="card tagsum brandsum">${bl.map(b => `<div class="tsrow ${b.isLow ? 'low' : ''}"><b>${esc(b.name.slice(0, -c.label.length - 1))}</b><span class="muted small">品牌合計・${b.n} 款</span>
           <span class="tsv">${b.mixed ? '單位不一致，無法加總' : `${fmtNum(b.total)} ${esc(b.unit)}${b.low != null ? `<small>／門檻 ${fmtNum(b.low)}</small>` : ''}`}</span>
           ${b.isLow ? `<div class="tsbad">${lowBadge(b.name, b)}</div>` : ''}</div>`).join('')}</div>` : ''}
-        <div class="card slist">${items.map(s => stockRow(s, catsById)).join('') || `<div class="muted small" style="padding:8px 0">目前沒有庫存</div>`}</div></div>`;
+        <div class="card slist">${items.map(s => stockRow(s, catsById, ttot)).join('') || `<div class="muted small" style="padding:8px 0">目前沒有庫存</div>`}</div></div>`;
     }).join('');
     h += groups || `<div class="empty"><div class="big">${ic('box')}</div>${stockAll.length ? '沒有符合的品項' : '還沒有庫存紀錄<br>記下家裡有哪些貓砂、飼料、罐頭，<br>快用完時提醒補貨'}</div>`;
     if (nDone) h += `<label class="check showdone"><input type="checkbox" id="done" ${showDone ? 'checked' : ''}> 顯示已用完（${nDone}）</label>`;
