@@ -632,7 +632,8 @@ const specTxt = s => SPEC_UNITS[s.cat] && numOf(s.spec) != null ? `${fmtNum(numO
 // 範例不含容量（容量填在「規格」）
 const NAME_PH = { litter: '混合豆腐砂', dry: '室內成貓配方', can: '雞肉主食罐', wet: '鮪魚主食餐包', snack: '雞肉凍乾',
   supplement: '益生菌粉', medicine: '眼藥水', goods: '飲水機濾芯' };
-const namePH = k => NAME_PH[k] ? `商品名稱，例如：${NAME_PH[k]}` : '商品名稱';
+// v179：「名稱」中間夾零寬字元，iPhone 才不會把它當成姓名欄位跳出「自動填寫聯絡人」（欄位 name 也不含 name）
+const namePH = k => NAME_PH[k] ? `商品名\u200b稱，例如：${NAME_PH[k]}` : '商品名\u200b稱';
 // 補貨提醒的預設：各類別記住上次存的設定（v156，kv supLowDef { 類別: { lowBy, lowAt, tag } }）
 async function getLowDef() { return (await dbGet('kv', 'supLowDef')) || {}; }
 
@@ -658,7 +659,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     <div class="flabel">商品資訊</div>
     <div class="card">
       ${photoPick(photo, s.icon || supplyCat(s.cat).icon, `<div class="sgwrap"><input type="search" name="sup_brand" value="${esc(s.brand || '')}" placeholder="品牌（選填）" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="next"><div class="sugg" id="sg-brand" hidden></div></div>
-        <div class="sgwrap" style="margin-top:6px"><input type="search" name="sup_name" required value="${esc(s.name)}" placeholder="${namePH(s.cat)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"><div class="sugg" id="sg-name" hidden></div></div>`)}
+        <div class="sgwrap" style="margin-top:6px"><input type="search" name="sup_item" required value="${esc(s.name)}" placeholder="${namePH(s.cat)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"><div class="sugg" id="sg-name" hidden></div></div>`)}
       <div id="specrow" class="specrow" ${SPEC_UNITS[s.cat] ? '' : 'hidden'}>
         <div class="spechd">規格<small>（選填）</small></div>
         <div class="specin"><div class="sgwrap"><input name="spec" inputmode="decimal" autocomplete="off" value="${numOf(s.spec) != null ? esc(String(s.spec)) : ''}" placeholder="例如 1.8" aria-label="規格"><div class="sugg" id="sg-spec" hidden></div></div>
@@ -765,7 +766,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     if (bk !== prevBK) { if (bk && !brandLowTouched && (bk in brandLow || btots[bk])) el('brandLow').value = brandLowFor(bk) ?? ''; prevBK = bk; }
     // 同品牌同商品已經存過標籤：自動帶入（還沒自己點過標籤時）
     if (!tagsTouched && !curTags.length) {
-      const twin = all.find(x => x.id !== s.id && !isCare(x) && el('sup_name').value.trim() && sameProduct(x, { brand: el('sup_brand').value, name: el('sup_name').value }) && tagsOf(x).length);
+      const twin = all.find(x => x.id !== s.id && !isCare(x) && el('sup_item').value.trim() && sameProduct(x, { brand: el('sup_brand').value, name: el('sup_item').value }) && tagsOf(x).length);
       if (twin) { curTags = tagsOf(twin); curTags.forEach(t => { if (!tags.includes(t)) tags.push(t); }); tagUI(); }
     }
     drawThr();
@@ -798,7 +799,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
       if (units.size > 1) note += `\n同類商品的單位不一致（${[...units].join('、')}），單位不同無法加總，請改成相同單位。`;
     }
     $('#lownote').textContent = note;
-    const okName = !!el('sup_name').value.trim(), okTag = by !== 'tag' || curTags.length > 0, okBrand = by !== 'brand' || !!bk;
+    const okName = !!el('sup_item').value.trim(), okTag = by !== 'tag' || curTags.length > 0, okBrand = by !== 'brand' || !!bk;
     $('#savebtn').disabled = !(okName && okTag && okBrand);
     $('#savehint').textContent = !okName ? '請輸入商品名稱' : !okTag ? '依標籤提醒要選標籤' : !okBrand ? '依品牌提醒要填品牌' : '';
   };
@@ -883,7 +884,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
       }
     }
     if (!catLowTouched) el('catLow').value = lowFor(c.k) ?? '';
-    el('sup_name').placeholder = namePH(c.k);
+    el('sup_item').placeholder = namePH(c.k);
     s.icon = null;
     if (!photo) $('#pv .supic').innerHTML = icOf(c.icon);
     // 規格：單位沒改過（空白或是上一類的預設）就換成這一類的預設
@@ -906,7 +907,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   const collect = () => {
     const fd = new FormData(f), o = { ...s }, str = k => String(fd.get(k) || '').trim();
     for (const k of ['cat', 'unit', 'date', 'store', 'expiry', 'openedAt', 'note']) o[k] = str(k);
-    o.name = str('sup_name'); o.brand = str('sup_brand');
+    o.name = str('sup_item'); o.brand = str('sup_brand');
     for (const k of ['lowAt', 'price', 'openDays', 'qtyBought']) o[k] = numOrNull(str(k));
     const rows = bRows().map(x => ({ qty: x.qty, expiry: x.expiry }));
     if (rows.some(x => x.qty != null)) setBatches(o, rows);
@@ -1130,13 +1131,14 @@ function wireSuggest(f, pool, after) {
   const lists = {
     brand: () => uniq(inCat().map(x => ({ v: norm(x.brand) }))),
     // 商品名稱：品牌相同的排前面；選了會順便帶入品牌（品牌還沒填時）
+    // v179：品牌有填時只列同類別、同品牌（不分大小寫）記錄過的商品名稱；品牌還沒填時列出這一類全部，選了順便帶入品牌
     name: () => { const b = norm(el('sup_brand').value).toLowerCase();
-      return uniq(inCat().map(x => ({ v: norm(x.name), brand: norm(x.brand), hit: b && norm(x.brand).toLowerCase() === b ? 1 : 0 }))); },
+      return uniq(inCat().filter(x => !b || norm(x.brand).toLowerCase() === b).map(x => ({ v: norm(x.name), brand: norm(x.brand) }))); },
     // 規格：數字＋單位一起選
     spec: () => uniq(inCat().map(x => ({ v: specOf(x), spec: numOf(x.spec), unit: x.specUnit || (SPEC_UNITS[catKeyOf(x)] || [''])[0] }))),
   };
   for (const k of ['brand', 'name', 'spec']) {
-    const inp = el(k === 'spec' ? 'spec' : 'sup_' + k), box = $('#sg-' + k, f);
+    const inp = el({ spec: 'spec', brand: 'sup_brand', name: 'sup_item' }[k]), box = $('#sg-' + k, f);
     if (!inp || !box) continue;
     let hideT = 0;
     const show = () => {
