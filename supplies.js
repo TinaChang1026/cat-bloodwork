@@ -378,11 +378,10 @@ async function openCareDone(s, after) {
   };
 }
 
-/* ---------- 補貨：記一批（數量＋有效期限），和現有某批同一天到期就合併；購買資訊選填，存在 buys ---------- */
+/* ---------- 補貨：記一批（數量＋有效期限），和現有某批同一天到期就合併；補貨紀錄存在 buys（快速面板不填購買資訊） ---------- */
 async function openRestock(s, after) {
-  const all = await dbAll('supplies'), unit = s.unit || supplyCat(s.cat).unit, bl = batchesOf(s);
+  const unit = s.unit || supplyCat(s.cat).unit, bl = batchesOf(s);
   const defExp = s.lastExp || (bl.length ? bl[bl.length - 1].expiry : s.expiry) || '';
-  const stores = [...new Set(all.flatMap(x => [x.store, ...(x.buys || []).map(b => b.store)]).map(v => (v || '').trim()).filter(Boolean))];
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
   ov.innerHTML = `<form class="sheet rstock" role="dialog" aria-label="補貨"><div class="grab"></div>
@@ -391,12 +390,6 @@ async function openRestock(s, after) {
     <div class="frow" style="border-top:0"><span>數量</span>${stepperHTML('qty', 1, unit, { label: '補貨數量' })}</div>
     ${dateRow('有效期限', 'expiry', defExp, '依包裝標示，可不填')}
     <div class="muted small" id="rshint" style="margin:4px 0 8px"></div>
-    <details class="card opt"><summary><span class="sumt">${ic('cart')} 購買資訊</span><small id="rsbuy">選填</small></summary>
-      ${dateRow('購買日期', 'date', '')}
-      <div class="frow"><span>金額</span><input name="price" inputmode="decimal" placeholder="$" class="short"></div>
-      <label class="field" style="margin:8px 0 0"><span>購買通路</span><input name="store" list="rsstores" placeholder="選擇或輸入購買通路"></label>
-      <datalist id="rsstores">${stores.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
-    </details>
     <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">補貨</button></div>
   </form>`;
   document.body.appendChild(ov);
@@ -409,8 +402,6 @@ async function openRestock(s, after) {
     $('#rshint', ov).textContent = !q ? '請填數量'
       : same ? `和現有${exp ? ` ${sDate(exp)} 到期` : '沒填效期'}的那批（${fmtNum(same.qty)} ${unit}）合併，補完共 ${total} ${unit}`
       : bl.length ? `新增一批${exp ? `（${sDate(exp)} 到期）` : ''}，補完共 ${total} ${unit}、分 ${bl.length + 1} 批` : `補完共 ${total} ${unit}`;
-    const price = numOf(el('price').value);
-    $('#rsbuy', ov).textContent = [price != null ? `$${fmtNum(price)}` : '', el('store').value.trim()].filter(Boolean).join(' · ') || '選填';
     f.querySelector('.cbar .primary').disabled = !q;
   };
   $$('.fstep button', f).forEach(b => b.onclick = () => { const i = b.parentElement.querySelector('input'); i.value = fmtNum(Math.max(0, (numOf(i.value) ?? 0) + +b.dataset.d)); sync(); });
@@ -423,10 +414,10 @@ async function openRestock(s, after) {
     if (!(q > 0)) return;
     const cur = await dbGet('supplies', s.id);
     if (!cur) return close();
-    const exp = el('expiry').value, price = numOrNull(el('price').value), store = el('store').value.trim(), date = el('date').value;
+    const exp = el('expiry').value;
     setBatches(cur, [...batchesOf(cur), { qty: q, expiry: exp }]);
     cur.lastExp = exp;
-    cur.buys = [...(cur.buys || []), { date, at: today(), qty: q, expiry: exp, price, store }].slice(-50);
+    cur.buys = [...(cur.buys || []), { at: today(), qty: q, expiry: exp }].slice(-50);
     await dbPut('supplies', cur);
     toast(`已補貨 ${fmtNum(q)} ${cur.unit || unit}，共 ${fmtNum(cur.stock)}`);
     close();
