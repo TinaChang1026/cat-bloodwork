@@ -4,12 +4,12 @@
 const SUPPLY_CATS = [
   { k: 'litter', label: '貓砂', icon: 'litter', unit: '包' },
   { k: 'dry', label: '乾糧', icon: 'bowl', unit: '包' },
-  { k: 'can', label: '罐頭', icon: 'can', unit: '罐' },
+  { k: 'can', label: '罐頭', icon: 'tinfish', unit: '罐' },
   { k: 'wet', label: '餐包', icon: 'pouch', unit: '包' },
   { k: 'snack', label: '零食', icon: 'fish', unit: '包' },
-  { k: 'supplement', label: '保健品', icon: 'bottle', unit: '瓶' },
-  { k: 'medicine', label: '藥品', icon: 'pill', unit: '盒' },
-  { k: 'goods', label: '日用品', icon: 'comb', unit: '個' },
+  { k: 'medicine', label: '醫療用品', icon: 'heartplus', unit: '盒' },
+  { k: 'supplement', label: '保健品', icon: 'pill', unit: '瓶' },
+  { k: 'goods', label: '日用品', icon: 'cart', unit: '個' },
   { k: 'other', label: '其他', icon: 'shapes', unit: '個' },
 ];
 const supplyCat = k => SUPPLY_CATS.find(c => c.k === k) || SUPPLY_CATS[SUPPLY_CATS.length - 1];
