@@ -1589,3 +1589,5 @@ body.setmode:not(:has(.savebar)):not(:has(.rsbar)):not(:has(.fab)) { padding-bot
 .tagadd[hidden] { display: none; }
 .brandsum { margin-bottom: 8px; }
 .brandsum .tsrow b { font-size: 15px; }
+/* v154 「＋ 再加一批」上下留一樣的空間，不貼著下面的分隔線 */
+#badd { display: inline-flex; align-items: center; margin: 4px 0 0; padding: 10px 0 14px; line-height: 1.2; }
