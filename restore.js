@@ -268,7 +268,8 @@ function rsViewDiff() {
     <div class="rshd"><b>選擇還原項目</b>${cnt('missing') ? '<button type="button" class="btn sm tint" id="rsallm">選取所有可還原</button>' : ''}</div>
     <div id="rscats"></div>
     <p class="muted small rsfoot">未選取的資料保持目前版本；僅在本機的 ${nOnly} 筆不會變動。內容不同的每一筆都要選「保留目前」或「使用備份」。</p>`}
-    <div class="rsbar"><span id="rsinfo" class="muted small"></span><button type="button" class="btn primary" id="rsnext">下一步</button></div>`,
+    ${m.items.length ? '<div class="rsbar"><span id="rsinfo" class="muted small"></span><button type="button" class="btn primary" id="rsnext">下一步</button></div>'
+      : `<div class="rsbar"><a class="btn primary" href="${m.opt.source === 'file' ? '#/settings' : '#/restore'}">${m.opt.source === 'file' ? '完成' : '選其他備份'}</a></div>`}`,
     { title: '還原備份', back: m.opt.source === 'file' ? '#/settings' : '#/restore' });
   document.body.classList.add('formmode');
   rsDrawCats();
@@ -279,7 +280,7 @@ function rsViewDiff() {
     const all = vis.every(it => m.sel.get(it.key));
     vis.forEach(it => rsSetMiss(it, !all)); rsDrawCats();
   });
-  $('#rsnext').onclick = () => { location.hash = '#/restore/confirm'; };
+  $('#rsnext')?.addEventListener('click', () => { location.hash = '#/restore/confirm'; });
   const box = $('#rscats');
   box?.addEventListener('click', e => {
     const h = e.target.closest('[data-open]');

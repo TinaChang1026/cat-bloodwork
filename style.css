@@ -1160,3 +1160,9 @@ a.orow { text-decoration: none; }
 .evhead h2 { margin: 0 0 4px; }
 .evhead .muted { margin-top: 2px; }
 .evnote { white-space: pre-wrap; line-height: 1.65; font-size: 16px; word-break: break-word; }
+
+/* ===== v85 還原底部按鈕列 ===== */
+.rsbar { background: var(--bg); align-items: center; margin-top: 16px; }
+.rsbar span { font-size: 14px; line-height: 1.4; }
+.rsbar .btn { min-height: 48px; display: flex; align-items: center; justify-content: center; }
+.rsbar span:empty { display: none; }
