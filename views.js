@@ -47,6 +47,7 @@ async function viewHome(q = new URLSearchParams()) {
 /* ================= 貓咪資料表單 ================= */
 async function viewCatForm(id, q = new URLSearchParams()) {
   const fromHome = q.get('from') === 'home';   // 從首頁「編輯資料」進來：返回、儲存後都回到編輯清單
+  const fromInfo = id && q.get('from') === 'info';   // 從「基本資料」頁進來：回到基本資料
   const c = id ? await dbGet('cats', id) : { id: uid(), name: '', birthday: '', sex: '', breed: '', note: '', recheckMonths: '6' };
   if (!c) return (location.hash = '#/');
   // photo＝裁切後的大頭照（列表用）；photoSrc＝原始照片（壓縮過）、photoCrop＝裁切位置，「調整位置」才看得到完整照片
@@ -71,7 +72,7 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     <label class="field"><span>備註（病史、用藥等）</span><textarea name="note">${esc(c.note)}</textarea></label>
     ${id ? `<button type="button" id="del" class="btn danger block delbtn">刪除這隻貓和所有資料</button>` : ''}
     <div class="savebar"><button class="btn primary">儲存</button></div>
-  </form>`, { title: id ? '編輯貓咪' : '新增貓咪', back: fromHome ? '#/?edit=1' : id ? catURL(id) : '#/' });
+  </form>`, { title: id ? '編輯貓咪' : '新增貓咪', back: fromHome ? '#/?edit=1' : fromInfo ? `#/cat/${id}/info` : id ? catURL(id) : '#/' });
   const drawAv = () => {
     $('#av').innerHTML = avatarHTML({ ...c, name: $('input[name=name]').value || c.name || '?', photo }, 96);
     $('#avx').hidden = $('#avadj').hidden = !photo;
@@ -111,7 +112,7 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     c.photo = photo;
     if (photoSrc) { c.photoSrc = photoSrc; c.photoCrop = photoCrop; } else { delete c.photoSrc; delete c.photoCrop; }
     await dbPut('cats', c);
-    location.hash = fromHome ? '#/?edit=1' : catURL(c.id);
+    location.hash = fromHome ? '#/?edit=1' : fromInfo ? `#/cat/${c.id}/info` : catURL(c.id);
   };
   if (id) $('#del').onclick = async () => {
     if (!await askConfirm(`確定刪除「${c.name}」和牠的所有報告、事件？無法復原。`, { ok: '刪除', danger: true })) return;
@@ -130,13 +131,47 @@ async function viewCat(id, q) {
   const allCats = sortCats(await dbAll('cats'));
   const strip = allCats.length > 1 ? `<nav class="catstrip" aria-label="切換貓咪">${allCats.map(o =>
     `<a href="${catURL(o.id, { tab })}" class="${o.id === id ? 'on' : ''}">${avatarHTML(o, 44)}<span>${esc(o.name)}</span></a>`).join('')}</nav>` : '';
-  const head = strip + `<div class="cathead">${allCats.length > 1 ? '' : avatarHTML(c, 44)}
-      <div style="flex:1"><div class="muted">${[sexTxt(c.sex), ageTxt(c.birthday), c.breed].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</div></div>
-      </div>
+  // 上方一行摘要，點了進「基本資料」（名字、生日、性別、結紮、品種、晶片…）
+  const head = strip + `<a class="cathead infolink" href="#/cat/${c.id}/info">${allCats.length > 1 ? '' : avatarHTML(c, 44)}
+      <div style="flex:1;min-width:0"><div class="muted ell">${[sexTxt(c.sex), ageTxt(c.birthday), c.breed].filter(Boolean).map(esc).join(' · ') || '還沒填基本資料'}</div></div>
+      <span class="infomore">基本資料 ›</span></a>
     `;
   const body = await tabOverview(ctx, q);
   render(await draftBannerHTML(c.id) + head + body.html + (body.fab ?? ''), { title: c.name, back: '#/' });
   body.after?.();
+}
+
+/* ---------- 基本資料（#/cat/:id/info）：只看，按「編輯資料」才改 ---------- */
+async function viewCatInfo(id) {
+  const c = await dbGet('cats', id);
+  if (!c) return (location.hash = '#/');
+  const sx = c.sex || '', gender = sx.startsWith('公') ? '公' : sx.startsWith('母') ? '母' : '';
+  const kv = (k, v, extra = '') => `<div class="setkv"><span>${k}</span><b class="${v ? '' : 'muted'}">${v ? esc(v) : '未填'}</b>${extra}</div>`;
+  const rm = String(c.recheckMonths || '');
+  const bd = c.birthday ? `${fmtDate(c.birthday)}${ageTxt(c.birthday) ? `（${ageTxt(c.birthday)}）` : ''}` : '';
+  render(`<div class="infohero">${avatarHTML(c, 96)}<b>${esc(c.name)}</b></div>
+    <div class="sethd">基本資料</div>
+    <div class="setlist">
+      ${kv('名字', c.name)}
+      ${kv('生日', bd)}
+      ${kv('性別', gender)}
+      ${kv('結紮', gender ? (sx.includes('已結紮') ? '已結紮' : '未結紮') : '')}
+      ${kv('品種', c.breed)}
+    </div>
+    <div class="sethd">身分</div>
+    <div class="setlist">
+      <div class="setkv"><span>晶片號碼</span>${c.chip ? `<button type="button" class="chipcp" id="chipcopy"><b>${esc(c.chip)}</b>${ic('paste', 'ic-s')}</button>` : '<b class="muted">未填</b>'}</div>
+    </div>
+    <div class="sethd">照護</div>
+    <div class="setlist">
+      ${kv('血檢間隔', rm === '12' ? '每年' : rm ? `每 ${rm} 個月` : '不提醒')}
+    </div>
+    ${c.note ? `<div class="sethd">備註</div><div class="setlist setpad infonote">${esc(c.note)}</div>` : ''}
+    <a class="btn tint block editbtn" href="#/cat/${c.id}/edit?from=info">${ic('pencil', 'ic-s')} 編輯資料</a>`,
+    { title: '基本資料', back: catURL(c.id) });
+  const cp = $('#chipcopy'); if (cp) cp.onclick = async () => {
+    try { await navigator.clipboard.writeText(c.chip); toast('已複製晶片號碼'); } catch { prompt('長按複製晶片號碼', c.chip); }
+  };
 }
 
 /* ---------- 總覽 ---------- */
@@ -215,18 +250,12 @@ async function tabOverview(ctx) {
   const recent = events.filter(e => e.date <= t0 && !(e.date === t0 && ['diet', 'water', 'urine', 'stool'].includes(e.type))).slice(-3).reverse();
   if (recent.length) h += `<div class="sec row-between"><span>最近紀錄</span><a href="${catURL(cat.id, { tab: 'calendar' })}">看日曆 ›</a></div>
     <div class="card">${recent.map(eventRow).join('')}</div>`;
-  // ⑥ 身分資料：晶片號碼點一下複製
-  if (cat.chip) h += `<div class="card idcard"><div class="muted">身分資料</div>
-    <button type="button" class="chipno" id="chipcopy">晶片號碼　<b>${esc(cat.chip)}</b><span>${ic('paste', 'ic-s')} 複製</span></button></div>`;
   return {
     html: h,
     after() {
       drawMinis(ctx);
       const b = $('#ics'); if (b) b.onclick = () => downloadICS(`${cat.name} 血檢`, due, '貓咪血檢紀錄提醒');
       $$('[data-caredone]').forEach(x => x.onclick = async () => { const s = await dbGet('supplies', x.dataset.caredone); if (s) openCareDone(s, () => route()); });
-      const cp = $('#chipcopy'); if (cp) cp.onclick = async () => {
-        try { await navigator.clipboard.writeText(cat.chip); toast('已複製晶片號碼'); } catch { prompt('長按複製晶片號碼', cat.chip); }
-      };
     },
   };
 }

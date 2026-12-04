@@ -637,6 +637,7 @@ async function route() {
     if (!p.length) return await viewHome(q);
     if (p[0] === 'cat' && p[1] === 'new') return await viewCatForm(null);
     if (p[0] === 'cat' && p[2] === 'edit') return await viewCatForm(p[1], q);
+    if (p[0] === 'cat' && p[2] === 'info') return await viewCatInfo(p[1]);
     if (p[0] === 'cat') return await viewCat(p[1], q);
     if (p[0] === 'report' && p[1] === 'new') return await viewReportForm(null, q.get('cat'), q);
     if (p[0] === 'report' && p[2] === 'edit') return await viewReportForm(p[1]);
