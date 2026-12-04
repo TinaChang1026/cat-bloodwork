@@ -1716,3 +1716,5 @@ html { background: var(--bg); }
 .dpick .mgrid button:disabled { opacity: .3; }
 .dpick .cbar { margin-top: 14px; }
 input[type=date] { cursor: pointer; }
+/* v187 品牌卡右邊「共 N 項」用灰色小字，和類別標題一致 */
+.brandsum .tsv small { color: var(--text-2); font-weight: 400; font-size: 14px; }

@@ -320,13 +320,11 @@ async function viewSupplies(q) {
       const bl = Object.values(btot).filter(b => b.cat === c.k && (!forBrand || b.key === brandKey(c.k, forBrand))).sort((a, b) => (b.isLow - a.isLow) || a.name.localeCompare(b.name, 'zh-Hant'));
       if (!items.length && (forBrand || !(t && t.isLow) && !bl.some(b => b.isLow))) return '';
       items.sort((a, b) => worstLv(a) - worstLv(b) || supName(a).localeCompare(supName(b), 'zh-Hant'));
-      const head = t && !t.mixed ? `合計 ${fmtNum(t.total)} ${esc(t.unit)}${t.low != null ? `・門檻 ${fmtNum(t.low)}` : ''}`
-        : (() => { const us = [...new Set(items.map(s => s.unit || c.unit))], has = items.filter(s => numOf(s.stock) != null);
-          return us.length === 1 && has.length ? `合計 ${fmtNum(has.reduce((n, s) => n + numOf(s.stock), 0))} ${esc(us[0])}` : `${items.length} 款`; })();
+      // v187：類別標題一律只寫「共 N 項」（使用者指定，不再寫合計包數與門檻；不足時下方黃色警告照常）
+      const head = `共 ${items.length} 項`;
       return `<div class="sgroup"><div class="sghead"><span>${icOf(c.icon, 'ic-s')} ${c.label}</span><span>${head}</span></div>
         ${t && t.isLow ? `<div class="sgalert">${lowBadge(c.label, t)}</div>` : ''}
-        ${bl.length ? `<div class="card tagsum brandsum">${bl.map(b => `<div class="tsrow ${b.isLow ? 'low' : ''}"><b>${esc(b.name.slice(0, -c.label.length - 1))}</b><span class="muted small">品牌合計・${b.n} 款</span>
-          <span class="tsv">${b.mixed ? '單位不一致，無法加總' : `${fmtNum(b.total)} ${esc(b.unit)}${b.low != null ? `<small>／門檻 ${fmtNum(b.low)}</small>` : ''}`}</span>
+        ${bl.length ? `<div class="card tagsum brandsum">${bl.map(b => `<div class="tsrow ${b.isLow ? 'low' : ''}"><b>${esc(b.name.slice(0, -c.label.length - 1))}</b><span class="tsv"><small>共 ${b.n} 項</small></span>
           ${b.isLow ? `<div class="tsbad">${lowBadge(b.name, b)}</div>` : ''}</div>`).join('')}</div>` : ''}
         <div class="card slist">${items.map(s => stockRow(s, catsById, ttot)).join('') || `<div class="muted small" style="padding:8px 0">目前沒有庫存</div>`}</div></div>`;
     }).join('');
