@@ -1154,3 +1154,9 @@ a.orow { text-decoration: none; }
 .duptx small { display: block; color: var(--text-2); }
 .duplink { flex: none; font-size: 14px; color: var(--accent-ink); text-decoration: none; padding-top: 2px; }
 #dupdel { margin-bottom: 6px; }
+
+/* ===== v84 事件詳情 ===== */
+.evhead { display: flex; gap: 12px; align-items: flex-start; }
+.evhead h2 { margin: 0 0 4px; }
+.evhead .muted { margin-top: 2px; }
+.evnote { white-space: pre-wrap; line-height: 1.65; font-size: 16px; word-break: break-word; }

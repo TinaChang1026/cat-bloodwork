@@ -18,7 +18,8 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   if (!e) return (location.hash = '#/');
   const c = await dbGet('cats', e.catId);
   if (!c) return (location.hash = '#/');
-  const back = catURL(e.catId, { tab: 'calendar', day: e.date });
+  const fromView = id && q.get('from') === 'view';   // 從詳情頁按「編輯」進來：返回與儲存後回到詳情頁
+  const back = fromView ? `#/event/${id}` : catURL(e.catId, { tab: 'calendar', day: e.date });
   render(`${doneFlow ? `<div class="note">${ic('check', 'ic-s')} 記錄「${esc(vaxLabel(e))}」實際完成的日期，細節可以自由填寫。儲存後提醒就會停止，並依新的日期算出下次提醒。</div>` : ''}<form id="f" class="card">
     <div class="field"><span class="muted small">類型</span><div class="typegrid">
       ${EVENT_TYPES.map(t => `<label class="typebtn"><input type="radio" name="type" value="${t.k}" ${t.k === e.type ? 'checked' : ''}><span>${icOf(t.icon)}<br>${t.label}</span></label>`).join('')}
@@ -97,11 +98,44 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     await saveEventMedia(e, e.type === 'weight' ? null : media);
     if (dup !== 'new') await replaceOldEvent(dup.id, e.id, !(e.type !== 'weight' && media.list.length));
     toast(dup !== 'new' ? '已取代舊紀錄' : '已儲存');
-    location.hash = catURL(e.catId, { tab: 'calendar', day: e.date });
+    if (fromView && dup === 'new') return history.back();
+    location.hash = id && dup === 'new' ? `#/event/${e.id}` : catURL(e.catId, { tab: 'calendar', day: e.date });
   };
   if (id) $('#del').onclick = async () => {
     if (!confirm(media.list.length ? '刪除這個事件和它的附件？' : '刪除這個事件？')) return;
-    await deleteEvent(id); toast('已刪除'); location.hash = back;
+    await deleteEvent(id); toast('已刪除'); location.hash = catURL(e.catId, { tab: 'calendar', day: e.date });
+  };
+}
+
+/* ================= 事件詳情（看診、治療等，像報告一樣先看內容，按編輯才改） ================= */
+async function viewEventDetail(id) {
+  const e = await dbGet('events', id);
+  if (!e) return goReplace('#/');
+  if (e.type === 'weight') return goReplace(catURL(e.catId, { tab: 'weight', edit: e.id }));
+  const c = await dbGet('cats', e.catId);
+  if (!c) return goReplace('#/');
+  const t = evType(e.type), [, , nl] = evFields(e.type);
+  const media = byOrder(await dbByIdx('photos', 'reportId', e.id));
+  const sameDay = (await dbByIdx('events', 'catId', e.catId)).filter(x => x.id !== e.id && x.date === e.date)
+    .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+  const when = e.isRange ? `${fmtDate(e.date)} – ${e.endDate ? fmtDate(e.endDate) : '持續中'}` : fmtDate(e.date) + (e.time ? ' ' + e.time : '');
+  const title = e.type === 'vaccine' && e.vaxItem ? vaxLabel(e) : e.title || t.label;
+  const sm = evSummary(e);
+  render(`<div class="card evhead"><span class="evi" aria-hidden="true">${icOf(t.icon)}</span>
+      <div><h2>${esc(title)}</h2><div class="muted">${esc(when)} · ${t.label}${isAbnEvent(e) ? ' <span class="badge bad">異常</span>' : ''}</div>
+      ${e.type === 'vaccine' && e.nextDate ? `<div class="muted">下次 ${fmtDate(e.nextDate)}</div>` : ''}
+      ${sm && sm !== e.title ? `<div class="muted">${esc(sm)}</div>` : ''}</div></div>
+    <div class="card"><h3>${esc(nl)}</h3>
+      ${e.note ? `<div class="evnote">${esc(e.note)}</div>` : `<div class="muted">沒有填寫${esc(nl)}，按下方「編輯」可以補上。</div>`}</div>
+    ${media.length ? `<div class="card"><h3>附件</h3><div class="photos repph">${media.map(p => attThumb(p)).join('')}</div>
+      <div class="muted small" style="margin-top:8px">點縮圖可以放大查看${media.length > 1 ? '，左右滑換張' : ''}</div></div>` : ''}
+    ${sameDay.length ? `<div class="card"><h3>同一天的紀錄</h3>${sameDay.map(eventRow).join('')}</div>` : ''}
+    <div class="btnrow"><a class="btn tint" href="#/event/${e.id}/edit?from=view">編輯</a><button id="del" class="btn danger">刪除</button></div>`,
+    { title: `${c.name} · ${t.label}`, back: catURL(e.catId, { tab: 'calendar', day: e.date }) });
+  $('#app').querySelectorAll('.repph .ph').forEach(el => el.onclick = () => openAttachment(media.find(p => p.id === el.dataset.id), media));
+  $('#del').onclick = async () => {
+    if (!confirm(media.length ? '刪除這筆紀錄和它的附件？' : '刪除這筆紀錄？')) return;
+    await deleteEvent(e.id); toast('已刪除'); goReplace(catURL(e.catId, { tab: 'calendar', day: e.date }));
   };
 }
 

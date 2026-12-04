@@ -50,8 +50,8 @@
 | `sw.js` | 快取優先、背景更新；辨識元件放獨立快取 `catlab-libs-v1`（改版不刪） |
 | `style.css` | 依版本往下附加的樣式；深色模式用 CSS 變數 |
 
-路由是 hash：`#/`、`#/cat/:id?tab=overview|reports|charts|weight|calendar`、`#/report/new?cat=&kind=&archive=1`、`#/report/:id/edit`、`#/event/new`、`#/log`、`#/supplies`、`#/supply/new?p=`、`#/settings`（次頁面 `/backup`、`/ranges`）。
-路由是 hash：`#/`、`#/cat/:id?tab=overview|reports|charts|weight|calendar`、`#/report/new?cat=&kind=&archive=1`、`#/report/:id/edit`、`#/event/new`、`#/log`、`#/supplies`、`#/supply/new?p=`、`#/settings`、`#/import?cat=`（匯入醫院 PDF）、`#/dups`（檢查重複）。
+路由是 hash：`#/`、`#/cat/:id?tab=overview|reports|charts|weight|calendar`、`#/report/new?cat=&kind=&archive=1`、`#/report/:id/edit`、`#/event/new`、`#/event/:id`（詳情）、`#/log`、`#/supplies`、`#/supply/new?p=`、`#/settings`（次頁面 `/backup`、`/ranges`）。
+路由是 hash：`#/`、`#/cat/:id?tab=overview|reports|charts|weight|calendar`、`#/report/new?cat=&kind=&archive=1`、`#/report/:id/edit`、`#/event/new`、`#/event/:id`（詳情）、`#/log`、`#/supplies`、`#/supply/new?p=`、`#/settings`、`#/import?cat=`（匯入醫院 PDF）、`#/dups`（檢查重複）。
 
 ### IndexedDB（名稱 `catlab`，版本 3）
 
@@ -221,6 +221,8 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
   - 測試：本機 Chromium，造重複資料（醫院 PDF 匯入兩次、手動與匯入同一天同數值、同一天同體重、30 分鐘內相同便便紀錄）與不算重複的（不同天、不同貓、只有 1 項相同、體重不同、超過 30 分鐘）：分組與預設保留正確、全部打勾會擋、刪除只刪勾選的；還原備份檔時重複的 3 筆標紅字、全選只勾 2 筆新的、可手動勾；無 JS 錯誤。尚未在真機測。
 
 → v83 事件表單整理（forms.js）：順序改為類型→日期→標題→內容→附件；欄位名稱依類型（`EV_FIELDS`：看診「看診醫院／事由」＋「診斷紀錄」、治療「治療項目／治療內容」、用藥「藥名／用法與說明」、症狀「症狀／症狀描述」，其他維持「標題／備註」，仍存在 title／note）；內容欄依文字自動變高（`.autogrow`）；儲存與刪除按鈕和附件拉開距離。拿掉「這是一段期間」勾選（使用者說不需要），圖表分頁的「新增期間事件」提示與快速記錄的「用完整表單」連結也拿掉；舊資料已是期間的事件照常顯示，編輯時仍有結束日期欄位。
+
+→ v84 事件詳情頁 `#/event/:id`（`viewEventDetail`，forms.js）：看診、治療、疫苗等不是快速面板的紀錄，點了先看內容（標題、日期時間、類型，依類型的內容欄位如「診斷紀錄」完整顯示、附件縮圖可放大、同一天的其他紀錄），下方「編輯」（`#/event/:id/edit?from=view`，返回與儲存後回到詳情頁）與「刪除」。日曆、總覽、紀錄頁的事件連結改到詳情頁；體重仍開體重編輯，快速面板類型不變。
 
 ## 目前待辦／已知限制
 

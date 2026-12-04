@@ -342,7 +342,7 @@ function rangeFrom(range) {
 }
 function eventRow(e) {
   const t = evType(e.type);
-  const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : `href="${e.type === 'weight' ? catURL(e.catId, { tab: 'weight', edit: e.id }) : `#/event/${e.id}/edit`}"`;
+  const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : `href="${e.type === 'weight' ? catURL(e.catId, { tab: 'weight', edit: e.id }) : `#/event/${e.id}`}"`;
   const sm = evSummary(e), abn = isAbnEvent(e);
   if (e.type === 'vaccine' && e.vaxItem) return eventRowVax(e, t, attrs, sm);
   return `<a class="evrow" ${attrs}><span class="evi" aria-hidden="true">${icOf(t.icon)}</span>
@@ -621,7 +621,8 @@ async function route() {
     if (p[0] === 'log') return await viewLog(q);
     if (p[0] === 'supply' && p[1] === 'new') return await viewSupplyForm(null, q);
     if (p[0] === 'supply' && p[2] === 'edit') return await viewSupplyForm(p[1], q);
-    if (p[0] === 'event' && p[2] === 'edit') return await viewEventForm(p[1]);
+    if (p[0] === 'event' && p[2] === 'edit') return await viewEventForm(p[1], null, null, null, null, q);
+    if (p[0] === 'event' && p[1]) return await viewEventDetail(p[1]);
     if (p[0] === 'settings') return await viewSettings(p[1]);
     if (p[0] === 'restore') return await viewRestore(p[1]);
     if (p[0] === 'import') return await viewHospImport(q);
