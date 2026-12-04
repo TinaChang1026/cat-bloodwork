@@ -23,7 +23,7 @@
 
 ## 架構
 
-純 HTML／CSS／JavaScript，沒有建置工具、沒有框架。`index.html` 依序載入（順序重要，後面的檔案會用到前面的全域函式；v26 把原本的 app.js 拆成 db／items／core／views／reports／tabs／forms／settings／app 九個檔，新增檔案要同時加進 `index.html` 與 `sw.js` 的 `ASSETS`）：
+純 HTML／CSS／JavaScript，沒有建置工具、沒有框架。`index.html` 依序載入（順序重要，後面的檔案會用到前面的全域函式；v26 把原本的 app.js 拆成 db／items／core／views／reports／tabs／forms／settings／app 九個檔（v71 加 hospital.js，在 settings.js 之後），新增檔案要同時加進 `index.html` 與 `sw.js` 的 `ASSETS`）：
 
 | 檔案 | 內容 |
 |---|---|
@@ -44,11 +44,13 @@
 | `forms.js` | 事件表單、報告表單（匯入、確認結果、待核對、草稿、單位檢查） |
 | `settings.js` | 設定、手動備份匯出、匯入（`validateBackup` 先檢查） |
 | `restore.js` | 比對還原（Dropbox 還原與匯入資料共用）：`openRestore`、`rsBuild`、`rsApply` |
+| `hospital.js` | 匯入醫院匯出的 PDF（`#/import`）：檢驗紀錄依日期拆成報告、門診病歷變成看診紀錄＋體重；直接讀 PDF 文字層，不用 OCR |
 | `app.js` | 啟動：Service Worker 註冊與更新提示、`route()`（必須是最後載入的檔案） |
 | `sw.js` | 快取優先、背景更新；辨識元件放獨立快取 `catlab-libs-v1`（改版不刪） |
 | `style.css` | 依版本往下附加的樣式；深色模式用 CSS 變數 |
 
 路由是 hash：`#/`、`#/cat/:id?tab=overview|reports|charts|weight|calendar`、`#/report/new?cat=&kind=&archive=1`、`#/report/:id/edit`、`#/event/new`、`#/log`、`#/supplies`、`#/supply/new?p=`、`#/settings`（次頁面 `/backup`、`/ranges`）。
+路由是 hash：`#/`、`#/cat/:id?tab=overview|reports|charts|weight|calendar`、`#/report/new?cat=&kind=&archive=1`、`#/report/:id/edit`、`#/event/new`、`#/log`、`#/supplies`、`#/supply/new?p=`、`#/settings`、`#/import?cat=`（匯入醫院 PDF）。
 
 ### IndexedDB（名稱 `catlab`，版本 3）
 
@@ -203,6 +205,12 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 → v79 還原改成整頁流程（restore.js 重寫，路由 `#/restore`→`/diff`→`/confirm`→`/done`，狀態在全域 `RS`）：① 選擇備份（Dropbox 每天／另存／每月，或「搜尋所有備份」：下載全部備份，同一筆依內容去重，保留各個歷史版本）；② 選擇還原項目：上方備份版本卡（可更換）、摘要「可還原／內容不同／僅在本機／完全相同」、貓咪篩選、顯示「全部差異／可還原／內容不同」；依九類分組卡片（貓咪資料、檢驗報告、日常紀錄、體重紀錄、疫苗／驅蟲、物品庫存、日常管理、照片與附件、設定），可整類勾選、展開逐筆勾選；**可還原預設不勾**，有「選取所有可還原」；**內容不同每一筆都要自己選「保留目前／使用備份」**（使用者決定），點開是逐欄比較表（報告數值逐項列出），搜尋所有備份時可選要用哪個舊版本；最新備份與手機相同、但更早的備份不同時列為內容不同（`hist`，預設保留目前）；附件依擁有者列出（手機少了的、編輯過的），已不在 Dropbox 的標「已不在備份裡」。沒選完或沒選任何一筆時「下一步」停用。③ 確認：各類新增／覆蓋數量、附件大小、無法還原與覆蓋提醒。④ 結果：新增／覆蓋／附件／未選取／失敗筆數、寫入後逐筆驗證，失敗的附件列出原因（已不在備份裡／連不到 Dropbox）可「重試失敗的附件」，可「復原本次還原」（刪掉新增的、覆蓋的寫回原本內容）。安全：Dropbox 已連結時先 `dbxSafetyCopy` 另存，失敗不還原；還原期間 `_dbxBusy` 暫停自動備份；所有資料一次寫入同一個交易，中途失敗不會只寫一半。匯入資料（設定頁）走同一個流程（`importBackup` 移到 restore.js）。dropbox.js 移除 `dbxRestore`／`dbxFetchPhotos`（附件下載在 `rsFetch`），設定頁「還原備份」直接進 `#/restore`。測試：本機 Chromium 模擬 iPhone＋模擬 Dropbox：摘要數量、分類與逐筆勾選、比較表、沒選完不能下一步、確認頁提醒、部分失敗與重試、另存檔、復原、搜尋所有備份選舊版本還原、重複還原不會重複新增、檔案匯入，v74／v75／v77 回歸，無 JS 錯誤。尚未在真機測。
 
 → v80 還原清單認得 `/data/safe-日期-時分-add.json`，標成「補登資料」（從其他 app 整理來的舊資料，例如摩卡小時候的體重，先寫成這種備份檔，再用「還原備份」只勾要加的項目）。
+→ v81 匯入醫院 PDF（hospital.js，`#/import?cat=`）：醫院系統匯出、有文字層的 PDF 直接讀文字（pdf.js `pdfItemsToLines`，欄位以兩個以上空白分開），不用 OCR。
+  - 檢驗紀錄：每段以「檢驗時間：2026/12/02 20:22:03 (ProCyte_Dx)」或「檢驗日期：…(生展 V check)」開頭，每列「代碼  中文名  [*]  結果  單位  範圍  說明」（`hospRow`；「--.--」沒有結果略過；名稱換行的「Bile acids / Preprandial」用前幾行英文當名稱）。代碼用 importer.js 的 `ALIASES`／`PCT_KEY` 對應項目（`%NEU`→NEUP、ALB/GLOB→AG、Na/K→NAK、RETIC-HGB→RETHGB），沒有欄位的（%RETIC、BUN/CREA、Osm Calc、BAND、nRBC）放進其他項目。同一天的幾次檢驗合成一份報告（同一項驗兩次以較晚的為準），附上該報告所在的 PDF 頁面圖片（`pdfPageJpeg`，共用的頁面只畫一次），備註寫儀器與時間。
+  - 門診病歷摘要：一份＝一筆看診紀錄（type visit，標題「醫院名 門診」，內容＝看診醫師、體溫／脈搏／血壓、看診醫師之後的段落含用藥清單，藥局送單紀錄不留，附原始 PDF）；體重 > 0 另存一筆體重（含體溫），同一天已有相同體重就不存。
+  - 依「寵物：」名稱分組並自動對應 app 裡的貓（可改），每筆可勾選；新增選填欄位 `src`（報告、紀錄，例如 `hosp:病歷號:2026-07-22`），之前匯入過的、或同一天已有 8 成數值相同的報告預設不勾，醫院給的累積 PDF 可直接再匯入只加新的。
+  - 入口：新增報告「其他方式 → 醫院匯出的 PDF」；在 OCR 選了這種 PDF 會先問要不要改用匯入醫院 PDF（`hospSniff`）。
+  - 測試：本機 Chromium 模擬 iPhone，用使用者提供的成功動物醫院 PDF（兩隻貓的檢驗紀錄 19 頁＋5 頁、門診病歷 33 份；**含個資，只放暫存資料夾，測完已刪**）：檢驗 21 天全部拆對、抽查數值與 PDF 一致、V check 歸到正確日期；病歷 33 份全部讀到日期、體重、體溫與內容；再匯入一次全部顯示「之前匯入過」；報告、圖表、體重、日曆、紀錄頁正常。尚未在真機測（iPhone 上畫 PDF 頁面的速度與記憶體）。
 
 ## 目前待辦／已知限制
 

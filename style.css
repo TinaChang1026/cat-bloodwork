@@ -1119,3 +1119,21 @@ body.setmode.formmode .bottomnav { display: none; }
 .rsdone .seti.big { width: 56px; height: 56px; border-radius: 16px; margin: 0 auto 8px; }
 .rsdone .seti.big .ic { width: 30px; height: 30px; }
 .setkv .bad { color: var(--critical); }
+/* v81 匯入醫院 PDF */
+.hosp-how { margin: 8px 0 12px; padding-left: 20px; line-height: 1.6; }
+.hosp-pick { cursor: pointer; }
+.hosp-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 6px; }
+.hosp-cat { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text-2); white-space: nowrap; }
+.hosp-cat select { font: inherit; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); }
+.hosp-grp .linkbtn { margin-left: 8px; }
+.hosp-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.hosp-row input { margin-top: 4px; width: 18px; height: 18px; flex: none; }
+.hosp-row.dup { opacity: .6; }
+.hosp-ic { flex: none; width: 32px; height: 32px; border-radius: 9px; background: var(--icon-bg); color: var(--accent); display: grid; place-items: center; }
+.hosp-ic .ic { width: 18px; height: 18px; }
+.hosp-tx { flex: 1; min-width: 0; font-size: 14px; line-height: 1.45; }
+.hosp-tx small { color: var(--text-2); }
+.hosp-st { font-size: 12px; color: var(--text-2); background: var(--surface-2); border-radius: 6px; padding: 1px 6px; }
+.hosp-abn { color: var(--critical); }
+#hgo { margin: 4px 0 24px; }
+a.orow { text-decoration: none; }

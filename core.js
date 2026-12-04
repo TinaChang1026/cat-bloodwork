@@ -624,6 +624,7 @@ async function route() {
     if (p[0] === 'event' && p[2] === 'edit') return await viewEventForm(p[1]);
     if (p[0] === 'settings') return await viewSettings(p[1]);
     if (p[0] === 'restore') return await viewRestore(p[1]);
+    if (p[0] === 'import') return await viewHospImport(q);
     location.hash = '#/';
   } catch (e) {
     console.error(e);
