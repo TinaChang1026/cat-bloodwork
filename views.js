@@ -13,12 +13,13 @@ async function viewHome(q = new URLSearchParams()) {
     const w = ctx.events.filter(e => e.type === 'weight' && e.value != null && !isNaN(+e.value)).pop();
     const sub = [c.breed, ageTxt(c.birthday)].filter(Boolean).join('・');
     // 首頁只放基本資料：照片、名字、性別、品種・年齡、最新體重（日期在貓咪頁的體重分頁）
-    cards.push(`<a class="catrow${editing ? ' editing' : ''}" data-id="${c.id}" href="${editing ? `#/cat/${c.id}/edit?from=home` : catURL(c.id)}">${avatarHTML(c, 64, true)}<div class="cr-main">
+    // 編輯模式不用連結：iPhone 長按連結會跳出網址預覽（會看到網站網址），改成一般區塊、點了再換頁
+    cards.push(`${editing ? `<div class="catrow editing" role="button" tabindex="0" data-id="${c.id}" data-href="#/cat/${c.id}/edit?from=home">` : `<a class="catrow" href="${catURL(c.id)}">`}${avatarHTML(c, 64, true)}<div class="cr-main">
         <b class="cr-name">${esc(c.name)}</b>
         ${c.sex ? `<span>${esc(sexTxt(c.sex))}</span>` : ''}
         ${sub ? `<span>${esc(sub)}</span>` : ''}
         ${w ? `<span>體重　<b class="cr-w">${wFmt(+w.value, wu)} ${W_UNITS[wu].label}</b></span>` : ''}
-      </div>${editing ? `<span class="cr-edit">${ic('pencil', 'ic-s')}編輯</span>` : '<span class="cr-chev" aria-hidden="true">›</span>'}</a>`);
+      </div>${editing ? `<span class="cr-edit">${ic('pencil', 'ic-s')}編輯</span>` : '<span class="cr-chev" aria-hidden="true">›</span>'}${editing ? '</div>' : '</a>'}`);
   }
   const dbx = await dbxState();
   // 有資料變動、但超過 7 天沒有成功備份
@@ -37,6 +38,7 @@ async function viewHome(q = new URLSearchParams()) {
   render(top + (cards.length ? `<div class="catlist${editing ? ' editlist' : ''}">${cards.join('')}</div>` : `<div class="empty"><div class="big">${ic('cat')}</div>還沒有貓咪資料<br>按右下角「新增貓咪」開始</div>`)
     + (cards.length ? (editing ? `<a class="addcat" href="#/">完成</a>` : `<a class="addcat" href="#/?edit=1">${ic('pencil', 'ic-s')} 編輯資料</a>`) : '')
     + `<a class="fab" href="#/cat/new">＋ 新增貓咪</a>`, { title: editing ? '編輯資料' : '貓咪' });
+  if (editing) $('.catlist')?.addEventListener('click', e => { const r = e.target.closest('.catrow[data-href]'); if (r) location.hash = r.dataset.href; });
   if (editing && cats.length > 1) enableReorder($('.catlist'), async ids => {
     await dbPut('kv', ids, 'catOrder'); CAT_ORDER = ids; toast('已調整順序');
   }, '.catrow[data-id]');

@@ -1236,3 +1236,4 @@ nav.seg.mini a { margin: 0; border-bottom: 0; padding: 6px 14px; }
 .catlist.editlist .catrow { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .catlist .catrow.dragging { transform: scale(1.03); box-shadow: 0 8px 22px rgba(0,0,0,.18), inset 0 0 0 2px var(--accent); position: relative; z-index: 2; opacity: 1; }
 .catlist.reordering .catrow:active { opacity: 1; }
+.catrow.editing { cursor: pointer; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }

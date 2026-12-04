@@ -44,7 +44,7 @@ async function viewRecords(q) {
   const main = secMain(sec);
   const head = catStripHTML(cats, cur, id => recURL({ sec, cat: id }), allowAll)
     + `<nav class="mtabs">${REC_MAIN.map(([k, l, s]) => `<a href="${recURL({ sec: s, cat: cur })}" class="${main === k ? 'on' : ''}">${l}</a>`).join('')}</nav>`
-    + (main === 'med' ? subTabs([['reports', '報告'], ['visits', '就醫']], sec, cur)
+    + (main === 'med' ? subTabs([['reports', '檢查報告'], ['visits', '就醫紀錄']], sec, cur)
       : main === 'ana' ? subTabs([['charts', '血檢'], ['weight', '體重']], sec, cur) : '');
   if (sec === 'daily') return viewLog(q, { head, cat: cur === 'all' ? '' : cur, base: { sec: 'daily', cat: cur } });
   if (sec === 'visits') return viewVisits(cats, cur, head);
@@ -52,7 +52,7 @@ async function viewRecords(q) {
   if (!ctx) return goReplace('#/');
   const fn = { reports: tabReports, charts: tabCharts, weight: tabWeight }[sec];
   const body = await fn(ctx, q);
-  const fab = `<a class="fab" href="#/report/new?cat=${cur}">＋ 新增報告</a>`;
+  const fab = `<a class="fab" href="#/report/new?cat=${cur}">＋ 新增檢查報告</a>`;
   const from = /^#\/(cal|cat\/|rec\?sec=(daily|visits))/.test(q.get('from') || '') ? q.get('from') : '';   // 從日曆、總覽等打開時可以返回
   render(await draftBannerHTML(cur) + head + body.html + (body.fab ?? fab), { title: '紀錄', ...(from ? { back: from } : {}) });
   body.after?.();
@@ -66,7 +66,7 @@ async function viewVisits(cats, cur, head) {
   const list = events.filter(e => e.type === 'visit' && byId[e.catId] && (cur === 'all' || e.catId === cur))
     .sort((a, b) => b.date.localeCompare(a.date) || (b.time || '').localeCompare(a.time || ''));
   let h = head, year = '';
-  if (!list.length) h += `<div class="empty"><div class="big">${ic('hospital')}</div>還沒有就醫紀錄<br><small>按右下角「＋ 新增就醫」記下看診的醫院與診斷，或從設定匯入醫院給的 PDF</small></div>`;
+  if (!list.length) h += `<div class="empty"><div class="big">${ic('hospital')}</div>還沒有就醫紀錄<br><small>按右下角「＋ 新增就醫紀錄」記下看診的醫院與診斷，或從設定匯入醫院給的 PDF</small></div>`;
   else h += '<div class="vlist">';
   for (const e of list) {
     const y = e.date.slice(0, 4);
@@ -79,13 +79,13 @@ async function viewVisits(cats, cur, head) {
       <span class="setchev">${ic('chev')}</span></a>`;
   }
   if (list.length) h += '</div></div>';
-  h += `<a class="fab" href="#" id="addvisit">＋ 新增就醫</a>`;
+  h += `<a class="fab" href="#" id="addvisit">＋ 新增就醫紀錄</a>`;
   render(h, { title: '紀錄' });
   $('#addvisit').onclick = async ev => {
     ev.preventDefault();
     let id = cur;
     if (cur === 'all') {
-      id = cats.length === 1 ? cats[0].id : await askChoice('新增就醫', '是哪一隻貓咪看診？', cats.map(c => ({ k: c.id, label: c.name })));
+      id = cats.length === 1 ? cats[0].id : await askChoice('新增就醫紀錄', '是哪一隻貓咪看診？', cats.map(c => ({ k: c.id, label: c.name })));
       if (!id) return;
     }
     location.hash = `#/event/new?cat=${id}&type=visit`;
