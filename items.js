@@ -100,12 +100,12 @@ const EVENT_TYPES = [
   { k: 'urine', label: '尿尿', icon: 'drops' },
   { k: 'weight', label: '體重', icon: 'chart' },
   { k: 'symptom', label: '症狀', icon: 'list' },
-  { k: 'med', label: '用藥', icon: 'pills' },
+  { k: 'med', label: '用藥', icon: 'pill' },
   { k: 'visit', label: '看診', icon: 'hospital' },
   { k: 'vaccine', label: '疫苗', icon: 'syringe' },
   { k: 'deworm', label: '點藥', icon: 'dropper' },
   { k: 'treatment', label: '治療', icon: 'bandage' },
-  { k: 'other', label: '其他', icon: 'doc' },
+  { k: 'other', label: '其他', icon: 'shapes' },
 ];
 const evType = k => EVENT_TYPES.find(t => t.k === k) || EVENT_TYPES[EVENT_TYPES.length - 1];
 
