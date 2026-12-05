@@ -110,7 +110,7 @@ async function openWeightSheet(catId, existing, stay = false, { date, instant, t
   let cur = existing ? existing.catId : catId;
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
-  const types = existing ? [] : shownEvTypes('weight');
+  const types = existing ? [] : shownEvTypes('weight').filter(t => t.k !== 'visit');
   ov.innerHTML = `<form class="sheet" role="dialog" aria-label="記錄體重">
     <div class="grab"></div>
     <div class="row-between"><h2 style="margin:0">${existing ? '編輯紀錄' : '新增紀錄'}</h2></div>

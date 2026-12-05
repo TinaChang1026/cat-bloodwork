@@ -186,7 +186,7 @@ async function viewEvTypes(q) {
   const from = q.get('from') || '', back = /^#\/(rec|cal|cat\/|settings)/.test(from) ? from : '#/settings';
   const cfg0 = await dbGet('kv', 'evTypes').catch(() => null), custom = !!(cfg0 && typeof cfg0 === 'object');
   // v290 和「新增日常紀錄」面板一樣的格子：長按拖曳排序、點一格改名稱／圖案／隱藏、最後一格新增（自己新增的可以刪除）
-  let list = pickTypes().map(t => ({ ...t }));
+  let list = pickTypes().filter(t => t.k !== 'visit').map(t => ({ ...t }));   // v318 看診不在「新增日常紀錄」裡
   const baseOf = k => BASE_EVENT_TYPES.find(x => x.k === k);
   const cfgOf = () => {
     const bi = list.filter(t => !t.extra);
@@ -195,7 +195,11 @@ async function viewEvTypes(q) {
       icon: Object.fromEntries(bi.filter(t => t.icon !== baseOf(t.k).icon).map(t => [t.k, t.icon])),
       extra: list.filter(t => t.extra).map(t => ({ k: t.k, label: t.label, icon: t.icon })) };
   };
-  const save = async (redraw = true) => { const c = cfgOf(); await dbPut('kv', c, 'evTypes'); applyEvTypes(c); if (redraw) goReplace(location.hash); };
+  const cfgOf0 = cfgOf;   // 看診不在格子裡，原本對看診的名稱、圖案、隱藏設定照留
+  const cfgKeepVisit = () => { const c = cfgOf0(), o = cfg0 || {};
+    if (o.label?.visit) c.label.visit = o.label.visit; if (o.icon?.visit) c.icon.visit = o.icon.visit;
+    if ((o.hidden || []).includes('visit')) c.hidden.push('visit'); return c; };
+  const save = async (redraw = true) => { const c = cfgKeepVisit(); await dbPut('kv', c, 'evTypes'); applyEvTypes(c); if (redraw) goReplace(location.hash); };
   render(`<p class="muted small" style="margin:4px 2px 12px">和「新增日常紀錄」看到的一樣。長按拖曳調整順序；點選一格可修改名稱、圖案或隱藏；最後一格可新增自訂項目。</p>
     <div class="quickrow logpick evgrid" id="evg">${list.map(t => `<button type="button" class="evt${t.hidden ? ' off' : ''}" data-id="${esc(t.k)}"><span>${icOf(t.icon)}</span>${esc(t.label)}${t.hidden ? '<small>已隱藏</small>' : ''}</button>`).join('')}
       <button type="button" class="evadd" id="evadd"><span>${ic('plus')}</span>新增</button></div>
