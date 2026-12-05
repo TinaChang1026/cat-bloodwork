@@ -152,7 +152,7 @@ async function tabCalendar(ctx, q) {
     const ds = `${month}-${String(d).padStart(2, '0')}`, x = byDay[ds];
     const icons = [];
     x?.r.forEach(r => icons.push(repKind(r).icon));
-    x?.e.forEach(e => icons.push(evType(e.type).icon));
+    x?.e.forEach(e => icons.push(evIcon(e)));
     if (dueBy[ds]) icons.push('clock');
     if (vxBy[ds] || careBy[ds]) icons.push('bell');
     if (mvBy[ds]) icons.push('parcel');

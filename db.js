@@ -36,7 +36,7 @@ async function tx(stores, mode, fn, opts = {}) {
   return val;
 }
 // v213 疫苗、驅蟲分成兩個類型：舊資料的驅蟲是 type 'vaccine'＋vaxItem dewormIn/Out/All，讀出來時當成 'deworm'（資料不改，下次儲存才寫成新類型）
-const normEv = e => { if (e && e.type === 'vaccine' && /^deworm/.test(e.vaxItem || '')) e.type = 'deworm'; return e; };
+const normEv = e => { if (e && e.type === 'vaccine' && /^deworm/.test(e.vaxItem || '')) e.type = 'deworm'; if (e && e.type === 'other' && (e.icon || e.iconImg)) e.type = 'custom'; return e; };
 const normRep = r => { if (r && r.kind === 'special') r.kind = 'blood'; return r; };   // v235 特殊檢驗併入血液檢查
 const normEvs = (s, v) => { const f = s === 'events' ? normEv : s === 'reports' ? normRep : null; return !f ? v : Array.isArray(v) ? v.map(f) : f(v); };
 const dbGet = (s, k) => tx(s, 'readonly', t => t.objectStore(s).get(k)).then(v => normEvs(s, v));

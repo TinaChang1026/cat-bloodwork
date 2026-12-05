@@ -563,7 +563,7 @@ function openNextOpen(s, after) {
 async function openCareDone(s, after) {
   const [all, catLow, cats0] = await Promise.all([dbAll('supplies'), getCatLow(), dbAll('cats')]);
   const cats = sortCats(cats0), recSel = new Set(cats.filter(c => careFor(s, c.id)).map(c => c.id));
-  const recType = careIsDrop(s) ? 'deworm' : careIsMed(s) ? 'med' : 'other';
+  const recType = careIsDrop(s) ? 'deworm' : careIsMed(s) ? 'med' : 'custom';
   // 完成時才選這次用了哪一類、哪一款（v111）；預設上次選的類別（useCat，舊資料或常用項目預設的也算）
   const stockOf = k => all.filter(x => catKeyOf(x) === k && !isCare(x) && numOf(x.stock) > 0).sort((a, b) => supName(a).localeCompare(supName(b), 'zh-Hant'));
   const ucats = SUPPLY_CATS.filter(c => stockOf(c.k).length);
@@ -640,7 +640,7 @@ async function openCareDone(s, after) {
     const evIds = [];
     for (const cid of recSel) {
       const ev = { id: uid(), catId: cid, type: recType, date: d, time: d === today() ? nowTime() : '', title: s.name, tags: [], value: null, dose: '', note, isRange: false, endDate: '', care: s.id };
-      if (recType === 'other') ev.icon = s.icon || 'cycle';
+      if (recType === 'custom') ev.icon = s.icon || 'cycle';
       await dbPut('events', ev); evIds.push(ev.id);
     }
     cur.log = [...(cur.log || []), { date: d, note, used, ...(evIds.length ? { evIds } : {}) }].slice(-50);

@@ -22,6 +22,8 @@ const LOG_CFG = {
 };
 // v267 鏟屎、剪指甲、刷牙、洗澡：記下「做了」就好，不用填內容（備註、照片選填）
 ['scoop', 'nail', 'teeth', 'bath'].forEach(k => { LOG_CFG[k] = {}; });
+// v269「自訂」：自己取名稱、選圖案或照片；「其他」是固定的一般項目（圖示不能換）
+LOG_CFG.custom = { title: '名稱', titlePh: '例如：剪毛、量體溫、梳毛' };
 const LOG_EXTRA = ['color', 'size', 'count', 'severity', 'route', 'site', 'reaction'];
 const isFluid = e => e.type === 'med' && e.route === '皮下輸液';
 const QUICK_TYPES = ['diet', 'water', 'stool', 'urine', 'weight', 'symptom', 'med'];
@@ -55,9 +57,9 @@ function evHead(e) {
 }
 const isAbnEvent = e => (e.tags || []).some(t => (LOG_CFG[e.type]?.abn || []).includes(t)) || (LOG_CFG[e.type]?.picks || []).some(p => p.abn && p.abn.includes(e[p.k]));
 // 「其他」類型可以自己選圖案（v120，選填欄位 icon）
-const evIcon = e => e.type === 'other' && e.icon ? e.icon : evType(e.type).icon;
+const evIcon = e => e.type === 'custom' && e.icon ? e.icon : evType(e.type).icon;
 // v268「其他」也可以用自己的圖片（選填欄位 iconImg：120×120 JPEG 的 dataURL 字串，備份還原照常；沒有就用圖案）
-const evIconHTML = e => e.type === 'other' && /^data:image\//.test(e.iconImg || '') ? `<img class="evimg" src="${e.iconImg}" alt="">` : icOf(evIcon(e));
+const evIconHTML = e => e.type === 'custom' && /^data:image\//.test(e.iconImg || '') ? `<img class="evimg" src="${e.iconImg}" alt="">` : icOf(evIcon(e));
 async function iconImgOf(file) {
   const bmp = await createImageBitmap(file), n = Math.min(bmp.width, bmp.height), cv = document.createElement('canvas');
   cv.width = cv.height = 120;
@@ -66,7 +68,7 @@ async function iconImgOf(file) {
   return cv.toDataURL('image/jpeg', 0.82);
 }
 // 用面板編輯的類型（期間事件與看診等用完整表單）
-const usesSheet = e => !e.isRange && ['diet', 'water', 'stool', 'urine', 'symptom', 'med', 'scoop', 'nail', 'teeth', 'bath', 'other'].includes(e.type);
+const usesSheet = e => !e.isRange && ['diet', 'water', 'stool', 'urine', 'symptom', 'med', 'scoop', 'nail', 'teeth', 'bath', 'custom', 'other'].includes(e.type);
 
 /* ---------- 快速記錄面板 ---------- */
 async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
@@ -114,9 +116,9 @@ async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
     $('#medlist', ov).innerHTML = opts(mine.filter(x => x.type === 'med' && isFluid(x) === fluid));
   };
   const drawFields = () => {
-    const c = LOG_CFG[e.type] || { title: '內容', titlePh: '例如：回診、剪指甲' }, fluid = isFluid(e), picks = c.picks || [];
+    const c = LOG_CFG[e.type] || { title: '內容', titlePh: '例如：想記下的其他事情' }, fluid = isFluid(e), picks = c.picks || [];
     let h = '';
-    if (e.type === 'other') h += `<div class="frow licon"><span>圖案</span><button type="button" class="icchoose" data-a="icon"><span class="supic">${evIconHTML(e)}</span>更換 ›</button></div><input type="file" accept="image/*" hidden id="licfile">`;
+    if (e.type === 'custom') h += `<div class="frow licon"><span>圖案</span><button type="button" class="icchoose" data-a="icon"><span class="supic">${evIconHTML(e)}</span>更換 ›</button></div><input type="file" accept="image/*" hidden id="licfile">`;
     if (e.type === 'med') h += pickHTML(picks[0]);
     if (c.tags) h += `<div class="field lpick"><span class="muted small">${c.tagLabel || '狀況（可複選）'}</span><div class="chips">${c.tags.map(t =>
       `<button type="button" class="chipbtn tag ${(e.tags || []).includes(t) ? 'on' : ''} ${(c.abn || []).includes(t) ? 'abn' : ''}" data-tag="${t}">${t}</button>`).join('')}</div></div>`;
@@ -184,11 +186,11 @@ async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
     if (c?.tags && !e.tags.length && !e.note && !hasMedia && !(c.picks || []).some(p => e[p.k]) && e.count == null) return toast('請選擇狀況');
     if (e.type === 'water' && !(e.value > 0)) return toast('請輸入喝水量');
     if (isFluid(e)) { if (!(e.value > 0)) return toast('請輸入輸液量'); }
-    else if (['diet', 'med'].includes(e.type) && !e.title) return toast(`請填${c.title}`);
+    else if (['diet', 'med', 'custom'].includes(e.type) && !e.title) return toast(`請填${c.title}`);
     // 換過類型時，不屬於這個類型的細項不存
     const keep = new Set([...(c?.picks || []).filter(p => !p.only || isFluid(e)).map(p => p.k), ...(c?.count ? ['count'] : [])]);
     LOG_EXTRA.forEach(k => { if (!keep.has(k) || e[k] == null || e[k] === '') Reflect.deleteProperty(e, k); });
-    if (e.type !== 'other') { Reflect.deleteProperty(e, 'icon'); Reflect.deleteProperty(e, 'iconImg'); }
+    if (e.type !== 'custom') { Reflect.deleteProperty(e, 'icon'); Reflect.deleteProperty(e, 'iconImg'); }
     if (!c && !e.title && !e.note && !hasMedia) return toast('請填內容');
     const dup = await checkDupEvent(e);
     if (!dup) return;
@@ -296,7 +298,7 @@ async function viewLog(q, wrap = {}) {
       const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : e.type === 'weight' ? `href="${catURL(e.catId, { tab: 'weight', edit: e.id })}"` : `href="#/event/${e.id}"`;
       const hd = evHead(e), line2 = hd.rest || abn || e.isRange || !hd.head;
       h += `<a class="logrow ${abn ? 'abn' : ''}" ${attrs}><span class="evi">${evIconHTML(e)}</span><div class="lmain">
-        <div class="row-between"><b class="lhd"><span class="lht">${t.label}紀錄${hd.head ? `（${esc(hd.head)}）` : ''}</span>${chip ? ' ' + chip : ''}</b><span class="muted small">${showTime() ? e.time || '' : ''}</span></div>
+        <div class="row-between"><b class="lhd"><span class="lht">${e.type === 'custom' && hd.head ? esc(hd.head) : `${t.label}紀錄${hd.head ? `（${esc(hd.head)}）` : ''}`}</span>${chip ? ' ' + chip : ''}</b><span class="muted small">${showTime() ? e.time || '' : ''}</span></div>
         ${line2 ? `<div${e.type === 'weight' ? ' class="lnum"' : e.type === 'visit' ? ' class="lsub"' : ''}>${esc(hd.rest) || (hd.head ? '' : `<span class="muted">${mediaOf[e.id] ? `附件 ${mediaOf[e.id].length} 個` : '—'}</span>`)}${abn ? ' <span class="badge bad">異常</span>' : ''}${e.isRange ? `<span class="muted small"> · 到 ${e.endDate ? fmtDate(e.endDate) : '持續中'}</span>` : ''}</div>` : ''}
         ${e.type === 'visit' ? '' : noteLine(e).replace('class="muted clamp"', 'class="muted small clamp"') + mediaStrip(mediaOf[e.id])}</div></a>`;
     }

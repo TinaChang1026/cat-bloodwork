@@ -21,7 +21,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   const fromView = id && q.get('from') === 'view';   // 從詳情頁按「編輯」進來：返回與儲存後回到詳情頁
   const back = fromView ? `#/event/${id}` : catURL(e.catId, { tab: 'calendar', day: e.date });
   // v213 編輯舊紀錄、或從特定入口（看診紀錄、日常紀錄的看診／疫苗／驅蟲）新增時，類型只顯示一行，要改再按「更改」
-  const typeFixed = !!id || (evType(q.get('type')).k === q.get('type') && q.get('type') !== 'other');
+  const typeFixed = !!id || (evType(q.get('type')).k === q.get('type') && !['other', 'custom'].includes(q.get('type')));
   render(`${doneFlow ? `<div class="note">${ic('check', 'ic-s')} 記錄「${esc(vaxLabel(e))}」實際完成的日期，細節可以自由填寫。儲存後提醒就會停止，並依新的日期算出下次提醒。</div>` : ''}<form id="f"><div class="card">
     <div class="field"><span class="muted small">類型</span>${typeFixed ? `<div class="typefix" id="typefix"><span class="supic">${icOf(evType(e.type).icon)}</span><b>${evType(e.type).label}</b><button type="button" class="btn sm tint" id="typechg">更改</button></div>` : ''}<div class="typegrid" ${typeFixed ? 'hidden' : ''}>
       ${EVENT_TYPES.map(t => `<label class="typebtn"><input type="radio" name="type" value="${t.k}" ${t.k === e.type ? 'checked' : ''}><span>${icOf(t.icon)}<br>${t.label}</span></label>`).join('')}

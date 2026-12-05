@@ -109,6 +109,7 @@ const EVENT_TYPES = [
   { k: 'teeth', label: '刷牙', icon: 'toothbrush' },
   { k: 'bath', label: '洗澡', icon: 'bath' },
   { k: 'treatment', label: '清潔', icon: 'sparkles' },
+  { k: 'custom', label: '自訂', icon: 'wand' },
   { k: 'other', label: '其他', icon: 'shapes' },
 ];
 const evType = k => EVENT_TYPES.find(t => t.k === k) || EVENT_TYPES[EVENT_TYPES.length - 1];
