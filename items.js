@@ -93,25 +93,31 @@ const DEFAULT_ITEMS = [
 const WEIGHT_ITEM = { key: 'WEIGHT', abbr: '體重', name: '體重', unit: 'kg', lo: null, hi: null, group: '體重' };
 const CHART_GROUPS = [...GROUPS, '體重'];
 
-const EVENT_TYPES = [   // v280 預設順序照使用者排好的（日常照護在前、醫療在後，自訂放最後）
-  { k: 'diet', label: '飲食', icon: 'fork' },
-  { k: 'water', label: '飲水', icon: 'glass' },
-  { k: 'stool', label: '便便', icon: 'stool' },
-  { k: 'urine', label: '尿尿', icon: 'drops' },
-  { k: 'treatment', label: '清潔', icon: 'sparkles' },
-  { k: 'teeth', label: '刷牙', icon: 'toothbrush' },
-  { k: 'bath', label: '洗澡', icon: 'bath' },
-  { k: 'scoop', label: '鏟屎', icon: 'scoop' },   // v267 新增四個日常照護類型（使用者要求）
-  { k: 'nail', label: '剪指甲', icon: 'nailclip' },
-  { k: 'med', label: '用藥', icon: 'capsule' },
-  { k: 'deworm', label: '點藥', icon: 'dropper' },
-  { k: 'vaccine', label: '疫苗', icon: 'syringe' },
-  { k: 'weight', label: '體重', icon: 'chart' },
-  { k: 'symptom', label: '症狀', icon: 'list' },
-  { k: 'visit', label: '看診', icon: 'hospital' },
-  { k: 'other', label: '其他', icon: 'shapes' },
-  { k: 'custom', label: '自訂', icon: 'compose' },
+// v321 類型分成三組 g：daily 日常（今天做了什麼、吃了什麼）／abn 異常（症狀與觀察）／med 醫療（看診、疫苗、處置）；
+// legacy＝v267 的刷牙、洗澡、鏟屎、剪指甲，已併入「清潔」（舊紀錄讀出時轉成清潔＋項目，db.js normEv），只留著讓 evType 找得到
+const EVENT_TYPES = [
+  { k: 'diet', label: '飲食', icon: 'fork', g: 'daily' },
+  { k: 'water', label: '飲水', icon: 'glass', g: 'daily' },
+  { k: 'urine', label: '尿尿', icon: 'drops', g: 'daily' },
+  { k: 'stool', label: '便便', icon: 'stool', g: 'daily' },
+  { k: 'weight', label: '體重', icon: 'chart', g: 'daily' },
+  { k: 'treatment', label: '清潔', icon: 'sparkles', g: 'daily' },
+  { k: 'med', label: '用藥', icon: 'capsule', g: 'daily' },
+  { k: 'supp', label: '保健品', icon: 'pills', g: 'daily' },
+  { k: 'deworm', label: '點藥', icon: 'dropper', g: 'daily' },
+  { k: 'other', label: '其他', icon: 'shapes', g: 'daily' },
+  { k: 'custom', label: '自訂', icon: 'compose', g: 'daily' },
+  { k: 'symptom', label: '異常', icon: 'list', g: 'abn' },
+  { k: 'visit', label: '看診', icon: 'hospital', g: 'med' },
+  { k: 'vaccine', label: '疫苗', icon: 'syringe', g: 'med' },
+  { k: 'proc', label: '醫療處置', icon: 'stetho', g: 'med' },
+  { k: 'teeth', label: '刷牙', icon: 'toothbrush', g: 'legacy' },
+  { k: 'bath', label: '洗澡', icon: 'bath', g: 'legacy' },
+  { k: 'scoop', label: '鏟屎', icon: 'scoop', g: 'legacy' },
+  { k: 'nail', label: '剪指甲', icon: 'nailclip', g: 'legacy' },
 ];
+const evGroup = k => (EVENT_TYPES.find(t => t.k === k) || {}).g || 'daily';
+const typesOf = g => EVENT_TYPES.filter(t => t.g === g);
 // v277 類型可以自己改名稱、圖案、順序、隱藏（kv evTypes { order, hidden, label, icon }）；key 與功能不變，舊紀錄照常
 const BASE_EVENT_TYPES = EVENT_TYPES.map(t => ({ ...t }));
 function applyEvTypes(cfg) {
@@ -128,10 +134,10 @@ function applyEvTypes(cfg) {
 }
 let EV_EXTRA = [], EV_ORDER = [];
 // 「新增日常紀錄」面板的全部格子（內建類型＋自己新增的），依排列順序
-const pickTypes = () => { const all = [...EVENT_TYPES, ...EV_EXTRA], p = k => { const i = EV_ORDER.indexOf(k); return i < 0 ? 2e4 + all.findIndex(t => t.k === k) : i; };
+const pickTypes = () => { const all = [...EVENT_TYPES.filter(t => t.g === 'daily'), ...EV_EXTRA], p = k => { const i = EV_ORDER.indexOf(k); return i < 0 ? 2e4 + all.findIndex(t => t.k === k) : i; };
   return all.map((t, i) => [t, i]).sort((a, b) => (p(a[0].k) - p(b[0].k)) || (a[1] - b[1])).map(x => x[0]); };
 // 新增紀錄時能選的類型（隱藏的不列，但正在編輯的那筆的類型照列）
-const shownEvTypes = cur => EVENT_TYPES.filter(t => !t.hidden || t.k === cur);
+const shownEvTypes = cur => EVENT_TYPES.filter(t => (!t.hidden && t.g !== 'legacy') || t.k === cur);
 const evType = k => EVENT_TYPES.find(t => t.k === k) || EVENT_TYPES.find(t => t.k === 'other');
 
 // v249 報告顯示順序（報告詳情、卡片、歷次比較）：預設照使用者的 IDEXX 報告（ProCyte＝CBC、Catalyst＝生化），

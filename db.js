@@ -47,6 +47,11 @@ function evTextFix(e) {
   if (Array.isArray(e.tags) && e.tags.some(t => EV_TEXT_FIX.tags[t])) { e.tags = [...new Set(e.tags.map(t => EV_TEXT_FIX.tags[t] || t))]; ch = true; }
   // v319 便便「腹瀉」改名「水便」（症狀的腹瀉不變；使用者自己把腹瀉加回便便選項時不改）
   if (e.type === 'stool' && Array.isArray(e.tags) && e.tags.includes('腹瀉') && !(typeof LOG_CFG !== 'undefined' && LOG_CFG.stool.tags.includes('腹瀉'))) { e.tags = [...new Set(e.tags.map(t => t === '腹瀉' ? '水便' : t))]; ch = true; }
+  // v321 刷牙、洗澡、鏟屎、剪指甲併入「清潔」（項目存在 tags）；症狀改名
+  const LEG = { teeth: '刷牙', bath: '洗澡', scoop: '鏟砂', nail: '剪指甲' };
+  if (LEG[e.type]) { e.tags = [...new Set([LEG[e.type], ...(Array.isArray(e.tags) ? e.tags : [])])]; e.type = 'treatment'; ch = true; }
+  const SYM_REN = { '食慾差': '食慾下降', '精神差': '精神不佳', '躲起來': '躲藏', '走路異常': '步態異常' };
+  if (e.type === 'symptom' && Array.isArray(e.tags) && e.tags.some(t => SYM_REN[t])) { e.tags = [...new Set(e.tags.map(t => SYM_REN[t] || t))]; ch = true; }
   // v320 看診的「看診醫院／事由」分成兩格：舊紀錄的標題「成功動物醫院 門診」拆成看診醫院＋事由
   if (e.type === 'visit' && e.clinic == null && e.title) {
     const m = String(e.title).trim().match(VISIT_CLINIC_RE);
@@ -151,7 +156,7 @@ async function purgeTrash() {
   const old = all.filter(te => trashLeft(te) <= 0);
   if (old.length) await tx('trash', 'readwrite', t => old.forEach(te => t.objectStore('trash').delete(te.id)), { quiet: true });
 }
-// v213 刪掉日常管理「已完成」產生的紀錄：那次完成的其他貓咪紀錄也都刪了，就把那次完成拿掉，上次完成日期退回前一次（扣掉的庫存不自動加回）
+// v213 刪掉定期事項「標記完成」產生的紀錄：那次完成的其他貓咪紀錄也都刪了，就把那次完成拿掉，上次完成日期退回前一次（扣掉的庫存不自動加回）
 async function careUndo(ev) {
   const s = await dbGet('supplies', ev.care);
   if (!s || !Array.isArray(s.log)) return;
@@ -167,7 +172,7 @@ async function careUndo(ev) {
   const back = prev && s.lastDone === ent.date && prev !== ent.date;
   if (back) s.lastDone = prev;
   await dbPut('supplies', s);
-  if (back && typeof toast === 'function') setTimeout(() => toast(`日常管理「${s.name}」的上次完成日期已改回 ${prev}`), 400);
+  if (back && typeof toast === 'function') setTimeout(() => toast(`定期事項「${s.name}」的上次完成日期已改回 ${prev}`), 400);
 }
 // 儲存紀錄與照片／影片的增減（同一個交易，避免只存一半）
 async function saveEventMedia(e, st) {

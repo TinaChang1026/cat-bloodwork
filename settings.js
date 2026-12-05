@@ -65,7 +65,7 @@ async function viewSettings(sub, q = new URLSearchParams()) {
     <div class="setlist">
       ${setRow({ href: '#/settings/backup', icon: 'cloud', title: '自動備份', sub: linked ? '資料有變動、開啟 app 時自動備份' : '尚未設定',
         right: `<span class="setval">${linked ? 'Dropbox' : '未連結'}</span>` })}
-      ${setRow({ href: '#/settings/reminders', icon: 'bell', title: '提醒', sub: '血檢、疫苗、點藥、回診、日常管理',
+      ${setRow({ href: '#/settings/reminders', icon: 'bell', title: '提醒', sub: '血檢、疫苗、點藥、回診、定期事項',
         right: nAtt ? `<span class="setval">${nAtt} 項</span>` : '' })}
       ${setRow({ href: '#/settings/display', icon: 'contrast', title: '顯示與外觀', sub: '外觀、打開時的畫面、體重單位',
         right: `<span class="setval">${{ light: '淺色', dark: '深色' }[curTheme()] || '自動'}</span>` })}
@@ -94,7 +94,7 @@ function viewListSettings() {
   render(`<div class="setlist" style="margin-top:14px">
       ${setRow({ href: '#/settings/evtypes?from=' + F, icon: 'compose', title: '日常紀錄類型', sub: '名稱、圖案、順序、隱藏不用的' })}
       ${setRow({ href: '#/supplies/cats?from=' + F, icon: 'parcel', title: '物品類別', sub: '物品庫存的類別名稱、圖案、預設單位、順序' })}
-      ${setRow({ href: '#/supplies/presets?from=' + F, icon: 'cycle', title: '日常管理常用項目', sub: '新增日常管理事項時的常用項目與預設天數' })}
+      ${setRow({ href: '#/supplies/presets?from=' + F, icon: 'cycle', title: '定期事項常用項目', sub: '新增定期事項時的常用項目與預設天數' })}
     </div>
     <p class="muted small setfoot">選擇圖案時的「常用」圖案，在選擇圖案面板裡按「編輯」調整。</p>`, { title: '類型與常用項目', back: '#/settings' });
 }
@@ -164,7 +164,7 @@ async function exportReminderICS() {
   {
     const list = await allReminders();
     if (!list.length) return alert('目前沒有未來的提醒日期。\n先在貓咪資料設定血檢間隔，或幫用品填有效期限／週期。');
-    if (!await askConfirm(`將加入 ${list.length} 個提醒（下次血檢、疫苗、點藥、用品到期與日常管理事項，前一天與當天提醒）：\n` + list.slice(0, 8).map(x => `${fmtDate(x.date)} ${x.title}`).join('\n') + (list.length > 8 ? '\n…' : '') + '\n\n接著在 iPhone 上選「全部加入」。加入後，iPhone 行事曆的小工具也看得到倒數；日期變動後可以再加入一次（舊的可在行事曆裡刪除）。', { ok: '加入行事曆' })) return;
+    if (!await askConfirm(`將加入 ${list.length} 個提醒（下次血檢、疫苗、點藥、用品到期與定期事項，前一天與當天提醒）：\n` + list.slice(0, 8).map(x => `${fmtDate(x.date)} ${x.title}`).join('\n') + (list.length > 8 ? '\n…' : '') + '\n\n接著在 iPhone 上選「全部加入」。加入後，iPhone 行事曆的小工具也看得到倒數；日期變動後可以再加入一次（舊的可在行事曆裡刪除）。', { ok: '加入行事曆' })) return;
     downloadICSList(list, 'cat-reminders.ics');
   }
 }
@@ -506,7 +506,7 @@ async function viewDiag() {
   if (cl) cl.onclick = async () => { if (!await askConfirm('清除所有問題紀錄？', { ok: '清除', danger: true })) return; try { localStorage.removeItem(DIAG_KEY); } catch {} viewDiag(); };
 }
 
-// v226 提醒管理（#/settings/reminders）：每隻貓的定期血檢、疫苗／點藥、下次回診，以及日常管理事項，集中在這裡改日期或停止提醒
+// v226 提醒管理（#/settings/reminders）：每隻貓的定期血檢、疫苗／點藥、下次回診，以及定期事項，集中在這裡改日期或停止提醒
 async function viewReminders() {
   const [cats0, sups] = await Promise.all([dbAll('cats'), dbAll('supplies')]);
   const cats = sortCats(cats0), t = today();
@@ -537,10 +537,10 @@ async function viewReminders() {
   }
   const cares = sups.filter(s => isCare(s) && nextCycle(s)).sort((a, b) => nextCycle(a).localeCompare(nextCycle(b)));
   const cn = s => (s.catIds || []).length ? s.catIds.map(id => (cats.find(c => c.id === id) || {}).name).filter(Boolean).join('、') : '共用';
-  h += `<div class="sethd">日常管理</div><div class="setlist">${cares.map(s => { const d = nextCycle(s);
+  h += `<div class="sethd">定期事項</div><div class="setlist">${cares.map(s => { const d = nextCycle(s);
       return row(s.icon || 'cycle', supName(s), `每 ${s.cycleDays} 天・${esc(cn(s))}・下次 ${fmtDate(d)}・${left(d)}`,
-        `<a class="btn sm tint" href="#/supply/${esc(s.id)}/edit">編輯</a><button type="button" class="btn sm primary" data-cdone="${esc(s.id)}">已完成</button>`); }).join('')}
-    <a class="setrow" href="#/supply/new?t=care"><span class="seti">${ic('plus')}</span><span class="settx"><b>新增日常管理事項</b><small>換砂、濾心、點藥…多久做一次</small></span></a></div>`;
+        `<a class="btn sm tint" href="#/supply/${esc(s.id)}/edit">編輯</a><button type="button" class="btn sm primary" data-cdone="${esc(s.id)}">標記完成</button>`); }).join('')}
+    <a class="setrow" href="#/supply/new?t=care"><span class="seti">${ic('plus')}</span><span class="settx"><b>新增定期事項</b><small>換砂、濾心、點藥…多久做一次</small></span></a></div>`;
   render(h, { title: '提醒', back: '#/settings' });
   const again = () => goReplace('#/settings/reminders');
   $('#remics').onclick = exportReminderICS;
@@ -575,7 +575,7 @@ async function viewTrash() {
     if (te.kind === 'report') return { icon: 'doc', t: `${fmtDate(d.date)} ${repTitle(d)}`, k: '檢查報告', n };
     if (te.kind === 'event') return { icon: evType(d.type).icon, t: `${fmtDate(d.date)} ${d.type === 'weight' && d.value != null ? `體重 ${fmtNum(d.value)} kg` : d.title || evType(d.type).label}`, k: evType(d.type).label, n };
     if (te.kind === 'cat') { const x = te.extra || {}; return { icon: 'cat', t: d.name || '貓咪', k: `貓咪・${(x.reports || []).length} 份報告、${(x.events || []).length} 筆紀錄`, n }; }
-    return { icon: isCare(d) ? (d.icon || 'cycle') : 'parcel', t: supName(d) || d.name || '用品', k: isCare(d) ? '日常管理' : '物品', n };
+    return { icon: isCare(d) ? (d.icon || 'cycle') : 'parcel', t: supName(d) || d.name || '用品', k: isCare(d) ? '定期事項' : '物品', n };
   };
   render(`<p class="muted small setfoot" style="margin-top:14px">刪除的報告、紀錄、貓咪與用品會先放在這裡 ${TRASH_DAYS} 天，之後自動永久刪除。這裡的資料只在這支手機，不會備份。</p>
     ${list.length ? `<div class="setlist">${list.map(te => { const x = info(te), cn = te.kind !== 'cat' && te.kind !== 'supply' ? catName(te.catId) : '';

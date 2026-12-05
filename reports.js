@@ -60,7 +60,7 @@ function itemCardHTML(ctx, r, i) {
     <div class="row-between ic-meta"><span class="muted small">${d ? '比上次 ' + d : ''}${cmpOf(raw) ? `${d ? ' · ' : ''}檢測界限值` : ''}${otherUnit(r, i) ? '單位和平常不同，未列入趨勢比較' : ''}</span><span class="badge ${statusCls(st)}">${FLAG_TXT[st]}</span></div>
     ${g ? `<div class="ic-what">${esc(g.what)}</div>` : ''}
     ${why?.length ? `<div class="ic-why">ⓘ ${f === 'P' ? '陽性代表' : f === 'L' ? '偏低常見原因' : '偏高常見原因'}：${esc(why.slice(0, 3).map(x => x.replace(/^⚠️ ?/, '')).join('；'))}</div>` : ''}
-    ${f ? `<div class="ic-care"><b>日常照護建議</b><div>${esc(careOf(i.key, f)).replace(/⚠️ ?/g, ic('warn', 'ic-s warnic') + ' ')}</div></div>` : ''}
+    ${f ? `<div class="ic-care"><b>居家觀察重點</b><div>${esc(careOf(i.key, f)).replace(/⚠️ ?/g, ic('warn', 'ic-s warnic') + ' ')}</div></div>` : ''}
   </div>`;
 }
 function reportCardsHTML(ctx, r, onlyAbn) {
@@ -81,7 +81,7 @@ function reportCardsHTML(ctx, r, onlyAbn) {
     + exShow.map(x => { const f = flagOf(x.result); return `<div class="icard ${f ? 'abn' : ''}"><div class="row-between" style="align-items:flex-start">
       <div class="ic-abbr" style="font-size:16px">${esc(x.name)}</div><div class="ic-val ${f ? 'flag-' + f : ''}">${esc(x.result)}</div></div>
       <div class="row-between ic-meta"><span class="muted small">${esc(x.detail || '')}</span><span class="badge ${statusCls(statusOf(x.result))}">${FLAG_TXT[statusOf(x.result)]}</span></div>
-      ${f ? `<div class="ic-care"><b>日常照護建議</b><div>請帶著這份報告和獸醫討論治療方式，以及需不需要和其他貓隔離。</div></div>` : ''}</div>`; }).join('');
+      ${f ? `<div class="ic-care"><b>居家觀察重點</b><div>請帶著這份報告和獸醫討論治療方式，以及需不需要和其他貓隔離。</div></div>` : ''}</div>`; }).join('');
   if (!total) return { html: '<div class="empty" style="padding:20px">這份報告僅儲存原始檔案，沒有輸入數值</div>', total, abnTotal };
   if (!body) body = '<div class="empty" style="padding:20px">這份報告沒有需要注意的項目</div>';
   return { html: body, total, abnTotal };
@@ -343,7 +343,7 @@ async function tabReports(ctx, q) {
       $('#repdel').onclick = async () => {
         if (!await delReportFlow(r)) return;
         toast('已刪除');
-        goReplace(from && /^#\/(cal|cat\/|rec\?sec=(daily|visits|all)|event\/)/.test(from) ? from : listURL);
+        goReplace(from && /^#\/(cal|cat\/|rec\?sec=(daily|visits|all|abn|vaccines|procs)|event\/)/.test(from) ? from : listURL);
       };
       wireRepPhotos(r, photos);
       // 左右滑換報告（v93）：畫面跟著手指移動，放開超過 1/4 寬或快速滑才換，換頁有滑入動畫；最舊／最新那端有阻力
@@ -515,7 +515,7 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
       $('#repdel').onclick = async () => {
         if (!await delReportFlow(r)) return;
         window._formDirty = false; toast('已刪除');
-        goReplace(from && /^#\/(cal|cat\/|rec\?sec=(daily|visits|all)|event\/)/.test(from) ? from : listURL);
+        goReplace(from && /^#\/(cal|cat\/|rec\?sec=(daily|visits|all|abn|vaccines|procs)|event\/)/.test(from) ? from : listURL);
       };
       let saving = false;
       $('#esave').onclick = async () => {

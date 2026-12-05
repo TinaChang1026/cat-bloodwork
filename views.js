@@ -278,7 +278,7 @@ async function viewCatInfo(id) {
       ${PED_FIELDS.filter(([k]) => c[k]).map(([k, l]) => kv(l.replace(/（.*）/, ''), k === 'pedDate' ? fmtDate(c[k]) : c[k])).join('')}
       ${c.pedPhoto instanceof Blob ? '<div class="setkv"><span>證明照片</span><img class="pedthumb" id="pedthumb" alt="血統證明"></div>' : ''}
     </div>` : ''}
-    <div class="sethd">照護</div>
+    <div class="sethd">定期檢查</div>
     <div class="setlist">
       ${kv('血檢間隔', rm === '12' ? '每年' : rm ? `每 ${rm} 個月` : '不提醒')}
     </div>
@@ -340,16 +340,16 @@ async function tabOverview(ctx) {
       return `<button type="button" class="tday ${list.length ? 'has' : ''}" data-logadd="${k}" data-cat="${cat.id}"><span class="evi">${icOf(t.icon)}</span>
         <b>${t.label}</b><small>${list.length ? `${list.length} 次${lt ? '・' + lt : ''}` : '尚未紀錄'}</small></button>`;
     }).join('')}</div>`;
-  // ③ 近期事項（v304 由「近期照護事項」改名）：下次血檢、疫苗／驅蟲、用品的定期照護（適用這隻貓或沒指定貓的）。每一項都有「已完成」，可以提早做
+  // ③ 近期事項（v304 由「近期照護事項」改名）：下次血檢、疫苗／驅蟲、用品的定期照護（適用這隻貓或沒指定貓的）。每一項都有「標記完成」，可以提早做
   const todo = [];
   // v213 下次回診：最近一次看診有填下次回診才列出；之後再記一筆看診就算完成
   const lastVisit = events.filter(e => e.type === 'visit').sort((a, b) => b.date.localeCompare(a.date))[0];
-  if (lastVisit?.nextVisit) todo.push({ date: lastVisit.nextVisit, icon: 'hospital', title: '回診', sub: visitName(lastVisit) || '看診', done: c => `<a class="btn ${c} sm" href="#/event/new?cat=${cat.id}&type=visit">已完成</a>` });
+  if (lastVisit?.nextVisit) todo.push({ date: lastVisit.nextVisit, icon: 'hospital', title: '回診', sub: visitName(lastVisit) || '看診', done: c => `<a class="btn ${c} sm" href="#/event/new?cat=${cat.id}&type=visit">標記完成</a>` });
   const due = nextDue(ctx);
-  if (due) todo.push({ date: due, icon: 'drop', title: '定期血檢', sub: `每 ${cat.recheckMonths} 個月`, done: c => `<a class="btn ${c} sm" href="#/report/new?cat=${cat.id}">已完成</a>` });
-  vaxDue(events).forEach(x => todo.push({ date: x.date, icon: evType(x.e.type).icon, title: x.label, sub: evType(x.e.type).label, done: c => `<a class="btn ${c} sm" href="${vaxDoneURL(cat.id, x.e)}">已完成</a>` }));
+  if (due) todo.push({ date: due, icon: 'drop', title: '定期血檢', sub: `每 ${cat.recheckMonths} 個月`, done: c => `<a class="btn ${c} sm" href="#/report/new?cat=${cat.id}">標記完成</a>` });
+  vaxDue(events).forEach(x => todo.push({ date: x.date, icon: evType(x.e.type).icon, title: x.label, sub: evType(x.e.type).label, done: c => `<a class="btn ${c} sm" href="${vaxDoneURL(cat.id, x.e)}">標記完成</a>` }));
   (await dbAll('supplies')).filter(s => isCare(s) && nextCycle(s) && (!(s.catIds || []).length || s.catIds.includes(cat.id)))
-    .forEach(s => todo.push({ date: nextCycle(s), icon: s.icon || 'cycle', title: s.name, sub: (s.catIds || []).length ? '日常管理' : '日常管理・共用', done: c => `<button type="button" class="btn ${c} sm" data-caredone="${s.id}">已完成</button>` }));
+    .forEach(s => todo.push({ date: nextCycle(s), icon: s.icon || 'cycle', title: s.name, sub: (s.catIds || []).length ? '定期事項' : '定期事項・共用', done: c => `<button type="button" class="btn ${c} sm" data-caredone="${s.id}">標記完成</button>` }));
   todo.sort((a, b) => a.date.localeCompare(b.date));
   const soon = todo.slice(0, 3);   // v305 只列最近 3 項
   const row = x => { const n = daysBetween(t0, x.date);

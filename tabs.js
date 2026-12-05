@@ -139,11 +139,11 @@ async function tabCalendar(ctx, q) {
   // v213 已過期的預定也列在今天，不會藏在過去的日期
   const putDue = (by, d, x) => { (by[d] ||= []).push(x); if (d < t) (by[t] ||= []).push(x); };
   vx.forEach(x => putDue(vxBy, x.date, x));
-  // 日常管理的下次日期（v209），和疫苗／驅蟲一樣標鈴鐺、可以按已完成
+  // 定期事項的下次日期（v209），和疫苗／驅蟲一樣標鈴鐺、可以按已完成
   const allSup = await dbAll('supplies');
   const cares = allSup.filter(s => isCare(s) && nextCycle(s) && (allCats || careFor(s, id))), careBy = {};
   cares.forEach(s => putDue(careBy, nextCycle(s), s));
-  // v217 物品的增減（用掉、開封、補貨、日常管理用掉、改數量）：適用這隻貓或共用的物品
+  // v217 物品的增減（用掉、開封、補貨、定期事項用掉、改數量）：適用這隻貓或共用的物品
   const mvBy = {};
   allSup.filter(s => !isCare(s) && (allCats || careFor(s, id))).forEach(s => (s.moves || []).filter(m => !(m.kind === 'adjust' && !m.qty)).forEach(m => (mvBy[m.date] ||= []).push({ s, m })));
   let cells = '';
@@ -169,13 +169,13 @@ async function tabCalendar(ctx, q) {
       .map(e => withChip(e.isRange && e.date !== sel ? eventRow(e).replace('</b>', `</b> <span class="badge muted">第 ${daysBetween(e.date, sel) + 1} 天</span>`) : eventRow(e), e.catId)).join('')
     + (dueBy[sel] || []).map(c => `<div class="evrow"><span class="evi">${ic('clock')}</span><div><b>建議血檢日</b>${chipFor(c.id)}<div class="muted">依每 ${c.recheckMonths} 個月計算</div></div></div>`).join('')
     + (vxBy[sel] || []).map(x => `<div class="evrow"><span class="evi">${ic('bell')}</span><div style="flex:1"><b>預定：${esc(x.label)}</b>${chipFor(x.e.catId)}
-        <div class="muted">${vaxDueTxt(x.date)}</div></div><a class="btn ${x.date <= t ? 'primary' : 'tint'} sm" href="${vaxDoneURL(x.e.catId || id, x.e)}">已完成</a></div>`).join('')
+        <div class="muted">${vaxDueTxt(x.date)}</div></div><a class="btn ${x.date <= t ? 'primary' : 'tint'} sm" href="${vaxDoneURL(x.e.catId || id, x.e)}">標記完成</a></div>`).join('')
     + (careBy[sel] || []).map(s => `<div class="evrow"><span class="evi">${icOf(s.icon || 'cycle')}</span><div style="flex:1"><b>預定：${esc(s.name)}</b>
-        <div class="muted">日常管理・${vaxDueTxt(sel)}</div></div><button type="button" class="btn ${daysBetween(t, sel) <= 3 ? 'primary' : 'tint'} sm" data-caredone="${s.id}">已完成</button></div>`).join('')
+        <div class="muted">定期事項・${vaxDueTxt(sel)}</div></div><button type="button" class="btn ${daysBetween(t, sel) <= 3 ? 'primary' : 'tint'} sm" data-caredone="${s.id}">標記完成</button></div>`).join('')
     + (mvBy[sel] || []).sort((a, b) => (a.m.time || '').localeCompare(b.m.time || '')).map(({ s, m }) => `<button type="button" class="evrow mvrow" data-mv="${s.id}|${m.id}"><span class="evi">${icOf(supplyCat(s.cat).icon)}</span>
         <div style="flex:1"><b>${esc(supName(s))}</b><div class="muted">${esc(moveTxt(m, s.unit || supplyCat(s.cat).unit))}${m.time && m.date === today() ? ' · ' + m.time : ''}</div></div>${ic('chevr', 'ic-s chevr')}</button>`).join('');
   const monthEvents = ctx.events.filter(e => e.date.startsWith(month) || (e.isRange && e.date <= `${month}-31` && (e.endDate || t) >= `${month}-01`));
-  const legend = [...EVENT_TYPES, ...REPORT_KINDS.filter(k => ctx.reports.some(r => (r.kind || 'blood') === k.k)), { icon: 'clock', label: '建議血檢日' }, { icon: 'bell', label: '預定（疫苗、點藥、日常管理）' }, ...(Object.keys(mvBy).some(d => d.startsWith(month)) ? [{ icon: 'parcel', label: '物品增減' }] : [])]
+  const legend = [...EVENT_TYPES.filter(t => t.g !== "legacy"), ...REPORT_KINDS.filter(k => ctx.reports.some(r => (r.kind || 'blood') === k.k)), { icon: 'clock', label: '建議血檢日' }, { icon: 'bell', label: '預定（疫苗、點藥、定期事項）' }, ...(Object.keys(mvBy).some(d => d.startsWith(month)) ? [{ icon: 'parcel', label: '物品增減' }] : [])]
     .map(t => `<span class="lg">${icOf(t.icon, 'ic-s')} ${t.label}</span>`).join('')
     + (monthEvents.some(e => e.isRange) ? '<span class="lg">▁ 期間進行中</span>' : '');
   return {

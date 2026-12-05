@@ -1,5 +1,5 @@
 'use strict';
-/* ================= 用品：分成「庫存」（貓砂、飼料、罐頭…還有多少）與「日常管理」（v77 起的名稱，原本叫定期照護：全盆換砂、換濾心…多久做一次） ================= */
+/* ================= 用品：分成「庫存」（貓砂、飼料、罐頭…還有多少）與「定期事項」（v77 起的名稱，原本叫定期照護：全盆換砂、換濾心…多久做一次） ================= */
 
 // 「管理」頁裡的日期一律顯示成 2026/12/04（使用者指定，v117；其他頁仍用 fmtDate 的年月日）
 const sDate = d => { const m = String(d || '').match(/^(\d{4})-(\d{1,2})-(\d{1,2})(.*)$/);
@@ -71,7 +71,7 @@ async function loadCustomLists() {
   applyEvTypes(et);
   IC_FAV = Array.isArray(fav) && fav.every(x => typeof x === 'string') ? fav.filter(n => IC[n]) : null;
 }
-// 日常管理可選的圖案（v118）：常用 10 個＋備選 20 個，存在事項的 icon
+// 定期事項可選的圖案（v118）：常用 10 個＋備選 20 個，存在事項的 icon
 const CARE_ICONS = [
   ['常用', ['cycle', 'filter', 'dropper', 'litcat', 'scissors', 'nailclip', 'toothbrush', 'comb', 'bath', 'scoop', 'broom']],
   ['醫療', ['pills', 'pill', 'capsule', 'syringe', 'hospital', 'stetho', 'medkit', 'heartplus', 'thermo', 'eye', 'ear', 'spray']],
@@ -118,7 +118,7 @@ function openIconPicker(cur, pick, extra, onPhoto) {   // v266 onPhoto：列表�
   });
 }
 
-/* ---------- v277 自己編輯的清單（日常管理常用項目、日常紀錄類型）：長按拖曳排序、點一列開面板 ---------- */
+/* ---------- v277 自己編輯的清單（定期事項常用項目、日常紀錄類型）：長按拖曳排序、點一列開面板 ---------- */
 function listEditHTML(rows, note, addLabel, reset) {
   return `<p class="muted small" style="margin:4px 2px 10px">${note}</p>
     <div class="card scatlist" id="scl">${rows.map(r => `<div class="scrow${r.off ? ' off' : ''}" role="button" tabindex="0" data-id="${esc(r.id)}">
@@ -156,12 +156,12 @@ function openNameIconSheet({ title, cur, days, del, show, onSave }) {
   };
   if (del) $('#scdel', ov).onclick = async () => { if (await onSave(null) !== false) close(); };
 }
-// 日常管理的常用項目（#/supplies/presets?from=）
+// 定期事項的常用項目（#/supplies/presets?from=）
 async function viewCarePresets(q) {
   const from = q.get('from') || '', back = /^#\/(suppl|settings)/.test(from) ? from : '#/supplies?tab=care';
   const custom = !!validPresets(await dbGet('kv', 'carePresets').catch(() => null));
   render(listEditHTML(CARE_PRESETS.map(p => ({ id: p.id, icon: p.icon, label: p.name, sub: `每 ${p.cycleDays || 30} 天一次` })),
-    '新增日常管理事項時上方的「常用」。點一列修改名稱、圖案、預設天數；長按拖曳調整順序。已經建立的事項不受影響。', '＋ 新增常用項目', custom ? '還原預設常用項目' : ''),
+    '新增定期事項時上方的「常用」。點一列修改名稱、圖案、預設天數；長按拖曳調整順序。已經建立的事項不受影響。', '＋ 新增常用項目', custom ? '還原預設常用項目' : ''),
     { title: '編輯常用項目', back });
   const save = async list => { await dbPut('kv', list, 'carePresets'); CARE_PRESETS = list.map(p => ({ ...p })); goReplace(location.hash); };
   enableReorder($('#scl'), async ids => { await save(ids.map(k => CARE_PRESETS.find(p => p.id === k))); toast('已調整順序'); }, '.scrow');
@@ -169,7 +169,7 @@ async function viewCarePresets(q) {
     del: p ? '刪除這個常用項目' : '',
     onSave: async o => {
       const list = CARE_PRESETS.map(x => ({ ...x }));
-      if (!o) { if (!await askConfirm(`刪除常用項目「${p.name}」？\n已經建立的日常管理事項不會刪除。`, { ok: '刪除', danger: true })) return false; await save(list.filter(x => x.id !== p.id)); toast('已刪除'); return; }
+      if (!o) { if (!await askConfirm(`刪除常用項目「${p.name}」？\n已經建立的定期事項不會刪除。`, { ok: '刪除', danger: true })) return false; await save(list.filter(x => x.id !== p.id)); toast('已刪除'); return; }
       if (list.some(x => x.name === o.label && x.id !== p?.id)) { toast('已經有同名的項目'); return false; }
       if (p) Object.assign(list.find(x => x.id === p.id), { name: o.label, icon: o.icon, cycleDays: o.days });
       else list.push({ id: 'p' + uid(), name: o.label, icon: o.icon, cycleDays: o.days, cat: 'other' });
@@ -234,7 +234,7 @@ const addDays = (s, n) => new Date(Date.parse(s) + n * 864e5).toISOString().slic
 const LV_ORDER = { bad: 0, warn: 1, muted: 3 };
 const modeOf = s => s.mode || 'stock';
 const isCare = s => modeOf(s) === 'cycle';
-// 日常管理和紀錄連通（v209）：點藥這類記成用藥紀錄，其他記成「其他」紀錄；適用這隻貓（沒指定＝共用）
+// 定期事項和紀錄連通（v209）：點藥這類記成用藥紀錄，其他記成「其他」紀錄；適用這隻貓（沒指定＝共用）
 const careIsMed = s => s.icon === 'dropper' || /藥/.test(s.name || '');
 // v219 點藥（驅蟲藥）：完成時記成「點藥」類型的紀錄，和日常紀錄、日曆同一個名稱與圖示
 const careIsDrop = s => s.icon === 'dropper' || /點藥|驅蟲/.test(s.name || '');
@@ -278,7 +278,7 @@ function takeParts(s, n, exp) {
 function useStock(s, n) { return -takeParts(s, n).reduce((t, p) => t + p.qty, 0); }
 
 /* v217 庫存異動紀錄：moves [{ id, date, time, kind, qty, parts: [{ expiry, qty }], note, open, openExp, prevOpen, prevExp }]（選填，最多 300 筆）
-   kind：use 用掉、open 開封、restock 補貨、care 日常管理完成時用掉、adjust 編輯頁改數量、add 新增品項。
+   kind：use 用掉、open 開封、restock 補貨、care 定期事項完成時用掉、adjust 編輯頁改數量、add 新增品項。
    日曆列出每一筆，可以刪掉記錯的（undoMove 把庫存改回去）。舊資料沒有 moves。 */
 function addMove(s, m) {
   s.moves = [...(s.moves || []), { id: uid(), date: today(), time: nowTime(), ...m }].slice(-300);
@@ -309,7 +309,7 @@ function moveTxt(m, unit) {
   return m.kind === 'use' ? `使用 ${n}${m.open ? '（開封的那一份）' : ''}`
     : m.kind === 'open' ? '開封'
     : m.kind === 'restock' ? `補貨 +${n}`
-    : m.kind === 'care' ? `${m.note || '日常管理'}使用 ${n}`
+    : m.kind === 'care' ? `${m.note || '定期事項'}使用 ${n}`
     : m.kind === 'add' ? `新增品項 ${n}`
     : m.qty ? `數量調整 ${m.qty > 0 ? '+' : '−'}${n}` : '修改各批效期';
 }
@@ -477,7 +477,7 @@ function careCard(s) {
         ${s.lastDone ? `<div class="muted small">上次 ${sDate(s.lastDone)}${s.lastUsed ? `・用了 ${esc(s.lastUsed.name)} ${fmtNum(s.lastUsed.qty)}${s.lastUsed.unit ? ' ' + esc(s.lastUsed.unit) : ''}` : ''}</div>` : ''}
         ${info ? `<div class="muted small">${info}</div>` : ''}
         ${other.length ? `<div class="sbad">${badgesHTML(other)}</div>` : ''}</div>
-      <button type="button" class="cdbtn ${lv ? 'due' : ''}" data-act="done">已完成</button></div>
+      <button type="button" class="cdbtn ${lv ? 'due' : ''}" data-act="done">標記完成</button></div>
   </div>`;
 }
 
@@ -496,9 +496,9 @@ async function viewSupplies(q) {
   const totalSpent = all.filter(s => (s.date || '').startsWith(year)).reduce((t, s) => t + (numOf(s.price) || 0), 0)
     + all.flatMap(s => s.buys || []).filter(b => (b.date || b.at || '').startsWith(year)).reduce((t, b) => t + (numOf(b.price) || 0), 0);
 
-  let h = `<nav class="seg segc suptabs">${[['stock', '物品庫存', nStock], ['care', '日常管理', nCare]].map(([k, l, n]) =>
+  let h = `<nav class="seg segc suptabs">${[['stock', '物品庫存', nStock], ['care', '定期事項', nCare]].map(([k, l, n]) =>
     `<button type="button" data-tab="${k}" class="${k === tab ? 'on' : ''}">${l}${n ? `<span class="cnt">${n}</span>` : ''}</button>`).join('')}</nav>`;
-  // 物品庫存依類別篩選（v161，網址 k）；日常管理依貓咪篩選
+  // 物品庫存依類別篩選（v161，網址 k）；定期事項依貓咪篩選
   const kinds = SUPPLY_CATS.map(c => [c, stockAll.filter(s => catKeyOf(s) === c.k && (showDone || !isDone(s))).length]).filter(([, n]) => n);
   // 品牌（v162，網址 b＝品牌小寫，'-'＝沒填品牌）：選了類別時只列這一類有的品牌
   const brandKeyOf = s => normName(s.brand) || '-';
@@ -539,7 +539,7 @@ async function viewSupplies(q) {
     h += `<a class="fab" href="#/supply/new">＋ 新增品項</a>`;
   } else {
     const list = careAll.filter(mine).sort((a, b) => (nextCycle(a) || '9999').localeCompare(nextCycle(b) || '9999') || a.name.localeCompare(b.name, 'zh-Hant'));
-    h += list.length ? list.map(careCard).join('') : `<div class="empty"><div class="big">${ic('cycle')}</div>還沒有日常管理事項<br>例如全盆換砂、換飲水機濾心，<br>時間到了會提醒</div>`;
+    h += list.length ? list.map(careCard).join('') : `<div class="empty"><div class="big">${ic('cycle')}</div>還沒有定期事項<br>例如全盆換砂、換飲水機濾心，<br>時間到了會提醒</div>`;
     h += `<p class="muted small" style="text-align:center">疫苗及點藥請到各隻貓咪的總覽管理</p>`;
     h += `<a class="fab" href="#/supply/new?t=care">＋ 新增事項</a>`;
   }
@@ -704,7 +704,7 @@ function openNextOpen(s, after) {
   };
 }
 
-/* ---------- 定期照護按「已完成」：記日期，順便從庫存扣掉這次用的（例如換砂用了哪一款貓砂） ---------- */
+/* ---------- 定期照護按「標記完成」：記日期，順便從庫存扣掉這次用的（例如換砂用了哪一款貓砂） ---------- */
 async function openCareDone(s, after) {
   const [all, catLow, cats0] = await Promise.all([dbAll('supplies'), getCatLow(), dbAll('cats')]);
   const cats = sortCats(cats0), recSel = new Set(cats.filter(c => careFor(s, c.id)).map(c => c.id));
@@ -1345,7 +1345,7 @@ function careForm(s, isNew, cats, q) {
         <span class="muted small">${[(x.used || []).map(u => `${esc(u.name)} ${fmtNum(u.qty)}`).join('、'), esc(x.note || '')].filter(Boolean).join('・')}</span></div>`).join('')}</div>` : ''}
       <button type="button" id="del" class="btn danger block delbtn">刪除這個事項</button>`}
     <div class="savebar"><span id="savehint"></span><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary">儲存</button></div></div>
-  </form>`, { title: isNew ? '新增日常管理事項' : '編輯日常管理事項', back: '#/supplies?tab=care' });
+  </form>`, { title: isNew ? '新增定期事項' : '編輯定期事項', back: '#/supplies?tab=care' });
 
   const f = $('#f'), el = n => f.elements.namedItem(n);
   const sync = () => {

@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v320';
+const APP_VER = 'v321';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -286,7 +286,7 @@ async function allReminders() {
     if (due && due >= t) out.push({ uid: `due-${c.id}-${due}`, title: `${c.name} 血檢`, date: due, alarmDays: 3 });
     // 疫苗／驅蟲：前一天和當天早上 9 點各提醒一次；已過期的放在今天
     vaxDue(ctx.events).forEach(x => out.push({ uid: `vax-${x.e.id}-${x.date}`, title: `${c.name} ${x.label}`, date: x.date < t ? t : x.date,
-      desc: '在 app 按「已完成」記錄實際日期。間隔請以獸醫建議為準。', alarms: ['-PT15H', 'PT9H'] }));
+      desc: '在 app 按「標記完成」記錄實際日期。間隔請以獸醫建議為準。', alarms: ['-PT15H', 'PT9H'] }));
   }
   for (const s of await dbAll('supplies')) {
     if (typeof isDone === 'function' && isDone(s)) continue;
@@ -342,7 +342,7 @@ function vaxDue(events) {
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 function vaxDueTxt(d) { const n = daysBetween(today(), d); return n > 0 ? `還有 ${n} 天` : n === 0 ? '就是今天' : `已過 ${-n} 天`; }
-// 「已完成」：開新增紀錄，帶入同一個項目，日期預設今天（可改成實際完成的日期）
+// 「標記完成」：開新增紀錄，帶入同一個項目，日期預設今天（可改成實際完成的日期）
 const vaxDoneURL = (catId, e) => `#/event/new?cat=${catId}&type=${e.type === 'deworm' ? 'deworm' : 'vaccine'}&item=${e.vaxItem}&done=1${e.vaxItem === 'other' && e.title ? '&title=' + encodeURIComponent(e.title) : ''}`;
 async function vaxStopRemind(e) {
   const cur = await dbGet('events', e.id);
@@ -385,11 +385,11 @@ async function vaxDailyPopup1(force) {
   const rows = () => list.map((x, i) => `<div class="vaxrow" data-i="${i}">${avatarHTML(x.cat, 40)}
       <div class="vx-main"><b>${esc(x.cat.name)}・${esc(x.label)}</b><span class="${x.date < t ? 'flag-H' : ''}">預定 ${fmtDate(x.date)}，${vaxDueTxt(x.date)}</span>
         <button type="button" class="linkbtn small" data-a="stop">不再提醒</button></div>
-      <button type="button" class="btn primary sm" data-a="done">已完成</button></div>`).join('');
+      <button type="button" class="btn primary sm" data-a="done">標記完成</button></div>`).join('');
   ov.innerHTML = `<div class="sheet" role="dialog" aria-label="疫苗、點藥提醒">
     <div class="grab"></div>
     <h2 style="margin:0 0 4px">${ic('bell', 'ic-s')} 疫苗、點藥提醒</h2>
-    <p class="muted small" style="margin:0 0 10px">按「已完成」記錄實際完成的日期，就不會再提醒。還沒完成的話，明天開啟 app 時會再提醒一次。</p>
+    <p class="muted small" style="margin:0 0 10px">按「標記完成」記錄實際完成的日期，就不會再提醒。還沒完成的話，明天開啟 app 時會再提醒一次。</p>
     <div class="vaxlist">${rows()}</div>
     <div class="btnrow"><button type="button" class="btn" data-a="later">今天先不要</button></div></div>`;
   document.body.appendChild(ov);
@@ -488,7 +488,7 @@ function eventRow(e) {
   if (e.type === 'visit') return `<a class="evrow" ${attrs}><span class="evi" aria-hidden="true">${evIconHTML(e)}</span>
     <div><b>看診紀錄</b><div class="muted">${fmtDate(e.date)}${e.time ? ' ' + e.time : ''}${visitName(e) ? ` · ${esc(visitName(e))}` : ''}</div></div></a>`;
   return `<a class="evrow" ${attrs}><span class="evi" aria-hidden="true">${evIconHTML(e)}</span>
-    <div><b>${esc(['diet', 'med', 'visit', 'vaccine', 'deworm', 'treatment', 'custom', 'other'].includes(e.type) && e.title ? e.title : t.label)}</b>${abn ? ' <span class="badge bad">異常</span>' : ''}
+    <div><b>${esc(['symptom', 'treatment', 'supp', 'proc'].includes(e.type) ? `${t.label}${evHead(e).head ? '・' + evHead(e).head : ''}` : ['diet', 'med', 'visit', 'vaccine', 'deworm', 'custom', 'other'].includes(e.type) && e.title ? e.title : t.label)}</b>${abn && e.type !== 'symptom' ? ' <span class="badge bad">異常</span>' : ''}
     <div class="muted">${e.isRange ? `${fmtDate(e.date)} – ${e.endDate ? fmtDate(e.endDate) : '持續中'}` : fmtDate(e.date) + (e.time ? ' ' + e.time : '')} · ${t.label}${sm && !(['diet', 'med'].includes(e.type) && sm === e.title) ? ` · ${esc(sm)}` : ''}</div>
     ${noteLine(e)}</div></a>`;
 }
@@ -850,7 +850,7 @@ async function route() {
   const p = path.split('/').filter(Boolean), q = new URLSearchParams(qs || '');
   CAT_ORDER = await dbGet('kv', 'catOrder').catch(() => null) || [];
   await loadSupCats();
-  await loadCustomLists();   // v277 日常管理常用項目、紀錄類型、常用圖案
+  await loadCustomLists();   // v277 定期事項常用項目、紀錄類型、常用圖案
   try {
     if (!p.length) return await viewHome(q);
     if (p[0] === 'cat' && p[1] === 'new') return await viewCatForm(null);

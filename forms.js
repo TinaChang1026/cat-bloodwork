@@ -12,7 +12,7 @@ const EV_FIELDS = {
 const evFields = ty => EV_FIELDS[ty] || ['標題', '例如：換新的貓砂', '備註', ''];
 async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchParams()) {
   const e = id ? await dbGet('events', id) : { id: uid(), catId, date: date || today(), type: evType(type).k === type ? type : 'visit', title: '', note: '', value: null, isRange: isRange === '1', endDate: '' };
-  // 從提醒按「已完成」進來：帶入同一個項目，日期預設今天
+  // 從提醒按「標記完成」進來：帶入同一個項目，日期預設今天
   const doneFlow = !id && q.get('done') === '1';
   if (!id && vaxItem(q.get('item'))) { e.vaxItem = q.get('item'); if (q.get('title')) e.title = q.get('title'); }
   if (!e) return (location.hash = '#/');
@@ -169,7 +169,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     await saveEventMedia(e, e.type === 'weight' ? null : media);
     if (dup !== 'new') await replaceOldEvent(dup.id, e.id, !(e.type !== 'weight' && media.list.length));
     toast(dup !== 'new' ? '已取代舊紀錄' : '已儲存');
-    if (!id && dup === 'new' && e.type === 'deworm' && !e.care) await askCareDone(e);   // v219 記了點藥：日常管理的點藥快到期就問要不要一起標記已完成
+    if (!id && dup === 'new' && e.type === 'deworm' && !e.care) await askCareDone(e);   // v219 記了點藥：定期事項的點藥快到期就問要不要一起標記已完成
     if (fromView && dup === 'new') return history.back();
     location.hash = dup === 'new' ? backTo(id ? `#/event/${e.id}` : catURL(e.catId, { tab: 'calendar', day: e.date })) : backTo(catURL(e.catId, { tab: 'calendar', day: e.date }), id);
   };
@@ -524,7 +524,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     { // 上一頁是這份報告的詳情：回到詳情的來源（例如日曆，v217），沒有來源就回報告列表
       const list = catURL(r.catId, { tab: 'reports', view: 'list' }), b = backTo(list, id);
       const fm = /view=paged/.test(b) ? new URLSearchParams(b.split('?')[1] || '').get('from') : null;
-      goReplace(!/view=paged/.test(b) ? b : fm && /^#\/(cal|cat\/|rec\?sec=(daily|visits|all)|event\/)/.test(fm) ? fm : list); }
+      goReplace(!/view=paged/.test(b) ? b : fm && /^#\/(cal|cat\/|rec\?sec=(daily|visits|all|abn|vaccines|procs)|event\/)/.test(fm) ? fm : list); }
   };
   $('#scset').onclick = openShortcutHelp;
   $$('[data-other]').forEach(b => b.onclick = () => {

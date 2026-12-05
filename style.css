@@ -2191,3 +2191,12 @@ form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄�
 .vcd { display: grid; grid-template-columns: 3fr 2fr; gap: 10px; }
 .vcd[hidden] { display: none; }
 .vcd > .field { min-width: 0; }
+
+/* v321 異常紀錄：分類小標、面板標題 */
+.symcat { font-size: 13px; color: var(--text-2); margin: 12px 0 6px; }
+.lpick .symcat:first-of-type { margin-top: 6px; }
+.lgrp { display: flex; align-items: center; gap: 6px; margin-top: 10px; color: var(--accent-ink); font-weight: 500; }
+.abnpick .chips { gap: 8px; }
+.mtabs a { padding-left: 4px; padding-right: 4px; }
+.chipbtn.addchip { background: transparent; border: 1px dashed var(--line); color: var(--accent-ink); }
+.ltabs[hidden] { display: none !important; }
