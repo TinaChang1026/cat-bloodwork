@@ -2126,3 +2126,6 @@ button.evrow { width: 100%; background: none; border: 0; border-top: 1px solid v
 .icpicker .icgrid button.sel { box-shadow: inset 0 0 0 2px var(--accent); color: var(--accent); }
 .icpicker #icfav button.dragging { opacity: .6; transform: scale(1.08); }
 .flabel.row-between .linkbtn { display: inline-flex; align-items: center; gap: 3px; font-size: 13px; text-decoration: none; }
+
+/* v278 日常管理卡片「下次 年月日」往下移一點（只移這一行，其他位置不變） */
+.care.ccard .cnext { position: relative; top: 3px; }
