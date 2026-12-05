@@ -1767,8 +1767,6 @@ b, strong, h1, h2, h3, h4, h5, h6, th, summary, optgroup { font-weight: 500; -we
 .chart-wrap .tip svg.ic { display: inline-block; width: 14px; height: 14px; fill: none; stroke: currentColor; vertical-align: -2px; touch-action: auto; }
 
 /* v208 看診分格 */
-.vsub { background: var(--band); border-radius: 12px; padding: 10px 12px 2px; margin: 4px 0 14px; }
-.vsub h4 { margin: 0 0 8px; font-size: 14px; color: var(--accent-ink); font-weight: 500; -webkit-text-stroke-width: var(--fwb); }
 .vhedit { border: 1px solid var(--line); border-radius: 12px; padding: 8px; margin: 8px 0; display: grid; gap: 6px; }
 .vhedit .row-between { gap: 8px; }
 .vhedit .vhd { flex: 1; min-width: 0; }
@@ -2142,3 +2140,7 @@ button.evrow { width: 100%; background: none; border: 0; border-top: 1px solid v
 .evgrid .evt.dragging { transform: scale(1.08); box-shadow: 0 8px 24px rgba(0,0,0,.18); position: relative; z-index: 2; }
 .evgrid .evt { -webkit-touch-callout: none; user-select: none; }
 .scsheet .scshow { padding: 12px 0 0; margin-top: 10px; border-top: 1px solid var(--line); background: none; }
+/* v298 看診表單分卡片：外面灰色小標題，卡片之間的距離 */
+#vbox .sethd .opt { margin-left: 6px; }
+#vbox .card.vsec { margin-bottom: 0; }
+#vbox .card.vsec > .field:last-child { margin-bottom: 0; }

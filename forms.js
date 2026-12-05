@@ -42,18 +42,20 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
         <label class="check" style="margin:0;flex:none"><input type="checkbox" name="ongoing" ${e.isRange && !e.endDate ? 'checked' : ''}> 還在持續</label></div></div></div>
     <label class="field" id="wf"><span>體重（kg）</span><input name="value" inputmode="decimal" value="${e.value ?? ''}"></label>
     <label class="field"><span id="tlabel">標題</span><input name="title" value="${esc(e.title)}"></label>
+    <div id="vdocw" hidden><label class="field"><span>看診醫師<small class="opt">選填</small></span><input name="vdoc" autocomplete="off"></label></div>
+    <div id="nhome" hidden></div>
+    </div>
     <div id="vbox" hidden>
-      <label class="field"><span>看診醫師<small class="opt">選填</small></span><input name="vdoc" autocomplete="off"></label>
-      <div class="vsub"><h4>本次看診</h4><div id="vdate"></div>
+      <div class="sethd">本次看診</div><div class="card vsec"><div id="vdate"></div>
         <label class="field"><span>說明<small class="opt">選填</small></span><textarea name="vdesc" class="autogrow" placeholder="看診原因、診斷結果、醫師說明等"></textarea></label>
         <div class="grid2"><label class="field"><span>費用（元）<small class="opt">選填</small></span><input name="vcost" inputmode="numeric" value="${e.cost ?? ''}"></label>
         <label class="field"><span>下次回診<small class="opt">選填</small></span><input name="vnext" type="date" value="${esc(e.nextVisit || '')}"></label></div></div>
-      <div class="field"><span>疾病史<small class="opt">選填</small></span><div class="muted small">一筆＝一個日期＋內容，例如先前的檢查或診斷</div>
+      <div class="sethd">疾病史<small class="opt">選填</small></div><div class="card vsec"><div class="muted small">一筆＝一個日期＋內容，例如先前的檢查或診斷</div>
         <div id="vhist"></div><button type="button" class="btn tint sm" id="vhadd">${ic('plus', 'ic-s')} 新增一筆</button></div>
+      <div class="sethd">其他內容<small class="opt">選填</small></div><div class="card vsec" id="vother"></div>
     </div>
-    <label class="field" id="nf"><span id="nlabel">備註</span><textarea name="note" class="autogrow">${esc(e.note)}</textarea></label>
-    <div class="field" id="emedia"></div>
-    </div>
+    <div hidden><label class="field" id="nf"><span id="nlabel">備註</span><textarea name="note" class="autogrow">${esc(e.note)}</textarea></label>
+    <div class="field" id="emedia"></div></div>
     ${id ? `<button type="button" id="del" class="btn danger block delbtn">刪除這筆紀錄</button>` : ''}
     <div class="savebar"><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary">儲存</button></div></div>
   </form>`, { title: `${c.name} · ${id ? '編輯事件' : '新增事件'}`, back });
@@ -85,12 +87,15 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     vaxOpts(ty);
     $('#wf').hidden = !w; $('#rangebox').hidden = w || vx || !e.isRange; $('#rf').hidden = !r; $('#emedia').hidden = w;
     const vi = ty === 'visit';
-    $('#vbox').hidden = !vi;
+    $('#vbox').hidden = !vi; $('#vdocw').hidden = !vi;
     if (vi) $('#vbox').dataset.used = '1';
+    // v298 看診：本次看診、疾病史、其他內容各一張卡片；其他類型照舊整張表單一張卡片
+    const nHome = vi ? $('#vother') : $('#nhome');
+    if (vi) nHome.append($('#nf'), $('#emedia')); else nHome.before($('#nf'), $('#emedia'));
     if (vi && dateField.parentNode !== $('#vdate')) { dateHome.before(titleField); $('#vdate').appendChild(dateField); }
     if (!vi && dateField.parentNode === $('#vdate')) { dateHome.after(dateField); $('#nf').before(titleField); }
     const [tl, tp, nl, np] = evFields(ty);
-    $('#tlabel').textContent = tl; $('#nlabel').textContent = nl; f0.note.placeholder = np;
+    $('#tlabel').textContent = tl; $('#nlabel').textContent = nl; $('#nlabel').style.display = vi ? 'none' : ''; f0.note.placeholder = np;
     $('#vaxbox').hidden = !vx; $('#routef').hidden = ty !== 'deworm';
     const it = vaxItem(f0.vaxItem.value);
     $('#nextf').hidden = !it;
@@ -290,12 +295,12 @@ function visitDetailHTML(e) {
   const hrow = h => `<div class="vhrow"><div class="vnd">${h.date ? fmtDate(h.date) : '未填日期'}</div><div class="vtext">${esc(h.text)}</div></div>`;
   const none = '<div class="muted">未填</div>';
   return `<div class="card"><h3>看診醫師</h3>${v.doctor ? `<div class="vtext">${esc(v.doctor)}</div>` : none}</div>
-    ${hist.length ? `<details class="card vhist"><summary><h3>疾病史<span class="muted small"> ${hist.length} 筆</span></h3>${ic('chev', 'ic-s vhchev')}</summary>
-      <div class="vhbody">${hist.map(hrow).join('')}</div></details>`
-      : `<div class="card"><h3>疾病史</h3>${none}</div>`}
     <div class="card"><h3>本次看診</h3>
       ${v.desc ? `<div class="vtext">${esc(v.desc)}</div>` : '<div class="muted">沒有填寫說明，按右上角「編輯」可以補上。</div>'}
       ${e.cost != null || e.nextVisit ? `<div class="vmeta">${e.cost != null ? `<div><small>費用</small><b>${fmtNum(e.cost)} 元</b></div>` : ''}${e.nextVisit ? `<div><small>下次回診</small><b>${fmtDate(e.nextVisit)}</b></div>` : ''}</div>` : ''}</div>
+    ${hist.length ? `<details class="card vhist"><summary><h3>疾病史<span class="muted small"> ${hist.length} 筆</span></h3>${ic('chev', 'ic-s vhchev')}</summary>
+      <div class="vhbody">${hist.map(hrow).join('')}</div></details>`
+      : `<div class="card"><h3>疾病史</h3>${none}</div>`}
     ${v.rest || !v.saved ? `<div class="card"><h3>其他內容</h3>${v.rest ? visitNoteHTML(v.rest, e.date, false) : none}
       ${!v.saved && e.note ? `<details class="vnraw"><summary>顯示原始文字</summary><div class="evnote">${esc(e.note)}</div></details>` : ''}</div>` : ''}`;
 }
