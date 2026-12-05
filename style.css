@@ -2039,3 +2039,6 @@ button.evrow { width: 100%; background: none; border: 0; border-top: 1px solid v
 .sghd .sgl { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
 .sghd .sgl .sgwarn { margin-left: 0; }
 .sghd .sgcnt { flex: none; font-size: 14px; white-space: nowrap; }
+
+/* v258 日常管理卡片標題（全盆換砂等）大一點（使用者要求，16 → 17px） */
+.care.ccard .supname b { font-size: 17px; }
