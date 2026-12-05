@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v321';
+const APP_VER = 'v322';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -237,8 +237,13 @@ function reportSummary(r) {
 const badgeHTML = r => { const s = reportSummary(r); return `<span class="badge ${s.cls}">${s.txt}</span>`; };
 // 換頁；網址和現在一樣時 hashchange 不會觸發，要自己重畫（否則畫面會卡在舊內容）
 function goReplace(url) {
-  if (location.hash === url) route(); else location.replace(url);
+  if (location.hash === url) route(); else navReplace(url);
 }
+/* v322 記住目前在瀏覽紀錄的第幾層（history.state.d，分頁的最上層＝0）：取代網址一律用 navReplace（不算新的一層），
+   切換底部分頁時先退回最上層再取代，邊緣滑動返回就不會跨到別的分頁 */
+let _histD = 0;
+function navReplace(u) { if (location.hash !== u && !(u === "#/" && !location.hash)) window._repl = true; location.replace(u); }
+try { if (history.state && typeof history.state.d === 'number') _histD = history.state.d; else history.replaceState({ ...(history.state || {}), d: 0 }, ''); } catch {}
 // 舊的貓咪分頁網址轉到新位置（v86）：報告／圖表／體重 → 紀錄，日曆 → 日曆，總覽 → 貓咪頁
 function catURL(id, params = {}) {
   const { tab, ...rest } = params;
@@ -822,6 +827,12 @@ const toY = y => { const go = () => { window.scrollTo(0, y); if (document.scroll
 window.addEventListener('hashchange', async e => {
   const from = e.oldURL ? '#' + (e.oldURL.split('#')[1] || '') : '', to = location.hash || '#/';
   const y = scrollY;
+  if (window._tabTarget) { const h = window._tabTarget; window._tabTarget = null; _histD = history.state && typeof history.state.d === 'number' ? history.state.d : 0; window._tabNav = true; navReplace(h); return; }
+  const st = history.state;
+  if (st && typeof st.d === 'number') _histD = st.d;
+  else { if (!window._repl) _histD++; try { history.replaceState({ ...(st || {}), d: _histD }, ''); } catch {} }
+  window._repl = false;
+  if (window._tabNav) { window._tabNav = false; _nav.length = 0; _nav.push({ key: pageKey(to), hash: to, y: 0 }); await route(); toY(0); return; }
   // v216：從只會轉址的舊網址（#/report/:id 等）轉過來的，取代那一筆，不算新的一頁（否則返回時會在兩頁之間打轉）
   if (ALIAS_URL.test(from) && _nav.length && _nav[_nav.length - 1].hash === from) {
     _nav[_nav.length - 1] = { key: pageKey(to), hash: to, y: 0 };
@@ -887,10 +898,10 @@ async function route() {
 // q 的 from：從日曆、總覽等其他頁打開時，左上角返回回到原本那頁（v90）
 async function gotoReport(id, q = new URLSearchParams()) {
   const r = await dbGet('reports', id);
-  if (!r) return location.replace('#/');
+  if (!r) return navReplace('#/');
   const ctx = await loadCat(r.catId);
   const i = ctx.reports.length - 1 - ctx.reports.findIndex(x => x.id === id);
-  location.replace(catURL(r.catId, { tab: 'reports', view: 'paged', i, from: q.get('from') || '' }));
+  navReplace(catURL(r.catId, { tab: 'reports', view: 'paged', i, from: q.get('from') || '' }));
 }
 
 // 選擇面板（取代 confirm 的兩個選項不夠時用）：回傳按下的 key；按取消或點背景回傳 null
@@ -1282,10 +1293,27 @@ document.addEventListener('click', ev => {
     setTimeout(() => {
       if (held === a) restore(); else if (a.dataset.lkh != null) { a.setAttribute('href', a.dataset.lkh); delete a.dataset.lkh; }
       if (ev.defaultPrevented || !h || h === '#') return;
-      if (location.hash === h) { if (typeof goReplace === 'function') goReplace(h); } else location.hash = h;
+      if (location.hash === h) { if (typeof goReplace === 'function') goReplace(h); } else if (a.closest('.bottomnav')) tabGo(h); else location.hash = h;
     }, 0);
   });
+  // 沒有觸控（滑鼠、外接鍵盤）時點底部選單：一樣用 tabGo
+  document.addEventListener('click', ev => {
+    const a = ev.target.closest && ev.target.closest('.bottomnav a[href]');
+    if (!a || ev.defaultPrevented) return;
+    ev.preventDefault(); tabGo(a.getAttribute('href'));
+  });
 })();
+/* v322 底部選單切換分頁不留在瀏覽紀錄裡（取代目前這一筆）：iPhone 從邊緣滑動返回時，不會在貓咪、紀錄、管理、日曆、設定之間
+   照「上次點的順序」亂跳；分頁裡點進去的次頁面（報告、編輯…）照常可以返回到所屬的分頁 */
+function tabGo(h) {
+  if (!h || location.hash === h) return;
+  if (_histD > 0) {   // 在分頁裡的次頁面：先退回最上層，hashchange 再取代成新分頁（退不回去時 0.6 秒後直接取代）
+    window._tabTarget = h;
+    setTimeout(() => { if (window._tabTarget === h) { window._tabTarget = null; window._tabNav = true; navReplace(h); } }, 600);
+    history.go(-_histD); return;
+  }
+  window._tabNav = true; navReplace(h);
+}
 
 try { localStorage.removeItem('catlab-fwp'); } catch {}   // v250 字重預覽已結束（選定範例風格），清掉試用時存的選項
 

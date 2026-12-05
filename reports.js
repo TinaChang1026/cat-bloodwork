@@ -376,7 +376,7 @@ async function tabReports(ctx, q) {
         pg.style.transition = 'transform .2s ease-in, opacity .2s ease-in';
         pg.style.transform = `translateX(${dx < 0 ? -100 : 100}%)`; pg.style.opacity = '0';
         window._repSlide = dx < 0 ? 1 : -1;   // 新的一份從反方向滑進來
-        setTimeout(() => { location.replace(catURL(id, { tab: 'reports', view: 'paged', i: ni, from, style: style === 'card' ? 'card' : '', only: onlyAbn ? '1' : '' })); window.scrollTo(0, 0); }, 190);
+        setTimeout(() => { navReplace(catURL(id, { tab: 'reports', view: 'paged', i: ni, from, style: style === 'card' ? 'card' : '', only: onlyAbn ? '1' : '' })); window.scrollTo(0, 0); }, 190);
       };
       pg.addEventListener('touchend', end);
       pg.addEventListener('touchcancel', () => { if (st) { st = null; reset(); } });
@@ -508,7 +508,7 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
           $(`#erows .erow[data-key="${CSS.escape(k)}"] .val`)?.focus();
         });
       };
-      const leave = () => { window._formDirty = false; location.replace(viewURL); };
+      const leave = () => { window._formDirty = false; navReplace(viewURL); };
       const cancel = async () => { if (dirty && !await askConfirm('放棄這次的修改？', { ok: '放棄修改', cancel: '繼續編輯', danger: true })) return; leave(); };
       $('#ecancel').onclick = cancel;
       const bk = $('#back'); if (bk) bk.onclick = e => { e.preventDefault(); e.stopPropagation(); cancel(); };
@@ -541,7 +541,7 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
         catch (err) { saving = false; $('#esave').disabled = false; return alert('儲存失敗：' + err.message); }
         window._formDirty = false; toast('已儲存');
         // 日期改了順序會變：用報告 id 找回同一份
-        location.replace(nr.date === r.date ? viewURL : `#/report/${encodeURIComponent(r.id)}${from ? '?from=' + encodeURIComponent(from) : ''}`);
+        navReplace(nr.date === r.date ? viewURL : `#/report/${encodeURIComponent(r.id)}${from ? '?from=' + encodeURIComponent(from) : ''}`);
       };
     },
   };

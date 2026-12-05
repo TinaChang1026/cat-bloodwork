@@ -64,7 +64,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 navigator.storage?.persist?.().catch(() => {});
 // v281 打開 app 時的畫面（設定 → 顯示與外觀）：只在沒有指定網址時套用
 { const st = (() => { try { return localStorage.getItem(START_KEY) || ''; } catch { return ''; } })();
-  if (/^#\/(rec|supplies|cal)$/.test(st) && (!location.hash || location.hash === '#/' || location.hash === '#')) history.replaceState(null, '', st); }
+  if (/^#\/(rec|supplies|cal)$/.test(st) && (!location.hash || location.hash === '#/' || location.hash === '#')) history.replaceState(history.state, '', st); }
 route();
 // v321 先轉換舊紀錄（等它寫完）再清理最近刪除，兩個不同時跑；轉換期間算進 busyWhy（不更新版本）
 setTimeout(async () => {

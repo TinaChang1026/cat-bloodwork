@@ -14,7 +14,7 @@ function tabCharts(ctx, q) {
   const evs = showEv ? ctx.events.filter(e => e.type !== 'weight' && (!from || (e.isRange ? (e.endDate || today()) >= from : e.date >= from))) : [];
   const evToggle = `<label class="check" style="margin:8px 0 0"><input type="checkbox" id="ev" ${showEv ? 'checked' : ''}> 在圖上標出日曆事件</label>`;
   const noRangeHint = '';
-  const bindEv = () => { $('#ev').onchange = e => location.replace(catURL(id, { tab: 'charts', ...keep, mode, ev: e.target.checked ? '' : '0' })); };
+  const bindEv = () => { $('#ev').onchange = e => navReplace(catURL(id, { tab: 'charts', ...keep, mode, ev: e.target.checked ? '' : '0' })); };
 
   if (mode === 'multi') {
     const onlyAbn = q.get('abn') === '1';
@@ -30,7 +30,7 @@ function tabCharts(ctx, q) {
         + (h || '<div class="empty">這段期間沒有數值</div>'),
       after() {
         drawMinis(ctx, from);
-        $('#abn').onchange = e => location.replace(catURL(id, { tab: 'charts', mode, range, abn: e.target.checked ? '1' : '' }));
+        $('#abn').onchange = e => navReplace(catURL(id, { tab: 'charts', mode, range, abn: e.target.checked ? '1' : '' }));
       },
     };
   }
@@ -53,7 +53,7 @@ function tabCharts(ctx, q) {
           let ks = keys.includes(b.dataset.k) ? keys.filter(k => k !== b.dataset.k) : keys.concat(b.dataset.k);
           if (ks.length > 4) { toast('最多同時對照 4 個指標'); return; }
           if (!ks.length) return;
-          location.replace(catURL(id, { tab: 'charts', ...keep, mode, items: ks.join(',') }));
+          navReplace(catURL(id, { tab: 'charts', ...keep, mode, items: ks.join(',') }));
         });
         bindEv();
       },
@@ -108,7 +108,7 @@ function tabCharts(ctx, q) {
       </table></div>`,
     after() {
       drawCompare($('#chart'), [{ item: sel, pts }], evs, { from });
-      $('#item').onchange = e => location.replace(catURL(id, { tab: 'charts', ...keep, mode, item: e.target.value }));
+      $('#item').onchange = e => navReplace(catURL(id, { tab: 'charts', ...keep, mode, item: e.target.value }));
       bindEv();
     },
   };

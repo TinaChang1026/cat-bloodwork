@@ -564,11 +564,11 @@ async function viewLog(q, wrap = {}) {
   if (!isAll) h += `<button type="button" class="fab" id="logfab">＋ 新增${isAbn ? '異常' : '日常'}紀錄</button>`;
   render((wrap.head || '') + h, { title: '紀錄' });
   if (!isAll) $('#logfab').onclick = () => isAbn ? openAbnPicker(qcat, events) : openLogPicker(qcat, cats);
-  $('#ft').onchange = ev => location.replace(url({ type: ev.target.value }));
-  $('#fr').onchange = ev => location.replace(url(ev.target.value === 'custom' ? { range: 'custom', from: dFrom || addDays(today(), -29), to: dTo || today() } : { range: ev.target.value, from: '', to: '' }));
+  $('#ft').onchange = ev => navReplace(url({ type: ev.target.value }));
+  $('#fr').onchange = ev => navReplace(url(ev.target.value === 'custom' ? { range: 'custom', from: dFrom || addDays(today(), -29), to: dTo || today() } : { range: ev.target.value, from: '', to: '' }));
   if (custom) {
-    $('#fd1').onchange = ev => location.replace(url({ from: ev.target.value }));
-    $('#fd2').onchange = ev => location.replace(url({ to: ev.target.value }));
+    $('#fd1').onchange = ev => navReplace(url({ from: ev.target.value }));
+    $('#fd2').onchange = ev => navReplace(url({ to: ev.target.value }));
   }
 }
 

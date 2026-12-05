@@ -93,10 +93,10 @@ async function tabWeight(ctx, q) {
       });
       $$('.wrow').forEach(b => b.onclick = () => openWeightSheet(id, all.find(e => e.id === b.dataset.id)));
       $('#wadd').onclick = () => openWeightSheet(id);
-      if (q.get('add') === '1') { history.replaceState(null, '', catURL(id, { tab: 'weight', range })); openWeightSheet(id); }
+      if (q.get('add') === '1') { history.replaceState(history.state, '', catURL(id, { tab: 'weight', range })); openWeightSheet(id); }
       if (q.get('edit')) {
         const e = all.find(x => x.id === q.get('edit'));
-        history.replaceState(null, '', catURL(id, { tab: 'weight', range }));
+        history.replaceState(history.state, '', catURL(id, { tab: 'weight', range }));
         if (e) openWeightSheet(id, e);
       }
     },

@@ -545,11 +545,11 @@ async function viewSupplies(q) {
   }
   render(h, { title: '管理' });
 
-  $$('.suptabs [data-tab]').forEach(b => b.onclick = () => location.replace(url({ tab: b.dataset.tab, done: '' })));
-  $('#done') && ($('#done').onchange = e => location.replace(url({ done: e.target.checked ? '1' : '' })));
-  $('#forCat') && ($('#forCat').onchange = e => location.replace(url({ cat: e.target.value })));
-  $('#forKind') && ($('#forKind').onchange = e => location.replace(url({ k: e.target.value })));
-  $('#forBrand') && ($('#forBrand').onchange = e => location.replace(url({ b: e.target.value })));
+  $$('.suptabs [data-tab]').forEach(b => b.onclick = () => navReplace(url({ tab: b.dataset.tab, done: '' })));
+  $('#done') && ($('#done').onchange = e => navReplace(url({ done: e.target.checked ? '1' : '' })));
+  $('#forCat') && ($('#forCat').onchange = e => navReplace(url({ cat: e.target.value })));
+  $('#forKind') && ($('#forKind').onchange = e => navReplace(url({ k: e.target.value })));
+  $('#forBrand') && ($('#forBrand').onchange = e => navReplace(url({ b: e.target.value })));
   $$('.sup [data-act]').forEach(b => b.onclick = async ev => {
     ev.preventDefault(); ev.stopPropagation();
     const id = b.closest('.sup').dataset.id, s = await dbGet('supplies', id), act = b.dataset.act;

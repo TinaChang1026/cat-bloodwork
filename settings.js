@@ -412,7 +412,7 @@ async function wipeAllData() {
   } catch (e) { return alert('清除失敗：' + e.message + '\n資料沒有被刪除，請稍後再試。'); }
   navigator.clearAppBadge?.().catch?.(() => {});
   alert('已清除所有資料');
-  location.replace(location.pathname + '#/');
+  navReplace(location.pathname + '#/');
   location.reload();
 }
 
