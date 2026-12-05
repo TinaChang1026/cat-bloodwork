@@ -96,20 +96,21 @@ const CHART_GROUPS = [...GROUPS, '體重'];
 // v321 類型分成三組 g：daily 日常（今天做了什麼、吃了什麼）／abn 異常（症狀與觀察）／med 醫療（看診、疫苗、處置）；
 // v337 刷牙、剪指甲、梳毛、洗澡、鏟屎又獨立成自己的類型（使用者指定；v321 曾併入「清潔」，舊的清潔紀錄由 db.js 轉回來）
 const EVENT_TYPES = [
+  // v340 預設順序照使用者排好的：飲食、飲水、尿尿、便便／清潔、餵藥、刷牙、鏟屎／剪指甲、梳毛、洗澡、點藥／體重、其他、自訂
   { k: 'diet', label: '飲食', icon: 'fork', g: 'daily' },
   { k: 'water', label: '飲水', icon: 'glass', g: 'daily' },
-  { k: 'stool', label: '便便', icon: 'stool', g: 'daily' },
   { k: 'urine', label: '尿尿', icon: 'drops', g: 'daily' },
-  { k: 'weight', label: '體重', icon: 'chart', g: 'daily' },
+  { k: 'stool', label: '便便', icon: 'stool', g: 'daily' },
   { k: 'treatment', label: '清潔', icon: 'sparkles', g: 'daily' },
+  { k: 'med', label: '餵藥', icon: 'capsule', g: 'daily' },   // v334 預設名稱改「餵藥」（使用者指定）
   { k: 'teeth', label: '刷牙', icon: 'toothbrush', g: 'daily' },
+  { k: 'scoop', label: '鏟屎', icon: 'scoop', g: 'daily' },
   { k: 'nail', label: '剪指甲', icon: 'nailclip', g: 'daily' },
   { k: 'groom', label: '梳毛', icon: 'brush', g: 'daily' },
   { k: 'bath', label: '洗澡', icon: 'bath', g: 'daily' },
-  { k: 'scoop', label: '鏟屎', icon: 'scoop', g: 'daily' },
-  { k: 'med', label: '餵藥', icon: 'capsule', g: 'daily' },   // v334 預設名稱改「餵藥」（使用者指定）
-  { k: 'supp', label: '保健品', icon: 'pills', g: 'daily', old: true },   // v334 預設不在「新增日常紀錄」裡，舊紀錄照常顯示
   { k: 'deworm', label: '點藥', icon: 'dropper', g: 'daily' },
+  { k: 'weight', label: '體重', icon: 'chart', g: 'daily' },
+  { k: 'supp', label: '保健品', icon: 'pills', g: 'daily', old: true },   // v334 預設不在「新增日常紀錄」裡，舊紀錄照常顯示
   { k: 'other', label: '其他', icon: 'shapes', g: 'daily' },
   { k: 'custom', label: '自訂', icon: 'compose', g: 'daily' },
   { k: 'symptom', label: '異常', icon: 'list', g: 'abn' },
