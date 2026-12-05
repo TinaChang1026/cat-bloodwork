@@ -449,7 +449,7 @@ async function rsViewConfirm() {
   const byCat = RS_CATS.map(([c, l]) => [l, p.chosen.filter(it => it.c === c)]).filter(x => x[1].length);
   render(`<div class="rsstep">3 / 3　確認還原</div>
     <div class="rsum three"><span><b>${p.add}</b>新增</span><span><b>${p.over}</b>覆蓋</span><span><b>${p.refs.length}</b>附件${p.size ? `<i>${rsSize(p.size)}</i>` : ''}</span></div>
-    <div class="setlist">${byCat.map(([l, list]) => `<div class="setkv"><span>${l}</span><b>${[list.filter(it => it.st === 'missing').length ? `新增 ${list.filter(it => it.st === 'missing').length}` : '', list.filter(it => it.st === 'diff').length ? `覆蓋 ${list.filter(it => it.st === 'diff').length}` : ''].filter(Boolean).join('・')}</b></div>`).join('')}</div>
+    <div class="setlist rscnt">${byCat.map(([l, list]) => `<div class="setkv"><span>${l}</span><b>${[list.filter(it => it.st === 'missing').length ? `新增 ${list.filter(it => it.st === 'missing').length}` : '', list.filter(it => it.st === 'diff').length ? `覆蓋 ${list.filter(it => it.st === 'diff').length}` : ''].filter(Boolean).join('・')}</b></div>`).join('')}</div>
     ${p.gone.length ? `<div class="note warnnote">${p.gone.length} 個附件已不在備份裡（可能在「儲存空間」清理過），無法還原；其他資料照常還原。</div>` : ''}
     ${p.over ? `<div class="note">${p.over} 筆會用備份的內容覆蓋目前的資料。</div>` : ''}
     <div class="muted small rsfoot">${linked ? '還原前會先把手機目前的資料另存一份到 Dropbox（「還原前另存」；手機資料和最新的備份一樣時不重複另存）。' : m.phoneCats.size ? '還沒連結 Dropbox，無法自動另存；如果擔心，可以先到設定「下載備份檔」。' : ''}還原只會新增或覆蓋上面這些資料，不會刪除任何東西；中途失敗的話手機上的資料不會改變。</div>

@@ -2129,3 +2129,6 @@ button.evrow { width: 100%; background: none; border: 0; border-top: 1px solid v
 
 /* v278 日常管理卡片「下次 年月日」往下移一點（只移這一行，其他位置不變） */
 .care.ccard .cnext { position: relative; top: 3px; }
+
+/* v284 還原確認頁各類「新增 N」顏色淺一點 */
+.rscnt .setkv b { color: color-mix(in srgb, var(--text) 45%, var(--text-2)); }
