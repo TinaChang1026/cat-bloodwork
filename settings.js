@@ -143,7 +143,7 @@ async function viewDisplaySettings() {
       <div class="setbtn" style="padding-top:0">${seg('data-theme-set', [['light', '淺色'], ['dark', '深色'], ['', '自動']], curTheme())}</div>
       <div class="setrow"><span class="seti">${ic('home')}</span><span class="settx"><b>打開 app 時的畫面</b><small>從主畫面圖示打開時先顯示哪一頁</small></span></div>
       <div class="setbtn" style="padding-top:0">${seg('data-start', START_PAGES, START_PAGES.some(x => x[0] === st) ? st : '')}</div>
-      <div class="setrow"><span class="seti">${ic('scale')}</span><span class="settx"><b>體重單位</b><small>體重頁、首頁與紀錄顯示的單位（台斤＝600 g）</small></span></div>
+      <div class="setrow"><span class="seti">${icOf(evType('weight').icon)}</span><span class="settx"><b>體重單位</b><small>體重頁、首頁與紀錄顯示的單位（台斤＝600 g）</small></span></div>
       <div class="setbtn" style="padding-top:0">${seg('data-wu', Object.entries(W_UNITS).map(([k, u]) => [k, u.label]), wu)}</div>
     </div>
     <div class="sethd">列表顯示</div>

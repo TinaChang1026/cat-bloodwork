@@ -12,7 +12,7 @@
 let RS = null;   // 目前這次還原的狀態（只在記憶體，重新整理就回到 ①）
 
 const RS_CATS = [
-  ['cats', '貓咪資料', 'cat'], ['reports', '檢驗報告', 'doc'], ['log', '日常紀錄', 'notebook'], ['weight', '體重紀錄', 'scale'],
+  ['cats', '貓咪資料', 'cat'], ['reports', '檢驗報告', 'doc'], ['log', '日常紀錄', 'notebook'], ['weight', '體重紀錄', 'chart'],
   ['vax', '疫苗、點藥', 'syringe'], ['stock', '物品庫存', 'box'], ['care', '日常管理', 'cycle'], ['att', '照片與附件', 'photo'], ['settings', '設定', 'gear']];
 const RS_FIELD = { color: '顏色', size: '尿塊大小', count: '尿塊數量', severity: '嚴重程度', route: '給藥方式', site: '輸液部位', reaction: '貓咪反應', icon: '圖案', iconImg: '自訂圖片', name: '名字', birthday: '生日', sex: '性別', breed: '品種', note: '備註', recheckMonths: '血檢間隔', chip: '晶片號碼', pedigree: '血統證明', pedOrg: '血統登記協會', pedNo: '血統證明號碼', pedName: '登記名', pedColor: '毛色', pedSire: '父親', pedDam: '母親', pedBreeder: '繁殖者', pedDate: '登記日期', pedPhoto: '血統證明照片',
   photo: '大頭照', photoSrc: '大頭照原圖', photoCrop: '大頭照位置', date: '日期', time: '時間', title: '內容', value: '數值', tags: '標籤', dose: '劑量',
@@ -372,7 +372,7 @@ function rsDrawCats() {
     const left = diff.filter(it => !m.sel.get(it.key)).length;
     return `<div class="rscat"><div class="rscath" data-open="${c}">
         ${miss.length ? `<input type="checkbox" data-gc="${c}" ${nOn && missOk.every(it => m.sel.get(it.key)) ? 'checked' : ''} aria-label="全選${l}">` : ''}
-        <span class="seti">${ic(icon)}</span><span class="settx"><b>${l}</b><small>${[miss.length ? `可還原 ${miss.length}` : '', diff.length ? `內容不同 ${diff.length}${left ? `（${left} 筆待選）` : ''}` : '', hist.length ? `舊版本 ${hist.length}` : ''].filter(Boolean).join('・')}</small></span>
+        <span class="seti">${c === "weight" ? icOf(evType("weight").icon) : ic(icon)}</span><span class="settx"><b>${l}</b><small>${[miss.length ? `可還原 ${miss.length}` : '', diff.length ? `內容不同 ${diff.length}${left ? `（${left} 筆待選）` : ''}` : '', hist.length ? `舊版本 ${hist.length}` : ''].filter(Boolean).join('・')}</small></span>
         <span class="setchev${open ? ' up' : ''}">${ic('chev')}</span></div>
       ${open ? `<div class="rsitems">${diff.length > 1 ? `<div class="rsrow rsall"><span class="muted small">內容不同 ${diff.length} 筆</span><button type="button" class="btn tint sm" data-pickall="${c}|phone">全部保留目前</button><button type="button" class="btn tint sm" data-pickall="${c}|backup">全部使用備份</button></div>` : ''}${list.map(it => it.st === 'missing'
         ? `<label class="rsrow"><input type="checkbox" data-k="${esc(it.key)}" ${m.sel.get(it.key) ? 'checked' : ''}><span class="rstx"><b>${esc(it.label)}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}${it.dup ? `<small class="rswarn">手機上已有相同內容（${esc(it.dup)}），全選時不會勾${it.mergeKey ? '；只想補照片的話，勾「照片與附件」裡的這份' : ''}</small>` : ''}${(it.refs || []).some(r => r._gone) ? '<small class="rswarn">部分附件已不在備份裡</small>' : ''}</span></label>`
