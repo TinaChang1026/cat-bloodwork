@@ -382,7 +382,7 @@ async function viewSupplies(q) {
       const bHead = bl.filter(b => b.isLow && !items.some(s => !isDone(s) && brandOf(s) === b.key)).map(b => `<span class="sgwarn">${lowBadge(b.name.slice(0, -c.label.length - 1), b)}</span>`).join('');
       // v252：類別名稱回到卡片外（「飼料（共 6 項）」），每個物品各自一張卡片（使用者給的目標圖）
       // v254：改回每一類一大張卡片（使用者要求），字型、字重沿用 v252
-      return `<div class="card slist sgcard sgrp"><div class="sghd"><span class="sgname">${esc(c.label)}</span>${head ? `<span class="sgcnt">（${head}）</span>` : ''}${t && t.isLow ? `<span class="sgwarn">${lowBadge(c.label, t)}</span>` : ''}${bHead}</div>
+      return `<div class="card slist sgcard sgrp"><div class="sghd"><span class="sgl"><span class="sgname">${esc(c.label)}</span>${t && t.isLow ? `<span class="sgwarn">${lowBadge(c.label, t)}</span>` : ''}${bHead}</span>${head ? `<span class="sgcnt">${head}</span>` : ''}</div>
         ${items.map(s => stockRow(s, catsById, ttot, btot)).join('') || `<div class="muted small" style="padding:12px 0">目前沒有庫存</div>`}</div>`;
     }).join('');
     h += groups || `<div class="empty"><div class="big">${ic('box')}</div>${stockAll.length ? '沒有符合的品項' : '還沒有庫存紀錄<br>記下家裡有哪些貓砂、飼料、罐頭，<br>快用完時提醒補貨'}</div>`;

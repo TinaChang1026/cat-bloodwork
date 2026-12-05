@@ -2033,3 +2033,9 @@ button.evrow { width: 100%; background: none; border: 0; border-top: 1px solid v
 /* v256 管理頁篩選膠囊的字改成深灰（使用者要求，原本次要文字灰太淡） */
 .supfilt .fpill { color: color-mix(in srgb, var(--text) 80%, var(--text-2)); }
 .supfilt .fpill.on { color: var(--accent-ink); }
+
+/* v257 類別列：「飼料」在左、「共 N 項」靠右（使用者要求） */
+.sgcard.sgrp > .sghd { flex-wrap: nowrap; justify-content: space-between; gap: 10px; }
+.sghd .sgl { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+.sghd .sgl .sgwarn { margin-left: 0; }
+.sghd .sgcnt { flex: none; font-size: 14px; white-space: nowrap; }
