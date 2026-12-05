@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v346';
+const APP_VER = 'v347';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -136,7 +136,24 @@ function render(html, { title = '貓咪', back = null, action = null } = {}) {
   const navOf = /^#\/suppl/.test(h) ? 'supplies' : /^#\/(rec|log|report|event)/.test(h) ? 'log' : /^#\/cal/.test(h) ? 'cal'
     : /^#\/(settings|restore|dups|import)/.test(h) ? 'settings' : 'cats';
   $$('.bottomnav a').forEach(a => a.classList.toggle('on', a.dataset.nav === navOf));
+  requestAnimationFrame(pinBottom);
 }
+// v347 頁面內容不夠高時，頁面最下面的刪除按鈕（.delbtn，面板裡的不算）貼在畫面底部（底部選單或儲存列上方），不停在中間
+function pinBottom() {
+  const l = $$('#app .delbtn').filter(x => !x.closest('.sheet') && x.offsetParent);
+  const el = l[l.length - 1]; if (!el) return;
+  el.style.marginTop = '';
+  const pad = parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
+  const bot = el.getBoundingClientRect().bottom + scrollY;
+  const target = innerHeight - pad - 4;
+  if (bot >= target) return;
+  const m0 = parseFloat(getComputedStyle(el).marginTop) || 0;
+  el.style.marginTop = m0 + (target - bot) + 'px';
+  const over = document.documentElement.scrollHeight - innerHeight;   // 按鈕下面還有其他空間時不要因此多出捲動
+  if (over > 0) el.style.marginTop = Math.max(m0, m0 + (target - bot) - over) + 'px';
+}
+if (window.ResizeObserver) new ResizeObserver(() => pinBottom()).observe(document.getElementById('app') || document.body);
+addEventListener('resize', () => pinBottom());
 // 貓咪大頭照；沒有照片時用名字第一個字，顏色固定跟著這隻貓
 const AVATAR_COLORS = ['#257de0', '#f47230', '#00b894', '#d28e05', '#e24d8b', '#008a17', '#6a4ce2', '#ec4647'];
 function avatarHTML(c, size = 44, face = false) {
