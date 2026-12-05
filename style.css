@@ -1897,3 +1897,13 @@ html[data-fwp="D"] .fwt { color: color-mix(in srgb, var(--text) 78%, var(--text-
 .selectable, pre.diagd { -webkit-user-select: text; user-select: text; }
 .setkv > span:first-child { flex: none; }
 .setkv > b.selectable { text-align: right; word-break: break-word; min-width: 0; }
+
+/* v226 提醒管理 */
+.remrow { display: flex; align-items: center; gap: 10px; padding: 11px 14px; flex-wrap: wrap; }
+.remrow + .remrow, .remrow + .setrow { border-top: 1px solid var(--line); }
+.remrow .settx { flex: 1 1 160px; min-width: 0; }
+.remrow .settx small .warn { color: #c27c0e; }
+.remrow .settx small .bad { color: var(--critical); }
+.remctl { display: flex; gap: 6px; align-items: center; margin-left: auto; }
+.remctl input[type=date] { width: 136px; padding: 6px 8px; font-size: 14px; }
+.remsel { padding: 6px 8px; font-size: 14px; border-radius: 8px; }
