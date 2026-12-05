@@ -91,7 +91,6 @@ async function viewSettings(sub) {
         <label class="switch"><input type="checkbox" id="clinicOn" ${lsGet(CLINIC_KEY) === '1' ? 'checked' : ''} aria-label="顯示醫院名稱"><span></span></label></div>
       <div class="setrow"><span class="seti">${ic('clock')}</span><span class="settx"><b>紀錄顯示時間</b><small>在紀錄列表的每一筆右上角顯示幾點幾分</small></span>
         <label class="switch"><input type="checkbox" id="timeOn" ${showTime() ? 'checked' : ''} aria-label="紀錄顯示時間"><span></span></label></div>
-      ${setRow({ id: 'fwprev', icon: 'contrast', title: '字重預覽（試用）', sub: '比較 8 種大小、粗細、顏色的組合（大標＞項目＞按鈕＞次要字），每一頁都能看，選定後才會正式改' })}
       ${setRow({ href: '#/settings/diag', icon: 'alert', title: '問題回報與診斷', sub: (n => n ? `最近 7 天有 ${n} 筆問題紀錄` : '錯誤紀錄、辨識測試、複製回報內容')(diagAll().filter(x => Date.now() - x.at < 7 * 864e5).length) })}
       ${setRow({ href: '#/settings/ranges', icon: 'list', title: '預設參考範圍', sub: '新報告帶入的下限、上限與自訂項目' })}
       ${setRow({ href: '#/settings/order', icon: 'list', title: '報告項目順序', sub: '報告詳情與歷次比較的分段與排列順序' })}
@@ -116,7 +115,6 @@ async function viewSettings(sub) {
   if (s.notice) setTimeout(() => dbxSave({ notice: null }), 1000);
   $('#timeOn').onchange = e => { try { e.target.checked ? localStorage.setItem(TIME_KEY, '1') : localStorage.removeItem(TIME_KEY); } catch {} };
   $('#clinicOn').onchange = e => { try { e.target.checked ? localStorage.setItem(CLINIC_KEY, '1') : localStorage.removeItem(CLINIC_KEY); } catch {} };
-  $('#fwprev').onclick = () => fwpSet(lsGet(FWP_KEY) || 'A');
   $('#icsall').onclick = exportReminderICS;
   settingsWireRest();
 }

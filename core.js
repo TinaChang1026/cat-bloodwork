@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v249';
+const APP_VER = 'v250';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -1264,70 +1264,4 @@ document.addEventListener('click', ev => {
   });
 })();
 
-/* ---------- v219 字重預覽（試用）：設定 → 其他 → 字重預覽，下方出現切換列，每一頁都能比較幾種粗字，選定後再正式改 ----------
-   存在這支手機的 localStorage catlab-fwp（不備份）。只改「粗字」：原本用 font-weight 500＋描邊 var(--fwb) 的文字，
-   開啟時找出這些文字加上 .fwb（顏色是主要文字色的再加 .fwt），依選項換成不同的粗細或顏色。 */
-const FWP_KEY = 'catlab-fwp';
-const FWP_OPTS = [['now', '現在'], ['A', 'A'], ['B', 'B'], ['C', 'C'], ['D', 'D'], ['E', 'E'], ['F', 'F'], ['G', 'G'], ['H', 'H']];
-// v233 四層：①大標（頁面標題、貓名、大數字旁的標題）②項目標題（卡片、清單、商品名稱）③按鈕、分頁、標籤 ④次要字（品牌這類中黑但不描邊的字）
-const FWP_DESC = {
-  now: '現在：①②③ 都是中黑＋描邊，次要字和項目差不多',
-  A: 'A 只改次要字：品牌等次要字縮小、變細、變淡，其他不變',
-  B: 'B 品牌淡小：大標粗黑，項目粗黑，按鈕中黑；次要字小一號、灰色',
-  C: 'C 大小拉開：大標放大 8%，項目原大，按鈕略小；次要字小一號、灰色',
-  D: 'D 色階：大標最深，項目深色，按鈕與內文稍淡，次要字灰色',
-  E: 'E 清爽：大標粗黑，項目中黑，按鈕一般字重，次要字小、灰',
-  F: 'F 強對比：大標粗黑＋描邊放大，項目粗黑，內文稍淡，次要字小、灰',
-  G: 'G 柔和：大標中黑＋描邊，項目中黑＋細描邊，按鈕一般＋細描邊，次要字灰',
-  H: 'H 標題放大：大標放大 12%、項目放大 4%，字重都不描邊，次要字小、灰',
-};
-let _fwpObs = null, _fwpRaf = 0, _fwpText = '';
-function fwpMark() {
-  _fwpRaf = 0;
-  if (!_fwpText) { const pr = document.createElement('span'); pr.style.color = 'var(--text)'; document.body.appendChild(pr); _fwpText = getComputedStyle(pr).color; pr.remove(); }
-  const html = document.documentElement, v = html.dataset.fwp;
-  delete html.dataset.fwp;   // 先用原本的樣式判斷哪些是粗字
-  document.querySelectorAll('#app *, .sheet *, header *, .bottomnav *, .savebar *').forEach(el => {
-    if (el.closest('#fwpbar')) return;
-    const cs = getComputedStyle(el), bold = parseFloat(cs.webkitTextStrokeWidth) > 0, size = parseFloat(cs.fontSize);
-    const ctl = bold && !!el.closest('button, .btn, [role=button], .seg, .tabs, .ltabs, .bottomnav, .chip, .pill, .pills, summary, .linkbtn');
-    const tier = !bold ? 0 : (size >= 19 || (!ctl && el.closest('h1, h2, header, .tbar, #title'))) ? 1 : ctl ? 3 : size >= 15.5 ? 2 : 3;
-    const wt = parseFloat(cs.fontWeight) || 400, hasTxt = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
-    const sec = !bold && wt >= 500 && wt < 650 && hasTxt && !el.closest('button, .btn, .bottomnav, .seg, .tabs');
-    el.classList.toggle('fwb', bold);
-    el.classList.toggle('fw1', tier === 1); el.classList.toggle('fw2', tier === 2); el.classList.toggle('fw3', tier === 3); el.classList.toggle('fws', sec);
-    if (tier || sec) el.style.setProperty('--fs', size + 'px');
-    el.classList.toggle('fwn', !bold && cs.color === _fwpText && !!el.childNodes.length && [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()));
-    el.classList.toggle('fwt', bold && cs.color === _fwpText);
-  });
-  if (v) html.dataset.fwp = v;
-}
-function fwpSet(v) {
-  const html = document.documentElement;
-  if (!v) {
-    lsDel(FWP_KEY); delete html.dataset.fwp; $('#fwpbar')?.remove();
-    document.querySelectorAll('.fwb, .fwn, .fws').forEach(el => { el.classList.remove('fwb', 'fw1', 'fw2', 'fw3', 'fwn', 'fwt', 'fws'); el.style.removeProperty('--fs'); });
-    if (_fwpObs) { _fwpObs.disconnect(); _fwpObs = null; }
-    document.querySelectorAll('.fwb, .fwt').forEach(el => el.classList.remove('fwb', 'fwt'));
-    return;
-  }
-  lsSet(FWP_KEY, v);
-  _fwpText = '';
-  let bar = $('#fwpbar');
-  if (!bar) {
-    bar = document.createElement('div'); bar.id = 'fwpbar';
-    document.body.appendChild(bar);
-    bar.addEventListener('click', e => {
-      const b = e.target.closest('button[data-fwp]'); if (b) return fwpSet(b.dataset.fwp);
-      if (e.target.closest('[data-fwpx]')) fwpSet('');
-    });
-  }
-  bar.innerHTML = `<div class="fwpseg">${FWP_OPTS.map(([k, l]) => `<button type="button" data-fwp="${k}" class="${k === v ? 'on' : ''}">${l}</button>`).join('')}<button type="button" data-fwpx aria-label="結束預覽">✕</button></div><div class="fwpdesc">${FWP_DESC[v]}</div>`;
-  if (v === 'now') delete html.dataset.fwp; else html.dataset.fwp = v;
-  fwpMark();
-  if (!_fwpObs) {
-    _fwpObs = new MutationObserver(ms => { if (ms.some(m => !(m.target.closest && m.target.closest('#fwpbar'))) && !_fwpRaf) _fwpRaf = requestAnimationFrame(fwpMark); });
-    _fwpObs.observe(document.body, { childList: true, subtree: true });
-  }
-}
-setTimeout(() => { const v = lsGet(FWP_KEY); if (v) fwpSet(v); }, 300);   // lsGet 在 nav.js，等全部載入完才讀
+try { localStorage.removeItem('catlab-fwp'); } catch {}   // v250 字重預覽已結束（選定範例風格），清掉試用時存的選項

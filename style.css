@@ -1,11 +1,12 @@
-:root { --fwb: .25px;
+:root { --fwb: 0px;   /* v250 粗字不再描邊（使用者選定範例風格：粗字＝蘋方中黑 500） */
+
   color-scheme: light;
   --bg: #f6f5f2;
   --surface: #ffffff;
   --surface-2: #efefef;
   --line: #e2e1dd;
   --text: #191919;
-  --text-2: #666666;
+  --text-2: #6E6E73;
   --accent: #257de0;
   --accent-ink: #1b64be;
   --series: #257de0;
@@ -1827,50 +1828,6 @@ a, button, img { -webkit-touch-callout: none; }
 button.evrow { width: 100%; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; font: inherit; text-align: left; cursor: pointer; }
 .evrow .chevr { align-self: center; color: var(--text-2); }
 
-/* v219 字重預覽（試用）：切換列與各選項 */
-#fwpbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(66px + env(safe-area-inset-bottom)); z-index: 300;
-  background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.18); width: max-content; max-width: calc(100% - 24px); }
-body:has(.savebar) #fwpbar, body:has(.rsbar) #fwpbar { bottom: calc(84px + env(safe-area-inset-bottom)); }
-#fwpbar .fwpseg { display: flex; gap: 4px; }
-#fwpbar .fwpseg button { min-width: 44px; height: 34px; border: 0; border-radius: 10px; background: var(--surface-2); color: var(--text); font: inherit; font-size: 15px; font-weight: 400; -webkit-text-stroke-width: 0; }
-#fwpbar .fwpseg button.on { background: var(--accent); color: #fff; }
-#fwpbar .fwpdesc { font-size: 12px; color: var(--text-2); text-align: center; margin-top: 4px; font-weight: 400; -webkit-text-stroke-width: 0; }
-/* v233 字重預覽：fw1 大標、fw2 項目標題、fw3 按鈕分頁標籤、fws 次要字（品牌等）、fwn 一般內文；--fs＝原本的字級 */
-html[data-fwp="A"] .fws { font-weight: 400 !important; -webkit-text-stroke-width: 0 !important; color: var(--text-2) !important; font-size: calc(var(--fs) * 0.9) !important; }
-html[data-fwp="A"] .fw3 { -webkit-text-stroke-width: 0 !important; }
-html[data-fwp="B"] .fw1 { font-weight: 600 !important; -webkit-text-stroke-width: 0 !important; }
-html[data-fwp="B"] .fw2 { font-weight: 600 !important; -webkit-text-stroke-width: 0 !important; }
-html[data-fwp="B"] .fw3 { -webkit-text-stroke-width: 0 !important; }
-html[data-fwp="B"] .fws { font-weight: 400 !important; -webkit-text-stroke-width: 0 !important; color: var(--text-2) !important; font-size: calc(var(--fs) * 0.88) !important; }
-html[data-fwp="C"] .fw1 { font-size: calc(var(--fs) * 1.08) !important; }
-html[data-fwp="C"] .fw3 { font-size: calc(var(--fs) * 0.95) !important; -webkit-text-stroke-width: 0 !important; }
-html[data-fwp="C"] .fws { font-weight: 400 !important; -webkit-text-stroke-width: 0 !important; color: var(--text-2) !important; font-size: calc(var(--fs) * 0.88) !important; }
-html[data-fwp="D"] .fw1 { font-weight: 600 !important; -webkit-text-stroke-width: 0 !important; }
-html[data-fwp="D"] .fw2 { -webkit-text-stroke-width: .15px !important; }
-html[data-fwp="D"] .fw3.fwt { color: color-mix(in srgb, var(--text) 80%, var(--text-2)) !important; -webkit-text-stroke-width: 0 !important; }
-html[data-fwp="D"] .fwn { color: color-mix(in srgb, var(--text) 85%, var(--text-2)) !important; }
-html[data-fwp="D"] .fws { font-weight: 400 !important; -webkit-text-stroke-width: 0 !important; color: var(--text-2) !important; font-size: calc(var(--fs) * 0.92) !important; }
-html[data-fwp="E"] .fw1 { font-weight: 600 !important; -webkit-text-stroke-width: 0 !important; }
-html[data-fwp="E"] .fw2 { -webkit-text-stroke-width: 0 !important; }
-html[data-fwp="E"] .fw3 { font-weight: 400 !important; -webkit-text-stroke-width: 0 !important; }
-html[data-fwp="E"] .fws { font-weight: 400 !important; -webkit-text-stroke-width: 0 !important; color: var(--text-2) !important; font-size: calc(var(--fs) * 0.88) !important; }
-html[data-fwp="F"] .fw1 { font-weight: 600 !important; -webkit-text-stroke-width: .2px !important; font-size: calc(var(--fs) * 1.06) !important; }
-html[data-fwp="F"] .fw2 { font-weight: 600 !important; -webkit-text-stroke-width: 0 !important; }
-html[data-fwp="F"] .fw3 { -webkit-text-stroke-width: 0 !important; }
-html[data-fwp="F"] .fwn { color: color-mix(in srgb, var(--text) 80%, var(--text-2)) !important; }
-html[data-fwp="F"] .fws { font-weight: 400 !important; -webkit-text-stroke-width: 0 !important; color: var(--text-2) !important; font-size: calc(var(--fs) * 0.86) !important; }
-html[data-fwp="G"] .fw1 { -webkit-text-stroke-width: .3px !important; }
-html[data-fwp="G"] .fw2 { -webkit-text-stroke-width: .1px !important; }
-html[data-fwp="G"] .fw3 { font-weight: 400 !important; -webkit-text-stroke-width: .15px !important; }
-html[data-fwp="G"] .fws { font-weight: 400 !important; -webkit-text-stroke-width: 0 !important; color: var(--text-2) !important; font-size: calc(var(--fs) * 0.94) !important; }
-html[data-fwp="H"] .fw1 { font-weight: 600 !important; -webkit-text-stroke-width: 0 !important; font-size: calc(var(--fs) * 1.12) !important; }
-html[data-fwp="H"] .fw2 { font-weight: 600 !important; -webkit-text-stroke-width: 0 !important; font-size: calc(var(--fs) * 1.04) !important; }
-html[data-fwp="H"] .fw3 { -webkit-text-stroke-width: 0 !important; }
-html[data-fwp="H"] .fws { font-weight: 400 !important; -webkit-text-stroke-width: 0 !important; color: var(--text-2) !important; font-size: calc(var(--fs) * 0.88) !important; }
-#fwpbar .fwpseg { flex-wrap: wrap; justify-content: center; }
-#fwpbar .fwpseg { gap: 3px; }
-#fwpbar .fwpseg button { min-width: 30px; height: 32px; font-size: 14px; padding: 0 6px; }
-#fwpbar { max-width: calc(100% - 16px); }
 
 /* v220 報告列表向左滑刪除 */
 .rswipe { position: relative; margin-bottom: 8px; border-radius: var(--radius); overflow: hidden; }
@@ -1990,3 +1947,19 @@ html[data-fwp="H"] .fws { font-weight: 400 !important; -webkit-text-stroke-width
 .ordgrip { width: 16px; height: 10px; border-top: 2px solid var(--text-2); border-bottom: 2px solid var(--text-2); position: relative; opacity: .5; }
 .ordgrip::after { content: ''; position: absolute; left: 0; right: 0; top: 2px; border-top: 2px solid var(--text-2); }
 .ordrow.dragging { box-shadow: 0 6px 20px rgba(0,0,0,.18); position: relative; z-index: 2; }
+
+/* v250 字重與字級照使用者給的範例：粗字只留給頁面標題、選取中的分頁／貓咪、卡片標題；其他一律一般字重，字級小一階 */
+.mtabs a { font-size: 15px; font-weight: 400; color: #8E8E93; }
+.mtabs a.on { font-weight: 500; color: var(--text); }
+.filt3 label { font-size: 12px; }
+.filt3 select { font-size: 15px; font-weight: 400;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E"); }
+.logdate { font-size: 14px; font-weight: 400; }
+.logrow .lmain b { font-size: 16px; font-weight: 500; }
+.logrow .lmain > div:nth-child(2), .logrow .lmain > div.lnum { font-size: 15px; }
+.catchip { font-size: 12px; font-weight: 400; color: var(--text); }
+.catstrip a { font-size: 13px; }
+.catstrip a.on { font-weight: 500; }
+.bottomnav a { font-size: 11px; font-weight: 400; }
+.bottomnav a.on { font-weight: 500; }
+@media (prefers-color-scheme: dark) { .mtabs a { color: #8E8E93; } .mtabs a.on { color: var(--text); } }
