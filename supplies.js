@@ -93,7 +93,7 @@ function openIconPicker(cur, pick, extra, onPhoto) {   // v266 onPhoto：列表�
       ${IC_FAV ? '<p style="text-align:center;margin:10px 0 0"><button type="button" class="linkbtn" data-a="ereset">還原預設常用</button></p>' : ''}`
     : `<h2 style="margin:0 0 8px">選擇圖案</h2>
     ${groups().map(([t, list]) => `<div class="flabel${t === '常用' ? ' row-between' : ''}">${t === '常用' ? `<span>常用</span><button type="button" class="linkbtn" data-a="edit">${ic('pencil', 'ic-s')} 編輯</button>` : t}</div><div class="icgrid">${list.map(n => `<button type="button" class="${n === cur ? 'on' : ''}" data-ic="${n}" aria-label="${n}">${ic(n)}</button>`).join('')}</div>`).join('')}
-    ${onPhoto ? `<div class="flabel">自己的照片</div><div class="icgrid"><button type="button" class="icphoto" data-photo aria-label="使用照片">${ic('photo')}<small>照片</small></button></div>` : ''}
+    ${onPhoto ? `<div class="flabel">自定義</div><div class="icgrid"><button type="button" class="icphoto" data-photo aria-label="使用照片">${ic('compose')}<small>照片</small></button></div>` : ''}
     <div class="cbar"><button type="button" class="btn" data-a="cancel">取消</button></div>`}</div>`;
     if (editing && $('#icfav', ov) && fav.length > 1) enableReorder($('#icfav', ov), ids => { fav = ids; }, '[data-fav]');
   };
