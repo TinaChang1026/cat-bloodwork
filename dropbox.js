@@ -328,6 +328,8 @@ function dbxConnectHTML(s) {
     <label class="field" style="margin-top:12px"><span>App key</span><input id="dbxkey" value="${esc(s.appKey || DBX_DEFAULT_KEY)}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="在 Dropbox 開發者網站取得"></label>
     <div class="muted small" style="margin:-4px 2px 10px">已預先填好，直接按 ①。</div>
     <a id="dbxgo" class="btn primary block" href="#" target="_blank" rel="noopener" style="text-decoration:none;box-sizing:border-box">① 前往 Dropbox 授權</a>
+    <button type="button" class="btn block tint" id="dbxcopy" style="margin-top:8px">${ic('paste', 'ic-s')} 複製授權網址</button>
+    <div class="muted small" style="margin:6px 2px 0">① 按了沒反應、或登入後切不回來時使用：貼到 Safari 開啟，登入後把授權碼貼回下方。</div>
     <label class="field" style="margin-top:12px"><span>② 授權後，把 Dropbox 顯示的授權碼貼在這裡</span><input id="dbxcode" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <button id="dbxfin" class="btn block tint">③ 完成連結</button>`;
 }
@@ -344,6 +346,12 @@ function bindDropboxCard() {
       if (u && my === seq) { go.href = u; go.dataset.ready = '1'; }
     };
     keyIn.addEventListener('input', prep); prep();
+    const cp = $('#dbxcopy');
+    if (cp) cp.onclick = async () => {
+      if (!go.dataset.ready) return alert(keyIn.value.trim() ? '正在準備授權網址，請再按一次' : '請先貼上 App key');
+      try { await navigator.clipboard.writeText(go.href); toast('已複製授權網址，請貼到 Safari 開啟'); }
+      catch (e) { prompt('請長按全選並拷貝這個網址，貼到 Safari 開啟：', go.href); }
+    };
     go.onclick = e => {
       if (go.dataset.ready) return;   // 網址已備好：讓連結自己開啟
       e.preventDefault();

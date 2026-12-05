@@ -484,7 +484,12 @@ async function rsFetch(refs, prog) {
   }
   return { photos, failed };
 }
+// v299 還原期間螢幕保持不鎖定（鎖定後 iPhone 會暫停 app，下載會停在一半）
 async function rsApply(p, linked, prog) {
+  await keepAwake(true);
+  try { return await rsApply0(p, linked, prog); } finally { keepAwake(false); }
+}
+async function rsApply0(p, linked, prog) {
   const m = RS;
   if (linked) await dbxSafetyCopy(prog);   // 失敗會丟出錯誤，不還原
   const wasBusy = _dbxBusy; _dbxBusy = true;   // 下載與寫入期間暫停自動備份
@@ -553,7 +558,8 @@ function rsViewDone() {
   $('#rsretry')?.addEventListener('click', async () => {
     const refs = r.failed.filter(f => f.reason !== '已不在備份裡' && f.reason !== '已不在 Dropbox').map(f => f.ref);
     const b = $('#rsretry'); b.disabled = true;
-    const got = await rsFetch(refs, msg => { b.textContent = msg; });
+    await keepAwake(true);
+    const got = await rsFetch(refs, msg => { b.textContent = msg; }).finally(() => keepAwake(false));
     if (got.photos.length) {
       for (const ph of got.photos) if (!RS.phPhotos.has(ph.id)) r.undo.del.push(['photos', ph.id]);
       await tx('photos', 'readwrite', t => got.photos.forEach(ph => t.objectStore('photos').put(ph)));

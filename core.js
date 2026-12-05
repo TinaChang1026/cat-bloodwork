@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v298';
+const APP_VER = 'v299';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -1286,3 +1286,17 @@ document.addEventListener('click', ev => {
 })();
 
 try { localStorage.removeItem('catlab-fwp'); } catch {}   // v250 字重預覽已結束（選定範例風格），清掉試用時存的選項
+
+/* v299 螢幕保持不鎖定（還原等長時間工作）：可以重疊呼叫，全部結束才放開；切回前景時重新要求 */
+let _wakeN = 0, _wakeL = null;
+async function keepAwake(on) {
+  _wakeN = Math.max(0, _wakeN + (on ? 1 : -1));
+  try {
+    if (!_wakeN) { const w = _wakeL; _wakeL = null; await w?.release(); return; }
+    if (!_wakeL && navigator.wakeLock && document.visibilityState === 'visible') {
+      _wakeL = await navigator.wakeLock.request('screen');
+      _wakeL.addEventListener('release', () => { _wakeL = null; });
+    }
+  } catch (e) { _wakeL = null; }
+}
+document.addEventListener('visibilitychange', () => { if (_wakeN && !_wakeL && document.visibilityState === 'visible') { _wakeN--; keepAwake(true); } });
