@@ -253,9 +253,9 @@ async function tabReports(ctx, q) {
   // 逐份
   const i = Math.min(Math.max(+q.get('i') || 0, 0), desc.length - 1), r = desc[i], from = q.get('from') || '';
   const nav = `<div class="pager">
-    ${i < desc.length - 1 ? `<a class="btn" href="${catURL(id, { tab: 'reports', view: 'paged', i: i + 1, from, style: q.get('style') === 'card' ? 'card' : '' })}">‹ 較舊</a>` : '<span class="btn ghost">‹ 較舊</span>'}
+    ${i < desc.length - 1 ? `<a class="btn" href="${catURL(id, { tab: 'reports', view: 'paged', i: i + 1, from, style: q.get('style') === 'card' ? 'card' : '' })}">‹ 上一份</a>` : '<span class="btn ghost">‹ 上一份</span>'}
     <span class="muted">${i + 1} / ${desc.length}</span>
-    ${i > 0 ? `<a class="btn" href="${catURL(id, { tab: 'reports', view: 'paged', i: i - 1, from, style: q.get('style') === 'card' ? 'card' : '' })}">較新 ›</a>` : '<span class="btn ghost">較新 ›</span>'}
+    ${i > 0 ? `<a class="btn" href="${catURL(id, { tab: 'reports', view: 'paged', i: i - 1, from, style: q.get('style') === 'card' ? 'card' : '' })}">下一份 ›</a>` : '<span class="btn ghost">下一份 ›</span>'}
   </div>`;
   const photos = byOrder(await dbByIdx('photos', 'reportId', r.id));
   const dayVisits = (await dbByIdx('events', 'catId', id)).filter(e => LINK_EV.includes(e.type) && e.date === r.date)
