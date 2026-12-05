@@ -1779,7 +1779,7 @@ b, strong, h1, h2, h3, h4, h5, h6, th, summary, optgroup { font-weight: 500; -we
 .vtext { font-size: 16px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* v209 體重卡片的數字小 1px（使用者從預覽選 D），和看診標題的中文看起來一致 */
-.logrow .lmain > div.lnum { font-size: 16px; }
+.logrow .lmain > div.lnum { font-size: 16px; color: var(--text-2); }   /* v211 顏色和「24 項指標」一樣 */
 /* v209 日常管理完成時記到哪隻貓 */
 .reccats { margin-top: 2px; }
 
