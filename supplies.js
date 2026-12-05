@@ -84,6 +84,9 @@ const addDays = (s, n) => new Date(Date.parse(s) + n * 864e5).toISOString().slic
 const LV_ORDER = { bad: 0, warn: 1, muted: 3 };
 const modeOf = s => s.mode || 'stock';
 const isCare = s => modeOf(s) === 'cycle';
+// 日常管理和紀錄連通（v209）：點藥這類記成用藥紀錄，其他記成「其他」紀錄；適用這隻貓（沒指定＝共用）
+const careIsMed = s => s.icon === 'dropper' || /藥/.test(s.name || '');
+const careFor = (s, catId) => !(s.catIds || []).length || s.catIds.includes(catId);
 const nextCycle = s => (isCare(s) && s.cycleDays) ? addDays(s.lastDone || s.date || today(), +s.cycleDays) : null;
 // 補貨提醒：'cat' 同類別合計（貓砂預設）、'item' 這一款自己算、'tag' 同標籤合計（v151，標籤存在 s.tag）、'brand' 同類別同品牌合計（v152）、'none' 不提醒。舊資料沒有 lowBy
 const lowByOf = s => s.lowBy || (modeOf(s) === 'record' ? 'none' : isCare(s) ? 'item' : s.cat === 'litter' ? 'cat' : 'item');
@@ -411,7 +414,9 @@ function openNextOpen(s, after) {
 
 /* ---------- 定期照護按「已完成」：記日期，順便從庫存扣掉這次用的（例如換砂用了哪一款貓砂） ---------- */
 async function openCareDone(s, after) {
-  const [all, catLow] = await Promise.all([dbAll('supplies'), getCatLow()]);
+  const [all, catLow, cats0] = await Promise.all([dbAll('supplies'), getCatLow(), dbAll('cats')]);
+  const cats = sortCats(cats0), recSel = new Set(cats.filter(c => careFor(s, c.id)).map(c => c.id));
+  const recType = careIsMed(s) ? 'med' : 'other';
   // 完成時才選這次用了哪一類、哪一款（v111）；預設上次選的類別（useCat，舊資料或常用項目預設的也算）
   const stockOf = k => all.filter(x => catKeyOf(x) === k && !isCare(x) && numOf(x.stock) > 0).sort((a, b) => supName(a).localeCompare(supName(b), 'zh-Hant'));
   const ucats = SUPPLY_CATS.filter(c => stockOf(c.k).length);
@@ -432,6 +437,9 @@ async function openCareDone(s, after) {
     <h2 style="margin:0 0 4px">${esc(s.name)}・完成</h2>
     <p class="muted small" style="margin:0 0 12px">記錄實際做的日期，下次會從這天開始算</p>
     <div class="frow" style="border-top:0"><span>日期<br><small class="muted" id="cdnext"></small></span><input type="date" name="date" value="${today()}" max="${today()}" required></div>
+    ${cats.length ? `<div class="flabel">記到紀錄</div>
+      <div class="chips reccats">${cats.map(c => `<button type="button" class="chipbtn ${recSel.has(c.id) ? 'on' : ''}" data-rc="${c.id}">${esc(c.name)}</button>`).join('')}</div>
+      <div class="muted small" id="rechint" style="margin-top:6px"></div>` : ''}
     ${ucats.length ? `<div class="flabel">這次用掉的物品</div>
       <div class="chips usecats">${[['', '不扣'], ...ucats.map(c => [c.k, c.label])].map(([k, l]) => `<button type="button" class="chipbtn" data-uc="${k}">${l}</button>`).join('')}</div>
       <div id="usebox"></div><div class="muted small" id="usehint" style="margin-top:6px"></div>` : ''}
@@ -442,6 +450,9 @@ async function openCareDone(s, after) {
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
   const f = ov.querySelector('form'), close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
+  const recHint = () => { const h = $('#rechint', ov); if (h) h.textContent = recSel.size ? `日常紀錄和日曆會多一筆「${recType === 'med' ? '用藥' : '其他'}：${s.name}」` : '不另外記到紀錄'; };
+  $$('[data-rc]', ov).forEach(b => b.onclick = () => { const k = b.dataset.rc; recSel.has(k) ? recSel.delete(k) : recSel.add(k); b.classList.toggle('on', recSel.has(k)); recHint(); });
+  recHint();
   const sync = () => {
     const d = f.elements.namedItem('date').value || today();
     $('#cdnext', ov).textContent = `下次 ${sDate(addDays(d, +s.cycleDays || 30))}`;
@@ -478,7 +489,14 @@ async function openCareDone(s, after) {
     const used = (ck ? stockOf(ck) : []).filter(x => qty[x.id] > 0).map(x => ({ id: x.id, name: supName(x), qty: qty[x.id], unit: x.unit || supplyCat(x.cat).unit }));
     if (!cur.lastDone || d >= cur.lastDone) cur.lastDone = d;
     cur.history = [...(cur.history || []), d].sort().slice(-50);
-    cur.log = [...(cur.log || []), { date: d, note, used }].slice(-50);
+    // 記到紀錄（v209）：每隻選到的貓一筆，連回這個事項（care）
+    const evIds = [];
+    for (const cid of recSel) {
+      const ev = { id: uid(), catId: cid, type: recType, date: d, time: d === today() ? nowTime() : '', title: s.name, tags: [], value: null, dose: '', note, isRange: false, endDate: '', care: s.id };
+      if (recType === 'other') ev.icon = s.icon || 'cycle';
+      await dbPut('events', ev); evIds.push(ev.id);
+    }
+    cur.log = [...(cur.log || []), { date: d, note, used, ...(evIds.length ? { evIds } : {}) }].slice(-50);
     if (ucats.length) cur.useCat = ck;
     if (used.length) cur.lastUsed = used.slice().sort((a, b) => b.qty - a.qty)[0];
     const useOwn = f.elements.namedItem('own')?.checked;

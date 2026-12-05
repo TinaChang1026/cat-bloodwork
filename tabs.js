@@ -115,7 +115,7 @@ function tabCharts(ctx, q) {
 }
 
 /* ---------- 日曆 ---------- */
-function tabCalendar(ctx, q) {
+async function tabCalendar(ctx, q) {
   const id = ctx.cat.id, t = today();
   const sel = q.get('day') || t;
   const month = q.get('month') || sel.slice(0, 7);
@@ -131,6 +131,9 @@ function tabCalendar(ctx, q) {
   ctx.events.forEach(e => add(e.date, 'e', e));
   const vx = vaxDue(ctx.events), vxBy = {};
   vx.forEach(x => (vxBy[x.date] ||= []).push(x));
+  // 日常管理的下次日期（v209），和疫苗／驅蟲一樣標鈴鐺、可以按已完成
+  const cares = (await dbAll('supplies')).filter(s => isCare(s) && nextCycle(s) && careFor(s, id)), careBy = {};
+  cares.forEach(s => (careBy[nextCycle(s)] ||= []).push(s));
   let cells = '';
   for (let i = 0; i < startDow; i++) cells += '<span></span>';
   for (let d = 1; d <= nDays; d++) {
@@ -139,7 +142,7 @@ function tabCalendar(ctx, q) {
     x?.r.forEach(r => icons.push(repKind(r).icon));
     x?.e.forEach(e => icons.push(evType(e.type).icon));
     if (ds === due) icons.push('clock');
-    if (vxBy[ds]) icons.push('bell');
+    if (vxBy[ds] || careBy[ds]) icons.push('bell');
     const inr = ctx.events.some(e => e.isRange && e.date < ds && ds <= (e.endDate || t));
     cells += `<a class="day ${ds === sel ? 'sel' : ''} ${ds === t ? 'today' : ''} ${inr ? 'inr' : ''}" href="${catURL(id, { tab: 'calendar', month, day: ds })}">
       <span class="dn">${d}</span><span class="dic">${[...new Set(icons)].slice(0, 3).map(n => icOf(n)).join('')}</span></a>`;
@@ -153,9 +156,11 @@ function tabCalendar(ctx, q) {
       .map(e => e.isRange && e.date !== sel ? eventRow(e).replace('</b>', `</b> <span class="badge muted">第 ${daysBetween(e.date, sel) + 1} 天</span>`) : eventRow(e)).join('')
     + (sel === due ? `<div class="evrow"><span class="evi">${ic('clock')}</span><div><b>建議血檢日</b><div class="muted">依每 ${ctx.cat.recheckMonths} 個月計算</div></div></div>` : '')
     + (vxBy[sel] || []).map(x => `<div class="evrow"><span class="evi">${ic('bell')}</span><div style="flex:1"><b>預定：${esc(x.label)}</b>
-        <div class="muted">${vaxDueTxt(x.date)}</div></div><a class="btn ${x.date <= t ? 'primary' : 'tint'} sm" href="${vaxDoneURL(id, x.e)}">已完成</a></div>`).join('');
+        <div class="muted">${vaxDueTxt(x.date)}</div></div><a class="btn ${x.date <= t ? 'primary' : 'tint'} sm" href="${vaxDoneURL(id, x.e)}">已完成</a></div>`).join('')
+    + (careBy[sel] || []).map(s => `<div class="evrow"><span class="evi">${icOf(s.icon || 'cycle')}</span><div style="flex:1"><b>預定：${esc(s.name)}</b>
+        <div class="muted">日常管理・${vaxDueTxt(sel)}</div></div><button type="button" class="btn ${daysBetween(t, sel) <= 3 ? 'primary' : 'tint'} sm" data-caredone="${s.id}">已完成</button></div>`).join('');
   const monthEvents = ctx.events.filter(e => e.date.startsWith(month) || (e.isRange && e.date <= `${month}-31` && (e.endDate || t) >= `${month}-01`));
-  const legend = [...EVENT_TYPES, ...REPORT_KINDS.filter(k => ctx.reports.some(r => (r.kind || 'blood') === k.k)), { icon: 'clock', label: '建議血檢日' }, { icon: 'bell', label: '預定疫苗／驅蟲' }]
+  const legend = [...EVENT_TYPES, ...REPORT_KINDS.filter(k => ctx.reports.some(r => (r.kind || 'blood') === k.k)), { icon: 'clock', label: '建議血檢日' }, { icon: 'bell', label: '預定（疫苗／驅蟲、日常管理）' }]
     .map(t => `<span class="lg">${icOf(t.icon, 'ic-s')} ${t.label}</span>`).join('')
     + (monthEvents.some(e => e.isRange) ? '<span class="lg">▁ 期間進行中</span>' : '');
   return {
@@ -173,7 +178,10 @@ function tabCalendar(ctx, q) {
         ${dayList || '<div class="muted" style="margin-top:8px">這天沒有紀錄</div>'}</div>
       ${monthEvents.length ? `<div class="card"><h3>本月事件（${monthEvents.length}）</h3>${monthEvents.map(eventRow).join('')}</div>` : ''}
       <div class="muted small" style="line-height:1.9">${legend}</div>`,
-    after() { $('#calpick').onclick = () => openMonthPicker(ctx, y, m, mon => catURL(id, { tab: 'calendar', month: mon, day: sel })); },
+    after() {
+      $('#calpick').onclick = () => openMonthPicker(ctx, y, m, mon => catURL(id, { tab: 'calendar', month: mon, day: sel }));
+      $$('[data-caredone]').forEach(x => x.onclick = async () => { const s = await dbGet('supplies', x.dataset.caredone); if (s) openCareDone(s, () => route()); });
+    },
   };
 }
 

@@ -168,8 +168,26 @@ async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
     await saveEventMedia(e, media);
     if (dup !== 'new') await replaceOldEvent(dup.id, e.id, !hasMedia);
     close(); toast(dup !== 'new' ? '已取代舊紀錄' : '已儲存');
+    if (!existing && e.type === 'med' && !e.care) await askCareDone(e);
     route();
   };
+}
+
+// 記用藥時，這隻貓有 3 天內到期（或過期）的點藥這類日常管理事項，問要不要一起標記已完成（v209）
+async function askCareDone(e) {
+  const list = (await dbAll('supplies')).filter(s => isCare(s) && careIsMed(s) && careFor(s, e.catId) && nextCycle(s)
+    && daysBetween(today(), nextCycle(s)) <= 3 && (!s.lastDone || s.lastDone < e.date));
+  for (const s of list) {
+    if (!await askConfirm(`日常管理的「${s.name}」${vaxDueTxt(nextCycle(s)).replace('就是今天', '今天到期')}，要一起標記已完成嗎？\n下次會從 ${sDate(e.date)} 開始算。`, { ok: '標記已完成', cancel: '不用' })) continue;
+    const cur = await dbGet('supplies', s.id);
+    if (!cur) continue;
+    if (!cur.lastDone || e.date >= cur.lastDone) cur.lastDone = e.date;
+    cur.history = [...(cur.history || []), e.date].sort().slice(-50);
+    cur.log = [...(cur.log || []), { date: e.date, note: '', used: [], evIds: [e.id] }].slice(-50);
+    await dbPut('supplies', cur);
+    e.care = s.id; await dbPut('events', e);
+    toast(`「${s.name}」已完成，下次 ${sDate(nextCycle(cur))}`);
+  }
 }
 
 // 任何地方的 [data-logedit] / [data-logadd] 都能打開面板
@@ -251,7 +269,7 @@ async function viewLog(q, wrap = {}) {
       const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : e.type === 'weight' ? `href="${catURL(e.catId, { tab: 'weight', edit: e.id })}"` : `href="#/event/${e.id}"`;
       h += `<a class="logrow ${abn ? 'abn' : ''}" ${attrs}><span class="evi">${icOf(t.icon)}</span><div class="lmain">
         <div class="row-between"><b>${t.label}紀錄 ${chip}</b><span class="muted small">${e.time || ''}</span></div>
-        <div>${esc(evSummary(e)) || `<span class="muted">${mediaOf[e.id] ? `附件 ${mediaOf[e.id].length} 個` : '—'}</span>`}${abn ? ' <span class="badge bad">異常</span>' : ''}${e.isRange ? `<span class="muted small"> · 到 ${e.endDate ? fmtDate(e.endDate) : '持續中'}</span>` : ''}</div>
+        <div${e.type === 'weight' ? ' class="lnum"' : ''}>${esc(evSummary(e)) || `<span class="muted">${mediaOf[e.id] ? `附件 ${mediaOf[e.id].length} 個` : '—'}</span>`}${abn ? ' <span class="badge bad">異常</span>' : ''}${e.isRange ? `<span class="muted small"> · 到 ${e.endDate ? fmtDate(e.endDate) : '持續中'}</span>` : ''}</div>
         ${noteLine(e).replace('class="muted clamp"', 'class="muted small clamp"')}${mediaStrip(mediaOf[e.id])}</div></a>`;
     }
   }
