@@ -1188,8 +1188,7 @@ function careForm(s, isNew, cats, q) {
       <div class="chips-nav scroll" style="margin:0 0 12px">${CARE_PRESETS.map(p => `<button type="button" class="chipbtn ${s.preset === p.id ? 'on' : ''}" data-p="${p.id}">${icOf(p.icon, 'ic-s')} ${p.name}</button>`).join('')}
         <button type="button" class="chipbtn ${s.preset === 'blank' ? 'on' : ''}" data-p="blank">${icOf('shapes', 'ic-s')} 自訂</button></div>` : ''}
     <div class="card">
-      ${photoPick(photo, tileIcon(), `<input name="care_nm" required value="${esc(s.name)}" placeholder="名\u200b稱，例如：全盆換砂" class="bigname" autocomplete="off" autocorrect="off" spellcheck="false">`)}
-      <div class="frow" style="margin-top:8px"><span>圖案</span><button type="button" class="icchoose" id="icpick"><span class="supic">${icOf(icon)}</span>更換 ›</button></div>
+      ${photoPick(photo, tileIcon(), `<input name="care_nm" required value="${esc(s.name)}" placeholder="名\u200b稱，例如：全盆換砂" class="bigname" autocomplete="off" autocorrect="off" spellcheck="false"><small class="muted small">點擊圖示更換圖案或照片</small>`)}
       <div class="frow" style="margin-top:8px"><span>多久一次</span>${stepperHTML('cycleDays', s.cycleDays ?? 30, '天', { label: '週期天數', fixed: 1 })}</div>
       <div class="chips" style="margin:2px 0 10px">${[7, 14, 30, 35, 60, 90].map(n => `<button type="button" class="chipbtn" data-days="${n}">${n} 天</button>`).join('')}</div>
       <div class="frow"><span>上次執行的日期</span><input type="date" name="lastDone" value="${esc(s.lastDone || today())}" max="${today()}"></div>
@@ -1214,14 +1213,12 @@ function careForm(s, isNew, cats, q) {
   wireForm(f, sync);
   $$('[data-days]', f).forEach(b => b.onclick = () => { el('cycleDays').value = b.dataset.days; sync(); });
   const showTile = wirePhoto(() => photo, p => { photo = p; }, tileIcon);
-  const pickIcon = then => openIconPicker(icon, n => {
-    icon = n; $('#icpick .supic').innerHTML = icOf(n);
-    if (!photo && !custom) showTile();
-    if (then) then();
+  // v274 拿掉「圖案 · 更換」那一列：點大圖示（右下角小鉛筆）一律開圖案選擇，最後一格「自己的照片」開照片圖庫／拍照／選擇檔案；選系統圖案時換掉照片
+  $('#pv').classList.add('icedit'); $('#pv').title = '點擊圖示更換'; $('#pv').setAttribute('aria-label', '點擊圖示更換');
+  const pickIcon = () => openIconPicker(photo ? '' : icon, n => {
+    icon = n; custom = false; photo = null; showTile();
   }, null, () => $('#ph')?.click());
-  $('#icpick').onclick = () => pickIcon();
-  // 大圖示：有照片或「自訂」時開系統的照片圖庫／拍照／選擇檔案；其他時候開系統圖案選擇（v231）
-  $('#pv').addEventListener('click', e => { if (photo || custom || e.target.closest('input')) return; e.preventDefault(); pickIcon(); });
+  $('#pv').addEventListener('click', e => { if (e.target.closest('input')) return; e.preventDefault(); pickIcon(); });
   const goCustom = () => { custom = true; $$('[data-p]', f).forEach(b => b.classList.toggle('on', b.dataset.p === 'blank')); if (!photo) showTile(); el('care_nm').focus(); };
   $$('[data-p]', f).forEach(b => b.onclick = () => {
     if (b.dataset.p !== 'blank') return goReplace(`#/supply/new?t=care&p=${b.dataset.p}`);
