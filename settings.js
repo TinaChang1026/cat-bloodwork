@@ -347,8 +347,8 @@ async function viewOcrTest() {
     const f = ev.target.files[0]; ev.target.value = '';
     if (!f) return;
     const eng = $('#otEng').value, low = $('#otLow').checked, t0 = Date.now(), steps = [];
-    let last = t0;
-    const prog = m => { const now = Date.now(); steps.push(`${((now - t0) / 1000).toFixed(1)} 秒　${m}`); last = now; $('#otProg').textContent = m; };
+    let last = '';
+    const prog = m => { const now = Date.now(), k = String(m).replace(/[\d.]+/g, '#'); if (k !== last) steps.push(`${((now - t0) / 1000).toFixed(1)} 秒　${m}`); last = k; $('#otProg').textContent = m; };
     $('#otOut').innerHTML = ''; $('#otFile').disabled = true; window.reportBusy = true;
     let res = null, err = '';
     try { res = await processFile(f, true, prog, 'blood', low && eng === 'auto' ? 'tess' : eng, low); }

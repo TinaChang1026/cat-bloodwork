@@ -56,6 +56,12 @@ async function modelCached(model) {
     return hits.every(Boolean);
   } catch { return false; }
 }
+// 文字偵測的大小上限（見 getPaddle）
+const PADDLE_LIMITS = {
+  p6s: { textDetLimitSideLen: 1280, textDetLimitType: 'max', textDetMaxSideLimit: 1600, textDetectionBatchSize: 1, textRecognitionBatchSize: 1 },
+  p6t: { textDetLimitSideLen: 960, textDetLimitType: 'max', textDetMaxSideLimit: 1600, textDetectionBatchSize: 1, textRecognitionBatchSize: 1 },
+  p5m: { textDetLimitSideLen: 960, textDetLimitType: 'max', textDetMaxSideLimit: 1600, textDetectionBatchSize: 1, textRecognitionBatchSize: 1 },
+};
 const _paddle = {};
 function getPaddle(model) {
   return _paddle[model] ||= (async () => {
@@ -69,6 +75,9 @@ function getPaddle(model) {
       return await PaddleOCR.create({
         textDetectionModelName: det, textRecognitionModelName: rec, fetch: modelFetch,
         ortOptions: { backend: 'wasm', wasmPaths: LIB.ort, numThreads: self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1 },
+        // v215：預設會把照片放大到長邊 4000 px 去找文字，記憶體跟著照片大小暴增（實測 2400 px 照片多用約 1.2 GB），
+        // iPhone 上 App 直接被系統關掉。限制在 1280 px（快速模型 960 px）、一次認一個文字框：多用的記憶體少約 75%，結果相同、也比較快
+        ...PADDLE_LIMITS[model],
       });
     } catch (e) {
       // 存在手機裡的模型載入失敗：多半是上次下載中斷、檔案不完整，清掉讓下次重新下載（v210）
@@ -117,7 +126,7 @@ const OCR_ENGINES = {
 };
 let ocrEngine = 'p6s', _usedEngine = '', _lowMem = false, _ocrErrs = [];   // _ocrErrs：這次各引擎失敗的原因（顯示在確認結果，方便找問題）   // _lowMem：省記憶體模式（v195，App 被系統關掉後重試用）
 async function ocrWithFallback(canvas, mode) {
-  const chain = ocrEngine === 'tess' ? ['tess'] : ocrEngine === 'p6t' ? ['p6t', 'tess'] : ['p6s', 'p6t', 'tess'];
+  const chain = ocrEngine === 'tess' ? ['tess'] : ocrEngine === 'p6t' || _lowMem ? ['p6t', 'tess'] : ['p6s', 'p6t', 'tess'];
   let lastErr;
   for (const eng of chain) {
     try { const t = await ocrCanvas(canvas, mode, eng); _usedEngine = eng; return t; }
@@ -301,7 +310,7 @@ async function processFile(file, autoRead, onProgress, mode = 'blood', engine = 
   try { return await processFile1(file, autoRead, onProgress, mode, engine, low); } finally { _lowMem = false; }
 }
 async function processFile1(file, autoRead, onProgress, mode, engine, low) {
-  const run = (c, m) => engine === 'auto' ? ocrWithFallback(c, m) : ocrCanvas(c, m, engine);
+  const run = (c, m) => engine === 'auto' ? ocrWithFallback(c, m) : ocrCanvas(c, m, engine).then(t => { _usedEngine = engine; return t; }, e => { _ocrErrs.push(String(e?.message || e).slice(0, 160)); throw e; });
   _progress = onProgress || (() => {});
   const name = file.name || '';
   if (isPdf(file)) {

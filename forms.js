@@ -706,7 +706,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       for (const [fi, f] of files.entries()) {
         try {
           progFile(fi);
-          const res = await processFile(f, auto, progMsg, mode, low ? 'tess' : 'auto', low);
+          const res = await processFile(f, auto, progMsg, mode, 'auto', low);
           added.push({ id: uid(), ...res.att });
           drawPhotos();
           errs.push(...(res.errs || []));
@@ -760,9 +760,9 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     if (toPcr) { $('select[name=kind]').value = 'pcr'; onKind(); msg += '<div>內容像 PCR／傳染病檢驗，類型已改成「PCR／傳染病」，不對的話可以在上面改回來。</div>'; }
     const fellBack = srcEngine === 'tess' && ocrEngine !== 'tess';
     if (errs.length && fellBack) msg += `<details class="ocrerr"><summary>快速辨識引擎沒有成功，已改用舊版（點開看詳細）</summary><div class="muted small">${[...new Set(errs)].map(esc).join('<br>')}</div><div class="muted small">回報問題時可以截圖這段給我。</div></details>`;
-    if (fellBack || toPcr || low) { partialOcr = true; found.forEach(k => addReview(k, { type: 'check' })); }
+    if (fellBack || srcEngine === 'tess') { partialOcr = true; found.forEach(k => addReview(k, { type: 'check' })); }
     setStatus(msg);
-    finishImport(low ? 'Tesseract（省記憶體模式）' : srcEngine === 'tess' && ocrEngine !== 'tess' ? 'Tesseract（改用舊版）' : { p6s: 'PaddleOCR', p6t: 'PaddleOCR（快速）', tess: 'Tesseract' }[srcEngine] || 'OCR', found.length);
+    finishImport((srcEngine === 'tess' && ocrEngine !== 'tess' ? 'Tesseract（改用舊版）' : { p6s: 'PaddleOCR', p6t: 'PaddleOCR（快速）', tess: 'Tesseract' }[srcEngine] || 'OCR') + (low ? '・省記憶體模式' : ''), found.length);
   };
   $$('.pick').forEach(inp => inp.onchange = e => {
     const files = [...e.target.files]; e.target.value = '';
@@ -851,6 +851,24 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   };
   const saveDraft = () => { if (id) return; dirty = true; clearTimeout(draftTimer); draftTimer = setTimeout(flushDraft, 700); };
   window.flushDraft = flushDraft;
+  // v215 使用者自己按「取消」或左上角返回＝不要這份報告：清掉草稿，不再出現「有一份尚未完成的報告」。
+  // 已經有附件或填了數值時先確認，避免誤按丟掉辨識結果（App 被系統關掉時草稿照樣保留）
+  let leaving = false;
+  const onLeave = async ev => {
+    if (id || leaving || !$('#f.rform')) return;
+    const t = ev.target.closest('[data-cancel], #back');
+    if (!t) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    const has = added.length || extras.length || $$('.irow').some(row => $('.val', row).value.trim());
+    if (has && !await askConfirm('放棄這份報告？已加入的檔案和填寫的內容都不會保留。', { ok: '放棄', cancel: '繼續編輯', danger: true })) return;
+    leaving = true; dirty = false; clearTimeout(draftTimer); pending = null;
+    document.removeEventListener('click', onLeave, true);
+    await clearDraft(); lsDel(OCR_RUN);
+    const b = $('#back'), h = b && !b.hidden && (b.getAttribute('href') || b.dataset.lkh);
+    if (h) location.hash = h; else history.back();
+  };
+  document.addEventListener('click', onLeave, true);
+  window.addEventListener('hashchange', () => { if (!$('#f.rform')) document.removeEventListener('click', onLeave, true); });
   $('#f').addEventListener('input', e => { if (e.target.id !== 'pastetxt') saveDraft(); });
   $('#f').addEventListener('change', e => { if (!e.target.classList.contains('pick') && e.target.id !== 'pastetxt') saveDraft(); });
   let freshP = Promise.resolve();
@@ -894,7 +912,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
           ${crashed ? '' : '<button type="button" class="btn primary" id="resGo">繼續辨識</button>'}
           <button type="button" class="btn tint" id="resAtt">不辨識，只附上檔案</button>
         </div>
-        <small class="muted">省記憶體模式比較慢、準確度較低，結果請逐項核對。也可以自己對照報告輸入。</small>`);
+        <small class="muted">省記憶體模式用較小的辨識模型，準確度稍低，結果請逐項核對。也可以自己對照報告輸入。</small>`);
       const go = (auto, low) => { setStatus(''); pending = null; runImport(files, auto, 1, low); };
       $('#resLow').onclick = () => go(d.pending.auto, true);
       $('#resGo')?.addEventListener('click', () => go(d.pending.auto, false));
