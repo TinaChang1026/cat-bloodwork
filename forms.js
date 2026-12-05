@@ -167,8 +167,8 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     location.hash = dup === 'new' ? backTo(id ? `#/event/${e.id}` : catURL(e.catId, { tab: 'calendar', day: e.date })) : backTo(catURL(e.catId, { tab: 'calendar', day: e.date }), id);
   };
   if (id) $('#del').onclick = async () => {
-    if (!await askConfirm(media.list.length ? '刪除這個事件和它的附件？' : '刪除這個事件？', { ok: '刪除', danger: true })) return;
-    await deleteEvent(id); toast('已刪除'); location.hash = backTo(catURL(e.catId, { tab: 'calendar', day: e.date }), id);
+    if (!await askConfirm((media.list.length ? `刪除這筆紀錄和它的 ${media.list.length} 個附件？` : '刪除這筆紀錄？') + '\n' + TRASH_NOTE, { ok: '刪除', danger: true })) return;
+    await deleteEvent(id); toast(TRASH_TOAST); location.hash = backTo(catURL(e.catId, { tab: 'calendar', day: e.date }), id);
   };
 }
 

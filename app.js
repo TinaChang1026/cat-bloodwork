@@ -63,6 +63,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 navigator.storage?.persist?.().catch(() => {});
 route();
+setTimeout(() => purgeTrash().catch(() => {}), 3000);   // v226 超過 30 天的最近刪除自動永久刪除
 // 疫苗／驅蟲到期：每天第一次打開（或切回前景）時提醒一次
 setTimeout(() => vaxDailyPopup().catch(() => {}), 1200);
 document.addEventListener('visibilitychange', () => {

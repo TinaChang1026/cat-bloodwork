@@ -123,7 +123,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
     const a = ev.target.closest('[data-a]')?.dataset.a;
     if (ev.target === ov || a === 'cancel') return close();
     if (a === 'full') { close(); return; }
-    if (a === 'del' && await askConfirm(media.list.length ? '刪除這筆紀錄和它的附件？' : '刪除這筆紀錄？', { ok: '刪除', danger: true })) { await deleteEvent(e.id); close(); toast('已刪除'); route(); return; }
+    if (a === 'del' && await askConfirm((media.list.length ? '刪除這筆紀錄和它的附件？' : '刪除這筆紀錄？') + '\n' + TRASH_NOTE, { ok: '刪除', danger: true })) { await deleteEvent(e.id); close(); toast(TRASH_TOAST); route(); return; }
     if (cb) { e.catId = cb.dataset.cat; $$('.sheetcats button', ov).forEach(b => b.classList.toggle('on', b === cb)); fillLists(); }
     if (t) {
       sync();

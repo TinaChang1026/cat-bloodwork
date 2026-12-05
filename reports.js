@@ -358,8 +358,8 @@ async function tabReports(ctx, q) {
 // 刪除報告：兩次確認（v220），確定後刪掉報告與附件，回傳是否刪除
 async function delReportFlow(r) {
   const n = await tx('photos', 'readonly', t => t.objectStore('photos').index('reportId').count(r.id)).catch(() => 0);
-  if (!await askConfirm(`刪除 ${fmtDate(r.date)} 的「${repTitle(r)}」？${n ? `\n${n} 個附件會一起刪除。` : ''}`, { ok: '刪除', danger: true })) return false;
-  if (!await askConfirm('最後確認：刪除後無法復原（Dropbox 舊備份裡仍有）。確定要刪除嗎？', { ok: '確定刪除', cancel: '不要刪除', danger: true })) return false;
+  if (!await askConfirm(`刪除 ${fmtDate(r.date)} 的「${repTitle(r)}」？${n ? `\n${n} 個附件會一起刪除。` : ''}\n${TRASH_NOTE}`, { ok: '刪除', danger: true })) return false;
+  if (!await askConfirm(`最後確認：確定要刪除這份報告嗎？${TRASH_DAYS} 天後會永久刪除。`, { ok: '確定刪除', cancel: '不要刪除', danger: true })) return false;
   await deleteReport(r.id);
   return true;
 }

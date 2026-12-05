@@ -34,10 +34,12 @@ async function viewSettings(sub) {
   if (sub === 'ocrtest') return viewOcrTest();
   if (sub === 'diag') return viewDiag();
   if (sub === 'reminders') return viewReminders();
+  if (sub === 'trash') return viewTrash();
   const s = await dbxState();
   const lastExport = await dbGet('kv', 'lastExport').catch(() => null);
   const eng = (await dbGet('kv', 'ocrEngine').catch(() => null)) || 'p6s';
   const bOn = await badgeOn();
+  const nTrash = await tx('trash', 'readonly', t => t.objectStore('trash').count()).catch(() => 0);
   const linked = !!s.refresh;
   // 備份狀態：連結狀態和「資料是不是都備份了」分開看；只有成功備份、之後沒有變動才算「備份已完成」
   const changed = +localStorage.getItem('catlab-changed') || 0;
@@ -73,6 +75,7 @@ async function viewSettings(sub) {
 
     <div class="sethd">資料管理</div>
     <div class="setlist">
+      ${setRow({ href: '#/settings/trash', icon: 'trash', title: '最近刪除', sub: '刪除的資料保留 30 天，可以拿回來', right: nTrash ? `<span class="setval">${nTrash}</span>` : '' })}
       ${setRow({ id: 'files', icon: 'folder', title: '儲存空間', sub: '照片、影片與文件佔用的空間' + (linked ? '・清理 Dropbox' : '') })}
       ${setRow({ href: '#/dups', icon: 'search', title: '資料整理', sub: '找出重複的報告、紀錄與體重' })}
     </div>
@@ -335,7 +338,7 @@ async function wipeAllData() {
   if (!await askConfirm('清除後無法復原。確定要永久刪除這支手機上的所有資料嗎？', { title: '最後確認', ok: '永久清除', cancel: '不要清除', danger: true })) return;
   clearTimeout(_dbxTimer);
   try {
-    const stores = ['cats', 'reports', 'photos', 'events', 'supplies', 'kv'];
+    const stores = ['cats', 'reports', 'photos', 'events', 'supplies', 'kv', 'trash'];
     await tx(stores, 'readwrite', t => { stores.forEach(n => t.objectStore(n).clear()); }, { quiet: true });
     Object.keys(localStorage).filter(k => k.startsWith('catlab')).forEach(k => localStorage.removeItem(k));
   } catch (e) { return alert('清除失敗：' + e.message + '\n資料沒有被刪除，請稍後再試。'); }
@@ -483,4 +486,37 @@ async function viewReminders() {
   $$('[data-cdone]').forEach(b => b.onclick = async () => {
     const s = await dbGet('supplies', b.dataset.cdone); if (s) openCareDone(s, again);
   });
+}
+
+// v226 最近刪除（#/settings/trash）
+async function viewTrash() {
+  const [list, cats] = await Promise.all([tx('trash', 'readonly', t => t.objectStore('trash').getAll()), dbAll('cats')]);
+  list.sort((a, b) => b.at.localeCompare(a.at));
+  const catName = id => (cats.find(c => c.id === id) || list.find(te => te.kind === 'cat' && te.data.id === id)?.data || {}).name || '';
+  const info = te => {
+    const d = te.data, n = (te.photos || []).length;
+    if (te.kind === 'report') return { icon: 'doc', t: `${fmtDate(d.date)} ${repTitle(d)}`, k: '檢查報告', n };
+    if (te.kind === 'event') return { icon: evType(d.type).icon, t: `${fmtDate(d.date)} ${d.type === 'weight' && d.value != null ? `體重 ${fmtNum(d.value)} kg` : d.title || evType(d.type).label}`, k: evType(d.type).label, n };
+    if (te.kind === 'cat') { const x = te.extra || {}; return { icon: 'cat', t: d.name || '貓咪', k: `貓咪・${(x.reports || []).length} 份報告、${(x.events || []).length} 筆紀錄`, n }; }
+    return { icon: isCare(d) ? (d.icon || 'cycle') : 'parcel', t: supName(d) || d.name || '用品', k: isCare(d) ? '日常管理' : '物品', n };
+  };
+  render(`<p class="muted small setfoot" style="margin-top:14px">刪除的報告、紀錄、貓咪與用品會先放在這裡 ${TRASH_DAYS} 天，之後自動永久刪除。這裡的資料只在這支手機，不會備份。</p>
+    ${list.length ? `<div class="setlist">${list.map(te => { const x = info(te), cn = te.kind !== 'cat' && te.kind !== 'supply' ? catName(te.catId) : '';
+      return `<div class="remrow"><span class="seti">${icOf(x.icon)}</span><span class="settx"><b>${esc(x.t)}</b><small>${esc([cn, x.k, x.n && x.n + ' 個附件'].filter(Boolean).join('・'))}</small><small>刪除於 ${esc(whenTxt(te.at))}・剩 ${trashLeft(te)} 天</small></span>
+        <span class="remctl"><button type="button" class="btn sm danger" data-purge="${esc(te.id)}">永久刪除</button><button type="button" class="btn sm tint" data-back="${esc(te.id)}">拿回來</button></span></div>`; }).join('')}</div>
+      <div class="setlist" style="margin-top:22px"><button type="button" class="setrow danger" id="trashall"><span class="settx"><b>全部永久刪除（${list.length}）</b></span></button></div>`
+    : `<div class="note ok">${ic('check', 'ic-s')} 沒有最近刪除的資料。</div>`}`, { title: '最近刪除', back: '#/settings' });
+  const again = () => goReplace('#/settings/trash');
+  $$('[data-back]').forEach(b => b.onclick = async () => {
+    try { await restoreTrash(b.dataset.back); toast('已拿回來'); updateBadge(); again(); }
+    catch (e) { alert(e.message); }
+  });
+  $$('[data-purge]').forEach(b => b.onclick = async () => {
+    if (!await askConfirm('永久刪除這筆？刪除後無法復原。', { ok: '永久刪除', danger: true })) return;
+    await tx('trash', 'readwrite', t => t.objectStore('trash').delete(b.dataset.purge), { quiet: true }); toast('已永久刪除'); again();
+  });
+  if ($('#trashall')) $('#trashall').onclick = async () => {
+    if (!await askConfirm(`永久刪除這 ${list.length} 筆？刪除後無法復原。`, { ok: '全部永久刪除', danger: true })) return;
+    await tx('trash', 'readwrite', t => t.objectStore('trash').clear(), { quiet: true }); toast('已清空'); again();
+  };
 }

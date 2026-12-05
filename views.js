@@ -195,8 +195,9 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     location.hash = fromHome ? '#/?edit=1' : fromInfo ? `#/cat/${c.id}/info` : id ? backTo(catURL(c.id)) : catURL(c.id);
   };
   if (id) $('#del').onclick = async () => {
-    if (!await askConfirm(`確定刪除「${c.name}」和牠的所有報告、事件？無法復原。`, { ok: '刪除', danger: true })) return;
-    await deleteCat(id); toast('已刪除'); location.hash = '#/';
+    const dp = await catDeps(id), parts = [[dp.reports, '份報告'], [dp.events, '筆紀錄與體重'], [dp.photos, '個附件']].filter(x => x[0].length).map(x => x[0].length + ' ' + x[1]);
+    if (!await askConfirm(`刪除「${c.name}」？${parts.length ? `\n會一起刪除：${parts.join('、')}。` : ''}\n指定給牠的用品不會刪除。\n${TRASH_NOTE}`, { title: '刪除貓咪？', ok: '刪除', danger: true })) return;
+    await deleteCat(id); toast(TRASH_TOAST); location.hash = '#/';
   };
 }
 

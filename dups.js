@@ -70,7 +70,7 @@ async function viewDups() {
       ${groups.map((g, gi) => `<div class="card dupgrp" data-g="${gi}">
         <div class="duphd"><b>${esc(catName(g.items[0].catId))}・${g.store === 'reports' ? '檢驗報告' : evType(g.items[0].type).label}</b><span class="muted small">${esc(g.why)}</span></div>
         ${g.items.map(x => rowHTML(x, g.store)).join('')}</div>`).join('')}
-      <div class="muted small dupnote">刪除後無法在 app 裡復原；有 Dropbox 備份的話，可以從備份還原。</div>
+      <div class="muted small dupnote">刪除的資料會移到「最近刪除」，30 天內可以拿回來。</div>
       <div class="savebar"><button type="button" class="btn danger" id="dupdel"></button></div>`
     : `<div class="note ok">${ic('check', 'ic-s')} 沒有找到重複的資料。</div>`}`, { title: '檢查重複', back: '#/settings' });
   $$('[data-fix]').forEach(b => b.onclick = async () => {
@@ -88,7 +88,7 @@ async function viewDups() {
     if (all.some(l => l.every(c => c.checked))) return alert('每一組至少要留一筆。請在全部打勾的那一組取消一個。');
     const chosen = all.flat().filter(c => c.checked).map(c => ({ id: c.dataset.id, s: c.dataset.s }));
     if (!chosen.length) return;
-    if (!await askConfirm(`要刪除 ${chosen.length} 筆重複的資料嗎？（連同它們的附件）\n刪除後無法在 app 裡復原。`, { ok: '刪除', danger: true })) return;
+    if (!await askConfirm(`要刪除 ${chosen.length} 筆重複的資料嗎？（連同它們的附件）\n${TRASH_NOTE}`, { ok: '刪除', danger: true })) return;
     btn.disabled = true;
     await withTask('刪除重複的資料', async () => { try {
       for (const [i, c] of chosen.entries()) {

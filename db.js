@@ -2,7 +2,7 @@
 /* 資料庫（IndexedDB）存取（原本都在 app.js；依 index.html 的順序載入，共用全域函式） */
 
 /* ================= 資料庫（IndexedDB，資料預設存在這支手機；開 Dropbox 備份後也會存一份到使用者的 Dropbox） ================= */
-const DB_NAME = 'catlab', DB_VER = 3;
+const DB_NAME = 'catlab', DB_VER = 4;   // v226 版本 4：新增 trash（最近刪除）
 let dbPromise;
 function db() {
   if (!dbPromise) dbPromise = new Promise((res, rej) => {
@@ -15,8 +15,10 @@ function db() {
       if (!has('kv')) d.createObjectStore('kv');
       if (!has('events')) d.createObjectStore('events', { keyPath: 'id' }).createIndex('catId', 'catId');
       if (!has('supplies')) d.createObjectStore('supplies', { keyPath: 'id' });
+      if (!has('trash')) d.createObjectStore('trash', { keyPath: 'id' });
     };
-    r.onsuccess = () => res(r.result);
+    r.onsuccess = () => { const d = r.result; d.onversionchange = () => { d.close(); dbPromise = null; }; res(d); };   // 新版要升級資料庫時，舊頁面讓出連線
+    r.onblocked = () => { try { toast('請關掉其他開著這個 app 的 Safari 分頁，資料庫才能更新'); } catch {} };
     r.onerror = () => rej(r.error);
   });
   return dbPromise;
@@ -53,21 +55,76 @@ async function freshBlobs(v, depth = 0) {
 const dbPut = async (s, v, k) => { v = await freshBlobs(v); return tx(s, 'readwrite', t => k === undefined ? t.objectStore(s).put(v) : t.objectStore(s).put(v, k)); };
 const dbDel = (s, k) => tx(s, 'readwrite', t => t.objectStore(s).delete(k));
 
-async function deleteReport(id) {
-  const photos = await dbByIdx('photos', 'reportId', id);
-  await tx(['reports', 'photos'], 'readwrite', t => {
+/* v226 最近刪除（回收桶）：刪除報告、紀錄、貓咪、用品時，整筆連同附件先移到 trash，保留 30 天（TRASH_DAYS），
+   可以在 設定 → 最近刪除 拿回來或永久刪除。trash 不進備份，只在這支手機。purge: true＝直接永久刪除 */
+const TRASH_DAYS = 30;
+async function trashEntry(kind, data, photos, extra) {
+  return freshBlobs({ id: 't' + uid(), kind, at: new Date().toISOString(), catId: data.catId || (kind === 'cat' ? data.id : ''), data, photos: photos || [], extra: extra || null });
+}
+async function deleteReport(id, opt = {}) {
+  const photos = await dbByIdx('photos', 'reportId', id), r = await dbGet('reports', id);
+  const te = !opt.purge && r ? await trashEntry('report', r, photos) : null;
+  await tx(['reports', 'photos', 'trash'], 'readwrite', t => {
     t.objectStore('reports').delete(id);
     photos.forEach(p => t.objectStore('photos').delete(p.id));
+    if (te) t.objectStore('trash').put(te);
   });
 }
 // 刪除紀錄（連同它的照片／影片，存在 photos、reportId＝紀錄 id）
-async function deleteEvent(id) {
+async function deleteEvent(id, opt = {}) {
   const media = await dbByIdx('photos', 'reportId', id), ev = await dbGet('events', id);
-  await tx(['events', 'photos'], 'readwrite', t => {
+  const te = !opt.purge && ev ? await trashEntry('event', ev, media) : null;
+  await tx(['events', 'photos', 'trash'], 'readwrite', t => {
     t.objectStore('events').delete(id);
     media.forEach(p => t.objectStore('photos').delete(p.id));
+    if (te) t.objectStore('trash').put(te);
   });
   if (ev?.care) await careUndo(ev).catch(() => {});
+}
+async function deleteSupply(id, opt = {}) {
+  const s = await dbGet('supplies', id);
+  const te = !opt.purge && s ? await trashEntry('supply', s) : null;
+  await tx(['supplies', 'trash'], 'readwrite', t => { t.objectStore('supplies').delete(id); if (te) t.objectStore('trash').put(te); });
+}
+// 刪除貓咪：貓咪、所有報告、紀錄與附件放進同一筆最近刪除，拿回來時整隻一起回來
+async function catDeps(id) {
+  const [reports, events] = await Promise.all([dbByIdx('reports', 'catId', id), dbByIdx('events', 'catId', id)]);
+  const photos = (await Promise.all([...reports, ...events].map(x => dbByIdx('photos', 'reportId', x.id)))).flat();
+  return { reports, events, photos };
+}
+async function deleteCat(id, opt = {}) {
+  const c = await dbGet('cats', id), { reports, events, photos } = await catDeps(id);
+  const te = !opt.purge && c ? await trashEntry('cat', c, photos, { reports, events }) : null;
+  await tx(['cats', 'reports', 'events', 'photos', 'trash'], 'readwrite', t => {
+    t.objectStore('cats').delete(id);
+    reports.forEach(r => t.objectStore('reports').delete(r.id));
+    events.forEach(e => t.objectStore('events').delete(e.id));
+    photos.forEach(p => t.objectStore('photos').delete(p.id));
+    if (te) t.objectStore('trash').put(te);
+  });
+}
+const trashLeft = te => Math.max(0, TRASH_DAYS - Math.floor((Date.now() - new Date(te.at).getTime()) / 864e5));
+// 拿回來：照原本的 id 寫回（同 id 已存在就覆蓋＝回到刪除前的內容）
+async function restoreTrash(tid) {
+  const te = await tx('trash', 'readonly', t => t.objectStore('trash').get(tid));
+  if (!te) return false;
+  if (te.kind !== 'cat' && te.kind !== 'supply' && te.data.catId && !(await dbGet('cats', te.data.catId))) throw new Error('這隻貓咪已經刪除了，請先把貓咪拿回來');
+  const fr = await freshBlobs(te);
+  await tx(['cats', 'reports', 'events', 'photos', 'supplies', 'trash'], 'readwrite', t => {
+    const st = { report: 'reports', event: 'events', cat: 'cats', supply: 'supplies' }[fr.kind];
+    t.objectStore(st).put(fr.data);
+    (fr.extra?.reports || []).forEach(r => t.objectStore('reports').put(r));
+    (fr.extra?.events || []).forEach(e => t.objectStore('events').put(e));
+    (fr.photos || []).forEach(p => t.objectStore('photos').put(p));
+    t.objectStore('trash').delete(tid);
+  });
+  return true;
+}
+// 超過 30 天的自動永久刪除（打開 app 時）
+async function purgeTrash() {
+  const all = await tx('trash', 'readonly', t => t.objectStore('trash').getAll());
+  const old = all.filter(te => trashLeft(te) <= 0);
+  if (old.length) await tx('trash', 'readwrite', t => old.forEach(te => t.objectStore('trash').delete(te.id)), { quiet: true });
 }
 // v213 刪掉日常管理「已完成」產生的紀錄：那次完成的其他貓咪紀錄也都刪了，就把那次完成拿掉，上次完成日期退回前一次（扣掉的庫存不自動加回）
 async function careUndo(ev) {
@@ -94,16 +151,6 @@ async function saveEventMedia(e, st) {
     if (!st) return;
     st.removed.forEach(pid => t.objectStore('photos').delete(pid));
     st.added.forEach(p => t.objectStore('photos').put({ ...p, reportId: e.id }));
-  });
-}
-async function deleteCat(id) {
-  const [reports, events] = await Promise.all([dbByIdx('reports', 'catId', id), dbByIdx('events', 'catId', id)]);
-  for (const r of reports) await deleteReport(r.id);
-  const media = (await Promise.all(events.map(e => dbByIdx('photos', 'reportId', e.id)))).flat();
-  await tx(['cats', 'events', 'photos'], 'readwrite', t => {
-    t.objectStore('cats').delete(id);
-    events.forEach(e => t.objectStore('events').delete(e.id));
-    media.forEach(p => t.objectStore('photos').delete(p.id));
   });
 }
 

@@ -1161,8 +1161,8 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   };
   if (!isNew) {
     $('#del').onclick = async () => {
-      if (!await askConfirm(`刪除「${supName(s)}」？`, { ok: '刪除', danger: true })) return;
-      await dbDel('supplies', s.id); toast('已刪除'); location.hash = backTo('#/supplies');
+      if (!await askConfirm(`刪除「${supName(s)}」？\n${TRASH_NOTE}`, { ok: '刪除', danger: true })) return;
+      await deleteSupply(s.id); toast(TRASH_TOAST); location.hash = backTo('#/supplies');
     };
     const ics = $('#ics');
     if (ics) ics.onclick = () => downloadICS(`${supName(s)} 到期`, s.expiry, `${supplyCat(s.cat).label}｜貓咪日記提醒`);
@@ -1233,8 +1233,8 @@ function careForm(s, isNew, cats, q) {
     location.hash = backTo('#/supplies?tab=care');
   };
   if (!isNew) $('#del').onclick = async () => {
-    if (!await askConfirm(`刪除「${s.name}」？`, { ok: '刪除', danger: true })) return;
-    await dbDel('supplies', s.id); toast('已刪除'); location.hash = backTo('#/supplies?tab=care');
+    if (!await askConfirm(`刪除「${s.name}」？\n過去的完成紀錄（日常紀錄裡的）不會刪除。\n${TRASH_NOTE}`, { ok: '刪除', danger: true })) return;
+    await deleteSupply(s.id); toast(TRASH_TOAST); location.hash = backTo('#/supplies?tab=care');
   };
 }
 
