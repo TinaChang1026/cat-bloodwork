@@ -122,7 +122,7 @@ async function tabReports(ctx, q) {
       if (y !== year) { year = y; cards += `<div class="yearhead" data-year="${y}"><span>${y} 年</span></div>`; }
       const nItems = Object.keys(r.values || {}).length + (r.extras || []).length;
       // 標題已經是類型名稱（血液檢查）時，下面不再重複類型
-      const meta = [fmtMD(r.date), repTitle(r) !== repKind(r).label ? repKind(r).label : '', nItems ? `${nItems} 項檢驗` : '', nPhotos[i] ? `${nPhotos[i]} 個附件` : ''].filter(Boolean).join(' · ');
+      const meta = [fmtMD(r.date), r.title ? repKind(r).label : '', nItems ? `${nItems} 項檢驗` : '', nPhotos[i] ? `${nPhotos[i]} 個附件` : ''].filter(Boolean).join(' · ');
       cards += `<div class="rswipe" data-id="${r.id}"><button type="button" class="rsdel" data-id="${r.id}" tabindex="-1">${ic('trash')}刪除</button><a class="rcard" href="${catURL(id, { tab: 'reports', view: 'paged', i })}" data-id="${r.id}" data-kind="${r.kind || 'blood'}" data-year="${y}" data-abn="${abnormalKeys(r).length ? 1 : 0}" data-hay="${esc(hay(r))}">
         <div class="rc-main"><b>${esc(repTitle(r))}</b><small>${meta}${clinicOf(r) ? ' · ' + esc(clinicOf(r)) : ''}</small></div>${badgeHTML(r)}</a></div>`;
     });

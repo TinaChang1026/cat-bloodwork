@@ -143,7 +143,50 @@ const REPORT_KINDS = [
   { k: 'other', label: '其他', icon: 'doc', desc: '其他未分類檢驗報告' },
 ];
 const repKind = r => REPORT_KINDS.find(k => k.k === (r.kind || 'blood')) || REPORT_KINDS[0];
-const repTitle = r => r.title || repKind(r).label;
+// 報告名稱：自己填的標題優先；沒填時「類型（內容）」，內容由項目自動產生、不另外存（v224）
+const CHEM_G = ['腎臟', '肝膽', '蛋白質', '血糖血脂', '胰臟／肌肉'];
+const repGroupName = g => CHEM_G.includes(g) ? '生化' : g === '白血球比例' ? '血球' : g === '電解質／礦物質' ? '電解質' : g;
+const itemGroupOf = k => (ITEMS_NOW || DEFAULT_ITEMS).find(i => i.key === k)?.group || '';
+const exShort = n => { const s = String(n || '').trim(), z = s.replace(/\s*[A-Za-z][\s\S]*$/, '').trim(); return z || s; };
+function repContent(r) {
+  const gs = [];
+  Object.keys(r.values || {}).forEach(k => { if (dupBlank(r.values[k])) return; const g = repGroupName(itemGroupOf(k)); if (g && g !== '其他' && !gs.includes(g)) gs.push(g); });
+  const order = GROUPS.map(repGroupName); gs.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  const vk = Object.keys(r.values || {}).filter(k => k !== 'WEIGHT' && !dupBlank(r.values[k]));
+  if (vk.length && vk.length <= 3 && !(r.extras || []).length) return vk.map(k => (ITEMS_NOW || DEFAULT_ITEMS).find(i => i.key === k)?.abbr || k).join('、');   // 項目很少：直接列項目
+  if (gs.length && isNumKind(r.kind)) return gs.length > 3 ? `${gs.slice(0, 2).join('、')}等 ${gs.length} 類` : gs.join('、');
+  const ns = []; (r.extras || []).forEach(x => { const n = exShort(x.name); if (n && !ns.includes(n)) ns.push(n); });
+  if (ns.length) return ns.slice(0, 3).join('、') + (ns.length > 3 ? '…' : '');
+  return gs.length > 3 ? `${gs.slice(0, 2).join('、')}等 ${gs.length} 類` : gs.join('、');
+}
+const repTitle = r => r.title || (c => repKind(r).label + (c ? `（${c}）` : ''))(repContent(r));
+// 依內容判斷報告類型（v224）：回傳 { k, why, strong }；看不出來回傳 null。strong＝很明顯，用在選錯提醒
+function guessKind(r) {
+  const vals = Object.keys(r.values || {}).filter(k => k !== 'WEIGHT' && !dupBlank(r.values[k]));
+  const items = ITEMS_NOW || DEFAULT_ITEMS, it = k => items.find(i => i.key === k);
+  const num = vals.filter(k => !it(k)?.qual && !isQualText(r.values[k]));
+  const ex = (r.extras || []).filter(x => String(x.name || '').trim());
+  const qual = ex.filter(x => isQualText(x.result) || /陰性|陽性|negative|positive|detected|reactive/i.test(x.result || '')).length + (vals.length - num.length);
+  const exTxt = ex.map(x => x.name).join(' ');
+  const grp = new Set(num.map(k => it(k)?.group));
+  if (/基因|遺傳|HCM|PKD|MYBPC|DNA|GENE/i.test(exTxt)) return { k: 'gene', why: '有基因檢測項目', strong: num.length === 0 };
+  if (num.length && num.every(k => ['PROBNP', 'FTNI'].includes(k) || it(k)?.group === '心臟')) return { k: 'heart', why: '心臟指標（NT-proBNP、fTnI）', strong: false };
+  if ((qual || ex.length) && num.length < 3) return { k: 'pcr', why: `${ex.length || qual} 項病原或陰性陽性結果，沒有血球數值`, strong: num.length === 0 && (qual >= 2 || ex.length >= 2) };
+  if (/尿|糞|USG|比重|寄生蟲/.test(exTxt) && num.length < 3) return { k: 'urine', why: '有尿液或糞便項目', strong: false };
+  if (num.length && num.every(k => it(k)?.key === 'UPC')) return { k: 'urine', why: '尿蛋白／肌酸酐比', strong: false };
+  if (num.length && ![...grp].some(g => ['血球', '白血球比例', '腎臟', '肝膽', '蛋白質', '電解質／礦物質', '血糖血脂'].includes(g))) return { k: 'special', why: '內分泌、腸胃等特殊檢驗數值', strong: false };
+  if (num.length) return { k: 'blood', why: `${num.length} 項血球、生化數值`, strong: num.length >= 8 };
+  return null;
+}
+// 選的類型和內容很明顯對不上（數值類 ↔ 陰性陽性類）：回傳建議的類型
+function kindMismatch(r) {
+  const g = guessKind(r), k = r.kind || 'blood';
+  if (!g || !g.strong || g.k === k) return null;
+  if (g.k === 'pcr' && isNumKind(k)) return g;
+  if (g.k === 'blood' && ['pcr', 'gene', 'imaging', 'physio'].includes(k)) return g;
+  if (g.k === 'gene' && k !== 'gene' && k !== 'other') return g;
+  return null;
+}
 const isBloodReport = r => (r.kind || 'blood') === 'blood';
 const isNumKind = k => !!REPORT_KINDS.find(x => x.k === (k || 'blood'))?.num;
 // 參考範圍：報告上有就用報告的；報告沒存範圍（或上下限都空白）時，用這個項目的預設範圍（設定頁可改）。
@@ -423,7 +466,7 @@ function eventRow(e) {
 // 看診紀錄和報告互相連結（v116）：同一隻貓、同一天就算相關，不另外存連結
 const LINK_EV = ['visit', 'treatment'];
 const repLinkRow = (r, from) => `<a class="rcard" href="#/report/${encodeURIComponent(r.id)}?from=${encodeURIComponent(from)}">
-  <div class="rc-main"><b>${esc(repTitle(r))}</b><small>${[repTitle(r) !== repKind(r).label ? repKind(r).label : '', clinicOf(r) ? esc(clinicOf(r)) : ''].filter(Boolean).join(' · ') || fmtDate(r.date)}</small></div>${badgeHTML(r)}</a>`;
+  <div class="rc-main"><b>${esc(repTitle(r))}</b><small>${[r.title ? repKind(r).label : '', clinicOf(r) ? esc(clinicOf(r)) : ''].filter(Boolean).join(' · ') || fmtDate(r.date)}</small></div>${badgeHTML(r)}</a>`;
 const evLinkRow = (e, from) => `<a class="evrow" href="#/event/${e.id}?from=${encodeURIComponent(from)}"><span class="evi" aria-hidden="true">${icOf(evIcon(e))}</span>
   <div><b>${esc(e.title || evType(e.type).label)}</b><div class="muted">${fmtDate(e.date)}${e.time ? ' ' + e.time : ''} · ${evType(e.type).label}</div>${noteLine(e)}</div></a>`;
 
@@ -852,7 +895,16 @@ function dupReportWhy(a, b) {
   if (a.date !== b.date) return '';
   const ks = Object.keys(a.values || {}).filter(k => !dupBlank(a.values[k]) && !dupBlank(b.values?.[k]));
   const same = ks.filter(k => String(a.values[k]).trim() === String(b.values[k]).trim()).length;
-  return same >= 3 && same / ks.length >= 0.8 ? `同一天、${same} 項數值相同` : '';
+  if (same >= 3 && same / ks.length >= 0.8) return `同一天、${same} 項數值相同`;
+  const ex = exSameN(a, b);   // 只有陰性陽性結果的報告（PCR 等）也比對（v224）
+  return ex ? `同一天、${ex} 項結果相同` : '';
+}
+function exSameN(a, b) {
+  const key = x => exShort(x.name).replace(/\s/g, '') + '|' + String(x.result || '').replace(/\s/g, '');
+  const A = (a.extras || []).filter(x => x.name).map(key), Bs = new Set((b.extras || []).filter(x => x.name).map(key));
+  if (A.length < 2 || Bs.size < 2) return 0;
+  const same = A.filter(k => Bs.has(k)).length;
+  return same >= 2 && same / Math.min(A.length, Bs.size) >= 0.8 ? same : 0;
 }
 const evMins = t => /^\d\d:\d\d/.test(t || '') ? +t.slice(0, 2) * 60 + +t.slice(3, 5) : null;
 function dupEventWhy(a, b) {

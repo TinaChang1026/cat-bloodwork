@@ -58,8 +58,14 @@ async function viewDups() {
       <span class="duptx"><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>
       <a class="duplink" href="${href}">查看</a></label>`;
   };
-  render(`<div class="card"><h2>${ic('search', 'ic-s')} 檢查重複</h2>
-      <div class="muted small">找出同一隻貓看起來重複的報告、日常紀錄與體重：同一份醫院資料匯入兩次、同一天數值大多相同的報告、同一天同樣的體重、同一天內容完全相同的紀錄。</div></div>
+  // v224 類型可能不對的報告（例如只有 PCR 陰性結果卻存成血液檢查）
+  const mis = reports.map(r => ({ r, g: kindMismatch(r) })).filter(x => x.g).sort((a, b) => b.r.date.localeCompare(a.r.date));
+  const misHTML = mis.length ? `<div class="card kindfix"><h3>類型可能不對的報告（${mis.length}）</h3>
+      <div class="muted small" style="margin-bottom:6px">依報告內容判斷，選的類型和內容不太一致。不確定的話可以點「查看」先看內容。</div>
+      ${mis.map(({ r, g }) => `<div class="kfrow"><span class="duptx"><b>${esc(catName(r.catId))}・${fmtDate(r.date)}</b><small>目前：${esc(repTitle(r))}</small><small>建議：${esc(repKind({ kind: g.k }).label)}（${esc(g.why)}）</small></span>
+        <span class="kfbtns"><a class="duplink" href="#/report/${esc(r.id)}">查看</a><button type="button" class="btn sm tint" data-fix="${esc(r.id)}" data-k="${g.k}">改成${esc(repKind({ kind: g.k }).label)}</button></span></div>`).join('')}</div>` : '';
+  render(misHTML + `<div class="card"><h2>${ic('search', 'ic-s')} 檢查重複</h2>
+      <div class="muted small">找出同一隻貓看起來重複的報告、日常紀錄與體重：同一份醫院資料匯入兩次、同一天數值或陰性陽性結果大多相同的報告、同一天同樣的體重、同一天內容完全相同的紀錄。</div></div>
     ${groups.length ? `<div class="muted small dupnote">找到 ${groups.length} 組。每組預設保留資料最完整的一筆（打勾的是要刪除的），可以自己改；點「查看」可以先看內容。</div>
       ${groups.map((g, gi) => `<div class="card dupgrp" data-g="${gi}">
         <div class="duphd"><b>${esc(catName(g.items[0].catId))}・${g.store === 'reports' ? '檢驗報告' : evType(g.items[0].type).label}</b><span class="muted small">${esc(g.why)}</span></div>
@@ -67,6 +73,11 @@ async function viewDups() {
       <div class="muted small dupnote">刪除後無法在 app 裡復原；有 Dropbox 備份的話，可以從備份還原。</div>
       <div class="savebar"><button type="button" class="btn danger" id="dupdel"></button></div>`
     : `<div class="note ok">${ic('check', 'ic-s')} 沒有找到重複的資料。</div>`}`, { title: '檢查重複', back: '#/settings' });
+  $$('[data-fix]').forEach(b => b.onclick = async () => {
+    const r = await dbGet('reports', b.dataset.fix); if (!r) return;
+    r.kind = b.dataset.k; r.updatedAt = new Date().toISOString();
+    await dbPut('reports', r); toast(`已改成${repKind(r).label}`); viewDups();
+  });
   if (!groups.length) return;
   const btn = $('#dupdel');
   const count = () => { const n = $$('.dupgrp input:checked').length; btn.textContent = n ? `刪除勾選的 ${n} 筆` : '沒有勾選要刪除的'; btn.disabled = !n; };

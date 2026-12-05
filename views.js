@@ -318,7 +318,7 @@ async function tabOverview(ctx) {
     : `<a class="card stat" href="${catURL(cat.id, { tab: 'weight', add: 1 })}"><div class="muted small">最新體重</div><div class="sv muted">—</div><div class="small acc">＋ 記錄體重</div></a>`;
   const rCard = last ? `<a class="card stat" href="#/report/${encodeURIComponent(last.id)}?from=${encodeURIComponent(catURL(cat.id))}"><div class="muted small">最近檢驗</div>
       <div class="sv">${fmtMD(last.date)}<small> ${last.date.slice(0, 4)}</small></div>
-      <div class="muted small ell">${esc(REPORT_KINDS.find(k => k.k === (last.kind || 'blood'))?.label || '')}${clinicOf(last) ? '・' + esc(clinicOf(last)) : ''}</div>
+      <div class="muted small ell">${esc(repTitle(last))}${clinicOf(last) ? '・' + esc(clinicOf(last)) : ''}</div>
       <div>${badgeHTML(last)}</div></a>`
     : `<a class="card stat" href="#/report/new?cat=${cat.id}"><div class="muted small">最近檢驗</div><div class="sv muted">—</div><div class="small acc">＋ 新增報告</div></a>`;
   h += `<div class="ovstats">${wCard}${rCard}</div>`;

@@ -345,7 +345,13 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   if (!id) r.clinic = ctx.reports[ctx.reports.length - 1]?.clinic || '';
   const removed = new Set(), added = [];
   let extras = (r.extras || []).map(x => ({ ...x }));
-  const blood = () => isNumKind($('select[name=kind]').value);   // 血液、心臟、特殊檢驗：以數值項目為主
+  // v224 新增報告預設「自動判斷」：辨識或填完後依內容決定類型，存檔時存成實際類型
+  const selK = !id && !REPORT_KINDS.some(k => k.k === q.get('kind')) ? 'auto' : (r.kind || 'blood');
+  const formRep = () => ({ kind: $('select[name=kind]').value,
+    values: Object.fromEntries($$('.irow').map(row => [row.dataset.key, $('.val', row).value.trim()]).filter(x => x[1])),
+    extras: extras.filter(x => String(x.name || '').trim()) });
+  const effKind = () => { const v = $('select[name=kind]').value; return v === 'auto' ? (guessKind(formRep())?.k || 'blood') : v; };
+  const blood = () => isNumKind(effKind());   // 血液、心臟、特殊檢驗：以數值項目為主
 
   const groupsHTML = GROUPS.map(g => {
     const gi = items.filter(i => i.group === g);
@@ -379,7 +385,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const ACCEPT = 'image/*,application/pdf,.pdf,.txt,.csv,text/plain,text/csv';
   const orow = (icon, t, sub, attrs = '', tag = 'button') => `<${tag} ${tag === 'button' ? 'type="button" ' : ''}class="orow" ${attrs}>${ic(icon)}<span><b>${t}</b><small>${sub}</small></span>${ic('chev', 'ochev')}`;
   render(`<form id="f" class="rform">
-    <label class="kindrow"><span>報告類型<small id="kinddesc">${esc(repKind(r).desc || '')}</small></span><span class="kindsel"><select name="kind">${REPORT_KINDS.map(k => `<option value="${k.k}" ${k.k === (r.kind || 'blood') ? 'selected' : ''}>${k.label}</option>`).join('')}</select>${ic('chev')}</span></label>
+    <label class="kindrow"><span>報告類型<small id="kinddesc">${esc(selK === 'auto' ? '辨識或填寫後，依內容自動決定類型' : repKind(r).desc || '')}</small></span><span class="kindsel"><select name="kind">${id ? '' : `<option value="auto" ${selK === 'auto' ? 'selected' : ''}>自動判斷（依報告內容）</option>`}${REPORT_KINDS.map(k => `<option value="${k.k}" ${k.k === selK ? 'selected' : ''}>${k.label}</option>`).join('')}</select>${ic('chev')}</span></label>
     <section id="step1" ${id ? 'hidden' : ''}>
       <div id="draftbar"></div>
       <div class="ipane autopane">
@@ -461,6 +467,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       row.querySelector('.del').onclick = () => { extras.splice(+row.dataset.i, 1); drawExtras(); saveDraft(); };
       paintRes(row, x);
     });
+    try { updGuess(); } catch {}   // 第一次畫的時候 updGuess 還沒定義
   };
   const paintRes = (row, x) => row.querySelector('.exr').classList.toggle('pos', !!flagOf(x.result));
   const addExtra = (x, focus) => {
@@ -475,7 +482,18 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   $('#shownum').onclick = () => { shownum = true; placeExtras(); };
   drawExtras(); placeExtras();
   let kindTouched = false;   // 使用者自己選過類型：草稿恢復、預設值都不能蓋掉
-  const onKind = () => { placeExtras(); $('#kinddesc').textContent = repKind({ kind: $('select[name=kind]').value }).desc || ''; };
+  let lastNum = null;
+  const updGuess = () => {
+    const v = $('select[name=kind]').value, d = $('#kinddesc');
+    if (v === 'auto') {
+      const g = guessKind(formRep());
+      d.innerHTML = g ? `系統判定：<b>${esc(repKind({ kind: g.k }).label)}</b>（${esc(g.why)}）<button type="button" class="linkbtn" id="kindchg">更改</button>` : '辨識或填寫後，依內容自動決定類型';
+      const kc = $('#kindchg'); if (kc) kc.onclick = ev => { ev.preventDefault(); $('select[name=kind]').value = g.k; $('select[name=kind]').onchange(); $('select[name=kind]').focus(); };
+    } else d.textContent = repKind({ kind: v }).desc || '';
+    const n = blood(); if (n !== lastNum) { lastNum = n; placeExtras(); }
+  };
+  const onKind = () => { placeExtras(); lastNum = null; updGuess(); };
+  $('#f').addEventListener('input', updGuess); $('#f').addEventListener('change', ev => { if (ev.target.name !== 'kind') updGuess(); });
   $('select[name=kind]').onchange = () => {
     kindTouched = true; onKind();
     if (!id) {   // 新增報告：類型放進網址（不觸發換頁），App 被系統關掉、重新載入後仍是這個類型
@@ -677,7 +695,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const finishImport = (src, n) => {
     pages++; srcName = src;
     if (n) { const of = $('#onlyFilled'); of.checked = true; of.onchange({ target: of }); }
-    drawReview(); goStep(2); saveDraft();
+    drawReview(); goStep(2); saveDraft(); updGuess();
   };
 
   let busy = false;
@@ -765,7 +783,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     setDate(dateFound, total > 0);
     let msg = total ? '' : '找不到可辨識的內容，檔案已附上。可以手動輸入，或直接儲存只留存檔案。';
     if (failed.length) msg += `<div class="w">失敗：${failed.map(esc).join('、')}。可以再選一次重新辨識。</div>`;
-    if (toPcr) { $('select[name=kind]').value = 'pcr'; onKind(); msg += '<div>內容像 PCR／傳染病檢驗，類型已改成「PCR／傳染病」，不對的話可以在上面改回來。</div>'; }
+    if (toPcr && $('select[name=kind]').value !== 'auto') { $('select[name=kind]').value = 'pcr'; onKind(); msg += '<div>內容像 PCR／傳染病檢驗，類型已改成「PCR／傳染病」，不對的話可以在上面改回來。</div>'; }
     const fellBack = srcEngine === 'tess' && ocrEngine !== 'tess';
     if (errs.length && fellBack) msg += `<details class="ocrerr"><summary>快速辨識引擎沒有成功，已改用舊版（點開看詳細）</summary><div class="muted small">${[...new Set(errs)].map(esc).join('<br>')}</div><div class="muted small">回報問題時可以截圖這段給我。</div></details>`;
     if (fellBack || srcEngine === 'tess') { partialOcr = true; found.forEach(k => addReview(k, { type: 'check' })); }
@@ -966,6 +984,19 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     if (Object.keys(units).length) r.units = units; else delete r.units;   // 新欄位：只有單位和平常不同時才存
     r.extras = extras.map(x => ({ name: x.name.trim(), result: String(x.result || '').trim(), detail: String(x.detail || '').trim() })).filter(x => x.name);
     const hasFile = added.length || oldPhotos.length > removed.size;
+    // v224 自動判斷：存成實際類型；看不出來時請使用者選。自己選的類型和內容明顯不同時先問
+    if (r.kind === 'auto') {
+      const g = guessKind(r);
+      if (g) r.kind = g.k;
+      else if (hasFile && !hasData(r)) { toast('看不出是哪一類，請在上方選擇報告類型'); window.scrollTo(0, 0); $('select[name=kind]').focus(); return; }
+      else r.kind = 'blood';
+    } else {
+      const g = kindMismatch(r);
+      if (g) {
+        const a = repKind({ kind: g.k }).label, b = repKind(r).label;
+        if (await askConfirm(`內容看起來像「${a}」（${g.why}），要改成「${a}」嗎？`, { ok: `改成${a}`, cancel: `維持${b}` })) { r.kind = g.k; $('select[name=kind]').value = g.k; }
+      }
+    }
     if (!hasData(r) && !hasFile && !await askConfirm('沒有填任何內容，也沒有附檔，仍要儲存嗎？', { ok: '仍要儲存' })) return;
     if (dateNeedsCheck && !await askConfirm(`沒有從報告讀到檢驗日期，目前是 ${fmtDate(r.date)}。\n日期正確嗎？`, { ok: '日期正確', cancel: '修改日期' })) { $('input[name=date]').focus(); return; }
     if (review.size && !await askConfirm(`還有 ${review.size} 項待核對，確定要儲存嗎？`, { ok: '仍要儲存' })) { window.scrollTo(0, 0); return; }
@@ -977,12 +1008,13 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       const score = o => { const ks = Object.keys(r.values).filter(k => o.values?.[k] != null && o.values[k] !== '');
         const same = ks.filter(k => String(o.values[k]).trim() === String(r.values[k]).trim()).length;
         return { shared: ks.length, same }; };
-      const dup = sameDay.map(o => ({ o, ...score(o) })).find(x => x.same >= 3 && x.same / x.shared >= 0.8);
+      const dup = sameDay.map(o => ({ o, ...score(o) })).find(x => x.same >= 3 && x.same / x.shared >= 0.8)
+        || sameDay.map(o => ({ o, same: exSameN(r, o), ex: true })).find(x => x.same);
       const sameKind = sameDay.find(o => (o.kind || 'blood') === (r.kind || 'blood'));
       const old = dup ? dup.o : sameKind;
       if (old) {
         const k = await askChoice(dup ? '這份報告好像已經存過了' : '同一天已經有一份報告',
-          dup ? `${fmtDate(r.date)} 已經有一份${repTitle(old)}，有 ${dup.same} 項數值完全相同。`
+          dup ? `${fmtDate(r.date)} 已經有一份${repTitle(old)}，有 ${dup.same} 項${dup.ex ? '結果' : '數值'}完全相同。`
             : `${fmtDate(r.date)} 已經有一份${repTitle(old)}。如果這是同一份報告的另一頁，建議取消，改到原本那份按「編輯」補上。`, [
           { k: 'replace', label: '取代舊的報告', sub: hasFile ? '刪掉舊的那份（含附件），只留這一份' : '刪掉舊的那份，舊的附件搬到這一份', cls: dup ? 'primary' : '' },
           { k: 'new', label: '另外存一份', sub: '兩份都留著', cls: dup ? '' : 'primary' }]);
