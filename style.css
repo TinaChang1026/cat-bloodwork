@@ -2291,3 +2291,7 @@ button.setrow { width: 100%; text-align: left; background: none; border: 0; font
 .symgrp[open] summary { color: var(--accent-ink); }
 .symgrp .chips { padding: 0 14px 14px; }
 .abnuse { margin-top: 14px; }
+
+/* v336 日常紀錄類型編輯格和「新增日常紀錄」面板看起來一樣：格子放在白色面板裡，同樣的寬度、圖示大小與間距 */
+.quickrow.evgrid { background: var(--surface); border-radius: 20px; padding: 22px 4px 18px; margin-top: 4px; }
+.evgrid .evt.dragging { background: var(--surface); border-radius: 16px; }
