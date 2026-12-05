@@ -169,7 +169,7 @@ async function tabCalendar(ctx, q) {
     + (mvBy[sel] || []).sort((a, b) => (a.m.time || '').localeCompare(b.m.time || '')).map(({ s, m }) => `<button type="button" class="evrow mvrow" data-mv="${s.id}|${m.id}"><span class="evi">${icOf(supplyCat(s.cat).icon)}</span>
         <div style="flex:1"><b>${esc(supName(s))}</b><div class="muted">${esc(moveTxt(m, s.unit || supplyCat(s.cat).unit))}${m.time && m.date === today() ? ' · ' + m.time : ''}</div></div>${ic('chevr', 'ic-s chevr')}</button>`).join('');
   const monthEvents = ctx.events.filter(e => e.date.startsWith(month) || (e.isRange && e.date <= `${month}-31` && (e.endDate || t) >= `${month}-01`));
-  const legend = [...EVENT_TYPES, ...REPORT_KINDS.filter(k => ctx.reports.some(r => (r.kind || 'blood') === k.k)), { icon: 'clock', label: '建議血檢日' }, { icon: 'bell', label: '預定（疫苗、驅蟲、日常管理）' }, ...(Object.keys(mvBy).some(d => d.startsWith(month)) ? [{ icon: 'parcel', label: '物品增減' }] : [])]
+  const legend = [...EVENT_TYPES, ...REPORT_KINDS.filter(k => ctx.reports.some(r => (r.kind || 'blood') === k.k)), { icon: 'clock', label: '建議血檢日' }, { icon: 'bell', label: '預定（疫苗、點藥、日常管理）' }, ...(Object.keys(mvBy).some(d => d.startsWith(month)) ? [{ icon: 'parcel', label: '物品增減' }] : [])]
     .map(t => `<span class="lg">${icOf(t.icon, 'ic-s')} ${t.label}</span>`).join('')
     + (monthEvents.some(e => e.isRange) ? '<span class="lg">▁ 期間進行中</span>' : '');
   return {

@@ -355,7 +355,7 @@ async function tabOverview(ctx) {
     return `<div class="todo ${n < 0 ? 'bad' : n <= 3 ? 'warn' : ''}"><span class="evi">${icOf(x.icon)}</span>
       <div class="tmain"><b>${esc(x.title)}</b><div class="muted small">${fmtDate(x.date)}・${esc(x.sub)}</div></div>
       <span class="tact"><span class="tdays">${n < 0 ? `過了 ${-n} 天` : n === 0 ? '今天' : `${n} 天後`}</span>${x.done(n <= 3 ? 'primary' : 'tint')}</span></div>`; };
-  h += `<div class="sec row-between"><span>近期照護事項</span><span><a href="#/event/new?cat=${cat.id}&type=vaccine">＋ 疫苗</a>　<a href="#/event/new?cat=${cat.id}&type=deworm">＋ 驅蟲</a></span></div>
+  h += `<div class="sec row-between"><span>近期照護事項</span><span><a href="#/event/new?cat=${cat.id}&type=vaccine">＋ 疫苗</a>　<a href="#/event/new?cat=${cat.id}&type=deworm">＋ 點藥</a></span></div>
     <div class="card todos">${soon.length ? soon.map(row).join('') : `<div class="muted small" style="padding:4px 0">30 天內沒有待辦事項</div>`}
     ${later.length ? `<details class="tlater"><summary class="muted small">之後還有 ${later.length} 項</summary>${later.map(row).join('')}</details>` : ''}
     ${!due ? `<div class="muted small tnote">${reports.length ? `<a href="#/cat/${cat.id}/edit">設定血檢間隔</a>，就會算出下次血檢日期` : '輸入第一份報告後，可以設定多久回診抽血一次'}</div>` : ''}

@@ -177,7 +177,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
 
 // 記用藥時，這隻貓有 3 天內到期（或過期）的點藥這類日常管理事項，問要不要一起標記已完成（v209）
 async function askCareDone(e) {
-  const list = (await dbAll('supplies')).filter(s => isCare(s) && careIsMed(s) && careFor(s, e.catId) && nextCycle(s)
+  const list = (await dbAll('supplies')).filter(s => isCare(s) && (e.type === 'deworm' ? careIsDrop(s) : careIsMed(s)) && careFor(s, e.catId) && nextCycle(s)
     && daysBetween(today(), nextCycle(s)) <= 3 && (!s.lastDone || s.lastDone < e.date));
   for (const s of list) {
     if (!await askConfirm(`日常管理的「${s.name}」${vaxDueTxt(nextCycle(s)).replace('就是今天', '今天到期')}，要一起標記已完成嗎？\n下次會從 ${sDate(e.date)} 開始算。`, { ok: '標記已完成', cancel: '不用' })) continue;

@@ -264,7 +264,7 @@ const VAX_ITEMS = [
 const isVaxType = t => t === 'vaccine' || t === 'deworm';
 const vaxItemsOf = ty => VAX_ITEMS.filter(v => !v.ty || v.ty === ty);
 const vaxItem = k => VAX_ITEMS.find(v => v.k === k) || null;
-const vaxLabel = e => (e.vaxItem && e.vaxItem !== 'other' && vaxItem(e.vaxItem)?.label) || e.title || (e.type === 'deworm' ? '驅蟲' : '疫苗');
+const vaxLabel = e => (e.vaxItem && e.vaxItem !== 'other' && vaxItem(e.vaxItem)?.label) || e.title || (e.type === 'deworm' ? '點藥' : '疫苗');
 // 同一隻貓、同一個項目只看最新一筆；最新一筆有「下次日期」就是待辦。記錄新的一筆＝完成
 function vaxDue(events) {
   const latest = {};
@@ -320,9 +320,9 @@ async function vaxDailyPopup1(force) {
       <div class="vx-main"><b>${esc(x.cat.name)}・${esc(x.label)}</b><span class="${x.date < t ? 'flag-H' : ''}">預定 ${fmtDate(x.date)}，${vaxDueTxt(x.date)}</span>
         <button type="button" class="linkbtn small" data-a="stop">不再提醒</button></div>
       <button type="button" class="btn primary sm" data-a="done">已完成</button></div>`).join('');
-  ov.innerHTML = `<div class="sheet" role="dialog" aria-label="疫苗、驅蟲提醒">
+  ov.innerHTML = `<div class="sheet" role="dialog" aria-label="疫苗、點藥提醒">
     <div class="grab"></div>
-    <h2 style="margin:0 0 4px">${ic('bell', 'ic-s')} 疫苗、驅蟲提醒</h2>
+    <h2 style="margin:0 0 4px">${ic('bell', 'ic-s')} 疫苗、點藥提醒</h2>
     <p class="muted small" style="margin:0 0 10px">按「已完成」記錄實際完成的日期，就不會再提醒。還沒完成的話，明天打開 app 會再提醒一次。</p>
     <div class="vaxlist">${rows()}</div>
     <div class="btnrow"><button type="button" class="btn" data-a="later">今天先不要</button></div></div>`;
@@ -1189,3 +1189,52 @@ document.addEventListener('click', ev => {
     }, 0);
   });
 })();
+
+/* ---------- v219 字重預覽（試用）：設定 → 其他 → 字重預覽，下方出現切換列，每一頁都能比較幾種粗字，選定後再正式改 ----------
+   存在這支手機的 localStorage catlab-fwp（不備份）。只改「粗字」：原本用 font-weight 500＋描邊 var(--fwb) 的文字，
+   開啟時找出這些文字加上 .fwb（顏色是主要文字色的再加 .fwt），依選項換成不同的粗細或顏色。 */
+const FWP_KEY = 'catlab-fwp';
+const FWP_OPTS = [['now', '現在'], ['A', 'A'], ['B', 'B'], ['C', 'C'], ['D', 'D']];
+const FWP_DESC = { now: '現在：中黑＋描邊 0.25', A: 'A：中黑＋細描邊 0.12', B: 'B：中黑、不描邊', C: 'C：粗黑（Semibold）、不描邊', D: 'D：中黑、不描邊、顏色淡一點' };
+let _fwpObs = null, _fwpRaf = 0, _fwpText = '';
+function fwpMark() {
+  _fwpRaf = 0;
+  if (!_fwpText) { const pr = document.createElement('span'); pr.style.color = 'var(--text)'; document.body.appendChild(pr); _fwpText = getComputedStyle(pr).color; pr.remove(); }
+  const html = document.documentElement, v = html.dataset.fwp;
+  delete html.dataset.fwp;   // 先用原本的樣式判斷哪些是粗字
+  document.querySelectorAll('#app *, .sheet *, header *, .bottomnav *, .savebar *').forEach(el => {
+    if (el.closest('#fwpbar')) return;
+    const cs = getComputedStyle(el), bold = parseFloat(cs.webkitTextStrokeWidth) > 0;
+    el.classList.toggle('fwb', bold);
+    el.classList.toggle('fwt', bold && cs.color === _fwpText);
+  });
+  if (v) html.dataset.fwp = v;
+}
+function fwpSet(v) {
+  const html = document.documentElement;
+  if (!v) {
+    lsDel(FWP_KEY); delete html.dataset.fwp; $('#fwpbar')?.remove();
+    if (_fwpObs) { _fwpObs.disconnect(); _fwpObs = null; }
+    document.querySelectorAll('.fwb, .fwt').forEach(el => el.classList.remove('fwb', 'fwt'));
+    return;
+  }
+  lsSet(FWP_KEY, v);
+  _fwpText = '';
+  let bar = $('#fwpbar');
+  if (!bar) {
+    bar = document.createElement('div'); bar.id = 'fwpbar';
+    document.body.appendChild(bar);
+    bar.addEventListener('click', e => {
+      const b = e.target.closest('button[data-fwp]'); if (b) return fwpSet(b.dataset.fwp);
+      if (e.target.closest('[data-fwpx]')) fwpSet('');
+    });
+  }
+  bar.innerHTML = `<div class="fwpseg">${FWP_OPTS.map(([k, l]) => `<button type="button" data-fwp="${k}" class="${k === v ? 'on' : ''}">${l}</button>`).join('')}<button type="button" data-fwpx aria-label="結束預覽">✕</button></div><div class="fwpdesc">${FWP_DESC[v]}</div>`;
+  if (v === 'now') delete html.dataset.fwp; else html.dataset.fwp = v;
+  fwpMark();
+  if (!_fwpObs) {
+    _fwpObs = new MutationObserver(ms => { if (ms.some(m => !(m.target.closest && m.target.closest('#fwpbar'))) && !_fwpRaf) _fwpRaf = requestAnimationFrame(fwpMark); });
+    _fwpObs.observe(document.body, { childList: true, subtree: true });
+  }
+}
+setTimeout(() => { const v = lsGet(FWP_KEY); if (v) fwpSet(v); }, 300);   // lsGet 在 nav.js，等全部載入完才讀

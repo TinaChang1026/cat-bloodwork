@@ -103,7 +103,7 @@ const EVENT_TYPES = [
   { k: 'med', label: '用藥', icon: 'pills' },
   { k: 'visit', label: '看診', icon: 'hospital' },
   { k: 'vaccine', label: '疫苗', icon: 'syringe' },
-  { k: 'deworm', label: '驅蟲', icon: 'bug' },
+  { k: 'deworm', label: '點藥', icon: 'dropper' },
   { k: 'treatment', label: '治療', icon: 'bandage' },
   { k: 'other', label: '其他', icon: 'doc' },
 ];

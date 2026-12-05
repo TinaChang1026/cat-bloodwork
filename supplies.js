@@ -86,6 +86,8 @@ const modeOf = s => s.mode || 'stock';
 const isCare = s => modeOf(s) === 'cycle';
 // 日常管理和紀錄連通（v209）：點藥這類記成用藥紀錄，其他記成「其他」紀錄；適用這隻貓（沒指定＝共用）
 const careIsMed = s => s.icon === 'dropper' || /藥/.test(s.name || '');
+// v219 點藥（驅蟲藥）：完成時記成「點藥」類型的紀錄，和日常紀錄、日曆同一個名稱與圖示
+const careIsDrop = s => s.icon === 'dropper' || /點藥|驅蟲/.test(s.name || '');
 const careFor = (s, catId) => !(s.catIds || []).length || s.catIds.includes(catId);
 const nextCycle = s => (isCare(s) && s.cycleDays) ? addDays(s.lastDone || s.date || today(), +s.cycleDays) : null;
 // 補貨提醒：'cat' 同類別合計（貓砂預設）、'item' 這一款自己算、'tag' 同標籤合計（v151，標籤存在 s.tag）、'brand' 同類別同品牌合計（v152）、'none' 不提醒。舊資料沒有 lowBy
@@ -381,7 +383,7 @@ async function viewSupplies(q) {
   } else {
     const list = careAll.filter(mine).sort((a, b) => (nextCycle(a) || '9999').localeCompare(nextCycle(b) || '9999') || a.name.localeCompare(b.name, 'zh-Hant'));
     h += list.length ? list.map(careCard).join('') : `<div class="empty"><div class="big">${ic('cycle')}</div>還沒有日常管理事項<br>例如全盆換砂、換飲水機濾心，<br>時間到了會提醒</div>`;
-    h += `<p class="muted small" style="text-align:center">疫苗及驅蟲請到各隻貓咪的總覽管理</p>`;
+    h += `<p class="muted small" style="text-align:center">疫苗及點藥請到各隻貓咪的總覽管理</p>`;
     h += `<a class="fab" href="#/supply/new?t=care">＋ 新增事項</a>`;
   }
   render(h, { title: '管理' });
@@ -540,7 +542,7 @@ function openNextOpen(s, after) {
 async function openCareDone(s, after) {
   const [all, catLow, cats0] = await Promise.all([dbAll('supplies'), getCatLow(), dbAll('cats')]);
   const cats = sortCats(cats0), recSel = new Set(cats.filter(c => careFor(s, c.id)).map(c => c.id));
-  const recType = careIsMed(s) ? 'med' : 'other';
+  const recType = careIsDrop(s) ? 'deworm' : careIsMed(s) ? 'med' : 'other';
   // 完成時才選這次用了哪一類、哪一款（v111）；預設上次選的類別（useCat，舊資料或常用項目預設的也算）
   const stockOf = k => all.filter(x => catKeyOf(x) === k && !isCare(x) && numOf(x.stock) > 0).sort((a, b) => supName(a).localeCompare(supName(b), 'zh-Hant'));
   const ucats = SUPPLY_CATS.filter(c => stockOf(c.k).length);

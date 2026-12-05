@@ -63,7 +63,7 @@ async function viewSettings(sub) {
 
     <div class="sethd">通知與提醒</div>
     <div class="setlist">
-      ${setRow({ id: 'icsall', icon: 'calendar', title: 'iPhone 行事曆', sub: '加入下次血檢、疫苗、驅蟲、用品到期等提醒' })}
+      ${setRow({ id: 'icsall', icon: 'calendar', title: 'iPhone 行事曆', sub: '加入下次血檢、疫苗、點藥、用品到期等提醒' })}
       <div class="setrow"><span class="seti">${ic('bell')}</span><span class="settx"><b>App 圖示數字</b><small>${badgeSupported() ? '顯示 3 天內到期與已過期的提醒數量' : '需要 iOS 16.4 以上，並從主畫面圖示開啟'}</small></span>
         <label class="switch"><input type="checkbox" id="badge" ${bOn ? 'checked' : ''} ${badgeSupported() ? '' : 'disabled'} aria-label="App 圖示數字"><span></span></label></div>
     </div>
@@ -80,6 +80,7 @@ async function viewSettings(sub) {
       <div class="setbtn" style="padding-top:0"><div class="seg segc themeseg">${[['light', '淺色'], ['dark', '深色'], ['', '自動']].map(([k, l]) => `<button type="button" data-theme-set="${k}" class="${k === curTheme() ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       <div class="setrow"><span class="seti">${ic('viewfinder')}</span><span class="settx"><b>照片辨識引擎</b><small id="ocrCached">在手機上辨識，照片不會上傳</small></span></div>
       <div class="setbtn" style="padding-top:0"><select id="ocrEng" class="kindsel" style="width:100%">${Object.entries(OCR_ENGINES).map(([k, l]) => `<option value="${k}" ${k === eng ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      ${setRow({ id: 'fwprev', icon: 'contrast', title: '字重預覽（試用）', sub: '比較幾種粗字的粗細，每一頁都能看，選定後才會正式改' })}
       ${setRow({ href: '#/settings/ocrtest', icon: 'viewfinder', title: '辨識測試', sub: '辨識失敗時用這裡查原因，不會存成報告' })}
       ${setRow({ href: '#/settings/ranges', icon: 'list', title: '預設參考範圍', sub: '新報告帶入的下限、上限與自訂項目' })}
     </div>
@@ -101,10 +102,11 @@ async function viewSettings(sub) {
   $('#files').onclick = () => openFilesSheet();
   bindDropboxCard();
   if (s.notice) setTimeout(() => dbxSave({ notice: null }), 1000);
+  $('#fwprev').onclick = () => fwpSet(lsGet(FWP_KEY) || 'A');
   $('#icsall').onclick = async () => {
     const list = await allReminders();
     if (!list.length) return alert('目前沒有未來的提醒日期。\n先在貓咪資料設定血檢間隔，或幫用品填有效期限／週期。');
-    if (!await askConfirm(`將加入 ${list.length} 個提醒（下次血檢、疫苗、驅蟲、用品到期與日常管理事項，前一天與當天提醒）：\n` + list.slice(0, 8).map(x => `${fmtDate(x.date)} ${x.title}`).join('\n') + (list.length > 8 ? '\n…' : '') + '\n\n接著在 iPhone 上選「全部加入」。加入後，iPhone 行事曆的小工具也看得到倒數；日期變動後可以再加入一次（舊的可在行事曆裡刪除）。', { ok: '加入行事曆' })) return;
+    if (!await askConfirm(`將加入 ${list.length} 個提醒（下次血檢、疫苗、點藥、用品到期與日常管理事項，前一天與當天提醒）：\n` + list.slice(0, 8).map(x => `${fmtDate(x.date)} ${x.title}`).join('\n') + (list.length > 8 ? '\n…' : '') + '\n\n接著在 iPhone 上選「全部加入」。加入後，iPhone 行事曆的小工具也看得到倒數；日期變動後可以再加入一次（舊的可在行事曆裡刪除）。', { ok: '加入行事曆' })) return;
     downloadICSList(list, 'cat-reminders.ics');
   };
   $('#badge').onchange = async e => {
