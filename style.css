@@ -1974,3 +1974,29 @@ button.evrow { width: 100%; background: none; border: 0; border-top: 1px solid v
 .tplit.tpldef { border-top: 0; margin-top: 6px; }
 .tplbar span { flex: 1; min-width: 0; }
 .tplbar .linkbtn { flex: none; white-space: nowrap; }
+
+/* v252 物品庫存照使用者的目標圖：類別名稱在卡片外、每個物品一張卡片、數量藍色大字 */
+.suptabs.segc button { color: var(--text-2); }
+.suptabs.segc button.on { color: var(--accent-ink); }
+.supfilt { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.supfilt .fpill { height: 32px; font-size: 14px; color: var(--text-2); border-color: transparent; background: var(--surface); }
+.supfilt .fpill.on { color: var(--accent-ink); border-color: var(--accent); }
+.sgrp { margin-bottom: 18px; }
+.sghd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 2px; margin: 0 2px 8px; line-height: 1.35; }
+.sghd .sgname { font-size: 18px; font-weight: 500; color: var(--text); }
+.sghd .sgcnt { font-size: 15px; font-weight: 400; color: var(--text-2); }
+.sghd .sgwarn { margin-left: 6px; }
+.sgrp > .card { margin-bottom: 10px; }
+.sgrp > .card:last-child { margin-bottom: 0; }
+.srow.scard { padding: 14px 16px 12px; border-top: 0; gap: 12px; align-items: stretch; }
+.srow.scard .supmain { flex: 1; min-width: 0; }
+.srow.scard .supname .sbrand { font-size: 16px; font-weight: 500; color: var(--text); line-height: 1.35; }
+.srow.scard .supname .sbrand + b { font-size: 15px; font-weight: 400; color: var(--text-2); margin-top: 2px; }
+.srow.scard .supname > b:first-child { font-size: 16px; font-weight: 500; color: var(--text); }
+.srow.scard .supname > .muted { font-size: 13px; margin-top: 4px; }
+.srow.scard .sqty { display: flex; align-items: baseline; justify-content: center; gap: 3px; min-width: 56px; padding: 2px 0 0 14px; border-left: 1px solid var(--line); align-self: flex-start; min-height: 40px; }
+.srow.scard .sqty b { font-size: 24px; font-weight: 500; color: var(--accent); line-height: 1.2; }
+.srow.scard .sqty span { font-size: 14px; color: var(--text-2); }
+.srow.scard .sbtns { margin-top: -2px; gap: 8px; }
+.srow.scard .sbtns button { height: 30px; padding: 0 14px; border-radius: 15px; font-size: 14px; font-weight: 400; }
+.srow.scard.done { opacity: .55; }
