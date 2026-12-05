@@ -113,6 +113,7 @@ async function rsBuild(sources, opt) {
     const d = v.data;
     for (const s of ['cats', 'reports', 'events', 'supplies']) for (const rec of d[s]) {
       if (s === 'events') normEv(rec);
+      if (s === 'reports') normRep(rec);
       if (!vers[s].has(rec.id)) vers[s].set(rec.id, []);
       const arr = vers[s].get(rec.id), sig = rsStable(rec), hit = arr.find(x => x.sig === sig);
       if (hit) hit.from.push(src.label); else arr.push({ rec, sig, from: [src.label] });

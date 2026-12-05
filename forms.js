@@ -351,7 +351,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     values: Object.fromEntries($$('.irow').map(row => [row.dataset.key, $('.val', row).value.trim()]).filter(x => x[1])),
     extras: extras.filter(x => String(x.name || '').trim()) });
   const effKind = () => { const v = $('select[name=kind]').value; return v === 'auto' ? (guessKind(formRep())?.k || 'blood') : v; };
-  const blood = () => isNumKind(effKind());   // 血液、心臟、特殊檢驗：以數值項目為主
+  const blood = () => isNumKind(effKind());   // 血液、心臟：以數值項目為主
 
   const groupsHTML = GROUPS.map(g => {
     const gi = items.filter(i => i.group === g);

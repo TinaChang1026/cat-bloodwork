@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v234';
+const APP_VER = 'v235';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -148,16 +148,16 @@ const HSCROLL = '.matrix-wrap, .breedchips, .seg, .catstrip, .chips-nav, .sheetc
 // 報告類型：舊資料只有 blood／pcr／urine／imaging／other，新增的類型放在後面也不影響舊資料
 // num: true 的類型主要是數值項目（和血液檢查一樣先顯示數值欄、照片用血檢的辨識方式）
 const REPORT_KINDS = [
-  { k: 'blood', label: '血液檢查', icon: 'drop', desc: 'CBC、血液生化、電解質', num: true },
+  { k: 'blood', label: '血液檢查', icon: 'drop', desc: 'CBC、血液生化、電解質、SDMA、fPL、T4、庫姆氏試驗', num: true },
   { k: 'heart', label: '心臟檢驗', icon: 'heart', desc: 'NT-proBNP、fTnI、心臟快篩', num: true },
-  { k: 'special', label: '特殊檢驗', icon: 'flask', desc: '庫姆氏試驗、fPL、T4、SDMA', num: true },
-  { k: 'pcr', label: 'PCR／傳染病', icon: 'virus', desc: '病原 PCR、FIV、FeLV、傳染病快篩' },
+  { k: 'pcr', label: 'PCR／傳染病', icon: 'virus', desc: '病原 PCR、FIV、FeLV、快篩（混有庫姆氏等少數項目也選這個）' },
   { k: 'gene', label: '基因檢測', icon: 'dna', desc: 'PKD、HCM、遺傳疾病基因檢測' },
   { k: 'urine', label: '尿液／糞便', icon: 'tube', desc: '尿液分析、UPC、寄生蟲檢查' },
   { k: 'imaging', label: '影像檢查', icon: 'xray', desc: 'X 光、超音波、心臟超音波、CT、MRI' },
   { k: 'physio', label: '生理檢查', icon: 'pulse', desc: '血壓、心電圖' },
   { k: 'other', label: '其他', icon: 'doc', desc: '其他未分類檢驗報告' },
 ];
+// v235 拿掉「特殊檢驗」：SDMA、fPL、T4、庫姆氏試驗都是血液檢查。舊資料的 kind 'special' 讀出來時當成 blood（db.js normRep），資料庫裡不改，下次儲存才寫成 blood
 const repKind = r => REPORT_KINDS.find(k => k.k === (r.kind || 'blood')) || REPORT_KINDS[0];
 // 報告名稱：自己填的標題優先；沒填時「類型（內容）」，內容由項目自動產生、不另外存（v224）
 const CHEM_G = ['腎臟', '肝膽', '蛋白質', '血糖血脂', '胰臟／肌肉'];
@@ -190,7 +190,6 @@ function guessKind(r) {
   if ((qual || ex.length) && num.length < 3) return { k: 'pcr', why: `${ex.length || qual} 項病原或陰性陽性結果，沒有血球數值`, strong: num.length === 0 && (qual >= 2 || ex.length >= 2) };
   if (/尿|糞|USG|比重|寄生蟲/.test(exTxt) && num.length < 3) return { k: 'urine', why: '有尿液或糞便項目', strong: false };
   if (num.length && num.every(k => it(k)?.key === 'UPC')) return { k: 'urine', why: '尿蛋白／肌酸酐比', strong: false };
-  if (num.length && ![...grp].some(g => ['血球', '白血球比例', '腎臟', '肝膽', '蛋白質', '電解質／礦物質', '血糖血脂'].includes(g))) return { k: 'special', why: '內分泌、腸胃等特殊檢驗數值', strong: false };
   if (num.length) return { k: 'blood', why: `${num.length} 項血球、生化數值`, strong: num.length >= 8 };
   return null;
 }
