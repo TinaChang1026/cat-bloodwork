@@ -254,11 +254,8 @@ async function viewLog(q, wrap = {}) {
 
   const dow = d => '日一二三四五六'[new Date(d + 'T00:00').getDay()];
   const qcat = cat || (cats.length === 1 ? cats[0].id : '');
-  let h = `${isAll ? "" : `<div class="quickrow">${EVENT_TYPES.map(t => FULL_TYPES.includes(t.k) && qcat
-    ? `<a href="#/event/new?cat=${qcat}&type=${t.k}"><span>${icOf(t.icon)}</span>${t.label}</a>`
-    : `<button type="button" data-logadd="${t.k}" data-cat="${qcat}"><span>${icOf(t.icon)}</span>${t.label}</button>`).join('')}</div>`}
-    ${!isAll && sum.length ? `<div class="card todaysum"><b>今天${cat ? '・' + esc(catsById[cat]?.name || '') : ''}</b><div>${sum.join('　')}</div></div>` : ''}
-    ${isAll ? '' : '<div class="sec" style="margin-top:6px">歷史紀錄</div>'}
+  // v247 日常紀錄的類型格收進右下角「＋ 新增日常紀錄」的面板（和醫療紀錄一樣，頁面直接是篩選＋列表）
+  let h = `${!isAll && sum.length ? `<div class="card todaysum"><b>今天${cat ? '・' + esc(catsById[cat]?.name || '') : ''}</b><div>${sum.join('　')}</div></div>` : ''}
     <div class="filt3">
       <label><span>類型</span><select id="ft"><option value="">全部</option>${(isAll ? [...EVENT_TYPES, { k: 'report', label: '檢查報告' }] : EVENT_TYPES.filter(t => DAILY.includes(t.k))).map(t => `<option value="${t.k}" ${t.k === type ? 'selected' : ''}>${t.label}</option>`).join('')}</select></label>
       <label><span>日期</span><select id="fr">${[['all', '全部'], ['7', '近 7 天'], ['30', '近 30 天'], ['90', '近 3 個月'], ['365', '近 1 年'], ['custom', '指定區間']].map(([v, l]) => `<option value="${v}" ${v === range ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -289,11 +286,40 @@ async function viewLog(q, wrap = {}) {
         ${e.type === 'visit' ? '' : noteLine(e).replace('class="muted clamp"', 'class="muted small clamp"') + mediaStrip(mediaOf[e.id])}</div></a>`;
     }
   }
+  if (!isAll) h += `<button type="button" class="fab" id="logfab">＋ 新增日常紀錄</button>`;
   render((wrap.head || '') + h, { title: '紀錄' });
+  if (!isAll) $('#logfab').onclick = () => openLogPicker(qcat, cats);
   $('#ft').onchange = ev => location.replace(url({ type: ev.target.value }));
   $('#fr').onchange = ev => location.replace(url(ev.target.value === 'custom' ? { range: 'custom', from: dFrom || addDays(today(), -29), to: dTo || today() } : { range: ev.target.value, from: '', to: '' }));
   if (custom) {
     $('#fd1').onchange = ev => location.replace(url({ from: ev.target.value }));
     $('#fd2').onchange = ev => location.replace(url({ to: ev.target.value }));
   }
+}
+
+// v247 「＋ 新增日常紀錄」：先選類型（所有類型的圖示都在這裡），再開快速面板或完整表單
+function openLogPicker(qcat, cats) {
+  const ov = document.createElement('div');
+  ov.className = 'sheet-ov';
+  ov.innerHTML = `<div class="sheet" role="dialog" aria-label="新增日常紀錄"><div class="grab"></div>
+    <h2 style="margin:0 0 12px">新增日常紀錄</h2>
+    <div class="quickrow logpick">${EVENT_TYPES.map(t => `<button type="button" data-t="${t.k}"><span>${icOf(t.icon)}</span>${t.label}</button>`).join('')}</div>
+    <div class="btnrow cbar"><button type="button" class="btn block" data-a="cancel">取消</button></div></div>`;
+  document.body.appendChild(ov);
+  document.body.classList.add('noscroll');
+  requestAnimationFrame(() => ov.classList.add('on'));
+  const close = () => { document.body.classList.remove('noscroll'); ov.remove(); };
+  ov.addEventListener('click', async ev => {
+    if (ev.target === ov || ev.target.closest('[data-a=cancel]')) return close();
+    const b = ev.target.closest('[data-t]');
+    if (!b) return;
+    const type = b.dataset.t;
+    close();
+    if (FULL_TYPES.includes(type)) {
+      const id = qcat || (cats.length === 1 ? cats[0].id : await askChoice('新增' + evType(type).label, '是哪一隻貓咪？', cats.map(c => ({ k: c.id, label: c.name }))));
+      if (id) location.hash = `#/event/new?cat=${id}&type=${type}`;
+      return;
+    }
+    openLogSheet({ catId: qcat || undefined, type });
+  });
 }

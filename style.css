@@ -1977,3 +1977,6 @@ html[data-fwp="H"] .fws { font-weight: 400 !important; -webkit-text-stroke-width
 
 /* v242 紀錄列表看診卡片第二行（醫院／事由）用次要文字色，和體重那行一致 */
 .logrow .lsub { color: var(--text-2); }
+
+/* v247 新增日常紀錄面板的類型格：面板裡不用卡片外框的上邊距 */
+.sheet .quickrow.logpick { margin: 0 0 14px; }
