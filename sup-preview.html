@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>管理頁排版預覽</title>
+<style>
+:root { --bg:#f6f5f2; --surface:#fff; --surface-2:#efeeeb; --line:#e3e1dc; --text:#1d1d1f; --text-2:#6e6e73; --accent:#2a7de1; --accent-ink:#1b64c0; --icon-bg:#e8f1fc; --warn-bg:#fff1c7; --warn:#7a5600; --red:#d83b3b; }
+@media (prefers-color-scheme: dark) { :root { --bg:#121212; --surface:#1c1c1e; --surface-2:#2c2c2e; --line:#303032; --text:#f2f2f7; --text-2:#a1a1aa; --accent:#3089e5; --accent-ink:#64aaf0; --icon-bg:#1d2a3a; --warn-bg:#3b2f10; --warn:#ffd66b; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.4 -apple-system, BlinkMacSystemFont, "PingFang TC", sans-serif; -webkit-text-size-adjust: 100%; }
+.intro { padding: 18px 16px 4px; color: var(--text-2); font-size: 14px; }
+.intro b { color: var(--text); }
+.jump { display: flex; gap: 8px; padding: 8px 16px 0; position: sticky; top: 0; background: var(--bg); z-index: 5; padding-bottom: 8px; }
+.jump a { flex: 1; text-align: center; padding: 8px 0; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); color: var(--text); text-decoration: none; font-weight: 500; }
+.ver { padding: 22px 0 8px; border-top: 8px solid var(--surface-2); margin-top: 18px; }
+.vtitle { padding: 0 16px 2px; font-size: 20px; font-weight: 600; }
+.vdesc { padding: 0 16px 12px; color: var(--text-2); font-size: 13px; }
+.page { padding: 0 16px; }
+/* 共用：物品卡片 */
+.card { background: var(--surface); border-radius: 14px; }
+.item { display: flex; gap: 12px; padding: 12px 14px; align-items: flex-start; }
+.item + .item { border-top: 1px solid var(--line); }
+.ico { width: 40px; height: 40px; border-radius: 10px; background: var(--icon-bg); color: var(--accent); display: grid; place-items: center; flex: none; }
+.ico svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.nm { flex: 1; min-width: 0; }
+.br { font-size: 13px; color: var(--text-2); }
+.pn { font-size: 16px; font-weight: 600; }
+.mt { font-size: 13px; color: var(--text-2); margin-top: 2px; }
+.wb { display: inline-block; margin-top: 6px; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--warn-bg); color: var(--warn); }
+.rt { text-align: right; flex: none; }
+.qty { font-size: 15px; } .qty b { font-size: 18px; font-weight: 600; }
+.bt { display: flex; gap: 6px; margin-top: 6px; }
+.bt span { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: var(--surface-2); }
+.bt span.rs { background: var(--icon-bg); color: var(--accent-ink); }
+.chev { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; color: var(--text-2); flex: none; }
+
+/* A 統一大小 */
+.A .seg { display: flex; background: var(--surface-2); border-radius: 10px; padding: 3px; }
+.A .seg div { flex: 1; text-align: center; padding: 7px 0; border-radius: 8px; font-size: 15px; color: var(--text-2); }
+.A .seg .on { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.cnt { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 4px; border-radius: 9px; background: var(--red); color: #fff; font-size: 11px; font-weight: 600; vertical-align: 1px; }
+.A .flt { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 18px; }
+.A .flt div { display: flex; align-items: center; justify-content: space-between; height: 38px; padding: 0 12px; border-radius: 10px; background: var(--surface); font-size: 15px; }
+.A .gh { display: flex; align-items: baseline; justify-content: space-between; margin: 0 2px 8px; }
+.A .gh b { font-size: 17px; font-weight: 600; }
+.A .gh small { font-size: 13px; color: var(--text-2); }
+.A .grp { margin-bottom: 18px; }
+
+/* B 分類小灰字（iPhone 設定風格） */
+.B .seg { display: flex; border-bottom: 1px solid var(--line); }
+.B .seg div { flex: 1; text-align: center; padding: 9px 0 10px; font-size: 15px; color: var(--text-2); }
+.B .seg .on { color: var(--accent-ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+.B .flt { display: flex; gap: 8px; margin: 12px 0 16px; }
+.B .flt div { display: flex; align-items: center; gap: 4px; height: 32px; padding: 0 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 14px; }
+.B .gh { margin: 0 14px 6px; font-size: 13px; color: var(--text-2); }
+.B .grp { margin-bottom: 20px; }
+
+/* C 篩選一列＋標題帶數字 */
+.C .seg { display: flex; background: var(--surface-2); border-radius: 10px; padding: 3px; }
+.C .seg div { flex: 1; text-align: center; padding: 7px 0; border-radius: 8px; font-size: 15px; color: var(--text-2); }
+.C .seg .on { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.C .flt { display: flex; background: var(--surface); border-radius: 10px; margin: 10px 0 18px; }
+.C .flt div { flex: 1; display: flex; align-items: center; gap: 6px; padding: 9px 12px; font-size: 15px; }
+.C .flt div + div { border-left: 1px solid var(--line); }
+.C .flt span { color: var(--text-2); font-size: 13px; }
+.C .flt em { font-style: normal; flex: 1; }
+.C .gh { display: flex; align-items: center; gap: 6px; margin: 0 2px 8px; font-size: 16px; font-weight: 600; }
+.C .gh small { font-size: 12px; font-weight: 500; color: var(--text-2); background: var(--surface-2); border-radius: 999px; padding: 1px 8px; }
+.C .grp { margin-bottom: 18px; }
+
+/* D 分類放進卡片 */
+.D .seg { display: flex; background: var(--surface-2); border-radius: 10px; padding: 3px; }
+.D .seg div { flex: 1; text-align: center; padding: 7px 0; border-radius: 8px; font-size: 15px; color: var(--text-2); }
+.D .seg .on { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.D .flt { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 14px; }
+.D .flt div { display: flex; align-items: center; justify-content: space-between; height: 38px; padding: 0 12px; border-radius: 10px; background: var(--surface); font-size: 15px; }
+.D .card { margin-bottom: 12px; }
+.D .gh { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 14px 10px; border-bottom: 1px solid var(--line); }
+.D .gh b { font-size: 15px; font-weight: 600; }
+.D .gh small { font-size: 13px; color: var(--text-2); }
+</style>
+</head>
+<body>
+<div class="intro"><b>管理頁排版預覽</b>：只改上方分頁、篩選與類別標題的大小、對齊與層次，內容是示意。<br>原則：全部靠左對齊同一條線、字級只用 3 種（17／15／13）。看完跟我說選哪一版，也可以混搭。</div>
+<div class="jump"><a href="#A">A</a><a href="#B">B</a><a href="#C">C</a><a href="#D">D</a></div>
+<div id="out"></div>
+<script>
+const I = {
+  bag: '<path d="M6 7h12l-1 13H7z"/><path d="M6 7l2-3h8l2 3"/><path d="M9.5 13.5c1-1 2.5-1 3.5 0s2.5 1 3-0.5c-.5-1.5-2-1.5-3-.5"/>',
+  tin: '<ellipse cx="12" cy="8" rx="7" ry="2.5"/><path d="M5 8v8c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V8"/>',
+};
+const icon = k => `<div class="ico"><svg viewBox="0 0 24 24">${I[k]}</svg></div>`;
+const chev = '<svg class="chev" viewBox="0 0 24 24"><path d="M8 10l4-4 4 4M8 14l4 4 4-4"/></svg>';
+const down = '<svg class="chev" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg>';
+const item = (ic, br, pn, mt, q, u, warn) => `<div class="item">${icon(ic)}<div class="nm"><div class="br">${br}</div><div class="pn">${pn}</div><div class="mt">${mt}</div>${warn ? `<span class="wb">${warn}</span>` : ''}</div>
+  <div class="rt"><div class="qty"><b>${q}</b> ${u}</div><div class="bt"><span>用掉 1</span><span class="rs">補貨</span></div></div></div>`;
+const G = [
+  { n: '飼料', c: 3, items: [item('bag', 'Orijen', '室內成貓配方', '1.8 kg・效期 2027/03/01', 2, '包'), item('bag', 'Acana', '雞肉配方', '2 kg・幼貓飼料', 1, '包')] },
+  { n: '罐頭', c: 1, items: [item('tin', 'Ziwi', '雞肉主食罐', '85 g・台罐', 3, '罐', '罐頭合計剩 3 罐，該補貨了')] },
+];
+const tabs = '<div class="seg"><div class="on">物品庫存<span class="cnt">5</span></div><div>日常管理</div></div>';
+const V = {
+  A: { t: 'A 統一大小', d: '分段按鈕和兩個下拉同高同字級；類別 17px（比商品名稱 16px 略大一點，不再特大），右邊「3 項」小灰字。最接近現在，只是整齊。',
+       f: `<div class="flt"><div>全部類別${chev}</div><div>全部品牌${chev}</div></div>`,
+       g: g => `<div class="grp"><div class="gh"><b>${g.n}</b><small>${g.c} 項</small></div><div class="card">${g.items.join('')}</div></div>` },
+  B: { t: 'B 分類小灰字', d: '像 iPhone 設定：分頁改成底線樣式，篩選縮成兩顆小膠囊；類別名稱變成卡片上方的小灰字「飼料・3 項」，不搶商品名稱。最清爽。',
+       f: `<div class="flt"><div>全部類別${down}</div><div>全部品牌${down}</div></div>`,
+       g: g => `<div class="grp"><div class="gh">${g.n}・${g.c} 項</div><div class="card">${g.items.join('')}</div></div>` },
+  C: { t: 'C 篩選一列', d: '兩個篩選合成一條，左邊小字標「類別」「品牌」，一看就知道是什麼；類別名稱 16px，數量放在名字旁邊的小圓角標籤。',
+       f: `<div class="flt"><div><span>類別</span><em>全部</em>${down}</div><div><span>品牌</span><em>全部</em>${down}</div></div>`,
+       g: g => `<div class="grp"><div class="gh">${g.n}<small>${g.c}</small></div><div class="card">${g.items.join('')}</div></div>` },
+  D: { t: 'D 分類放進卡片', d: '類別名稱放在卡片第一列（15px），和物品在同一張卡片裡，外面沒有獨立的大標題，版面最緊湊。',
+       f: `<div class="flt"><div>全部類別${chev}</div><div>全部品牌${chev}</div></div>`,
+       g: g => `<div class="card"><div class="gh"><b>${g.n}</b><small>${g.c} 項</small></div>${g.items.join('')}</div>` },
+};
+document.getElementById('out').innerHTML = Object.entries(V).map(([k, v]) =>
+  `<section class="ver ${k}" id="${k}"><div class="vtitle">${v.t}</div><div class="vdesc">${v.d}</div><div class="page">${tabs}${v.f}${G.map(v.g).join('')}</div></section>`).join('');
+</script>
+</body>
+</html>
