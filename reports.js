@@ -164,8 +164,8 @@ async function tabReports(ctx, q) {
   if (view === 'list') {
     // 年份分組＋類型篩選、搜尋、只看異常（在畫面上直接篩，不重新載入）
     const nPhotos = await Promise.all(desc.map(r => tx('photos', 'readonly', t => t.objectStore('photos').index('reportId').count(r.id)).catch(() => 0)));
-    const kinds = REPORT_KINDS.filter(k => desc.some(r => (r.kind || 'blood') === k.k));
-    const hay = r => [repTitle(r), repKind(r).label, r.clinic, r.note, r.date, fmtDate(r.date), ...(r.extras || []).map(x => x.name),
+    const kinds = REPORT_KINDS.filter(k => desc.some(r => kindsOf(r).includes(k.k)));   // v345 附加類型也算
+    const hay = r => [repTitle(r), ...kindsOf(r).map(k => repKind({ kind: k }).label), r.clinic, r.note, r.date, fmtDate(r.date), ...(r.extras || []).map(x => x.name),
       ...Object.keys(r.values || {}).map(k => ctx.items.find(i => i.key === k)?.abbr || k)].join(' ').toLowerCase();
     let year = '', cards = '';
     desc.forEach((r, i) => {
@@ -173,8 +173,8 @@ async function tabReports(ctx, q) {
       if (y !== year) { year = y; cards += `<div class="yearhead" data-year="${y}"><span>${y} 年</span></div>`; }
       const nItems = Object.keys(r.values || {}).length + (r.extras || []).length;
       // 標題已經是類型名稱（血液檢查）時，下面不再重複類型
-      const meta = [fmtMD(r.date), r.title ? repKind(r).label : '', nItems ? `${nItems} 項檢驗` : '', nPhotos[i] ? `${nPhotos[i]} 個附件` : ''].filter(Boolean).join(' · ');
-      cards += `<div class="rswipe" data-id="${r.id}"><button type="button" class="rsdel" data-id="${r.id}" tabindex="-1">${ic('trash')}刪除</button><a class="rcard" href="${catURL(id, { tab: 'reports', view: 'paged', i })}" data-id="${r.id}" data-kind="${r.kind || 'blood'}" data-year="${y}" data-abn="${abnormalKeys(r).length ? 1 : 0}" data-hay="${esc(hay(r))}">
+      const meta = [fmtMD(r.date), (r.title ? repKind(r).label : '') + kindsTxt(r), nItems ? `${nItems} 項檢驗` : '', nPhotos[i] ? `${nPhotos[i]} 個附件` : ''].filter(Boolean).join(' · ');
+      cards += `<div class="rswipe" data-id="${r.id}"><button type="button" class="rsdel" data-id="${r.id}" tabindex="-1">${ic('trash')}刪除</button><a class="rcard" href="${catURL(id, { tab: 'reports', view: 'paged', i })}" data-id="${r.id}" data-kind="${kindsOf(r).join(' ')}" data-year="${y}" data-abn="${abnormalKeys(r).length ? 1 : 0}" data-hay="${esc(hay(r))}">
         <div class="rc-main"><b>${esc(repTitle(r))}</b><small>${meta}${clinicOf(r) ? ' · ' + esc(clinicOf(r)) : ''}</small></div>${badgeHTML(r)}</a></div>`;
     });
     return {
@@ -196,7 +196,7 @@ async function tabReports(ctx, q) {
           const qv = $('#rq').value.trim().toLowerCase();
           const shown = new Set();
           $$('.rcard').forEach(c => {
-            const ok = (!kind || c.dataset.kind === kind) && (!abn || c.dataset.abn === '1') && (!qv || c.dataset.hay.includes(qv));
+            const ok = (!kind || c.dataset.kind.split(' ').includes(kind)) && (!abn || c.dataset.abn === '1') && (!qv || c.dataset.hay.includes(qv));
             c.closest('.rswipe').hidden = !ok; if (ok) shown.add(c.dataset.year);
           });
           $$('.yearhead').forEach(h => h.hidden = !shown.has(h.dataset.year));
@@ -321,7 +321,7 @@ async function tabReports(ctx, q) {
     sub: { title: '報告詳情', back: from || listURL, action: { href: pu({ edit: '1' }), label: '編輯', icon: 'pencil' } }, fab: '',
     html: nav + `<div id="page">
       <div class="card"><div class="row-between">
-        <div><h2>${fmtDate(r.date)}</h2><div class="muted">${icOf(repKind(r).icon, 'ic-s')} ${esc(repTitle(r))}${clinicOf(r) ? ' · ' + esc(clinicOf(r)) : ''}</div></div>${badgeHTML(r)}</div>
+        <div><h2>${fmtDate(r.date)}</h2><div class="muted">${icOf(repKind(r).icon, 'ic-s')} ${esc(repTitle(r))}${kindsTxt(r) ? ` <span class="xktag">${esc(kindsTxt(r))}</span>` : ''}${clinicOf(r) ? ' · ' + esc(clinicOf(r)) : ''}</div></div>${badgeHTML(r)}</div>
         ${r.note ? `<div style="margin-top:8px;white-space:pre-wrap">${esc(r.note)}</div>` : ''}
       </div>
       ${dayVisits.length ? `<div class="card linkcard"><h3>同一天的看診紀錄</h3>${dayVisits.map(e => evLinkRow(e, location.hash)).join('')}</div>` : ''}
@@ -431,7 +431,7 @@ function wireRepPhotos(r, photos, refresh = route) {
 // v273 報告詳情的編輯模式（取代另開的編輯報告頁）：日期、類型、名稱、醫院、備註與每一項數值、參考範圍、其他項目直接在這頁改
 function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
   const st = window._repEditStash?.id === r.id ? window._repEditStash.data : null; window._repEditStash = null;
-  const d = st || { date: r.date, kind: r.kind || 'blood', title: r.title || '', clinic: r.clinic || '', note: r.note || '',
+  const d = st || { date: r.date, kind: r.kind || 'blood', xk: kindsOf(r).slice(1), title: r.title || '', clinic: r.clinic || '', note: r.note || '',
     vals: Object.fromEntries(Object.entries(r.values || {}).filter(([, v]) => v != null && v !== '').map(([k, v]) => {
       const it = ctx.items.find(i => i.key === k), g = r.ranges?.[k];
       const rg = hasRng(g) ? g : it && !otherUnit(r, it) ? [it.lo, it.hi] : [null, null];
@@ -456,6 +456,7 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
       <div class="card repedhd">
         <label class="field"><span>報告日期</span><input type="date" id="edate" value="${esc(d.date)}" required></label>
         <label class="field"><span>報告類型</span><select id="ekind" class="kindsel">${LAB_KINDS().map(k => `<option value="${k.k}" ${k.k === d.kind ? 'selected' : ''}>${esc(k.label)}</option>`).join('')}</select></label>
+        <div class="field xkinds" id="exk"></div>
         <label class="field"><span>名稱<small class="opt">選填</small></span><input id="etitle" value="${esc(d.title)}" placeholder="${esc(repTitle({ ...r, title: '' }))}" autocomplete="off"></label>
         <label class="field"><span>醫院<small class="opt">選填</small></span><input id="eclinic" value="${esc(d.clinic)}" autocomplete="off"></label>
         <label class="field"><span>備註<small class="opt">選填</small></span><textarea id="enote" class="autogrow">${esc(d.note)}</textarea></label>
@@ -476,11 +477,18 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
       const box = $('#repedit');
       const read = () => {
         const vals = {}; $$('#erows .erow').forEach(row => { vals[row.dataset.key] = { v: $('.val', row).value.trim(), lo: $('.lo', row).value.trim(), hi: $('.hi', row).value.trim() }; });
-        return { date: $('#edate').value, kind: $('#ekind').value, title: $('#etitle').value.trim(), clinic: $('#eclinic').value.trim(), note: $('#enote').value.trim(), vals,
+        return { date: $('#edate').value, kind: $('#ekind').value, xk: $$('#exk [data-xk].on').map(b => b.dataset.xk), title: $('#etitle').value.trim(), clinic: $('#eclinic').value.trim(), note: $('#enote').value.trim(), vals,
           extras: $$('#exrows .exrow').map(row => ({ name: $('.xn', row).value, result: $('.xr', row).value, detail: $('.xd', row).value })) };
       };
       const mark = () => { dirty = true; window._formDirty = true; };
       if (dirty) window._formDirty = true;
+      // v345 附加類型
+      const xk = new Set(d.xk || []);
+      const drawXk = () => { const v = $('#ekind').value; xk.delete(v);
+        $('#exk').innerHTML = `<span>附加類型<small class="opt">選填</small></span><div class="chips">${LAB_KINDS().filter(k => k.k !== v).map(k => `<button type="button" class="chipbtn ${xk.has(k.k) ? 'on' : ''}" data-xk="${k.k}">${esc(k.label)}</button>`).join('')}</div>`; };
+      drawXk();
+      $('#exk').onclick = e => { const b = e.target.closest('[data-xk]'); if (!b) return; xk.has(b.dataset.xk) ? xk.delete(b.dataset.xk) : xk.add(b.dataset.xk); mark(); drawXk(); };
+      $('#ekind').addEventListener('change', drawXk);
       box.addEventListener('input', e => { mark();
         const row = e.target.closest('.erow'); if (!row) return;
         const v = $('.val', row), f = flagOf(v.value.trim(), [numOrNull($('.lo', row).value.trim()), numOrNull($('.hi', row).value.trim())]);
@@ -533,13 +541,12 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
           if (!/^[<>≤≥]?\s*-?\d+(\.\d+)?$/.test(v) && !isQualText(v)) bad.push(itemOf(k)?.abbr || k);
           values[k] = v; ranges[k] = [numOrNull(o.lo), numOrNull(o.hi)];
         }
-        const nr = { ...cur, date: x.date, kind: x.kind, title: x.title, clinic: x.clinic, note: x.note, values, ranges,
+        const nr = { ...cur, date: x.date, kind: x.kind, extraKinds: x.xk, title: x.title, clinic: x.clinic, note: x.note, values, ranges,
           extras: x.extras.map(e => ({ name: e.name.trim(), result: e.result.trim(), detail: e.detail.trim() })).filter(e => e.name) };
         if (nr.units) { const u = Object.fromEntries(Object.entries(nr.units).filter(([k]) => k in values)); if (Object.keys(u).length) nr.units = u; else delete nr.units; }
         if (bad.length && !await askConfirm(`這些項目不是單純的數字或陰性／陽性：${bad.join('、')}\n仍要儲存嗎？（不會畫進趨勢圖）`, { ok: '仍要儲存' })) return;
-        const g = kindMismatch(nr);
-        if (g) { const a = repKind({ kind: g.k }).label, b = repKind(nr).label;
-          if (await askConfirm(`內容看起來像「${a}」（${g.why}），要改成「${a}」嗎？`, { ok: `改成${a}`, cancel: `維持${b}` })) nr.kind = g.k; }
+        if (!await askKindFix(nr)) return;
+        nr.extraKinds = kindsOf(nr).slice(1); if (!nr.extraKinds.length) delete nr.extraKinds;
         saving = true; $('#esave').disabled = true;
         try { nr.updatedAt = new Date().toISOString(); await dbPut('reports', nr); }
         catch (err) { saving = false; $('#esave').disabled = false; return alert('儲存失敗：' + err.message); }

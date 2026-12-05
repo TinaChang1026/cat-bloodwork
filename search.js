@@ -64,7 +64,7 @@ async function srIndex() {
       f: [['名稱', r.title], ['類型', '文件'], ['備註', r.note], ['附件', (files[r.id] || []).join('、')]] });
     out.push({ g: 'med', cat: r.catId, date: r.date, icon: icOf(repKind(r).icon), title: repTitle(r), sub: typeof reportSummary === 'function' ? (() => { try { return reportSummary(r).txt || ''; } catch (x) { return ''; } })() : '',
       href: `#/report/${r.id}`, from: 1,
-      f: [['名稱', repTitle(r)], ['類型', repKind(r).label + (r.kind === 'blood' ? ' 血檢' : '')], ['醫院', r.clinic], ['備註', r.note], ['項目', vals.join('　')],
+      f: [['名稱', repTitle(r)], ['類型', kindsOf(r).map(k => repKind({ kind: k }).label).join(' ') + (kindsOf(r).includes('blood') ? ' 血檢' : '')], ['醫院', r.clinic], ['備註', r.note], ['項目', vals.join('　')],
         ['項目', (r.rows || []).map(x => [x.code, x.zh].join(' ')).join('　')], ['其他項目', (r.extras || []).map(x => [x.name, x.result, x.detail].filter(Boolean).join(' ')).join('　')],
         ['附件', (files[r.id] || []).join('、')]] });
   });

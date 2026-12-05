@@ -85,14 +85,17 @@ const normRep = r => {
   if (!r) return r;
   if (r.kind === 'special') r.kind = 'blood';
   if (Array.isArray(r.extras) && r.extras.length && typeof PATHOGENS !== 'undefined') {
+    const ex0 = r.extras, moved = [];
     r.extras = r.extras.filter(x => {
       if (!x || x.detail || !/^(陰性|陽性|弱陽性|正常|異常|negative|positive|normal|abnormal)$/i.test(String(x.result || '').trim())) return true;
       const U = String(x.name || '').toUpperCase(), p = PATHOGENS.find(z => z.item && z.kw.some(k => U.includes(k)));
       if (!p) return true;
       r.values = r.values || {};
       if (r.values[p.item] != null && r.values[p.item] !== '') return true;
-      r.values[p.item] = String(x.result).trim(); return false;
+      r.values[p.item] = String(x.result).trim(); moved.push(p.item); return false;
     });
+    // v345 記下原本的其他項目順序（不會存進資料庫），判斷「報告上先出現的類型」時用
+    if (moved.length) try { Object.defineProperty(r, '_ex0', { value: ex0, enumerable: false }); Object.defineProperty(r, '_exk', { value: moved, enumerable: false }); } catch {}
   }
   return r;
 };

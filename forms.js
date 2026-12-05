@@ -399,6 +399,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const orow = (icon, t, sub, attrs = '', tag = 'button') => `<${tag} ${tag === 'button' ? 'type="button" ' : ''}class="orow" ${attrs}>${ic(icon)}<span><b>${t}</b><small>${sub}</small></span>${ic('chev', 'ochev')}`;
   render(`<form id="f" class="rform">
     <label class="kindrow"><span>報告類型<small id="kinddesc">${esc(selK === 'auto' ? '辨識或填寫後，依內容自動決定類型' : repKind(r).desc || '')}</small></span><span class="kindsel"><select name="kind">${id ? '' : `<option value="auto" ${selK === 'auto' ? 'selected' : ''}>自動判斷（依報告內容）</option>`}${LAB_KINDS().map(k => `<option value="${k.k}" ${k.k === selK ? 'selected' : ''}>${k.label}</option>`).join('')}</select>${ic('chev')}</span></label>
+    <div class="xkinds" id="xkinds" hidden></div>
     <section id="step1" ${id ? 'hidden' : ''}>
       <div id="draftbar"></div>
       <div class="ipane autopane">
@@ -496,16 +497,32 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   drawExtras(); placeExtras();
   let kindTouched = false;   // 使用者自己選過類型：草稿恢復、預設值都不能蓋掉
   let lastNum = null;
+  // v345 附加類型（一份報告同時有兩種檢查）：手動選類型時顯示，自動判斷時由系統決定
+  const xk = new Set(kindsOf(r).slice(1));
+  const drawXk = () => {
+    const v = $('select[name=kind]').value, box = $('#xkinds');
+    xk.delete(v);
+    box.hidden = v === 'auto';
+    if (v === 'auto') return;
+    box.innerHTML = `<span>附加類型<small>選填，同一份報告還有其他檢查時</small></span><div class="chips">${LAB_KINDS().filter(k => k.k !== v).map(k => `<button type="button" class="chipbtn ${xk.has(k.k) ? 'on' : ''}" data-xk="${k.k}">${k.label}</button>`).join('')}</div>`;
+  };
+  $('#xkinds').onclick = ev => { const b = ev.target.closest('[data-xk]'); if (!b) return; const k = b.dataset.xk; xk.has(k) ? xk.delete(k) : xk.add(k); window._formDirty = true; drawXk(); updGuess(); };
+  drawXk();
   const updGuess = () => {
     const v = $('select[name=kind]').value, d = $('#kinddesc');
     if (v === 'auto') {
-      const g = guessKind(formRep());
-      d.innerHTML = g ? `系統判定：<b>${esc(repKind({ kind: g.k }).label)}</b>（${esc(g.why)}）<button type="button" class="linkbtn" id="kindchg">更改</button>` : '辨識或填寫後，依內容自動決定類型';
-      const kc = $('#kindchg'); if (kc) kc.onclick = ev => { ev.preventDefault(); $('select[name=kind]').value = g.k; $('select[name=kind]').onchange(); $('select[name=kind]').focus(); };
-    } else d.textContent = repKind({ kind: v }).desc || '';
+      const g = autoKinds(formRep());
+      d.innerHTML = g ? `系統判定：<b>${esc([g.main, ...g.extra].map(k => repKind({ kind: k }).label).join('＋'))}</b>（${esc(g.why)}）<button type="button" class="linkbtn" id="kindchg">更改</button>` : '辨識或填寫後，依內容自動決定類型';
+      const kc = $('#kindchg'); if (kc) kc.onclick = ev => { ev.preventDefault(); g.extra.forEach(k => xk.add(k)); $('select[name=kind]').value = g.main; $('select[name=kind]').onchange(); $('select[name=kind]').focus(); };
+    } else {
+      // 內容裡還有沒選到的類型：提示可以加為附加類型
+      const miss = guessKinds(formRep()).filter(k => k !== v && !xk.has(k));
+      d.innerHTML = esc(repKind({ kind: v }).desc || '') + (miss.length ? `<span class="xkhint">內容也有「${esc(miss.map(k => repKind({ kind: k }).label).join('、'))}」<button type="button" class="linkbtn" id="xkadd">加為附加類型</button></span>` : '');
+      const xa = $('#xkadd'); if (xa) xa.onclick = ev => { ev.preventDefault(); miss.forEach(k => xk.add(k)); window._formDirty = true; drawXk(); updGuess(); };
+    }
     const n = blood(); if (n !== lastNum) { lastNum = n; placeExtras(); }
   };
-  const onKind = () => { placeExtras(); lastNum = null; updGuess(); };
+  const onKind = () => { drawXk(); placeExtras(); lastNum = null; updGuess(); };
   $('#f').addEventListener('input', updGuess); $('#f').addEventListener('change', ev => { if (ev.target.name !== 'kind') updGuess(); });
   $('select[name=kind]').onchange = () => {
     kindTouched = true; onKind();
@@ -999,17 +1016,16 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     const hasFile = added.length || oldPhotos.length > removed.size;
     // v224 自動判斷：存成實際類型；看不出來時請使用者選。自己選的類型和內容明顯不同時先問
     if (r.kind === 'auto') {
-      const g = guessKind(r);
-      if (g) r.kind = g.k;
+      const g = autoKinds(r);
+      if (g) { r.kind = g.main; r.extraKinds = g.extra; }
       else if (hasFile && !hasData(r)) { toast('無法判斷報告類型，請在上方手動選擇'); window.scrollTo(0, 0); $('select[name=kind]').focus(); return; }
       else r.kind = 'blood';
     } else {
-      const g = kindMismatch(r);
-      if (g) {
-        const a = repKind({ kind: g.k }).label, b = repKind(r).label;
-        if (await askConfirm(`內容看起來像「${a}」（${g.why}），要改成「${a}」嗎？`, { ok: `改成${a}`, cancel: `維持${b}` })) { r.kind = g.k; $('select[name=kind]').value = g.k; }
-      }
+      r.extraKinds = [...xk];
+      if (!await askKindFix(r)) return;
+      $('select[name=kind]').value = r.kind; xk.clear(); (r.extraKinds || []).forEach(k => xk.add(k)); drawXk();
     }
+    if (r.extraKinds) { r.extraKinds = kindsOf(r).slice(1); if (!r.extraKinds.length) delete r.extraKinds; }
     if (!hasData(r) && !hasFile && !await askConfirm('沒有填任何內容，也沒有附檔，仍要儲存嗎？', { ok: '仍要儲存' })) return;
     if (dateNeedsCheck && !await askConfirm(`沒有從報告讀到檢驗日期，目前是 ${fmtDate(r.date)}。\n日期正確嗎？`, { ok: '日期正確', cancel: '修改日期' })) { $('input[name=date]').focus(); return; }
     if (review.size && !await askConfirm(`還有 ${review.size} 項待核對，確定要儲存嗎？`, { ok: '仍要儲存' })) { window.scrollTo(0, 0); return; }

@@ -2321,3 +2321,12 @@ button.setrow { width: 100%; text-align: left; background: none; border: 0; font
 .docmove > div { flex: 1; min-width: 0; }
 .docmove .btn { flex: none; }
 #docnm { margin: -2px 0 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* v345 報告附加類型 */
+.xkinds { margin: -4px 0 12px; padding: 10px 14px 12px; background: var(--surface); border-radius: 14px; }
+.xkinds > span { display: block; font-size: 14px; color: var(--text-2); margin-bottom: 8px; }
+.xkinds > span small { margin-left: 6px; font-size: 12px; }
+.xkinds .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+#exk.xkinds { margin: 0 0 12px; padding: 0; background: none; }
+.xktag { font-size: 13px; color: var(--accent-ink); }
+.xkhint { display: block; margin-top: 4px; }

@@ -63,7 +63,8 @@ async function viewDups() {
   const misHTML = mis.length ? `<div class="card kindfix"><h3>類型可能不對的報告（${mis.length}）</h3>
       <div class="muted small" style="margin-bottom:6px">依報告內容判斷，報告類型與內容可能不符，請點「查看」確認。</div>
       ${mis.map(({ r, g }) => `<div class="kfrow"><span class="duptx"><b>${esc(catName(r.catId))}・${fmtDate(r.date)}</b><small>目前：${esc(repTitle(r))}</small><small>建議：${esc(repKind({ kind: g.k }).label)}（${esc(g.why)}）</small></span>
-        <span class="kfbtns"><a class="duplink" href="#/report/${esc(r.id)}">查看</a><button type="button" class="btn sm tint" data-fix="${esc(r.id)}" data-k="${g.k}">改成${esc(repKind({ kind: g.k }).label)}</button></span></div>`).join('')}</div>` : '';
+        <span class="kfbtns"><a class="duplink" href="#/report/${esc(r.id)}">查看</a><button type="button" class="btn sm tint" data-fix="${esc(r.id)}" data-k="${g.k}">改成${esc(repKind({ kind: g.k }).label)}</button>
+        <button type="button" class="btn sm tint" data-fix="${esc(r.id)}" data-k="${g.k}" data-m="add">加為附加類型</button><button type="button" class="btn sm" data-fix="${esc(r.id)}" data-k="${g.k}" data-m="keep">維持原本</button></span></div>`).join('')}</div>` : '';
   render(misHTML + `<div class="card"><h2>${ic('search', 'ic-s')} 檢查重複</h2>
       <div class="muted small">找出同一隻貓看起來重複的報告、日常紀錄與體重：同一份醫院資料匯入兩次、同一天數值或陰性陽性結果大多相同的報告、同一天同樣的體重、同一天內容完全相同的紀錄。</div></div>
     ${groups.length ? `<div class="muted small dupnote">找到 ${groups.length} 組。每組預設保留資料最完整的一筆（打勾的是要刪除的），可自行調整；點「查看」可確認內容。</div>
@@ -75,8 +76,13 @@ async function viewDups() {
     : `<div class="note ok">${ic('check', 'ic-s')} 沒有找到重複的資料。</div>`}`, { title: '資料整理', back: '#/settings/data' });
   $$('[data-fix]').forEach(b => b.onclick = async () => {
     const r = await dbGet('reports', b.dataset.fix); if (!r) return;
-    r.kind = b.dataset.k; r.updatedAt = new Date().toISOString();
-    await dbPut('reports', r); toast(`已改成${repKind(r).label}`); viewDups();
+    const k = b.dataset.k, m = b.dataset.m;   // v345 加為附加類型／維持原本（之後不再提醒）
+    if (m === 'add') r.extraKinds = [...(r.extraKinds || []), k];
+    else if (m === 'keep') r.kindAck = k;
+    else { r.kind = k; if (r.extraKinds) r.extraKinds = r.extraKinds.filter(x => x !== k); }
+    if (r.extraKinds) { r.extraKinds = kindsOf(r).slice(1); if (!r.extraKinds.length) delete r.extraKinds; }
+    r.updatedAt = new Date().toISOString();
+    await dbPut('reports', r); toast(m === 'keep' ? `已維持${repKind(r).label}` : m === 'add' ? `已加上${repKind({ kind: k }).label}` : `已改成${repKind(r).label}`); viewDups();
   });
   if (!groups.length) return;
   const btn = $('#dupdel');

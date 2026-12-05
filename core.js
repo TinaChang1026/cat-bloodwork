@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v344';
+const APP_VER = 'v345';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -156,7 +156,7 @@ const REPORT_KINDS = [
   { k: 'gene', label: '基因檢測', icon: 'dna', desc: 'PKD、HCM、遺傳疾病基因檢測' },
   { k: 'urine', label: '尿液／糞便', icon: 'tube', desc: '尿液分析、UPC、寄生蟲檢查' },
   { k: 'imaging', label: '影像檢查', icon: 'xray', desc: 'X 光、超音波、心臟超音波、CT、MRI' },
-  { k: 'physio', label: '生理檢查', icon: 'pulse', desc: '血壓、心電圖' },
+  { k: 'physio', label: '生理檢查', icon: 'pulse', desc: '生理檢查、血壓、心電圖' },
   { k: 'other', label: '其他', icon: 'shapes', desc: '其他未分類檢驗報告' },
   { k: 'doc', label: '文件', icon: 'doc', desc: '收據、晶片登記、疫苗證明、保險、合約等', doc: true },   // v344 紀錄 → 文件（docs.js），不算檢查報告
 ];
@@ -202,14 +202,65 @@ function guessKind(r) {
   if (num.length) return { k: 'blood', why: `${num.length} 項血球、生化數值`, strong: num.length >= 8 };
   return null;
 }
-// 選的類型和內容很明顯對不上（數值類 ↔ 陰性陽性類）：回傳建議的類型
+// v345 一份報告可以有附加類型（選填欄位 extraKinds）：主類型 kind 決定名稱、圖示與詳情怎麼排，附加類型只用來標示與篩選
+const kindsOf = r => { const m = (r && r.kind) || 'blood'; return [m, ...((r && r.extraKinds) || []).filter((k, i, a) => k !== m && a.indexOf(k) === i && REPORT_KINDS.some(x => x.k === k && !x.doc))]; };
+const kindsTxt = r => kindsOf(r).slice(1).map(k => '＋' + repKind({ kind: k }).label).join('');
+// 內容裡有哪些類型，依在報告上先出現的順序（報告原本的項目順序 rows ＞ 數值項目 ＞ 其他項目）
+const KIND_KW = [['gene', /基因|遺傳|HCM|PKD|MYBPC|DNA|GENE/i], ['physio', /理學|血壓|心電圖|ECG|EKG|收縮壓|舒張壓|SBP|DBP|心跳|心率|聽診|觸診/i],
+  ['imaging', /X光|X-?RAY|超音波|ECHO|電腦斷層|\bCT\b|MRI|影像/i], ['urine', /尿|糞|USG|比重|寄生蟲/]];
+function guessKinds(r) {
+  const items = ITEMS_NOW || DEFAULT_ITEMS, it = k => items.find(i => i.key === k);
+  const seq = [], cnt = {}, seen = new Set();
+  const push = k => { if (!k) return; cnt[k] = (cnt[k] || 0) + 1; if (!seq.includes(k)) seq.push(k); };
+  const valKind = k => {
+    if (seen.has(k)) return null; seen.add(k);
+    const v = r.values?.[k]; if (k === 'WEIGHT' || v == null || dupBlank(v)) return null;
+    const i = it(k);
+    if (['PROBNP', 'FTNI'].includes(k) || i?.group === '心臟') return isQualText(v) ? 'pcr' : 'heart';   // 快篩的 proBNP 陰性算快篩
+    if (k === 'UPC') return 'urine';
+    return i?.qual || isQualText(v) ? 'pcr' : 'blood';
+  };
+  const exKind = x => {
+    const n = String(x?.name || '').trim(); if (!n) return null;
+    const kw = KIND_KW.find(([, re]) => re.test(n)); if (kw) return kw[0];
+    const res = String(x.result || '');
+    if (isQualText(res) || /陰性|陽性|negative|positive|detected|reactive/i.test(res)) return 'pcr';
+    return numOf(res) != null ? 'blood' : null;
+  };
+  (r._exk || []).forEach(k => seen.add(k));   // 讀出時從其他項目搬進內建項目的（db.js normRep）照原本其他項目的位置算
+  (r.rows || []).forEach(x => { if (x && x.k && !String(x.k).startsWith('x:')) push(valKind(x.k)); });
+  Object.keys(r.values || {}).forEach(k => push(valKind(k)));
+  (r._ex0 || r.extras || []).forEach(x => push(exKind(x)));
+  return seq.filter(k => !(k === 'blood' && cnt.blood < 2 && seq.length > 1));   // 混進一兩個讀錯的數字不算血液檢查
+}
+// 自動判斷：內容有兩種以上時，報告上先出現的當主類型、其他當附加類型
+function autoKinds(r) {
+  const l = guessKinds(r);
+  if (l.length >= 2) return { main: l[0], extra: l.slice(1), why: '報告同時有' + l.map(k => repKind({ kind: k }).label).join('、') };
+  if (l.length === 1 && ['physio', 'imaging'].includes(l[0])) return { main: l[0], extra: [], why: '有' + repKind({ kind: l[0] }).label + '項目' };
+  const g = guessKind(r);
+  return g ? { main: g.k, extra: [], why: g.why } : null;
+}
+// 選的類型和內容很明顯對不上（數值類 ↔ 陰性陽性類）：回傳建議的類型。附加類型已經有、或使用者說過要維持（kindAck）就不再提醒
 function kindMismatch(r) {
   const g = guessKind(r), k = r.kind || 'blood';
-  if (!g || !g.strong || g.k === k) return null;
+  if (!g || !g.strong || kindsOf(r).includes(g.k) || r.kindAck === g.k) return null;
   if (g.k === 'pcr' && isNumKind(k)) return g;
   if (g.k === 'blood' && ['pcr', 'gene', 'imaging', 'physio'].includes(k)) return g;
   if (g.k === 'gene' && k !== 'gene' && k !== 'other') return g;
   return null;
+}
+// 存檔前問：改成建議的類型／兩個都要（加為附加類型）／維持原本的（之後不再提醒）。按取消回傳 false＝不要存
+async function askKindFix(r) {
+  const g = kindMismatch(r); if (!g) return true;
+  const a = repKind({ kind: g.k }).label, b = repKind(r).label;
+  const c = await askChoice('報告類型', `內容看起來像「${a}」（${g.why}）`, [{ k: 'main', label: `改成${a}`, cls: 'primary' }, { k: 'add', label: `${b}＋${a}`, sub: `主類型${b}，加上${a}` }, { k: 'keep', label: `維持${b}`, sub: '之後不再提醒' }]);
+  if (!c) return false;
+  if (c === 'main') { r.kind = g.k; r.extraKinds = (r.extraKinds || []).filter(k => k !== g.k); }
+  else if (c === 'add') r.extraKinds = [...(r.extraKinds || []), g.k];
+  else r.kindAck = g.k;
+  if (r.extraKinds) { r.extraKinds = kindsOf(r).slice(1); if (!r.extraKinds.length) delete r.extraKinds; }
+  return true;
 }
 const isBloodReport = r => (r.kind || 'blood') === 'blood';
 const isNumKind = k => !!REPORT_KINDS.find(x => x.k === (k || 'blood'))?.num;
