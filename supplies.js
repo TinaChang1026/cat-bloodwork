@@ -315,22 +315,22 @@ function careCard(s) {
   const lv = d == null ? '' : d < 0 ? 'bad' : d <= 3 ? 'warn' : '';
   const stock = numOf(s.stock);
   // 剩餘天數：還有幾天（藍）、3 天內（黃）、今天、已超過（紅）
-  const [dl, dv] = d == null ? ['', ''] : d < 0 ? ['已超過', `${-d} 天`] : d === 0 ? ['預計', '今天'] : ['剩餘', `${d} 天`];
+  const [dl, dv] = d == null ? ['', ''] : d < 0 ? ['已超過', `<b>${-d}</b><span>天</span>`] : d === 0 ? ['預計', '<b>今天</b>'] : ['剩餘', `<b>${d}</b><span>天</span>`];
   const info = [
     stock != null ? `備品剩 ${fmtNum(stock)} ${esc(s.unit || '')}` : '',
   ].filter(Boolean).join('・');
   const other = st.filter(x => x.icon !== 'cycle');
-  return `<div class="card sup care ${lv}" data-id="${s.id}">
+  return `<div class="card sup care ccard ${lv}" data-id="${s.id}">
     <a class="supmain" href="#/supply/${s.id}/edit">${supIcon(s)}
       <div class="supname"><b>${esc(s.name)}</b><div class="muted small">每 ${fmtNum(s.cycleDays)} 天一次</div></div>
-      <span class="cdue ${lv}"><small>${dl}</small>${dv}</span></a>
+      ${dv ? `<span class="cdue ${lv}"><small>${dl}</small><span class="cdv">${dv}</span></span>` : ''}</a>
     <div class="cprog ${lv}"><i style="width:${pct.toFixed(0)}%"></i></div>
     <div class="cfoot"><div class="cdates">
         ${nx ? `<div class="cnext">下次 ${sDate(nx)}</div>` : ''}
         ${s.lastDone ? `<div class="muted small">上次 ${sDate(s.lastDone)}${s.lastUsed ? `・用了 ${esc(s.lastUsed.name)} ${fmtNum(s.lastUsed.qty)}${s.lastUsed.unit ? ' ' + esc(s.lastUsed.unit) : ''}` : ''}</div>` : ''}
         ${info ? `<div class="muted small">${info}</div>` : ''}
         ${other.length ? `<div class="sbad">${badgesHTML(other)}</div>` : ''}</div>
-      <button type="button" class="btn sm primary nowrap" data-act="done">已完成</button></div>
+      <button type="button" class="cdbtn ${lv ? 'due' : ''}" data-act="done">已完成</button></div>
   </div>`;
 }
 

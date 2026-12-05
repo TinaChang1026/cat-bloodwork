@@ -2000,3 +2000,23 @@ button.evrow { width: 100%; background: none; border: 0; border-top: 1px solid v
 .srow.scard .sbtns { margin-top: -2px; gap: 8px; }
 .srow.scard .sbtns button { height: 30px; padding: 0 14px; border-radius: 15px; font-size: 14px; font-weight: 400; }
 .srow.scard.done { opacity: .55; }
+
+/* v252 日常管理卡片和物品庫存同風格：名稱中黑、說明灰色小字、右邊天數藍色大字＋細分隔線、按鈕較矮靠右 */
+.care.ccard { padding: 14px 16px 12px; margin-bottom: 10px; }
+.care.ccard .supmain { align-items: flex-start; gap: 12px; }
+.care.ccard .supname b { font-size: 16px; font-weight: 500; color: var(--text); line-height: 1.35; }
+.care.ccard .supname > .muted { font-size: 13px; margin-top: 3px; }
+.care.ccard .cdue { flex: none; align-self: flex-start; min-width: 64px; padding: 0 0 0 14px; border-left: 1px solid var(--line); align-items: center; font-size: inherit; }
+.care.ccard .cdue small { font-size: 12px; font-weight: 400; color: var(--text-2); margin-bottom: 2px; }
+.care.ccard .cdv { display: flex; align-items: baseline; gap: 3px; white-space: nowrap; }
+.care.ccard .cdv b { font-size: 24px; font-weight: 500; color: var(--accent); line-height: 1.2; }
+.care.ccard .cdv span { font-size: 14px; color: var(--text-2); }
+.care.ccard .cdue.warn .cdv b { color: #b07800; }
+.care.ccard .cdue.bad .cdv b { color: var(--critical); }
+.care.ccard .cprog { margin: 12px 0 4px; height: 5px; }
+.care.ccard .cfoot { margin-top: 6px; }
+.care.ccard .cnext { font-size: 14px; font-weight: 400; }
+.care.ccard .cdates .muted { font-size: 13px; }
+.cdbtn { flex: none; height: 30px; padding: 0 14px; border-radius: 15px; border: 0; background: var(--icon-bg); color: var(--accent-ink); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.cdbtn.due { background: var(--accent); color: #fff; }
+@media (prefers-color-scheme: dark) { .care.ccard .cdue.warn .cdv b { color: #f0b400; } }
