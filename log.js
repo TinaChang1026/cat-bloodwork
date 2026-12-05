@@ -272,7 +272,8 @@ async function viewLog(q, wrap = {}) {
       h += `<div class="logdate">${x.date.slice(0, 4) === today().slice(0, 4) ? fmtMD(x.date) : fmtDate(x.date)}（${dow(x.date)}）</div>`;
     }
     const c = catsById[(x.e || x.r).catId];
-    const chip = isAll && !cat && cats.length > 1 ? `<span class="catchip">${avatarHTML(c, 22)}${esc(c.name)}</span>` : '';
+    const chip = !cat && cats.length > 1 ?   // v244 日常紀錄也可以選 All
+      `<span class="catchip">${avatarHTML(c, 22)}${esc(c.name)}</span>` : '';
     if (x.kind === 'r') {
       const r = x.r, n = Object.keys(r.values || {}).length + (r.extras || []).length, ab = abnormalKeys(r).length;
       h += `<a class="logrow" href="#/report/${r.id}?from=${encodeURIComponent(location.hash)}"><span class="evi">${icOf(repKind(r).icon)}</span><div class="lmain">

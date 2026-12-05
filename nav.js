@@ -2,7 +2,7 @@
 /* 導覽（v86）：底部五個選單 貓咪｜紀錄｜管理｜日曆｜設定
    紀錄 #/rec?sec=reports|visits|daily|charts|weight&cat=   （醫療：報告｜就醫；日常；分析：血檢｜體重）
    日曆 #/cal?cat=
-   上方一排貓咪頭像切換，各頁同步（localStorage，讀不到就用第一隻）；「全部」只在就醫、日常、日曆。
+   上方一排「All＋各隻貓」（v244 每頁都有）；網址沒指定貓咪時：日曆、全部紀錄預設 All，其他預設第一隻貓。
    報告、圖表、體重、日曆的畫面沿用 tabs.js／reports.js／weight.js 的 tabXxx（catURL 會把舊的 tab 參數轉到新網址）。 */
 
 const CUR_KEY = 'catlab-cur', CUR1_KEY = 'catlab-cur1';
@@ -10,12 +10,11 @@ function lsGet(k) { try { return localStorage.getItem(k) || ''; } catch { return
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch { /* 私密瀏覽等情況不記也沒關係 */ } }
 function lsDel(k) { try { localStorage.removeItem(k); } catch {} }
 const OCR_RUN = 'catlab-ocr-run';   // v195 報告辨識中（App 被系統關掉時，下次打開表單會知道）
-// 目前選的貓咪：allowAll 時可以是 'all'；不允許時用最近一次選的單隻
-function curCatOf(cats, want, allowAll) {
+// 目前選的貓咪（v244）：網址有指定就用指定的；沒有（從底部選單進來）就用這頁的預設：日曆、全部紀錄＝All，其他＝第一隻貓
+function curCatOf(cats, want, allowAll, def) {
   const ok = id => cats.some(c => c.id === id);
-  let id = want || lsGet(CUR_KEY);
-  if (id === 'all' && !allowAll) id = lsGet(CUR1_KEY);
-  if (id === 'all' ? !allowAll : !ok(id)) id = ok(lsGet(CUR1_KEY)) ? lsGet(CUR1_KEY) : cats[0]?.id || '';
+  let id = want === 'all' && allowAll && cats.length > 1 ? 'all' : ok(want) ? want : '';
+  if (!id) id = def === 'all' && allowAll && cats.length > 1 ? 'all' : cats[0]?.id || '';
   if (id) { lsSet(CUR_KEY, id); if (id !== 'all') lsSet(CUR1_KEY, id); }
   return id;
 }
@@ -42,8 +41,8 @@ async function viewRecords(q) {
   const cats = sortCats(await dbAll('cats'));
   if (!cats.length) return render(`<div class="empty"><div class="big">${ic('cat')}</div>還沒有貓咪<br><a class="btn primary" style="margin-top:12px" href="#/cat/new">＋ 新增貓咪</a></div>`, { title: '紀錄' });
   const sec = ['all', 'reports', 'visits', 'daily', 'charts', 'weight'].includes(q.get('sec')) ? q.get('sec') : 'all';
-  const allowAll = sec === 'visits' || sec === 'all';   // 日常紀錄一定是某一隻貓（v195）
-  const cur = curCatOf(cats, q.get('cat'), allowAll);
+  const allowAll = true;   // v244 每一頁上方都是 All＋各隻貓
+  const cur = curCatOf(cats, q.get('cat'), allowAll, sec === 'all' ? 'all' : '');
   const main = secMain(sec);
   const head = catStripHTML(cats, cur, id => recURL({ sec, cat: id }), allowAll)
     + `<nav class="mtabs">${REC_MAIN.map(([k, l, s]) => `<a href="${recURL({ sec: s, cat: cur })}" class="${main === k ? 'on' : ''}">${l}</a>`).join('')}</nav>`
@@ -51,6 +50,7 @@ async function viewRecords(q) {
       : main === 'ana' ? subTabs([['charts', '血檢'], ['weight', '體重']], sec, cur) : '');
   if (sec === 'daily' || sec === 'all') return viewLog(q, { head, cat: cur === 'all' ? '' : cur, base: { sec, cat: cur }, mode: sec });
   if (sec === 'visits') return viewVisits(cats, cur, head);
+  if (cur === 'all') return viewRecAll(cats, sec, q, head);
   const ctx = await loadCat(cur);
   if (!ctx) return goReplace('#/');
   const fn = { reports: tabReports, charts: tabCharts, weight: tabWeight }[sec];
@@ -102,13 +102,87 @@ async function viewVisits(cats, cur, head) {
 async function viewCalendarPage(q) {
   const cats = sortCats(await dbAll('cats'));
   if (!cats.length) return render(`<div class="empty"><div class="big">${ic('calendar')}</div>還沒有貓咪</div>`, { title: '日曆' });
-  const cur = curCatOf(cats, q.get('cat'), false);
+  const cur = curCatOf(cats, q.get('cat'), true, 'all');
   const keep = k => q.get(k) || '';
-  const head = catStripHTML(cats, cur, id => catURL(id, { tab: 'calendar', month: keep('month'), day: keep('day') }), false);
-  const ctx = await loadCat(cur);
+  const head = catStripHTML(cats, cur, id => catURL(id, { tab: 'calendar', month: keep('month'), day: keep('day') }), true);
+  let ctx;
+  if (cur === 'all') {   // v244 所有貓咪一起看
+    const ids = new Set(cats.map(c => c.id));
+    const [reports, events] = await Promise.all([dbAll('reports'), dbAll('events')]);
+    ctx = { cat: { id: 'all', name: '全部' }, all: cats,
+      reports: reports.filter(r => ids.has(r.catId) && r.date).sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt || '').localeCompare(b.createdAt || '')),
+      events: events.filter(e => ids.has(e.catId) && e.date).sort((a, b) => a.date.localeCompare(b.date)) };
+  } else ctx = await loadCat(cur);
   if (!ctx) return goReplace('#/');
   const body = await tabCalendar(ctx, q);
-  const fab = `<a class="fab" href="#" data-logadd="diet" data-cat="${cur}" data-date="${q.get('day') || today()}">＋ 新增紀錄</a>`;
+  const fab = `<a class="fab" href="#" data-logadd="diet" data-cat="${cur === 'all' ? '' : cur}" data-date="${q.get('day') || today()}">＋ 新增紀錄</a>`;
   render(head + body.html + (body.fab ?? fab), { title: '日曆' });
   body.after?.();
+}
+
+/* ---------- v244 紀錄的「All」：檢查報告、血檢、體重 ---------- */
+const catChipOf = c => c ? `<span class="catchip">${avatarHTML(c, 20)}${esc(c.name)}</span>` : '';
+async function viewRecAll(cats, sec, q, head) {
+  const byId = Object.fromEntries(cats.map(c => [c.id, c]));
+  const pickCat = async title => cats.length === 1 ? cats[0].id : askChoice(title, '是哪一隻貓咪？', cats.map(c => ({ k: c.id, label: c.name })));
+  let h = head, after = null;
+  if (sec === 'reports') {
+    const reps = (await dbAll('reports')).filter(r => byId[r.catId] && r.date).sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || '').localeCompare(a.createdAt || ''));
+    if (!reps.length) h += `<div class="empty"><div class="big">${ic('drop')}</div>還沒有檢查報告</div>`;
+    else {
+      const from = encodeURIComponent(location.hash);
+      let year = '';
+      h += `<div class="muted small" style="margin:4px 2px 2px">選一隻貓可以搜尋、篩選與看歷次比較</div>`;
+      reps.forEach(r => {
+        const y = r.date.slice(0, 4);
+        if (y !== year) { year = y; h += `<div class="yearhead"><span>${y} 年</span></div>`; }
+        const n = Object.keys(r.values || {}).length + (r.extras || []).length;
+        h += `<a class="rcard" href="#/report/${r.id}?from=${from}"><div class="rc-main"><b>${esc(repTitle(r))}</b>
+          <small>${catChipOf(byId[r.catId])} ${[fmtMD(r.date), n ? `${n} 項檢驗` : '', clinicOf(r)].filter(Boolean).map(esc).join(' · ')}</small></div>${badgeHTML(r)}</a>`;
+      });
+    }
+    h += `<a class="fab" href="#" id="alladd">＋ 新增檢查報告</a>`;
+    after = () => { $('#alladd').onclick = async ev => { ev.preventDefault(); const id = await pickCat('新增檢查報告'); if (id) location.hash = `#/report/new?cat=${id}`; }; };
+  } else {
+    const ctxs = (await Promise.all(cats.map(c => loadCat(c.id)))).filter(Boolean);
+    if (sec === 'weight') {
+      const u = await weightUnit(), U = W_UNITS[u];
+      const item = { ...WEIGHT_ITEM, unit: U.label };
+      const data = ctxs.map(ctx => ({ ctx, pts: weightSeries(ctx).map(e => ({ date: e.date, raw: wFmt(e.value, u), num: +wFmt(e.value, u), range: null })) }));
+      h += data.map(({ ctx, pts }, i) => { const last = pts[pts.length - 1];
+        return `<div class="card allana"><div class="row-between"><b>${catChipOf(ctx.cat)}</b>${last ? `<span class="muted small">${fmtDate(last.date)}・<b class="wnow">${last.raw} ${U.label}</b></span>` : ''}</div>
+          ${pts.length ? `<div class="chart-wrap" id="allc${i}"></div>` : '<div class="muted small" style="padding:8px 0">還沒有體重紀錄</div>'}
+          <a class="small" href="${catURL(ctx.cat.id, { tab: 'weight' })}">看${esc(ctx.cat.name)}的體重紀錄 ›</a></div>`; }).join('');
+      h += `<button type="button" class="fab" id="alladd">＋ 記錄體重</button>`;
+      after = () => { data.forEach(({ pts }, i) => { if (pts.length) drawChart($('#allc' + i), item, pts); }); $('#alladd').onclick = () => openWeightSheet(cats[0].id); };
+    } else {
+      // 血檢：同一個項目，每隻貓一張圖
+      const cnt = {};
+      ctxs.forEach(ctx => ctx.items.forEach(it => { const n = seriesOf(ctx, it.key).length; if (n) cnt[it.key] = (cnt[it.key] || 0) + n; }));
+      const items = (ctxs[0]?.items || []).filter(it => cnt[it.key]);
+      if (!items.length) h += `<div class="empty"><div class="big">${ic('chart')}</div>還沒有可以畫圖的檢驗數值</div>`;
+      else {
+        const LK = 'catlab-chartitem-all';
+        let key = q.get('item') || lsGet(LK);
+        if (!cnt[key]) key = items.reduce((a, b) => (cnt[b.key] > cnt[a.key] ? b : a)).key;
+        lsSet(LK, key);
+        const it = items.find(x => x.key === key);
+        h += `<div class="filters"><select id="allitem" aria-label="項目">${items.map(x => `<option value="${x.key}" ${x.key === key ? 'selected' : ''}>${esc(x.abbr)} ${esc(x.name)}</option>`).join('')}</select></div>`;
+        const data = ctxs.map(ctx => ({ ctx, pts: seriesOf(ctx, key) }));
+        h += data.map(({ ctx, pts }, i) => { const last = pts[pts.length - 1];
+          return `<div class="card allana"><div class="row-between"><b>${catChipOf(ctx.cat)}</b>${last ? `<span class="muted small">${fmtDate(last.date)}・<b>${esc(last.raw)}${it.unit ? ' ' + esc(it.unit) : ''}</b></span>` : ''}</div>
+            ${pts.length ? `<div class="chart-wrap" id="allc${i}"></div>` : '<div class="muted small" style="padding:8px 0">沒有這個項目的數值</div>'}
+            <a class="small" href="${catURL(ctx.cat.id, { tab: 'charts', item: key })}">看${esc(ctx.cat.name)}的詳細圖表 ›</a></div>`; }).join('');
+        after = () => {
+          data.forEach(({ pts }, i) => { if (pts.length) drawChart($('#allc' + i), it, pts); });
+          $('#allitem').onchange = ev => goReplace(recURL({ sec: 'charts', cat: 'all', item: ev.target.value }));
+        };
+      }
+      h += `<a class="fab" href="#" id="alladd">＋ 新增檢查報告</a>`;
+      const prev = after;
+      after = () => { prev?.(); $('#alladd').onclick = async ev => { ev.preventDefault(); const id = await pickCat('新增檢查報告'); if (id) location.hash = `#/report/new?cat=${id}`; }; };
+    }
+  }
+  render(h, { title: '紀錄' });
+  after?.();
 }
