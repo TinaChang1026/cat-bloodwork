@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v342';
+const APP_VER = 'v343';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -1326,7 +1326,7 @@ async function openImageEditor(blob) {
     const a = e.target.closest('.bottomnav a.on');
     if (!a) return;
     const h = location.hash || '#/', href = a.getAttribute('href') || a.dataset.lkh;
-    const root = href === '#/' ? (h === '#/' || h === '#') : h === href || (h.startsWith(href + '?') && !/[?&](view|sub)=/.test(h) && !/[?&]sec=reports&.*view=/.test(h));
+    const root = href === '#/' ? (h === '#/' || h === '#') : h === href;   // v343 只有已經在預設畫面才是「捲回最上面」，其他情況一律回預設畫面
     if (root) { e.preventDefault(); if (scrollY > 0) scrollTo({ top: 0, behavior: 'smooth' }); }
   });
 
@@ -1472,14 +1472,13 @@ document.addEventListener('click', ev => {
 })();
 /* v322 底部選單切換分頁不留在瀏覽紀錄裡（取代目前這一筆）：iPhone 從邊緣滑動返回時，不會在貓咪、紀錄、管理、日曆、設定之間
    照「上次點的順序」亂跳；分頁裡點進去的次頁面（報告、編輯…）照常可以返回到所屬的分頁 */
+// v343 不論在哪一頁（報告詳情、編輯、子分頁、篩選…），點底部選單一律直接到那個選單的預設畫面（原本先 history.go 退回最上層，
+// iPhone 主畫面 app 偶爾退不回去，看起來像按了沒反應）
 function tabGo(h) {
-  if (!h || location.hash === h) return;
-  if (_histD > 0) {   // 在分頁裡的次頁面：先退回最上層，hashchange 再取代成新分頁（退不回去時 0.6 秒後直接取代）
-    window._tabTarget = h;
-    setTimeout(() => { if (window._tabTarget === h) { window._tabTarget = null; window._tabNav = true; navReplace(h); } }, 600);
-    history.go(-_histD); return;
-  }
-  window._tabNav = true; navReplace(h);
+  if (!h) return;
+  window._tabTarget = null;
+  if ((location.hash || '#/') === h) { goReplace(h); toY(0); return; }
+  _histD = 0; window._tabNav = true; navReplace(h);
 }
 
 try { localStorage.removeItem('catlab-fwp'); } catch {}   // v250 字重預覽已結束（選定範例風格），清掉試用時存的選項
