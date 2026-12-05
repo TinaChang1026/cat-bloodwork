@@ -179,7 +179,9 @@ async function rsBuild(sources, opt) {
       } else { it.st = 'diff'; it.fields = rsFields(ph, rec); it.sub = rsBrief(it.fields); items.push(it); }
       // 附件：手機少了的（可還原）、手機上被編輯過的（內容不同）
       const add = it.refs.filter(r => !phPhotos.has(r.id)), chg = it.refs.filter(r => phPhotos.has(r.id) && (phPhotos.get(r.id).rev || 0) !== (r.rev || 0));
-      if (add.length) items.push({ key: 'att:' + id, store: 'att', id, c: 'att', st: 'missing', label: label(s, rec), sub: `少了 ${add.length} 個附件`, refs: add, ownerKey: it.key, sort: it.sort, catId: it.catId });
+      // 手機上那份的附件沒有 order（舊資料照原本順序排在最後）時，新加的排在它們後面
+      const unord = [...phPhotos.values()].some(p => p.reportId === id && !Number.isFinite(p.order));
+      if (add.length) items.push({ key: 'att:' + id, store: 'att', id, c: 'att', st: 'missing', label: label(s, rec), sub: `少了 ${add.length} 個附件`, refs: unord ? add.map((r, k) => ({ ...r, order: 2e6 + k })) : add, ownerKey: it.key, sort: it.sort, catId: it.catId });
       chg.forEach(r => items.push({ key: 'attd:' + r.id, store: 'att', id: r.id, c: 'att', st: 'diff', label: label(s, rec), sub: '附件編輯過（裁切或旋轉）', refs: [r], ownerKey: it.key, sort: it.sort,
         fields: [{ label: '附件', a: `目前版本 ${rsSize(phPhotos.get(r.id).blob?.size)}`, b: '備份版本' + (refSize(r) ? ' ' + rsSize(refSize(r)) : '') }] }));
       if (!add.length && !chg.length && it.st !== 'diff') { /* 完全相同 */ }
@@ -213,7 +215,7 @@ async function rsBuild(sources, opt) {
     it.mergeKey = 'attm:' + it.id;
     merges.push({ key: it.mergeKey, store: 'att', id: tgt.id, c: 'att', st: 'missing', merge: true, srcKey: it.key,
       label: label('reports', tgt), sub: `手機上已有這份報告。可以只加入備份裡的 ${kinds}，數值與其他內容不變`,
-      refs: add.map(r => ({ ...r, reportId: tgt.id, order: ++ord })), sort: it.sort, catId: tgt.catId });
+      refs: add.map((r, k) => ({ ...r, reportId: tgt.id, order: mine.some(p => !Number.isFinite(p.order)) ? 2e6 + k : ++ord })), sort: it.sort, catId: tgt.catId });
   });
   items.push(...merges);
   items.sort((a, b) => a.sort < b.sort ? 1 : a.sort > b.sort ? -1 : 0);
@@ -225,7 +227,9 @@ async function rsBuild(sources, opt) {
 async function rsStart(sources, opt) {
   const m = await rsBuild(sources, opt);
   const sel = new Map();
-  m.items.forEach(it => sel.set(it.key, it.st === 'missing' ? false : it.hist ? 'phone' : null));
+  // v239 只是把備份裡的新附件加進手機上已有的報告（不改任何內容）：自動勾選（使用者要求）
+  const autoAtt = it => it.store === 'att' && it.st === 'missing' && (it.merge || m.phPhotos && it.ownerKey && !m.items.some(o => o.key === it.ownerKey && o.st === 'missing'));
+  m.items.forEach(it => sel.set(it.key, it.st === 'missing' ? autoAtt(it) : it.hist ? 'phone' : null));
   RS = { ...m, sel, opt, title: opt.title, size: opt.size, filterCat: '', show: 'diff', open: new Set(RS_CATS.map(x => x[0]).filter(c => m.items.some(it => it.c === c && ((it.st === 'diff' && !it.hist) || it.merge || it.mergeKey)))) };
 }
 async function importBackup(file) {

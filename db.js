@@ -171,7 +171,7 @@ async function mergeIntoReport(oldId, src, atts = []) {
   if (!r) throw new Error('找不到原本的報告');
   const old = await dbByIdx('photos', 'reportId', oldId);
   const sizes = new Set(old.map(p => p.blob?.size).filter(Boolean));
-  let ord = old.reduce((m, p) => Math.max(m, p.order ?? -1), old.length - 1) + 1;
+  let ord = old.some(p => !Number.isFinite(p.order)) ? 2e6 : old.reduce((m, p) => Math.max(m, p.order ?? -1), old.length - 1) + 1;   // 舊附件沒有 order 時排在它們後面
   const puts = [];
   for (const p of atts) {
     const sz = p.blob?.size;
