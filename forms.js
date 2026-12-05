@@ -50,8 +50,8 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
         <label class="field"><span>說明<small class="opt">選填</small></span><textarea name="vdesc" class="autogrow" placeholder="看診原因、診斷結果、醫師說明等"></textarea></label>
         <div class="grid2"><label class="field"><span>費用（元）<small class="opt">選填</small></span><input name="vcost" inputmode="numeric" value="${e.cost ?? ''}"></label>
         <label class="field"><span>下次回診<small class="opt">選填</small></span><input name="vnext" type="date" value="${esc(e.nextVisit || '')}"></label></div></div>
-      <div class="sethd">疾病史<small class="opt">選填</small></div><div class="card vsec"><div class="muted small">一筆＝一個日期＋內容，例如先前的檢查或診斷</div>
-        <div id="vhist"></div><button type="button" class="btn tint sm" id="vhadd">${ic('plus', 'ic-s')} 新增一筆</button></div>
+      <div class="sethd">疾病史<small class="opt">選填</small></div><div class="card vsec"><div class="muted small">依日期記錄過往的疾病、檢查及診斷。</div>
+        <div id="vhist"></div><button type="button" class="btn tint sm" id="vhadd">${ic('plus', 'ic-s')} 新增疾病史</button></div>
       <div class="sethd">其他內容<small class="opt">選填</small></div><div class="card vsec" id="vother"></div>
     </div>
     <div hidden><label class="field" id="nf"><span id="nlabel">備註</span><textarea name="note" class="autogrow">${esc(e.note)}</textarea></label>
