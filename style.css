@@ -2333,3 +2333,7 @@ button.setrow { width: 100%; text-align: left; background: none; border: 0; font
 
 /* v348 持續時間：選項下方自己輸入 */
 .lpick .durx { margin-top: 8px; width: 100%; }
+
+/* v349 備註可以換行：多行欄位跟著內容變高 */
+textarea.autogrow { resize: none; overflow: hidden; line-height: 1.5; }
+textarea.note1 { min-height: 0; }

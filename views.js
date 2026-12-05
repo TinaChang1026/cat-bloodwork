@@ -86,7 +86,7 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     <label class="field"><span>健康檢查間隔<em class="opt">選填</em></span><select name="checkupMonths">
       ${CHECKUP_OPTS.map(([v, l]) => `<option value="${v}" ${String(c.checkupMonths || '') === v ? 'selected' : ''}>${l}</option>`).join('')}
     </select><small class="muted">從最近一筆事由是「健康檢查」的看診算下次日期並提醒</small></label>
-    <label class="field"><span>備註<em class="opt">選填</em></span><textarea name="note" placeholder="病史、用藥等">${esc(c.note)}</textarea></label>
+    <label class="field"><span>備註<em class="opt">選填</em></span><textarea name="note" class="autogrow" placeholder="病史、用藥等">${esc(c.note)}</textarea></label>
     </div>
     ${id ? `<button type="button" id="del" class="btn danger block delbtn">刪除這隻貓和所有資料</button>` : ''}
     <div class="savebar"><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary">儲存</button></div></div>

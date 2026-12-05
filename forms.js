@@ -441,7 +441,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
         <label class="field" id="datef" style="margin-top:0"><span>檢驗日期 *</span><input name="date" type="date" required value="${esc(r.date)}"><small class="dwarn" hidden>沒有讀到報告日期，請確認</small></label>
         <label class="field"><span>醫\u200b院／檢驗\u200b所<small class="opt">選填</small></span><input name="rep_lab" data-hist="clinic" value="${esc(r.clinic)}" placeholder="點一下可以選之前填過的"></label>
         <label class="field" id="titlef"><span>報告名稱（選填）</span><input name="title" data-hist="repTitle" value="${esc(r.title || '')}" placeholder="例如：MVB 血液寄生蟲 PCR"></label>
-        <label class="field"><span>備註（醫生說明、症狀、用藥）</span><textarea name="note">${esc(r.note)}</textarea></label>
+        <label class="field"><span>備註（醫生說明、症狀、用藥）</span><textarea name="note" class="autogrow">${esc(r.note)}</textarea></label>
       </div>
       <div class="card"><h3>原始報告</h3><div class="photos" id="phs"></div><div class="muted small" id="phnone">沒有附件</div></div>
       <div id="exTop"></div>

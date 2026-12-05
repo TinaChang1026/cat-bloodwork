@@ -818,7 +818,7 @@ async function openCareDone(s, after) {
       <div class="chips usecats">${[['', '不扣除庫存'], ...ucats.map(c => [c.k, c.label])].map(([k, l]) => `<button type="button" class="chipbtn" data-uc="${k}">${l}</button>`).join('')}</div>
       <div id="usebox"></div><div class="muted small" id="usehint" style="margin-top:6px"></div>` : ''}
     ${own != null && own > 0 ? `<label class="check" style="margin-top:12px"><input type="checkbox" name="own" checked> 使用一份備品（目前 ${fmtNum(own)} ${esc(s.unit || '')}）</label>` : ''}
-    <label class="field" style="margin-top:12px"><span>備註（選填）</span><input name="note" placeholder="${ck === 'litter' ? '例如：順便洗盆' : ''}"></label>
+    <label class="field" style="margin-top:12px"><span>備註（選填）</span><textarea name="note" class="autogrow note1" rows="1" placeholder="${ck === 'litter' ? '例如：順便洗盆' : ''}"></textarea></label>
     <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
   </form>`;
   document.body.appendChild(ov);

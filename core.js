@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v348';
+const APP_VER = 'v349';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -482,7 +482,7 @@ function openRemSheet(catId, rem, after) {
     <div class="field"><span>重複</span><div class="remrep"><select name="every">${['0', ...Array.from({ length: 12 }, (_, i) => String(i + 1))].map(v => `<option value="${v}" ${v === ev ? 'selected' : ''}>${v === '0' ? '不重複' : '每 ' + v}</option>`).join('')}</select>
       <select name="unit" ${ev === '0' ? 'disabled' : ''}>${REM_UNITS.map(([k, l]) => `<option value="${k}" ${k === (r.unit || 'm') ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <small class="muted">有重複時，標記完成後從完成那天算下次；不重複的完成後移除</small></div>
-    <label class="field"><span>備註（選填）</span><input name="note" value="${esc(r.note || '')}" autocomplete="off"></label>
+    <label class="field"><span>備註（選填）</span><textarea name="note" class="autogrow note1" rows="1">${esc(r.note || '')}</textarea></label>
     <div class="btnrow cbar"><button type="button" class="btn" data-x="cancel">取消</button><button class="btn primary">儲存</button></div>
     ${rem ? '<button type="button" class="btn danger block delbtn" data-x="del">刪除這個提醒</button>' : ''}`,
   async (f, close) => {
@@ -1138,6 +1138,13 @@ document.addEventListener('focusin', async e => {
 const AC_SKIP = /^(date|time|checkbox|radio|file|range|hidden|color|button|submit)$/;
 const acOff = root => { (root.querySelectorAll ? root.querySelectorAll('input:not([autocomplete])') : []).forEach(i => { if (!AC_SKIP.test(i.type)) i.setAttribute('autocomplete', 'off'); }); };
 new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) { if (n.matches?.('input:not([autocomplete])') && !AC_SKIP.test(n.type)) n.setAttribute('autocomplete', 'off'); acOff(n); } }))).observe(document.documentElement, { childList: true, subtree: true });
+
+// v349 備註、說明這類多行欄位（textarea.autogrow）跟著內容變高，可以換行
+function growTA(t) { if (!t || !t.isConnected || !t.offsetParent) return; t.style.height = 'auto'; const h = t.scrollHeight; t.style.height = h ? h + 2 + 'px' : ''; }
+document.addEventListener('input', e => { if (e.target.matches?.('textarea.autogrow')) growTA(e.target); });
+new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType !== 1) return;
+  const l = n.matches?.('textarea.autogrow') ? [n] : [...n.querySelectorAll('textarea.autogrow')];
+  if (l.length) requestAnimationFrame(() => l.forEach(growTA)); }))).observe(document.documentElement, { childList: true, subtree: true });
 
 // 選擇面板（取代 confirm 的兩個選項不夠時用）：回傳按下的 key；按取消或點背景回傳 null
 function askChoice(title, msg, choices) {
