@@ -169,7 +169,8 @@ async function viewCarePresets(q) {
     del: p ? '刪除這個常用項目' : '',
     onSave: async o => {
       const list = CARE_PRESETS.map(x => ({ ...x }));
-      if (!o) { if (!await askConfirm(`刪除常用項目「${p.name}」？\n已經建立的定期事項不會刪除。`, { ok: '刪除', danger: true })) return false; await save(list.filter(x => x.id !== p.id)); toast('已刪除'); return; }
+      if (!o) { if (!await askConfirm(`刪除常用項目「${p.name}」？\n已經建立的定期事項不會刪除。\n${TRASH_NOTE}`, { ok: '刪除', danger: true })) return false;
+        await trashSetting('preset', { ...p }, p.name, p.icon); await save(list.filter(x => x.id !== p.id)); toast(TRASH_TOAST); return; }
       if (list.some(x => x.name === o.label && x.id !== p?.id)) { toast('已經有同名的項目'); return false; }
       if (p) Object.assign(list.find(x => x.id === p.id), { name: o.label, icon: o.icon, cycleDays: o.days });
       else list.push({ id: 'p' + uid(), name: o.label, icon: o.icon, cycleDays: o.days, cat: 'other' });
@@ -181,6 +182,25 @@ async function viewCarePresets(q) {
     if (!await askConfirm('常用項目回到預設（全盆換砂、飲水機濾心、點藥），自己新增的會移除。已經建立的事項不受影響。', { ok: '還原預設' })) return;
     await dbDel('kv', 'carePresets'); CARE_PRESETS = BASE_CARE_PRESETS.map(p => ({ ...p })); toast('已還原'); goReplace(location.hash);
   };
+}
+// v334 最近刪除裡的設定項目還原：放回清單最後面
+async function restoreSetting(d) {
+  const it = d.item || {};
+  if (d.what === 'evtype' || d.what === 'extra') {
+    const c = (await dbGet('kv', 'evTypes').catch(() => null)) || {};
+    c.order = Array.isArray(c.order) && c.order.length ? c.order : pickTypes().map(t => t.k);
+    if (d.what === 'evtype') c.removed = (c.removed || []).filter(k => k !== it.k);
+    else { c.extra = Array.isArray(c.extra) ? c.extra : []; if (!c.extra.some(x => x.k === it.k)) c.extra.push({ k: it.k, label: it.label, icon: it.icon }); }
+    c.order = [...c.order.filter(k => k !== it.k), it.k];
+    await dbPut('kv', c, 'evTypes'); applyEvTypes(c); return;
+  }
+  if (d.what === 'supcat') {
+    if (!SUPPLY_CATS.some(x => x.k === it.k)) await saveSupCats([...SUPPLY_CATS.map(x => ({ ...x })), it]);
+    return;
+  }
+  if (d.what === 'preset') {
+    if (!CARE_PRESETS.some(x => x.id === it.id)) { const l = [...CARE_PRESETS.map(x => ({ ...x })), it]; await dbPut('kv', l, 'carePresets'); CARE_PRESETS = l; }
+  }
 }
 // 日常紀錄類型（#/settings/evtypes?from=）：改名稱、圖案、順序、隱藏；類型本身與功能不變
 async function viewEvTypes(q) {
@@ -205,8 +225,6 @@ async function viewEvTypes(q) {
   render(`<p class="muted small" style="margin:4px 2px 12px">和「新增日常紀錄」看到的一樣。長按拖曳調整順序；點選一格可修改名稱、圖案、隱藏或刪除；最後一格可新增自訂項目。</p>
     <div class="quickrow logpick evgrid" id="evg">${list.map(t => `<button type="button" class="evt${t.hidden ? ' off' : ''}" data-id="${esc(t.k)}"><span>${icOf(t.icon)}</span>${esc(t.label)}${t.hidden ? '<small>已隱藏</small>' : ''}</button>`).join('')}
       <button type="button" class="evadd" id="evadd"><span>${ic('plus')}</span>新增</button></div>
-    ${removed.length ? `<div class="flabel" style="margin:18px 4px 6px">已刪除的類型</div><div class="chips evremoved">${removed.map(t => `<button type="button" class="chipbtn" data-back="${esc(t.k)}">${icOf(t.icon, 'ic-s')} ${esc(t.label)}　＋ 加回</button>`).join('')}</div>
-      <p class="muted small" style="margin:6px 4px 0">已記錄的紀錄照常顯示，加回後會排在最後。</p>` : ''}
     ${custom ? `<p style="text-align:center;margin-top:18px"><button type="button" class="linkbtn" id="screset">還原預設類型</button></p>` : ''}`,
     { title: '日常紀錄類型', back });
   enableReorder($('#evg'), async ids => { list.sort((a, b) => ids.indexOf(a.k) - ids.indexOf(b.k)); await save(false); toast('已調整順序'); }, '.evt[data-id]');
@@ -222,20 +240,16 @@ async function viewEvTypes(q) {
       onSave: async o => {
         if (!o) {
           if (!t.hidden && shownN() <= 1) { toast('至少要留一個類型'); return false; }
-          if (!await askConfirm(t.extra ? `刪除「${t.label}」這一格？\n已經記的紀錄不會刪除。` : `刪除「${t.label}」這個類型？\n「新增日常紀錄」不再出現，已記錄的${t.label}紀錄照常保留；之後可以在下方「已刪除的類型」加回來。`, { ok: '刪除', danger: true })) return false;
+          if (!await askConfirm(t.extra ? `刪除「${t.label}」這一格？\n已經記的紀錄不會刪除。\n${TRASH_NOTE}` : `刪除「${t.label}」這個類型？\n「新增日常紀錄」不再出現，已記錄的${t.label}紀錄照常保留。\n${TRASH_NOTE}`, { ok: '刪除', danger: true })) return false;
           list = list.filter(x => x !== t);
           if (!t.extra) removed.push({ ...t, hidden: false });
-          await save(); toast('已刪除'); return; }
+          await save(); await trashSetting(t.extra ? 'extra' : 'evtype', { k: t.k, label: t.label, icon: t.icon }, t.label, t.icon); toast(TRASH_TOAST); return; }
         if (list.some(x => x !== t && x.label === o.label)) { toast('已經有同名的類型'); return false; }
         if (!o.show && !t.hidden && shownN() <= 1) { toast('至少要留一個類型'); return false; }
         t.label = o.label; t.icon = o.icon; t.hidden = !o.show; await save(); toast('已儲存'); } });
   });
-  $$('[data-back]').forEach(b => b.onclick = async () => {
-    const t = removed.find(x => x.k === b.dataset.back); if (!t) return;
-    removed = removed.filter(x => x !== t); list.push({ ...t, removed: false }); await save(); toast(`已加回「${t.label}」`);
-  });
   if ($('#screset')) $('#screset').onclick = async () => {
-    if (!await askConfirm('類型的名稱、圖案、順序都回到預設，隱藏與刪除的類型會重新顯示，自訂項目會移除（已記錄的紀錄不會刪除）。', { ok: '還原預設' })) return;
+    if (!await askConfirm('類型的名稱、圖案、順序都回到預設，隱藏與刪除的類型會重新顯示，自己新增的格子會移除（已記錄的紀錄不會刪除）。', { ok: '還原預設' })) return;
     await dbDel('kv', 'evTypes'); applyEvTypes(null); toast('已還原'); goReplace(location.hash);
   };
 }
@@ -1567,8 +1581,8 @@ function openSupCatSheet(c, cnt) {
   const del = $('#scdel', ov);
   if (del) del.onclick = async () => {
     const rest = SUPPLY_CATS.filter(x => x.k !== cur.k), to = rest[rest.length - 1];
-    if (!await askConfirm(`刪除類別「${cur.label}」？${n ? `\n裡面的 ${n} 個用品不會刪除，會顯示在「${to.label}」，可以再編輯改到其他類別。` : ''}`, { ok: '刪除', danger: true })) return;
-    await saveSupCats(rest); toast('已刪除類別'); close(); goReplace(location.hash);
+    if (!await askConfirm(`刪除類別「${cur.label}」？${n ? `\n裡面的 ${n} 個用品不會刪除，會顯示在「${to.label}」，可以再編輯改到其他類別；還原類別後會回到原本的類別。` : ''}\n${TRASH_NOTE}`, { ok: '刪除', danger: true })) return;
+    await trashSetting('supcat', { ...cur }, cur.label, cur.icon); await saveSupCats(rest); toast(TRASH_TOAST); close(); goReplace(location.hash);
   };
 }
 

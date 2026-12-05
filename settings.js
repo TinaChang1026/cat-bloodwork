@@ -734,10 +734,11 @@ async function viewTrash() {
     const d = te.data, n = (te.photos || []).length;
     if (te.kind === 'report') return { icon: 'doc', t: `${fmtDate(d.date)} ${repTitle(d)}`, k: '檢查報告', n };
     if (te.kind === 'event') return { icon: evType(d.type).icon, t: `${fmtDate(d.date)} ${d.type === 'weight' && d.value != null ? `體重 ${fmtNum(d.value)} kg` : d.title || evType(d.type).label}`, k: evType(d.type).label, n };
+    if (te.kind === 'setting') return { icon: d.icon || 'gear', t: d.label || '', k: { evtype: '日常紀錄類型', extra: '日常紀錄類型', supcat: '物品類別', preset: '定期事項常用項目' }[d.what] || '設定', n: 0 };
     if (te.kind === 'cat') { const x = te.extra || {}; return { icon: 'cat', t: d.name || '貓咪', k: `貓咪・${(x.reports || []).length} 份報告、${(x.events || []).length} 筆紀錄`, n }; }
     return { icon: isCare(d) ? (d.icon || 'cycle') : 'parcel', t: supName(d) || d.name || '用品', k: isCare(d) ? '定期事項' : '物品', n };
   };
-  render(`<p class="muted small setfoot" style="margin-top:14px">刪除的報告、紀錄、貓咪與用品會先放在這裡 ${TRASH_DAYS} 天，之後自動永久刪除。這裡的資料只在這支手機，不會備份。</p>
+  render(`<p class="muted small setfoot" style="margin-top:14px">刪除的報告、紀錄、貓咪、用品，以及設定裡的類型、類別與常用項目會先放在這裡 ${TRASH_DAYS} 天，之後自動永久刪除。這裡的資料只在這支手機，不會備份。</p>
     ${list.length ? `<div class="setlist">${list.map(te => { const x = info(te), cn = te.kind !== 'cat' && te.kind !== 'supply' ? catName(te.catId) : '';
       return `<div class="remrow"><span class="seti">${icOf(x.icon)}</span><span class="settx"><b>${esc(x.t)}</b><small>${esc([cn, x.k, x.n && x.n + ' 個附件'].filter(Boolean).join('・'))}</small><small>刪除於 ${esc(whenTxt(te.at))}・剩 ${trashLeft(te)} 天</small></span>
         <span class="remctl"><button type="button" class="btn sm danger" data-purge="${esc(te.id)}">永久刪除</button><button type="button" class="btn sm tint" data-back="${esc(te.id)}">還原</button></span></div>`; }).join('')}</div>

@@ -98,12 +98,12 @@ const CHART_GROUPS = [...GROUPS, '體重'];
 const EVENT_TYPES = [
   { k: 'diet', label: '飲食', icon: 'fork', g: 'daily' },
   { k: 'water', label: '飲水', icon: 'glass', g: 'daily' },
-  { k: 'urine', label: '尿尿', icon: 'drops', g: 'daily' },
   { k: 'stool', label: '便便', icon: 'stool', g: 'daily' },
+  { k: 'urine', label: '尿尿', icon: 'drops', g: 'daily' },
   { k: 'weight', label: '體重', icon: 'chart', g: 'daily' },
   { k: 'treatment', label: '清潔', icon: 'sparkles', g: 'daily' },
-  { k: 'med', label: '用藥', icon: 'capsule', g: 'daily' },
-  { k: 'supp', label: '保健品', icon: 'pills', g: 'daily' },
+  { k: 'med', label: '餵藥', icon: 'capsule', g: 'daily' },   // v334 預設名稱改「餵藥」（使用者指定）
+  { k: 'supp', label: '保健品', icon: 'pills', g: 'daily', old: true },   // v334 預設不在「新增日常紀錄」裡，舊紀錄照常顯示
   { k: 'deworm', label: '點藥', icon: 'dropper', g: 'daily' },
   { k: 'other', label: '其他', icon: 'shapes', g: 'daily' },
   { k: 'custom', label: '自訂', icon: 'compose', g: 'daily' },
@@ -136,7 +136,7 @@ function applyEvTypes(cfg) {
 }
 let EV_EXTRA = [], EV_ORDER = [];
 // 「新增日常紀錄」面板的全部格子（內建類型＋自己新增的），依排列順序
-const pickTypes = () => { const all = [...EVENT_TYPES.filter(t => t.g === 'daily' && !t.removed), ...EV_EXTRA], p = k => { const i = EV_ORDER.indexOf(k); return i < 0 ? 2e4 + all.findIndex(t => t.k === k) : i; };
+const pickTypes = () => { const all = [...EVENT_TYPES.filter(t => t.g === 'daily' && !t.removed && !t.old), ...EV_EXTRA], p = k => { const i = EV_ORDER.indexOf(k); return i < 0 ? 2e4 + all.findIndex(t => t.k === k) : i; };
   return all.map((t, i) => [t, i]).sort((a, b) => (p(a[0].k) - p(b[0].k)) || (a[1] - b[1])).map(x => x[0]); };
 // 新增紀錄時能選的類型（隱藏的不列，但正在編輯的那筆的類型照列）
 const shownEvTypes = cur => EVENT_TYPES.filter(t => (!t.hidden && !t.removed && t.g !== 'legacy' && !t.old) || t.k === cur);

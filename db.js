@@ -133,11 +133,17 @@ async function deleteCat(id, opt = {}) {
     if (te) t.objectStore('trash').put(te);
   });
 }
+// v334 設定裡的項目（日常紀錄類型、自己新增的格子、物品類別、定期事項常用項目）刪除時也放進最近刪除，在那裡還原
+async function trashSetting(what, item, label, icon) {
+  const te = { id: 't' + uid(), kind: 'setting', at: new Date().toISOString(), catId: '', data: { what, item, label, icon }, photos: [], extra: null };
+  await tx('trash', 'readwrite', t => t.objectStore('trash').put(te));
+}
 const trashLeft = te => Math.max(0, TRASH_DAYS - Math.floor((Date.now() - new Date(te.at).getTime()) / 864e5));
 // 拿回來：照原本的 id 寫回（同 id 已存在就覆蓋＝回到刪除前的內容）
 async function restoreTrash(tid) {
   const te = await tx('trash', 'readonly', t => t.objectStore('trash').get(tid));
   if (!te) return false;
+  if (te.kind === 'setting') { await restoreSetting(te.data); await tx('trash', 'readwrite', t => t.objectStore('trash').delete(tid)); return true; }
   if (te.kind !== 'cat' && te.kind !== 'supply' && te.data.catId && !(await dbGet('cats', te.data.catId))) throw new Error('這隻貓咪已經刪除了，請先還原貓咪');
   const fr = await freshBlobs(te);
   await tx(['cats', 'reports', 'events', 'photos', 'supplies', 'trash'], 'readwrite', t => {
