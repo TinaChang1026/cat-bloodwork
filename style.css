@@ -2151,3 +2151,11 @@ button.evrow { width: 100%; background: none; border: 0; border-top: 1px solid v
 .quickrow button span .ic, .quickrow a span .ic { width: 28.6px; height: 28.6px; stroke-width: 1.64; }
 /* v313 再放大到 1.15 倍（26 → 29.9px），線寬 1.57，實際粗細不變 */
 .quickrow button span .ic, .quickrow a span .ic { width: 29.9px; height: 29.9px; stroke-width: 1.57; }
+
+/* v315 新增／編輯紀錄面板：固定高度，取消／儲存固定在面板最下面，換類型時位置不再上下跳 */
+form.sheet[aria-label="新增紀錄"], form.sheet[aria-label="記錄體重"] { height: 92vh; height: 92dvh; display: flex; flex-direction: column; }
+form.sheet[aria-label="新增紀錄"] > *, form.sheet[aria-label="記錄體重"] > * { flex-shrink: 0; }
+form.sheet[aria-label="新增紀錄"] > .cbar, form.sheet[aria-label="記錄體重"] > .cbar { margin-top: auto; }
+form.sheet[aria-label="新增紀錄"], form.sheet[aria-label="記錄體重"] { padding-bottom: 0; }
+form.sheet[aria-label="新增紀錄"] > .cbar, form.sheet[aria-label="記錄體重"] > .cbar { bottom: 0; }
+form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄體重"] > .delbtn { margin-bottom: calc(18px + var(--safe-b)); }
