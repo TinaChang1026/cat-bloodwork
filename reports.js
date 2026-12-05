@@ -2,74 +2,46 @@
 /* 報告：列表／報告詳情／歷次比較（原本都在 app.js；依 index.html 的順序載入，共用全域函式） */
 
 /* ---------- 報告：列表 / 報告詳情 / 歷次比較 ---------- */
+// 其他項目找對應的代碼（「%RETIC 網狀紅血球%」→ %RETIC；「Osm Calc 估算滲透壓」→ OSM CALC）
+const exCodeIs = (x, code) => { const n = String(x.name || '').trim().replace(/\s+/g, ' ').toUpperCase(), c = String(code).toUpperCase(); return n === c || n.startsWith(c + ' '); };
+// v249 報告詳情表格：依「報告項目順序」（預設照 IDEXX 報告，設定可改）分段顯示；醫院 PDF 匯入的報告用報告上的代碼、中文名、單位
 function reportTablesHTML(ctx, r, onlyAbn = false) {
-  if (r.rows?.length) return reportRowsHTML(ctx, r, onlyAbn);
-  let body = '';
-  for (const g of GROUPS) {
-    const gi = ctx.items.filter(i => i.group === g && r.values?.[i.key] != null && r.values[i.key] !== '' && (!onlyAbn || flagOf(r.values[i.key], rngOf(r, i.key))));
-    if (!gi.length) continue;
-    body += `<div class="card"><h3>${g}</h3><table class="rtable">
-      <colgroup><col style="width:36%"><col style="width:23%"><col style="width:17%"><col style="width:24%"></colgroup>
-      <tr><th>項目</th><th class="ra">數值</th><th class="ra">比上次</th><th class="ra">參考範圍</th></tr>
-      ${gi.map(i => {
-        const f = flagOf(r.values[i.key], rngOf(r, i.key));
-        return `<tr class="${f ? 'abn-' + f : ''}"><td class="nm" data-gloss="${esc(i.key)}"><span class="gltap">${esc(i.abbr)}</span><small>${esc(i.name)}</small></td>
-          <td class="v ${f ? 'flag-' + f : ''}">${esc(r.values[i.key])}${flagMark(f)}<small>${esc(otherUnit(r, i) || i.unit)}</small></td>
-          <td class="d">${deltaTxt(deltaOf(ctx, i.key, r))}</td>
-          <td class="r">${rangeTxt(rngOf(r, i.key))}${rngIsDef(r, i.key) ? '<small class="defrng">預設</small>' : ''}</td></tr>`;
-      }).join('')}</table></div>`;
-  }
-  // 不在項目清單裡的數值（例如已刪除的自訂項目）
-  const known = new Set(ctx.items.map(i => i.key));
-  const extra = onlyAbn ? [] : Object.keys(r.values || {}).filter(k => !known.has(k));
-  if (extra.length) body += `<div class="card"><h3>其他</h3>${extra.map(k => `<div>${esc(k.replace(/^C_/, ''))}：${esc(r.values[k])}</div>`).join('')}</div>`;
-  const exs = (r.extras || []).filter(x => !onlyAbn || flagOf(x.result));
-  if (exs.length) body += `<div class="card"><h3>其他項目</h3><table class="rtable">
-      <colgroup><col style="width:46%"><col style="width:22%"><col style="width:32%"></colgroup>
-      <tr><th>項目</th><th class="ra">結果</th><th class="ra">說明</th></tr>
-      ${exs.map(x => { const f = flagOf(x.result);
-        return `<tr class="${f ? 'abn-' + f : ''}"><td class="nm">${esc(x.name)}</td><td class="v ${f ? 'flag-' + f : ''}">${esc(x.result)}${flagMark(f)}</td><td class="r">${esc(x.detail || '')}</td></tr>`; }).join('')}
-    </table></div>`;
-  if (!body && onlyAbn && hasData(r)) return '<div class="empty" style="padding:20px">這份報告沒有需要注意的項目</div>';
-  return body || '<div class="empty" style="padding:20px">這份報告只留存檔案，沒有輸入數值</div>';
-}
-// v248 有報告原本的項目順序（醫院 PDF 匯入，選填欄位 rows）時：照報告的順序、代碼、中文名、單位顯示，同一台儀器一張表
-function reportRowsHTML(ctx, r, onlyAbn) {
-  const exOf = code => (r.extras || []).find(x => String(x.name || '').trim().split(/\s+/)[0].toUpperCase() === String(code).toUpperCase());
+  const rowOf = k => (r.rows || []).find(w => w.k === k);
   const used = new Set(), usedEx = new Set(), secs = [];
-  const put = (sec, html, k) => { let g = secs.find(x => x.sec === sec); if (!g) secs.push(g = { sec, rows: [], gs: [] }); g.rows.push(html);
-    const it = k && ctx.items.find(i => i.key === k); if (it) g.gs.push(repGroupName(it.group)); };
-  // 儀器名稱後面加上這一段是什麼（CBC、生化…，取最多的那類）
-  const secName = g => { const c = {}; g.gs.forEach(x => c[x] = (c[x] || 0) + 1); const top = Object.keys(c).sort((a, b) => c[b] - c[a])[0];
-    const nm = g.sec || '檢驗結果'; return top && g.sec !== '其他' && !nm.includes(top) ? `${nm}（${top}）` : nm; };
+  const put = (name, html) => { let g = secs.find(x => x.name === name); if (!g) secs.push(g = { name, rows: [] }); g.rows.push(html); };
   const rowHTML = (code, zh, gloss, raw, f, unit, d, rg, def) => `<tr class="${f ? 'abn-' + f : ''}"><td class="nm"${gloss ? ` data-gloss="${esc(gloss)}"` : ''}><span class="${gloss ? 'gltap' : ''}">${esc(code)}</span>${zh ? `<small>${esc(zh)}</small>` : ''}</td>
     <td class="v ${f ? 'flag-' + f : ''}">${esc(raw)}${flagMark(f)}${unit ? `<small>${esc(unit)}</small>` : ''}</td><td class="d">${d}</td><td class="r">${rg}${def ? '<small class="defrng">預設</small>' : ''}</td></tr>`;
-  for (const w of r.rows) {
-    if (String(w.k).startsWith('x:')) {
-      const x = exOf(w.code); if (!x) continue; usedEx.add(x);
-      const raw = String(x.result || '').replace(new RegExp('\\s*' + String(w.unit || '').replace(/[.*+?^${}()|[\]\\%]/g, '\\$&') + '$'), '').trim() || x.result;
-      const f = flagOf(raw, w.range); if (onlyAbn && !f) continue;
-      put(w.sec, rowHTML(w.code, w.zh, '', raw, f, w.unit, '', w.range ? rangeTxt(w.range) : '', false));
-      continue;
-    }
-    const k = w.k, raw = r.values?.[k], it = ctx.items.find(i => i.key === k);
-    if (raw == null || raw === '' || used.has(k)) continue; used.add(k);
+  const exRow = (name, x, code) => {
+    const w = rowOf('x:' + String(code).toUpperCase()), unit = w?.unit || '';
+    let raw = String(x.result || '').trim();
+    if (unit && raw.endsWith(unit)) raw = raw.slice(0, -unit.length).trim() || x.result;
+    let u2 = unit; const um = !unit && raw.match(/^([<>≤≥]?\s*-?[\d.]+)\s+(\S.*)$/); if (um) { raw = um[1]; u2 = um[2]; }
+    const m = String(x.detail || '').match(/(-?[\d.]+)\s*[–~-]\s*(-?[\d.]+)/), rg = w?.range || (m ? [+m[1], +m[2]] : null);
+    const f = rg ? flagOf(raw, rg) : flagOf(x.result); if (onlyAbn && !f) return;
+    const zh = w?.zh || String(x.name || '').trim().slice(String(code).length).trim() || ORDER_X[String(code).toUpperCase()] || '';
+    put(name, rowHTML(w?.code || String(x.name || '').trim().replace(/\s+/g, ' ').slice(0, String(code).length) || code, zh, '', raw, f, u2, '', rg ? rangeTxt(rg) : esc(x.detail || ''), false));
+  };
+  for (const sec of orderSecs()) for (const k of sec.keys) {
+    if (k.startsWith('x:')) { const code = k.slice(2), x = (r.extras || []).find(e => !usedEx.has(e) && exCodeIs(e, code)); if (x) { usedEx.add(x); exRow(sec.name, x, code); } continue; }
+    const raw = r.values?.[k], it = ctx.items.find(i => i.key === k);
+    if (raw == null || raw === '' || !it) continue; used.add(k);
     const f = flagOf(raw, rngOf(r, k)); if (onlyAbn && !f) continue;
-    put(w.sec, rowHTML(w.code, w.zh || it?.name || '', k, raw, f, w.unit || (it ? otherUnit(r, it) || it.unit : ''), deltaTxt(deltaOf(ctx, k, r)), rangeTxt(rngOf(r, k)), rngIsDef(r, k)), k);
+    const w = rowOf(k);
+    put(sec.name, rowHTML(w?.code || (/^(NEU|LYM|MONO|EOS|BASO)P$/.test(k) ? '%' + k.slice(0, -1) : it.abbr), w?.zh || it.name, k, raw, f, otherUnit(r, it) || w?.unit || it.unit, deltaTxt(deltaOf(ctx, k, r)), rangeTxt(rngOf(r, k)), rngIsDef(r, k)));
   }
-  // 之後自己加的項目（不在報告原本的順序裡）放在最後
+  // 不在項目清單裡的數值（例如已刪除的自訂項目）、沒有對應順序的其他項目
   for (const [k, raw] of Object.entries(r.values || {})) {
-    if (used.has(k) || raw == null || raw === '') continue;
-    const it = ctx.items.find(i => i.key === k), f = flagOf(raw, rngOf(r, k)); if (onlyAbn && !f) continue;
-    put('其他', rowHTML(it?.abbr || k.replace(/^C_/, ''), it?.name || '', it ? k : '', raw, f, it ? otherUnit(r, it) || it.unit : '', deltaTxt(deltaOf(ctx, k, r)), rangeTxt(rngOf(r, k)), rngIsDef(r, k)));
+    if (used.has(k) || raw == null || raw === '' || ctx.items.some(i => i.key === k)) continue;
+    const f = flagOf(raw); if (onlyAbn && !f) continue;
+    put('其他', rowHTML(k.replace(/^C_/, ''), '', '', raw, f, '', '', '', false));
   }
   for (const x of (r.extras || [])) {
     if (usedEx.has(x)) continue;
     const f = flagOf(x.result); if (onlyAbn && !f) continue;
-    put('其他', rowHTML(x.name, x.detail || '', '', x.result, f, '', '', '', false));
+    put('其他項目', rowHTML(x.name, '', '', x.result, f, '', '', esc(x.detail || ''), false));
   }
   if (!secs.length) return onlyAbn && hasData(r) ? '<div class="empty" style="padding:20px">這份報告沒有需要注意的項目</div>' : '<div class="empty" style="padding:20px">這份報告只留存檔案，沒有輸入數值</div>';
-  return secs.map(g => `<div class="card"><h3>${esc(secName(g))}</h3><table class="rtable">
+  return secs.map(g => `<div class="card"><h3>${esc(g.name)}</h3><table class="rtable">
       <colgroup><col style="width:36%"><col style="width:23%"><col style="width:17%"><col style="width:24%"></colgroup>
       <tr><th>項目</th><th class="ra">結果</th><th class="ra">比上次</th><th class="ra">參考範圍</th></tr>${g.rows.join('')}</table></div>`).join('');
 }
@@ -90,8 +62,8 @@ function itemCardHTML(ctx, r, i) {
 }
 function reportCardsHTML(ctx, r, onlyAbn) {
   let body = '', total = 0, abnTotal = 0;
-  for (const g of GROUPS) {
-    const gi = ctx.items.filter(i => i.group === g && r.values?.[i.key] != null && r.values[i.key] !== '');
+  for (const sec of orderSecs()) {
+    const g = sec.name, gi = sec.keys.map(k => ctx.items.find(i => i.key === k)).filter(i => i && r.values?.[i.key] != null && r.values[i.key] !== '');
     if (!gi.length) continue;
     const ab = gi.filter(i => flagOf(r.values[i.key], rngOf(r, i.key)));
     total += gi.length; abnTotal += ab.length;
@@ -117,7 +89,7 @@ function openItemPicker(ctx, cols, picked, onApply) {
   const sel = new Set(picked);
   const items = ctx.items.filter(i => cols.some(r => r.values?.[i.key] != null && r.values[i.key] !== ''));
   const exNames = [...new Set(cols.flatMap(r => (r.extras || []).map(x => x.name)))];
-  const groups = GROUPS.map(g => [g, items.filter(i => i.group === g).map(i => [i.key, i.abbr, i.name])]).filter(x => x[1].length);
+  const groups = orderSecs().map(s => [s.name, s.keys.map(k => items.find(i => i.key === k)).filter(Boolean).map(i => [i.key, i.abbr, i.name])]).filter(x => x[1].length);
   if (exNames.length) groups.push(['其他項目', exNames.map(n => ['x:' + n, n, ''])]);
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
@@ -227,11 +199,12 @@ async function tabReports(ctx, q) {
       .filter(n => !onlyAbn || cols.some(r => (r.extras || []).some(x => x.name === n && flagOf(x.result))));
     let used = ctx.items.filter(i => cols.some(r => r.values?.[i.key] != null && r.values[i.key] !== ''));
     if (onlyAbn) used = used.filter(i => cols.some(r => flagOf(r.values?.[i.key], rngOf(r, i.key))));
-    if (grp) used = used.filter(i => i.group === grp);
+    const SECS = orderSecs(), secOf = k => SECS.find(x => x.keys.includes(k))?.name;
+    if (grp) used = used.filter(i => secOf(i.key) === grp);
     if (show === 'pick') { used = used.filter(i => pickSet.has(i.key)); extraNames = extraNames.filter(n => pickSet.has('x:' + n)); }
     let rows = '';
-    for (const g of GROUPS) {
-      const gi = used.filter(i => i.group === g);
+    for (const sec of SECS) {
+      const g = sec.name, gi = sec.keys.map(k => used.find(i => i.key === k)).filter(Boolean);
       if (!gi.length) continue;
       rows += `<tr class="gh"><th class="sticky">${g}</th>${cols.map((r, k) => `<td class="${k === cols.length - 1 ? 'last' : ''}"></td>`).join('')}</tr>`;
       rows += gi.map(i => `<tr data-key="${esc(i.key)}"><th class="sticky" data-gloss="${esc(i.key)}"><span class="gltap">${esc(i.abbr)}</span><small>${esc(i.unit)}</small></th>
@@ -247,7 +220,7 @@ async function tabReports(ctx, q) {
         return `<td class="${f ? 'flag-' + f : ''}${r === cols[cols.length - 1] ? ' last' : ''}">${x ? esc(x.result) + flagMark(f) : '<span class="muted">–</span>'}</td>`; }).join('')}</tr>`).join('');
     }
     const allUsed = ctx.items.filter(i => cols.some(r => r.values?.[i.key] != null && r.values[i.key] !== ''));
-    const grpsHave = GROUPS.filter(g => allUsed.some(i => i.group === g)).concat(cols.some(r => (r.extras || []).length) ? ['其他項目'] : []);
+    const grpsHave = SECS.map(x => x.name).filter(g => allUsed.some(i => secOf(i.key) === g)).concat(cols.some(r => (r.extras || []).length) ? ['其他項目'] : []);
     const cu = ch => catURL(id, { tab: 'reports', view: 'all', show: show === 'all' ? '' : show, grp, rng: rng === 'all' ? '' : rng, rf: rng === 'custom' ? rf : '', rt: rng === 'custom' ? rt : '', ...ch });
     const span = cols.length ? `${cols.length} / ${allCols.length} 份報告 · ${fmtDate(cols[0].date.slice(0, 7))} – ${fmtDate(cols[cols.length - 1].date.slice(0, 7))}` : `${allCols.length} 份報告，這段期間沒有`;
     const nPick = show === 'pick' ? used.length + extraNames.length : picked.length;

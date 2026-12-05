@@ -1980,3 +1980,13 @@ html[data-fwp="H"] .fws { font-weight: 400 !important; -webkit-text-stroke-width
 
 /* v247 新增日常紀錄面板的類型格：面板裡不用卡片外框的上邊距 */
 .sheet .quickrow.logpick { margin: 0 0 14px; }
+
+/* v249 報告項目順序 */
+.ordlist { padding: 4px 0; }
+.ordrow { display: grid; grid-template-columns: auto 1fr 18px; gap: 10px; align-items: center; padding: 11px 16px; border-top: 1px solid var(--line); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; background: var(--card); }
+.ordrow:first-child { border-top: 0; }
+.ordrow small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ordrow.ordhd { display: block; background: var(--bg); color: var(--text-2); font-size: 13px; font-weight: 500; -webkit-text-stroke-width: var(--fwb); padding: 14px 16px 6px; }
+.ordgrip { width: 16px; height: 10px; border-top: 2px solid var(--text-2); border-bottom: 2px solid var(--text-2); position: relative; opacity: .5; }
+.ordgrip::after { content: ''; position: absolute; left: 0; right: 0; top: 2px; border-top: 2px solid var(--text-2); }
+.ordrow.dragging { box-shadow: 0 6px 20px rgba(0,0,0,.18); position: relative; z-index: 2; }

@@ -109,7 +109,39 @@ const EVENT_TYPES = [
 ];
 const evType = k => EVENT_TYPES.find(t => t.k === k) || EVENT_TYPES[EVENT_TYPES.length - 1];
 
+// v249 報告顯示順序（報告詳情、卡片、歷次比較）：預設照使用者的 IDEXX 報告（ProCyte＝CBC、Catalyst＝生化），
+// '#名稱'＝段落標題，'x:代碼'＝沒有欄位、存在其他項目裡的（%RETIC、BUN/CREA、Osm Calc）；設定 → 報告項目順序可以改（kv repOrder）
+const DEF_ORDER = ['#CBC', 'RBC', 'HCT', 'HGB', 'MCV', 'MCH', 'MCHC', 'RDW', 'x:%RETIC', 'RETIC', 'RETHGB', 'WBC', 'NEUP', 'LYMP', 'MONOP', 'EOSP', 'BASOP',
+  'NEU', 'LYM', 'MONO', 'EOS', 'BASO', 'PLT', 'MPV', 'PCT', 'PDW',
+  '#生化', 'GLU', 'CREA', 'BUN', 'x:BUN/CREA', 'PHOS', 'CA', 'TP', 'ALB', 'GLOB', 'AG', 'ALT', 'ALKP', 'GGT', 'TBIL', 'CHOL', 'NH3', 'NA', 'K', 'NAK', 'CL', 'x:OSM CALC'];
+const ORDER_X = { '%RETIC': '網狀紅血球%', 'BUN/CREA': '尿素氮／肌酸酐比', 'OSM CALC': '估算滲透壓' };
+let REP_ORDER = null;
+// 存過的順序＋之後新增的項目（接在所屬分類後面）；沒存過就用預設＋其他分類
+function mergeOrder(saved, items) {
+  const keys = new Set(items.map(i => i.key));
+  const out = (Array.isArray(saved) && saved.length ? saved : DEF_ORDER).filter((x, i, a) => typeof x === 'string' && a.indexOf(x) === i && (x[0] === '#' || x.startsWith('x:') || keys.has(x)));
+  const have = new Set(out);
+  for (const it of items) {
+    if (have.has(it.key)) continue;
+    const h = '#' + it.group; let at = out.indexOf(h);
+    if (at < 0) { out.push(h); at = out.length - 1; }
+    let j = at + 1; while (j < out.length && out[j][0] !== '#') j++;
+    out.splice(j, 0, it.key); have.add(it.key);
+  }
+  return out;
+}
+// 依順序分段：[{ name, keys: [...] }]
+function orderSecs() {
+  const o = REP_ORDER || mergeOrder(null, ITEMS_NOW || DEFAULT_ITEMS), secs = [];
+  for (const x of o) { if (x[0] === '#') secs.push({ name: x.slice(1), keys: [] }); else { if (!secs.length) secs.push({ name: '檢驗結果', keys: [] }); secs[secs.length - 1].keys.push(x); } }
+  return secs.filter(s => s.keys.length);
+}
 async function getItems() {
+  const out = await getItems0();
+  REP_ORDER = mergeOrder(await dbGet('kv', 'repOrder').catch(() => null), out);
+  return out;
+}
+async function getItems0() {
   const saved = await dbGet('kv', 'items');
   if (!saved) return (ITEMS_NOW = DEFAULT_ITEMS.map(i => ({ ...i })));
   // 內建項目一律用最新的名稱、分類、順序，只保留使用者改過的參考範圍；自訂項目接在後面

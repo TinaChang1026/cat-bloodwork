@@ -31,6 +31,7 @@ async function badgeOn() {
 async function viewSettings(sub) {
   if (sub === 'backup') return viewBackupSettings();
   if (sub === 'ranges') return viewRangeSettings();
+  if (sub === 'order') return viewOrderSettings();
   if (sub === 'ocrtest') return viewOcrTest();
   if (sub === 'diag') return viewDiag();
   if (sub === 'reminders') return viewReminders();
@@ -93,6 +94,7 @@ async function viewSettings(sub) {
       ${setRow({ id: 'fwprev', icon: 'contrast', title: '字重預覽（試用）', sub: '比較 8 種大小、粗細、顏色的組合（大標＞項目＞按鈕＞次要字），每一頁都能看，選定後才會正式改' })}
       ${setRow({ href: '#/settings/diag', icon: 'alert', title: '問題回報與診斷', sub: (n => n ? `最近 7 天有 ${n} 筆問題紀錄` : '錯誤紀錄、辨識測試、複製回報內容')(diagAll().filter(x => Date.now() - x.at < 7 * 864e5).length) })}
       ${setRow({ href: '#/settings/ranges', icon: 'list', title: '預設參考範圍', sub: '新報告帶入的下限、上限與自訂項目' })}
+      ${setRow({ href: '#/settings/order', icon: 'list', title: '報告項目順序', sub: '報告詳情與歷次比較的分段與排列順序' })}
     </div>
 
     <div class="setlist wipebox"><button type="button" class="setrow danger" id="wipe"><span class="settx"><b>清除所有資料</b></span></button></div>
@@ -188,6 +190,24 @@ async function viewBackupSettings() {
   } catch (e) { if (el) el.innerHTML = `<div class="setnote bad">讀取失敗：${esc(e.message)}</div>`; }
 }
 
+// v249 報告項目順序：長按拖曳調整（段落標題也能拖），存在 kv repOrder
+async function viewOrderSettings() {
+  const items = await getItems(), order = REP_ORDER.slice();
+  const lbl = x => { if (x.startsWith('x:')) { const c = x.slice(2); return [c, (ORDER_X[c] || '') + '（其他項目）']; }
+    const it = items.find(i => i.key === x); return [/^(NEU|LYM|MONO|EOS|BASO)P$/.test(x) ? '%' + x.slice(0, -1) : it.abbr, it.name]; };
+  render(`
+    <p class="muted" style="margin:4px 2px 12px">報告詳情、卡片與歷次比較照這個順序分段顯示。長按一列（約半秒）拖曳調整，可以拖到別的段落；段落標題也能拖。預設是 IDEXX 院內報告的順序（CBC、生化）。</p>
+    <div class="card ordlist" id="ordl">${order.map(x => x[0] === '#'
+      ? `<div class="ordrow ordhd" data-id="${esc(x)}">${esc(x.slice(1))}</div>`
+      : (([a, b]) => `<div class="ordrow" data-id="${esc(x)}"><b>${esc(a)}</b><small class="muted">${esc(b)}</small><span class="ordgrip"></span></div>`)(lbl(x))).join('')}</div>
+    <div class="btnrow" style="margin-bottom:16px"><button id="ordreset" class="btn tint">還原預設順序</button></div>
+  `, { title: '報告項目順序', back: '#/settings' });
+  enableReorder($('#ordl'), async ids => { await dbPut('kv', ids, 'repOrder'); REP_ORDER = mergeOrder(ids, items); toast('已儲存順序'); }, '.ordrow');
+  $('#ordreset').onclick = async () => {
+    if (!await askConfirm('把報告項目順序還原成預設（CBC、生化…）？', { ok: '還原預設' })) return;
+    await dbDel('kv', 'repOrder'); toast('已還原'); viewOrderSettings();
+  };
+}
 // 預設參考範圍次頁面
 async function viewRangeSettings() {
   const items = await getItems();
@@ -259,7 +279,7 @@ async function buildBackupData(inlinePhotos = true) {
   const supCatLow = await dbGet('kv', 'supCatLow');
   // 小設定：體重單位、照片辨識引擎
   const settings = { weightUnit: await dbGet('kv', 'weightUnit').catch(() => null), ocrEngine: await dbGet('kv', 'ocrEngine').catch(() => null),
-    catOrder: await dbGet('kv', 'catOrder').catch(() => null), supCats: await dbGet('kv', 'supCats').catch(() => null),
+    catOrder: await dbGet('kv', 'catOrder').catch(() => null), repOrder: await dbGet('kv', 'repOrder').catch(() => null), supCats: await dbGet('kv', 'supCats').catch(() => null),
     supTags: await dbGet('kv', 'supTags').catch(() => null), supTagLow: await dbGet('kv', 'supTagLow').catch(() => null),
     supBrandLow: await dbGet('kv', 'supBrandLow').catch(() => null), supLowDef: await dbGet('kv', 'supLowDef').catch(() => null) };
   const withPhoto = list => Promise.all(list.map(async o => ({ ...o, ...('photo' in o ? { photo: o.photo ? await blobToDataURL(o.photo) : null } : {}),
