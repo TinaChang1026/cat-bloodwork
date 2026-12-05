@@ -298,7 +298,7 @@ function stockRow(s, catsById, ttot = {}, btot = {}) {
     forCats.length ? forCats.map(esc).join('、') : '',
     lowByOf(s) === 'item' && s.lowAt != null && stock != null && !st.some(x => x.icon === 'warn') ? `補貨門檻 ${fmtNum(s.lowAt)}` : '',
   ].filter(Boolean).join('・');
-  return `<div class="card sup srow stk scard ${isDone(s) ? 'done' : ''}" data-id="${s.id}">
+  return `<div class="sup srow stk scard ${isDone(s) ? 'done' : ''}" data-id="${s.id}">
     <a class="supmain" href="#/supply/${s.id}/edit">${supIcon(s)}
       <div class="supname">${(s.brand || '').trim() ? `<div class="sbrand">${esc(s.brand.trim())}</div>` : ''}<b>${esc((s.brand || '').trim() ? (s.name || '') : supName(s))}</b>${meta ? `<div class="muted small">${meta}</div>` : ''}
         ${st.length ? `<div class="sbad">${badgesHTML(st)}</div>` : ''}
@@ -381,8 +381,9 @@ async function viewSupplies(q) {
       // v243：拿掉品牌合計列（看起來像另一個分類、數字和類別重複）；品牌合計不足時顯示在該品牌的物品卡片上，那個品牌沒有顯示中的物品（都用完了）才放在類別名稱後面
       const bHead = bl.filter(b => b.isLow && !items.some(s => !isDone(s) && brandOf(s) === b.key)).map(b => `<span class="sgwarn">${lowBadge(b.name.slice(0, -c.label.length - 1), b)}</span>`).join('');
       // v252：類別名稱回到卡片外（「飼料（共 6 項）」），每個物品各自一張卡片（使用者給的目標圖）
-      return `<section class="sgrp"><div class="sghd"><span class="sgname">${esc(c.label)}</span>${head ? `<span class="sgcnt">（${head}）</span>` : ''}${t && t.isLow ? `<span class="sgwarn">${lowBadge(c.label, t)}</span>` : ''}${bHead}</div>
-        ${items.map(s => stockRow(s, catsById, ttot, btot)).join('') || `<div class="card muted small">目前沒有庫存</div>`}</section>`;
+      // v254：改回每一類一大張卡片（使用者要求），字型、字重沿用 v252
+      return `<div class="card slist sgcard sgrp"><div class="sghd"><span class="sgname">${esc(c.label)}</span>${head ? `<span class="sgcnt">（${head}）</span>` : ''}${t && t.isLow ? `<span class="sgwarn">${lowBadge(c.label, t)}</span>` : ''}${bHead}</div>
+        ${items.map(s => stockRow(s, catsById, ttot, btot)).join('') || `<div class="muted small" style="padding:12px 0">目前沒有庫存</div>`}</div>`;
     }).join('');
     h += groups || `<div class="empty"><div class="big">${ic('box')}</div>${stockAll.length ? '沒有符合的品項' : '還沒有庫存紀錄<br>記下家裡有哪些貓砂、飼料、罐頭，<br>快用完時提醒補貨'}</div>`;
     if (nDone) h += `<label class="check showdone"><input type="checkbox" id="done" ${showDone ? 'checked' : ''}> 顯示已用完（${nDone}）</label>`;
