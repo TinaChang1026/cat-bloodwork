@@ -104,11 +104,11 @@ function render(html, { title = '貓咪', back = null, action = null } = {}) {
   setTimeout(() => old.forEach(u => URL.revokeObjectURL(u)), 5000);  // 等舊圖片不再載入再釋放
   $('#title').textContent = title;
   const b = $('#back');
-  if (back) { b.hidden = false; b.href = back; } else b.hidden = true;
+  if (back) { b.hidden = false; delete b.dataset.lkh; b.href = back; } else b.hidden = true;
   // 標題列右上角的文字按鈕（v169，例如貓咪頁的「編輯」）：action = { href, label, icon }
   let ha = $('#hdact');
   if (!ha) { ha = document.createElement('a'); ha.id = 'hdact'; ha.className = 'hdact'; $('#title').after(ha); }
-  if (action) { ha.hidden = false; ha.href = action.href; ha.innerHTML = `${action.icon ? ic(action.icon, 'ic-s') : ''}${esc(action.label)}`; } else ha.hidden = true;
+  if (action) { ha.hidden = false; delete ha.dataset.lkh; ha.href = action.href; ha.innerHTML = `${action.icon ? ic(action.icon, 'ic-s') : ''}${esc(action.label)}`; } else ha.hidden = true;
   $('#app').innerHTML = html;
   const h = location.hash;
   document.body.classList.toggle('formmode', /\/(new|edit)\b/.test(h));
@@ -703,11 +703,12 @@ const pageKey = h => {
 };
 // v193 返回／儲存後回到「來的那一頁」（含篩選、分頁）：上一頁不是表單、匯入或還原流程，也不是剛刪掉的那筆（skip）時用上一頁，否則用預設網址
 const FORMISH = /\/(new|edit)\b|^#\/supply\/|^#\/restore|^#\/import/;
+const ALIAS_URL = /^#\/(report\/(?!new\b)[^/?]+(\?|$)|log(\?|$)|cat\/[^/?]+\?(.*&)?tab=(reports|charts|weight|calendar))/;
 function backTo(def, skip) {
   const cur = location.hash || '#/';
   for (let i = _nav.length - 1; i >= 0; i--) {
     const h = _nav[i].hash;
-    if (h === cur) continue;
+    if (h === cur || ALIAS_URL.test(h)) continue;   // v216：只會轉址的舊網址（#/report/:id 等）跳過，否則返回會轉回同一頁、像按了沒反應
     return FORMISH.test(h) || (skip && h.includes(skip)) ? def : h;
   }
   return def;
@@ -717,6 +718,11 @@ const toY = y => { const go = () => { window.scrollTo(0, y); if (document.scroll
 window.addEventListener('hashchange', async e => {
   const from = e.oldURL ? '#' + (e.oldURL.split('#')[1] || '') : '', to = location.hash || '#/';
   const y = scrollY;
+  // v216：從只會轉址的舊網址（#/report/:id 等）轉過來的，取代那一筆，不算新的一頁（否則返回時會在兩頁之間打轉）
+  if (ALIAS_URL.test(from) && _nav.length && _nav[_nav.length - 1].hash === from) {
+    _nav[_nav.length - 1] = { key: pageKey(to), hash: to, y: 0 };
+    await route(); toY(0); return;
+  }
   if (_nav.length && _nav[_nav.length - 1].hash === from) _nav[_nav.length - 1].y = y; else _nav.push({ key: pageKey(from), hash: from, y });
   const same = pageKey(from) === pageKey(to);
   const prev = _nav.length >= 2 ? _nav[_nav.length - 2] : null;
@@ -1016,7 +1022,7 @@ async function openImageEditor(blob) {
     s.app.style.transition = 'transform .2s ease-out, opacity .2s ease-out';
     if (go) {
       s.app.style.transform = `translateX(${innerWidth}px)`;
-      setTimeout(() => { s.app.style.transition = 'none'; s.app.style.transform = ''; s.app.style.opacity = ''; location.href = $('#back').href; }, 180);
+      setTimeout(() => { s.app.style.transition = 'none'; s.app.style.transform = ''; s.app.style.opacity = ''; const bk = $('#back'); location.hash = bk.getAttribute('href') || bk.dataset.lkh || '#/'; }, 180);
     } else { s.app.style.transform = ''; s.app.style.opacity = ''; }
   };
   document.addEventListener('touchend', ebEnd);
@@ -1133,7 +1139,7 @@ document.addEventListener('click', ev => {
   if (!ev.target.closest('[data-cancel]')) return;
   ev.preventDefault();
   const b = $('#back');
-  if (b && !b.hidden && b.getAttribute('href')) b.click(); else history.back();
+  if (b && !b.hidden && (b.getAttribute('href') || b.dataset.lkh)) b.click(); else history.back();
 });
 
 /* ---------- v214 長按不跳出 Safari 的連結預覽（打開／加入閱讀列表／拷貝連結），比較像 App ----------
@@ -1151,14 +1157,17 @@ document.addEventListener('click', ev => {
   const later = () => { clearTimeout(timer); timer = setTimeout(restore, 700); };
   document.addEventListener('touchend', later, { capture: true, passive: true });
   document.addEventListener('touchcancel', later, { capture: true, passive: true });
-  // 點一下：元素自己的處理先跑（它們多半 preventDefault），沒有被擋下才換頁
+  // 點一下：等這次點擊的所有處理都跑完（v216：原本在 document 上先跑，後面載入的處理〔例如草稿卡片的刪除〕還沒 preventDefault 就換頁了），
+  // 沒有被擋下才換頁。href 也等點擊處理完才放回，避免瀏覽器自己再換一次頁。
   document.addEventListener('click', ev => {
     const a = ev.target.closest && ev.target.closest('a[data-lkh]');
     if (!a) return;
     const h = a.dataset.lkh;
-    restore();
-    if (ev.defaultPrevented || !h || h === '#') return;
-    ev.preventDefault();
-    if (location.hash === h) { if (typeof goReplace === 'function') goReplace(h); } else location.hash = h;
+    clearTimeout(timer);
+    setTimeout(() => {
+      if (held === a) restore(); else if (a.dataset.lkh != null) { a.setAttribute('href', a.dataset.lkh); delete a.dataset.lkh; }
+      if (ev.defaultPrevented || !h || h === '#') return;
+      if (location.hash === h) { if (typeof goReplace === 'function') goReplace(h); } else location.hash = h;
+    }, 0);
   });
 })();
