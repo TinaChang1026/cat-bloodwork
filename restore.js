@@ -211,7 +211,7 @@ async function rsStart(sources, opt) {
   const m = await rsBuild(sources, opt);
   const sel = new Map();
   m.items.forEach(it => sel.set(it.key, it.st === 'missing' ? false : it.hist ? 'phone' : null));
-  RS = { ...m, sel, opt, title: opt.title, size: opt.size, filterCat: '', show: 'diff', open: new Set() };
+  RS = { ...m, sel, opt, title: opt.title, size: opt.size, filterCat: '', show: 'diff', open: new Set(RS_CATS.map(x => x[0]).filter(c => m.items.some(it => it.c === c && it.st === 'diff' && !it.hist))) };
 }
 async function importBackup(file) {
   let data;
@@ -306,6 +306,10 @@ function rsViewDiff() {
   box?.addEventListener('click', e => {
     const h = e.target.closest('[data-open]');
     if (h && !e.target.closest('input')) { const c = h.dataset.open; m.open.has(c) ? m.open.delete(c) : m.open.add(c); rsDrawCats(); return; }
+    const pk = e.target.closest('[data-pick]');
+    if (pk) { const [k, v] = pk.dataset.pick.split('|'); m.sel.set(k, v); rsDrawCats(); return; }
+    const pa = e.target.closest('[data-pickall]');
+    if (pa) { const [c, v] = pa.dataset.pickall.split('|'); rsVisible().filter(it => it.c === c && it.st === 'diff' && !it.hist).forEach(it => m.sel.set(it.key, v)); rsDrawCats(); return; }
     const cmp = e.target.closest('[data-cmp]');
     if (cmp) return rsCompare(m.items.find(it => it.key === cmp.dataset.cmp));
   });
@@ -337,11 +341,13 @@ function rsDrawCats() {
     const nOn = miss.filter(it => m.sel.get(it.key)).length, open = m.open.has(c), missOk = miss.filter(it => !it.dup);
     const left = diff.filter(it => !m.sel.get(it.key)).length;
     return `<div class="rscat"><div class="rscath" data-open="${c}">
-        ${miss.length ? `<input type="checkbox" data-gc="${c}" ${nOn && missOk.every(it => m.sel.get(it.key)) ? 'checked' : ''} aria-label="全選${l}">` : '<span class="rsph"></span>'}
+        ${miss.length ? `<input type="checkbox" data-gc="${c}" ${nOn && missOk.every(it => m.sel.get(it.key)) ? 'checked' : ''} aria-label="全選${l}">` : ''}
         <span class="seti">${ic(icon)}</span><span class="settx"><b>${l}</b><small>${[miss.length ? `可還原 ${miss.length}` : '', diff.length ? `內容不同 ${diff.length}${left ? `（${left} 筆待選）` : ''}` : '', hist.length ? `舊版本 ${hist.length}` : ''].filter(Boolean).join('・')}</small></span>
         <span class="setchev${open ? ' up' : ''}">${ic('chev')}</span></div>
-      ${open ? `<div class="rsitems">${list.map(it => it.st === 'missing'
+      ${open ? `<div class="rsitems">${diff.length > 1 ? `<div class="rsrow rsall"><span class="muted small">內容不同 ${diff.length} 筆</span><button type="button" class="btn tint sm" data-pickall="${c}|phone">全部保留目前</button><button type="button" class="btn tint sm" data-pickall="${c}|backup">全部使用備份</button></div>` : ''}${list.map(it => it.st === 'missing'
         ? `<label class="rsrow"><input type="checkbox" data-k="${esc(it.key)}" ${m.sel.get(it.key) ? 'checked' : ''}><span class="rstx"><b>${esc(it.label)}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}${it.dup ? `<small class="rswarn">手機上已有相同內容（${esc(it.dup)}），全選時不會勾</small>` : ''}${(it.refs || []).some(r => r._gone) ? '<small class="rswarn">部分附件已不在備份裡</small>' : ''}</span></label>`
+        : !it.hist ? `<div class="rsrow rsdiff"><button type="button" class="rsdtx" data-cmp="${esc(it.key)}"><span class="rstx"><b>${esc(it.label)}</b><small>${esc(it.sub || '')}</small><small class="rslink">查看差異 ›</small></span></button>
+            <div class="rsseg"><button type="button" data-pick="${esc(it.key)}|phone" class="${m.sel.get(it.key) === 'phone' ? 'on' : ''}">保留目前</button><button type="button" data-pick="${esc(it.key)}|backup" class="${m.sel.get(it.key) === 'backup' ? 'on' : ''}">使用備份</button></div></div>`
         : `<button type="button" class="rsrow" data-cmp="${esc(it.key)}"><span class="rstx"><b>${esc(it.label)}</b><small>${esc(it.sub || '')}</small></span>
             <span class="rschoice ${m.sel.get(it.key) || 'none'}">${m.sel.get(it.key) === 'backup' ? (it.hist ? '使用舊版本' : '使用備份') : m.sel.get(it.key) === 'phone' ? '保留目前' : '請選擇'}</span>${setChev()}</button>`).join('')}</div>` : ''}
     </div>`;

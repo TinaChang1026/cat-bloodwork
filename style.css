@@ -1847,3 +1847,14 @@ html[data-fwp="D"] .fwt { color: color-mix(in srgb, var(--text) 78%, var(--text-
 .rsdel { position: absolute; top: 0; right: 0; bottom: 0; width: 88px; border: 0; background: #e5484d; color: #fff; font: inherit; font-size: 15px; font-weight: 500; -webkit-text-stroke-width: var(--fwb); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 0 var(--radius) var(--radius) 0; visibility: hidden; }
 .rsdel .ic { width: 20px; height: 20px; }
 .rswipe.open .rsdel, .rswipe:has(.rcard[style*="translateX"]) .rsdel { visibility: visible; }
+
+/* v221 還原：內容不同直接在列上選 */
+.rsitems .rsdiff { display: block; cursor: default; }
+.rsdtx { display: block; width: 100%; border: 0; background: none; font: inherit; color: var(--text); text-align: left; padding: 0 0 8px; cursor: pointer; }
+.rsdtx .rstx small { display: block; }
+.rsdtx .rslink { color: var(--link, var(--accent)); margin-top: 2px; }
+.rsdiff .rsseg button { padding: 9px 4px; }
+.rsitems .rsall { display: flex; align-items: center; gap: 6px; cursor: default; flex-wrap: wrap; }
+.rsall .muted { flex: 1 1 100%; }
+.rsall .btn.sm { flex: 1; padding: 8px 6px; font-size: 14px; }
+.rscath[data-open] { -webkit-tap-highlight-color: transparent; }
