@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v275';
+const APP_VER = 'v276';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -232,7 +232,7 @@ function reportSummary(r) {
   const sts = Object.keys(r.values || {}).map(k => statusOf(r.values[k], rngOf(r, k))).concat((r.extras || []).map(x => statusOf(x.result))).filter(Boolean);
   const unk = sts.filter(s => s === 'X' || s === 'U').length;
   if (!unk) return { cls: 'ok', txt: !Object.keys(r.values || {}).length && (r.extras || []).every(x => qualOf(x.result) === 'neg') ? '均為陰性' : '全部正常' };
-  return { cls: 'muted', txt: unk === sts.length ? `${unk} 項未判定` : `未見異常 · ${unk} 項未判定` };
+  return { cls: 'muted', txt: '未見異常' };   // v276 報告上沒寫範圍的項目（比例、計算值）照報告顯示，不再列「幾項未判定」
 }
 const badgeHTML = r => { const s = reportSummary(r); return `<span class="badge ${s.cls}">${s.txt}</span>`; };
 // 換頁；網址和現在一樣時 hashchange 不會觸發，要自己重畫（否則畫面會卡在舊內容）
