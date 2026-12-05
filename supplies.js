@@ -271,7 +271,7 @@ async function supplyAlerts() {
   const warn = all.filter(s => !bad.includes(s) && supplyStatus(s).some(x => x.lv === 'warn'));
   Object.entries(catTotals(all, catLow)).forEach(([k, v]) => { if (v.isLow) warn.push({ id: 'catlow-' + k, name: supplyCat(k).label + '合計', catLow: true }); });
   Object.entries(tagTotals(all, tagLow)).forEach(([k, v]) => { if (v.isLow) warn.push({ id: 'taglow-' + k, name: k + '合計', catLow: true }); });
-  Object.entries(brandTotals(all, brandLow)).forEach(([k, v]) => { if (v.isLow) warn.push({ id: 'brandlow-' + k, name: v.name + '合計', catLow: true }); });
+  Object.entries(brandTotals(all, brandLow)).forEach(([k, v]) => { if (v.isLow) warn.push({ id: 'brandlow-' + k, name: `${v.name.slice(0, -supplyCat(v.cat).label.length - 1)}（${supplyCat(v.cat).label}）合計`, catLow: true }); });
   return { bad, warn };
 }
 
@@ -281,10 +281,13 @@ const supIcon = s => s.photo ? `<img class="supimg" src="${blobURL(s.photo)}" al
 
 // 篩選膠囊（v238）：顯示目前選的文字，原生下拉疊在上面（透明），點了照常開系統選單
 const fpill = (txt, sel, on) => `<label class="fpill${on ? ' on' : ''}"><span>${esc(txt)}</span>${ic('chev', 'ic-s')}${sel}</label>`;
-function stockRow(s, catsById, ttot = {}) {
+function stockRow(s, catsById, ttot = {}, btot = {}) {
   const c = supplyCat(s.cat), stock = numOf(s.stock), st = supplyStatus(s).filter(x => x.lv !== 'muted');
   // v171：依標籤提醒、這個標籤合計已到門檻時，卡片上也顯示（原本只在最上方「標籤合計」卡，看物品時看不到）
   if (!isDone(s)) remTags(s).forEach(t => { const v = ttot[t]; if (v && v.isLow) st.unshift({ lv: 'warn', icon: 'warn', text: esc(lowMsg(t, v)) }); });
+  // v243：依品牌提醒的合計不足也顯示在物品卡片上（不再有另外一列品牌合計）
+  const bv = btot[brandOf(s)];
+  if (!isDone(s) && bv && bv.isLow) st.unshift({ lv: 'warn', icon: 'warn', text: esc(lowMsg(String(s.brand).trim(), bv)) });
   const forCats = (s.catIds || []).map(id => catsById[id]?.name).filter(Boolean), nb = batchesOf(s).length, unit = s.unit || c.unit;
   const meta = [
     specTxt(s),
@@ -374,11 +377,11 @@ async function viewSupplies(q) {
       if (!items.length && (forBrand || !(t && t.isLow) && !bl.some(b => b.isLow))) return '';
       items.sort((a, b) => worstLv(a) - worstLv(b) || supName(a).localeCompare(supName(b), 'zh-Hant'));
       // v238 類別名稱放進卡片第一列（使用者選 D）；v187：類別標題一律只寫「共 N 項」（使用者指定，不再寫合計包數與門檻；不足時下方黃色警告照常）
-      const head = `共 ${items.length} 項`;
-      return `<div class="card slist sgcard"><div class="sghead"><span>${c.label}${t && t.isLow ? `<span class="sgwarn">${lowBadge(c.label, t)}</span>` : ''}</span><span>${head}</span></div>
-        ${bl.length ? `<div class="tagsum brandsum">${bl.map(b => `<div class="tsrow ${b.isLow ? 'low' : ''}"><b>${esc(b.name.slice(0, -c.label.length - 1))}</b><span class="tsv"><small>共 ${b.n} 項</small></span>
-          ${b.isLow ? `<div class="tsbad">${lowBadge(b.name, b)}</div>` : ''}</div>`).join('')}</div>` : ''}
-        ${items.map(s => stockRow(s, catsById, ttot)).join('') || `<div class="muted small" style="padding:10px 0">目前沒有庫存</div>`}</div>`;
+      const head = items.length ? `共 ${items.length} 項` : '';  // v243：都用完時不寫「共 0 項」
+      // v243：拿掉品牌合計列（看起來像另一個分類、數字和類別重複）；品牌合計不足時顯示在該品牌的物品卡片上，那個品牌沒有顯示中的物品（都用完了）才放在類別名稱後面
+      const bHead = bl.filter(b => b.isLow && !items.some(s => !isDone(s) && brandOf(s) === b.key)).map(b => `<span class="sgwarn">${lowBadge(b.name.slice(0, -c.label.length - 1), b)}</span>`).join('');
+      return `<div class="card slist sgcard"><div class="sghead"><span>${c.label}${t && t.isLow ? `<span class="sgwarn">${lowBadge(c.label, t)}</span>` : ''}${bHead}</span><span>${head}</span></div>
+        ${items.map(s => stockRow(s, catsById, ttot, btot)).join('') || `<div class="muted small" style="padding:10px 0">目前沒有庫存</div>`}</div>`;
     }).join('');
     h += groups || `<div class="empty"><div class="big">${ic('box')}</div>${stockAll.length ? '沒有符合的品項' : '還沒有庫存紀錄<br>記下家裡有哪些貓砂、飼料、罐頭，<br>快用完時提醒補貨'}</div>`;
     if (nDone) h += `<label class="check showdone"><input type="checkbox" id="done" ${showDone ? 'checked' : ''}> 顯示已用完（${nDone}）</label>`;
