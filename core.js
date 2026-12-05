@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v319';
+const APP_VER = 'v320';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -473,6 +473,8 @@ const START_KEY = 'catlab-start', POPUP_KEY = 'catlab-popup';
 const popupOn = () => { try { return localStorage.getItem(POPUP_KEY) !== '0'; } catch { return true; } };   // v230 紀錄列表顯示時間（預設不顯示）
 const showTime = () => lsGet(TIME_KEY) === '1';
 function clinicOf(r) { return r && r.clinic && lsGet(CLINIC_KEY) === '1' ? r.clinic : ''; }
+// v320 看診名稱＝看診醫院＋事由（例如「成功動物醫院 回診」）
+const visitName = e => [e.clinic, e.title].map(s => String(s || '').trim()).filter(Boolean).join(' ');
 const noteLine = e => {
   const t = e.type === 'visit' && typeof visitSummary === 'function' ? visitSummary(e) || e.note : e.note;
   return t ? `<div class="muted clamp">${esc(t)}</div>` : '';
@@ -484,7 +486,7 @@ function eventRow(e) {
   if (isVaxType(e.type) && e.vaxItem) return eventRowVax(e, t, attrs, sm);
   // v279 看診：標題「看診紀錄」，第二行日期與醫院／事由，不列看診內容（和紀錄列表一致）
   if (e.type === 'visit') return `<a class="evrow" ${attrs}><span class="evi" aria-hidden="true">${evIconHTML(e)}</span>
-    <div><b>看診紀錄</b><div class="muted">${fmtDate(e.date)}${e.time ? ' ' + e.time : ''}${e.title ? ` · ${esc(e.title)}` : ''}</div></div></a>`;
+    <div><b>看診紀錄</b><div class="muted">${fmtDate(e.date)}${e.time ? ' ' + e.time : ''}${visitName(e) ? ` · ${esc(visitName(e))}` : ''}</div></div></a>`;
   return `<a class="evrow" ${attrs}><span class="evi" aria-hidden="true">${evIconHTML(e)}</span>
     <div><b>${esc(['diet', 'med', 'visit', 'vaccine', 'deworm', 'treatment', 'custom', 'other'].includes(e.type) && e.title ? e.title : t.label)}</b>${abn ? ' <span class="badge bad">異常</span>' : ''}
     <div class="muted">${e.isRange ? `${fmtDate(e.date)} – ${e.endDate ? fmtDate(e.endDate) : '持續中'}` : fmtDate(e.date) + (e.time ? ' ' + e.time : '')} · ${t.label}${sm && !(['diet', 'med'].includes(e.type) && sm === e.title) ? ` · ${esc(sm)}` : ''}</div>
@@ -923,7 +925,7 @@ function askConfirm(msg, { title = '', ok = '確定', cancel = '取消', danger 
 // 日常紀錄／體重：同一隻貓、同一天、內容完全一樣（時間差 30 分鐘內）＝ 重複。
 // 回傳 'new'（沒有重複或仍要新增）、舊紀錄（要取代）、null（取消）
 const evSig = e => JSON.stringify([e.type, e.type === 'weight' ? +(+e.value || 0).toFixed(2) : e.value ?? null, (e.tags || []).slice().sort(),
-  String(e.title || '').trim(), String(e.note || '').trim(), String(e.dose || '').trim(), e.vaxItem || '', e.temp ?? null,
+  String(e.title || '').trim(), String(e.clinic || '').trim(), String(e.note || '').trim(), String(e.dose || '').trim(), e.vaxItem || '', e.temp ?? null,
   ...['color', 'size', 'count', 'severity', 'route', 'site', 'reaction'].map(k => e[k] ?? null)]);
 // 兩筆是不是重複（同一隻貓）：回傳原因，不是就回傳 ''。「檢查重複」（dups.js）與還原（restore.js）共用
 const dupBlank = v => v === undefined || v === null || String(v).trim() === '';

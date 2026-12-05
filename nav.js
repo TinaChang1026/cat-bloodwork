@@ -80,7 +80,7 @@ async function viewVisits(cats, cur, head) {
     if (y !== year) { if (year) h += '</div>'; year = y; h += `<div class="sec">${y}</div><div class="card vcard">`; }
     const c = byId[e.catId], first = visitSummary(e);
     h += `<a class="vrow" href="#/event/${e.id}"><div class="vdate"><b>${fmtMD(e.date)}</b><small>（${'日一二三四五六'[new Date(e.date + 'T00:00').getDay()]}）</small></div>
-      <div class="vmain"><b>${e.type !== 'visit' ? `<span class="vtype">${evType(e.type).label}</span>` : ''}${esc(e.title || (isVaxType(e.type) ? vaxLabel(e) : evType(e.type).label))}</b>${cur === 'all' ? ` <span class="catchip">${avatarHTML(c, 20)}${esc(c.name)}</span>` : ''}
+      <div class="vmain"><b>${e.type !== 'visit' ? `<span class="vtype">${evType(e.type).label}</span>` : ''}${esc((e.type === 'visit' ? visitName(e) : e.title) || (isVaxType(e.type) ? vaxLabel(e) : evType(e.type).label))}</b>${cur === 'all' ? ` <span class="catchip">${avatarHTML(c, 20)}${esc(c.name)}</span>` : ''}
         ${first ? `<div class="muted small clamp1">${esc(first)}</div>` : ''}
         ${nMedia[e.id] ? `<div class="muted small">${ic('clip', 'ic-s')} ${nMedia[e.id]} 個附件</div>` : ''}</div>
       <span class="setchev">${ic('chev')}</span></a>`;

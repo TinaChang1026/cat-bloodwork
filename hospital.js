@@ -352,7 +352,7 @@ async function viewHospImport(q) {
           await tx(['reports', 'photos'], 'readwrite', t => { t.objectStore('reports').put(r); imgs.forEach(p => t.objectStore('photos').put(p)); });
           nRep++;
         } else {
-          const ev = { id: uid(), catId: g.catId, type: 'visit', date: e.date, time: e.time, title: g.clinic ? `${g.clinic} 門診` : '門診', note: e.note, tags: [], value: null, isRange: false, endDate: '', src: e.src };
+          const ev = { id: uid(), catId: g.catId, type: 'visit', date: e.date, time: e.time, clinic: g.clinic || '', title: '門診', note: e.note, tags: [], value: null, isRange: false, endDate: '', src: e.src };
           { const v = splitVisitNote(e.note, e.date); Object.assign(ev, { doctor: v.doctor, desc: v.desc, hist: v.hist, note: v.rest }); }   // v208 看診分格
           const att = { id: uid(), kind: 'pdf', name: e.file.name || '門診病歷.pdf', blob: new Blob([e.file], { type: 'application/pdf' }), previews: [await pdfPageJpeg(e.doc, 1, 1000)] };
           await saveEventMedia(ev, { added: [att], removed: [] });

@@ -80,6 +80,7 @@ function evSummary(e) {
     case 'med': return isFluid(e) ? [e.title || '皮下輸液', e.value != null ? `${fmtNum(e.value)} ml` : '', e.site].filter(Boolean).join(' · ')
       : [e.title, e.route && e.route !== '口服' ? e.route : '', e.dose].filter(Boolean).join(' · ');
     case 'deworm': case 'vaccine': return e.vaxItem ? [vaxLabel(e), e.type === 'deworm' && e.route ? e.route : '', e.nextDate ? `下次 ${fmtDate(e.nextDate)}` : ''].filter(Boolean).join(' · ') : e.title || '';
+    case 'visit': return visitName(e);
     default: return e.title || '';
   }
 }
@@ -89,7 +90,7 @@ function evHead(e) {
   if (e.type === 'med' && !isFluid(e) && e.title) return { head: e.title, rest: [e.route && e.route !== '口服' ? e.route : '', e.dose].filter(Boolean).join(' · ') };
   if ((e.type === 'deworm' || e.type === 'vaccine') && e.vaxItem) return { head: vaxLabel(e), rest: [e.type === 'deworm' && e.route ? e.route : '', e.nextDate ? `下次 ${fmtDate(e.nextDate)}` : ''].filter(Boolean).join(' · ') };
   // v242 看診：標題只寫「看診紀錄」，第二行是醫院／事由，不顯示看診內容與附件縮圖
-  if (e.type === 'visit') return { head: '', rest: e.title || '' };
+  if (e.type === 'visit') return { head: '', rest: visitName(e) };
   if (!OWN_SUM.includes(e.type) && e.type !== 'med' && e.title) return { head: e.title, rest: '' };
   return { head: '', rest: evSummary(e) };
 }

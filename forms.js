@@ -4,7 +4,7 @@
 /* ================= 事件表單 ================= */
 // 各類型的欄位名稱（看診的備註＝診斷紀錄）
 const EV_FIELDS = {
-  visit: ['看診醫院／事由', '例如：○○動物醫院 門診', '其他內容', '檢查結果、處置、用藥、醫囑…'],
+  visit: ['事由', '例如：門診、回診、健康檢查', '其他內容', '檢查結果、處置、用藥、醫囑…'],
   treatment: ['清潔項目', '例如：清耳朵、擦眼睛', '清潔內容', '處理內容、貓咪反應等'],
   med: ['藥名', '例如：止吐藥', '用法與說明', '劑量、次數、療程天數（依獸醫處方）…'],
   symptom: ['症狀', '例如：嘔吐、食慾變差', '症狀描述', '什麼時候開始、次數、樣子…'],
@@ -41,8 +41,9 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
         <div class="row-between"><input type="date" name="endDate" value="${esc(e.endDate || '')}" style="flex:1">
         <label class="check" style="margin:0;flex:none"><input type="checkbox" name="ongoing" ${e.isRange && !e.endDate ? 'checked' : ''}> 還在持續</label></div></div></div>
     <label class="field" id="wf"><span>體重（kg）</span><input name="value" inputmode="decimal" value="${e.value ?? ''}"></label>
+    <div id="vdocw" class="vcd" hidden><label class="field"><span>看診醫院<small class="opt">選填</small></span><input name="vclinic" autocomplete="off" placeholder="例如：○○動物醫院"></label>
+      <label class="field"><span>看診醫師<small class="opt">選填</small></span><input name="vdoc" autocomplete="off" placeholder="例如：王醫師"></label></div>
     <label class="field"><span id="tlabel">標題</span><input name="title" value="${esc(e.title)}"></label>
-    <div id="vdocw" hidden><label class="field"><span>看診醫師<small class="opt">選填</small></span><input name="vdoc" autocomplete="off"></label></div>
     <div id="nhome" hidden></div>
     </div>
     <div id="vbox" hidden>
@@ -69,7 +70,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   // 看診（v208）：本次看診／看診醫師／疾病史分格；舊資料從 note 拆出來帶入，儲存時才寫成格子
   const vp = e.type === 'visit' ? visitParts(e) : { doctor: '', hist: [], desc: '', rest: e.note || '' };
   if (e.type === 'visit') f0.note.value = vp.rest;
-  f0.vdesc.value = vp.desc; f0.vdoc.value = vp.doctor;
+  f0.vdesc.value = vp.desc; f0.vdoc.value = vp.doctor; f0.vclinic.value = e.type === 'visit' ? e.clinic || '' : '';
   const hrowHTML = (h = {}) => `<div class="vhedit"><div class="row-between"><input type="date" class="vhd" value="${esc(h.date || '')}"><button type="button" class="btn sm vhdel" aria-label="移除">${ic('trash', 'ic-s')}</button></div>
     <textarea class="autogrow vht" placeholder="內容">${esc(h.text || '')}</textarea></div>`;
   $('#vhist').innerHTML = vp.hist.map(hrowHTML).join('');
@@ -92,10 +93,10 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     // v298 看診：本次看診、疾病史、其他內容各一張卡片；其他類型照舊整張表單一張卡片
     const nHome = vi ? $('#vother') : $('#nhome');
     if (vi) nHome.append($('#nf'), $('#emedia')); else nHome.before($('#nf'), $('#emedia'));
-    if (vi && dateField.parentNode !== $('#vdate')) { dateHome.before(titleField); $('#vdate').appendChild(dateField); }
+    if (vi && dateField.parentNode !== $('#vdate')) { $('#vdocw').after(titleField); $('#vdate').appendChild(dateField); }
     if (!vi && dateField.parentNode === $('#vdate')) { dateHome.after(dateField); $('#nf').before(titleField); }
     const [tl, tp, nl, np] = evFields(ty);
-    $('#tlabel').textContent = tl; $('#nlabel').textContent = nl; $('#nlabel').style.display = vi ? 'none' : ''; f0.note.placeholder = np;
+    $('#tlabel').innerHTML = esc(tl) + (vi ? '<small class="opt">選填</small>' : ''); $('#nlabel').textContent = nl; $('#nlabel').style.display = vi ? 'none' : ''; f0.note.placeholder = np;
     $('#vaxbox').hidden = !vx; $('#routef').hidden = ty !== 'deworm';
     const it = vaxItem(f0.vaxItem.value);
     $('#nextf').hidden = !it;
@@ -133,11 +134,11 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     const fd = new FormData(ev.target);
     e.date = fd.get('date'); e.type = fd.get('type');
     e.title = String(fd.get('title') || '').trim(); e.note = String(fd.get('note') || '').trim();
-    const vdoc = String(fd.get('vdoc') || '').trim(), vdesc = String(fd.get('vdesc') || '').trim();
+    const vclinic = String(fd.get('vclinic') || '').trim(), vdoc = String(fd.get('vdoc') || '').trim(), vdesc = String(fd.get('vdesc') || '').trim();
     const vhist = $$('#vhist .vhedit').map(r => ({ date: r.querySelector('.vhd').value, text: r.querySelector('.vht').value.trim() })).filter(h => h.text || h.date);
     if (e.type === 'visit') {
       if (vhist.some(h => !h.text)) return alert('疾病史有一筆只有日期、沒有內容，請填寫內容或移除');
-      e.doctor = vdoc; e.desc = vdesc; e.hist = vhist;
+      e.doctor = vdoc; e.desc = vdesc; e.hist = vhist; e.clinic = vclinic;
       // v213 費用、下次回診（選填欄位，舊資料沒有）
       const cost = numOf(String(fd.get('vcost') || '').replace(/[,，元\s]/g, '')), nv = String(fd.get('vnext') || '');
       if (cost != null && cost >= 0) e.cost = cost; else delete e.cost;
@@ -147,7 +148,8 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
       // 從看診改成其他類型：格子的內容併回備註，不會不見
       const extra = [vdoc && `看診醫師：${vdoc}`, vdesc && `${fmtDate(e.date)}：${vdesc}`, ...vhist.map(h => `${h.date ? fmtDate(h.date) + '：' : ''}${h.text}`)].filter(Boolean);
       if (e.type !== 'weight' && extra.length && $('#vbox').dataset.used) e.note = [...extra, e.note].filter(Boolean).join('\n');
-      delete e.doctor; delete e.desc; delete e.hist; delete e.cost; delete e.nextVisit;
+      if (vclinic && $('#vbox').dataset.used && e.type !== 'weight') e.title = [vclinic, e.title].filter(Boolean).join(' ');
+      delete e.doctor; delete e.desc; delete e.hist; delete e.cost; delete e.nextVisit; delete e.clinic;
     }
     e.value = e.type === 'weight' ? numOf(fd.get('value')) : null;
     e.isRange = !['weight', 'vaccine', 'deworm'].includes(e.type) && !!fd.get('isRange');
@@ -321,7 +323,7 @@ async function viewEventDetail(id, q = new URLSearchParams()) {
   // 從報告詳情點進來時，再點報告不再帶上一層的來源，避免來回點網址越來越長
   const self = `#/event/${e.id}${from && !/view=paged/.test(from) ? '?from=' + encodeURIComponent(from) : ''}`;
   const when = e.isRange ? `${fmtDate(e.date)} – ${e.endDate ? fmtDate(e.endDate) : '持續中'}` : fmtDate(e.date) + (e.time ? ' ' + e.time : '');
-  const title = isVaxType(e.type) && e.vaxItem ? vaxLabel(e) : e.title || t.label;
+  const title = isVaxType(e.type) && e.vaxItem ? vaxLabel(e) : (e.type === 'visit' ? visitName(e) : e.title) || t.label;
   const sm = evSummary(e);
   render(`<div class="card evhead"><span class="evi" aria-hidden="true">${evIconHTML(e)}</span>
       <div><h2>${esc(title)}</h2><div class="muted">${esc(when)} · ${t.label}${isAbnEvent(e) ? ' <span class="badge bad">異常</span>' : ''}</div>

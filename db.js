@@ -47,8 +47,14 @@ function evTextFix(e) {
   if (Array.isArray(e.tags) && e.tags.some(t => EV_TEXT_FIX.tags[t])) { e.tags = [...new Set(e.tags.map(t => EV_TEXT_FIX.tags[t] || t))]; ch = true; }
   // v319 便便「腹瀉」改名「水便」（症狀的腹瀉不變；使用者自己把腹瀉加回便便選項時不改）
   if (e.type === 'stool' && Array.isArray(e.tags) && e.tags.includes('腹瀉') && !(typeof LOG_CFG !== 'undefined' && LOG_CFG.stool.tags.includes('腹瀉'))) { e.tags = [...new Set(e.tags.map(t => t === '腹瀉' ? '水便' : t))]; ch = true; }
+  // v320 看診的「看診醫院／事由」分成兩格：舊紀錄的標題「成功動物醫院 門診」拆成看診醫院＋事由
+  if (e.type === 'visit' && e.clinic == null && e.title) {
+    const m = String(e.title).trim().match(VISIT_CLINIC_RE);
+    if (m) { e.clinic = m[1].trim(); e.title = m[2].trim(); ch = true; }
+  }
   return ch;
 }
+const VISIT_CLINIC_RE = /^(.*?(?:醫院|診所|醫療中心|醫學中心|hospital|clinic))\s*(.*)$/i;
 async function migrateEvText() {
   const fix = [];
   await tx('events', 'readonly', t => { const rq = t.objectStore('events').openCursor(); rq.onsuccess = () => { const c = rq.result; if (!c) return; const v = c.value; if (evTextFix(v)) fix.push(v); c.continue(); }; });

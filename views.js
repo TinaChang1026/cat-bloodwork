@@ -344,7 +344,7 @@ async function tabOverview(ctx) {
   const todo = [];
   // v213 下次回診：最近一次看診有填下次回診才列出；之後再記一筆看診就算完成
   const lastVisit = events.filter(e => e.type === 'visit').sort((a, b) => b.date.localeCompare(a.date))[0];
-  if (lastVisit?.nextVisit) todo.push({ date: lastVisit.nextVisit, icon: 'hospital', title: '回診', sub: lastVisit.title || '看診', done: c => `<a class="btn ${c} sm" href="#/event/new?cat=${cat.id}&type=visit">已完成</a>` });
+  if (lastVisit?.nextVisit) todo.push({ date: lastVisit.nextVisit, icon: 'hospital', title: '回診', sub: visitName(lastVisit) || '看診', done: c => `<a class="btn ${c} sm" href="#/event/new?cat=${cat.id}&type=visit">已完成</a>` });
   const due = nextDue(ctx);
   if (due) todo.push({ date: due, icon: 'drop', title: '定期血檢', sub: `每 ${cat.recheckMonths} 個月`, done: c => `<a class="btn ${c} sm" href="#/report/new?cat=${cat.id}">已完成</a>` });
   vaxDue(events).forEach(x => todo.push({ date: x.date, icon: evType(x.e.type).icon, title: x.label, sub: evType(x.e.type).label, done: c => `<a class="btn ${c} sm" href="${vaxDoneURL(cat.id, x.e)}">已完成</a>` }));

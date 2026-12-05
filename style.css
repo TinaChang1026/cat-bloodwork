@@ -2186,3 +2186,8 @@ form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄�
 .optfix { flex: none; padding: 0 6px; }
 .optrow.dragging { box-shadow: 0 6px 20px rgba(0,0,0,.18); position: relative; z-index: 2; border-radius: 10px; }
 .optlist.reordering .optrow:not(.dragging) { opacity: .75; }
+
+/* v320 看診：看診醫院（寬）｜看診醫師（窄）並排，事由在下 */
+.vcd { display: grid; grid-template-columns: 3fr 2fr; gap: 10px; }
+.vcd[hidden] { display: none; }
+.vcd > .field { min-width: 0; }
