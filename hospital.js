@@ -220,14 +220,26 @@ function hospMatchCat(pet, cats) {
   return cats.find(c => c.name === base) || cats.find(c => base && (c.name.includes(base) || base.includes(c.name))) || null;
 }
 // 這一筆在這隻貓的資料裡是不是已經有了
-function hospStatus(e, catId, reports, events) {
+// v236 PDF 裡有沒有手機那份還沒有的東西：醫院頁面（依附件名稱「第 N 頁」數）、空白的項目、沒有的其他項目
+function hospNew(e, r, pages) {
+  const have = (pages.get(r.id) || 0);
+  const vals = Object.keys(e.values).filter(k => dupBlank(r.values?.[k])).length
+    + e.extras.filter(x => !(r.extras || []).some(y => String(y.name || '').trim() === String(x.name || '').trim())).length;
+  return { pg: Math.max(0, e.pages.length - have), vals };
+}
+const hospNewTxt = n => [n.pg && `${n.pg} 頁醫院頁面`, n.vals && `${n.vals} 個項目`].filter(Boolean).join('、');
+function hospStatus(e, catId, reports, events, pages = new Map()) {
   if (e.type === 'lab') {
-    if (reports.some(r => r.catId === catId && r.src === e.src)) return { dup: true, txt: '之前匯入過' };
+    const prev = reports.find(r => r.catId === catId && r.src === e.src);
+    if (prev) {   // 之前匯入過，但 PDF 有新的內容（例如頁面被刪掉、同一天多驗了幾項）→ 可以補進去
+      const n = hospNew(e, prev, pages);
+      return n.pg || n.vals ? { dup: false, merge: prev, txt: '之前匯入過，有新的內容', more: hospNewTxt(n) } : { dup: true, txt: '之前匯入過' };
+    }
     const same = reports.filter(r => r.catId === catId && r.date === e.date);
     const hit = same.find(o => { const ks = Object.keys(e.values).filter(k => o.values?.[k] != null && o.values[k] !== '');
       const n = ks.filter(k => String(o.values[k]).trim() === String(e.values[k]).trim()).length; return n >= 3 && n / ks.length >= 0.8; });
     // 手機上已有同一天、數值相同的報告（例如自己拍照建的）：可以只把醫院 PDF 頁面補進那份（v234）
-    if (hit) return { dup: false, merge: hit, txt: '手機上已有這份報告' };
+    if (hit) { const n = hospNew(e, hit, pages); return n.pg || n.vals ? { dup: false, merge: hit, txt: '手機上已有這份報告', more: hospNewTxt(n) } : { dup: true, txt: '已經有這份報告' }; }
     if (same.length) return { dup: false, txt: '同一天已有另一份報告' };
     return { dup: false, txt: '' };
   }
@@ -257,14 +269,16 @@ async function viewHospImport(q) {
   if (!cats.length) { $('#hres').innerHTML = `<div class="note">請先新增貓咪，再匯入。</div>`; $('.hosp-pick').remove(); return; }
   const items = await getItems();
   const prog = m => { const el = $('#hprog'); if (!el) return; el.hidden = !m; el.textContent = m; };
-  let state = null;
+  let state = null, pages = new Map();
   const run = async files => {
     if (!files.length) return;
     $('#hres').innerHTML = ''; prog('讀取 PDF…');
     try { state = await readHospFiles(files, items, prog); }
     catch (e) { prog(''); return alert('讀取失敗：' + e.message + '\n第一次使用需要網路下載 PDF 讀取元件。'); }
     prog('');
-    const [reports, events] = await Promise.all([dbAll('reports'), dbAll('events')]);
+    const [reports, events, photos] = await Promise.all([dbAll('reports'), dbAll('events'), dbAll('photos')]);
+    pages = new Map();   // 每份報告已有幾張醫院 PDF 頁面
+    photos.forEach(ph => { if (/第 \d+ 頁$/.test(ph.name || '')) pages.set(ph.reportId, (pages.get(ph.reportId) || 0) + 1); });
     state.groups.forEach(g => { g.catId = (hospMatchCat(g.pet, cats) || cats.find(c => c.id === catId0) || cats[0]).id; });
     draw(reports, events);
   };
@@ -279,7 +293,7 @@ async function viewHospImport(q) {
       desc = ['看診', e.weight && `體重 ${fmtNum(e.weight)} kg`, e.temp && `體溫 ${e.temp} °C`].filter(Boolean).map(esc).join(' · ')
         + (e.summary ? `<br><small>${esc(e.summary.slice(0, 40))}</small>` : '');
     }
-    if (st.merge) desc += `<br><small class="hosp-merge">勾選＝把醫院 PDF 頁面加進手機上那份${st.merge.title ? `「${esc(st.merge.title)}」` : ''}報告，數值不變，只補上手機沒有的項目與範圍</small>`;
+    if (st.merge) desc += `<br><small class="hosp-merge">可以補上：${esc(st.more)}。勾選＝加進手機上那份${st.merge.title ? `「${esc(st.merge.title)}」` : ''}報告，原本的數值不變，不會多一份</small>`;
     return `<label class="hosp-row${st.dup ? ' dup' : ''}"><input type="checkbox" data-i="${i}" ${st.dup ? '' : 'checked'}>
       <span class="hosp-ic">${ic(isLab ? 'doc' : 'hospital')}</span>
       <span class="hosp-tx"><b>${fmtDate(e.date)}${e.time && !isLab ? ' ' + e.time : ''}</b>${st.txt ? ` <span class="hosp-st">${esc(st.txt)}</span>` : ''}<br>${desc}</span></label>`;
@@ -293,7 +307,7 @@ async function viewHospImport(q) {
           <label class="hosp-cat">存到<select data-g="${gi}">${opts(g.catId)}</select></label></div>
         <div class="muted small">${[labs && `檢驗報告 ${labs} 份`, vis && `看診 ${vis} 次`].filter(Boolean).join('、')}
           <button type="button" class="linkbtn" data-all="${gi}">全選</button><button type="button" class="linkbtn" data-none="${gi}">全不選</button></div>
-        ${g.entries.map((e, i) => entryHTML(e, i, (e._st = hospStatus(e, g.catId, reports, events)))).join('')}
+        ${g.entries.map((e, i) => entryHTML(e, i, (e._st = hospStatus(e, g.catId, reports, events, pages)))).join('')}
       </div>`;
     }).join('') + (state.bad.length ? `<div class="note">這些檔案看不出是醫院提供的檢驗報告或病歷，沒有匯入：${state.bad.map(esc).join('、')}</div>` : '')
       + (state.groups.length ? `<div class="savebar"><button type="button" class="btn primary" id="hgo"></button></div>` : '');
@@ -318,25 +332,11 @@ async function viewHospImport(q) {
         prog(`匯入中 ${i + 1} / ${todo.length}…（正在把 PDF 頁面存成圖片，請停留在這個畫面）`); btn.textContent = `匯入中 ${i + 1} / ${todo.length}…`;
         const now = new Date().toISOString();
         if (e.type === 'lab' && e._st?.merge) {
-          // 補進手機上已有的那份：附件排在原本的後面；數值不改，只補空白的項目、範圍、單位
-          const r = await dbGet('reports', e._st.merge.id);
-          if (!r) continue;
-          const old = await dbByIdx('photos', 'reportId', r.id);
-          let ord = old.reduce((m, p) => Math.max(m, p.order ?? -1), old.length - 1) + 1;
+          // 補進手機上已有的那份（db.js mergeIntoReport）：數值不改，只補空白的；一樣的頁面不重複加
           const imgs = [];
-          for (const p of e.pages) imgs.push({ id: uid(), reportId: r.id, kind: 'image', name: `${e.file.name || 'PDF'} 第 ${p + 1} 頁`, blob: await pdfPageJpeg(e.doc, p + 1), order: ord++ });
-          r.values = { ...(r.values || {}) }; r.ranges = { ...(r.ranges || {}) };
-          for (const [k, v] of Object.entries(e.values)) {
-            if (dupBlank(r.values[k])) { r.values[k] = v; if (e.ranges[k]) r.ranges[k] = e.ranges[k]; if (e.units[k]) r.units = { ...(r.units || {}), [k]: e.units[k] }; }
-            else if (e.ranges[k] && !(r.ranges[k] || []).some(x => x != null && x !== '')) r.ranges[k] = e.ranges[k];
-          }
-          const names = new Set((r.extras || []).map(x => String(x.name || '').trim()));
-          const addEx = e.extras.filter(x => !names.has(String(x.name || '').trim()));
-          if (addEx.length) r.extras = [...(r.extras || []), ...addEx];
-          if (!r.src) r.src = e.src;
-          if (!r.clinic && g.clinic) r.clinic = g.clinic;
-          r.updatedAt = now;
-          await tx(['reports', 'photos'], 'readwrite', t => { t.objectStore('reports').put(r); imgs.forEach(p => t.objectStore('photos').put(p)); });
+          for (const p of e.pages) imgs.push({ kind: 'image', name: `${e.file.name || 'PDF'} 第 ${p + 1} 頁`, blob: await pdfPageJpeg(e.doc, p + 1) });
+          const res = await mergeIntoReport(e._st.merge.id, { values: e.values, ranges: e.ranges, units: e.units, extras: e.extras, src: e.src, clinic: g.clinic }, imgs);
+          if (!res.nAtt && !res.nVal) continue;
           nMerge++;
         } else if (e.type === 'lab') {
           const r = { id: uid(), catId: g.catId, kind: e.kind, title: '', date: e.date, clinic: g.clinic, note: `從醫院 PDF 匯入（${e.runs.join('、')}）`,
@@ -366,7 +366,7 @@ async function viewHospImport(q) {
       return alert(`匯入到一半失敗：${err.message}\n已匯入的不會重複，可以再按一次匯入剩下的。`);
     }
     prog('');
-    toast(`已匯入 ${[nRep && `${nRep} 份報告`, nMerge && `${nMerge} 份補上醫院頁面`, nVis && `${nVis} 次看診`, nW && `${nW} 筆體重`].filter(Boolean).join('、')}`);
+    toast(`已匯入 ${[nRep && `${nRep} 份報告`, nMerge && `${nMerge} 份補上新內容`, nVis && `${nVis} 次看診`, nW && `${nW} 筆體重`].filter(Boolean).join('、')}`);
     const ids = [...new Set(todo.map(x => x.g.catId))];
     location.hash = ids.length === 1 ? catURL(ids[0], { tab: nRep || nMerge ? 'reports' : 'overview' }) : '#/';
   };

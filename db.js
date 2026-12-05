@@ -163,3 +163,40 @@ async function moveMedia(oldId, newId) {
 }
 async function replaceOldEvent(oldId, newId, keepMedia) { if (keepMedia) await moveMedia(oldId, newId); await deleteEvent(oldId); }
 async function replaceOldReport(oldId, newId, keepMedia) { if (keepMedia) await moveMedia(oldId, newId); await deleteReport(oldId); }
+
+// v236 把一份新資料併進已有的報告：數值不改，只補空白的項目、範圍、單位與其他項目；附件排在原本的後面，
+// 大小和原本某個附件一樣的視為同一個檔案不重複加。匯入醫院 PDF 與新增報告的「把附件加進舊的報告」共用
+async function mergeIntoReport(oldId, src, atts = []) {
+  const r = await dbGet('reports', oldId);
+  if (!r) throw new Error('找不到原本的報告');
+  const old = await dbByIdx('photos', 'reportId', oldId);
+  const sizes = new Set(old.map(p => p.blob?.size).filter(Boolean));
+  let ord = old.reduce((m, p) => Math.max(m, p.order ?? -1), old.length - 1) + 1;
+  const puts = [];
+  for (const p of atts) {
+    const sz = p.blob?.size;
+    if (!sz || sizes.has(sz)) continue;
+    sizes.add(sz);
+    puts.push(await freshBlobs({ ...p, id: uid(), reportId: oldId, order: ord++ }));
+  }
+  let nVal = 0;
+  r.values = { ...(r.values || {}) }; r.ranges = { ...(r.ranges || {}) };
+  const blank = v => v === undefined || v === null || String(v).trim() === '';
+  const hasRng = x => (x || []).some(v => v != null && v !== '');
+  for (const [k, v] of Object.entries(src.values || {})) {
+    if (blank(v)) continue;
+    if (blank(r.values[k])) {
+      r.values[k] = v; nVal++;
+      if (hasRng(src.ranges?.[k])) r.ranges[k] = src.ranges[k];
+      if (src.units?.[k]) r.units = { ...(r.units || {}), [k]: src.units[k] };
+    } else if (hasRng(src.ranges?.[k]) && !hasRng(r.ranges[k])) r.ranges[k] = src.ranges[k];
+  }
+  const names = new Set((r.extras || []).map(x => String(x.name || '').trim()));
+  const addEx = (src.extras || []).filter(x => x.name && !names.has(String(x.name).trim()));
+  if (addEx.length) { r.extras = [...(r.extras || []), ...addEx]; nVal += addEx.length; }
+  if (!r.src && src.src) r.src = src.src;
+  if (!r.clinic && src.clinic) r.clinic = src.clinic;
+  r.updatedAt = new Date().toISOString();
+  await tx(['reports', 'photos'], 'readwrite', t => { t.objectStore('reports').put(r); puts.forEach(p => t.objectStore('photos').put(p)); });
+  return { nAtt: puts.length, nVal };
+}

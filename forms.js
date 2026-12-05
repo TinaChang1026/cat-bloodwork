@@ -1003,7 +1003,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     if (review.size && !await askConfirm(`還有 ${review.size} 項待核對，確定要儲存嗎？`, { ok: '仍要儲存' })) { window.scrollTo(0, 0); return; }
     if (bad.length && !await askConfirm(`這些項目不是單純的數字或陰性／陽性：${bad.map(k => itemOf(k)?.abbr || k).join('、')}\n仍要儲存嗎？（不會畫進趨勢圖）`, { ok: '仍要儲存' })) return;
     // 重複報告：同一隻貓、同一天，數值大多相同 → 很可能存過了；同一天同類型 → 提醒可能是同一份的另一頁
-    let replaceOld = null;
+    let replaceOld = null, mergeInto = null;
     const sameDay = (await dbByIdx('reports', 'catId', r.catId)).filter(o => o.id !== r.id && o.date === r.date);
     if (sameDay.length) {
       const score = o => { const ks = Object.keys(r.values).filter(k => o.values?.[k] != null && o.values[k] !== '');
@@ -1018,10 +1018,22 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
           dup ? `${fmtDate(r.date)} 已經有一份${repTitle(old)}，有 ${dup.same} 項${dup.ex ? '結果' : '數值'}完全相同。`
             : `${fmtDate(r.date)} 已經有一份${repTitle(old)}。如果這是同一份報告的另一頁，建議取消，改到原本那份按「編輯」補上。`, [
           { k: 'replace', label: '取代舊的報告', sub: hasFile ? '刪掉舊的那份（含附件），只留這一份' : '刪掉舊的那份，舊的附件搬到這一份', cls: dup ? 'primary' : '' },
+          ...(!id && added.length ? [{ k: 'merge', label: '把附件加進舊的報告', sub: '舊報告的數值不變，只補上它沒有的項目；附件加在原本的後面，一樣的檔案不重複加' }] : []),
           { k: 'new', label: '另外存一份', sub: '兩份都留著', cls: dup ? '' : 'primary' }]);
         if (!k) return;
         if (k === 'replace') replaceOld = old;
+        if (k === 'merge') mergeInto = old;
       }
+    }
+    if (mergeInto) {   // v236 不另存新報告：附件與缺的項目併進舊的那份
+      saving = true; $('#savebtn').disabled = true;
+      try {
+        const res = await mergeIntoReport(mergeInto.id, r, attList());
+        clearTimeout(draftTimer); dirty = false; await clearDraft();
+        toast(res.nAtt || res.nVal ? `已加進舊的報告：${[res.nAtt && `${res.nAtt} 個附件`, res.nVal && `${res.nVal} 個項目`].filter(Boolean).join('、')}` : '舊的報告已經有這些附件和數值，沒有變動');
+        location.hash = `#/report/${mergeInto.id}`;
+      } catch (err) { saving = false; $('#savebtn').disabled = false; alert('儲存失敗：' + err.message); }
+      return;
     }
     saving = true; $('#savebtn').disabled = true;
     try {
