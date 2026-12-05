@@ -61,11 +61,11 @@ const CARE_PRESETS = [
 ];
 // 日常管理可選的圖案（v118）：常用 10 個＋備選 20 個，存在事項的 icon
 const CARE_ICONS = [
-  ['常用', ['cycle', 'filter', 'dropper', 'litcat', 'scissors', 'toothbrush', 'comb', 'bath', 'scoop', 'broom']],
-  ['醫療', ['pills', 'pill', 'syringe', 'stetho', 'medkit', 'heartplus', 'thermo', 'eye', 'ear', 'spray']],
-  ['飲食', ['bowl', 'glass', 'fish', 'can', 'pouch', 'bagfish', 'shrimp', 'bottle', 'leaf']],
+  ['常用', ['cycle', 'filter', 'dropper', 'litcat', 'scissors', 'nailclip', 'toothbrush', 'comb', 'bath', 'scoop', 'broom']],
+  ['醫療', ['pills', 'pill', 'capsule', 'syringe', 'hospital', 'stetho', 'medkit', 'heartplus', 'thermo', 'eye', 'ear', 'spray']],
+  ['飲食', ['bowl', 'fork', 'glass', 'fish', 'can', 'pouch', 'bagfish', 'shrimp', 'bottle', 'leaf']],
   ['生活', ['paw', 'toy', 'ball', 'wand', 'carrier', 'home', 'cake', 'gift', 'camera', 'star',
-    'scale', 'cart2', 'box', 'shield', 'calendar', 'bell', 'clock', 'heart', 'sparkle', 'shapes']],
+    'scale', 'cart2', 'box', 'shield', 'calendar', 'bell', 'clock', 'heart', 'sparkle', 'sparkles', 'shapes']],
 ];
 function openIconPicker(cur, pick, extra, onPhoto) {   // v266 onPhoto：列表最後多一格「照片」，點了開照片圖庫／拍照／選擇檔案
   const ov = document.createElement('div');

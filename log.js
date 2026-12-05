@@ -20,6 +20,8 @@ const LOG_CFG = {
       { k: 'site', label: '輸液部位', opts: ['肩胛骨間', '腹部兩側', '其他'], only: 'fluid' },
       { k: 'reaction', label: '貓咪反應', opts: ['配合', '稍有抗拒', '掙扎'] }] },
 };
+// v267 鏟屎、剪指甲、刷牙、洗澡：記下「做了」就好，不用填內容（備註、照片選填）
+['scoop', 'nail', 'teeth', 'bath'].forEach(k => { LOG_CFG[k] = {}; });
 const LOG_EXTRA = ['color', 'size', 'count', 'severity', 'route', 'site', 'reaction'];
 const isFluid = e => e.type === 'med' && e.route === '皮下輸液';
 const QUICK_TYPES = ['diet', 'water', 'stool', 'urine', 'weight', 'symptom', 'med'];
@@ -55,7 +57,7 @@ const isAbnEvent = e => (e.tags || []).some(t => (LOG_CFG[e.type]?.abn || []).in
 // 「其他」類型可以自己選圖案（v120，選填欄位 icon）
 const evIcon = e => e.type === 'other' && e.icon ? e.icon : evType(e.type).icon;
 // 用面板編輯的類型（期間事件與看診等用完整表單）
-const usesSheet = e => !e.isRange && ['diet', 'water', 'stool', 'urine', 'symptom', 'med', 'other'].includes(e.type);
+const usesSheet = e => !e.isRange && ['diet', 'water', 'stool', 'urine', 'symptom', 'med', 'scoop', 'nail', 'teeth', 'bath', 'other'].includes(e.type);
 
 /* ---------- 快速記錄面板 ---------- */
 async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {

@@ -100,11 +100,15 @@ const EVENT_TYPES = [
   { k: 'urine', label: '尿尿', icon: 'drops' },
   { k: 'weight', label: '體重', icon: 'chart' },
   { k: 'symptom', label: '症狀', icon: 'list' },
-  { k: 'med', label: '用藥', icon: 'pill' },
+  { k: 'med', label: '用藥', icon: 'capsule' },
   { k: 'visit', label: '看診', icon: 'hospital' },
   { k: 'vaccine', label: '疫苗', icon: 'syringe' },
   { k: 'deworm', label: '點藥', icon: 'dropper' },
-  { k: 'treatment', label: '清潔', icon: 'wash' },
+  { k: 'scoop', label: '鏟屎', icon: 'scoop' },   // v267 新增四個日常照護類型（使用者要求）
+  { k: 'nail', label: '剪指甲', icon: 'nailclip' },
+  { k: 'teeth', label: '刷牙', icon: 'toothbrush' },
+  { k: 'bath', label: '洗澡', icon: 'bath' },
+  { k: 'treatment', label: '清潔', icon: 'sparkles' },
   { k: 'other', label: '其他', icon: 'shapes' },
 ];
 const evType = k => EVENT_TYPES.find(t => t.k === k) || EVENT_TYPES[EVENT_TYPES.length - 1];
