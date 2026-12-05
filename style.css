@@ -1819,3 +1819,10 @@ details.ocrerr > div { margin-top: 6px; word-break: break-all; }
 body { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 input, textarea, select, [contenteditable], .vtext, .evnote, .ottext, .infonote, .selectable { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 a, button, img { -webkit-touch-callout: none; }
+
+/* v217 「用掉 1」的選擇面板、日曆的物品異動列 */
+.usechoice { display: flex; flex-direction: column; gap: 10px; margin: 12px 0 4px; }
+.usechoice .btn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 14px; min-height: 60px; }
+.usechoice .btn small { font-size: 13px; opacity: .85; font-weight: 400; -webkit-text-stroke-width: 0; }
+button.evrow { width: 100%; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; font: inherit; text-align: left; cursor: pointer; }
+.evrow .chevr { align-self: center; color: var(--text-2); }

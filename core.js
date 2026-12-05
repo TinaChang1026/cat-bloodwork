@@ -99,6 +99,7 @@ function toast(msg) {
 let objectURLs = [];
 function blobURL(b) { const u = URL.createObjectURL(b); objectURLs.push(u); return u; }
 function render(html, { title = '貓咪', back = null, action = null } = {}) {
+  window._formDirty = false;
   if (back) back = backTo(back);
   const old = objectURLs; objectURLs = [];
   setTimeout(() => old.forEach(u => URL.revokeObjectURL(u)), 5000);  // 等舊圖片不再載入再釋放
@@ -289,8 +290,25 @@ async function vaxOverdue() {
   return out;
 }
 // 每天第一次打開 app 時跳出一次，直到記錄完成或選「不再提醒」
+/* v217 正在進行、不能被更新或提醒打斷的工作（匯入醫院 PDF、刪除重複、清除資料…）；辨識（reportBusy）、Dropbox 備份還原（_dbxBusy）另有旗標 */
+const appTasks = new Set();
+async function withTask(label, fn) { appTasks.add(label); try { return await fn(); } finally { appTasks.delete(label); } }
+function busyWhy() {
+  if (window.reportBusy) return '正在辨識報告，完成後再更新。';
+  if (typeof _dbxBusy !== 'undefined' && _dbxBusy) return '正在備份或還原資料，完成後再更新。';
+  if (appTasks.size) return `正在${[...appTasks][0]}，完成後再更新。`;
+  return '';
+}
+// 一般表單（事件、物品、貓咪資料…）有改過還沒儲存：更新前要先問（新增報告另有草稿，不算）
+window._formDirty = false;
+document.addEventListener('input', e => { if (e.target.closest && e.target.closest('form#f:not(.rform), .sheet form')) window._formDirty = true; }, true);
+let _vaxPopRun = false;
 async function vaxDailyPopup(force = false) {
-  if ($('.sheet-ov') || document.body.classList.contains('formmode') || window.reportBusy) return;
+  if (_vaxPopRun || $('.sheet-ov') || document.body.classList.contains('formmode') || window.reportBusy || busyWhy() || /^#\/(restore|import|dups)/.test(location.hash)) return;
+  _vaxPopRun = true;
+  try { await vaxDailyPopup1(force); } finally { _vaxPopRun = false; }
+}
+async function vaxDailyPopup1(force) {
   const t = today();
   if (!force && (await dbGet('kv', 'vaxShown').catch(() => null)) === t) return;
   const list = await vaxOverdue();

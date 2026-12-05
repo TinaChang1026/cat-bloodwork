@@ -19,21 +19,35 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     const bar = document.createElement('div');
     bar.id = 'updbar'; bar.setAttribute('role', 'status');
     bar.innerHTML = `<span>有新版本可以使用</span><button type="button" class="btn primary">更新</button><button type="button" class="x" aria-label="稍後">✕</button>`;
-    $('.btn', bar).onclick = async () => {
-      if (window.reportBusy) return alert('正在辨識報告，完成後再更新。');
-      $('.btn', bar).disabled = true;
-      await window.flushDraft?.();   // 新增到一半的報告先存成草稿，更新後可以接著做
-      wantReload = true; w.postMessage('skipWaiting');
+    // v217 更新前：正在辨識、備份還原、匯入等工作時不更新；一般表單有沒儲存的修改先問；報告草稿要確定存成功才更新；
+    // 失敗或 10 秒沒換成新版就恢復按鈕可以再按（原本草稿存檔出錯時按鈕會一直停用）
+    const btn = $('.btn', bar);
+    btn.onclick = async () => {
+      const why = busyWhy();
+      if (why) return alert(why);
+      if (window._formDirty && !await askConfirm('目前的編輯還沒儲存，更新後會遺失。', { ok: '仍要更新', cancel: '先不要' })) return;
+      btn.disabled = true;
+      try {
+        if (window.flushDraft && (await window.flushDraft()) === false) throw new Error('報告草稿沒有存成功');
+        if (busyWhy()) throw new Error(busyWhy());
+        const target = (swReg && swReg.waiting) || w;
+        wantReload = true; target.postMessage('skipWaiting');
+        setTimeout(() => { if (!reloading) { wantReload = false; btn.disabled = false; toast('更新沒有完成，請再按一次「更新」'); } }, 10000);
+      } catch (e) {
+        wantReload = false; btn.disabled = false;
+        alert('先不更新：' + e.message + '\n請稍後再按一次「更新」。');
+      }
     };
     $('.x', bar).onclick = () => bar.remove();
     document.body.appendChild(bar);
   };
-  let wantReload = false, reloading = false;   // 只有按了「更新」才重新載入（第一次安裝不必）
+  let wantReload = false, reloading = false, swReg = null;   // 只有按了「更新」才重新載入（第一次安裝不必）
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!wantReload || reloading) return;
     reloading = true; location.reload();
   });
   navigator.serviceWorker.register('sw.js').then(reg => {
+    swReg = reg;
     if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
     reg.addEventListener('updatefound', () => {
       const w = reg.installing;

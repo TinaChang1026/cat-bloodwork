@@ -104,7 +104,7 @@ async function tabWeight(ctx, q) {
 }
 
 /* ---------- 從下方滑出的快速記錄面板 ---------- */
-async function openWeightSheet(catId, existing) {
+async function openWeightSheet(catId, existing, stay = false) {   // stay：存完留在原頁（日曆裡直接改）
   const cats = sortCats(await dbAll('cats'));
   const u = await weightUnit(), U = W_UNITS[u];
   let cur = existing ? existing.catId : catId;
@@ -159,6 +159,6 @@ async function openWeightSheet(catId, existing) {
     if (dup !== 'new') await replaceOldEvent(dup.id, ev.id, true);
     close(); toast(dup !== 'new' ? '已取代舊紀錄' : '已儲存');
     const target = catURL(cur, { tab: 'weight' });
-    if (location.hash === target) route(); else location.hash = target;
+    if (stay || location.hash === target) route(); else location.hash = target;
   };
 }

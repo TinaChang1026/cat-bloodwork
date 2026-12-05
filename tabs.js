@@ -134,8 +134,12 @@ async function tabCalendar(ctx, q) {
   const putDue = (by, d, x) => { (by[d] ||= []).push(x); if (d < t) (by[t] ||= []).push(x); };
   vx.forEach(x => putDue(vxBy, x.date, x));
   // 日常管理的下次日期（v209），和疫苗／驅蟲一樣標鈴鐺、可以按已完成
-  const cares = (await dbAll('supplies')).filter(s => isCare(s) && nextCycle(s) && careFor(s, id)), careBy = {};
+  const allSup = await dbAll('supplies');
+  const cares = allSup.filter(s => isCare(s) && nextCycle(s) && careFor(s, id)), careBy = {};
   cares.forEach(s => putDue(careBy, nextCycle(s), s));
+  // v217 物品的增減（用掉、開封、補貨、日常管理用掉、改數量）：適用這隻貓或共用的物品
+  const mvBy = {};
+  allSup.filter(s => !isCare(s) && careFor(s, id)).forEach(s => (s.moves || []).forEach(m => (mvBy[m.date] ||= []).push({ s, m })));
   let cells = '';
   for (let i = 0; i < startDow; i++) cells += '<span></span>';
   for (let d = 1; d <= nDays; d++) {
@@ -145,6 +149,7 @@ async function tabCalendar(ctx, q) {
     x?.e.forEach(e => icons.push(evType(e.type).icon));
     if (ds === due) icons.push('clock');
     if (vxBy[ds] || careBy[ds]) icons.push('bell');
+    if (mvBy[ds]) icons.push('parcel');
     const inr = ctx.events.some(e => e.isRange && e.date < ds && ds <= (e.endDate || t));
     cells += `<a class="day ${ds === sel ? 'sel' : ''} ${ds === t ? 'today' : ''} ${inr ? 'inr' : ''}" href="${catURL(id, { tab: 'calendar', month, day: ds })}">
       <span class="dn">${d}</span><span class="dic">${[...new Set(icons)].slice(0, 3).map(n => icOf(n)).join('')}</span></a>`;
@@ -160,9 +165,11 @@ async function tabCalendar(ctx, q) {
     + (vxBy[sel] || []).map(x => `<div class="evrow"><span class="evi">${ic('bell')}</span><div style="flex:1"><b>預定：${esc(x.label)}</b>
         <div class="muted">${vaxDueTxt(x.date)}</div></div><a class="btn ${x.date <= t ? 'primary' : 'tint'} sm" href="${vaxDoneURL(id, x.e)}">已完成</a></div>`).join('')
     + (careBy[sel] || []).map(s => `<div class="evrow"><span class="evi">${icOf(s.icon || 'cycle')}</span><div style="flex:1"><b>預定：${esc(s.name)}</b>
-        <div class="muted">日常管理・${vaxDueTxt(sel)}</div></div><button type="button" class="btn ${daysBetween(t, sel) <= 3 ? 'primary' : 'tint'} sm" data-caredone="${s.id}">已完成</button></div>`).join('');
+        <div class="muted">日常管理・${vaxDueTxt(sel)}</div></div><button type="button" class="btn ${daysBetween(t, sel) <= 3 ? 'primary' : 'tint'} sm" data-caredone="${s.id}">已完成</button></div>`).join('')
+    + (mvBy[sel] || []).sort((a, b) => (a.m.time || '').localeCompare(b.m.time || '')).map(({ s, m }) => `<button type="button" class="evrow mvrow" data-mv="${s.id}|${m.id}"><span class="evi">${icOf(supplyCat(s.cat).icon)}</span>
+        <div style="flex:1"><b>${esc(supName(s))}</b><div class="muted">${esc(moveTxt(m, s.unit || supplyCat(s.cat).unit))}${m.time && m.date === today() ? ' · ' + m.time : ''}</div></div>${ic('chevr', 'ic-s chevr')}</button>`).join('');
   const monthEvents = ctx.events.filter(e => e.date.startsWith(month) || (e.isRange && e.date <= `${month}-31` && (e.endDate || t) >= `${month}-01`));
-  const legend = [...EVENT_TYPES, ...REPORT_KINDS.filter(k => ctx.reports.some(r => (r.kind || 'blood') === k.k)), { icon: 'clock', label: '建議血檢日' }, { icon: 'bell', label: '預定（疫苗、驅蟲、日常管理）' }]
+  const legend = [...EVENT_TYPES, ...REPORT_KINDS.filter(k => ctx.reports.some(r => (r.kind || 'blood') === k.k)), { icon: 'clock', label: '建議血檢日' }, { icon: 'bell', label: '預定（疫苗、驅蟲、日常管理）' }, ...(Object.keys(mvBy).some(d => d.startsWith(month)) ? [{ icon: 'parcel', label: '物品增減' }] : [])]
     .map(t => `<span class="lg">${icOf(t.icon, 'ic-s')} ${t.label}</span>`).join('')
     + (monthEvents.some(e => e.isRange) ? '<span class="lg">▁ 期間進行中</span>' : '');
   return {
@@ -183,6 +190,15 @@ async function tabCalendar(ctx, q) {
     after() {
       $('#calpick').onclick = () => openMonthPicker(ctx, y, m, mon => catURL(id, { tab: 'calendar', month: mon, day: sel }));
       $$('[data-caredone]').forEach(x => x.onclick = async () => { const s = await dbGet('supplies', x.dataset.caredone); if (s) openCareDone(s, () => route()); });
+      // v217 日曆裡的體重直接開體重面板（改、刪都留在日曆），不跳到體重頁
+      $$('#app a.evrow').forEach(a => {
+        const h = a.getAttribute('href') || a.dataset.lkh || '', mm = h.match(/[?&]edit=([^&]+)/);
+        if (mm && /(sec|tab)=weight/.test(h)) a.onclick = async e => { e.preventDefault(); const ev = await dbGet('events', decodeURIComponent(mm[1])); if (ev) openWeightSheet(ev.catId, ev, true); };
+      });
+      $$('[data-mv]').forEach(x => x.onclick = async () => {
+        const [sid, mid] = x.dataset.mv.split('|'), s = await dbGet('supplies', sid), m = (s?.moves || []).find(z => z.id === mid);
+        if (m) openMoveSheet(s, m, () => route());
+      });
     },
   };
 }

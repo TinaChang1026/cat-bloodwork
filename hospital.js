@@ -302,7 +302,7 @@ async function viewHospImport(q) {
     $('#hres').onchange = e => { if (e.target.type === 'checkbox') count(); };
     count();
     const go = $('#hgo');
-    if (go) go.onclick = () => save(go);
+    if (go) go.onclick = () => withTask('匯入醫院 PDF', () => save(go));
   };
   const save = async btn => {
     btn.disabled = true;

@@ -79,12 +79,12 @@ async function viewDups() {
     if (!chosen.length) return;
     if (!await askConfirm(`要刪除 ${chosen.length} 筆重複的資料嗎？（連同它們的附件）\n刪除後無法在 app 裡復原。`, { ok: '刪除', danger: true })) return;
     btn.disabled = true;
-    try {
+    await withTask('刪除重複的資料', async () => { try {
       for (const [i, c] of chosen.entries()) {
         btn.textContent = `刪除中 ${i + 1} / ${chosen.length}…`;
         if (c.s === 'reports') await deleteReport(c.id); else await deleteEvent(c.id);
       }
-    } catch (e) { alert('刪除到一半失敗：' + e.message); }
+    } catch (e) { alert('刪除到一半失敗：' + e.message); } });
     toast(`已刪除 ${chosen.length} 筆`);
     viewDups();
   };

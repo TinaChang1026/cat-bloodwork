@@ -491,7 +491,11 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   if ($('#tonext')) $('#tonext').onclick = () => goStep(2);
   if (id) $('#del').onclick = async () => {
     if (!await askConfirm(`確定刪除 ${fmtDate(r.date)} 的報告？（附件一起刪除）`, { ok: '刪除', danger: true })) return;
-    await deleteReport(id); toast('已刪除'); { const b = backTo(catURL(r.catId, { tab: 'reports', view: 'list' }), id); goReplace(/view=paged/.test(b) ? catURL(r.catId, { tab: 'reports', view: 'list' }) : b); }
+    await deleteReport(id); toast('已刪除');
+    { // 上一頁是這份報告的詳情：回到詳情的來源（例如日曆，v217），沒有來源就回報告列表
+      const list = catURL(r.catId, { tab: 'reports', view: 'list' }), b = backTo(list, id);
+      const fm = /view=paged/.test(b) ? new URLSearchParams(b.split('?')[1] || '').get('from') : null;
+      goReplace(!/view=paged/.test(b) ? b : fm && /^#\/(cal|cat\/|rec\?sec=(daily|visits|all)|event\/)/.test(fm) ? fm : list); }
   };
   $('#scset').onclick = openShortcutHelp;
   $$('[data-other]').forEach(b => b.onclick = () => {
@@ -845,9 +849,9 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   });
   const flushDraft = async () => {
     clearTimeout(draftTimer);
-    if (id || !dirty || !$('#f.rform')) return;
+    if (id || !dirty || !$('#f.rform')) return true;
     await freshP;   // 從草稿恢復的附件要先另存成新的，才能再寫回草稿
-    try { await tx('kv', 'readwrite', t => t.objectStore('kv').put(collectDraft(), 'draft'), { quiet: true }); } catch (e) { console.error(e); }
+    try { await tx('kv', 'readwrite', t => t.objectStore('kv').put(collectDraft(), 'draft'), { quiet: true }); return true; } catch (e) { console.error(e); return false; }   // v217 回傳是否存成功（更新前要確認）
   };
   const saveDraft = () => { if (id) return; dirty = true; clearTimeout(draftTimer); draftTimer = setTimeout(flushDraft, 700); };
   window.flushDraft = flushDraft;

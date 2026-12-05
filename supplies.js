@@ -113,13 +113,53 @@ function setBatches(s, list) {
   s.expiry = s.batches.find(b => b.expiry)?.expiry || '';
   return s;
 }
-// 用掉 n 份，從最早到期的那批開始扣；回傳實際扣了多少
-function useStock(s, n) {
-  const list = batchesOf(s);
+// 用掉 n 份，從最早到期的那批開始扣（exp 有給時先扣那個效期的批）；回傳扣了哪些 [{ expiry, qty: 負數 }]
+const firstExp = (list, exp) => exp == null ? list : [...list.filter(b => (b.expiry || '') === exp), ...list.filter(b => (b.expiry || '') !== exp)];
+function takeParts(s, n, exp) {
+  const list = batchesOf(s), parts = [];
   let left = n;
-  for (const b of list) { const d = Math.min(b.qty, left); b.qty -= d; left -= d; if (left <= 0) break; }
+  for (const b of firstExp(list, exp)) { const d = Math.min(b.qty, left); if (d > 0) { b.qty -= d; left -= d; parts.push({ expiry: b.expiry || '', qty: -d }); } if (left <= 0) break; }
   setBatches(s, list);
-  return n - left;
+  return parts;
+}
+// 回傳實際扣了多少
+function useStock(s, n) { return -takeParts(s, n).reduce((t, p) => t + p.qty, 0); }
+
+/* v217 庫存異動紀錄：moves [{ id, date, time, kind, qty, parts: [{ expiry, qty }], note, open, openExp, prevOpen, prevExp }]（選填，最多 300 筆）
+   kind：use 用掉、open 開封、restock 補貨、care 日常管理完成時用掉、adjust 編輯頁改數量、add 新增品項。
+   日曆列出每一筆，可以刪掉記錯的（undoMove 把庫存改回去）。舊資料沒有 moves。 */
+function addMove(s, m) {
+  s.moves = [...(s.moves || []), { id: uid(), date: today(), time: nowTime(), ...m }].slice(-300);
+}
+// 編輯頁改了各批數量：依效期算出差多少
+function batchDiff(oldS, newS) {
+  const m = new Map();
+  batchesOf(oldS).forEach(b => m.set(b.expiry || '', (m.get(b.expiry || '') || 0) - b.qty));
+  batchesOf(newS).forEach(b => m.set(b.expiry || '', (m.get(b.expiry || '') || 0) + b.qty));
+  return [...m].map(([expiry, qty]) => ({ expiry, qty: Math.round(qty * 100) / 100 })).filter(p => p.qty);
+}
+function undoMove(s, m) {
+  if ((m.parts || []).length) {
+    const list = batchesOf(s);
+    for (const p of m.parts) {
+      if (p.qty < 0) list.push({ qty: -p.qty, expiry: p.expiry });
+      else { let left = p.qty; for (const b of firstExp(list, p.expiry)) { const d = Math.min(b.qty, left); b.qty -= d; left -= d; if (left <= 0) break; } }
+    }
+    setBatches(s, list);
+  }
+  if (m.kind === 'open' && s.openedAt === m.date) { s.openedAt = m.prevOpen || ''; if (m.prevExp != null) s.openedExp = m.prevExp; else delete s.openedExp; }
+  if (m.open && !s.openedAt) { s.openedAt = m.open; if (m.openExp != null) s.openedExp = m.openExp; }   // 用完的是開封的那份：改回開封中
+  if (m.kind === 'restock' && s.buys) { const i = s.buys.map(b => b.at === m.date && numOf(b.qty) === m.qty).lastIndexOf(true); if (i >= 0) s.buys = s.buys.filter((_, j) => j !== i); }
+  s.moves = (s.moves || []).filter(x => x.id !== m.id);
+}
+function moveTxt(m, unit) {
+  const n = fmtNum(Math.abs(m.qty || 0)) + ' ' + (unit || '');
+  return m.kind === 'use' ? `用掉 ${n}${m.open ? '（開封的那一份）' : ''}`
+    : m.kind === 'open' ? '開封'
+    : m.kind === 'restock' ? `補貨 +${n}`
+    : m.kind === 'care' ? `${m.note || '日常管理'}用掉 ${n}`
+    : m.kind === 'add' ? `新增品項 ${n}`
+    : m.qty ? `數量調整 ${m.qty > 0 ? '+' : '−'}${n}` : '修改各批效期';
 }
 const expTag = exp => {
   if (!exp) return null;
@@ -356,29 +396,112 @@ async function viewSupplies(q) {
     const id = b.closest('.sup').dataset.id, s = await dbGet('supplies', id), act = b.dataset.act;
     if (act === 'done') return openCareDone(s, () => viewSupplies(q));
     if (act === 'restock') return openRestock(s, () => viewSupplies(q));
-    const wasOpen = act === 'use' && !!s.openedAt;
-    if (act === 'use') {
-      useStock(s, 1);
-      if (wasOpen) s.openedAt = '';   // v192 開封的那一份用掉了，清除開封日期
-      if (!(wasOpen && s.stock > 0)) toast(s.stock > 0 ? `用掉 1 ${s.unit || supplyCat(s.cat).unit}，還剩 ${fmtNum(s.stock)}` : `${supName(s)} 用完了`);
-    }
-    if (act === 'open') { s.openedAt = today(); toast('已記錄開封日期'); }
+    if (act === 'use') return openUseSheet(s, () => viewSupplies(q), { catLow, tagLow, brandLow });
+    if (act === 'open') { addMove(s, { kind: 'open', qty: 0, prevOpen: s.openedAt || '', prevExp: s.openedExp }); s.openedAt = today(); s.openedExp = batchesOf(s)[0]?.expiry || ''; toast('已記錄開封日期'); }
     await dbPut('supplies', s);
-    if (act === 'use' && lowByOf(s) === 'cat' && s.stock > 0) {
-      const t = catTotals(await dbAll('supplies'), catLow)[s.cat];
-      if (t && t.isLow) toast(`${supplyCat(s.cat).label}合計剩 ${fmtNum(t.total)} ${t.unit}，該補貨了`);
-    }
-    if (act === 'use' && remTags(s).length && s.stock > 0) {
-      const tt = tagTotals(await dbAll('supplies'), tagLow), lows = remTags(s).filter(k => tt[k]?.isLow);
-      if (lows.length) toast(lows.map(k => lowMsg(k, tt[k])).join('；'));
-    }
-    if (act === 'use' && brandOf(s) && s.stock > 0) {
-      const t = brandTotals(await dbAll('supplies'), brandLow)[brandOf(s)];
-      if (t && t.isLow) toast(lowMsg(t.name, t));
-    }
     const y = window.scrollY; await viewSupplies(q); window.scrollTo(0, y);
-    if (wasOpen && s.stock > 0) openNextOpen(s, () => viewSupplies(q));
   });
+}
+
+/* v217 日曆點一筆物品異動：看內容、刪除記錯的（庫存改回去） */
+function openMoveSheet(s, m, after) {
+  const unit = s.unit || supplyCat(s.cat).unit;
+  const undoTxt = m.kind === 'open' ? (s.openedAt === m.date ? `開封日期會改回${m.prevOpen ? ' ' + sDate(m.prevOpen) : '沒有開封'}。` : '目前的開封日期不是這一天，只刪除這筆紀錄。')
+    : m.qty < 0 ? `庫存會加回 ${fmtNum(-m.qty)} ${unit}${m.open && !s.openedAt ? '，並改回開封中' : ''}。`
+    : m.qty > 0 ? `庫存會扣回 ${fmtNum(m.qty)} ${unit}。` : '各批效期會改回原本的。';
+  const ov = document.createElement('div');
+  ov.className = 'sheet-ov';
+  ov.innerHTML = `<div class="sheet rstock" role="dialog" aria-label="物品異動"><div class="grab"></div>
+    <h2 style="margin:0 0 4px">${esc(supName(s))}</h2>
+    <p style="margin:0 0 4px"><b>${esc(moveTxt(m, unit))}</b></p>
+    <p class="muted small" style="margin:0 0 8px">${sDate(m.date)}${m.time ? ' ' + m.time : ''}・目前 ${fmtNum(numOf(s.stock) || 0)} ${esc(unit)}</p>
+    <p class="muted small" style="margin:0 0 10px">記錯了可以刪除這筆，${undoTxt}</p>
+    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">關閉</button><a class="btn tint" href="#/supply/${s.id}/edit">編輯物品</a></div>
+    <button type="button" class="btn danger block" data-a="del" style="margin-top:10px">刪除這筆紀錄</button>
+  </div>`;
+  document.body.appendChild(ov);
+  requestAnimationFrame(() => ov.classList.add('on'));
+  const close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
+  ov.addEventListener('click', async e => {
+    if (e.target === ov || e.target.closest('[data-a=cancel]')) return close();
+    if (!e.target.closest('[data-a=del]')) return;
+    if (!await askConfirm(`刪除「${moveTxt(m, unit)}」這筆紀錄？${undoTxt}`, { ok: '刪除', danger: true })) return;
+    const cur = await dbGet('supplies', s.id), mm = (cur?.moves || []).find(z => z.id === m.id);
+    if (!mm) return close();
+    undoMove(cur, mm);
+    await dbPut('supplies', cur);
+    toast('已刪除'); close();
+    if (after) { const y = window.scrollY; await after(); window.scrollTo(0, y); }
+  });
+}
+
+/* v217「用掉 1」先問：開封了（記開封日期，數量不變）還是用完了（數量 −1）。
+   有開封日期時，用完的是開封的那一份：從開封時那批扣、清除開封日期，還有剩再問要不要開下一個（v192）。 */
+function openUseSheet(s, after, lows = {}) {
+  const unit = s.unit || supplyCat(s.cat).unit, opened = !!s.openedAt;
+  const ov = document.createElement('div');
+  ov.className = 'sheet-ov';
+  ov.innerHTML = `<form class="sheet rstock" role="dialog" aria-label="用掉 1"><div class="grab"></div>
+    <h2 style="margin:0 0 4px">${esc(supName(s))}</h2>
+    <p class="muted small" style="margin:0 0 8px">目前 ${fmtNum(numOf(s.stock) || 0)} ${esc(unit)}${opened ? `，${sDate(s.openedAt)} 開封的那一份還在用` : ''}</p>
+    ${dateRow('日期', 'd', today())}
+    <div class="usechoice">
+      <button type="button" class="btn tint block" data-a="open"><b>${opened ? '又開了一份' : '開封了'}</b><small>${opened ? '開封日期改成上面的日期，數量不變' : '記錄開封日期，數量不變'}</small></button>
+      <button type="button" class="btn primary block" data-a="use"><b>用完了（−1）</b><small>${opened ? '開封的那一份用完：數量 −1、清除開封日期' : `數量 −1，剩 ${fmtNum(Math.max(0, (numOf(s.stock) || 0) - 1))} ${esc(unit)}`}</small></button>
+    </div>
+    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button></div>
+  </form>`;
+  document.body.appendChild(ov);
+  requestAnimationFrame(() => ov.classList.add('on'));
+  const f = ov.querySelector('form'), el = n => f.elements.namedItem(n), close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
+  const sync = () => { $$('.dclr', f).forEach(b => { b.hidden = !el(b.dataset.clr).value; }); $$('.usechoice button', f).forEach(b => { b.disabled = !el('d').value; }); };
+  $$('.dclr', f).forEach(b => b.onclick = () => { el(b.dataset.clr).value = ''; sync(); });
+  f.addEventListener('input', sync); f.addEventListener('change', sync); sync();
+  f.onsubmit = e => e.preventDefault();
+  let busy = false;
+  ov.addEventListener('click', async e => {
+    if (e.target === ov || e.target.closest('[data-a=cancel]')) return close();
+    const b = e.target.closest('[data-a=open], [data-a=use]');
+    if (!b || busy) return;
+    const d = el('d').value; if (!d) return;
+    busy = true;
+    const cur = await dbGet('supplies', s.id);
+    if (!cur) return close();
+    const wasOpen = !!cur.openedAt;
+    if (b.dataset.a === 'open') {
+      addMove(cur, { kind: 'open', date: d, qty: 0, prevOpen: cur.openedAt || '', prevExp: cur.openedExp });
+      cur.openedAt = d; cur.openedExp = batchesOf(cur)[0]?.expiry || '';
+      await dbPut('supplies', cur); toast(`已記錄開封日期 ${sDate(d)}`);
+    } else {
+      if (!(numOf(cur.stock) > 0)) { busy = false; return toast('已經沒有庫存了'); }
+      const parts = takeParts(cur, 1, wasOpen ? (cur.openedExp ?? null) : null);
+      addMove(cur, { kind: 'use', date: d, qty: -1, parts, ...(wasOpen ? { open: cur.openedAt, openExp: cur.openedExp } : {}) });
+      if (wasOpen) { cur.openedAt = ''; delete cur.openedExp; }
+      await dbPut('supplies', cur);
+      if (!(wasOpen && cur.stock > 0)) toast(cur.stock > 0 ? `用掉 1 ${unit}，還剩 ${fmtNum(cur.stock)}` : `${supName(cur)} 用完了`);
+      await lowToast(cur, lows);
+    }
+    close();
+    if (after) { const y = window.scrollY; await after(); window.scrollTo(0, y); }
+    if (b.dataset.a === 'use' && wasOpen && cur.stock > 0) openNextOpen(cur, after);
+  });
+}
+// 用掉之後合計不足的提示（類別、標籤、品牌）
+async function lowToast(s, { catLow, tagLow, brandLow } = {}) {
+  if (!(s.stock > 0)) return;
+  const all = await dbAll('supplies');
+  if (lowByOf(s) === 'cat') {
+    const t = catTotals(all, catLow || await getCatLow())[s.cat];
+    if (t && t.isLow) toast(`${supplyCat(s.cat).label}合計剩 ${fmtNum(t.total)} ${t.unit}，該補貨了`);
+  }
+  if (remTags(s).length) {
+    const tt = tagTotals(all, tagLow || await getTagLow()), lows = remTags(s).filter(k => tt[k]?.isLow);
+    if (lows.length) toast(lows.map(k => lowMsg(k, tt[k])).join('；'));
+  }
+  if (brandOf(s)) {
+    const t = brandTotals(all, brandLow || await getBrandLow())[brandOf(s)];
+    if (t && t.isLow) toast(lowMsg(t.name, t));
+  }
 }
 
 /* v192 用掉開封的那一份後：問要不要開封下一個（記開封日期） */
@@ -404,7 +527,8 @@ function openNextOpen(s, after) {
     const d = el('openedAt').value; if (!d) return;
     const cur = await dbGet('supplies', s.id);
     if (!cur) return close();
-    cur.openedAt = d;
+    addMove(cur, { kind: 'open', date: d, qty: 0, prevOpen: cur.openedAt || '', prevExp: cur.openedExp });
+    cur.openedAt = d; cur.openedExp = batchesOf(cur)[0]?.expiry || '';
     await dbPut('supplies', cur);
     toast('已記錄開封日期');
     close();
@@ -504,7 +628,7 @@ async function openCareDone(s, after) {
     await dbPut('supplies', cur);
     for (const u of used) {
       const x = await dbGet('supplies', u.id);
-      if (x) { useStock(x, u.qty); await dbPut('supplies', x); }
+      if (x) { const parts = takeParts(x, u.qty); addMove(x, { kind: 'care', date: d, qty: -u.qty, parts, note: s.name }); await dbPut('supplies', x); }
     }
     let msg = `已完成，下次 ${sDate(nextCycle(cur))}`;
     if (useOwn) msg += `，備品剩 ${fmtNum(cur.stock)} ${cur.unit || ''}`;
@@ -561,6 +685,7 @@ async function openRestock(s, after) {
     setBatches(cur, [...batchesOf(cur), { qty: q, expiry: exp }]);
     cur.lastExp = exp;
     cur.buys = [...(cur.buys || []), { at: today(), qty: q, expiry: exp }].slice(-50);
+    addMove(cur, { kind: 'restock', qty: q, parts: [{ expiry: exp || '', qty: q }] });
     await dbPut('supplies', cur);
     toast(`已補貨 ${fmtNum(q)} ${cur.unit || unit}，共 ${fmtNum(cur.stock)}`);
     close();
@@ -1008,6 +1133,11 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     e.preventDefault();
     const o = collect();
     if (!o.name) return toast('請先填款式／名稱');
+    // v217 數量或開封日期有改：記一筆異動，日曆看得到
+    const diff = batchDiff(isNew ? {} : s, o), dq = Math.round(diff.reduce((t, p) => t + p.qty, 0) * 100) / 100;
+    if (diff.length) addMove(o, { kind: isNew ? 'add' : 'adjust', qty: dq, parts: diff });
+    if (o.openedAt && o.openedAt !== (s.openedAt || '')) { addMove(o, { kind: 'open', date: o.openedAt, qty: 0, prevOpen: s.openedAt || '', prevExp: s.openedExp }); o.openedExp = batchesOf(o)[0]?.expiry || ''; }
+    if (!o.openedAt) delete o.openedExp;
     await dbPut('supplies', o); await saveCatLow(o); await saveTagLow(o); await saveBrandLow(o); await syncTwins(o);
     const ld = await getLowDef(), nd = { lowBy: o.lowBy, lowAt: o.lowAt ?? null };
     if (JSON.stringify(ld[o.cat]) !== JSON.stringify(nd)) await dbPut('kv', { ...ld, [o.cat]: nd }, 'supLowDef');
