@@ -381,7 +381,7 @@ function rangeFrom(range) {
 }
 // 列表裡的內容摘要：看診紀錄用整理過的一句話（v113，不顯示醫院原文裡的「看診醫師：」「2026/11/20：」），其他照原文
 const noteLine = e => {
-  const t = e.type === 'visit' && typeof visitSummary === 'function' ? visitSummary(e.note || '', e.date) || e.note : e.note;
+  const t = e.type === 'visit' && typeof visitSummary === 'function' ? visitSummary(e) || e.note : e.note;
   return t ? `<div class="muted clamp">${esc(t)}</div>` : '';
 };
 function eventRow(e) {

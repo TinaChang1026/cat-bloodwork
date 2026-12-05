@@ -4,7 +4,7 @@
 /* ================= 事件表單 ================= */
 // 各類型的欄位名稱（看診的備註＝診斷紀錄）
 const EV_FIELDS = {
-  visit: ['看診醫院／事由', '例如：成功動物醫院 門診', '診斷紀錄', '醫師、診斷、檢查結果、處置、醫囑…'],
+  visit: ['看診醫院／事由', '例如：○○動物醫院 門診', '其他內容', '檢查結果、處置、用藥、醫囑…'],
   treatment: ['治療項目', '例如：皮下點滴、洗牙', '治療內容', '做了什麼、貓咪的反應…'],
   med: ['藥名', '例如：止吐藥', '用法與說明', '劑量、次數、療程天數（依獸醫處方）…'],
   symptom: ['症狀', '例如：嘔吐、食慾變差', '症狀描述', '什麼時候開始、次數、樣子…'],
@@ -39,6 +39,13 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
         <label class="check" style="margin:0;flex:none"><input type="checkbox" name="ongoing" ${e.isRange && !e.endDate ? 'checked' : ''}> 還在持續</label></div></div></div>
     <label class="field" id="wf"><span>體重（kg）</span><input name="value" inputmode="decimal" value="${e.value ?? ''}"></label>
     <label class="field"><span id="tlabel">標題</span><input name="title" value="${esc(e.title)}"></label>
+    <div id="vbox" hidden>
+      <label class="field"><span>看診醫師<small class="opt">選填</small></span><input name="vdoc" autocomplete="off"></label>
+      <div class="field"><span>疾病史<small class="opt">選填</small></span><div class="muted small">一筆＝一個日期＋內容，例如先前的檢查或診斷</div>
+        <div id="vhist"></div><button type="button" class="btn tint sm" id="vhadd">${ic('plus', 'ic-s')} 新增一筆</button></div>
+      <div class="vsub"><h4>本次看診</h4><div id="vdate"></div>
+        <label class="field"><span>說明<small class="opt">選填</small></span><textarea name="vdesc" class="autogrow" placeholder="這次為什麼來、醫師說了什麼、診斷…"></textarea></label></div>
+    </div>
     <label class="field" id="nf"><span id="nlabel">備註</span><textarea name="note" class="autogrow">${esc(e.note)}</textarea></label>
     <div class="field" id="emedia"></div>
     </div>
@@ -48,11 +55,33 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   const f0 = $('#f');
   const media = mediaField($('#emedia'), id ? await dbByIdx('photos', 'reportId', e.id) : [], e.id);
   // 內容欄依文字自動變高，不用在小框框裡捲
-  const grow = () => { const n = f0.note; n.style.height = 'auto'; n.style.height = Math.max(n.scrollHeight + 2, 120) + 'px'; };
-  f0.note.addEventListener('input', grow);
+  const fit = (n, min) => { n.style.height = 'auto'; n.style.height = Math.max(n.scrollHeight + 2, min) + 'px'; };
+  const grow = () => { fit(f0.note, 120); $$('#vbox textarea').forEach(t => fit(t, 80)); };
+  f0.addEventListener('input', ev => { if (ev.target.tagName === 'TEXTAREA') fit(ev.target, ev.target === f0.note ? 120 : 80); });
+  // 看診（v208）：本次看診／看診醫師／疾病史分格；舊資料從 note 拆出來帶入，儲存時才寫成格子
+  const vp = e.type === 'visit' ? visitParts(e) : { doctor: '', hist: [], desc: '', rest: e.note || '' };
+  if (e.type === 'visit') f0.note.value = vp.rest;
+  f0.vdesc.value = vp.desc; f0.vdoc.value = vp.doctor;
+  const hrowHTML = (h = {}) => `<div class="vhedit"><div class="row-between"><input type="date" class="vhd" value="${esc(h.date || '')}"><button type="button" class="btn sm vhdel" aria-label="移除這筆">${ic('trash', 'ic-s')}</button></div>
+    <textarea class="autogrow vht" placeholder="內容">${esc(h.text || '')}</textarea></div>`;
+  $('#vhist').innerHTML = vp.hist.map(hrowHTML).join('');
+  $('#vhadd').onclick = () => { $('#vhist').insertAdjacentHTML('beforeend', hrowHTML()); $('#vhist').lastElementChild.querySelector('textarea').focus(); };
+  $('#vhist').onclick = async ev => {
+    const b = ev.target.closest('.vhdel'); if (!b) return;
+    const row = b.closest('.vhedit');
+    if (row.querySelector('textarea').value.trim() && !await askConfirm('移除這筆疾病史？', { ok: '移除', danger: true })) return;
+    row.remove();
+  };
+  const dateField = f0.date.closest('.field'), titleField = f0.elements.namedItem('title').closest('.field');
+  const dateHome = document.createComment('date'); dateField.before(dateHome);
   const syncW = () => {
     const ty = $('input[name=type]:checked').value, w = ty === 'weight', vx = ty === 'vaccine', r = !w && !vx && f0.isRange.checked;
     $('#wf').hidden = !w; $('#rangebox').hidden = w || vx || !e.isRange; $('#rf').hidden = !r; $('#emedia').hidden = w;
+    const vi = ty === 'visit';
+    $('#vbox').hidden = !vi;
+    if (vi) $('#vbox').dataset.used = '1';
+    if (vi && dateField.parentNode !== $('#vdate')) { dateHome.before(titleField); $('#vdate').appendChild(dateField); }
+    if (!vi && dateField.parentNode === $('#vdate')) { dateHome.after(dateField); $('#nf').before(titleField); }
     const [tl, tp, nl, np] = evFields(ty);
     $('#tlabel').textContent = tl; $('#nlabel').textContent = nl; f0.note.placeholder = np;
     $('#vaxbox').hidden = !vx;
@@ -63,7 +92,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     f0.elements.namedItem('title').placeholder = vx ? (it && it.k !== 'other' ? '選填，例如：品牌、施打醫院' : '例如：貓白血病疫苗') : tp;
     grow();
     f0.endDate.disabled = f0.ongoing.checked;
-    $('#dlabel').textContent = r ? '開始日期 *' : '日期 *';
+    $('#dlabel').textContent = r ? '開始日期 *' : vi ? '看診日期 *' : '日期 *';
   };
   // 下次日期：沒手動改過時，依日期＋項目的常見間隔自動帶入
   let nextTouched = !!e.nextDate;
@@ -82,6 +111,17 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     const fd = new FormData(ev.target);
     e.date = fd.get('date'); e.type = fd.get('type');
     e.title = String(fd.get('title') || '').trim(); e.note = String(fd.get('note') || '').trim();
+    const vdoc = String(fd.get('vdoc') || '').trim(), vdesc = String(fd.get('vdesc') || '').trim();
+    const vhist = $$('#vhist .vhedit').map(r => ({ date: r.querySelector('.vhd').value, text: r.querySelector('.vht').value.trim() })).filter(h => h.text || h.date);
+    if (e.type === 'visit') {
+      if (vhist.some(h => !h.text)) return alert('疾病史有一筆只有日期、沒有內容，請填寫內容或移除');
+      e.doctor = vdoc; e.desc = vdesc; e.hist = vhist;
+    } else {
+      // 從看診改成其他類型：格子的內容併回備註，不會不見
+      const extra = [vdoc && `看診醫師：${vdoc}`, vdesc && `${fmtDate(e.date)}：${vdesc}`, ...vhist.map(h => `${h.date ? fmtDate(h.date) + '：' : ''}${h.text}`)].filter(Boolean);
+      if (e.type !== 'weight' && extra.length && $('#vbox').dataset.used) e.note = [...extra, e.note].filter(Boolean).join('\n');
+      delete e.doctor; delete e.desc; delete e.hist;
+    }
     e.value = e.type === 'weight' ? numOf(fd.get('value')) : null;
     e.isRange = !['weight', 'vaccine'].includes(e.type) && !!fd.get('isRange');
     if (e.type === 'vaccine') {
@@ -111,7 +151,66 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
 /* ---------- 看診內容整理（v92）：只改顯示，存的文字不變 ----------
    「看診醫師：」「體溫 · 脈搏 · 血壓」→ 看診資訊；「標題：」開新段落；「2026/09/24：…」是有日期的病史，
    和這次看診同一天的標「本次」，較早的收合 */
-const VN_DATE = /^(\d{4})[/.-](\d{1,2})[/.-](\d{1,2})\s*[:：]?\s*(.*)$/;
+const VN_DATE = /^(\d{3,4})\s*[/.\-年]\s*(\d{1,2})\s*[/.\-月]\s*(\d{1,2})\s*日?\s*[:：]?\s*(.*)$/;
+// 日期開頭的一行 → [yyyy-mm-dd, 後面的文字]；民國年（3 位數）加 1911（v208）
+function vnDate(s) {
+  const m = String(s).match(VN_DATE);
+  if (!m) return null;
+  const y = +m[1] < 1000 ? +m[1] + 1911 : +m[1], mo = +m[2], d = +m[3];
+  if (y < 1990 || y > 2100 || mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+  return [`${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`, m[4]];
+}
+const VN_DOC = /^(?:(?:看診|主治)?醫師|獸醫師)\s*[:：]\s*(.+)$|^Dr\.?\s+(.+)$/i;
+const VN_VIT = s => /(體溫|脈[搏博]|血壓)/.test(s) && /·|°C|mmHg|\/min/.test(s) && s.length < 80;
+const VN_SEC = /^(主訴|診斷|處置|用藥|醫囑|檢查|治療|建議|備註|處方|計畫|評估|症狀|疾病史|病史)/;
+const VN_HEAD = /^([^\s:：，,。]{1,10})\s*[:：]\s*(.*)$/;
+/* 看診內容拆成格子（v208）：看診醫師、疾病史（每筆日期＋內容，可多行）、本次看診（和看診同一天的那筆）、其他內容。
+   用在：舊的看診紀錄（只有 note）顯示與編輯、醫院 PDF 匯入。日期後面的下一行如果不是日期也不是「標題：」，算同一筆的接續 */
+function splitVisitNote(note, date) {
+  let doctor = '';
+  const hist = [], desc = [], rest = [];
+  let last = null, head = null;   // last：正在接續的那筆；head：還沒輸出的段落標題
+  const flushHead = () => { if (head != null) { rest.push(head); head = null; } };
+  for (const raw of String(note || '').split('\n')) {
+    const s = raw.trim();
+    if (!s) { last = null; continue; }
+    let m = !doctor && s.match(VN_DOC);
+    if (m) { doctor = (m[1] || m[2]).replace(/^\s*[(（]離職[)）]\s*/, '').trim(); last = null; continue; }
+    const dd = vnDate(s);
+    if (dd) {
+      head = null;
+      if (dd[0] === date) { last = { d: dd[0], txt: [dd[1]].filter(Boolean), now: true }; desc.push(last); }
+      else { last = { date: dd[0], txt: [dd[1]].filter(Boolean) }; hist.push(last); }
+      continue;
+    }
+    if (VN_VIT(s)) { flushHead(); rest.push(s); last = null; continue; }
+    m = s.match(VN_HEAD);
+    // 接續中的「LA/AO: 1.9」「HCT: 25%」這種是內容；只有標題一行（「用藥：」）或常見段落名稱才換段
+    if (m && last && m[2] && !VN_SEC.test(m[1])) m = null;
+    if (m && !/^\d/.test(m[1])) {
+      last = null; flushHead();
+      if (m[2]) rest.push(s); else head = s;   // 只有標題的一行先留著：後面都是日期（疾病史）就不輸出
+      continue;
+    }
+    if (last) { last.txt.push(s); continue; }
+    flushHead(); rest.push(s);
+  }
+  return {
+    doctor,
+    hist: hist.map(h => ({ date: h.date, text: h.txt.join('\n') })),
+    desc: desc.map(h => h.txt.join('\n')).filter(Boolean).join('\n'),
+    rest: rest.join('\n'),
+  };
+}
+// 看診紀錄的格子：有存過格子（v208 起）就用存的，舊資料從 note 拆出來（只拆來顯示，不改資料）
+function visitParts(e) {
+  if (e.doctor != null || e.hist != null || e.desc != null)
+    return { doctor: e.doctor || '', hist: Array.isArray(e.hist) ? e.hist.filter(h => h && (h.text || h.date)) : [], desc: e.desc || '', rest: e.note || '', saved: true };
+  const v = splitVisitNote(e.note, e.date);
+  // 自己打的看診內容（沒有醫師、日期、分段）就是這次看診的說明
+  if (!v.doctor && !v.hist.length && !v.desc && v.rest && !/^[^\s:：，,。]{1,10}\s*[:：]/m.test(v.rest)) { v.desc = v.rest; v.rest = ''; }
+  return { ...v, saved: false };
+}
 function parseVisitNote(note, date) {
   const info = [], secs = [];
   let cur = null;
@@ -125,26 +224,27 @@ function parseVisitNote(note, date) {
       s.split(/\s*·\s*/).forEach(x => { const k = x.match(/^(體溫|脈[搏博]|血壓)\s*[:：]?\s*(.+)$/); if (k) info.push([k[1].replace('脈博', '脈搏'), k[2]]); });
       continue;
     }
-    m = s.match(VN_DATE);
-    if (m) {
-      const d = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
-      (cur || sec('紀錄')).rows.push({ d, txt: m[4], now: d === date });
-      continue;
-    }
+    const dd = vnDate(s);
+    if (dd) { (cur || sec('紀錄')).rows.push({ d: dd[0], txt: dd[1], now: dd[0] === date }); continue; }
     m = s.match(/^([^\s:：，,。]{1,10})\s*[:：]\s*(.*)$/);
     if (m && !/^\d/.test(m[1])) { sec(m[1]); if (m[2]) cur.rows.push({ txt: m[2] }); continue; }
     (cur || sec('')).rows.push({ txt: s });
   }
   return { info, secs: secs.filter(x => x.rows.length || x.title) };
 }
-// 列表用的一句話：本次日期的病史＞診斷＞第一段內容
-function visitSummary(note, date) {
-  const { secs } = parseVisitNote(note, date);
+// 列表用的一句話：本次看診＞其他內容的第一句＞最新一筆疾病史（v208 改成傳整筆紀錄）
+function visitSummary(e) {
+  const v = visitParts(e);
+  const first = t => String(t || '').split('\n').map(x => x.trim()).find(Boolean) || '';
+  if (v.desc) return first(v.desc);
+  const { secs } = parseVisitNote(v.rest, e.date);
   const rows = secs.flatMap(x => x.rows.map(r => ({ ...r, t: x.title })));
-  const r = rows.find(r => r.now) || rows.find(r => /診斷/.test(r.t) && r.txt) || rows.find(r => r.txt && !r.d);
-  return r ? r.txt : '';
+  const r = rows.find(r => /診斷/.test(r.t) && r.txt) || rows.find(r => r.txt && !r.d);
+  if (r) return r.txt;
+  const h = v.hist.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0];
+  return h ? first(h.text) : '';
 }
-function visitNoteHTML(note, date) {
+function visitNoteHTML(note, date, raw = true) {
   const { info, secs } = parseVisitNote(note, date);
   const row = r => `<div class="vnrow${r.now ? ' now' : ''}">${r.d ? `<span class="vnd">${fmtDate(r.d)}${r.now ? ' <b>本次</b>' : ''}</span>` : ''}<div>${esc(r.txt)}</div></div>`;
   let h = info.length ? `<div class="vninfo">${info.map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('')}</div>` : '';
@@ -157,7 +257,21 @@ function visitNoteHTML(note, date) {
     h += `<section class="vnsec">${x.title ? `<h4>${esc(x.title)}</h4>` : ''}${shown.map(row).join('')}
       ${older.length ? `<details class="vnold"><summary>${hasNow ? '先前的紀錄' : '更早的紀錄'} ${older.length} 筆</summary>${older.map(row).join('')}</details>` : ''}</section>`;
   }
-  return h + `<details class="vnraw"><summary>顯示原始文字</summary><div class="evnote">${esc(note)}</div></details>`;
+  return h + (raw ? `<details class="vnraw"><summary>顯示原始文字</summary><div class="evnote">${esc(note)}</div></details>` : '');
+}
+// 看診詳情的格子（v208）：本次看診、看診醫師、疾病史、其他內容
+function visitDetailHTML(e) {
+  const v = visitParts(e);
+  const hist = v.hist.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const hrow = h => `<div class="vhrow"><div class="vnd">${h.date ? fmtDate(h.date) : '未填日期'}</div><div class="vtext">${esc(h.text)}</div></div>`;
+  const none = '<div class="muted">未填</div>';
+  return `<div class="card"><h3>看診醫師</h3>${v.doctor ? `<div class="vtext">${esc(v.doctor)}</div>` : none}</div>
+    <div class="card"><h3>疾病史${hist.length ? `<span class="muted small"> ${hist.length} 筆</span>` : ''}</h3>
+      ${hist.length ? hist.slice(0, 3).map(hrow).join('') + (hist.length > 3 ? `<details class="vnold"><summary>更早的紀錄 ${hist.length - 3} 筆</summary>${hist.slice(3).map(hrow).join('')}</details>` : '') : none}</div>
+    <div class="card"><h3>本次看診</h3>
+      ${v.desc ? `<div class="vtext">${esc(v.desc)}</div>` : '<div class="muted">沒有填寫說明，按右上角「編輯」可以補上。</div>'}</div>
+    ${v.rest || !v.saved ? `<div class="card"><h3>其他內容</h3>${v.rest ? visitNoteHTML(v.rest, e.date, false) : none}
+      ${!v.saved && e.note ? `<details class="vnraw"><summary>顯示原始文字</summary><div class="evnote">${esc(e.note)}</div></details>` : ''}</div>` : ''}`;
 }
 
 /* ================= 事件詳情（看診、治療等，像報告一樣先看內容，按編輯才改） ================= */
@@ -181,9 +295,9 @@ async function viewEventDetail(id, q = new URLSearchParams()) {
   render(`<div class="card evhead"><span class="evi" aria-hidden="true">${icOf(evIcon(e))}</span>
       <div><h2>${esc(title)}</h2><div class="muted">${esc(when)} · ${t.label}${isAbnEvent(e) ? ' <span class="badge bad">異常</span>' : ''}</div>
       ${e.type === 'vaccine' && e.nextDate ? `<div class="muted">下次 ${fmtDate(e.nextDate)}</div>` : ''}
-      ${sm && sm !== e.title ? `<div class="muted">${esc(sm)}</div>` : ''}</div></div>
-    <div class="card"><h3>${esc(nl)}</h3>
-      ${e.note ? (e.type === 'visit' ? visitNoteHTML(e.note, e.date) : `<div class="evnote">${esc(e.note)}</div>`) : `<div class="muted">沒有填寫${esc(nl)}，按右上角「編輯」可以補上。</div>`}</div>
+      ${sm && sm !== e.title && e.type !== 'visit' ? `<div class="muted">${esc(sm)}</div>` : ''}</div></div>
+    ${e.type === 'visit' ? visitDetailHTML(e) : `<div class="card"><h3>${esc(nl)}</h3>
+      ${e.note ? `<div class="evnote">${esc(e.note)}</div>` : `<div class="muted">沒有填寫${esc(nl)}，按右上角「編輯」可以補上。</div>`}</div>`}
     ${media.length ? `<div class="card"><h3>附件</h3><div class="photos repph">${media.map(p => attThumb(p)).join('')}</div>
       <div class="muted small" style="margin-top:8px">點縮圖可以放大查看${media.length > 1 ? '，左右滑換張' : ''}</div></div>` : ''}
     ${dayReps.length ? `<div class="card linkcard"><h3>同一天的檢查報告</h3>${dayReps.map(r => repLinkRow(r, self)).join('')}</div>` : ''}
