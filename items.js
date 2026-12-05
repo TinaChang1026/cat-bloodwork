@@ -93,24 +93,24 @@ const DEFAULT_ITEMS = [
 const WEIGHT_ITEM = { key: 'WEIGHT', abbr: '體重', name: '體重', unit: 'kg', lo: null, hi: null, group: '體重' };
 const CHART_GROUPS = [...GROUPS, '體重'];
 
-const EVENT_TYPES = [
+const EVENT_TYPES = [   // v280 預設順序照使用者排好的（日常照護在前、醫療在後，自訂放最後）
   { k: 'diet', label: '飲食', icon: 'fork' },
   { k: 'water', label: '飲水', icon: 'glass' },
   { k: 'stool', label: '便便', icon: 'stool' },
   { k: 'urine', label: '尿尿', icon: 'drops' },
-  { k: 'weight', label: '體重', icon: 'chart' },
-  { k: 'symptom', label: '症狀', icon: 'list' },
-  { k: 'med', label: '用藥', icon: 'capsule' },
-  { k: 'visit', label: '看診', icon: 'hospital' },
-  { k: 'vaccine', label: '疫苗', icon: 'syringe' },
-  { k: 'deworm', label: '點藥', icon: 'dropper' },
-  { k: 'scoop', label: '鏟屎', icon: 'scoop' },   // v267 新增四個日常照護類型（使用者要求）
-  { k: 'nail', label: '剪指甲', icon: 'nailclip' },
+  { k: 'treatment', label: '清潔', icon: 'sparkles' },
   { k: 'teeth', label: '刷牙', icon: 'toothbrush' },
   { k: 'bath', label: '洗澡', icon: 'bath' },
-  { k: 'treatment', label: '清潔', icon: 'sparkles' },
-  { k: 'custom', label: '自訂', icon: 'compose' },
+  { k: 'scoop', label: '鏟屎', icon: 'scoop' },   // v267 新增四個日常照護類型（使用者要求）
+  { k: 'nail', label: '剪指甲', icon: 'nailclip' },
+  { k: 'med', label: '用藥', icon: 'capsule' },
+  { k: 'deworm', label: '點藥', icon: 'dropper' },
+  { k: 'vaccine', label: '疫苗', icon: 'syringe' },
+  { k: 'weight', label: '體重', icon: 'chart' },
+  { k: 'symptom', label: '症狀', icon: 'list' },
+  { k: 'visit', label: '看診', icon: 'hospital' },
   { k: 'other', label: '其他', icon: 'shapes' },
+  { k: 'custom', label: '自訂', icon: 'compose' },
 ];
 // v277 類型可以自己改名稱、圖案、順序、隱藏（kv evTypes { order, hidden, label, icon }）；key 與功能不變，舊紀錄照常
 const BASE_EVENT_TYPES = EVENT_TYPES.map(t => ({ ...t }));
