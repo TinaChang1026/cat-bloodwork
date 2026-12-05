@@ -2079,3 +2079,12 @@ button.evrow { width: 100%; background: none; border: 0; border-top: 1px solid v
 .care.ccard .cfoot { margin-top: 10px; align-items: center; }
 .care.ccard .cnext { line-height: 1.4; }
 .care.ccard .cdates .muted { display: block; margin-top: 4px; }
+
+/* v272 日常管理卡片：行距和物品庫存一樣（行與行之間 2px），上下靠邊界的留白多一點 */
+.care.ccard { padding: 20px 16px 18px; }
+.care.ccard .supname b { line-height: 1.35; }
+.care.ccard .supname > .muted { margin-top: 2px; line-height: 1.35; }
+.care.ccard .cprog { margin: 12px 0 4px; }
+.care.ccard .cfoot { margin-top: 8px; }
+.care.ccard .cnext { line-height: 1.35; }
+.care.ccard .cdates .muted { margin-top: 2px; line-height: 1.35; }
