@@ -110,22 +110,29 @@ async function openWeightSheet(catId, existing, stay = false) {   // stay：存�
   let cur = existing ? existing.catId : catId;
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
+  const types = existing ? [] : shownEvTypes('weight');
   ov.innerHTML = `<form class="sheet" role="dialog" aria-label="記錄體重">
     <div class="grab"></div>
-    <div class="row-between"><h2 style="margin:0">${existing ? '編輯體重' : '記錄體重'}</h2></div>
-    ${!existing && cats.length > 1 ? `<div class="sheetcats">${cats.map(c => `<button type="button" data-cat="${c.id}" class="${c.id === cur ? 'on' : ''}">${avatarHTML(c, 46)}<span>${esc(c.name)}</span></button>`).join('')}</div>` : ''}
-    <label class="sheetrow"><span>日期</span><input type="date" name="date" required value="${existing ? existing.date : today()}"></label>
-    <div class="wentry"><input name="v" inputmode="decimal" autocomplete="off" placeholder="0${U.dp ? '.' + '0'.repeat(U.dp) : ''}" value="${existing ? wFmt(existing.value, u) : ''}" aria-label="體重"><span>${U.label}</span></div>
-    <div class="muted small" id="whint" style="text-align:center;min-height:1.4em"></div>
-    <label class="sheetrow"><span>體溫（選填）</span><span><input name="temp" inputmode="decimal" value="${existing?.temp ?? ''}" placeholder="38.5" style="width:80px"> °C</span></label>
-    <input name="note" placeholder="備註（選填，例如：飯前量）" value="${esc(existing?.note || '')}">
+    <div class="row-between"><h2 style="margin:0">${existing ? '編輯紀錄' : '新增紀錄'}</h2></div>
+    ${!existing && cats.length > 1 ? `<div class="sheetcats">${cats.map(c => `<button type="button" data-cat="${c.id}" class="${c.id === cur ? 'on' : ''}">${avatarHTML(c, 42)}<span>${esc(c.name)}</span></button>`).join('')}</div>` : ''}
+    ${types.length ? `<div class="ltabs scroll">${types.map(t => `<button type="button" data-t="${t.k}" class="${t.k === 'weight' ? 'on' : ''}">${icOf(t.icon, 'ic-s')}${t.label}</button>`).join('')}</div>` : ''}
+    <div class="grid2" style="margin-top:10px">
+      <label class="field" style="margin:0"><span>日期</span><input type="date" name="date" required value="${existing ? existing.date : today()}"></label>
+      <label class="field" style="margin:0"><span>時間</span><input type="time" name="time" value="${existing ? existing.time || '' : nowTime()}"></label>
+    </div>
+    <div class="field" style="margin-top:10px"><span class="muted small">體重</span>
+      <div class="wentry small"><input name="v" inputmode="decimal" autocomplete="off" placeholder="0${U.dp ? '.' + '0'.repeat(U.dp) : ''}" value="${existing ? wFmt(existing.value, u) : ''}" aria-label="體重"><span>${U.label}</span></div>
+      <div class="muted small" id="whint" style="text-align:center;min-height:1.4em"></div></div>
+    <label class="field" style="margin-top:10px"><span>體溫（選填）</span><input name="temp" inputmode="decimal" value="${existing?.temp ?? ''}" placeholder="例如：38.5（°C）"></label>
+    <label class="field" style="margin-top:10px"><span>備註</span><input name="note" placeholder="選填，例如：飯前量" value="${esc(existing?.note || '')}"></label>
     <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
-    ${existing ? '<button type="button" class="btn danger block delbtn" data-a="del">刪除這筆體重</button>' : ''}
+    ${existing ? '<button type="button" class="btn danger block delbtn" data-a="del">刪除這筆紀錄</button>' : ''}
   </form>`;
   document.body.appendChild(ov);
   document.body.classList.add('noscroll');
   requestAnimationFrame(() => ov.classList.add('on'));
   const f = $('form', ov), vin = f.elements.v;
+  const tab0 = $('.ltabs .on', ov); if (tab0) $('.ltabs', ov).scrollLeft = tab0.offsetLeft - 60;
   setTimeout(() => vin.focus(), 250);
   const close = () => { ov.classList.remove('on'); document.body.classList.remove('noscroll'); setTimeout(() => ov.remove(), 220); };
   // 提示上一次的體重，方便發現輸入錯誤
@@ -139,6 +146,13 @@ async function openWeightSheet(catId, existing, stay = false) {   // stay：存�
   ov.addEventListener('click', async e => {
     const a = e.target.closest('[data-a]')?.dataset.a, cb = e.target.closest('[data-cat]');
     if (e.target === ov || a === 'cancel') return close();
+    const tb = e.target.closest('[data-t]');
+    if (tb && tb.dataset.t !== 'weight') {   // v314 換到其他類型：開同樣格式的紀錄面板
+      const ty = tb.dataset.t, d = f.elements.date.value; close();
+      if (FULL_TYPES.includes(ty)) { location.hash = `#/event/new?cat=${cur}&date=${d}&type=${ty}`; return; }
+      const ex = EV_EXTRA.find(x => x.k === ty);
+      return openLogSheet(ex ? { catId: cur, date: d, type: 'custom', preset: { title: ex.label, icon: ex.icon } } : { catId: cur, date: d, type: ty });
+    }
     if (cb) { cur = cb.dataset.cat; $$('.sheetcats button', ov).forEach(b => b.classList.toggle('on', b === cb)); hint(); }
     if (a === 'del' && await askConfirm('刪除這筆體重紀錄？\n' + TRASH_NOTE, { ok: '刪除', danger: true })) { await deleteEvent(existing.id); close(); toast(TRASH_TOAST); route(); }
   });
@@ -149,7 +163,7 @@ async function openWeightSheet(catId, existing, stay = false) {   // stay：存�
     const kg = +U.to(n).toFixed(3);
     if (kg > 15 && !await askConfirm(`${n} ${U.label} = ${kg} kg，確定沒有輸入錯嗎？`, { ok: '沒有錯' })) return;
     const ev = existing ? { ...existing } : { id: uid(), type: 'weight', title: '', catId: cur, time: nowTime() };
-    ev.catId = cur; ev.date = f.elements.date.value; ev.value = kg; ev.note = f.elements.note.value.trim();
+    ev.catId = cur; ev.date = f.elements.date.value; ev.time = f.elements.time.value || ev.time || ''; ev.value = kg; ev.note = f.elements.note.value.trim();
     ev.temp = numOf(f.elements.temp.value);
     if (ev.temp != null && (ev.temp < 35 || ev.temp > 42) && !await askConfirm(`體溫 ${ev.temp} °C 可能有誤，請確認是否正確`, { ok: '數值正確' })) return;
     if (ev.temp >= 39.5) alert('體溫偏高（貓正常約 38–39.2 °C），若同時精神或食慾差，建議就醫。');

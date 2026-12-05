@@ -28,7 +28,7 @@ const LOG_EXTRA = ['color', 'size', 'count', 'severity', 'route', 'site', 'react
 const isFluid = e => e.type === 'med' && e.route === '皮下輸液';
 const QUICK_TYPES = ['diet', 'water', 'stool', 'urine', 'weight', 'symptom', 'med'];
 // 要選項目、下次日期或分格填寫的類型，用完整表單（快速面板點了會轉過去）
-const FULL_TYPES = ['visit', 'vaccine', 'deworm'];
+const FULL_TYPES = ['visit'];   // v314 疫苗、點藥改用快速面板（項目、方式、下次日期都在面板裡）
 const nowTime = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 function evSummary(e) {
@@ -68,7 +68,7 @@ async function iconImgOf(file) {
   return cv.toDataURL('image/jpeg', 0.82);
 }
 // 用面板編輯的類型（期間事件與看診等用完整表單）
-const usesSheet = e => !e.isRange && ['diet', 'water', 'stool', 'urine', 'symptom', 'med', 'scoop', 'nail', 'teeth', 'bath', 'custom', 'other'].includes(e.type);
+const usesSheet = e => !e.isRange && ['diet', 'water', 'stool', 'urine', 'symptom', 'med', 'scoop', 'nail', 'teeth', 'bath', 'custom', 'other', 'vaccine', 'deworm'].includes(e.type);
 
 /* ---------- 快速記錄面板 ---------- */
 async function openLogSheet({ catId, type = 'diet', date, existing, preset } = {}) {
@@ -120,6 +120,15 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset } = {
     const c = LOG_CFG[e.type] || { title: '內容', titlePh: '例如：想記下的其他事情' }, fluid = isFluid(e), picks = c.picks || [];
     let h = '';
     if (e.type === 'custom') h += `<div class="frow licon"><span>圖案</span><button type="button" class="icchoose" data-a="icon"><span class="supic">${evIconHTML(e)}</span>更換 ›</button></div><input type="file" accept="image/*" hidden id="licfile">`;
+    if (isVaxType(e.type)) {   // v314 疫苗、點藥：項目、方式、名稱、下次日期
+      const items = vaxItemsOf(e.type), it = vaxItem(e.vaxItem);
+      h += `<div class="field lpick"><span class="muted small">項目</span><div class="chips">${items.map(v => `<button type="button" class="chipbtn ${e.vaxItem === v.k ? 'on' : ''}" data-pk="vaxItem" data-pv="${v.k}">${esc(v.label)}</button>`).join('')}</div>${it?.desc ? `<div class="muted small" style="margin-top:4px">${esc(it.desc)}</div>` : ''}</div>`;
+      if (e.type === 'deworm') h += pickHTML({ k: 'route', label: '方式（選填）', opts: DW_ROUTES });
+      h += `<label class="field" style="margin-top:10px"><span>名稱${e.vaxItem === 'other' ? '' : '（選填）'}</span><input name="title" value="${esc(e.title || '')}" placeholder="${e.type === 'deworm' ? '例如：產品名稱' : '例如：貓白血病疫苗'}"></label>`;
+      if (e.vaxItem) h += `<label class="field" style="margin-top:10px"><span>下次日期（選填）</span><input type="date" name="nextDate" value="${esc(e.nextDate || '')}"></label><div class="muted small">依常見間隔自動帶入，請以獸醫建議為準；清除＝不提醒。</div>`;
+      $('#lfields', ov).innerHTML = h; fillLists(); $('#lmore', ov).innerHTML = '';
+      return;
+    }
     if (e.type === 'med') h += pickHTML(picks[0]);
     if (c.tags) h += `<div class="field lpick"><span class="muted small">${c.tagLabel || '狀況（可複選）'}</span><div class="chips">${c.tags.map(t =>
       `<button type="button" class="chipbtn tag ${(e.tags || []).includes(t) ? 'on' : ''} ${(c.abn || []).includes(t) ? 'abn' : ''}" data-tag="${t}">${t}</button>`).join('')}</div></div>`;
@@ -140,7 +149,15 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset } = {
     if (el('title')) e.title = el('title').value.trim();
     if (el('dose')) e.dose = el('dose').value.trim();
     if (el('value')) e.value = numOf(el('value').value);
+    if (el('nextDate')) e.nextDate = el('nextDate').value;
   };
+  let nextTouched = !!(existing && existing.nextDate);
+  const autoNext = () => { const it = vaxItem(e.vaxItem); if (!nextTouched) e.nextDate = it?.months && e.date ? addMonths(e.date, it.months) : ''; };
+  const onDate = ev => {
+    if (ev.target.name === 'nextDate') nextTouched = true;
+    if (ev.target.name === 'date' && isVaxType(e.type) && !nextTouched && el('nextDate')) { e.date = el('date').value; autoNext(); el('nextDate').value = e.nextDate; }
+  };
+  ov.addEventListener('input', onDate); ov.addEventListener('change', onDate);
   drawFields();
   ov.addEventListener('click', async ev => {
     const t = ev.target.closest('[data-t]'), cb = ev.target.closest('[data-cat]'), tag = ev.target.closest('[data-tag]'), qk = ev.target.closest('[data-q]');
@@ -155,7 +172,8 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset } = {
       // 看診、疫苗、驅蟲用完整表單
       if (FULL_TYPES.includes(t.dataset.t) && !existing) { close(); location.hash = `#/event/new?cat=${e.catId}&date=${el('date').value}&type=${t.dataset.t}`; return; }
       e.type = t.dataset.t; e.tags = [];
-      $$('.ltypes button', ov).forEach(b => b.classList.toggle('on', b === t)); drawFields();
+      if (isVaxType(e.type) && !vaxItemsOf(e.type).some(v => v.k === e.vaxItem)) { e.vaxItem = ''; nextTouched = false; autoNext(); }
+      $$('.ltabs button', ov).forEach(b => b.classList.toggle('on', b === t)); drawFields();
     }
     if (tag) {
       const v = tag.dataset.tag; e.tags = e.tags || [];
@@ -170,6 +188,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset } = {
       const k = pk.dataset.pk, v = pk.dataset.pv;
       e[k] = e[k] === v ? null : v;
       if (k === 'route') { sync(); drawFields(); return; }
+      if (k === 'vaxItem') { sync(); autoNext(); drawFields(); return; }
       $$(`[data-pk="${k}"]`, ov).forEach(b => b.classList.toggle('on', b.dataset.pv === e[k]));
       if (k === 'size' && v === '沒有尿塊' && e[k]) alert('一整天都沒有尿塊，或頻繁進出貓砂盆卻無法排尿，可能是尿道阻塞，請盡快就醫！');
     }
@@ -188,17 +207,23 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset } = {
     if (e.type === 'water' && !(e.value > 0)) return toast('請輸入喝水量');
     if (isFluid(e)) { if (!(e.value > 0)) return toast('請輸入輸液量'); }
     else if (['diet', 'med', 'custom'].includes(e.type) && !e.title) return toast(`請填${c.title}`);
+    if (isVaxType(e.type)) {
+      if (!e.vaxItem && !e.title && !e.note && !hasMedia) return toast('請選擇項目');
+      if (e.vaxItem === 'other' && !e.title) return toast('請填名稱');
+      if (!e.vaxItem) e.nextDate = '';
+      if (e.nextDate && e.nextDate <= e.date) return toast('下次日期要晚於這次的日期');
+    } else { Reflect.deleteProperty(e, 'vaxItem'); Reflect.deleteProperty(e, 'nextDate'); }
     // 換過類型時，不屬於這個類型的細項不存
-    const keep = new Set([...(c?.picks || []).filter(p => !p.only || isFluid(e)).map(p => p.k), ...(c?.count ? ['count'] : [])]);
+    const keep = new Set([...(c?.picks || []).filter(p => !p.only || isFluid(e)).map(p => p.k), ...(c?.count ? ['count'] : []), ...(e.type === 'deworm' && DW_ROUTES.includes(e.route) ? ['route'] : [])]);
     LOG_EXTRA.forEach(k => { if (!keep.has(k) || e[k] == null || e[k] === '') Reflect.deleteProperty(e, k); });
     if (e.type !== 'custom') { Reflect.deleteProperty(e, 'icon'); Reflect.deleteProperty(e, 'iconImg'); }
-    if (!c && !e.title && !e.note && !hasMedia) return toast('請填內容');
+    if (!c && !isVaxType(e.type) && !e.title && !e.note && !hasMedia) return toast('請填內容');
     const dup = await checkDupEvent(e);
     if (!dup) return;
     await saveEventMedia(e, media);
     if (dup !== 'new') await replaceOldEvent(dup.id, e.id, !hasMedia);
     close(); toast(dup !== 'new' ? '已取代舊紀錄' : '已儲存');
-    if (!existing && e.type === 'med' && !e.care) await askCareDone(e);
+    if (!existing && (e.type === 'med' || e.type === 'deworm') && !e.care) await askCareDone(e);
     route();
   };
 }
