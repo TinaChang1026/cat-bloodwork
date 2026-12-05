@@ -124,7 +124,8 @@ const BASE_EVENT_TYPES = EVENT_TYPES.map(t => ({ ...t }));
 function applyEvTypes(cfg) {
   const c = cfg && typeof cfg === 'object' ? cfg : {}, ord = Array.isArray(c.order) ? c.order : [];
   const list = BASE_EVENT_TYPES.map(t => ({ ...t, label: (c.label && typeof c.label[t.k] === 'string' && c.label[t.k].trim()) || t.label,
-    icon: (c.icon && typeof c.icon[t.k] === 'string' && c.icon[t.k]) || t.icon, hidden: Array.isArray(c.hidden) && c.hidden.includes(t.k) }));
+    icon: (c.icon && typeof c.icon[t.k] === 'string' && c.icon[t.k]) || t.icon, hidden: Array.isArray(c.hidden) && c.hidden.includes(t.k),
+    removed: Array.isArray(c.removed) && c.removed.includes(t.k) }));   // v327 刪除的內建類型：不出現在新增裡，已記的紀錄照常顯示
   const pos = k => { const i = ord.indexOf(k); return i < 0 ? 1e4 + BASE_EVENT_TYPES.findIndex(t => t.k === k) : i; };
   list.sort((a, b) => pos(a.k) - pos(b.k));
   EVENT_TYPES.splice(0, EVENT_TYPES.length, ...list);
@@ -135,10 +136,10 @@ function applyEvTypes(cfg) {
 }
 let EV_EXTRA = [], EV_ORDER = [];
 // 「新增日常紀錄」面板的全部格子（內建類型＋自己新增的），依排列順序
-const pickTypes = () => { const all = [...EVENT_TYPES.filter(t => t.g === 'daily'), ...EV_EXTRA], p = k => { const i = EV_ORDER.indexOf(k); return i < 0 ? 2e4 + all.findIndex(t => t.k === k) : i; };
+const pickTypes = () => { const all = [...EVENT_TYPES.filter(t => t.g === 'daily' && !t.removed), ...EV_EXTRA], p = k => { const i = EV_ORDER.indexOf(k); return i < 0 ? 2e4 + all.findIndex(t => t.k === k) : i; };
   return all.map((t, i) => [t, i]).sort((a, b) => (p(a[0].k) - p(b[0].k)) || (a[1] - b[1])).map(x => x[0]); };
 // 新增紀錄時能選的類型（隱藏的不列，但正在編輯的那筆的類型照列）
-const shownEvTypes = cur => EVENT_TYPES.filter(t => (!t.hidden && t.g !== 'legacy' && !t.old) || t.k === cur);
+const shownEvTypes = cur => EVENT_TYPES.filter(t => (!t.hidden && !t.removed && t.g !== 'legacy' && !t.old) || t.k === cur);
 const evType = k => EVENT_TYPES.find(t => t.k === k) || EVENT_TYPES.find(t => t.k === 'other');
 
 // v249 報告顯示順序（報告詳情、卡片、歷次比較）：預設照使用者的 IDEXX 報告（ProCyte＝CBC、Catalyst＝生化），
