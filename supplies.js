@@ -456,8 +456,8 @@ function careCard(s) {
   const pct = cyc ? Math.min(100, passed / cyc * 100) : 0;
   const lv = d == null ? '' : d < 0 ? 'bad' : d <= 3 ? 'warn' : '';
   const stock = numOf(s.stock);
-  // 剩餘天數：還有幾天（藍）、3 天內（黃）、今天、已超過（紅）
-  const [dl, dv] = d == null ? ['', ''] : d < 0 ? ['已超過', `<b>${-d}</b><span>天</span>`] : d === 0 ? ['預計', '<b>今天</b>'] : ['剩餘', `<b>${d}</b><span>天</span>`];
+  // 剩餘天數：還有幾天（藍）、3 天內含今天＝剩餘 0 天（橘）、已超過（紅）
+  const [dl, dv] = d == null ? ['', ''] : d < 0 ? ['已超過', `<b>${-d}</b><span>天</span>`] : ['剩餘', `<b>${d}</b><span>天</span>`];
   const info = [
     stock != null ? `備品剩 ${fmtNum(stock)} ${esc(s.unit || '')}` : '',
   ].filter(Boolean).join('・');
