@@ -784,10 +784,10 @@ details.group > summary { align-items: center; }
 /* v44 捲動與縮放：整頁只能上下捲、不能縮放；左右滑只在可橫向捲動的區塊 */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overscroll-behavior-x: none; }
 body { overflow-x: hidden; overflow-x: clip; touch-action: pan-x pan-y; }
-.matrix-wrap, .seg, .catstrip, .chips-nav.scroll, .sheetcats { overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.matrix-wrap, .seg, .catstrip, .chips-nav.scroll, .sheetcats { overscroll-behavior-x: none; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
 .matrix-wrap::-webkit-scrollbar, .seg::-webkit-scrollbar, .catstrip::-webkit-scrollbar, .chips-nav.scroll::-webkit-scrollbar, .sheetcats::-webkit-scrollbar { display: none; }
 .pastebox textarea, .ibody textarea, .moreopt .opane textarea { font-size: 16px; }
-.viewer { overscroll-behavior: contain; }
+.viewer { overscroll-behavior: none; }
 .viewer .vpages { transform-origin: 0 0; will-change: transform; }
 .viewer.zoomed { overflow: hidden; touch-action: none; }
 .viewer .vpages img { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -1221,7 +1221,7 @@ nav.seg.mini a { margin: 0; border-bottom: 0; padding: 6px 14px; }
 .calpick { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; font: inherit; font-size: 17px; font-weight: 500; -webkit-text-stroke-width: var(--fwb); color: var(--text); padding: 6px 10px; border-radius: 10px; cursor: pointer; }
 .calpick:active { background: var(--band); }
 .calpick .ic { color: var(--accent-ink); }
-.calsheet .yrs { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 4px 0 12px; margin: 6px 0 4px; }
+.calsheet .yrs { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: none; scrollbar-width: none; padding: 4px 0 12px; margin: 6px 0 4px; }
 .calsheet .yrs::-webkit-scrollbar { display: none; }
 .calsheet .yrs button { flex: none; border: 0; border-radius: 999px; padding: 8px 16px; font: inherit; font-size: 16px; font-weight: 500; -webkit-text-stroke-width: var(--fwb); background: var(--band); color: var(--text); }
 .calsheet .yrs button.on { background: var(--accent); color: #fff; }
@@ -1323,7 +1323,7 @@ nav.seg.mini a { margin: 0; border-bottom: 0; padding: 6px 14px; }
 .pickbar { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 11px 14px; border: 0; border-radius: 12px; background: var(--icon-bg); color: var(--accent-ink); font: inherit; font-size: 15px; cursor: pointer; }
 .pickbar span { color: var(--text); }
 .pksheet { max-height: 86vh; display: flex; flex-direction: column; }
-.pklist { overflow-y: auto; flex: 1; min-height: 0; margin: 0 -4px; padding: 0 4px; overscroll-behavior: contain; }
+.pklist { overflow-y: auto; flex: 1; min-height: 0; margin: 0 -4px; padding: 0 4px; overscroll-behavior: none; }
 .pkgrp { margin-bottom: 12px; }
 .pkhd { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 500; -webkit-text-stroke-width: var(--fwb); color: var(--text-2); margin: 0 2px 6px; }
 .pkitems { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -1361,7 +1361,7 @@ a.cathead.infolink:active { background: var(--surface-2); }
 .pills span { display: inline-block; min-width: 64px; text-align: center; padding: 8px 16px; border-radius: 999px; background: var(--surface-2); color: var(--text); font-size: 15px; font-weight: 500; -webkit-text-stroke-width: var(--fwb); cursor: pointer; }
 .pills input:checked + span { background: var(--icon-bg); color: var(--accent-ink); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .pills input:disabled + span { opacity: .4; cursor: default; }
-.breedchips { display: flex; gap: 6px; overflow-x: auto; margin: -4px 0 14px; padding-bottom: 2px; scrollbar-width: none; overscroll-behavior-x: contain; }
+.breedchips { display: flex; gap: 6px; overflow-x: auto; margin: -4px 0 14px; padding-bottom: 2px; scrollbar-width: none; overscroll-behavior-x: none; }
 .breedchips::-webkit-scrollbar { display: none; }
 .breedchips button { flex: none; border: 0; border-radius: 999px; padding: 6px 12px; background: var(--surface-2); color: var(--text-2); font: inherit; font-size: 14px; cursor: pointer; }
 .breedchips button.on { background: var(--icon-bg); color: var(--accent-ink); font-weight: 500; -webkit-text-stroke-width: var(--fwb); }
@@ -1445,7 +1445,7 @@ label.field > small { display: block; margin-top: 4px; font-size: 12px; }
 .icpicker .cbar .btn { flex: 1; width: 100%; }
 
 /* v120 新增紀錄：類型改成可左右滑的標籤、依類型的細項 */
-.ltabs { display: flex; gap: 8px; overflow-x: auto; margin: 12px -18px 4px; padding: 2px 18px 6px; scrollbar-width: none; overscroll-behavior-x: contain; }
+.ltabs { display: flex; gap: 8px; overflow-x: auto; margin: 12px -18px 4px; padding: 2px 18px 6px; scrollbar-width: none; overscroll-behavior-x: none; }
 .ltabs::-webkit-scrollbar { display: none; }
 .ltabs button { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 15px; font-weight: 500; -webkit-text-stroke-width: var(--fwb); white-space: nowrap; }
 .ltabs button .ic { color: var(--accent-ink); }
@@ -1517,7 +1517,7 @@ html, body { overscroll-behavior-y: none; }
 .savebar .btn { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .sheet:not(.confirm) > .cbar, .sheet:not(.confirm) form > .cbar { position: sticky; bottom: calc(-18px - var(--safe-b)); z-index: 2; margin-left: -18px; margin-right: -18px;
   padding: 10px 18px calc(18px + var(--safe-b)); background: var(--surface); }
-.sheet { overscroll-behavior: contain; }
+.sheet { overscroll-behavior: none; }
 
 /* v138 頁面最下面不留一大片空白：只預留底部選單／浮動按鈕／固定按鈕列真正需要的高度 */
 body { padding-bottom: calc(58px + var(--safe-b)); }
@@ -1656,7 +1656,7 @@ body.setmode:not(:has(.savebar)):not(:has(.rsbar)):not(:has(.fab)) { padding-bot
 
 /* v163 歷史內容清單：點欄位就列出，最多約 6 列高、可捲動；品牌／商品名稱改用 search 欄位避免 iPhone 跳出自動填寫聯絡人 */
 /* 清單放在欄位正下方、把下面的欄位往下推（不蓋住商品名稱欄） */
-.sugg { position: static; margin-top: 4px; box-shadow: none; max-height: 272px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.sugg { position: static; margin-top: 4px; box-shadow: none; max-height: 272px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: none; }
 .specin .sgwrap { flex: 1; min-width: 0; position: relative; }
 .specin .sgwrap input { width: 100%; }
 .sgwrap input[type=search] { -webkit-appearance: none; appearance: none; }
@@ -1922,3 +1922,11 @@ html[data-fwp="E"] .fwn { color: color-mix(in srgb, var(--text) 80%, var(--text-
 .remctl { display: flex; gap: 6px; align-items: center; margin-left: auto; }
 .remctl input[type=date] { width: 136px; padding: 6px 8px; font-size: 14px; }
 .remsel { padding: 6px 8px; font-size: 14px; border-radius: 8px; }
+
+/* v232 所有可以捲動的區塊（面板、清單、左右捲的標籤列、整頁）捲到底都不能再往外拉（iOS 16 以上的橡皮筋回彈） */
+*, *::before, *::after { overscroll-behavior: none !important; }
+
+/* v233 紀錄卡片標題含名稱：太長時以「…」截斷 */
+.logrow .lhd { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
+.logrow .lht { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.logrow .lhd + .muted.small:empty { display: none; }

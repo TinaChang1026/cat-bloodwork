@@ -41,6 +41,14 @@ function evSummary(e) {
     default: return e.title || '';
   }
 }
+// v233 列表標題「看診紀錄（成功動物醫院 門診）」：自己填的名稱放進標題括號，第二行只留其他資訊
+const OWN_SUM = ['weight', 'water', 'diet', 'stool', 'urine', 'symptom'];
+function evHead(e) {
+  if (e.type === 'med' && !isFluid(e) && e.title) return { head: e.title, rest: [e.route && e.route !== '口服' ? e.route : '', e.dose].filter(Boolean).join(' · ') };
+  if ((e.type === 'deworm' || e.type === 'vaccine') && e.vaxItem) return { head: vaxLabel(e), rest: [e.type === 'deworm' && DW_ROUTES.includes(e.route) ? e.route : '', e.nextDate ? `下次 ${fmtDate(e.nextDate)}` : ''].filter(Boolean).join(' · ') };
+  if (!OWN_SUM.includes(e.type) && e.type !== 'med' && e.title) return { head: e.title, rest: '' };
+  return { head: '', rest: evSummary(e) };
+}
 const isAbnEvent = e => (e.tags || []).some(t => (LOG_CFG[e.type]?.abn || []).includes(t)) || (LOG_CFG[e.type]?.picks || []).some(p => p.abn && p.abn.includes(e[p.k]));
 // 「其他」類型可以自己選圖案（v120，選填欄位 icon）
 const evIcon = e => e.type === 'other' && e.icon ? e.icon : evType(e.type).icon;
@@ -271,9 +279,10 @@ async function viewLog(q, wrap = {}) {
     } else {
       const e = x.e, t = evType(e.type), abn = isAbnEvent(e);
       const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : e.type === 'weight' ? `href="${catURL(e.catId, { tab: 'weight', edit: e.id })}"` : `href="#/event/${e.id}"`;
+      const hd = evHead(e), line2 = hd.rest || abn || e.isRange || !hd.head;
       h += `<a class="logrow ${abn ? 'abn' : ''}" ${attrs}><span class="evi">${icOf(t.icon)}</span><div class="lmain">
-        <div class="row-between"><b>${t.label}紀錄 ${chip}</b><span class="muted small">${showTime() ? e.time || '' : ''}</span></div>
-        <div${e.type === 'weight' ? ' class="lnum"' : ''}>${esc(evSummary(e)) || `<span class="muted">${mediaOf[e.id] ? `附件 ${mediaOf[e.id].length} 個` : '—'}</span>`}${abn ? ' <span class="badge bad">異常</span>' : ''}${e.isRange ? `<span class="muted small"> · 到 ${e.endDate ? fmtDate(e.endDate) : '持續中'}</span>` : ''}</div>
+        <div class="row-between"><b class="lhd"><span class="lht">${t.label}紀錄${hd.head ? `（${esc(hd.head)}）` : ''}</span>${chip ? ' ' + chip : ''}</b><span class="muted small">${showTime() ? e.time || '' : ''}</span></div>
+        ${line2 ? `<div${e.type === 'weight' ? ' class="lnum"' : ''}>${esc(hd.rest) || (hd.head ? '' : `<span class="muted">${mediaOf[e.id] ? `附件 ${mediaOf[e.id].length} 個` : '—'}</span>`)}${abn ? ' <span class="badge bad">異常</span>' : ''}${e.isRange ? `<span class="muted small"> · 到 ${e.endDate ? fmtDate(e.endDate) : '持續中'}</span>` : ''}</div>` : ''}
         ${noteLine(e).replace('class="muted clamp"', 'class="muted small clamp"')}${mediaStrip(mediaOf[e.id])}</div></a>`;
     }
   }
