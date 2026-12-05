@@ -42,10 +42,11 @@ async function viewRecords(q) {
   if (!cats.length) return render(`<div class="empty"><div class="big">${ic('cat')}</div>還沒有貓咪<br><a class="btn primary" style="margin-top:12px" href="#/cat/new">＋ 新增貓咪</a></div>`, { title: '紀錄' });
   const sec = ['all', 'reports', 'visits', 'daily', 'charts', 'weight'].includes(q.get('sec')) ? q.get('sec') : 'all';
   const allowAll = true;   // v244 每一頁上方都是 All＋各隻貓
+  // v260 切換主分頁（全部紀錄｜日常｜醫療｜分析）時不帶目前的貓，一律用那一頁的預設：全部紀錄＝All，其他＝第一隻貓（使用者指定）；子分頁（檢查報告｜看診、血檢｜體重）保留目前的貓
   const cur = curCatOf(cats, q.get('cat'), allowAll, sec === 'all' ? 'all' : '');
   const main = secMain(sec);
   const head = catStripHTML(cats, cur, id => recURL({ sec, cat: id }), allowAll)
-    + `<nav class="mtabs">${REC_MAIN.map(([k, l, s]) => `<a href="${recURL({ sec: s, cat: cur })}" class="${main === k ? 'on' : ''}">${l}</a>`).join('')}</nav>`
+    + `<nav class="mtabs">${REC_MAIN.map(([k, l, s]) => `<a href="${recURL({ sec: s })}" class="${main === k ? 'on' : ''}">${l}</a>`).join('')}</nav>`
     + (main === 'med' ? subTabs([['reports', '檢查報告'], ['visits', '看診紀錄']], sec, cur)
       : main === 'ana' ? subTabs([['charts', '血檢'], ['weight', '體重']], sec, cur) : '');
   if (sec === 'daily' || sec === 'all') return viewLog(q, { head, cat: cur === 'all' ? '' : cur, base: { sec, cat: cur }, mode: sec });
