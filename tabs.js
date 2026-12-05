@@ -115,12 +115,14 @@ function tabCharts(ctx, q) {
 }
 
 /* ---------- 日曆 ---------- */
+// v325 日曆格子的分類（只用圓點，圖例只有這幾個）
+const CAL_GROUPS = [{ k: 'abn', label: '異常' }, { k: 'med', label: '醫療（看診、檢查報告）' }, { k: 'plan', label: '預定（血檢、疫苗、點藥、定期事項）' }, { k: 'daily', label: '日常紀錄' }, { k: 'item', label: '物品增減' }];
 async function tabCalendar(ctx, q) {
   const id = ctx.cat.id, t = today();
   // v244 All：ctx.all＝所有貓咪，紀錄與預定都列出，每筆標出是哪隻貓
   const allCats = ctx.all || null, catById = Object.fromEntries((allCats || []).map(c => [c.id, c]));
   const chipFor = cid => allCats ? ` <span class="catchip">${avatarHTML(catById[cid], 18)}${esc(catById[cid]?.name || '')}</span>` : '';
-  const withChip = (html, cid) => allCats ? html.replace('</b>', '</b>' + chipFor(cid)) : html;
+  const withChip = (html, cid, ev) => ev?.shared ? html.replace('</b>', '</b> <span class="catchip shared">共用</span>') : allCats ? html.replace('</b>', '</b>' + chipFor(cid)) : html;
   const sel = q.get('day') || t;
   const month = q.get('month') || sel.slice(0, 7);
   const [y, m] = month.split('-').map(Number);
@@ -150,15 +152,16 @@ async function tabCalendar(ctx, q) {
   for (let i = 0; i < startDow; i++) cells += '<span></span>';
   for (let d = 1; d <= nDays; d++) {
     const ds = `${month}-${String(d).padStart(2, '0')}`, x = byDay[ds];
-    const icons = [];
-    x?.r.forEach(r => icons.push(repKind(r).icon));
-    x?.e.forEach(e => icons.push(evIcon(e)));
-    if (dueBy[ds]) icons.push('clock');
-    if (vxBy[ds] || careBy[ds]) icons.push('bell');
-    if (mvBy[ds]) icons.push('parcel');
+    // v325 格子裡改成分類圓點：異常、醫療（看診、報告）、預定（血檢、疫苗、點藥、定期事項）、日常、物品
+    const g = new Set();
+    x?.r.forEach(r => { g.add('med'); if (abnormalKeys(r).length) g.add('abn'); });
+    x?.e.forEach(e => g.add(isAbnEvent(e) ? 'abn' : evGroup(e.type) === 'med' ? 'med' : 'daily'));
+    if (dueBy[ds] || vxBy[ds] || careBy[ds]) g.add('plan');
+    if (mvBy[ds]) g.add('item');
+    const dots = CAL_GROUPS.filter(c => g.has(c.k));
     const inr = ctx.events.some(e => e.isRange && e.date < ds && ds <= (e.endDate || t));
     cells += `<a class="day ${ds === sel ? 'sel' : ''} ${ds === t ? 'today' : ''} ${inr ? 'inr' : ''}" href="${catURL(id, { tab: 'calendar', month, day: ds })}">
-      <span class="dn">${d}</span><span class="dic">${[...new Set(icons)].slice(0, 3).map(n => icOf(n)).join('')}</span></a>`;
+      <span class="dn">${d}</span><span class="dic">${dots.map(c => `<i class="cd d-${c.k}"></i>`).join('')}</span></a>`;
   }
   const dx = byDay[sel] || { r: [], e: [] };
   const desc = [...ctx.reports].reverse();
@@ -166,7 +169,7 @@ async function tabCalendar(ctx, q) {
   const dayList = dx.r.map(r => `<a class="evrow" href="${allCats ? `#/report/${r.id}?from=${encodeURIComponent(calHere)}` : catURL(id, { tab: 'reports', view: 'paged', i: desc.indexOf(r), from: calHere })}"><span class="evi">${icOf(repKind(r).icon)}</span>
       <div><b>${esc(repTitle(r))}</b>${chipFor(r.catId)}<div class="muted">${[esc(clinicOf(r)), reportSummary(r).txt].filter(Boolean).join(' · ')}</div></div></a>`).join('')
     + ctx.events.filter(e => e.date === sel || (e.isRange && e.date <= sel && sel <= (e.endDate || t)))
-      .map(e => withChip(e.isRange && e.date !== sel ? eventRow(e).replace('</b>', `</b> <span class="badge muted">第 ${daysBetween(e.date, sel) + 1} 天</span>`) : eventRow(e), e.catId)).join('')
+      .map(e => withChip(e.isRange && e.date !== sel ? eventRow(e).replace('</b>', `</b> <span class="badge muted">第 ${daysBetween(e.date, sel) + 1} 天</span>`) : eventRow(e), e.catId, e)).join('')
     + (dueBy[sel] || []).map(c => `<div class="evrow"><span class="evi">${ic('clock')}</span><div><b>建議血檢日</b>${chipFor(c.id)}<div class="muted">依每 ${c.recheckMonths} 個月計算</div></div></div>`).join('')
     + (vxBy[sel] || []).map(x => `<div class="evrow"><span class="evi">${ic('bell')}</span><div style="flex:1"><b>預定：${esc(x.label)}</b>${chipFor(x.e.catId)}
         <div class="muted">${vaxDueTxt(x.date)}</div></div><a class="btn ${x.date <= t ? 'primary' : 'tint'} sm" href="${vaxDoneURL(x.e.catId || id, x.e)}">標記完成</a></div>`).join('')
@@ -175,8 +178,8 @@ async function tabCalendar(ctx, q) {
     + (mvBy[sel] || []).sort((a, b) => (a.m.time || '').localeCompare(b.m.time || '')).map(({ s, m }) => `<button type="button" class="evrow mvrow" data-mv="${s.id}|${m.id}"><span class="evi">${icOf(supplyCat(s.cat).icon)}</span>
         <div style="flex:1"><b>${esc(supName(s))}</b><div class="muted">${esc(moveTxt(m, s.unit || supplyCat(s.cat).unit))}${m.time && m.date === today() ? ' · ' + m.time : ''}</div></div>${ic('chevr', 'ic-s chevr')}</button>`).join('');
   const monthEvents = ctx.events.filter(e => e.date.startsWith(month) || (e.isRange && e.date <= `${month}-31` && (e.endDate || t) >= `${month}-01`));
-  const legend = [...EVENT_TYPES.filter(t => t.g !== "legacy"), ...REPORT_KINDS.filter(k => ctx.reports.some(r => (r.kind || 'blood') === k.k)), { icon: 'clock', label: '建議血檢日' }, { icon: 'bell', label: '預定（疫苗、點藥、定期事項）' }, ...(Object.keys(mvBy).some(d => d.startsWith(month)) ? [{ icon: 'parcel', label: '物品增減' }] : [])]
-    .map(t => `<span class="lg">${icOf(t.icon, 'ic-s')} ${t.label}</span>`).join('')
+  const legend = CAL_GROUPS.filter(c => c.k !== 'item' || Object.keys(mvBy).some(d => d.startsWith(month)))
+    .map(c => `<span class="lg"><i class="cd d-${c.k}"></i>${c.label}</span>`).join('')
     + (monthEvents.some(e => e.isRange) ? '<span class="lg">▁ 期間進行中</span>' : '');
   return {
     html: `<div class="card cal">
@@ -191,8 +194,8 @@ async function tabCalendar(ctx, q) {
       </div>
       <div class="card"><h3 style="margin:0">${fmtDate(sel)}</h3>
         ${dayList || '<div class="muted" style="margin-top:8px">這天沒有紀錄</div>'}</div>
-      ${monthEvents.length ? `<div class="card"><h3>本月事件（${monthEvents.length}）</h3>${monthEvents.map(e => withChip(eventRowMini(e), e.catId)).join('')}</div>` : ''}
-      <div class="muted small" style="line-height:1.9">${legend}</div>`,
+      ${monthEvents.length ? `<div class="card"><h3>本月事件（${monthEvents.length}）</h3>${monthEvents.map(e => withChip(eventRowMini(e), e.catId, e)).join('')}</div>` : ''}
+      <div class="muted small callegend">${legend}</div>`,
     after() {
       $('#calpick').onclick = () => openMonthPicker(ctx, y, m, mon => catURL(id, { tab: 'calendar', month: mon, day: sel }));
       $$('[data-caredone]').forEach(x => x.onclick = async () => { const s = await dbGet('supplies', x.dataset.caredone); if (s) openCareDone(s, () => route()); });

@@ -67,6 +67,9 @@ LOG_CFG.custom = { title: '名稱', titlePh: '例如：剪毛、量體溫、梳�
 // 已記錄的紀錄不改；不在目前選項裡的舊值照常顯示，異常判斷沿用內建的（例如已拿掉的「努責」）
 const LOG_BASE = JSON.parse(JSON.stringify(LOG_CFG));
 const LOG_LOCK = { 'stool.tags': ['正常'], 'urine.tags': ['正常'], 'med.route': ['皮下輸液'] };
+// v325 家裡共用環境的清潔項目：有好幾隻貓時記成「共用」一筆（shared: true，catId 仍放記錄時選的貓），每隻貓的紀錄、日曆都看得到，不會每隻各記一次
+const ENV_TAGS = ['鏟砂', '全盆換砂', '清洗飲水機'];
+const isEnvTag = t => ENV_TAGS.includes(t);
 const NO_ABN_G = ['symptom.tags', 'deworm.route', 'med.route', 'treatment.tags', 'supp.kind', 'proc.kind'];   // 這些組不需要「異常」   // 有特別作用的選項不能改名、刪除
 let DW_ROUTES_CUR = null;   // 點藥的方式（null＝用 core.js 的 DW_ROUTES；log.js 比 core.js 早載入）
 const dwRoutes = () => DW_ROUTES_CUR || DW_ROUTES;
@@ -189,6 +192,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     <label class="field" style="margin-top:10px"><span>備註</span><input name="note" value="${esc(e.note || '')}" placeholder="選填"></label>
     <div class="field" id="lmedia" style="margin-top:10px"></div>
     <div class="muted small" id="lmore"></div>
+    <div id="lvisit"></div>
     <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
     ${existing ? '<button type="button" class="btn danger block delbtn" data-a="del">刪除這筆紀錄</button>' : ''}
   </form>`;
@@ -202,11 +206,27 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
   const media = mediaField($('#lmedia', ov), existing ? await dbByIdx('photos', 'reportId', e.id) : [], e.id);
 
   wireTimeField(f);
+  if (existing && isAbnEvent(e)) {   // v325 這筆異常之後 7 天內有看診：可以直接點過去
+    const v = visitAfterAbn(e, recent);
+    if (v) $('#lvisit', ov).innerHTML = `<a class="lvlink" href="#/event/${v.id}">${ic('hospital', 'ic-s')}<span>之後的看診：${fmtMD(v.date)}${visitName(v) ? '・' + esc(visitName(v)) : ''}</span>${ic('chevr', 'ic-s')}</a>`;
+  }
   const pickHTML = (p, g) => `<div class="field lpick"><span class="muted small lphd">${p.label}${g ? optEditBtn(g) : ''}</span><div class="chips">${optsWith(p.opts, e[p.k]).map(o =>
     `<button type="button" class="chipbtn ${e[p.k] === o ? 'on' : ''} ${g && abnOpt(g, o) ? 'abn' : ''}" data-pk="${p.k}" data-pv="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`;
   // v180：最近用過的食物、藥名只列「這隻貓」的，用藥再分一般藥與皮下輸液（原本列出所有貓、輸液和藥混在一起）
   // v319 同一隻貓、同類型輸入過的內容（用藥再分一般藥與皮下輸液），用過越多次、越近的排越前面
   let symOpen = !(e.type === 'symptom' && (e.tags || []).length);
+  let sharedOn = existing ? !!e.shared : true;
+  const drawShared = () => {
+    const box = $('#lshared', ov);
+    if (!box) return;
+    const env = e.type === 'treatment' && cats.length > 1 ? (e.tags || []).filter(isEnvTag) : [];
+    const mine = (e.tags || []).filter(t => !isEnvTag(t));
+    box.hidden = !env.length;
+    if (!env.length) return;
+    const cn = cats.find(c => c.id === e.catId)?.name || '';
+    box.innerHTML = `<label class="check"><input type="checkbox" data-a="shared" ${sharedOn ? 'checked' : ''}> 記成共用（所有貓咪）</label>
+      <div class="muted small">${sharedOn ? (mine.length && !existing ? `${env.join('、')} 記成共用一筆，${mine.join('、')} 記在${esc(cn)}` : `${env.join('、')} 是家裡共用的，每隻貓的紀錄都看得到，不會重複記`) : `只記在${esc(cn)}`}</div>`;
+  };
   const histOf = k => recent.filter(x => x.catId === e.catId && x.id !== e.id && x.type === e.type && (e.type !== 'med' || isFluid(x) === isFluid(e))).map(x => String(x[k] || '').trim()).filter(Boolean);
   const fillLists = () => { ['title', 'dose'].forEach(k => { const inp = el(k); if (inp) wireHist(inp, () => histOf(k)); }); };
   const drawFields = () => {
@@ -258,8 +278,9 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
       ${quick ? `<div class="chips" style="justify-content:center">${quick.map(n => `<button type="button" class="chipbtn" data-q="${n}">+${n}</button>`).join('')}</div>` : ''}</div>`;
     if (c.count) h += `<div class="frow lcount"><span>${c.count.label}<small class="muted">（選填）</small></span><div class="stepper"><button type="button" data-cnt="-1" aria-label="減少">−</button><b id="lcnt">${e.count ?? '—'}</b><button type="button" data-cnt="1" aria-label="增加">＋</button><span class="u">${c.count.unit}</span></div></div>`;
     picks.slice(e.type === 'med' ? 1 : 0).filter(p => !p.only || fluid).forEach(p => { h += pickHTML(p, e.type + '.' + p.k); });
+    if (e.type === 'treatment') h += `<div class="lshared" id="lshared" hidden></div>`;
     $('#lfields', ov).innerHTML = h;
-    fillLists();
+    fillLists(); drawShared();
     $('#lmore', ov).innerHTML = '';
   };
   const sync = () => { // 把畫面上的值存回 e
@@ -312,6 +333,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
       else { e.tags = e.tags.filter(x => x !== '正常'); e.tags = e.tags.includes(v) ? e.tags.filter(x => x !== v) : e.tags.concat(v); }
       $$('[data-tag]', ov).forEach(b => b.classList.toggle('on', e.tags.includes(b.dataset.tag)));
       if (e.type === 'symptom') { sync(); drawFields(); }
+      if (e.type === 'treatment') drawShared();
       if (v === '無法排尿' && e.tags.includes(v)) alert('貓（尤其公貓）頻繁進出貓砂盆卻無法排尿，可能是尿道阻塞，會在短時間內危及生命，請立即就醫！');
     }
     if (qk) { el('value').value = fmtNum((numOf(el('value').value) || 0) + +qk.dataset.q); }
@@ -325,6 +347,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
       if (k === 'size' && v === '沒有尿塊' && e[k]) alert('一整天都沒有尿塊，或頻繁進出貓砂盆卻無法排尿，可能是尿道阻塞，請盡快就醫！');
     }
     if (cn) { const n = Math.max(0, (e.count ?? 0) + +cn.dataset.cnt); e.count = n; $('#lcnt', ov).textContent = n; }
+    if (a === 'shared') { sharedOn = ev.target.checked; drawShared(); }
     if (a === 'icon') {
       const fi = $('#licfile', ov);
       fi.onchange = async () => { const fl = fi.files[0]; if (!fl) return; try { e.iconImg = await iconImgOf(fl); $('.licon .supic', ov).innerHTML = evIconHTML(e); } catch { toast('無法讀取圖片，請更換一張'); } fi.value = ''; };
@@ -355,11 +378,21 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     LOG_EXTRA.forEach(k => { if (!keep.has(k) || e[k] == null || e[k] === '') Reflect.deleteProperty(e, k); });
     if (e.type !== 'custom') { Reflect.deleteProperty(e, 'icon'); Reflect.deleteProperty(e, 'iconImg'); }
     if (!c && !isVaxType(e.type) && !e.title && !e.note && !hasMedia) return toast('請填內容');
+    // v325 共用環境的清潔項目：新增時有共用也有個別的項目，就拆成兩筆（共用一筆、這隻貓一筆）
+    let extraEv = null;
+    const envT = e.type === 'treatment' && cats.length > 1 && sharedOn ? (e.tags || []).filter(isEnvTag) : [];
+    if (envT.length) {
+      const mine = e.tags.filter(t => !isEnvTag(t));
+      if (mine.length && !existing) { extraEv = { ...e, id: uid(), tags: envT, title: '', note: '', shared: true }; e.tags = mine; Reflect.deleteProperty(e, 'shared'); }
+      else e.shared = true;
+    } else Reflect.deleteProperty(e, 'shared');
     const dup = await checkDupEvent(e);
     if (!dup) return;
     await saveEventMedia(e, media);
+    if (extraEv) await dbPut('events', extraEv);
     if (dup !== 'new') await replaceOldEvent(dup.id, e.id, !hasMedia);
-    close(); toast(dup !== 'new' ? '已取代舊紀錄' : '已儲存');
+    close(); toast(dup !== 'new' ? '已取代舊紀錄' : extraEv ? '已儲存（共用的清潔項目另記一筆）' : '已儲存');
+    if (extraEv && !extraEv.care) await askCareDone(extraEv);
     if (!existing && !e.care) await askCareDone(e);
     route();
   };
@@ -528,7 +561,7 @@ async function viewLog(q, wrap = {}) {
   let list = labMode ? [] : events.filter(e => catsById[e.catId] && (isAll || (isAbn ? isAbnEvent(e) : DAILY.includes(e.type)))).map(e => ({ kind: 'e', date: e.date, time: e.time || '', e }));
   if (isAll) list = list.concat(reports.filter(r => catsById[r.catId] && r.date).map(r => ({ kind: 'r', date: r.date, time: '', r })));
   if (labMode) list = reports.filter(r => catsById[r.catId] && r.date && abnormalKeys(r).length).map(r => ({ kind: 'r', date: r.date, time: '', r }));
-  if (cat) list = list.filter(x => (x.e || x.r).catId === cat);
+  if (cat) list = list.filter(x => (x.e || x.r).catId === cat || x.e?.shared);
   if (type && !labMode) list = list.filter(x => type === 'report' ? x.kind === 'r' : x.e?.type === type);
   const latest = list.reduce((m, x) => x.date > m ? x.date : m, '');   // 篩選日期前最近一筆（這段期間沒有時提示）
   if (dFrom) list = list.filter(x => x.date >= dFrom);
@@ -536,7 +569,7 @@ async function viewLog(q, wrap = {}) {
   list.sort((a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time));
 
   // 今天的小計
-  const todayEv = events.filter(e => e.date === today() && (!cat || e.catId === cat));
+  const todayEv = events.filter(e => e.date === today() && (!cat || e.catId === cat || e.shared));
   const water = todayEv.filter(e => e.type === 'water').reduce((s, e) => s + (e.value || 0), 0);
   const count = k => todayEv.filter(e => e.type === k).length;
   const sum = [water ? `飲水 ${fmtNum(water)} ml` : '', count('diet') ? `飲食 ${count('diet')} 次` : '', count('stool') ? `便便 ${count('stool')} 次` : '',
@@ -561,7 +594,8 @@ async function viewLog(q, wrap = {}) {
       h += `<div class="logdate">${x.date.slice(0, 4) === today().slice(0, 4) ? fmtMD(x.date) : fmtDate(x.date)}（${dow(x.date)}）</div>`;
     }
     const c = catsById[(x.e || x.r).catId];
-    const chip = !cat && cats.length > 1 ?   // v244 日常紀錄也可以選 All
+    const chip = x.e?.shared && cats.length > 1 ? `<span class="catchip shared">共用</span>`
+      : !cat && cats.length > 1 ?   // v244 日常紀錄也可以選 All
       `<span class="catchip">${avatarHTML(c, 22)}${esc(c.name)}</span>` : '';
     if (x.kind === 'r') {
       const r = x.r, n = Object.keys(r.values || {}).length + (r.extras || []).length, ab = abnormalKeys(r).length;
@@ -575,7 +609,8 @@ async function viewLog(q, wrap = {}) {
       h += `<a class="logrow ${abn && !isAbn && e.type !== 'symptom' ? 'abn' : ''}" ${attrs}><span class="evi">${evIconHTML(e)}</span><div class="lmain">
         <div class="row-between"><b class="lhd"><span class="lht">${e.type === 'custom' && hd.head ? esc(hd.head) : `${t.label}紀錄${hd.head ? `（${esc(hd.head)}）` : ''}`}</span>${chip ? ' ' + chip : ''}</b><span class="muted small">${showTime() ? e.time || '' : ''}</span></div>
         ${line2 ? `<div${e.type === 'weight' ? ' class="lnum"' : e.type === 'visit' ? ' class="lsub"' : ''}>${esc(hd.rest) || (hd.head ? '' : `<span class="muted">${mediaOf[e.id] ? `附件 ${mediaOf[e.id].length} 個` : '—'}</span>`)}${abn && !isAbn && e.type !== 'symptom' ? ' <span class="badge bad">異常</span>' : ''}${e.isRange ? `<span class="muted small"> · 到 ${e.endDate ? fmtDate(e.endDate) : '持續中'}</span>` : ''}</div>` : ''}
-        ${e.type === 'visit' ? '' : noteLine(e).replace('class="muted clamp"', 'class="muted small clamp"') + mediaStrip(mediaOf[e.id])}</div></a>`;
+        ${e.type === 'visit' ? '' : noteLine(e).replace('class="muted clamp"', 'class="muted small clamp"') + mediaStrip(mediaOf[e.id])}
+        ${isAbn && visitAfterAbn(e, events) ? `<div class="lvisit">${ic('hospital', 'ic-s')} ${fmtMD(visitAfterAbn(e, events).date)} 看診${visitName(visitAfterAbn(e, events)) ? '・' + esc(visitName(visitAfterAbn(e, events))) : ''}</div>` : ''}</div></a>`;
     }
   }
   if (!isAll) h += `<button type="button" class="fab" id="logfab">＋ 新增${isAbn ? '異常' : '日常'}紀錄</button>`;

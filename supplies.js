@@ -796,7 +796,7 @@ async function openCareDone(s, after) {
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
   const f = ov.querySelector('form'), close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
-  const recHint = () => { const h = $('#rechint', ov); if (h) h.textContent = recSel.size ? `日常紀錄和日曆會多一筆「${recType === 'med' ? '用藥' : '其他'}：${s.name}」` : '不另外記到紀錄'; };
+  const recHint = () => { const h = $('#rechint', ov); if (h) h.textContent = !recSel.size ? '不另外記到紀錄' : cats.length > 1 && !(s.catIds || []).length && recSel.size === cats.length && recType === 'custom' ? `日常紀錄和日曆會多一筆共用的「${s.name}」（每隻貓都看得到）` : `日常紀錄和日曆會多一筆「${recType === 'med' ? '用藥' : recType === 'deworm' ? '點藥' : ''}${recType === 'custom' ? '' : '：'}${s.name}」`; };
   $$('[data-rc]', ov).forEach(b => b.onclick = () => { const k = b.dataset.rc; recSel.has(k) ? recSel.delete(k) : recSel.add(k); b.classList.toggle('on', recSel.has(k)); recHint(); });
   recHint();
   const sync = () => {
@@ -838,9 +838,12 @@ async function openCareDone(s, after) {
     cur.history = [...(cur.history || []), d].sort().slice(-50);
     // 記到紀錄（v209）：每隻選到的貓一筆，連回這個事項（care）
     const evIds = [];
-    for (const cid of recSel) {
+    // v325 共用的事項（沒指定貓咪）、每隻貓都選了：記成共用一筆，不重複記在每隻貓
+    const oneShared = cats.length > 1 && !(s.catIds || []).length && recSel.size === cats.length && recType === 'custom';
+    for (const cid of oneShared ? [cats[0].id] : recSel) {
       const ev = { id: uid(), catId: cid, type: recType, date: d, time: d === today() ? nowTime() : '', title: s.name, tags: [], value: null, dose: '', note, isRange: false, endDate: '', care: s.id };
       if (recType === 'custom') ev.icon = s.icon || 'cycle';
+      if (oneShared) ev.shared = true;
       await dbPut('events', ev); evIds.push(ev.id);
     }
     cur.log = [...(cur.log || []), { date: d, note, used, ...(evIds.length ? { evIds } : {}) }].slice(-50);

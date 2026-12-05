@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v324';
+const APP_VER = 'v325';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -415,7 +415,7 @@ async function vaxDailyPopup1(force) {
 /* ---------- 單隻貓的資料 ---------- */
 async function loadCat(id) {
   const [cat, reports, events, items] = await Promise.all([
-    dbGet('cats', id), dbByIdx('reports', 'catId', id), dbByIdx('events', 'catId', id), getItems()]);
+    dbGet('cats', id), dbByIdx('reports', 'catId', id), dbAll('events').then(l => l.filter(e => e.catId === id || e.shared)), getItems()]);
   if (!cat) return null;
   reports.sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt || '').localeCompare(b.createdAt || ''));
   events.sort((a, b) => a.date.localeCompare(b.date));
@@ -508,6 +508,12 @@ function eventRow(e) {
 
 // 看診紀錄和報告互相連結（v116）：同一隻貓、同一天就算相關，不另外存連結
 const LINK_EV = ['visit'];   // v246 治療改成清潔，不再算就醫紀錄
+// v325 看診和異常紀錄的關聯（不另外存連結）：同一隻貓，異常紀錄在看診當天或之前 7 天內，就算這次看診相關
+const VISIT_WIN = 7;
+const abnBeforeVisit = (visit, events) => events.filter(x => x.id !== visit.id && x.catId === visit.catId && isAbnEvent(x) && x.date <= visit.date && x.date >= addDays(visit.date, -VISIT_WIN))
+  .sort((a, b) => b.date.localeCompare(a.date) || (b.time || '').localeCompare(a.time || ''));
+const visitAfterAbn = (e, events) => events.filter(v => v.type === 'visit' && v.catId === e.catId && v.date >= e.date && v.date <= addDays(e.date, VISIT_WIN))
+  .sort((a, b) => a.date.localeCompare(b.date))[0] || null;
 const repLinkRow = (r, from) => `<a class="rcard" href="#/report/${encodeURIComponent(r.id)}?from=${encodeURIComponent(from)}">
   <div class="rc-main"><b>${esc(repTitle(r))}</b><small>${[r.title ? repKind(r).label : '', clinicOf(r) ? esc(clinicOf(r)) : ''].filter(Boolean).join(' · ') || fmtDate(r.date)}</small></div>${badgeHTML(r)}</a>`;
 const evLinkRow = (e, from) => `<a class="evrow" href="#/event/${e.id}?from=${encodeURIComponent(from)}"><span class="evi" aria-hidden="true">${evIconHTML(e)}</span>

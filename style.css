@@ -2209,3 +2209,24 @@ form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄�
 .cended > summary::-webkit-details-marker { display: none; }
 .ctimes .frow input[type=time] { width: auto; min-width: 110px; }
 .cfreq { margin-bottom: 4px; }
+
+/* v325 共用的清潔項目 */
+.catchip.shared { padding: 1px 8px; color: var(--accent-ink); background: var(--icon-bg); }
+.lshared { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
+.lshared .check { margin: 0 0 4px; }
+
+/* v325 日曆分類圓點 */
+.day .dic { display: flex; justify-content: center; gap: 3px; min-height: 7px; letter-spacing: 0; }
+.cd { display: inline-block; width: 6px; height: 6px; border-radius: 50%; flex: none; }
+.callegend { display: flex; flex-wrap: wrap; gap: 4px 14px; line-height: 1.6; margin: 4px 4px 0; }
+.callegend .lg { display: inline-flex; align-items: center; gap: 6px; }
+.callegend .cd { width: 8px; height: 8px; }
+.d-abn { background: #E5484D; } .d-med { background: #8E5BD8; } .d-plan { background: #F2950C; } .d-daily { background: #3089E5; } .d-item { background: #2FA35A; }
+@media (prefers-color-scheme: dark) { .d-abn { background: #FF6961; } .d-med { background: #B48CF0; } .d-plan { background: #FFA733; } .d-daily { background: #64AAF0; } .d-item { background: #4CC77A; } }
+
+/* v325 看診與異常紀錄的關聯 */
+.lvisit { display: flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 13px; color: var(--accent-ink); }
+.lvisit .ic { width: 14px; height: 14px; }
+.lvlink { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--icon-bg); color: var(--accent-ink); text-decoration: none; }
+.lvlink span { flex: 1; }
+.vnd2 { color: var(--text-2); font-weight: 400; -webkit-text-stroke-width: 0; margin-right: 8px; }
