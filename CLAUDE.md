@@ -459,6 +459,8 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 
 → v196 外觀可選「淺色／深色／自動」（使用者要求；設定 → 其他 → 外觀，自動＝跟著 iPhone 系統的淺色／深色切換，預設自動）：設定存在這支手機的 localStorage `catlab-theme`（'light'｜'dark'，沒有＝自動；不進資料庫、不備份，清除所有資料會一起清掉）。index.html 樣式表後面的內嵌 `applyTheme()`：把所有 `@media (prefers-color-scheme: dark)` 規則（style.css 與 index.html 內嵌底色）深色時改成 `all`、淺色時改成 `not all`、自動時還原，`html` 加 `data-theme` 與 `color-scheme`（原生日期、選單跟著變），兩個 theme-color 也一起改；放在樣式表之後，瀏覽器等樣式表載入完才執行，第一次畫面就是選的外觀。**以後新增深色樣式照樣寫在 `@media (prefers-color-scheme: dark)` 裡就好。** core.js `curTheme()`；新圖示 `contrast`。測試：本機 Chromium 模擬 iPhone，系統淺色與深色各切三種、重新載入後保留、theme-color 跟著換、自動還原原本的 media，無 JS 錯誤。尚未在真機測（主畫面 app 啟動那一下的畫面由 iOS 依系統設定，可能和選的外觀不同）。
 
+→ v197 粗體字重 700 一律減 50 → 650（使用者要求「看起來最粗的 700 都 -50」）：style.css 裡 33 處 `font-weight: 700` 改成 650，最下方補一條 `b, strong, h1–h6, th, summary, optgroup { font-weight: 650 }`（瀏覽器預設粗體是 700）；800、750、650、600 以下不動，淺色與深色一樣。**以後新增粗體用 650，不要用 700。** 注意：iPhone 中文字型蘋方（PingFang TC）最粗只有 Semibold（600），700 和 650 都顯示成 Semibold，所以中文看起來可能沒差，英文與數字（San Francisco 可變字重）會變細一點；要讓中文明顯變細得降到 500（Medium）。測試：本機 Chromium 模擬 iPhone，管理、設定、紀錄、體重頁的計算字重（類別標題、商品名稱、卡片大標題 650，設定列 600、體重大數字 800 不變），無 JS 錯誤。尚未在真機確認。
+
 ## 目前待辦／已知限制
 
 - 設計重新規劃（v86 起，使用者選定）：①導覽五個選單（v86 完成）→ 按鈕規則統一（v87 完成）→ ②就醫精簡版（費用、下次回診、同一天的報告）→ ③日曆所有貓咪一起看、提醒、匯入 iPhone 日曆。
