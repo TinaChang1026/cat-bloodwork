@@ -71,8 +71,8 @@ async function iconImgOf(file) {
 const usesSheet = e => !e.isRange && ['diet', 'water', 'stool', 'urine', 'symptom', 'med', 'scoop', 'nail', 'teeth', 'bath', 'custom', 'other', 'vaccine', 'deworm'].includes(e.type);
 
 /* ---------- 快速記錄面板 ---------- */
-async function openLogSheet({ catId, type = 'diet', date, existing, preset } = {}) {
-  if (type === 'weight') return openWeightSheet(catId);
+async function openLogSheet({ catId, type = 'diet', date, existing, preset, instant, tabX } = {}) {   // instant、tabX：從體重面板換過來時不播放滑入動畫、標籤列停在同一個位置（v316）
+  if (type === 'weight') return openWeightSheet(catId, null, false, { date, instant, tabX });
   const cats = sortCats(await dbAll('cats'));
   if (!cats.length) return alert('請先新增貓咪');
   const e = existing ? { ...existing } : { id: uid(), catId: catId || cats[0].id, type, date: date || today(), time: nowTime(), title: '', tags: [], value: null, dose: '', note: '' };
@@ -101,8 +101,9 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset } = {
   </form>`;
   document.body.appendChild(ov);
   document.body.classList.add('noscroll');
-  requestAnimationFrame(() => ov.classList.add('on'));
-  const tab0 = $('.ltabs .on', ov); if (tab0) $('.ltabs', ov).scrollLeft = tab0.offsetLeft - 60;
+  if (instant) { ov.classList.add('instant', 'on'); requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.remove('instant'))); }
+  else requestAnimationFrame(() => ov.classList.add('on'));
+  const tab0 = $('.ltabs .on', ov); if (tab0) $('.ltabs', ov).scrollLeft = tabX != null ? tabX : tab0.offsetLeft - 60;
   const f = $('form', ov), el = n => f.elements.namedItem(n);
   const close = () => { ov.classList.remove('on'); document.body.classList.remove('noscroll'); setTimeout(() => ov.remove(), 220); };
   const media = mediaField($('#lmedia', ov), existing ? await dbByIdx('photos', 'reportId', e.id) : [], e.id);
@@ -168,7 +169,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset } = {
     if (cb) { e.catId = cb.dataset.cat; $$('.sheetcats button', ov).forEach(b => b.classList.toggle('on', b === cb)); fillLists(); }
     if (t) {
       sync();
-      if (t.dataset.t === 'weight') { close(); return openWeightSheet(e.catId); }
+      if (t.dataset.t === 'weight') { const x = $('.ltabs', ov).scrollLeft; ov.remove(); return openWeightSheet(e.catId, null, false, { date: el('date').value, instant: true, tabX: x }); }
       // 看診、疫苗、驅蟲用完整表單
       if (FULL_TYPES.includes(t.dataset.t) && !existing) { close(); location.hash = `#/event/new?cat=${e.catId}&date=${el('date').value}&type=${t.dataset.t}`; return; }
       e.type = t.dataset.t; e.tags = [];

@@ -2159,3 +2159,6 @@ form.sheet[aria-label="新增紀錄"] > .cbar, form.sheet[aria-label="記錄體�
 form.sheet[aria-label="新增紀錄"], form.sheet[aria-label="記錄體重"] { padding-bottom: 0; }
 form.sheet[aria-label="新增紀錄"] > .cbar, form.sheet[aria-label="記錄體重"] > .cbar { bottom: 0; }
 form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄體重"] > .delbtn { margin-bottom: calc(18px + var(--safe-b)); }
+
+/* v316 面板裡換類型（例如換到體重）時直接換內容，不再先滑下去再滑上來，和其他類型切換一樣 */
+.sheet-ov.instant, .sheet-ov.instant .sheet { transition: none !important; }

@@ -104,7 +104,7 @@ async function tabWeight(ctx, q) {
 }
 
 /* ---------- 從下方滑出的快速記錄面板 ---------- */
-async function openWeightSheet(catId, existing, stay = false) {   // stay：存完留在原頁（日曆裡直接改）
+async function openWeightSheet(catId, existing, stay = false, { date, instant, tabX } = {}) {   // stay：存完留在原頁（日曆裡直接改）
   const cats = sortCats(await dbAll('cats'));
   const u = await weightUnit(), U = W_UNITS[u];
   let cur = existing ? existing.catId : catId;
@@ -117,7 +117,7 @@ async function openWeightSheet(catId, existing, stay = false) {   // stay：存�
     ${!existing && cats.length > 1 ? `<div class="sheetcats">${cats.map(c => `<button type="button" data-cat="${c.id}" class="${c.id === cur ? 'on' : ''}">${avatarHTML(c, 42)}<span>${esc(c.name)}</span></button>`).join('')}</div>` : ''}
     ${types.length ? `<div class="ltabs scroll">${types.map(t => `<button type="button" data-t="${t.k}" class="${t.k === 'weight' ? 'on' : ''}">${icOf(t.icon, 'ic-s')}${t.label}</button>`).join('')}</div>` : ''}
     <div class="grid2" style="margin-top:10px">
-      <label class="field" style="margin:0"><span>日期</span><input type="date" name="date" required value="${existing ? existing.date : today()}"></label>
+      <label class="field" style="margin:0"><span>日期</span><input type="date" name="date" required value="${existing ? existing.date : date || today()}"></label>
       <label class="field" style="margin:0"><span>時間</span><input type="time" name="time" value="${existing ? existing.time || '' : nowTime()}"></label>
     </div>
     <div class="field" style="margin-top:10px"><span class="muted small">體重</span>
@@ -130,9 +130,10 @@ async function openWeightSheet(catId, existing, stay = false) {   // stay：存�
   </form>`;
   document.body.appendChild(ov);
   document.body.classList.add('noscroll');
-  requestAnimationFrame(() => ov.classList.add('on'));
+  if (instant) { ov.classList.add('instant', 'on'); requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.remove('instant'))); }
+  else requestAnimationFrame(() => ov.classList.add('on'));
   const f = $('form', ov), vin = f.elements.v;
-  const tab0 = $('.ltabs .on', ov); if (tab0) $('.ltabs', ov).scrollLeft = tab0.offsetLeft - 60;
+  const tab0 = $('.ltabs .on', ov); if (tab0) $('.ltabs', ov).scrollLeft = tabX != null ? tabX : tab0.offsetLeft - 60;
   setTimeout(() => vin.focus(), 250);
   const close = () => { ov.classList.remove('on'); document.body.classList.remove('noscroll'); setTimeout(() => ov.remove(), 220); };
   // 提示上一次的體重，方便發現輸入錯誤
@@ -148,10 +149,11 @@ async function openWeightSheet(catId, existing, stay = false) {   // stay：存�
     if (e.target === ov || a === 'cancel') return close();
     const tb = e.target.closest('[data-t]');
     if (tb && tb.dataset.t !== 'weight') {   // v314 換到其他類型：開同樣格式的紀錄面板
-      const ty = tb.dataset.t, d = f.elements.date.value; close();
+      const ty = tb.dataset.t, d = f.elements.date.value, x = $('.ltabs', ov).scrollLeft;
+      if (FULL_TYPES.includes(ty)) close(); else ov.remove();
       if (FULL_TYPES.includes(ty)) { location.hash = `#/event/new?cat=${cur}&date=${d}&type=${ty}`; return; }
       const ex = EV_EXTRA.find(x => x.k === ty);
-      return openLogSheet(ex ? { catId: cur, date: d, type: 'custom', preset: { title: ex.label, icon: ex.icon } } : { catId: cur, date: d, type: ty });
+      return openLogSheet(ex ? { catId: cur, date: d, type: 'custom', preset: { title: ex.label, icon: ex.icon }, instant: true, tabX: x } : { catId: cur, date: d, type: ty, instant: true, tabX: x });
     }
     if (cb) { cur = cb.dataset.cat; $$('.sheetcats button', ov).forEach(b => b.classList.toggle('on', b === cb)); hint(); }
     if (a === 'del' && await askConfirm('刪除這筆體重紀錄？\n' + TRASH_NOTE, { ok: '刪除', danger: true })) { await deleteEvent(existing.id); close(); toast(TRASH_TOAST); route(); }
