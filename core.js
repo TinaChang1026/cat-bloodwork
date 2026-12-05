@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v325';
+const APP_VER = 'v326';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -1167,6 +1167,40 @@ async function openImageEditor(blob) {
   };
   document.addEventListener('touchend', ebEnd);
   document.addEventListener('touchcancel', ebEnd);
+
+  /* v326 主畫面 App 擋掉 iOS 內建的「左邊緣滑動返回」：內建手勢照瀏覽紀錄一頁一頁退，會退到別的分頁或舊版本留下的紀錄
+     （更新版本重新載入後，之前的瀏覽紀錄還在）。改成只用上面 ① 自己的返回（照左上角返回鍵回到所屬的上一層，分頁最上層沒有返回）。
+     擋法：手指從最左邊 16px 內按下時 preventDefault（iOS 只認這個）；因此點一下要自己補 click，上下滑要自己捲動 */
+  let eg = null;
+  const scrollerOf = el => {
+    for (let n = el; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+      const st = getComputedStyle(n);
+      if (/(auto|scroll)/.test(st.overflowY) && n.scrollHeight > n.clientHeight + 1) return n;
+    }
+    return null;
+  };
+  document.addEventListener('touchstart', e => {
+    eg = null;
+    if (e.touches.length !== 1 || e.touches[0].clientX > 16 || !standalone()) return;
+    const t = e.touches[0];
+    e.preventDefault();
+    eg = { x: t.clientX, y: t.clientY, ly: t.clientY, t: Date.now(), moved: false, sc: scrollerOf(e.target) };
+  }, { passive: false });
+  document.addEventListener('touchmove', e => {
+    if (!eg || eb?.on) return;
+    const t = e.touches[0], dy = t.clientY - eg.y;
+    if (Math.abs(t.clientX - eg.x) > 10 || Math.abs(dy) > 10) eg.moved = true;
+    if (Math.abs(dy) > Math.abs(t.clientX - eg.x)) { const d = eg.ly - t.clientY; if (eg.sc) eg.sc.scrollTop += d; else window.scrollBy(0, d); }
+    eg.ly = t.clientY;
+  }, { passive: true });
+  document.addEventListener('touchend', e => {
+    const g = eg; eg = null;
+    if (!g || g.moved || Date.now() - g.t > 600) return;
+    const el = document.elementFromPoint(g.x, g.y);
+    if (!el) return;
+    if (el.matches('input, textarea, select')) el.focus();
+    el.click();
+  });
 
   // ② 再點一次目前的底部分頁：已經在這一頁就捲回最上面
   document.addEventListener('click', e => {
