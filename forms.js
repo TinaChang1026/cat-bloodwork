@@ -398,7 +398,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const ACCEPT = 'image/*,application/pdf,.pdf,.txt,.csv,text/plain,text/csv';
   const orow = (icon, t, sub, attrs = '', tag = 'button') => `<${tag} ${tag === 'button' ? 'type="button" ' : ''}class="orow" ${attrs}>${ic(icon)}<span><b>${t}</b><small>${sub}</small></span>${ic('chev', 'ochev')}`;
   render(`<form id="f" class="rform">
-    <label class="kindrow"><span>報告類型<small id="kinddesc">${esc(selK === 'auto' ? '辨識或填寫後，依內容自動決定類型' : repKind(r).desc || '')}</small></span><span class="kindsel"><select name="kind">${id ? '' : `<option value="auto" ${selK === 'auto' ? 'selected' : ''}>自動判斷（依報告內容）</option>`}${REPORT_KINDS.map(k => `<option value="${k.k}" ${k.k === selK ? 'selected' : ''}>${k.label}</option>`).join('')}</select>${ic('chev')}</span></label>
+    <label class="kindrow"><span>報告類型<small id="kinddesc">${esc(selK === 'auto' ? '辨識或填寫後，依內容自動決定類型' : repKind(r).desc || '')}</small></span><span class="kindsel"><select name="kind">${id ? '' : `<option value="auto" ${selK === 'auto' ? 'selected' : ''}>自動判斷（依報告內容）</option>`}${LAB_KINDS().map(k => `<option value="${k.k}" ${k.k === selK ? 'selected' : ''}>${k.label}</option>`).join('')}</select>${ic('chev')}</span></label>
     <section id="step1" ${id ? 'hidden' : ''}>
       <div id="draftbar"></div>
       <div class="ipane autopane">

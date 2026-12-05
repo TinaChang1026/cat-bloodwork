@@ -10,8 +10,8 @@ const SRCH_SYN = [
   ['嘔吐', '吐'], ['異常', '症狀'], ['疫苗', '預防針'], ['體重', '公斤', 'kg'], ['保健品', '營養品'], ['清潔', '洗'],
   ['acana', '愛肯拿'], ['orijen', '渴望'], ['ziwi', '巔峰'], ['royalcanin', '皇家'], ['hills', '希爾思'], ['purina', '普瑞納'],
 ];
-const SRCH_GROUPS = [['all', '全部'], ['cat', '貓咪'], ['daily', '日常'], ['abn', '異常'], ['med', '醫療'], ['sup', '物品'], ['care', '事項']];
-const SRCH_SECT = { cat: '貓咪', med: '醫療紀錄與檢查報告', abn: '異常紀錄', daily: '日常紀錄', sup: '物品庫存', care: '定期事項', set: '設定' };
+const SRCH_GROUPS = [['all', '全部'], ['cat', '貓咪'], ['daily', '日常'], ['abn', '異常'], ['med', '醫療'], ['doc', '文件'], ['sup', '物品'], ['care', '事項']];
+const SRCH_SECT = { cat: '貓咪', med: '醫療紀錄與檢查報告', doc: '文件', abn: '異常紀錄', daily: '日常紀錄', sup: '物品庫存', care: '定期事項', set: '設定' };
 const SRCH_SET = [
   ['自動備份', '#/settings/backup', 'dropbox 備份 雲端'], ['還原資料', '#/restore', '備份 還原'], ['資料管理', '#/settings/data', '下載備份檔 匯出 清除所有資料'],
   ['提醒', '#/settings/reminders', '通知 行事曆 圖示數字'], ['顯示與外觀', '#/settings/display', '深色 淺色 文字大小 體重單位 台斤'],
@@ -60,6 +60,8 @@ async function srIndex() {
   });
   reports.forEach(r => {
     const vals = Object.keys(r.values || {}).map(k => { const it = itemOf(k); return `${it ? it.abbr : k} ${it && it.name !== it.abbr ? it.name : ''} ${[...(zhAlt[k] || [])].join(' ')} ${r.values[k]}`; });
+    if (r.kind === 'doc') return out.push({ g: 'doc', cat: r.catId, date: r.date, icon: icOf(repKind(r).icon), title: r.title || '文件', sub: r.note || '', href: `#/doc/${r.id}`, from: 1,
+      f: [['名稱', r.title], ['類型', '文件'], ['備註', r.note], ['附件', (files[r.id] || []).join('、')]] });
     out.push({ g: 'med', cat: r.catId, date: r.date, icon: icOf(repKind(r).icon), title: repTitle(r), sub: typeof reportSummary === 'function' ? (() => { try { return reportSummary(r).txt || ''; } catch (x) { return ''; } })() : '',
       href: `#/report/${r.id}`, from: 1,
       f: [['名稱', repTitle(r)], ['類型', repKind(r).label + (r.kind === 'blood' ? ' 血檢' : '')], ['醫院', r.clinic], ['備註', r.note], ['項目', vals.join('　')],
@@ -148,7 +150,7 @@ async function viewSearch(q) {
       const attr = it.logedit ? `href="#" data-logedit="${esc(it.logedit)}"` : `href="${esc(it.href + (it.from ? (it.href.includes('?') ? '&' : '?') + 'from=' + here : ''))}"`;
       return `<a class="srrow" ${attr}><span class="sricon">${it.icon}</span><span class="srmain"><b>${esc(it.title)}</b>${it.sub ? `<span class="muted small">${esc(it.sub)}</span>` : ''}${sn ? `<span class="srsn small">${sn}</span>` : ''}${meta ? `<span class="muted small">${esc(meta)}</span>` : ''}</span><span class="cr-chev">›</span></a>`;
     };
-    res.innerHTML = `<div class="muted small srcount">${hit.length} 筆結果</div>` + ['cat', 'med', 'abn', 'daily', 'sup', 'care', 'set'].map(g => {
+    res.innerHTML = `<div class="muted small srcount">${hit.length} 筆結果</div>` + ['cat', 'med', 'doc', 'abn', 'daily', 'sup', 'care', 'set'].map(g => {
       const l = hit.filter(x => x.g === g).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
       if (!l.length) return '';
       const more = l.length > 30;

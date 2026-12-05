@@ -2315,3 +2315,9 @@ button.setrow { width: 100%; text-align: left; background: none; border: 0; font
 /* v339 自訂提醒 */
 .remrep { display: flex; gap: 8px; }
 .remrep select { flex: 1; min-width: 0; }
+
+/* v344 紀錄 → 文件 */
+.docmove { display: flex; align-items: center; gap: 12px; }
+.docmove > div { flex: 1; min-width: 0; }
+.docmove .btn { flex: none; }
+#docnm { margin: -2px 0 12px; display: flex; flex-wrap: wrap; gap: 6px; }

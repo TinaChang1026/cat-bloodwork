@@ -30,9 +30,9 @@ function catStripHTML(cats, cur, hrefOf, allowAll) {
 /* ================= 紀錄 ================= */
 // v150 全部紀錄（日常＋就醫＋檢查報告依時間）｜日常紀錄（快速紀錄的類型）｜醫療紀錄（檢查報告、就醫）｜分析
 // v321 全部｜日常｜異常｜醫療｜分析（頁面已叫「紀錄」，分頁不再重複「紀錄」）；醫療再分 檢查報告｜看診｜疫苗｜處置
-const REC_MAIN = [['all', '全部', 'all'], ['daily', '日常', 'daily'], ['abn', '異常', 'abn'], ['med', '醫療', 'visits'], ['ana', '分析', 'charts']];
+const REC_MAIN = [['all', '全部', 'all'], ['daily', '日常', 'daily'], ['abn', '異常', 'abn'], ['med', '醫療', 'visits'], ['docs', '文件', 'docs'], ['ana', '分析', 'charts']];   // v344 加文件
 const MED_SECS = ['reports', 'visits', 'vaccines', 'procs'];
-const secMain = s => MED_SECS.includes(s) ? 'med' : s === 'daily' ? 'daily' : s === 'abn' ? 'abn' : s === 'all' ? 'all' : 'ana';
+const secMain = s => MED_SECS.includes(s) ? 'med' : s === 'daily' ? 'daily' : s === 'abn' ? 'abn' : s === 'all' ? 'all' : s === 'docs' ? 'docs' : 'ana';
 function recURL(params) {
   const q = new URLSearchParams();
   Object.entries(params).forEach(([k, v]) => { if (v != null && v !== '') q.set(k, v); });
@@ -42,7 +42,7 @@ const subTabs = (opts, sec, cur) => `<nav class="tabs subtabs">${opts.map(([s, l
 async function viewRecords(q) {
   const cats = sortCats(await dbAll('cats'));
   if (!cats.length) return render(`<div class="empty"><div class="big">${ic('cat')}</div>還沒有貓咪<br><a class="btn primary" style="margin-top:12px" href="#/cat/new">＋ 新增貓咪</a></div>`, { title: '紀錄' });
-  const sec0 = ['all', 'daily', 'abn', ...MED_SECS, 'charts', 'weight'].includes(q.get('sec')) ? q.get('sec') : 'all', sec = sec0 === 'vaccines' || sec0 === 'procs' ? 'visits' : sec0;
+  const sec0 = ['all', 'daily', 'abn', ...MED_SECS, 'docs', 'charts', 'weight'].includes(q.get('sec')) ? q.get('sec') : 'all', sec = sec0 === 'vaccines' || sec0 === 'procs' ? 'visits' : sec0;
   const allowAll = true;   // v244 每一頁上方都是 All＋各隻貓
   // v260 切換主分頁（全部紀錄｜日常｜醫療｜分析）時不帶目前的貓，一律用那一頁的預設：全部紀錄＝All，其他＝第一隻貓（使用者指定）；子分頁（檢查報告｜看診、血檢｜體重）保留目前的貓
   const cur = curCatOf(cats, q.get('cat'), allowAll, sec === 'all' ? 'all' : '');
@@ -52,14 +52,15 @@ async function viewRecords(q) {
     + (main === 'med' ? subTabs([['visits', '看診紀錄'], ['reports', '檢查報告']], sec, cur)
       : main === 'ana' ? subTabs([['charts', '血檢'], ['weight', '體重']], sec, cur) : '');
   if (sec === 'daily' || sec === 'all' || sec === 'abn') return viewLog(q, { head, cat: cur === 'all' ? '' : cur, base: { sec, cat: cur }, mode: sec });
-  if (sec === 'visits' || sec === 'vaccines' || sec === 'procs') return viewVisits(cats, cur, head, 'visits');   // v323 疫苗、處置併入看診
+  if (sec === 'visits' || sec === 'vaccines' || sec === 'procs') return viewVisits(cats, cur, head, 'visits');
+  if (sec === 'docs') return viewDocs(cats, cur, head);   // v323 疫苗、處置併入看診
   if (cur === 'all') return viewRecAll(cats, sec, q, head);
   const ctx = await loadCat(cur);
   if (!ctx) return goReplace('#/');
   const fn = { reports: tabReports, charts: tabCharts, weight: tabWeight }[sec];
   const body = await fn(ctx, q);
   const fab = `<a class="fab" href="#/report/new?cat=${cur}">＋ 新增檢查報告</a>`;
-  const from = /^#\/(search|cal|cat\/|rec\?sec=(all|daily|visits|reports|abn|vaccines|procs)|event\/)/.test(q.get('from') || '') ? q.get('from') : '';   // 從日曆、總覽等打開時可以返回
+  const from = /^#\/(search|cal|cat\/|rec\?sec=(all|daily|visits|reports|abn|vaccines|procs|docs)|event\/)/.test(q.get('from') || '') ? q.get('from') : '';   // 從日曆、總覽等打開時可以返回
   // 報告詳情、歷次比較是次頁面：不顯示貓咪列與分頁，左上角返回
   if (body.sub) render(body.html + (body.fab ?? fab), { title: body.sub.title, back: from || body.sub.back, action: body.sub.action });
   else render(await draftBannerHTML(cur) + head + body.html + (body.fab ?? fab), { title: '紀錄', ...(from ? { back: from } : {}) });
@@ -118,7 +119,7 @@ async function viewCalendarPage(q) {
     const ids = new Set(cats.map(c => c.id));
     const [reports, events] = await Promise.all([dbAll('reports'), dbAll('events')]);
     ctx = { cat: { id: 'all', name: '全部' }, all: cats,
-      reports: reports.filter(r => ids.has(r.catId) && r.date).sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt || '').localeCompare(b.createdAt || '')),
+      reports: reports.filter(r => ids.has(r.catId) && r.date && r.kind !== 'doc').sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt || '').localeCompare(b.createdAt || '')),
       events: events.filter(e => ids.has(e.catId) && e.date).sort((a, b) => a.date.localeCompare(b.date)) };
   } else ctx = await loadCat(cur);
   if (!ctx) return goReplace('#/');
@@ -135,7 +136,7 @@ async function viewRecAll(cats, sec, q, head) {
   const pickCat = async title => cats.length === 1 ? cats[0].id : askChoice(title, '是哪一隻貓咪？', cats.map(c => ({ k: c.id, label: c.name })));
   let h = head, after = null;
   if (sec === 'reports') {
-    const reps = (await dbAll('reports')).filter(r => byId[r.catId] && r.date).sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || '').localeCompare(a.createdAt || ''));
+    const reps = (await dbAll('reports')).filter(r => byId[r.catId] && r.date && r.kind !== 'doc').sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || '').localeCompare(a.createdAt || ''));
     if (!reps.length) h += `<div class="empty"><div class="big">${ic('drop')}</div>還沒有檢查報告</div>`;
     else {
       const from = encodeURIComponent(location.hash);

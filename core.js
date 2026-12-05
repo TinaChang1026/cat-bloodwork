@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v343';
+const APP_VER = 'v344';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -158,7 +158,9 @@ const REPORT_KINDS = [
   { k: 'imaging', label: '影像檢查', icon: 'xray', desc: 'X 光、超音波、心臟超音波、CT、MRI' },
   { k: 'physio', label: '生理檢查', icon: 'pulse', desc: '血壓、心電圖' },
   { k: 'other', label: '其他', icon: 'shapes', desc: '其他未分類檢驗報告' },
+  { k: 'doc', label: '文件', icon: 'doc', desc: '收據、晶片登記、疫苗證明、保險、合約等', doc: true },   // v344 紀錄 → 文件（docs.js），不算檢查報告
 ];
+const LAB_KINDS = () => REPORT_KINDS.filter(k => !k.doc);
 // v235 拿掉「特殊檢驗」：SDMA、fPL、T4、庫姆氏試驗都是血液檢查。舊資料的 kind 'special' 讀出來時當成 blood（db.js normRep），資料庫裡不改，下次儲存才寫成 blood
 const repKind = r => REPORT_KINDS.find(k => k.k === (r.kind || 'blood')) || REPORT_KINDS[0];
 // 報告名稱：自己填的標題優先；沒填時「類型（內容）」，內容由項目自動產生、不另外存（v224）
@@ -539,9 +541,10 @@ async function loadCat(id) {
   const [cat, reports, events, items] = await Promise.all([
     dbGet('cats', id), dbByIdx('reports', 'catId', id), dbAll('events').then(l => l.filter(e => e.catId === id || e.shared)), getItems()]);
   if (!cat) return null;
-  reports.sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt || '').localeCompare(b.createdAt || ''));
+  reports.sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.createdAt || '').localeCompare(b.createdAt || ''));
   events.sort((a, b) => a.date.localeCompare(b.date));
-  return { cat, reports, events, items };
+  // v344 文件（kind 'doc'）不算檢查報告：報告列表、圖表、歷次比較、日曆、總覽都不含
+  return { cat, reports: reports.filter(r => r.kind !== 'doc'), docs: reports.filter(r => r.kind === 'doc'), events, items };
 }
 const itemByKey = (ctx, k) => k === 'WEIGHT' ? WEIGHT_ITEM : ctx.items.find(i => i.key === k);
 // 舊資料把 UPC 記在「其他項目」（名稱 UPC、UP/C、尿蛋白／肌酸酐比…）時，趨勢圖也讀得到
@@ -1000,6 +1003,8 @@ async function route() {
     if (p[0] === 'cat' && p[2] === 'edit') return await viewCatForm(p[1], q);
     if (p[0] === 'cat' && p[2] === 'info') return await viewCatInfo(p[1]);
     if (p[0] === 'cat') return await viewCat(p[1], q);
+    if (p[0] === 'doc' && p[1] === 'new') return await viewDocForm(null, q);
+    if (p[0] === 'doc' && p[1]) return await viewDocForm(p[1], q);
     if (p[0] === 'report' && p[1] === 'new') return await viewReportForm(null, q.get('cat'), q);
     if (p[0] === 'report' && p[2] === 'edit') return await viewReportForm(p[1]);
     if (p[0] === 'report') return await gotoReport(p[1], q);
@@ -1032,6 +1037,7 @@ async function route() {
 async function gotoReport(id, q = new URLSearchParams()) {
   const r = await dbGet('reports', id);
   if (!r) return navReplace('#/');
+  if (r.kind === 'doc') return navReplace(`#/doc/${encodeURIComponent(id)}${q.get('from') ? '?from=' + encodeURIComponent(q.get('from')) : ''}`);   // v344 文件
   const ctx = await loadCat(r.catId);
   const i = ctx.reports.length - 1 - ctx.reports.findIndex(x => x.id === id);
   navReplace(catURL(r.catId, { tab: 'reports', view: 'paged', i, from: q.get('from') || '' }));

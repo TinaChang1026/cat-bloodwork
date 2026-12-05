@@ -689,7 +689,7 @@ async function viewLog(q, wrap = {}) {
   if (isAll) list = list.concat(reports.filter(r => catsById[r.catId] && r.date).map(r => ({ kind: 'r', date: r.date, time: '', r })));
   if (labMode) list = reports.filter(r => catsById[r.catId] && r.date && abnormalKeys(r).length).map(r => ({ kind: 'r', date: r.date, time: '', r }));
   if (cat) list = list.filter(x => (x.e || x.r).catId === cat || x.e?.shared);
-  if (type && !labMode) list = list.filter(x => type === 'report' ? x.kind === 'r' : x.e?.type === type);
+  if (type && !labMode) list = list.filter(x => type === 'report' ? x.kind === 'r' && x.r.kind !== 'doc' : type === 'doc' ? x.kind === 'r' && x.r.kind === 'doc' : x.e?.type === type);
   const latest = list.reduce((m, x) => x.date > m ? x.date : m, '');   // 篩選日期前最近一筆（這段期間沒有時提示）
   if (dFrom) list = list.filter(x => x.date >= dFrom);
   if (dTo) list = list.filter(x => x.date <= dTo);
@@ -706,7 +706,7 @@ async function viewLog(q, wrap = {}) {
   const qcat = cat || (cats.length === 1 ? cats[0].id : '');
   // v247 日常紀錄的類型格收進右下角「＋ 新增日常紀錄」的面板（和醫療紀錄一樣，頁面直接是篩選＋列表）
   const typeOpts = isAbn ? `<option value="" ${!type ? 'selected' : ''}>症狀與觀察</option><option value="lab" ${labMode ? 'selected' : ''}>異常檢驗結果</option>`
-    : `<option value="">全部</option>${(isAll ? [...EVENT_TYPES.filter(t => t.g !== 'legacy'), { k: 'report', label: '檢查報告' }] : EVENT_TYPES.filter(t => t.g === 'daily')).map(t => `<option value="${t.k}" ${t.k === type ? 'selected' : ''}>${t.label}</option>`).join('')}`;
+    : `<option value="">全部</option>${(isAll ? [...EVENT_TYPES.filter(t => t.g !== 'legacy'), { k: 'report', label: '檢查報告' }, { k: 'doc', label: '文件' }] : EVENT_TYPES.filter(t => t.g === 'daily')).map(t => `<option value="${t.k}" ${t.k === type ? 'selected' : ''}>${t.label}</option>`).join('')}`;
   let h = `${!isAll && !isAbn && sum.length ? `<div class="card todaysum"><b>今天${cat ? '・' + esc(catsById[cat]?.name || '') : ''}</b><div>${sum.join('　')}</div></div>` : ''}
     <div class="filt3">
       <label><span>類型</span><select id="ft">${typeOpts}</select></label>
@@ -726,9 +726,9 @@ async function viewLog(q, wrap = {}) {
       `<span class="catchip">${avatarHTML(c, 22)}${esc(c.name)}</span>` : '';
     if (x.kind === 'r') {
       const r = x.r, n = Object.keys(r.values || {}).length + (r.extras || []).length, ab = abnormalKeys(r).length;
-      h += `<a class="logrow" href="#/report/${r.id}?from=${encodeURIComponent(location.hash)}"><span class="evi">${icOf(repKind(r).icon)}</span><div class="lmain">
-        <div class="row-between"><b>${esc(repTitle(r))} ${chip}</b><span class="muted small"></span></div>
-        <div class="muted">${n ? `${n} 項指標` : '僅儲存原始檔案'}${ab ? ` · <span class="flag-H">${ab} 項異常</span>` : ''}</div></div></a>`;
+      h += `<a class="logrow" href="${r.kind === 'doc' ? '#/doc/' : '#/report/'}${r.id}?from=${encodeURIComponent(location.hash)}"><span class="evi">${icOf(repKind(r).icon)}</span><div class="lmain">
+        <div class="row-between"><b>${esc(r.kind === 'doc' ? '文件（' + (r.title || '文件') + '）' : repTitle(r))} ${chip}</b><span class="muted small"></span></div>
+        <div class="muted">${r.kind === 'doc' ? esc(r.note || '') : n ? `${n} 項指標` : '僅儲存原始檔案'}${ab ? ` · <span class="flag-H">${ab} 項異常</span>` : ''}</div></div></a>`;
     } else {
       const e = x.e, t = evType(e.type), abn = isAbnEvent(e);
       const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : e.type === 'weight' ? `href="${catURL(e.catId, { tab: 'weight', edit: e.id })}"` : `href="#/event/${e.id}"`;

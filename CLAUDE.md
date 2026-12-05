@@ -46,6 +46,7 @@
 | `restore.js` | 比對還原（Dropbox 還原與匯入資料共用）：`openRestore`、`rsBuild`、`rsApply` |
 | `dups.js` | 檢查重複（`#/dups`，設定頁「資料管理」）：用 core.js `dupReportWhy`／`dupEventWhy` 把重複的報告、紀錄、體重分組，勾選刪除 |
 | `hospital.js` | 匯入醫院匯出的 PDF（`#/import`）：檢驗紀錄依日期拆成報告、門診病歷變成看診紀錄＋體重；直接讀 PDF 文字層，不用 OCR |
+| `docs.js` | 文件（v344）：紀錄 → 文件 `#/rec?sec=docs`、新增／查看編輯 `#/doc/new?cat=`、`#/doc/:id`；存成報告 kind `doc`（附件在 photos），`loadCat` 的 ctx.reports 不含文件（另有 ctx.docs），`gotoReport` 遇到文件轉到 `#/doc/:id`。在 search.js 之後載入 |
 | `nav.js` | 導覽（v86）：紀錄頁 `viewRecords`（`#/rec?sec=reports|visits|daily|charts|weight&cat=`，v150 起：全部紀錄（預設）、日常紀錄、醫療紀錄＝報告｜看診（v213 只列看診）、分析＝血檢｜體重）、就醫列表 `viewVisits`、日曆頁 `viewCalendarPage`（`#/cal?cat=`）；上方貓咪頭像列 `catStripHTML`，目前的貓存 localStorage `catlab-cur`／`catlab-cur1`（`curCatOf`、`rememberCat`）。在 restore.js 之後載入 |
 | `app.js` | 啟動：Service Worker 註冊與更新提示、`route()`（必須是最後載入的檔案） |
 | `sw.js` | 快取優先、背景更新；辨識元件放獨立快取 `catlab-libs-v1`（改版不刪） |
@@ -779,6 +780,8 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 → v342 快篩報告顯示修正（使用者截圖問「這合理嗎」：FIV、FeLV 在傳染病快篩，貓瘟、心絲蟲、proBNP 快篩卻在其他項目；快篩報告也顯示「報告格式：IDEXX ProCyte…」）：① 新增兩個內建項目 FPV（貓瘟病毒）、Heartworm（心絲蟲，key HW），陰性／陽性，放在傳染病快篩（items.js，共 80 項），附一般衛教說明（glossary.js）；辨識別名與 PCR 項目字典也對應（importer.js `ALIASES`、`PATHOGENS` 的 item），SNAP proBNP 快篩（「心臟病指標 proBNP 陰性」）放進 NT-proBNP 欄位。辨識時有 Ct 等說明的項目留在其他項目（說明不會不見）。② 舊報告不轉換：db.js `normRep` 讀取時把其他項目裡的 FIV、FeLV、貓瘟、心絲蟲、proBNP（結果是陰性陽性、沒有說明，而且內建項目還空著）放進內建項目，資料庫不改、下次儲存才寫入，還原比對也套用。③ 報告詳情：沒有一般數值的報告（快篩、PCR）不顯示「報告格式」那一行；表格某一區沒有任何比上次與參考範圍時只顯示「項目｜結果」兩欄；NT-proBNP 填的是陰性／Normal 這類文字時不顯示 pmol/L 與預設範圍（表格與卡片，`snapTxt`）。④ 報告名稱：陰性陽性類的報告也列內建項目（「PCR／傳染病（FIV、FeLV、FPV…）」，原本只列其他項目）；全部都是陰性時徽章寫「均為陰性」。測試：本機 Chromium 模擬 iPhone，照截圖造的快篩報告（FIV、FeLV＋其他項目貓瘟、proBNP、心絲蟲、帶 Ct 的巴貝氏蟲）：讀出後 5 項進內建、巴貝氏蟲留在其他項目、資料庫原值不變；詳情沒有報告格式列、快篩區兩欄、NT-proBNP 沒有單位與範圍；列表名稱與徽章；血液報告照舊有報告格式與四欄；辨識文字對應到 FPV、HW、PROBNP，無 JS 錯誤。尚未在真機測。
 
 → v343 底部選單五個按鈕在任何情況下都直接跳到該選單的預設畫面（使用者回報：開著某份報告時點「紀錄」沒反應）：core.js `tabGo` 不再先 `history.go` 退回分頁最上層（iPhone 主畫面 app 偶爾退不回去，畫面就停住），一律直接取代成預設網址（紀錄 `#/rec`＝全部＋All、管理 `#/supplies`＝物品庫存、日曆 `#/cal`＝All 本月、貓咪 `#/`、設定 `#/settings`），清掉篩選、子分頁、選的貓與報告詳情；已經在預設畫面時再點＝捲回最上面（原本只要路徑相同就算「已在這頁」，例如在報告詳情點紀錄被當成同一頁而沒反應）。設定次頁面與表單本來就沒有底部選單。測試：本機 Chromium 模擬 iPhone：從報告詳情（含 from）、日常紀錄選暖暖、日常管理分頁、日曆指定貓咪與月份、基本資料點對應的底部選單，都回到預設網址，紀錄頁顯示全部＋All，無 JS 錯誤。尚未在真機確認。
+
+→ v344 紀錄新增「文件」分頁（使用者要求，取代報告類型多選的做法）：紀錄頁分頁改成「全部｜日常｜異常｜醫療｜文件｜分析」（nav.js `REC_MAIN`，`sec=docs`），放收據、晶片登記、疫苗證明、健康證明、保險、領養合約、血統證明等貓咪的相關文件。新檔 docs.js（在 search.js 之後載入，已加進 index.html 與 sw.js）：列表 `viewDocs`（依年份、日期、名稱、備註一行、附件數，All 時標貓咪）、新增與查看編輯同一頁 `#/doc/new?cat=`、`#/doc/:id`（`viewDocForm`：貓咪、文件名稱〔必填，下方快選〕、日期與備註選填、照片／影片／文件附件，底部取消｜儲存，刪除在最下方、進最近刪除）。文件存成報告 kind `doc`（core.js `REPORT_KINDS` 多一項，資料庫不用升級），所以備份、還原、最近刪除照常；`loadCat` 的 ctx.reports 不含文件（另有 ctx.docs），檢查報告列表、圖表、歷次比較、日曆、總覽最近檢驗都不會出現文件；新增報告與編輯報告的類型選單沒有文件（`LAB_KINDS`）；`gotoReport` 遇到文件轉到 `#/doc/:id`。全部紀錄照常列出文件（「文件（收據）」，類型篩選多「文件」），搜尋多「文件」分組。以前用「其他」只存檔案的報告（沒有數值與其他項目），文件分頁上方提示「檢查報告裡有 N 份只存檔案的「其他」報告」，按「移到文件」確認後一次改成文件（附件與內容不變）。測試：本機 Chromium 模擬 iPhone 淺色／深色：六個分頁、收據與晶片移到文件後不在檢查報告、新增保險（快選、備註、附件）存檔內容、點開與取消返回、舊報告網址轉到文件、全部紀錄、搜尋、總覽最近檢驗不含文件、刪除進最近刪除、新增報告類型選單沒有文件，無 JS 錯誤。尚未在真機測。
 
 ## 目前待辦／已知限制
 

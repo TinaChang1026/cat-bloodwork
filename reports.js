@@ -455,7 +455,7 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
     html: `<div id="repedit">
       <div class="card repedhd">
         <label class="field"><span>報告日期</span><input type="date" id="edate" value="${esc(d.date)}" required></label>
-        <label class="field"><span>報告類型</span><select id="ekind" class="kindsel">${REPORT_KINDS.map(k => `<option value="${k.k}" ${k.k === d.kind ? 'selected' : ''}>${esc(k.label)}</option>`).join('')}</select></label>
+        <label class="field"><span>報告類型</span><select id="ekind" class="kindsel">${LAB_KINDS().map(k => `<option value="${k.k}" ${k.k === d.kind ? 'selected' : ''}>${esc(k.label)}</option>`).join('')}</select></label>
         <label class="field"><span>名稱<small class="opt">選填</small></span><input id="etitle" value="${esc(d.title)}" placeholder="${esc(repTitle({ ...r, title: '' }))}" autocomplete="off"></label>
         <label class="field"><span>醫院<small class="opt">選填</small></span><input id="eclinic" value="${esc(d.clinic)}" autocomplete="off"></label>
         <label class="field"><span>備註<small class="opt">選填</small></span><textarea id="enote" class="autogrow">${esc(d.note)}</textarea></label>
