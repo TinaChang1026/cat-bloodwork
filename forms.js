@@ -5,7 +5,7 @@
 // 各類型的欄位名稱（看診的備註＝診斷紀錄）
 const EV_FIELDS = {
   visit: ['看診醫院／事由', '例如：○○動物醫院 門診', '其他內容', '檢查結果、處置、用藥、醫囑…'],
-  treatment: ['清潔項目', '例如：清耳朵、擦眼睛', '清潔內容', '做了什麼、貓咪的反應…'],
+  treatment: ['清潔項目', '例如：清耳朵、擦眼睛', '清潔內容', '處理內容、貓咪反應等'],
   med: ['藥名', '例如：止吐藥', '用法與說明', '劑量、次數、療程天數（依獸醫處方）…'],
   symptom: ['症狀', '例如：嘔吐、食慾變差', '症狀描述', '什麼時候開始、次數、樣子…'],
 };
@@ -31,7 +31,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
       <label class="field"><span>項目</span><select name="vaxItem"><option value="">未指定（不提醒）</option>
         </select></label>
       <div class="field" id="routef"><span>方式<em class="opt">選填</em></span>${pillsHTML('dwroute', DW_ROUTES.map(x => [x, x]), e.type === 'deworm' ? e.route || '' : '')}</div>
-      <div class="field" id="nextf"><span class="muted small">下次日期（到期後每天打開 app 會提醒，直到記錄完成）</span>
+      <div class="field" id="nextf"><span class="muted small">下次日期（到期後每天開啟 App 時會提醒，直到記錄完成）</span>
         <input type="date" name="nextDate" value="${esc(e.nextDate || '')}">
         <label class="check" style="margin:6px 0 0"><input type="checkbox" name="noRemind" ${id && e.vaxItem && !e.nextDate ? 'checked' : ''}> 不需要提醒</label>
         <div class="muted small" id="nexthint"></div></div>
@@ -47,7 +47,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
       <div class="field"><span>疾病史<small class="opt">選填</small></span><div class="muted small">一筆＝一個日期＋內容，例如先前的檢查或診斷</div>
         <div id="vhist"></div><button type="button" class="btn tint sm" id="vhadd">${ic('plus', 'ic-s')} 新增一筆</button></div>
       <div class="vsub"><h4>本次看診</h4><div id="vdate"></div>
-        <label class="field"><span>說明<small class="opt">選填</small></span><textarea name="vdesc" class="autogrow" placeholder="這次為什麼來、醫師說了什麼、診斷…"></textarea></label>
+        <label class="field"><span>說明<small class="opt">選填</small></span><textarea name="vdesc" class="autogrow" placeholder="看診原因、診斷結果、醫師說明等"></textarea></label>
         <div class="grid2"><label class="field"><span>費用（元）<small class="opt">選填</small></span><input name="vcost" inputmode="numeric" value="${e.cost ?? ''}"></label>
         <label class="field"><span>下次回診<small class="opt">選填</small></span><input name="vnext" type="date" value="${esc(e.nextVisit || '')}"></label></div></div>
     </div>
@@ -68,7 +68,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   const vp = e.type === 'visit' ? visitParts(e) : { doctor: '', hist: [], desc: '', rest: e.note || '' };
   if (e.type === 'visit') f0.note.value = vp.rest;
   f0.vdesc.value = vp.desc; f0.vdoc.value = vp.doctor;
-  const hrowHTML = (h = {}) => `<div class="vhedit"><div class="row-between"><input type="date" class="vhd" value="${esc(h.date || '')}"><button type="button" class="btn sm vhdel" aria-label="移除這筆">${ic('trash', 'ic-s')}</button></div>
+  const hrowHTML = (h = {}) => `<div class="vhedit"><div class="row-between"><input type="date" class="vhd" value="${esc(h.date || '')}"><button type="button" class="btn sm vhdel" aria-label="移除">${ic('trash', 'ic-s')}</button></div>
     <textarea class="autogrow vht" placeholder="內容">${esc(h.text || '')}</textarea></div>`;
   $('#vhist').innerHTML = vp.hist.map(hrowHTML).join('');
   $('#vhadd').onclick = () => { $('#vhist').insertAdjacentHTML('beforeend', hrowHTML()); $('#vhist').lastElementChild.querySelector('textarea').focus(); };
@@ -376,7 +376,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       <h3>其他項目 <span class="muted small" style="font-weight:400;-webkit-text-stroke-width:0">— 清單裡沒有的，例如 PCR、快篩、尿檢</span></h3>
       <div id="exlist"></div>
       <div class="btnrow" style="margin-top:8px"><button type="button" class="btn sm tint" id="exadd">＋ 新增一項</button></div>
-      <details class="expick"><summary class="muted small">常見 PCR／快篩項目（點一下加入）</summary>
+      <details class="expick"><summary class="muted small">常見 PCR／快篩項目（點選加入）</summary>
         <div class="chips">${PATHOGENS.filter(p => !p.item).map(p => `<button type="button" class="chipbtn" data-pn="${esc(p.name)}">${esc(p.name)}</button>`).join('')}</div></details>
     </div>
     <datalist id="pathlist">${PATHOGENS.map(p => `<option value="${esc(p.name)}">`).join('')}</datalist>
@@ -409,7 +409,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
           <div class="hint">捷徑跑完後返回這裡，按「匯入結果」。</div>
           <button type="button" class="linkbtn" id="scset">${ic('gear')}捷徑設定</button>
         </div>
-        ${orow('pencil', '手動輸入', '自己填寫檢驗數值', 'data-other="manual"')}</button>
+        ${orow('pencil', '手動輸入', '逐項輸入檢驗數值', 'data-other="manual"')}</button>
         ${orow('folder', '僅儲存原始報告', '不辨識，只把照片或 PDF 附在報告裡', '', 'label')}<input type="file" accept="${ACCEPT}" multiple hidden class="pick" data-auto="0"></label>
       </div>
       ${id ? '<div class="savebar nextbar"><button type="button" class="btn primary" id="tonext">回到報告內容 ›</button></div>' : ''}
@@ -548,7 +548,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     prog.hidden = false; prog.className = 'ocrprog';
     prog.innerHTML = `<div class="prow"><span class="spin" aria-hidden="true"></span><b class="pmsg"></b><span class="ptime"></span></div>
       <div class="pbar ind"><i></i></div><div class="pstep"></div>
-      <small>辨識時請停留在這個畫面。切到其他 App 會暫停；如果 App 被系統關掉，再打開時可以選擇用省記憶體模式接著辨識。</small>`;
+      <small>辨識時請停留在這個畫面。切換到其他 App 會暫停；如果 App 意外中斷，重新開啟時可選擇以省記憶體模式繼續辨識。</small>`;
     clearInterval(P.timer); P.timer = setInterval(progTick, 1000); progTick();
     prog.scrollIntoView({ block: 'nearest' });
   };
@@ -622,7 +622,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       <div class="rvlist">${list.map(([k, x]) => {
         const it = itemOf(k), row = rowOf(k), cur = $('.val', row).value, lo = $('.lo', row).value, hi = $('.hi', row).value;
         let msg = '', act = '';
-        if (x.type === 'conflict') { msg = `另一次匯入讀到 ${esc(x.nv)}，目前保留 ${esc(x.old)}${x.touched ? '（你修改過）' : ''}`; act = `<button type="button" class="btn sm tint" data-rv="use">改用 ${esc(x.nv)}</button>`; }
+        if (x.type === 'conflict') { msg = `另一次匯入讀到 ${esc(x.nv)}，目前保留 ${esc(x.old)}${x.touched ? '（已修改）' : ''}`; act = `<button type="button" class="btn sm tint" data-rv="use">改用 ${esc(x.nv)}</button>`; }
         else if (x.type === 'sug') {
           msg = '可能少了小數點：' + [x.value ? `數值 ${esc(cur)} → ${esc(x.value)}` : '', x.range ? `範圍 ${esc(lo)}–${esc(hi)} → ${fmtNum(x.range[0])}–${fmtNum(x.range[1])}` : ''].filter(Boolean).join('，');
           act = `<button type="button" class="btn sm tint" data-rv="use">套用建議</button>`;
@@ -781,9 +781,9 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     const total = found.length + exFound.length;
     if (dateFound) foundDate = true;
     setDate(dateFound, total > 0);
-    let msg = total ? '' : '找不到可辨識的內容，檔案已附上。可以手動輸入，或直接儲存只留存檔案。';
+    let msg = total ? '' : '找不到可辨識的內容，檔案已附上。可手動輸入，或直接儲存原始檔案。';
     if (failed.length) msg += `<div class="w">失敗：${failed.map(esc).join('、')}。可以再選一次重新辨識。</div>`;
-    if (toPcr && $('select[name=kind]').value !== 'auto') { $('select[name=kind]').value = 'pcr'; onKind(); msg += '<div>內容像 PCR／傳染病檢驗，類型已改成「PCR／傳染病」，不對的話可以在上面改回來。</div>'; }
+    if (toPcr && $('select[name=kind]').value !== 'auto') { $('select[name=kind]').value = 'pcr'; onKind(); msg += '<div>內容像 PCR／傳染病檢驗，類型已改成「PCR／傳染病」，如有錯誤，可於上方修改。</div>'; }
     const fellBack = srcEngine === 'tess' && ocrEngine !== 'tess';
     if (failed.length || errs.length) logIssue('ocr', failed.length ? `辨識失敗：${failed.join('、')}` : '快速辨識引擎沒有成功，改用舊版', [...new Set(errs)].join('\n'));
     if (errs.length && fellBack) msg += `<details class="ocrerr"><summary>快速辨識引擎沒有成功，已改用舊版（點開看詳細）</summary><div class="muted small">${[...new Set(errs)].map(esc).join('<br>')}</div><div class="muted small">回報問題時可以截圖這段給我。</div></details>`;
@@ -932,7 +932,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     if (pf.length) {
       pending = d.pending;
       const files = pf.map(x => new File([x.blob], x.name || '照片', { type: x.type || x.blob?.type || '' }));
-      const why = crashed ? '上次辨識沒有完成，可能是手機記憶體不足，App 被系統關掉。' : '上次辨識沒有完成。';
+      const why = crashed ? '上次辨識沒有完成，App 意外中斷，可能與記憶體不足有關。' : '上次辨識沒有完成。';
       setStatus(`<div class="w">${why}還有 ${files.length} 個檔案沒有辨識，已讀到的結果都留著。</div>
         <div class="recbtns">
           <button type="button" class="btn ${crashed ? 'primary' : 'tint'}" id="resLow">用省記憶體模式辨識</button>
@@ -989,7 +989,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     if (r.kind === 'auto') {
       const g = guessKind(r);
       if (g) r.kind = g.k;
-      else if (hasFile && !hasData(r)) { toast('看不出是哪一類，請在上方選擇報告類型'); window.scrollTo(0, 0); $('select[name=kind]').focus(); return; }
+      else if (hasFile && !hasData(r)) { toast('無法判斷報告類型，請在上方手動選擇'); window.scrollTo(0, 0); $('select[name=kind]').focus(); return; }
       else r.kind = 'blood';
     } else {
       const g = kindMismatch(r);
@@ -1014,12 +1014,12 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       const sameKind = sameDay.find(o => (o.kind || 'blood') === (r.kind || 'blood'));
       const old = dup ? dup.o : sameKind;
       if (old) {
-        const k = await askChoice(dup ? '這份報告好像已經存過了' : '同一天已經有一份報告',
+        const k = await askChoice(dup ? '偵測到可能重複的報告' : '同一天已有一份報告',
           dup ? `${fmtDate(r.date)} 已經有一份${repTitle(old)}，有 ${dup.same} 項${dup.ex ? '結果' : '數值'}完全相同。`
-            : `${fmtDate(r.date)} 已經有一份${repTitle(old)}。如果這是同一份報告的另一頁，建議取消，改到原本那份按「編輯」補上。`, [
-          { k: 'replace', label: '取代舊的報告', sub: hasFile ? '刪掉舊的那份（含附件），只留這一份' : '刪掉舊的那份，舊的附件搬到這一份', cls: dup ? 'primary' : '' },
-          ...(!id && added.length ? [{ k: 'merge', label: '把附件加進舊的報告', sub: '舊報告的數值不變，只補上它沒有的項目；附件加在原本的後面，一樣的檔案不重複加' }] : []),
-          { k: 'new', label: '另外存一份', sub: '兩份都留著', cls: dup ? '' : 'primary' }]);
+            : `${fmtDate(r.date)} 已經有一份${repTitle(old)}。如果這是同一份報告的另一頁，建議取消，改到原報告按「編輯」補上。`, [
+          { k: 'replace', label: '取代原報告', sub: hasFile ? '刪除原報告及附件，保留本次報告' : '刪除原報告，保留並移轉附件至本次報告', cls: dup ? 'primary' : '' },
+          ...(!id && added.length ? [{ k: 'merge', label: '將附件加入原報告', sub: '原報告的數值不變，只補上缺少的項目；附件排在原本的後面，相同的檔案不重複加入' }] : []),
+          { k: 'new', label: '另存一份', sub: '兩份都保留', cls: dup ? '' : 'primary' }]);
         if (!k) return;
         if (k === 'replace') replaceOld = old;
         if (k === 'merge') mergeInto = old;
@@ -1030,7 +1030,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       try {
         const res = await mergeIntoReport(mergeInto.id, r, attList());
         clearTimeout(draftTimer); dirty = false; await clearDraft();
-        toast(res.nAtt || res.nVal ? `已加進舊的報告：${[res.nAtt && `${res.nAtt} 個附件`, res.nVal && `${res.nVal} 個項目`].filter(Boolean).join('、')}` : '舊的報告已經有這些附件和數值，沒有變動');
+        toast(res.nAtt || res.nVal ? `已加入原報告：${[res.nAtt && `${res.nAtt} 個附件`, res.nVal && `${res.nVal} 個項目`].filter(Boolean).join('、')}` : '原報告已有這些附件和數值，沒有變動');
         location.hash = `#/report/${mergeInto.id}`;
       } catch (err) { saving = false; $('#savebtn').disabled = false; alert('儲存失敗：' + err.message); }
       return;

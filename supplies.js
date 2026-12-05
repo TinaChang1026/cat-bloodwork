@@ -137,7 +137,7 @@ function openNameIconSheet({ title, cur, days, del, show, onSave }) {
     <div class="scedit"><button type="button" class="scic" id="scic" aria-label="更換圖案">${icOf(o.icon)}<small>更換</small></button>
       <div style="flex:1;min-width:0"><label class="field" style="margin:0 0 8px"><span>名&#8203;稱</span><input name="lbl_x" value="${esc(o.label)}" maxlength="12" required autocomplete="off"></label>
         ${days ? `<label class="field" style="margin:0"><span>預設多久一次（天）</span><input name="days" type="number" inputmode="numeric" min="1" value="${esc(o.days ?? 30)}"></label>` : ''}</div></div>
-    ${show != null ? `<div class="setrow scshow"><span class="settx"><b>在「新增日常紀錄」顯示</b><small>關掉＝藏起來，已經記的紀錄照常顯示</small></span><label class="switch"><input type="checkbox" name="show_x" ${show ? 'checked' : ''} aria-label="顯示"><span></span></label></div>` : ''}
+    ${show != null ? `<div class="setrow scshow"><span class="settx"><b>在「新增日常紀錄」顯示</b><small>關閉＝隱藏，已記錄的紀錄照常顯示</small></span><label class="switch"><input type="checkbox" name="show_x" ${show ? 'checked' : ''} aria-label="顯示"><span></span></label></div>` : ''}
     ${o.note ? `<p class="muted small" style="margin:8px 0 0">${esc(o.note)}</p>` : ''}
     <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
     ${del ? `<button type="button" class="btn danger block delbtn" id="scdel">${esc(del)}</button>` : ''}
@@ -196,7 +196,7 @@ async function viewEvTypes(q) {
       extra: list.filter(t => t.extra).map(t => ({ k: t.k, label: t.label, icon: t.icon })) };
   };
   const save = async (redraw = true) => { const c = cfgOf(); await dbPut('kv', c, 'evTypes'); applyEvTypes(c); if (redraw) goReplace(location.hash); };
-  render(`<p class="muted small" style="margin:4px 2px 12px">和「新增日常紀錄」看到的一樣。長按拖曳調整順序；點一格改名稱、圖案或藏起來；最後一格新增自己的項目。</p>
+  render(`<p class="muted small" style="margin:4px 2px 12px">和「新增日常紀錄」看到的一樣。長按拖曳調整順序；點選一格可修改名稱、圖案或隱藏；最後一格可新增自訂項目。</p>
     <div class="quickrow logpick evgrid" id="evg">${list.map(t => `<button type="button" class="evt${t.hidden ? ' off' : ''}" data-id="${esc(t.k)}"><span>${icOf(t.icon)}</span>${esc(t.label)}${t.hidden ? '<small>已隱藏</small>' : ''}</button>`).join('')}
       <button type="button" class="evadd" id="evadd"><span>${ic('plus')}</span>新增</button></div>
     ${custom ? `<p style="text-align:center;margin-top:18px"><button type="button" class="linkbtn" id="screset">還原預設類型</button></p>` : ''}`,
@@ -210,7 +210,7 @@ async function viewEvTypes(q) {
     const r = e.target.closest('.evt'); if (!r) return;
     const t = list.find(x => x.k === r.dataset.id); if (!t) return;
     openNameIconSheet({ title: t.extra ? '編輯項目' : '編輯類型', show: !t.hidden, del: t.extra ? '刪除這個項目' : '',
-      cur: { label: t.label, icon: t.icon, note: t.extra ? '記成「自訂」紀錄。刪除這一格不會刪掉已經記的紀錄。' : `原本是「${baseOf(t.k).label}」。只改顯示的名稱與圖案，記錄的方式不變。` },
+      cur: { label: t.label, icon: t.icon, note: t.extra ? '記成「自訂」紀錄。刪除這一格不會刪除已記錄的紀錄。' : `原本是「${baseOf(t.k).label}」。只改顯示的名稱與圖案，記錄的方式不變。` },
       onSave: async o => {
         if (!o) { if (!await askConfirm(`刪除「${t.label}」這一格？\n已經記的紀錄不會刪除。`, { ok: '刪除', danger: true })) return false;
           if (!t.hidden && shownN() <= 1) { toast('至少要留一個類型'); return false; }
@@ -220,7 +220,7 @@ async function viewEvTypes(q) {
         t.label = o.label; t.icon = o.icon; t.hidden = !o.show; await save(); toast('已儲存'); } });
   });
   if ($('#screset')) $('#screset').onclick = async () => {
-    if (!await askConfirm('類型的名稱、圖案、順序都回到預設，藏起來的類型會重新顯示，自己新增的項目會移除（已經記的紀錄不會刪除）。', { ok: '還原預設' })) return;
+    if (!await askConfirm('類型的名稱、圖案、順序都回到預設，隱藏的類型會重新顯示，自訂項目會移除（已記錄的紀錄不會刪除）。', { ok: '還原預設' })) return;
     await dbDel('kv', 'evTypes'); applyEvTypes(null); toast('已還原'); goReplace(location.hash);
   };
 }
@@ -301,10 +301,10 @@ function undoMove(s, m) {
 }
 function moveTxt(m, unit) {
   const n = fmtNum(Math.abs(m.qty || 0)) + ' ' + (unit || '');
-  return m.kind === 'use' ? `用掉 ${n}${m.open ? '（開封的那一份）' : ''}`
+  return m.kind === 'use' ? `使用 ${n}${m.open ? '（開封的那一份）' : ''}`
     : m.kind === 'open' ? '開封'
     : m.kind === 'restock' ? `補貨 +${n}`
-    : m.kind === 'care' ? `${m.note || '日常管理'}用掉 ${n}`
+    : m.kind === 'care' ? `${m.note || '日常管理'}使用 ${n}`
     : m.kind === 'add' ? `新增品項 ${n}`
     : m.qty ? `數量調整 ${m.qty > 0 ? '+' : '−'}${n}` : '修改各批效期';
 }
@@ -356,7 +356,7 @@ function brandTotals(all, brandLow) {
   }
   return out;
 }
-const lowMsg = (name, t) => `${name}合計剩 ${fmtNum(t.total)} ${t.unit}，該補貨了`;
+const lowMsg = (name, t) => `${name}合計剩 ${fmtNum(t.total)} ${t.unit}，該補貨囉！`;
 // 警告一律用同一種小標籤（v159）：該補貨＝黃色＋警示圖示、快到期與過期＝紅色＋時鐘／警示（v162 快到期改紅色）
 const lowBadge = (name, t) => `<span class="badge warn">${icOf('warn', 'ic-s')} ${esc(lowMsg(name, t))}</span>`;
 function catTotals(all, catLow) {
@@ -399,7 +399,7 @@ function supplyStatus(s) {
   }
   const low = numOrNull(s.lowAt);
   if (lowByOf(s) === 'item' && low != null && stock != null && stock <= low && !(usedUp && !care))
-    out.push({ lv: 'warn', icon: 'warn', text: stock <= 0 ? (care ? '備品用完了，該補貨了' : '用完了，該補貨了') : `庫存剩 ${fmtNum(stock)} ${s.unit || (care ? '' : supplyCat(s.cat).unit)}，該補貨了` });
+    out.push({ lv: 'warn', icon: 'warn', text: stock <= 0 ? (care ? '備品已用完，該補貨囉！' : '已用完，該補貨囉！') : `庫存剩 ${fmtNum(stock)} ${s.unit || (care ? '' : supplyCat(s.cat).unit)}，該補貨囉！` });
   return out;
 }
 const worstLv = s => Math.min(9, ...supplyStatus(s).map(x => LV_ORDER[x.lv]));
@@ -446,7 +446,7 @@ function stockRow(s, catsById, ttot = {}, btot = {}) {
         ${st.length ? `<div class="sbad">${badgesHTML(st)}</div>` : ''}
       </div></a>
     ${stock != null ? `<div class="sqty" aria-label="庫存"><b>${fmtNum(stock)}</b><span>${esc(unit)}</span></div>
-    <div class="sbtns">${stock > 0 ? `<button type="button" data-act="use">用掉 1</button>` : ''}<button type="button" class="rs" data-act="restock">補貨</button></div>` : ''}
+    <div class="sbtns">${stock > 0 ? `<button type="button" data-act="use">使用 1</button>` : ''}<button type="button" class="rs" data-act="restock">補貨</button></div>` : ''}
   </div>`;
 }
 
@@ -556,7 +556,7 @@ async function viewSupplies(q) {
       const parts = takeParts(s, 1, null), unit = s.unit || supplyCat(s.cat).unit;
       addMove(s, { kind: 'use', qty: -1, parts });
       await dbPut('supplies', s);
-      toast(s.stock > 0 ? `用掉 1 ${unit}，還剩 ${fmtNum(s.stock)}` : `${supName(s)} 用完了`);
+      toast(s.stock > 0 ? `已使用 1 ${unit}，還剩 ${fmtNum(s.stock)}` : `${supName(s)} 已用完`);
       await lowToast(s, { catLow, tagLow, brandLow });
       const y = window.scrollY; await viewSupplies(q); window.scrollTo(0, y); return;
     }
@@ -604,13 +604,13 @@ function openUseSheet(s, after, lows = {}) {
   const unit = s.unit || supplyCat(s.cat).unit, opened = !!s.openedAt;
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
-  ov.innerHTML = `<form class="sheet rstock" role="dialog" aria-label="用掉 1"><div class="grab"></div>
+  ov.innerHTML = `<form class="sheet rstock" role="dialog" aria-label="使用 1"><div class="grab"></div>
     <h2 style="margin:0 0 4px">${esc(supName(s))}</h2>
     <p class="muted small" style="margin:0 0 8px">目前 ${fmtNum(numOf(s.stock) || 0)} ${esc(unit)}${opened ? `，${sDate(s.openedAt)} 開封的那一份還在用` : ''}</p>
     ${dateRow('日期', 'd', today())}
     <div class="usechoice">
-      <button type="button" class="btn tint block" data-a="open"><b>${opened ? '又開了一份' : '開封了'}</b><small>${opened ? '開封日期改成上面的日期，數量不變' : '記錄開封日期，數量不變'}</small></button>
-      <button type="button" class="btn primary block" data-a="use"><b>用完了（−1）</b><small>${opened ? '開封的那一份用完：數量 −1、清除開封日期' : `數量 −1，剩 ${fmtNum(Math.max(0, (numOf(s.stock) || 0) - 1))} ${esc(unit)}`}</small></button>
+      <button type="button" class="btn tint block" data-a="open"><b>${opened ? '開封新品' : '開封了'}</b><small>${opened ? '開封日期改成上面的日期，數量不變' : '記錄開封日期，數量不變'}</small></button>
+      <button type="button" class="btn primary block" data-a="use"><b>已用完（−1）</b><small>${opened ? '開封的那一份用完：數量 −1、清除開封日期' : `數量 −1，剩 ${fmtNum(Math.max(0, (numOf(s.stock) || 0) - 1))} ${esc(unit)}`}</small></button>
     </div>
     <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button></div>
   </form>`;
@@ -641,7 +641,7 @@ function openUseSheet(s, after, lows = {}) {
       addMove(cur, { kind: 'use', date: d, qty: -1, parts, ...(wasOpen ? { open: cur.openedAt, openExp: cur.openedExp } : {}) });
       if (wasOpen) { cur.openedAt = ''; delete cur.openedExp; }
       await dbPut('supplies', cur);
-      if (!(wasOpen && cur.stock > 0)) toast(cur.stock > 0 ? `用掉 1 ${unit}，還剩 ${fmtNum(cur.stock)}` : `${supName(cur)} 用完了`);
+      if (!(wasOpen && cur.stock > 0)) toast(cur.stock > 0 ? `已使用 1 ${unit}，還剩 ${fmtNum(cur.stock)}` : `${supName(cur)} 已用完`);
       await lowToast(cur, lows);
     }
     close();
@@ -655,7 +655,7 @@ async function lowToast(s, { catLow, tagLow, brandLow } = {}) {
   const all = await dbAll('supplies');
   if (lowByOf(s) === 'cat') {
     const t = catTotals(all, catLow || await getCatLow())[s.cat];
-    if (t && t.isLow) toast(`${supplyCat(s.cat).label}合計剩 ${fmtNum(t.total)} ${t.unit}，該補貨了`);
+    if (t && t.isLow) toast(`${supplyCat(s.cat).label}合計剩 ${fmtNum(t.total)} ${t.unit}，該補貨囉！`);
   }
   if (remTags(s).length) {
     const tt = tagTotals(all, tagLow || await getTagLow()), lows = remTags(s).filter(k => tt[k]?.isLow);
@@ -674,7 +674,7 @@ function openNextOpen(s, after) {
   ov.className = 'sheet-ov';
   ov.innerHTML = `<form class="sheet rstock" role="dialog" aria-label="開封下一個"><div class="grab"></div>
     <h2 style="margin:0 0 4px">開封下一個？</h2>
-    <p class="muted small" style="margin:0 0 8px">${esc(supName(s))} 開封的那一份用完了，已清除開封日期（還剩 ${fmtNum(s.stock)} ${esc(unit)}）。有開新的一份就記下開封日期。</p>
+    <p class="muted small" style="margin:0 0 8px">${esc(supName(s))} 開封的那一份已用完，已清除開封日期（還剩 ${fmtNum(s.stock)} ${esc(unit)}）。如已開封新品，請記錄開封日期。</p>
     ${dateRow('開封日期', 'openedAt', today())}
     <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">還沒開</button><button class="btn primary">記錄開封</button></div>
   </form>`;
@@ -727,10 +727,10 @@ async function openCareDone(s, after) {
     ${cats.length ? `<div class="flabel">記到紀錄</div>
       <div class="chips reccats">${cats.map(c => `<button type="button" class="chipbtn ${recSel.has(c.id) ? 'on' : ''}" data-rc="${c.id}">${esc(c.name)}</button>`).join('')}</div>
       <div class="muted small" id="rechint" style="margin-top:6px"></div>` : ''}
-    ${ucats.length ? `<div class="flabel">這次用掉的物品</div>
-      <div class="chips usecats">${[['', '不扣'], ...ucats.map(c => [c.k, c.label])].map(([k, l]) => `<button type="button" class="chipbtn" data-uc="${k}">${l}</button>`).join('')}</div>
+    ${ucats.length ? `<div class="flabel">本次使用的物品</div>
+      <div class="chips usecats">${[['', '不扣除庫存'], ...ucats.map(c => [c.k, c.label])].map(([k, l]) => `<button type="button" class="chipbtn" data-uc="${k}">${l}</button>`).join('')}</div>
       <div id="usebox"></div><div class="muted small" id="usehint" style="margin-top:6px"></div>` : ''}
-    ${own != null && own > 0 ? `<label class="check" style="margin-top:12px"><input type="checkbox" name="own" checked> 用掉一份備品（目前 ${fmtNum(own)} ${esc(s.unit || '')}）</label>` : ''}
+    ${own != null && own > 0 ? `<label class="check" style="margin-top:12px"><input type="checkbox" name="own" checked> 使用一份備品（目前 ${fmtNum(own)} ${esc(s.unit || '')}）</label>` : ''}
     <label class="field" style="margin-top:12px"><span>備註（選填）</span><input name="note" placeholder="${ck === 'litter' ? '例如：順便洗盆' : ''}"></label>
     <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
   </form>`;
@@ -745,11 +745,11 @@ async function openCareDone(s, after) {
     $('#cdnext', ov).textContent = `下次 ${sDate(addDays(d, +s.cycleDays || 30))}`;
     const hint = $('#usehint', ov);
     if (!hint) return;
-    if (!ck) { hint.textContent = '這次不扣庫存'; return; }
+    if (!ck) { hint.textContent = '本次不扣除庫存'; return; }
     const uc = supplyCat(ck), pool = stockOf(ck), used = Object.values(qty).reduce((t, v) => t + v, 0);
     const t = catTotals(all.map(x => { if (!qty[x.id]) return x; const y = { ...x }; useStock(y, qty[x.id]); return y; }), catLow)[ck];
-    hint.textContent = !used ? (pool.length > 1 ? '選這次用的是哪一款（可以選兩款以上），會先扣最早到期的那批' : '數量 0，不扣庫存')
-      : t && !t.mixed ? `扣完${uc.label}合計剩 ${fmtNum(t.total)} ${t.unit}${t.isLow ? '，會提醒補貨' : ''}` : `共扣 ${fmtNum(used)}`;
+    hint.textContent = !used ? (pool.length > 1 ? '選擇本次使用的品項（可複選），優先扣除最早到期的批次' : '數量 0，不扣除庫存')
+      : t && !t.mixed ? `扣除後${uc.label}合計剩 ${fmtNum(t.total)} ${t.unit}${t.isLow ? '，會提醒補貨' : ''}` : `共扣除 ${fmtNum(used)}`;
   };
   const showUse = () => {
     $$('.usecats [data-uc]', ov).forEach(b => b.classList.toggle('on', b.dataset.uc === ck));
@@ -797,7 +797,7 @@ async function openCareDone(s, after) {
     if (useOwn) msg += `，備品剩 ${fmtNum(cur.stock)} ${cur.unit || ''}`;
     if (ck && used.length) {
       const t = catTotals(await dbAll('supplies'), catLow)[ck];
-      if (t && t.isLow) msg += `；${supplyCat(ck).label}合計剩 ${fmtNum(t.total)} ${t.unit}，該補貨了`;
+      if (t && t.isLow) msg += `；${supplyCat(ck).label}合計剩 ${fmtNum(t.total)} ${t.unit}，該補貨囉！`;
       const after2 = await dbAll('supplies'), tt = tagTotals(after2, await getTagLow());
       [...new Set(used.flatMap(u => remTags(after2.find(x => x.id === u.id) || {})))].forEach(k => { if (tt[k]?.isLow) msg += '；' + lowMsg(k, tt[k]); });
       const bt = brandTotals(after2, await getBrandLow());
@@ -927,7 +927,7 @@ const catsNoteHTML = (s, cats) => {
       <div class="catpick" id="catpick">${cats.map(c => `<label class="check"><input type="checkbox" name="catIds" value="${c.id}" ${ids.includes(c.id) ? 'checked' : ''}> ${esc(c.name)}</label>`).join('')}</div>
     </details>` : ''}
     <details class="card opt"><summary><span class="sumt">${ic('note')} 備註</span><small id="sum-note"></small></summary>
-      <textarea name="note" class="autogrow" placeholder="任何想記的話">${esc(s.note || '')}</textarea></details>`;
+      <textarea name="note" class="autogrow" placeholder="其他補充資訊">${esc(s.note || '')}</textarea></details>`;
 };
 const catIdsOf = (fd, s) => fd.get('catScope') == null ? (s.catIds || []) : fd.get('catScope') === 'some' ? fd.getAll('catIds') : [];
 // 日期欄：整列寬、可以清除（iPhone 的日期欄自己清不掉）
@@ -1015,7 +1015,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
         <div class="tagadd" id="tagadd" hidden><input id="tagnew" maxlength="12" placeholder="新標籤名稱" autocomplete="off"><button type="button" class="btn sm" id="tagcancel">取消</button><button type="button" class="btn sm primary" id="tagok">加入</button></div>
       </div>
     </div>
-    <div class="flabel">庫存<small>（用掉時先扣最早到期的）</small></div>
+    <div class="flabel">庫存<small>（優先扣除最早到期的批次）</small></div>
     <div class="card">
       <div id="blist"></div>
       <button type="button" class="linkbtn" id="badd">＋ 再加一批</button>
@@ -1334,7 +1334,7 @@ function careForm(s, isNew, cats, q) {
       <div class="frow"><span>上次執行的日期</span><input type="date" name="lastDone" value="${esc(s.lastDone || today())}" max="${today()}"></div>
       <div class="preview" id="cycprev"></div>
     </div>
-    <p class="muted small" style="margin:4px 4px 12px">按「已完成」時可以選這次用掉哪些庫存（例如哪一款貓砂、幾包），會從庫存扣掉。</p>
+    <p class="muted small" style="margin:4px 4px 12px">完成事項時，可選擇本次使用的用品（例如哪一款貓砂、幾包），系統將同步扣除庫存。</p>
     ${catsNoteHTML(s, cats)}
     ${isNew ? '' : `${hist.length ? `<div class="card" style="margin-top:12px"><div class="flabel" style="margin-top:0">完成紀錄</div>${hist.map(x => `<div class="hrow"><b>${sDate(x.date)}</b>
         <span class="muted small">${[(x.used || []).map(u => `${esc(u.name)} ${fmtNum(u.qty)}`).join('、'), esc(x.note || '')].filter(Boolean).join('・')}</span></div>`).join('')}</div>` : ''}
@@ -1644,7 +1644,7 @@ function nmTagSheet(tag, tags, all, after) {
   }, tag ? `<button type="button" class="btn danger block delbtn" id="nmdel">刪除這個標籤</button>` : '');
   const del = $('#nmdel', ov);
   if (del) del.onclick = async () => {
-    if (!await askConfirm(`刪除標籤「${tag}」？${used.length ? `\n${used.length} 筆物品會拿掉這個標籤，物品本身不會刪除。` : ''}`, { ok: '刪除', danger: true })) return;
+    if (!await askConfirm(`刪除標籤「${tag}」？${used.length ? `\n${used.length} 筆物品會移除這個標籤，物品本身不會刪除。` : ''}`, { ok: '刪除', danger: true })) return;
     await dbPut('kv', tags.filter(t => t !== tag), 'supTags');
     const tl = await getTagLow(); if (tag in tl) { const nx = { ...tl }; delete nx[tag]; await dbPut('kv', nx, 'supTagLow'); }
     for (const s of used) {

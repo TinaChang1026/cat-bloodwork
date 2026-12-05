@@ -4,14 +4,14 @@
 // 各類型要填的欄位
 // v120 依類型的細項（單選 picks，存在紀錄的同名選填欄位；舊資料沒有就不顯示）
 const LOG_CFG = {
-  diet: { title: '吃了什麼', titlePh: '例如：主食罐、乾糧、肉泥', amount: 'g' },
+  diet: { title: '食物', titlePh: '例如：主食罐、乾糧、肉泥', amount: 'g' },
   water: { amount: 'ml', quick: [30, 50, 100, 150] },
   stool: { tagLabel: '便便型態（可複選）', tags: ['正常', '軟便', '腹瀉', '便秘', '帶血', '黏液', '有毛球'], abn: ['腹瀉', '便秘', '帶血', '黏液'],
     picks: [{ k: 'color', label: '顏色', opts: ['棕色', '深棕', '黃色', '黑色', '紅色', '綠色', '其他'], abn: ['黑色', '紅色'] }] },
   urine: { tagLabel: '狀況（可複選）', tags: ['正常', '量多', '量少', '頻尿', '努責', '盆外排尿', '血尿', '尿不出來'], abn: ['量少', '頻尿', '努責', '盆外排尿', '血尿', '尿不出來'],
     count: { label: '尿塊數量', unit: '塊' },
     picks: [{ k: 'size', label: '尿塊大小', opts: ['正常（約拳頭）', '比平常大', '比平常小', '只有小碎塊', '沒有尿塊'], abn: ['只有小碎塊', '沒有尿塊'] },
-      { k: 'color', label: '尿液顏色', opts: ['淡黃', '深黃', '粉紅', '紅色', '看不出來'], abn: ['粉紅', '紅色'] }] },
+      { k: 'color', label: '尿液顏色', opts: ['淡黃', '深黃', '粉紅', '紅色', '無法判斷'], abn: ['粉紅', '紅色'] }] },
   symptom: { tagLabel: '症狀（可複選）', tags: ['嘔吐', '吐毛球', '食慾差', '精神差', '腹瀉', '咳嗽', '打噴嚏', '呼吸急促', '張口呼吸', '流口水', '躲起來', '走路異常'],
     abn: ['嘔吐', '食慾差', '精神差', '腹瀉', '咳嗽', '打噴嚏', '呼吸急促', '張口呼吸', '流口水', '躲起來', '走路異常'],
     picks: [{ k: 'severity', label: '嚴重程度', opts: ['輕微', '中等', '嚴重'], abn: ['嚴重'] }] },
@@ -162,7 +162,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset } = {
       if (v === '正常') e.tags = e.tags.includes('正常') ? [] : ['正常'];
       else { e.tags = e.tags.filter(x => x !== '正常'); e.tags = e.tags.includes(v) ? e.tags.filter(x => x !== v) : e.tags.concat(v); }
       $$('[data-tag]', ov).forEach(b => b.classList.toggle('on', e.tags.includes(b.dataset.tag)));
-      if (v === '尿不出來' && e.tags.includes(v)) alert('貓（尤其公貓）一直蹲砂盆卻尿不出來，可能是尿道阻塞，會在短時間內危及生命，請立即就醫！');
+      if (v === '尿不出來' && e.tags.includes(v)) alert('貓（尤其公貓）頻繁進出貓砂盆卻無法排尿，可能是尿道阻塞，會在短時間內危及生命，請立即就醫！');
     }
     if (qk) { el('value').value = fmtNum((numOf(el('value').value) || 0) + +qk.dataset.q); }
     const pk = ev.target.closest('[data-pk]'), cn = ev.target.closest('[data-cnt]');
@@ -171,12 +171,12 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset } = {
       e[k] = e[k] === v ? null : v;
       if (k === 'route') { sync(); drawFields(); return; }
       $$(`[data-pk="${k}"]`, ov).forEach(b => b.classList.toggle('on', b.dataset.pv === e[k]));
-      if (k === 'size' && v === '沒有尿塊' && e[k]) alert('一整天都沒有尿塊，或一直蹲砂盆卻尿不出來，可能是尿道阻塞，請盡快就醫！');
+      if (k === 'size' && v === '沒有尿塊' && e[k]) alert('一整天都沒有尿塊，或頻繁進出貓砂盆卻無法排尿，可能是尿道阻塞，請盡快就醫！');
     }
     if (cn) { const n = Math.max(0, (e.count ?? 0) + +cn.dataset.cnt); e.count = n; $('#lcnt', ov).textContent = n; }
     if (a === 'icon') {
       const fi = $('#licfile', ov);
-      fi.onchange = async () => { const fl = fi.files[0]; if (!fl) return; try { e.iconImg = await iconImgOf(fl); $('.licon .supic', ov).innerHTML = evIconHTML(e); } catch { toast('這張圖片讀不到，請換一張'); } fi.value = ''; };
+      fi.onchange = async () => { const fl = fi.files[0]; if (!fl) return; try { e.iconImg = await iconImgOf(fl); $('.licon .supic', ov).innerHTML = evIconHTML(e); } catch { toast('無法讀取圖片，請更換一張'); } fi.value = ''; };
       openIconPicker(e.iconImg ? '' : evIcon(e), n => { e.icon = n; delete e.iconImg; $('.licon .supic', ov).innerHTML = icOf(n); }, null, () => fi.click());
     }
   });
@@ -293,7 +293,7 @@ async function viewLog(q, wrap = {}) {
       const r = x.r, n = Object.keys(r.values || {}).length + (r.extras || []).length, ab = abnormalKeys(r).length;
       h += `<a class="logrow" href="#/report/${r.id}?from=${encodeURIComponent(location.hash)}"><span class="evi">${icOf(repKind(r).icon)}</span><div class="lmain">
         <div class="row-between"><b>${esc(repTitle(r))} ${chip}</b><span class="muted small"></span></div>
-        <div class="muted">${n ? `${n} 項指標` : '留存檔案'}${ab ? ` · <span class="flag-H">${ab} 項異常</span>` : ''}</div></div></a>`;
+        <div class="muted">${n ? `${n} 項指標` : '僅儲存原始檔案'}${ab ? ` · <span class="flag-H">${ab} 項異常</span>` : ''}</div></div></a>`;
     } else {
       const e = x.e, t = evType(e.type), abn = isAbnEvent(e);
       const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : e.type === 'weight' ? `href="${catURL(e.catId, { tab: 'weight', edit: e.id })}"` : `href="#/event/${e.id}"`;

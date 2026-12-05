@@ -43,7 +43,7 @@ function reportTablesHTML(ctx, r, onlyAbn = false) {
     const f = flagOf(x.result); if (onlyAbn && !f) continue;
     put('其他項目', rowHTML(x.name, '', '', x.result, f, '', '', esc(x.detail || ''), false));
   }
-  if (!secs.length) return onlyAbn && hasData(r) ? '<div class="empty" style="padding:20px">這份報告沒有需要注意的項目</div>' : '<div class="empty" style="padding:20px">這份報告只留存檔案，沒有輸入數值</div>';
+  if (!secs.length) return onlyAbn && hasData(r) ? '<div class="empty" style="padding:20px">這份報告沒有需要注意的項目</div>' : '<div class="empty" style="padding:20px">這份報告僅儲存原始檔案，沒有輸入數值</div>';
   return secs.map(g => `<div class="card"><h3>${esc(g.name)}</h3><table class="rtable">
       <colgroup><col style="width:36%"><col style="width:23%"><col style="width:17%"><col style="width:24%"></colgroup>
       <tr><th>項目</th><th class="ra">結果</th><th class="ra">比上次</th><th class="ra">參考範圍</th></tr>${g.rows.join('')}</table></div>`).join('');
@@ -82,7 +82,7 @@ function reportCardsHTML(ctx, r, onlyAbn) {
       <div class="ic-abbr" style="font-size:16px">${esc(x.name)}</div><div class="ic-val ${f ? 'flag-' + f : ''}">${esc(x.result)}</div></div>
       <div class="row-between ic-meta"><span class="muted small">${esc(x.detail || '')}</span><span class="badge ${statusCls(statusOf(x.result))}">${FLAG_TXT[statusOf(x.result)]}</span></div>
       ${f ? `<div class="ic-care"><b>日常照護建議</b><div>請帶著這份報告和獸醫討論治療方式，以及需不需要和其他貓隔離。</div></div>` : ''}</div>`; }).join('');
-  if (!total) return { html: '<div class="empty" style="padding:20px">這份報告只留存檔案，沒有輸入數值</div>', total, abnTotal };
+  if (!total) return { html: '<div class="empty" style="padding:20px">這份報告僅儲存原始檔案，沒有輸入數值</div>', total, abnTotal };
   if (!body) body = '<div class="empty" style="padding:20px">這份報告沒有需要注意的項目</div>';
   return { html: body, total, abnTotal };
 }
@@ -271,7 +271,7 @@ async function tabReports(ctx, q) {
         <div class="cmpwrap" id="mw"><table class="matrix cmpmx">
           <thead><tr><th class="sticky corner">項目</th>${cols.map((r, k) => `<th class="${k === cols.length - 1 ? 'last' : ''}"><a href="#/report/${encodeURIComponent(r.id)}?from=${encodeURIComponent(location.hash)}"><small>${r.date.slice(0, 4)}</small>${fmtMD(r.date)}</a></th>`).join('')}</tr></thead>
           <tbody>${rows || `<tr><td class="muted" style="text-align:left">沒有符合的項目</td></tr>`}</tbody></table></div>
-        <div class="muted small cmphint">點項目名稱看白話說明，點日期打開那份報告；左右滑看更早的報告</div>`,
+        <div class="muted small cmphint">點選項目名稱查看說明，點選日期開啟該份報告；左右滑動查看更早的報告</div>`,
       after() {
         const mw = $('#mw'); mw.scrollLeft = mw.scrollWidth; noBounce(mw);
         // 表格填滿到底部選單上方：上下捲動時日期列固定、左右捲動時項目欄固定
@@ -328,7 +328,7 @@ async function tabReports(ctx, q) {
       </div>
       <div class="tplbar">${r.rows?.length ? `<span>照醫院 PDF 的原始順序與名稱</span>` : `<span>報告格式：${esc(tplLabel(tplOf(r)) || '未指定')}</span><button type="button" class="linkbtn" id="tplch">更改</button>`}</div>` : ''}
       ${style === 'table' ? reportTablesHTML(ctx, r, onlyAbn) : cards.html}
-      ${cards.total ? `<p class="muted small" style="margin-top:14px">說明為一般衛教資訊，幫助你在看診前先了解，不能取代獸醫診斷；請以報告上的參考範圍與醫師判讀為準。${style === 'table' ? '點項目名稱' : '點任一張卡片'}可以看完整說明。</p>` : ''}
+      ${cards.total ? `<p class="muted small" style="margin-top:14px">說明為一般衛教資訊，幫助看診前先了解，不能取代獸醫診斷；請以報告上的參考範圍與醫師判讀為準。${style === 'table' ? '點項目名稱' : '點任一張卡片'}可以看完整說明。</p>` : ''}
       <button type="button" id="repdel" class="btn danger block delbtn">刪除這份報告</button>
       </div>`,
     after() {

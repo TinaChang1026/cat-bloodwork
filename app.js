@@ -6,7 +6,7 @@ document.addEventListener('error', e => {
   const im = e.target;
   if (!(im instanceof HTMLImageElement) || !im.classList.contains('avatar')) return;
   const sp = document.createElement('span');
-  sp.className = 'avatar face'; sp.style.cssText = im.style.cssText; sp.innerHTML = ic('cat'); sp.title = '照片讀不到，請到編輯資料重新選照片';
+  sp.className = 'avatar face'; sp.style.cssText = im.style.cssText; sp.innerHTML = ic('cat'); sp.title = '無法讀取照片，請到編輯資料重新選擇照片';
   im.replaceWith(sp);
 }, true);
 /* 啟動：Service Worker 更新提示、第一次載入（原本都在 app.js；依 index.html 的順序載入，共用全域函式） */

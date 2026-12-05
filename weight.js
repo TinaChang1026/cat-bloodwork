@@ -151,7 +151,7 @@ async function openWeightSheet(catId, existing, stay = false) {   // stay：存�
     const ev = existing ? { ...existing } : { id: uid(), type: 'weight', title: '', catId: cur, time: nowTime() };
     ev.catId = cur; ev.date = f.elements.date.value; ev.value = kg; ev.note = f.elements.note.value.trim();
     ev.temp = numOf(f.elements.temp.value);
-    if (ev.temp != null && (ev.temp < 35 || ev.temp > 42) && !await askConfirm(`體溫 ${ev.temp} °C 看起來不太對，確定嗎？`, { ok: '確定' })) return;
+    if (ev.temp != null && (ev.temp < 35 || ev.temp > 42) && !await askConfirm(`體溫 ${ev.temp} °C 可能有誤，請確認是否正確`, { ok: '數值正確' })) return;
     if (ev.temp >= 39.5) alert('體溫偏高（貓正常約 38–39.2 °C），若同時精神或食慾差，建議就醫。');
     const dup = await checkDupEvent(ev);
     if (!dup) return;

@@ -34,7 +34,7 @@ const randStr = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); r
 async function dbxFetch(url, opts, ms = 30000) {
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
   try { return await fetch(url, { ...opts, signal: ac.signal }); }
-  catch (e) { throw new Error(e.name === 'AbortError' ? '連線逾時，請確認網路後再試一次' : '連不到 Dropbox，請確認網路後再試一次'); }
+  catch (e) { throw new Error(e.name === 'AbortError' ? '連線逾時，請確認網路後再試一次' : '無法連線至 Dropbox，請確認網路後再試一次'); }
   finally { clearTimeout(t); }
 }
 async function dbxState() { return (await dbGet('kv', 'dbx')) || {}; }
@@ -138,7 +138,7 @@ async function dbxAutoBackup(force = false) {
       const d = new Date(), p2 = n => String(n).padStart(2, '0');
       const safe = `/data/safe-${today()}-${p2(d.getHours())}${p2(d.getMinutes())}.json`;
       await dbxCall('/files/copy_v2', { from_path: name, to_path: safe, autorename: true }).catch(() => {});
-      await dbxSave({ notice: `資料比上次備份少了很多（${drops.join('、')}），已另外保留一份減少前的備份（${fmtDate(today())} ${p2(d.getHours())}:${p2(d.getMinutes())}）。如果是不小心刪掉的，可以到設定的「還原資料」選它。` });
+      await dbxSave({ notice: `資料比上次備份少了很多（${drops.join('、')}），已另外保留一份減少前的備份（${fmtDate(today())} ${p2(d.getHours())}:${p2(d.getMinutes())}）。如果是不小心刪除的，可以到設定的「還原資料」選它。` });
     }
     dbxProgress('備份中：上傳資料…');
     const json = JSON.stringify(await buildBackupData(false));
@@ -146,7 +146,7 @@ async function dbxAutoBackup(force = false) {
     // 每個月第一次備份另存一份長期保留
     const month = today().slice(0, 7);
     if (s.monthFile !== month) { await dbxUpload(`/data/month-${month}.json`, json); await dbxSave({ monthFile: month }); }
-    await dbxUploadPending(s, (i, n) => dbxProgress(`備份中：上傳照片與附件 ${i} / ${n}（第一次比較久，中斷了再按「立即備份」會接著傳）`));
+    await dbxUploadPending(s, (i, n) => dbxProgress(`備份中：上傳照片與附件 ${i} / ${n}（第一次需要較長時間；中斷後可再次點選「立即備份」繼續上傳）`));
     // 每天的保留 30 份、每月的 12 份、少很多時另存的 10 份
     dbxProgress('備份中：整理舊的備份…');
     const files = (await dbxList('/data')).sort((a, b) => b.name.localeCompare(a.name));
@@ -227,7 +227,7 @@ async function dbxScanFiles(onProgress = () => {}) {
   for (const [i, f] of backups.entries()) {
     onProgress(`檢查備份 ${i + 1} / ${backups.length}…`);
     let d;   // 讀不到就整個停止，不猜
-    try { d = JSON.parse(await dbxDownload(f.path_lower)); } catch { throw new Error(`備份「${f.info.label}」讀不到，為了安全先不清理，請稍後再試`); }
+    try { d = JSON.parse(await dbxDownload(f.path_lower)); } catch { throw new Error(`備份「${f.info.label}」無法讀取，為了安全暫不清理，請稍後再試`); }
     (d.photos || []).forEach(r => r && r.id && inBackup.add(r.id));
   }
   const byId = new Map();
@@ -262,13 +262,13 @@ async function openFilesSheet() {
   // 整體用量與是否不會被系統清除（v166 從設定頁最下方移過來）
   const est = navigator.storage?.estimate ? await navigator.storage.estimate().catch(() => null) : null;
   const persisted = navigator.storage?.persisted ? await navigator.storage.persisted().catch(() => null) : null;
-  const totalHTML = est?.usage != null || persisted != null ? `<div class="setlist" style="margin:8px 0 12px">${est?.usage != null ? `<div class="setkv"><span>這支手機上的資料</span><b>約 ${fmtMB(est.usage)}</b></div>` : ''}${persisted != null ? `<div class="setkv"><span>系統自動清除</span><b>${persisted ? '不會清除' : '可能被清除'}</b></div>` : ''}</div>${persisted === false ? '<div class="muted small" style="margin:-4px 0 10px">從主畫面圖示開啟本 app，資料比較不會被系統清除。</div>' : ''}` : '';
+  const totalHTML = est?.usage != null || persisted != null ? `<div class="setlist" style="margin:8px 0 12px">${est?.usage != null ? `<div class="setkv"><span>這支手機上的資料</span><b>約 ${fmtMB(est.usage)}</b></div>` : ''}${persisted != null ? `<div class="setkv"><span>系統自動清除</span><b>${persisted ? '不會清除' : '可能被清除'}</b></div>` : ''}</div>${persisted === false ? '<div class="muted small" style="margin:-4px 0 10px">從主畫面圖示開啟本 App，資料比較不會被系統清除。</div>' : ''}` : '';
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
   ov.innerHTML = `<div class="sheet"><div class="grab"></div><h2 style="margin:0 0 6px">儲存空間</h2>${totalHTML}
     <div class="muted small">報告照片與紀錄附件：</div>${localHTML}
     <h3 style="margin:16px 0 4px;font-size:15px">Dropbox 上已刪除的附件</h3>
-    <div id="dcbody"><div class="note" id="dcst">${linked ? '檢查中…' : '連結 Dropbox 後，可以在這裡清理 app 裡已經刪掉、但還留在 Dropbox 的附件。'}</div></div>
+    <div id="dcbody"><div class="note" id="dcst">${linked ? '檢查中…' : '連結 Dropbox 後，可以在這裡清理 App 裡已刪除、但仍留在 Dropbox 的附件。'}</div></div>
     <button type="button" class="btn block" data-close style="margin-top:10px">關閉</button></div>`;
   document.body.appendChild(ov); document.body.classList.add('noscroll');
   requestAnimationFrame(() => ov.classList.add('on'));
@@ -286,12 +286,12 @@ async function openFilesSheet() {
   body.innerHTML = `<div class="muted small">Dropbox 裡的附件共 ${r.total} 個（${fmtMB(r.totalSize)}），其中 ${r.used} 個這支手機還在用，不會動到。</div>
     <div class="card" style="margin:10px 0 0;padding:12px">
       <b>可以清理：${r.free.length} 個（${fmtMB(r.freeSize)}）</b>
-      <div class="muted small" style="margin:4px 0 8px">已在 app 裡刪掉，Dropbox 上的每一份備份都用不到。</div>
+      <div class="muted small" style="margin:4px 0 8px">已在 App 裡刪除，Dropbox 上的每一份備份都用不到。</div>
       <button type="button" class="btn primary block" id="dcfree"${r.free.length ? '' : ' disabled'}>${r.free.length ? `清理 ${r.free.length} 個` : '沒有需要清理的'}</button>
     </div>
     ${r.old.length ? `<div class="card" style="margin:10px 0 0;padding:12px">
       <b>還在舊備份裡：${r.old.length} 個（${fmtMB(r.oldSize)}）</b>
-      <div class="muted small" style="margin:4px 0 8px">已在 app 裡刪掉，但較舊的備份還用得到。建議先留著：舊備份過期後（每天的 30 天、每月的 12 個月）就會變成「可以清理」。</div>
+      <div class="muted small" style="margin:4px 0 8px">已在 App 裡刪除，但較舊的備份還用得到。建議先留著：舊備份過期後（每天的 30 天、每月的 12 個月）就會變成「可以清理」。</div>
       <button type="button" class="btn danger block" id="dcold">連同這些一起清理</button>
     </div>` : ''}
     <div class="note" id="dcst" hidden></div>`;
@@ -302,10 +302,10 @@ async function openFilesSheet() {
     try {
       const n = await run(() => dbxDeleteGroups(groups, st));
       close(); toast(`已清理 ${n} 個附件`);
-    } catch (e) { s.textContent = '清理到一半失敗：' + e.message + '。已刪掉的不影響，可以再按一次清理剩下的。'; }
+    } catch (e) { s.textContent = '清理到一半失敗：' + e.message + '。已刪除的不受影響，可以再按一次清理剩下的。'; }
   };
-  $('#dcfree', ov)?.addEventListener('click', () => del(r.free, `從 Dropbox 刪除 ${r.free.length} 個已刪除的附件（${fmtMB(r.freeSize)}）？\n這些附件 app 裡和所有備份都已經用不到，刪掉後無法復原。`));
-  $('#dcold', ov)?.addEventListener('click', () => del([...r.free, ...r.old], `從 Dropbox 刪除 ${r.free.length + r.old.length} 個附件（${fmtMB(r.freeSize + r.oldSize)}）？\n其中 ${r.old.length} 個還在舊備份裡，刪掉後，還原那些舊備份時會少這些照片或檔案（其他資料不受影響）。刪掉後無法復原。`));
+  $('#dcfree', ov)?.addEventListener('click', () => del(r.free, `從 Dropbox 刪除 ${r.free.length} 個已刪除的附件（${fmtMB(r.freeSize)}）？\n這些附件 App 裡和所有備份都已用不到，刪除後無法復原。`));
+  $('#dcold', ov)?.addEventListener('click', () => del([...r.free, ...r.old], `從 Dropbox 刪除 ${r.free.length + r.old.length} 個附件（${fmtMB(r.freeSize + r.oldSize)}）？\n其中 ${r.old.length} 個仍在舊備份裡，刪除後，還原那些舊備份時會缺少這些照片或檔案（其他資料不受影響）。刪除後無法復原。`));
 }
 async function dbxDisconnect() {
   try { await dbxFetch(DBX.api + '/auth/token/revoke', { method: 'POST', headers: { Authorization: 'Bearer ' + await dbxToken() } }, 10000); } catch { /* 已失效也沒關係 */ }
@@ -324,7 +324,7 @@ function agoTxt(ts) {
 // 使用者自己的 Dropbox App（cat-backup-Tina）的 App key：只是公開的識別碼（PKCE 不用 App secret），預先填好，重新連結時不用再去開發者網站找
 const DBX_DEFAULT_KEY = 'pap2c5v0teyqzun';
 function dbxConnectHTML(s) {
-  return `<div class="muted small">連結後，打開 app 或資料有變動就會自動備份到你的 Dropbox，不用再手動匯出。</div>
+  return `<div class="muted small">連結後，開啟 App 或資料有變動時會自動備份到 Dropbox，不需手動匯出。</div>
     <label class="field" style="margin-top:12px"><span>App key</span><input id="dbxkey" value="${esc(s.appKey || DBX_DEFAULT_KEY)}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="在 Dropbox 開發者網站取得"></label>
     <div class="muted small" style="margin:-4px 2px 10px">已預先填好，直接按 ①。</div>
     <a id="dbxgo" class="btn primary block" href="#" target="_blank" rel="noopener" style="text-decoration:none;box-sizing:border-box">① 前往 Dropbox 授權</a>
@@ -377,7 +377,7 @@ Dropbox 裡有 ${remote.length} 份備份（最新：${remote[0].info.label}）�
     try {
       if (await dbxAutoBackup(true)) toast('已備份到 Dropbox');
       else if (!(await dbAll('cats')).length) alert('手機上還沒有貓咪資料，先不備份（避免空資料蓋掉 Dropbox 上的備份）。');
-    } catch (e) { alert('備份失敗：' + e.message + '\n\n已經上傳的照片不會重傳，再按一次「立即備份」會接著傳。'); }
+    } catch (e) { alert('備份失敗：' + e.message + '\n\n已上傳的照片不會重傳，可再次點選「立即備份」繼續上傳。'); }
     if (location.hash.startsWith('#/settings')) route();
   });
   on('dbxres', () => { location.hash = '#/restore'; });

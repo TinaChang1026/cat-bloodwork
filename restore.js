@@ -281,7 +281,7 @@ async function rsViewPick() {
   box.innerHTML = `<div class="setlist">${row(newest, '最新的備份（建議）')}</div>
     ${rest.length ? `<details class="bkmore rsolder"><summary>較舊的備份（${rest.length} 份）</summary>
       <div class="setlist" style="margin-top:4px"><button type="button" class="setrow" id="rsall"><span class="seti">${ic('search')}</span>
-        <span class="settx"><b>搜尋所有備份</b><small>找回很久以前刪掉的資料：掃描 ${list.length} 份備份</small></span>${setChev()}</button></div>
+        <span class="settx"><b>搜尋所有備份</b><small>還原較早刪除的資料：掃描 ${list.length} 份備份</small></span>${setChev()}</button></div>
       ${groups.map(([l, fs]) => `<div class="sethd">${l}</div><div class="setlist">${fs.map(f => row(f)).join('')}</div>`).join('')}</details>` : ''}`;
   const busy = on => { $('#rsload').hidden = !on; $$('#app button').forEach(b => { b.disabled = on; }); };
   const prog = m => { const el = $('#rsload span'); if (el) el.textContent = m; };
@@ -543,7 +543,7 @@ function rsViewDone() {
     <div class="setlist"><div class="setkv"><span>新增</span><b>${r.add} 筆</b></div><div class="setkv"><span>覆蓋</span><b>${r.over} 筆</b></div>
       <div class="setkv"><span>附件</span><b>${r.photos} 個</b></div><div class="setkv"><span>未選取（保持原狀）</span><b>${r.skipped} 筆</b></div>
       ${r.failed.length ? `<div class="setkv"><span>失敗</span><b class="bad">${r.failed.length} 個附件</b></div>` : ''}
-      ${r.bad ? `<div class="setkv"><span>驗證</span><b class="bad">${r.bad} 筆讀不到</b></div>` : '<div class="setkv"><span>驗證</span><b class="good">資料都已寫入</b></div>'}</div>
+      ${r.bad ? `<div class="setkv"><span>驗證</span><b class="bad">${r.bad} 筆資料無法讀取</b></div>` : '<div class="setkv"><span>驗證</span><b class="good">資料都已寫入</b></div>'}</div>
     ${r.failed.length ? `<div class="sethd">失敗的附件</div><div class="setlist">${r.failed.map(f => `<div class="setkv"><span>${esc(label(f.ref))}</span><b class="muted small">${esc(f.reason)}</b></div>`).join('')}</div>` : ''}`}
     <div class="btnrow" style="margin-top:18px;flex-direction:column">
       ${!r.undone && r.failed.some(f => f.reason !== '已不在備份裡' && f.reason !== '已不在 Dropbox') ? '<button type="button" class="btn primary block" id="rsretry">重試失敗的附件</button>' : ''}

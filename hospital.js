@@ -265,7 +265,7 @@ async function viewHospImport(q) {
       <ul class="hosp-how muted small"><li>檢驗報告會依日期拆成一份一份（同一天的血球與生化合成一份），附上原始頁面</li>
         <li>門診病歷變成「看診」紀錄（主訴、症狀、用藥清單，附原始 PDF），有量體重的另存一筆體重與體溫</li>
         <li>之前匯入過的會自動略過，醫院之後給的新檔案可以直接再匯入一次</li>
-        <li>手機上已經有同一天的報告（例如自己拍照建的）時，可以只把醫院的頁面加進那份，不會多一份</li></ul>
+        <li>手機上已經有同一天的報告（例如自己拍照建的）時，將文件加入原報告，不另外新增報告</li></ul>
       <label class="btn primary block hosp-pick">${ic('clip', 'ic-s')} 選擇 PDF 檔案<input type="file" accept="application/pdf,.pdf" multiple hidden></label>
       <div class="muted small" style="margin-top:8px">只支援有文字的 PDF（醫院系統直接匯出的）。拍照或掃描的報告請用「新增報告」的照片辨識。</div>
     </div>
@@ -298,7 +298,7 @@ async function viewHospImport(q) {
       desc = ['看診', e.weight && `體重 ${fmtNum(e.weight)} kg`, e.temp && `體溫 ${e.temp} °C`].filter(Boolean).map(esc).join(' · ')
         + (e.summary ? `<br><small>${esc(e.summary.slice(0, 40))}</small>` : '');
     }
-    if (st.merge) desc += `<br><small class="hosp-merge">可以補上：${esc(st.more)}。勾選＝加進手機上那份${st.merge.title ? `「${esc(st.merge.title)}」` : ''}報告，原本的數值不變，不會多一份</small>`;
+    if (st.merge) desc += `<br><small class="hosp-merge">可以補上：${esc(st.more)}。勾選＝加入手機上的${st.merge.title ? `「${esc(st.merge.title)}」` : ''}報告，原本的數值不變，不另外新增報告</small>`;
     return `<label class="hosp-row${st.dup ? ' dup' : ''}"><input type="checkbox" data-i="${i}" ${st.dup ? '' : 'checked'}>
       <span class="hosp-ic">${ic(isLab ? 'doc' : 'hospital')}</span>
       <span class="hosp-tx"><b>${fmtDate(e.date)}${e.time && !isLab ? ' ' + e.time : ''}</b>${st.txt ? ` <span class="hosp-st">${esc(st.txt)}</span>` : ''}<br>${desc}</span></label>`;
@@ -314,7 +314,7 @@ async function viewHospImport(q) {
           <button type="button" class="linkbtn" data-all="${gi}">全選</button><button type="button" class="linkbtn" data-none="${gi}">全不選</button></div>
         ${g.entries.map((e, i) => entryHTML(e, i, (e._st = hospStatus(e, g.catId, reports, events, pages)))).join('')}
       </div>`;
-    }).join('') + (state.bad.length ? `<div class="note">這些檔案看不出是醫院提供的檢驗報告或病歷，沒有匯入：${state.bad.map(esc).join('、')}</div>` : '')
+    }).join('') + (state.bad.length ? `<div class="note">無法辨識這些檔案的格式（不是醫院提供的檢驗報告或病歷），沒有匯入：${state.bad.map(esc).join('、')}</div>` : '')
       + (state.groups.length ? `<div class="savebar"><button type="button" class="btn primary" id="hgo"></button></div>` : '');
     const count = () => { const n = $$('#hres input[type=checkbox]:checked').length; const b = $('#hgo'); if (b) { b.textContent = n ? `匯入 ${n} 筆` : '沒有勾選要匯入的'; b.disabled = !n; } };
     $$('#hres select[data-g]').forEach(s => s.onchange = () => { state.groups[+s.dataset.g].catId = s.value; draw(reports, events); });
