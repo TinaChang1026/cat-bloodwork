@@ -311,17 +311,17 @@ async function tabReports(ctx, q) {
   const style = q.get('style') === 'card' ? 'card' : 'table', onlyAbn = q.get('only') === '1';
   const cards = reportCardsHTML(ctx, r, onlyAbn);
   const pu = ch => catURL(id, { tab: 'reports', view: 'paged', i, style: style === 'card' ? 'card' : '', only: onlyAbn ? '1' : '', from, ...ch });
+  // v273 同一頁切換編輯模式：右上角「編輯」→ 數值變成輸入框，底部「取消／儲存」，存完回到檢視（不再另開編輯報告頁）
+  if (q.get('edit') === '1') return repEditPage(ctx, r, photos, { viewURL: pu({ edit: '' }), from, listURL });
   return {
-    sub: { title: '報告詳情', back: from || listURL, action: { href: `#/report/${r.id}/edit`, label: '編輯', icon: 'pencil' } }, fab: '',
+    sub: { title: '報告詳情', back: from || listURL, action: { href: pu({ edit: '1' }), label: '編輯', icon: 'pencil' } }, fab: '',
     html: nav + `<div id="page">
       <div class="card"><div class="row-between">
         <div><h2>${fmtDate(r.date)}</h2><div class="muted">${icOf(repKind(r).icon, 'ic-s')} ${esc(repTitle(r))}${clinicOf(r) ? ' · ' + esc(clinicOf(r)) : ''}</div></div>${badgeHTML(r)}</div>
         ${r.note ? `<div style="margin-top:8px;white-space:pre-wrap">${esc(r.note)}</div>` : ''}
       </div>
       ${dayVisits.length ? `<div class="card linkcard"><h3>同一天的就醫紀錄</h3>${dayVisits.map(e => evLinkRow(e, location.hash)).join('')}</div>` : ''}
-      <div class="card"><h3>原始報告</h3>
-        <div class="photos repph">${photos.map(p => attThumb(p)).join('')}<label class="ph addph">${ic('plus')}加照片<input type="file" accept="image/*,application/pdf" multiple hidden id="addph"></label></div>
-        <div class="muted small" style="margin-top:8px">${photos.length ? `點照片可以放大查看、編輯（裁切、旋轉）或刪除${photos.length > 1 ? '，左右滑換張；長按拖曳可以調整順序' : ''}` : '還沒有附上原始報告，可以按「加照片」補上照片或 PDF'}</div></div>
+      ${repPhotosCard(photos)}
       ${cards.total ? `<div class="row-between" style="margin:4px 0 10px;gap:8px">
         <div class="unitseg"><a class="${style === 'table' ? 'on' : ''}" href="${pu({ style: '' })}">表格</a><a class="${style === 'card' ? 'on' : ''}" href="${pu({ style: 'card' })}">卡片</a></div>
         ${cards.abnTotal || onlyAbn ? `<div class="unitseg"><a class="${!onlyAbn ? 'on' : ''}" href="${pu({ only: '' })}">全部</a><a class="${onlyAbn ? 'on' : ''}" href="${pu({ only: '1' })}">需注意 ${cards.abnTotal}</a></div>` : ''}
@@ -332,6 +332,8 @@ async function tabReports(ctx, q) {
       <button type="button" id="repdel" class="btn danger block delbtn">刪除這份報告</button>
       </div>`,
     after() {
+      // 進編輯模式不多一筆瀏覽紀錄：存完或取消回到檢視時，返回鍵照常回列表
+      const ha = $('#hdact'); if (ha) ha.onclick = e => { e.preventDefault(); e.stopPropagation(); goReplace(pu({ edit: '1' })); };
       if ($('#tplch')) $('#tplch').onclick = () => openTplPicker(tplOf(r), async (ids, def) => {
         const cur = await dbGet('reports', r.id); if (!cur) return;
         cur.tpl = ids; cur.updatedAt = Date.now(); await dbPut('reports', cur);
@@ -343,38 +345,7 @@ async function tabReports(ctx, q) {
         toast('已刪除');
         goReplace(from && /^#\/(cal|cat\/|rec\?sec=(daily|visits|all)|event\/)/.test(from) ? from : listURL);
       };
-      // 檢視器裡可以編輯（裁切、旋轉、放大縮小）或刪除，改完直接存
-      const edit = {
-        save: (p, blob) => dbPut('photos', { ...p, blob, rev: Date.now() }),
-        del: p => dbDel('photos', p.id),
-        done: () => route(),
-      };
-      $$('.photos .ph[data-id]').forEach(el => el.onclick = () => openAttachment(photos.find(p => p.id === el.dataset.id), photos, edit));
-      $('#addph').onchange = async e => {
-        const files = [...e.target.files]; e.target.value = '';
-        if (!files.length) return;
-        toast('處理中…');
-        // 新照片排在最後：舊照片沒有 order 的，先照目前畫面上的順序補上編號
-        if (photos.some(p => !Number.isFinite(p.order))) {
-          const fresh = await Promise.all(photos.map((p, k) => freshBlobs({ ...p, order: k })));
-          await tx('photos', 'readwrite', t => fresh.forEach(p => t.objectStore('photos').put(p)));
-        }
-        let n = photos.length - 1;
-        for (const f of files) {
-          try { const res = await processFile(f, false); await dbPut('photos', { id: uid(), reportId: r.id, order: ++n, ...res.att }); }
-          catch (err) { alert(`${f.name || '檔案'} 無法加入：${err.message}`); }
-        }
-        toast('已加入'); route();
-      };
-      const rb = $('.repph');
-      if (rb) enableReorder(rb, async ids => {
-        if (ids.join() === photos.map(p => p.id).join()) return;
-        photos.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
-        photos.forEach((p, k) => { p.order = k; });
-        const fresh = await Promise.all(photos.map(p => freshBlobs(p)));   // 照片另存一份新的（見 db.js freshBlobs）
-        await tx('photos', 'readwrite', t => fresh.forEach(p => t.objectStore('photos').put(p)));
-        toast('已調整順序');
-      });
+      wireRepPhotos(r, photos);
       // 左右滑換報告（v93）：畫面跟著手指移動，放開超過 1/4 寬或快速滑才換，換頁有滑入動畫；最舊／最新那端有阻力
       const pg = $('#page'), W = () => pg.offsetWidth || window.innerWidth;
       if (window._repSlide) { const d = window._repSlide; window._repSlide = null;
@@ -413,6 +384,168 @@ async function tabReports(ctx, q) {
   };
 }
 
+
+// 原始報告卡片（檢視與編輯模式共用）：附件縮圖、加照片、長按排序；附件的修改直接存
+const repPhotosCard = photos => `<div class="card"><h3>原始報告</h3>
+        <div class="photos repph">${photos.map(p => attThumb(p)).join('')}<label class="ph addph">${ic('plus')}加照片<input type="file" accept="image/*,application/pdf" multiple hidden id="addph"></label></div>
+        <div class="muted small" style="margin-top:8px">${photos.length ? `點照片可以放大查看、編輯（裁切、旋轉）或刪除${photos.length > 1 ? '，左右滑換張；長按拖曳可以調整順序' : ''}` : '還沒有附上原始報告，可以按「加照片」補上照片或 PDF'}</div></div>`;
+function wireRepPhotos(r, photos, refresh = route) {
+  // 檢視器裡可以編輯（裁切、旋轉、放大縮小）或刪除，改完直接存
+  const edit = {
+    save: (p, blob) => dbPut('photos', { ...p, blob, rev: Date.now() }),
+    del: p => dbDel('photos', p.id),
+    done: () => refresh(),
+  };
+  $$('.photos .ph[data-id]').forEach(el => el.onclick = () => openAttachment(photos.find(p => p.id === el.dataset.id), photos, edit));
+  $('#addph').onchange = async e => {
+    const files = [...e.target.files]; e.target.value = '';
+    if (!files.length) return;
+    toast('處理中…');
+    // 新照片排在最後：舊照片沒有 order 的，先照目前畫面上的順序補上編號
+    if (photos.some(p => !Number.isFinite(p.order))) {
+      const fresh = await Promise.all(photos.map((p, k) => freshBlobs({ ...p, order: k })));
+      await tx('photos', 'readwrite', t => fresh.forEach(p => t.objectStore('photos').put(p)));
+    }
+    let n = photos.length - 1;
+    for (const f of files) {
+      try { const res = await processFile(f, false); await dbPut('photos', { id: uid(), reportId: r.id, order: ++n, ...res.att }); }
+      catch (err) { alert(`${f.name || '檔案'} 無法加入：${err.message}`); }
+    }
+    toast('已加入'); refresh();
+  };
+  const rb = $('.repph');
+  if (rb) enableReorder(rb, async ids => {
+    if (ids.join() === photos.map(p => p.id).join()) return;
+    photos.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+    photos.forEach((p, k) => { p.order = k; });
+    const fresh = await Promise.all(photos.map(p => freshBlobs(p)));   // 照片另存一份新的（見 db.js freshBlobs）
+    await tx('photos', 'readwrite', t => fresh.forEach(p => t.objectStore('photos').put(p)));
+    toast('已調整順序');
+  });
+}
+
+// v273 報告詳情的編輯模式（取代另開的編輯報告頁）：日期、類型、名稱、醫院、備註與每一項數值、參考範圍、其他項目直接在這頁改
+function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
+  const st = window._repEditStash?.id === r.id ? window._repEditStash.data : null; window._repEditStash = null;
+  const d = st || { date: r.date, kind: r.kind || 'blood', title: r.title || '', clinic: r.clinic || '', note: r.note || '',
+    vals: Object.fromEntries(Object.entries(r.values || {}).filter(([, v]) => v != null && v !== '').map(([k, v]) => {
+      const it = ctx.items.find(i => i.key === k), g = r.ranges?.[k];
+      const rg = hasRng(g) ? g : it && !otherUnit(r, it) ? [it.lo, it.hi] : [null, null];
+      return [k, { v: String(v), lo: fmtNum(rg[0]), hi: fmtNum(rg[1]) }]; })),
+    extras: (r.extras || []).map(x => ({ name: x.name || '', result: x.result || '', detail: x.detail || '' })) };
+  const itemOf = k => ctx.items.find(i => i.key === k);
+  // 依報告項目順序排（和檢視時一樣），不在清單裡的放最後
+  const order = repSecs(r).flatMap(sec => sec.ents.map(e => e.k)).filter(k => !k.startsWith('x:'));
+  const keys = Object.keys(d.vals).sort((a, b) => { const ia = order.indexOf(a), ib = order.indexOf(b); return (ia < 0 ? 1e4 : ia) - (ib < 0 ? 1e4 : ib); });
+  const unitOf = k => { const it = itemOf(k); return it ? (otherUnit(r, it) || it.unit || '') : ''; };
+  const vrow = k => { const it = itemOf(k), x = d.vals[k], f = flagOf(x.v, [numOrNull(x.lo), numOrNull(x.hi)]);
+    return `<div class="erow" data-key="${esc(k)}"><div class="enm"><b>${esc(it ? it.abbr : k.replace(/^C_/, ''))}</b><small>${esc([it?.name, unitOf(k)].filter(Boolean).join(' · '))}</small></div>
+      <div class="ev"><input class="val ${f ? 'flag-' + f : ''}" value="${esc(x.v)}" autocomplete="off" aria-label="結果"></div>
+      <div class="erg"><input class="lo" value="${esc(x.lo)}" inputmode="decimal" placeholder="下限" aria-label="下限"><span>–</span><input class="hi" value="${esc(x.hi)}" inputmode="decimal" placeholder="上限" aria-label="上限"></div>
+      <button type="button" class="ebdel" data-del="${esc(k)}" aria-label="移除">${ic('trash', 'ic-s')}</button></div>`; };
+  const xrow = (x, n) => `<div class="exrow" data-n="${n}"><input class="xn" value="${esc(x.name)}" placeholder="項目名稱" autocomplete="off">
+      <input class="xr" value="${esc(x.result)}" placeholder="結果（陰性、陽性、數值）" autocomplete="off"><input class="xd" value="${esc(x.detail)}" placeholder="說明或參考範圍（選填）" autocomplete="off">
+      <button type="button" class="ebdel" data-xdel="${n}" aria-label="移除">${ic('trash', 'ic-s')}</button></div>`;
+  return {
+    sub: { title: '編輯報告', back: viewURL }, fab: '',
+    html: `<div id="repedit">
+      <div class="card repedhd">
+        <label class="field"><span>報告日期</span><input type="date" id="edate" value="${esc(d.date)}" required></label>
+        <label class="field"><span>報告類型</span><select id="ekind" class="kindsel">${REPORT_KINDS.map(k => `<option value="${k.k}" ${k.k === d.kind ? 'selected' : ''}>${esc(k.label)}</option>`).join('')}</select></label>
+        <label class="field"><span>名稱<small class="opt">選填</small></span><input id="etitle" value="${esc(d.title)}" placeholder="${esc(repTitle({ ...r, title: '' }))}" autocomplete="off"></label>
+        <label class="field"><span>醫院<small class="opt">選填</small></span><input id="eclinic" value="${esc(d.clinic)}" autocomplete="off"></label>
+        <label class="field"><span>備註<small class="opt">選填</small></span><textarea id="enote" class="autogrow">${esc(d.note)}</textarea></label>
+      </div>
+      ${repPhotosCard(photos)}
+      <div class="card"><div class="row-between"><h3 style="margin:0">數值項目</h3><span class="muted small">結果｜參考範圍</span></div>
+        <div id="erows">${keys.map(vrow).join('') || '<div class="muted small" style="padding:10px 0">還沒有數值項目</div>'}</div>
+        <button type="button" class="btn tint block" id="eadd" style="margin-top:12px">${ic('plus', 'ic-s')} 新增項目</button></div>
+      <div class="card"><h3>其他項目</h3><div class="muted small" style="margin:-4px 0 8px">PCR、快篩這類陰性／陽性結果，或上面沒有的項目</div>
+        <div id="exrows">${d.extras.map(xrow).join('')}</div>
+        <button type="button" class="btn tint block" id="exadd" style="margin-top:10px">${ic('plus', 'ic-s')} 新增其他項目</button></div>
+      <a class="linkrow" href="#/report/${encodeURIComponent(r.id)}/edit">${ic('viewfinder', 'ic-s')}<span>用照片辨識或貼上報告文字補上數值</span>›</a>
+      <button type="button" id="repdel" class="btn danger block delbtn">刪除這份報告</button>
+      <div class="savebar"><div class="sbbtns"><button type="button" class="btn" id="ecancel">取消</button><button type="button" class="btn primary" id="esave">儲存</button></div></div>
+      </div>`,
+    after() {
+      let dirty = !!st;
+      const box = $('#repedit');
+      const read = () => {
+        const vals = {}; $$('#erows .erow').forEach(row => { vals[row.dataset.key] = { v: $('.val', row).value.trim(), lo: $('.lo', row).value.trim(), hi: $('.hi', row).value.trim() }; });
+        return { date: $('#edate').value, kind: $('#ekind').value, title: $('#etitle').value.trim(), clinic: $('#eclinic').value.trim(), note: $('#enote').value.trim(), vals,
+          extras: $$('#exrows .exrow').map(row => ({ name: $('.xn', row).value, result: $('.xr', row).value, detail: $('.xd', row).value })) };
+      };
+      const mark = () => { dirty = true; window._formDirty = true; };
+      if (dirty) window._formDirty = true;
+      box.addEventListener('input', e => { mark();
+        const row = e.target.closest('.erow'); if (!row) return;
+        const v = $('.val', row), f = flagOf(v.value.trim(), [numOrNull($('.lo', row).value.trim()), numOrNull($('.hi', row).value.trim())]);
+        v.className = 'val' + (f ? ' flag-' + f : ''); });
+      box.addEventListener('change', mark);
+      // 附件的修改直接存；重新整理畫面前先把還沒存的欄位記下來
+      wireRepPhotos(r, photos, () => { window._repEditStash = { id: r.id, data: dirty ? read() : null }; if (!dirty) window._repEditStash = null; route(); });
+      $('#erows').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (!b) return; b.closest('.erow').remove(); mark(); });
+      $('#exrows').addEventListener('click', e => { const b = e.target.closest('[data-xdel]'); if (!b) return; b.closest('.exrow').remove(); mark(); });
+      $('#exadd').onclick = () => { $('#exrows').insertAdjacentHTML('beforeend', xrow({ name: '', result: '', detail: '' }, Date.now())); $('#exrows .exrow:last-child .xn').focus(); mark(); };
+      $('#eadd').onclick = () => {
+        const have = new Set($$('#erows .erow').map(x => x.dataset.key));
+        const groups = orderSecs().map(sec => [sec.name, sec.keys.map(itemOf).filter(it => it && !have.has(it.key) && it.key !== 'WEIGHT')]).filter(g => g[1].length);
+        const ov = document.createElement('div'); ov.className = 'sheet-ov';
+        ov.innerHTML = `<div class="sheet" role="dialog" aria-label="新增項目"><div class="grab"></div><h2 style="margin:0 0 10px">新增項目</h2>
+          <label class="field"><span>項目</span><select id="nk">${groups.map(([g, list]) => `<optgroup label="${esc(g)}">${list.map(it => `<option value="${esc(it.key)}">${esc(it.abbr)}　${esc(it.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+          <label class="field"><span>結果</span><input id="nv" inputmode="decimal" autocomplete="off"></label>
+          <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button type="button" class="btn primary" data-a="ok">加入</button></div></div>`;
+        document.body.appendChild(ov); requestAnimationFrame(() => ov.classList.add('on'));
+        const close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
+        ov.addEventListener('click', e => {
+          if (e.target === ov) return close();
+          const b = e.target.closest('button'); if (!b) return;
+          if (b.dataset.a === 'cancel') return close();
+          const k = $('#nk', ov).value, v = $('#nv', ov).value.trim(), it = itemOf(k); if (!k) return close();
+          d.vals[k] = { v, lo: fmtNum(it?.lo), hi: fmtNum(it?.hi) };
+          $('#erows').querySelector('.muted')?.remove();
+          $('#erows').insertAdjacentHTML('beforeend', vrow(k)); mark(); close();
+          $(`#erows .erow[data-key="${CSS.escape(k)}"] .val`)?.focus();
+        });
+      };
+      const leave = () => { window._formDirty = false; location.replace(viewURL); };
+      const cancel = async () => { if (dirty && !await askConfirm('放棄這次的修改？', { ok: '放棄修改', cancel: '繼續編輯', danger: true })) return; leave(); };
+      $('#ecancel').onclick = cancel;
+      const bk = $('#back'); if (bk) bk.onclick = e => { e.preventDefault(); e.stopPropagation(); cancel(); };
+      $('#repdel').onclick = async () => {
+        if (!await delReportFlow(r)) return;
+        window._formDirty = false; toast('已刪除');
+        goReplace(from && /^#\/(cal|cat\/|rec\?sec=(daily|visits|all)|event\/)/.test(from) ? from : listURL);
+      };
+      let saving = false;
+      $('#esave').onclick = async () => {
+        if (saving) return;
+        const x = read();
+        if (!x.date) { toast('請填報告日期'); $('#edate').focus(); return; }
+        const cur = await dbGet('reports', r.id); if (!cur) { alert('找不到這份報告，可能已經被刪除'); return; }
+        const values = {}, ranges = {}, bad = [];
+        for (const [k, o] of Object.entries(x.vals)) {
+          const v = o.v.replace(/[,，]/g, '.'); if (!v) continue;
+          if (!/^[<>≤≥]?\s*-?\d+(\.\d+)?$/.test(v) && !isQualText(v)) bad.push(itemOf(k)?.abbr || k);
+          values[k] = v; ranges[k] = [numOrNull(o.lo), numOrNull(o.hi)];
+        }
+        const nr = { ...cur, date: x.date, kind: x.kind, title: x.title, clinic: x.clinic, note: x.note, values, ranges,
+          extras: x.extras.map(e => ({ name: e.name.trim(), result: e.result.trim(), detail: e.detail.trim() })).filter(e => e.name) };
+        if (nr.units) { const u = Object.fromEntries(Object.entries(nr.units).filter(([k]) => k in values)); if (Object.keys(u).length) nr.units = u; else delete nr.units; }
+        if (bad.length && !await askConfirm(`這些項目不是單純的數字或陰性／陽性：${bad.join('、')}\n仍要儲存嗎？（不會畫進趨勢圖）`, { ok: '仍要儲存' })) return;
+        const g = kindMismatch(nr);
+        if (g) { const a = repKind({ kind: g.k }).label, b = repKind(nr).label;
+          if (await askConfirm(`內容看起來像「${a}」（${g.why}），要改成「${a}」嗎？`, { ok: `改成${a}`, cancel: `維持${b}` })) nr.kind = g.k; }
+        saving = true; $('#esave').disabled = true;
+        try { nr.updatedAt = new Date().toISOString(); await dbPut('reports', nr); }
+        catch (err) { saving = false; $('#esave').disabled = false; return alert('儲存失敗：' + err.message); }
+        window._formDirty = false; toast('已儲存');
+        // 日期改了順序會變：用報告 id 找回同一份
+        location.replace(nr.date === r.date ? viewURL : `#/report/${encodeURIComponent(r.id)}${from ? '?from=' + encodeURIComponent(from) : ''}`);
+      };
+    },
+  };
+}
 
 // 刪除報告：兩次確認（v220），確定後刪掉報告與附件，回傳是否刪除
 async function delReportFlow(r) {

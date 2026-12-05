@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v272';
+const APP_VER = 'v273';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -121,10 +121,12 @@ function render(html, { title = '貓咪', back = null, action = null } = {}) {
   setTimeout(() => old.forEach(u => URL.revokeObjectURL(u)), 5000);  // 等舊圖片不再載入再釋放
   $('#title').textContent = title;
   const b = $('#back');
+  b.onclick = null;   // v273 報告編輯模式會暫時接手返回鍵
   if (back) { b.hidden = false; delete b.dataset.lkh; b.href = back; } else b.hidden = true;
   // 標題列右上角的文字按鈕（v169，例如貓咪頁的「編輯」）：action = { href, label, icon }
   let ha = $('#hdact');
   if (!ha) { ha = document.createElement('a'); ha.id = 'hdact'; ha.className = 'hdact'; $('#title').after(ha); }
+  ha.onclick = null;
   if (action) { ha.hidden = false; delete ha.dataset.lkh; ha.href = action.href; ha.innerHTML = `${action.icon ? ic(action.icon, 'ic-s') : ''}${esc(action.label)}`; } else ha.hidden = true;
   $('#app').innerHTML = html;
   const h = location.hash;
@@ -787,7 +789,7 @@ const pageKey = h => {
   return path + '?' + keys.map(k => k + '=' + (q.get(k) || '')).join('&');
 };
 // v193 返回／儲存後回到「來的那一頁」（含篩選、分頁）：上一頁不是表單、匯入或還原流程，也不是剛刪掉的那筆（skip）時用上一頁，否則用預設網址
-const FORMISH = /\/(new|edit)\b|^#\/supply\/|^#\/restore|^#\/import/;
+const FORMISH = /\/(new|edit)\b|[?&]edit=1\b|^#\/supply\/|^#\/restore|^#\/import/;
 const ALIAS_URL = /^#\/(report\/(?!new\b)[^/?]+(\?|$)|log(\?|$)|cat\/[^/?]+\?(.*&)?tab=(reports|charts|weight|calendar))/;
 function backTo(def, skip) {
   const cur = location.hash || '#/';
