@@ -60,7 +60,7 @@ async function viewDocForm(id, q) {
   const photos = id ? byOrder(await dbByIdx('photos', 'reportId', id)) : [];
   render(`<form id="docf" class="card" autocomplete="off">
       ${cats.length > 1 ? `<label class="field"><span>貓咪</span><select name="catId">${cats.map(c => `<option value="${esc(c.id)}" ${c.id === r.catId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>` : ''}
-      <label class="field"><span>文件名稱</span><input name="doc_ttl" value="${esc(r.title || '')}" placeholder="例如：晶片登記證明" required></label>
+      <label class="field"><span>文件名稱</span><input name="doc_ttl" data-hist="docTitle" value="${esc(r.title || '')}" placeholder="例如：晶片登記證明" required></label>
       <div class="chips vreason" id="docnm">${DOC_NAMES.map(n => `<button type="button" class="chipbtn" data-dn="${n}">${n}</button>`).join('')}</div>
       <label class="field"><span>日期<em class="opt">選填</em></span><input type="date" name="date" value="${esc(r.date || '')}"></label>
       <label class="field"><span>備註<em class="opt">選填</em></span><textarea name="note" class="autogrow" placeholder="金額、單位、號碼等">${esc(r.note || '')}</textarea></label>

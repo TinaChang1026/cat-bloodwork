@@ -1112,7 +1112,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
       <button type="button" class="linkbtn" id="badd">＋ 再加一批</button>
       <input type="hidden" name="expiry" value="${esc(s.expiry || '')}">
       <div class="frow" id="btotal"><span>合計</span><b id="btot"></b></div>
-      <div class="frow"><span>庫存單位</span><input name="unit" value="${esc(s.unit || '')}" class="short"></div>
+      <div class="frow"><span>庫存單位</span><input name="unit" data-hist="unit" value="${esc(s.unit || '')}" class="short"></div>
     </div>
     <div class="flabel">補貨提醒</div>
     <div class="card lowpick">
@@ -1143,8 +1143,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
       <div class="frow"><span>購買數量</span>${stepperHTML('qtyBought', s.qtyBought ?? '', s.unit, { label: '購買數量', ph: '—' })}</div>
       <div class="frow"><span>購買總金額</span><input name="price" inputmode="decimal" value="${s.price ?? ''}" placeholder="$" class="short"></div>
       <div class="frow"><span>平均單價</span><span class="muted" id="unitp">—</span></div>
-      <label class="field" style="margin:8px 0 0"><span>購買通路</span><input name="store" list="storelist" value="${esc(s.store || '')}" placeholder="選擇或輸入購買通路"></label>
-      <datalist id="storelist">${stores.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+      <label class="field" style="margin:8px 0 0"><span>購買通路</span><input name="store" data-hist="store" value="${esc(s.store || '')}" placeholder="選擇或輸入購買通路"></label>
       ${(s.buys || []).length ? `<div class="buys"><div class="muted small">補貨紀錄</div>${s.buys.slice(-10).reverse().map(b =>
         `<div class="buy"><span>${sDate(b.date || b.at || '')}</span><span>${fmtNum(b.qty)} ${esc(s.unit || '')}${b.expiry ? `・效期 ${sDate(b.expiry)}` : ''}</span><span>${[b.price != null ? '$' + fmtNum(b.price) : '', esc(b.store || '')].filter(Boolean).join(' · ')}</span></div>`).join('')}</div>` : ''}
     </details>

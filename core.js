@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v345';
+const APP_VER = 'v346';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -460,7 +460,7 @@ function openRemSheet(catId, rem, after) {
   const r = rem || { id: 'r' + uid(), name: '', date: addDays(today(), 7), every: 0, unit: 'm', note: '' };
   const ev = +r.every > 0 ? String(r.every) : '0';
   const ov = remSheet(`<div class="grab"></div><h2 style="margin:0 0 10px">${rem ? '編輯提醒' : '新增提醒'}</h2>
-    <label class="field"><span>名​稱</span><input name="rem_nm" required maxlength="30" value="${esc(r.name)}" placeholder="例如：心臟超音波追蹤、換項圈" autocomplete="off"></label>
+    <label class="field"><span>名​稱</span><input name="rem_nm" data-hist="remName" required maxlength="30" value="${esc(r.name)}" placeholder="例如：心臟超音波追蹤、換項圈" autocomplete="off"></label>
     <label class="field"><span>日期</span><input type="date" name="date" required value="${esc(r.date)}"></label>
     <div class="field"><span>重複</span><div class="remrep"><select name="every">${['0', ...Array.from({ length: 12 }, (_, i) => String(i + 1))].map(v => `<option value="${v}" ${v === ev ? 'selected' : ''}>${v === '0' ? '不重複' : '每 ' + v}</option>`).join('')}</select>
       <select name="unit" ${ev === '0' ? 'disabled' : ''}>${REM_UNITS.map(([k, l]) => `<option value="${k}" ${k === (r.unit || 'm') ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
@@ -1093,6 +1093,34 @@ async function gotoReport(id, q = new URLSearchParams()) {
   const i = ctx.reports.length - 1 - ctx.reports.findIndex(x => x.id === id);
   navReplace(catURL(r.catId, { tab: 'reports', view: 'paged', i, from: q.get('from') || '' }));
 }
+
+// v346 輸入過的內容：欄位加 data-hist="種類"，第一次點進去時讀出這支手機存過的內容，列出來給使用者挑（打字時篩選，log.js wireHist）
+async function histVals(k) {
+  const pick = l => l.filter(x => x.v != null && String(x.v).trim()).sort((a, b) => String(b.d || '').localeCompare(String(a.d || ''))).map(x => String(x.v).trim());
+  const R = () => dbAll('reports'), E = () => dbAll('events');
+  if (k === 'clinic') { const [r, e] = await Promise.all([R(), E()]); return pick([...r.filter(x => x.kind !== 'doc').map(x => ({ v: x.clinic, d: x.date })), ...e.filter(x => x.type === 'visit').map(x => ({ v: x.clinic, d: x.date }))]); }
+  if (k === 'doctor') return pick((await E()).filter(x => x.type === 'visit').map(x => ({ v: x.doctor, d: x.date })));
+  if (k === 'reason') return pick((await E()).filter(x => x.type === 'visit').map(x => ({ v: x.title, d: x.date })));
+  if (k === 'repTitle') return pick((await R()).filter(x => x.kind !== 'doc').map(x => ({ v: x.title, d: x.date })));
+  if (k === 'docTitle') return pick((await R()).filter(x => x.kind === 'doc').map(x => ({ v: x.title, d: x.date })));
+  if (k === 'exName') return [...pick((await R()).flatMap(x => (x.extras || []).map(e => ({ v: e.name, d: x.date })))), ...(typeof PATHOGENS !== 'undefined' ? PATHOGENS.map(p => p.name) : [])];
+  if (k === 'remName') return pick((await dbAll('cats')).flatMap(c => (c.reminders || []).map(r => ({ v: r.name, d: r.date }))));
+  if (k === 'store') return pick((await dbAll('supplies')).flatMap(s => [{ v: s.store, d: s.buyDate || s.updatedAt }, ...(s.buys || []).map(b => ({ v: b.store, d: b.date || b.at }))]));
+  if (k === 'unit') return pick((await dbAll('supplies')).filter(s => !isCare(s)).map(s => ({ v: s.unit, d: s.updatedAt })));
+  return [];
+}
+document.addEventListener('focusin', async e => {
+  const inp = e.target && e.target.closest ? e.target.closest('input[data-hist]') : null;
+  if (!inp || inp._hist) return;
+  inp._hist = true;
+  const list = await histVals(inp.dataset.hist).catch(() => []);
+  const w = wireHist(inp, () => list, { nowrap: true });
+  if (document.activeElement === inp) w.show(true);
+});
+// 文字欄位一律關掉瀏覽器的自動填寫（iPhone 會把「醫院」「名稱」這類欄位當成聯絡人，跳出「自動填寫聯絡人」）
+const AC_SKIP = /^(date|time|checkbox|radio|file|range|hidden|color|button|submit)$/;
+const acOff = root => { (root.querySelectorAll ? root.querySelectorAll('input:not([autocomplete])') : []).forEach(i => { if (!AC_SKIP.test(i.type)) i.setAttribute('autocomplete', 'off'); }); };
+new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) { if (n.matches?.('input:not([autocomplete])') && !AC_SKIP.test(n.type)) n.setAttribute('autocomplete', 'off'); acOff(n); } }))).observe(document.documentElement, { childList: true, subtree: true });
 
 // 選擇面板（取代 confirm 的兩個選項不夠時用）：回傳按下的 key；按取消或點背景回傳 null
 function askChoice(title, msg, choices) {

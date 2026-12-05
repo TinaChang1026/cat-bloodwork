@@ -44,9 +44,9 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
         <div class="row-between"><input type="date" name="endDate" value="${esc(e.endDate || '')}" style="flex:1">
         <label class="check" style="margin:0;flex:none"><input type="checkbox" name="ongoing" ${e.isRange && !e.endDate ? 'checked' : ''}> 還在持續</label></div></div></div>
     <label class="field" id="wf"><span>體重（kg）</span><input name="value" inputmode="decimal" value="${e.value ?? ''}"></label>
-    <div id="vdocw" class="vcd" hidden><label class="field"><span>看診醫院<small class="opt">選填</small></span><input name="vclinic" autocomplete="off" placeholder="例如：○○動物醫院"></label>
-      <label class="field"><span>看診醫師<small class="opt">選填</small></span><input name="vdoc" autocomplete="off" placeholder="例如：王醫師"></label></div>
-    <label class="field"><span id="tlabel">標題</span><input name="title" value="${esc(e.title)}"></label>
+    <div id="vdocw" class="vcd" hidden><label class="field"><span>看診醫院<small class="opt">選填</small></span><input name="vclinic" data-hist="clinic" autocomplete="off" placeholder="例如：○○動物醫院"></label>
+      <label class="field"><span>看診醫師<small class="opt">選填</small></span><input name="vdoc" data-hist="doctor" autocomplete="off" placeholder="例如：王醫師"></label></div>
+    <label class="field"><span id="tlabel">標題</span><input name="title" data-hist="reason" value="${esc(e.title)}"></label>
     <div class="chips vreason" id="vreason" hidden>${VISIT_REASONS.map(r => `<button type="button" class="chipbtn" data-vr="${r}">${r}</button>`).join('')}</div>
     <div id="nhome" hidden></div>
     </div>
@@ -355,7 +355,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const items = ctx.items, archive = q.get('archive') === '1';
   ocrEngine = (await dbGet('kv', 'ocrEngine').catch(() => null)) || 'p6s';
   const oldPhotos = id ? byOrder(await dbByIdx('photos', 'reportId', id)) : [];
-  if (!id) r.clinic = ctx.reports[ctx.reports.length - 1]?.clinic || '';
+  // v346 不再自動帶入上次的醫院（點欄位時列出輸入過的醫院給使用者挑）
   const removed = new Set(), added = [];
   let extras = (r.extras || []).map(x => ({ ...x }));
   // v224 新增報告預設「自動判斷」：辨識或填完後依內容決定類型，存檔時存成實際類型
@@ -439,8 +439,8 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       <div id="status" class="note" hidden></div>
       <div class="card">
         <label class="field" id="datef" style="margin-top:0"><span>檢驗日期 *</span><input name="date" type="date" required value="${esc(r.date)}"><small class="dwarn" hidden>沒有讀到報告日期，請確認</small></label>
-        <label class="field"><span>醫院／檢驗所</span><input name="clinic" value="${esc(r.clinic)}"></label>
-        <label class="field" id="titlef"><span>報告名稱（選填）</span><input name="title" value="${esc(r.title || '')}" placeholder="例如：MVB 血液寄生蟲 PCR"></label>
+        <label class="field"><span>醫\u200b院／檢驗\u200b所<small class="opt">選填</small></span><input name="rep_lab" data-hist="clinic" value="${esc(r.clinic)}" placeholder="點一下可以選之前填過的"></label>
+        <label class="field" id="titlef"><span>報告名稱（選填）</span><input name="title" data-hist="repTitle" value="${esc(r.title || '')}" placeholder="例如：MVB 血液寄生蟲 PCR"></label>
         <label class="field"><span>備註（醫生說明、症狀、用藥）</span><textarea name="note">${esc(r.note)}</textarea></label>
       </div>
       <div class="card"><h3>原始報告</h3><div class="photos" id="phs"></div><div class="muted small" id="phnone">沒有附件</div></div>
@@ -466,7 +466,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     $('#numsec').classList.toggle('dim', !blood() && !$('#groups .irow.filled') && !shownum);
   };
   const exRow = (x, i) => `<div class="exrow ${x.auto ? 'auto' : ''}" data-i="${i}">
-      <input class="exn" list="pathlist" value="${esc(x.name)}" placeholder="項目名稱" aria-label="項目名稱">
+      <input class="exn" data-hist="exName" value="${esc(x.name)}" placeholder="項目名稱" aria-label="項目名稱">
       <input class="exr" list="resopts" value="${esc(x.result)}" placeholder="結果" aria-label="結果">
       <button type="button" class="del" aria-label="刪除">✕</button>
       <input class="exd" value="${esc(x.detail || '')}" placeholder="說明（選填），例如 Ct >35、病原量" aria-label="說明">
@@ -891,7 +891,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   let dirty = false, draftTimer = 0;
   const collectDraft = () => ({
     catId: r.catId, id: r.id, at: Date.now(),
-    kind: $('select[name=kind]').value, date: $('input[name=date]').value, clinic: $('input[name=clinic]').value,
+    kind: $('select[name=kind]').value, date: $('input[name=date]').value, clinic: $('input[name=rep_lab]').value,
     title: $('input[name=title]').value, note: $('textarea[name=note]').value,
     rows: $$('.irow').filter(row => $('.val', row).value.trim() || row.dataset.rtouched).map(row => ({
       k: row.dataset.key, v: $('.val', row).value, lo: $('.lo', row).value, hi: $('.hi', row).value,
@@ -937,7 +937,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     await freshP;
     if (!kindTouched && !q.get('kind') && REPORT_KINDS.some(k => k.k === d.kind)) $('select[name=kind]').value = d.kind;
     onKind();
-    $('input[name=date]').value = d.date || r.date; $('input[name=clinic]').value = d.clinic || '';
+    $('input[name=date]').value = d.date || r.date; $('input[name=rep_lab]').value = d.clinic || '';
     $('input[name=title]').value = d.title || ''; $('textarea[name=note]').value = d.note || '';
     (d.rows || []).forEach(x => {
       const row = rowOf(x.k); if (!row) return;
@@ -1000,7 +1000,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     if (saving) return;
     const fd = new FormData(e.target);
     r.kind = fd.get('kind'); r.title = String(fd.get('title') || '').trim();
-    r.date = fd.get('date'); r.clinic = String(fd.get('clinic') || '').trim(); r.note = String(fd.get('note') || '').trim();
+    r.date = fd.get('date'); r.clinic = String(fd.get('rep_lab') || '').trim(); r.note = String(fd.get('note') || '').trim();
     r.values = {}; r.ranges = {};
     const bad = [], units = {};
     $$('.irow').forEach(row => {

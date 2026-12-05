@@ -463,10 +463,10 @@ function wireTimeField(f) {
   inp.addEventListener('input', upd); inp.addEventListener('change', upd);
 }
 // 輸入框下方的歷史清單：點進去列出全部，打字時篩選（包含就列，開頭符合的排前面）
-function wireHist(inp, getList) {
-  const wrap = document.createElement('div'); wrap.className = 'sgwrap';
-  inp.parentNode.insertBefore(wrap, inp); wrap.appendChild(inp);
-  const box = document.createElement('div'); box.className = 'sugg'; box.hidden = true; wrap.appendChild(box);
+function wireHist(inp, getList, opt = {}) {
+  const box = document.createElement('div'); box.className = 'sugg'; box.hidden = true;
+  if (opt.nowrap) inp.after(box);   // v346 已經在輸入中的欄位不能搬動（會失去焦點、鍵盤收起），清單直接接在欄位後面
+  else { const wrap = document.createElement('div'); wrap.className = 'sgwrap'; inp.parentNode.insertBefore(wrap, inp); wrap.appendChild(inp); wrap.appendChild(box); }
   const list = () => { const m = new Map(); getList().forEach((v, i) => { const k = v.toLowerCase(), o = m.get(k); if (o) o.n++; else m.set(k, { v, n: 1, i }); }); return [...m.values()]; };
   const show = all => {
     const t = inp.value.trim().toLowerCase();
@@ -482,7 +482,8 @@ function wireHist(inp, getList) {
   inp.addEventListener('focus', () => { clearTimeout(hideT); show(true); setTimeout(() => { if (!box.hidden) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 350); });
   inp.addEventListener('blur', () => { hideT = setTimeout(() => { box.hidden = true; }, 150); });
   box.addEventListener('mousedown', ev => ev.preventDefault());
-  box.addEventListener('click', ev => { ev.preventDefault(); const b = ev.target.closest('button[data-i]'); if (!b) return; inp.value = box._m[+b.dataset.i].v; box.hidden = true; inp.dispatchEvent(new Event('input', { bubbles: true })); box.hidden = true; });
+  box.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); const b = ev.target.closest('button[data-i]'); if (!b) return; inp.value = box._m[+b.dataset.i].v; box.hidden = true; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); box.hidden = true; });
+  return { show };
 }
 // 編輯一組標籤：改名、異常、刪除、新增、長按拖曳排序（v319）
 function openOptEditor(g, label, done) {

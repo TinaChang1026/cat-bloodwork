@@ -447,7 +447,7 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
       <div class="ev"><input class="val ${f ? 'flag-' + f : ''}" value="${esc(x.v)}" autocomplete="off" aria-label="結果"></div>
       <div class="erg"><input class="lo" value="${esc(x.lo)}" inputmode="decimal" placeholder="下限" aria-label="下限"><span>–</span><input class="hi" value="${esc(x.hi)}" inputmode="decimal" placeholder="上限" aria-label="上限"></div>
       <button type="button" class="ebdel" data-del="${esc(k)}" aria-label="移除">${ic('trash', 'ic-s')}</button></div>`; };
-  const xrow = (x, n) => `<div class="exrow" data-n="${n}"><input class="xn" value="${esc(x.name)}" placeholder="項目名稱" autocomplete="off">
+  const xrow = (x, n) => `<div class="exrow" data-n="${n}"><input class="xn" data-hist="exName" value="${esc(x.name)}" placeholder="項目名稱" autocomplete="off">
       <input class="xr" value="${esc(x.result)}" placeholder="結果（陰性、陽性、數值）" autocomplete="off"><input class="xd" value="${esc(x.detail)}" placeholder="說明或參考範圍（選填）" autocomplete="off">
       <button type="button" class="ebdel" data-xdel="${n}" aria-label="移除">${ic('trash', 'ic-s')}</button></div>`;
   return {
@@ -457,8 +457,8 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
         <label class="field"><span>報告日期</span><input type="date" id="edate" value="${esc(d.date)}" required></label>
         <label class="field"><span>報告類型</span><select id="ekind" class="kindsel">${LAB_KINDS().map(k => `<option value="${k.k}" ${k.k === d.kind ? 'selected' : ''}>${esc(k.label)}</option>`).join('')}</select></label>
         <div class="field xkinds" id="exk"></div>
-        <label class="field"><span>名稱<small class="opt">選填</small></span><input id="etitle" value="${esc(d.title)}" placeholder="${esc(repTitle({ ...r, title: '' }))}" autocomplete="off"></label>
-        <label class="field"><span>醫院<small class="opt">選填</small></span><input id="eclinic" value="${esc(d.clinic)}" autocomplete="off"></label>
+        <label class="field"><span>名稱<small class="opt">選填</small></span><input id="etitle" data-hist="repTitle" value="${esc(d.title)}" placeholder="${esc(repTitle({ ...r, title: '' }))}" autocomplete="off"></label>
+        <label class="field"><span>醫院<small class="opt">選填</small></span><input id="eclinic" data-hist="clinic" value="${esc(d.clinic)}" autocomplete="off" placeholder="點一下可以選之前填過的"></label>
         <label class="field"><span>備註<small class="opt">選填</small></span><textarea id="enote" class="autogrow">${esc(d.note)}</textarea></label>
       </div>
       ${repPhotosCard(photos)}
