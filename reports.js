@@ -6,28 +6,31 @@
 const exCodeIs = (x, code) => { const n = String(x.name || '').trim().replace(/\s+/g, ' ').toUpperCase(), c = String(code).toUpperCase(); return n === c || n.startsWith(c + ' '); };
 // v249 報告詳情表格：依「報告項目順序」（預設照 IDEXX 報告，設定可改）分段顯示；醫院 PDF 匯入的報告用報告上的代碼、中文名、單位
 function reportTablesHTML(ctx, r, onlyAbn = false) {
-  const rowOf = k => (r.rows || []).find(w => w.k === k);
   const used = new Set(), usedEx = new Set(), secs = [];
+  // 報告沒寫範圍時用的是設定裡的預設範圍（IDEXX 的數值）；別台儀器的報告註明是 IDEXX 的，避免誤以為是那台儀器的範圍
+  const defLbl = !r.rows?.length && tplOf(r).some(x => REP_TPLS[x].fam !== 'extra' && !['procyte', 'catalyst'].includes(x)) ? 'IDEXX 預設' : '預設';
   const put = (name, html) => { let g = secs.find(x => x.name === name); if (!g) secs.push(g = { name, rows: [] }); g.rows.push(html); };
   const rowHTML = (code, zh, gloss, raw, f, unit, d, rg, def) => `<tr class="${f ? 'abn-' + f : ''}"><td class="nm"${gloss ? ` data-gloss="${esc(gloss)}"` : ''}><span class="${gloss ? 'gltap' : ''}">${esc(code)}</span>${zh ? `<small>${esc(zh)}</small>` : ''}</td>
-    <td class="v ${f ? 'flag-' + f : ''}">${esc(raw)}${flagMark(f)}${unit ? `<small>${esc(unit)}</small>` : ''}</td><td class="d">${d}</td><td class="r">${rg}${def ? '<small class="defrng">預設</small>' : ''}</td></tr>`;
-  const exRow = (name, x, code) => {
-    const w = rowOf('x:' + String(code).toUpperCase()), unit = w?.unit || '';
+    <td class="v ${f ? 'flag-' + f : ''}">${esc(raw)}${flagMark(f)}${unit ? `<small>${esc(unit)}</small>` : ''}</td><td class="d">${d}</td><td class="r">${rg}${def ? `<small class="defrng">${defLbl}</small>` : ''}</td></tr>`;
+  const exRow = (name, x, e) => {
+    const code = e.k.slice(2), unit = e.unit || '';
     let raw = String(x.result || '').trim();
     if (unit && raw.endsWith(unit)) raw = raw.slice(0, -unit.length).trim() || x.result;
     let u2 = unit; const um = !unit && raw.match(/^([<>≤≥]?\s*-?[\d.]+)\s+(\S.*)$/); if (um) { raw = um[1]; u2 = um[2]; }
-    const m = String(x.detail || '').match(/(-?[\d.]+)\s*[–~-]\s*(-?[\d.]+)/), rg = w?.range || (m ? [+m[1], +m[2]] : null);
+    const m = String(x.detail || '').match(/(-?[\d.]+)\s*[–~-]\s*(-?[\d.]+)/), rg = e.range || (m ? [+m[1], +m[2]] : null);
     const f = rg ? flagOf(raw, rg) : flagOf(x.result); if (onlyAbn && !f) return;
-    const zh = w?.zh || String(x.name || '').trim().slice(String(code).length).trim() || ORDER_X[String(code).toUpperCase()] || '';
-    put(name, rowHTML(w?.code || String(x.name || '').trim().replace(/\s+/g, ' ').slice(0, String(code).length) || code, zh, '', raw, f, u2, '', rg ? rangeTxt(rg) : esc(x.detail || ''), false));
+    const nm = String(x.name || '').trim().replace(/\s+/g, ' '), hit = [code, ...(e.alts || [])].find(c => exCodeIs(x, c)) || code;
+    const zh = e.zh || nm.slice(hit.length).trim() || ORDER_X[code] || '';
+    put(name, rowHTML(e.code || nm.slice(0, hit.length) || code, zh, '', raw, f, u2, '', rg ? rangeTxt(rg) : esc(x.detail || ''), false));
   };
-  for (const sec of orderSecs()) for (const k of sec.keys) {
-    if (k.startsWith('x:')) { const code = k.slice(2), x = (r.extras || []).find(e => !usedEx.has(e) && exCodeIs(e, code)); if (x) { usedEx.add(x); exRow(sec.name, x, code); } continue; }
+  // v251 依這份報告的格式（醫院 PDF 的原始順序，或儀器範本：IDEXX、VetScan、Mindray…）排，代碼與中文名照報告上的寫法
+  for (const sec of repSecs(r)) for (const e of sec.ents) {
+    const k = e.k;
+    if (k.startsWith('x:')) { const cs = [k.slice(2), ...(e.alts || [])], x = (r.extras || []).find(z => !usedEx.has(z) && cs.some(c => exCodeIs(z, c))); if (x) { usedEx.add(x); exRow(sec.name, x, e); } continue; }
     const raw = r.values?.[k], it = ctx.items.find(i => i.key === k);
-    if (raw == null || raw === '' || !it) continue; used.add(k);
+    if (raw == null || raw === '' || !it || used.has(k)) continue; used.add(k);
     const f = flagOf(raw, rngOf(r, k)); if (onlyAbn && !f) continue;
-    const w = rowOf(k);
-    put(sec.name, rowHTML(w?.code || (/^(NEU|LYM|MONO|EOS|BASO)P$/.test(k) ? '%' + k.slice(0, -1) : it.abbr), w?.zh || it.name, k, raw, f, otherUnit(r, it) || w?.unit || it.unit, deltaTxt(deltaOf(ctx, k, r)), rangeTxt(rngOf(r, k)), rngIsDef(r, k)));
+    put(sec.name, rowHTML(e.code || it.abbr, e.zh || it.name, k, raw, f, otherUnit(r, it) || e.unit || it.unit, deltaTxt(deltaOf(ctx, k, r)), rangeTxt(rngOf(r, k)), rngIsDef(r, k)));
   }
   // 不在項目清單裡的數值（例如已刪除的自訂項目）、沒有對應順序的其他項目
   for (const [k, raw] of Object.entries(r.values || {})) {
@@ -62,8 +65,8 @@ function itemCardHTML(ctx, r, i) {
 }
 function reportCardsHTML(ctx, r, onlyAbn) {
   let body = '', total = 0, abnTotal = 0;
-  for (const sec of orderSecs()) {
-    const g = sec.name, gi = sec.keys.map(k => ctx.items.find(i => i.key === k)).filter(i => i && r.values?.[i.key] != null && r.values[i.key] !== '');
+  for (const sec of repSecs(r)) {
+    const g = sec.name, gi = sec.ents.map(e => ctx.items.find(i => i.key === e.k)).filter(i => i && r.values?.[i.key] != null && r.values[i.key] !== '');
     if (!gi.length) continue;
     const ab = gi.filter(i => flagOf(r.values[i.key], rngOf(r, i.key)));
     total += gi.length; abnTotal += ab.length;
@@ -84,6 +87,37 @@ function reportCardsHTML(ctx, r, onlyAbn) {
   return { html: body, total, abnTotal };
 }
 
+// v251 選報告格式：血球一台、生化一台、其他（Vcheck、SNAP、血氣、凝血）可複選；perReport 時多一個「之後的報告也用這個格式」
+function openTplPicker(cur, onSave, perReport) {
+  const ids = new Set(cur), opt = fam => Object.entries(REP_TPLS).filter(([, t]) => t.fam === fam);
+  const radio = (fam, name) => `<label class="tplit"><input type="radio" name="${fam}" value="" ${opt(fam).some(([k]) => ids.has(k)) ? '' : 'checked'}><span>${name}</span></label>`
+    + opt(fam).map(([k, t]) => `<label class="tplit"><input type="radio" name="${fam}" value="${k}" ${ids.has(k) ? 'checked' : ''}><span>${esc(t.label)}${t.note ? `<small>${esc(t.note)}</small>` : ''}</span></label>`).join('');
+  const ov = document.createElement('div');
+  ov.className = 'sheet-ov';
+  ov.innerHTML = `<div class="sheet pksheet" role="dialog" aria-label="報告格式"><div class="grab"></div>
+    <h2 style="margin:0 0 4px">報告格式</h2>
+    <div class="muted small" style="margin:0 2px 10px">選這份報告是哪幾台儀器印的，項目會照那台儀器報告上的順序、代碼與名稱排列。參考範圍一律用報告上寫的。</div>
+    <div class="pklist">
+      <div class="pkgrp"><div class="pkhd"><span>血球（CBC）</span></div>${radio('cbc', '沒有血球')}</div>
+      <div class="pkgrp"><div class="pkhd"><span>生化</span></div>${radio('chem', '沒有生化')}</div>
+      <div class="pkgrp"><div class="pkhd"><span>其他（可複選）</span></div>${opt('extra').map(([k, t]) => `<label class="tplit"><input type="checkbox" name="extra" value="${k}" ${ids.has(k) ? 'checked' : ''}><span>${esc(t.label)}</span></label>`).join('')}</div>
+    </div>
+    ${perReport ? '<label class="tplit tpldef"><input type="checkbox" id="tpldef"><span>之後的報告也預設用這個格式</span></label>' : ''}
+    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button type="button" class="btn primary" data-a="ok">套用</button></div></div>`;
+  document.body.appendChild(ov);
+  requestAnimationFrame(() => ov.classList.add('on'));
+  const close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
+  ov.addEventListener('click', e => {
+    if (e.target === ov) return close();
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.a === 'cancel') close();
+    else if (b.dataset.a === 'ok') {
+      const v = n => ov.querySelector(`input[name=${n}]:checked`)?.value;
+      const out = [v('cbc'), v('chem'), ...[...ov.querySelectorAll('input[name=extra]:checked')].map(x => x.value)].filter(Boolean);
+      const def = !!ov.querySelector('#tpldef')?.checked; close(); onSave(out, def);
+    }
+  });
+}
 // 歷次比較「指定項目」：列出這隻貓所有報告驗過的項目，依分類勾選
 function openItemPicker(ctx, cols, picked, onApply) {
   const sel = new Set(picked);
@@ -291,12 +325,19 @@ async function tabReports(ctx, q) {
       ${cards.total ? `<div class="row-between" style="margin:4px 0 10px;gap:8px">
         <div class="unitseg"><a class="${style === 'table' ? 'on' : ''}" href="${pu({ style: '' })}">表格</a><a class="${style === 'card' ? 'on' : ''}" href="${pu({ style: 'card' })}">卡片</a></div>
         ${cards.abnTotal || onlyAbn ? `<div class="unitseg"><a class="${!onlyAbn ? 'on' : ''}" href="${pu({ only: '' })}">全部</a><a class="${onlyAbn ? 'on' : ''}" href="${pu({ only: '1' })}">需注意 ${cards.abnTotal}</a></div>` : ''}
-      </div>` : ''}
+      </div>
+      <div class="tplbar">${r.rows?.length ? `<span>照醫院 PDF 的原始順序與名稱</span>` : `<span>報告格式：${esc(tplLabel(tplOf(r)) || '未指定')}</span><button type="button" class="linkbtn" id="tplch">更改</button>`}</div>` : ''}
       ${style === 'table' ? reportTablesHTML(ctx, r, onlyAbn) : cards.html}
       ${cards.total ? `<p class="muted small" style="margin-top:14px">說明為一般衛教資訊，幫助你在看診前先了解，不能取代獸醫診斷；請以報告上的參考範圍與醫師判讀為準。${style === 'table' ? '點項目名稱' : '點任一張卡片'}可以看完整說明。</p>` : ''}
       <button type="button" id="repdel" class="btn danger block delbtn">刪除這份報告</button>
       </div>`,
     after() {
+      if ($('#tplch')) $('#tplch').onclick = () => openTplPicker(tplOf(r), async (ids, def) => {
+        const cur = await dbGet('reports', r.id); if (!cur) return;
+        cur.tpl = ids; cur.updatedAt = Date.now(); await dbPut('reports', cur);
+        if (def) { await dbPut('kv', ids, 'repTpl'); TPL_NOW = ids.length ? ids : TPL_DEF; }
+        toast(def ? '已套用，之後的報告也會用這個格式' : '已套用'); goReplace(location.hash);
+      }, true);
       $('#repdel').onclick = async () => {
         if (!await delReportFlow(r)) return;
         toast('已刪除');

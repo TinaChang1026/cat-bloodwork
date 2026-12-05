@@ -1963,3 +1963,14 @@ button.evrow { width: 100%; background: none; border: 0; border-top: 1px solid v
 .bottomnav a { font-size: 11px; font-weight: 400; }
 .bottomnav a.on { font-weight: 500; }
 @media (prefers-color-scheme: dark) { .mtabs a { color: #8E8E93; } .mtabs a.on { color: var(--text); } }
+
+/* v251 報告格式 */
+.tplbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -2px 4px 10px; font-size: 13px; color: var(--text-2); }
+.tplbar .linkbtn { font-size: 13px; }
+.tplit { display: flex; align-items: flex-start; gap: 10px; padding: 9px 4px; border-top: 1px solid var(--line); font-size: 15px; }
+.pkgrp .tplit:first-of-type { border-top: 0; }
+.tplit input { margin-top: 3px; flex: none; width: 18px; height: 18px; accent-color: var(--accent); }
+.tplit small { display: block; color: var(--text-2); font-size: 12px; margin-top: 2px; }
+.tplit.tpldef { border-top: 0; margin-top: 6px; }
+.tplbar span { flex: 1; min-width: 0; }
+.tplbar .linkbtn { flex: none; white-space: nowrap; }

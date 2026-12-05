@@ -111,15 +111,14 @@ const evType = k => EVENT_TYPES.find(t => t.k === k) || EVENT_TYPES[EVENT_TYPES.
 
 // v249 報告顯示順序（報告詳情、卡片、歷次比較）：預設照使用者的 IDEXX 報告（ProCyte＝CBC、Catalyst＝生化），
 // '#名稱'＝段落標題，'x:代碼'＝沒有欄位、存在其他項目裡的（%RETIC、BUN/CREA、Osm Calc）；設定 → 報告項目順序可以改（kv repOrder）
-const DEF_ORDER = ['#CBC', 'RBC', 'HCT', 'HGB', 'MCV', 'MCH', 'MCHC', 'RDW', 'x:%RETIC', 'RETIC', 'RETHGB', 'WBC', 'NEUP', 'LYMP', 'MONOP', 'EOSP', 'BASOP',
-  'NEU', 'LYM', 'MONO', 'EOS', 'BASO', 'PLT', 'MPV', 'PCT', 'PDW',
-  '#生化', 'GLU', 'CREA', 'BUN', 'x:BUN/CREA', 'PHOS', 'CA', 'TP', 'ALB', 'GLOB', 'AG', 'ALT', 'ALKP', 'GGT', 'TBIL', 'CHOL', 'NH3', 'NA', 'K', 'NAK', 'CL', 'x:OSM CALC'];
-const ORDER_X = { '%RETIC': '網狀紅血球%', 'BUN/CREA': '尿素氮／肌酸酐比', 'OSM CALC': '估算滲透壓' };
+// 預設＝IDEXX 兩個範本（REP_TPLS 在檔案後面，用函式延後讀）
+const defOrder = () => ['procyte', 'catalyst'].flatMap(id => ['#' + REP_TPLS[id].sec, ...REP_TPLS[id].rows.map(([c, k]) => k || 'x:' + c.toUpperCase())]);
+const ORDER_X = { '%RETIC': '網織球百分比', 'BUN/CREA': '血中尿素氮/肌酸酐', 'OSM CALC': '估算滲透壓' };
 let REP_ORDER = null;
 // 存過的順序＋之後新增的項目（接在所屬分類後面）；沒存過就用預設＋其他分類
 function mergeOrder(saved, items) {
   const keys = new Set(items.map(i => i.key));
-  const out = (Array.isArray(saved) && saved.length ? saved : DEF_ORDER).filter((x, i, a) => typeof x === 'string' && a.indexOf(x) === i && (x[0] === '#' || x.startsWith('x:') || keys.has(x)));
+  const out = (Array.isArray(saved) && saved.length ? saved : defOrder()).filter((x, i, a) => typeof x === 'string' && a.indexOf(x) === i && (x[0] === '#' || x.startsWith('x:') || keys.has(x)));
   const have = new Set(out);
   for (const it of items) {
     if (have.has(it.key)) continue;
@@ -138,7 +137,9 @@ function orderSecs() {
 }
 async function getItems() {
   const out = await getItems0();
-  REP_ORDER = mergeOrder(await dbGet('kv', 'repOrder').catch(() => null), out);
+  const ro = await dbGet('kv', 'repOrder').catch(() => null); REP_CUSTOM = Array.isArray(ro) && ro.length > 0;
+  REP_ORDER = mergeOrder(ro, out);
+  const rt = await dbGet('kv', 'repTpl').catch(() => null); TPL_NOW = Array.isArray(rt) && rt.some(x => REP_TPLS[x]) ? rt.filter(x => REP_TPLS[x]) : TPL_DEF;
   return out;
 }
 async function getItems0() {
@@ -150,3 +151,111 @@ async function getItems0() {
   saved.filter(i => !defs.has(i.key)).forEach(i => out.push({ ...i, group: GROUPS.includes(i.group) ? i.group : '其他' }));
   return (ITEMS_NOW = out);
 }
+
+/* ---------- v251 報告格式範本：各儀器報告上的順序、代碼、中文名 ----------
+   每一列 [報告上的代碼, 項目 key（'' ＝ 沒有欄位，存在其他項目，用代碼比對）, 中文名, 其他寫法]
+   IDEXX 兩個範本照使用者的真實報告（ProCyte Dx、Catalyst One）；其他儀器照使用者提供的整理資料（Gemini 彙整，未逐一核對原廠手冊）。
+   參考範圍一律用報告上的範圍；報告沒寫時才用設定裡的預設範圍（標「預設」）。 */
+const REP_TPLS = {
+  procyte: { fam: 'cbc', label: 'IDEXX ProCyte Dx／One', sec: 'CBC', rows: [
+    ['RBC', 'RBC', '紅血球'], ['HCT', 'HCT', '血球容積比'], ['HGB', 'HGB', '血紅素'], ['MCV', 'MCV', '平均紅血球體積'], ['MCH', 'MCH', '平均紅血球血紅素量'],
+    ['MCHC', 'MCHC', '平均紅血球血紅素濃度'], ['RDW', 'RDW', '紅血球分布寬度'], ['%RETIC', '', '網織球百分比', ['RETIC%']], ['RETIC', 'RETIC', '網織球'],
+    ['RETIC-HGB', 'RETHGB', '網織球血紅素'], ['WBC', 'WBC', '白血球'], ['%NEU', 'NEUP', '嗜中性球百分比'], ['%LYM', 'LYMP', '淋巴球百分比'],
+    ['%MONO', 'MONOP', '單核球百分比'], ['%EOS', 'EOSP', '嗜酸性球百分比'], ['%BASO', 'BASOP', '嗜鹼性球百分比'], ['NEU', 'NEU', '嗜中性球'],
+    ['LYM', 'LYM', '淋巴球'], ['MONO', 'MONO', '單核球'], ['EOS', 'EOS', '嗜酸性球'], ['BASO', 'BASO', '嗜鹼性球'], ['PLT', 'PLT', '血小板'],
+    ['MPV', 'MPV', '平均血小板體積'], ['PDW', 'PDW', '血小板分布寬度'], ['PCT', 'PCT', '血小板容積比']] },
+  hm5: { fam: 'cbc', label: 'Zoetis VetScan HM5', sec: 'CBC', rows: [
+    ['WBC', 'WBC', '白血球總數'], ['LYM', 'LYM', '淋巴球'], ['MON', 'MONO', '單核球'], ['NEU', 'NEU', '嗜中性球'], ['EOS', 'EOS', '嗜酸性球'], ['BAS', 'BASO', '嗜鹼性球'],
+    ['LYM%', 'LYMP', '淋巴球百分比'], ['MON%', 'MONOP', '單核球百分比'], ['NEU%', 'NEUP', '嗜中性球百分比'], ['EOS%', 'EOSP', '嗜酸性球百分比'], ['BAS%', 'BASOP', '嗜鹼性球百分比'],
+    ['RBC', 'RBC', '紅血球'], ['HGB', 'HGB', '血紅素'], ['HCT', 'HCT', '血容比'], ['MCV', 'MCV', '平均紅血球體積'], ['MCH', 'MCH', '平均紅血球血紅素量'],
+    ['MCHC', 'MCHC', '平均紅血球血紅素濃度'], ['RDWc', 'RDW', '紅血球分布寬度'], ['PLT', 'PLT', '血小板'], ['PCT', 'PCT', '血小板容積比'], ['MPV', 'MPV', '平均血小板體積'], ['PDWc', 'PDW', '血小板分布寬度']] },
+  mindray: { fam: 'cbc', label: 'Mindray BC-5000 Vet', sec: 'CBC', rows: [
+    ['WBC', 'WBC', '白血球總數'], ['Neu#', 'NEU', '嗜中性球'], ['Lym#', 'LYM', '淋巴球'], ['Mon#', 'MONO', '單核球'], ['Eos#', 'EOS', '嗜酸性球'], ['Bas#', 'BASO', '嗜鹼性球'],
+    ['Neu%', 'NEUP', '嗜中性球百分比'], ['Lym%', 'LYMP', '淋巴球百分比'], ['Mon%', 'MONOP', '單核球百分比'], ['Eos%', 'EOSP', '嗜酸性球百分比'], ['Bas%', 'BASOP', '嗜鹼性球百分比'],
+    ['RBC', 'RBC', '紅血球'], ['HGB', 'HGB', '血紅素'], ['HCT', 'HCT', '血容比'], ['MCV', 'MCV', '平均紅血球體積'], ['MCH', 'MCH', '平均紅血球血紅素量'],
+    ['MCHC', 'MCHC', '平均紅血球血紅素濃度'], ['RDW-CV', 'RDW', '紅血球分布寬度變異係數'], ['RDW-SD', '', '紅血球分布寬度標準差'], ['PLT', 'PLT', '血小板'],
+    ['MPV', 'MPV', '平均血小板體積'], ['PDW', 'PDW', '血小板分布寬度'], ['PCT', 'PCT', '血小板容積比']] },
+  heska: { fam: 'cbc', label: 'Heska Element HT5', sec: 'CBC', rows: [
+    ['WBC', 'WBC', '白血球總數'], ['NEU', 'NEU', '嗜中性球'], ['LYM', 'LYM', '淋巴球'], ['MONO', 'MONO', '單核球'], ['EOS', 'EOS', '嗜酸性球'], ['BASO', 'BASO', '嗜鹼性球'],
+    ['NEU%', 'NEUP', '嗜中性球百分比'], ['LYM%', 'LYMP', '淋巴球百分比'], ['MONO%', 'MONOP', '單核球百分比'], ['EOS%', 'EOSP', '嗜酸性球百分比'], ['BASO%', 'BASOP', '嗜鹼性球百分比'],
+    ['RBC', 'RBC', '紅血球'], ['HGB', 'HGB', '血紅素'], ['HCT', 'HCT', '血容比'], ['MCV', 'MCV', '平均紅血球體積'], ['MCH', 'MCH', '平均紅血球血紅素量'],
+    ['MCHC', 'MCHC', '平均紅血球血紅素濃度'], ['RDW', 'RDW', '紅血球分布寬度'], ['PLT', 'PLT', '血小板'], ['MPV', 'MPV', '平均血小板體積']] },
+  boule: { fam: 'cbc', label: 'Boule Medonic（三分類）', sec: 'CBC', rows: [
+    ['RBC', 'RBC', '紅血球'], ['MCV', 'MCV', '平均紅血球體積'], ['HCT', 'HCT', '血容比'], ['PLT', 'PLT', '血小板'], ['MPV', 'MPV', '平均血小板體積'], ['WBC', 'WBC', '白血球'],
+    ['HGB', 'HGB', '血紅素'], ['MCH', 'MCH', '平均紅血球血紅素量'], ['MCHC', 'MCHC', '平均紅血球血紅素濃度'], ['LYM%', 'LYMP', '淋巴球百分比'],
+    ['MID%', '', '中間細胞百分比'], ['GRA%', '', '顆粒球百分比'], ['LYM#', 'LYM', '淋巴球'], ['MID#', '', '中間細胞'], ['GRA#', '', '顆粒球'],
+    ['RDW%', 'RDW', '紅血球分布寬度'], ['RDWa', '', '紅血球分布寬度（絕對值）'], ['PDW', 'PDW', '血小板分布寬度'], ['PCT', 'PCT', '血小板容積比']] },
+  horiba: { fam: 'cbc', label: 'Horiba ABX Micros ESV 60（三分類）', sec: 'CBC', rows: [
+    ['WBC', 'WBC', '白血球'], ['RBC', 'RBC', '紅血球'], ['HGB', 'HGB', '血紅素'], ['HCT', 'HCT', '血容比'], ['MCV', 'MCV', '平均紅血球體積'], ['MCH', 'MCH', '平均紅血球血紅素量'],
+    ['MCHC', 'MCHC', '平均紅血球血紅素濃度'], ['PLT', 'PLT', '血小板'], ['MPV', 'MPV', '平均血小板體積'], ['PCT', 'PCT', '血小板容積比'], ['PDW', 'PDW', '血小板分布寬度'],
+    ['RDW', 'RDW', '紅血球分布寬度'], ['LYM%', 'LYMP', '淋巴球百分比'], ['LYM#', 'LYM', '淋巴球'], ['MON%', 'MONOP', '單核球百分比'], ['MON#', 'MONO', '單核球'],
+    ['GRA%', '', '顆粒球百分比'], ['GRA#', '', '顆粒球']] },
+  catalyst: { fam: 'chem', label: 'IDEXX Catalyst One／Dx', sec: '生化', rows: [
+    ['GLU', 'GLU', '血糖'], ['CREA', 'CREA', '肌酸酐'], ['BUN', 'BUN', '血中尿素氮'], ['BUN/CREA', '', '血中尿素氮/肌酸酐', ['B/C', 'BUN/CRE']], ['PHOS', 'PHOS', '磷離子'],
+    ['CA', 'CA', '鈣離子'], ['TP', 'TP', '總蛋白'], ['ALB', 'ALB', '白蛋白'], ['GLOB', 'GLOB', '球蛋白'], ['ALB/GLOB', 'AG', '白蛋白/球蛋白'], ['AST', 'AST', '天門冬胺酸轉胺酶'],
+    ['ALT', 'ALT', '丙胺酸轉胺酶'], ['ALKP', 'ALKP', '鹼性磷酸酶'], ['GGT', 'GGT', '加瑪麩氨酰轉換酶'], ['TBIL', 'TBIL', '總膽紅素'], ['CHOL', 'CHOL', '膽固醇'],
+    ['AMYL', 'AMYL', '澱粉酶'], ['LIPA', 'LIPA', '脂肪酶'], ['NH3', 'NH3', '氨'], ['Na', 'NA', '鈉離子'], ['K', 'K', '鉀離子'], ['Na/K', 'NAK', '鈉離子/鉀離子'],
+    ['CL', 'CL', '氯離子'], ['Osm Calc', '', '估算滲透壓', ['OSM']], ['SDMA', 'SDMA', '對稱二甲基精氨酸'], ['TT4', 'T4', '總甲狀腺素'], ['fPL', 'FPL', '貓胰臟特異性脂肪酶'],
+    ['Bile Acids', 'BA', '膽汁酸']] },
+  vs2: { fam: 'chem', label: 'Zoetis VetScan VS2（綜合轉子）', sec: '生化', rows: [
+    ['ALB', 'ALB', '白蛋白'], ['ALP', 'ALKP', '鹼性磷酸酶'], ['ALT', 'ALT', '丙胺酸轉胺酶'], ['AMY', 'AMYL', '澱粉酶'], ['TBIL', 'TBIL', '總膽紅素'], ['BUN', 'BUN', '血中尿素氮'],
+    ['CA', 'CA', '血鈣'], ['PHOS', 'PHOS', '血磷'], ['CRE', 'CREA', '肌酸酐'], ['GLU', 'GLU', '血糖'], ['NA+', 'NA', '鈉離子'], ['K+', 'K', '鉀離子'], ['TP', 'TP', '總蛋白'],
+    ['GLOB', 'GLOB', '球蛋白（計算值）']] },
+  skyla: { fam: 'chem', label: 'Skyla VB1（天亮）', sec: '生化', rows: [
+    ['ALB', 'ALB', '白蛋白'], ['ALP', 'ALKP', '鹼性磷酸酶'], ['ALT', 'ALT', '丙胺酸轉胺酶'], ['AST', 'AST', '天門冬胺酸轉胺酶'], ['GGT', 'GGT', 'γ-麩胺醯轉移酶'],
+    ['AMY', 'AMYL', '澱粉酶'], ['TBIL', 'TBIL', '總膽紅素'], ['DBIL', 'DBIL', '直接膽紅素'], ['IBIL', '', '間接膽紅素'], ['BUN', 'BUN', '血中尿素氮'], ['CA', 'CA', '血鈣'],
+    ['PHOS', 'PHOS', '血磷'], ['CRE', 'CREA', '肌酸酐'], ['GLU', 'GLU', '血糖'], ['NA+', 'NA', '鈉離子'], ['K+', 'K', '鉀離子'], ['CL-', 'CL', '氯離子'],
+    ['CHOL', 'CHOL', '膽固醇'], ['TP', 'TP', '總蛋白'], ['GLOB', 'GLOB', '球蛋白'], ['A/G', 'AG', '白蛋白/球蛋白'], ['B/C', '', '尿素氮/肌酸酐', ['BUN/CREA', 'BUN/CRE']]] },
+  fuji: { fam: 'chem', label: 'Fujifilm DRI-CHEM／Heska Element DC', sec: '生化', note: '這台儀器的列印順序依醫院放試片的順序，這是常見的排法', rows: [
+    ['TP', 'TP', '總蛋白'], ['ALB', 'ALB', '白蛋白'], ['GLOB', 'GLOB', '球蛋白'], ['A/G', 'AG', '白蛋白/球蛋白'], ['TBIL', 'TBIL', '總膽紅素'], ['GOT', 'AST', '天門冬胺酸轉胺酶'],
+    ['GPT', 'ALT', '丙胺酸轉胺酶'], ['ALP', 'ALKP', '鹼性磷酸酶'], ['GGT', 'GGT', 'γ-麩胺醯轉移酶'], ['BUN', 'BUN', '血中尿素氮'], ['CRE', 'CREA', '肌酸酐'], ['GLU', 'GLU', '血糖'],
+    ['TCHO', 'CHOL', '總膽固醇'], ['TG', 'TRIG', '三酸甘油酯'], ['Ca', 'CA', '血鈣'], ['IP', 'PHOS', '無機磷'], ['AMYL', 'AMYL', '澱粉酶'], ['v-LIP', 'LIPA', '脂肪酶'],
+    ['Na', 'NA', '鈉離子'], ['K', 'K', '鉀離子'], ['Cl', 'CL', '氯離子']] },
+  vcheck: { fam: 'extra', label: 'Bionote Vcheck', sec: 'Vcheck', rows: [
+    ['NT-proBNP', 'PROBNP', '貓心臟生物標記'], ['TnI', 'FTNI', '貓心肌旋轉蛋白 I'], ['T4', 'T4', '總甲狀腺素'], ['SAA', 'SAA', '貓血清澱粉樣蛋白 A'], ['fPL', 'FPL', '貓胰臟特異性脂肪酶']] },
+  snap: { fam: 'extra', label: 'IDEXX SNAP 快篩', sec: 'SNAP 快篩', rows: [
+    ['SNAP fPL', 'FPL', '貓胰臟炎快篩'], ['FIV', 'FIV', '貓愛滋病毒抗體'], ['FeLV', 'FELV', '貓白血病病毒抗原'], ['SNAP proBNP', 'PROBNP', '貓心臟病快篩']] },
+  istat8: { fam: 'extra', label: 'Abbott i-STAT CHEM8+', sec: 'i-STAT CHEM8+', rows: [
+    ['Na', 'NA', '鈉'], ['K', 'K', '鉀'], ['Cl', 'CL', '氯'], ['TCO2', 'TCO2', '總二氧化碳'], ['AnGap', 'ANGAP', '陰離子間隙'], ['iCa', 'ICA', '離子鈣'],
+    ['Glu', 'GLU', '血糖'], ['BUN', 'BUN', '尿素氮'], ['Crea', 'CREA', '肌酸酐'], ['Hct', 'HCT', '血容比'], ['Hb', 'HGB', '血紅素']] },
+  istat4: { fam: 'extra', label: 'Abbott i-STAT CG4+（血氣）', sec: '血氣分析', rows: [
+    ['pH', 'PH', '酸鹼值'], ['PCO2', 'PCO2', '二氧化碳分壓'], ['PO2', '', '氧分壓'], ['BEecf', '', '鹼基過剩', ['BE', 'BE(ECF)']], ['HCO3', 'HCO3', '碳酸氫根'],
+    ['TCO2', 'TCO2', '總二氧化碳'], ['sO2', '', '血氧飽和度', ['SO2']], ['Lac', 'LAC', '乳酸']] },
+  epoc: { fam: 'extra', label: 'Siemens epoc（血氣電解質）', sec: '血氣電解質', rows: [
+    ['pH', 'PH', '酸鹼值'], ['pCO2', 'PCO2', '二氧化碳分壓'], ['pO2', '', '氧分壓', ['PO2']], ['cHCO3-', 'HCO3', '碳酸氫根'], ['BE(ecf)', '', '鹼基過剩', ['BEECF', 'BE']],
+    ['cSO2', '', '血氧飽和度', ['SO2']], ['Na+', 'NA', '鈉'], ['K+', 'K', '鉀'], ['Ca++', 'ICA', '離子鈣'], ['Cl-', 'CL', '氯'], ['AnGapK', 'ANGAP', '陰離子間隙'],
+    ['Hct', 'HCT', '血容比'], ['cHgb', 'HGB', '血紅素'], ['Glu', 'GLU', '血糖'], ['Lac', 'LAC', '乳酸'], ['Crea', 'CREA', '肌酸酐'], ['BUN', 'BUN', '尿素氮'],
+    ['BUN/Crea', '', '尿素氮/肌酸酐', ['BUN/CREA', 'B/C']]] },
+  coag: { fam: 'extra', label: '凝血功能（Coag Dx 等）', sec: '凝血', rows: [
+    ['PT', 'PT', '凝血酶原時間'], ['aPTT', 'APTT', '活化部分凝血活酶時間'], ['FIB', '', '纖維蛋白原', ['FIBRINOGEN']], ['D-Dimer', '', 'D-二聚體', ['DDIMER', 'D-DIMER']]] },
+};
+const TPL_DEF = ['procyte', 'catalyst'];
+let TPL_NOW = TPL_DEF;   // 新報告與沒選格式的報告用的預設（kv repTpl，getItems 時讀）
+// 依報告備註、名稱、醫院欄位裡的儀器名稱猜格式（醫院 PDF 匯入的備註會寫 ProCyte Dx、Catalyst One…）
+const TPL_SNIFF = [[/procyte/i, 'procyte'], [/catalyst/i, 'catalyst'], [/HM5/i, 'hm5'], [/VS2|vetscan(?!\s*HM)/i, 'vs2'], [/mindray|BC-?5000|BC-?60R/i, 'mindray'],
+  [/element\s*HT5|HT5/i, 'heska'], [/element\s*DC|DRI-?CHEM|NX[56]00|fuji/i, 'fuji'], [/skyla|VB1|天亮/i, 'skyla'], [/medonic|boule|M32/i, 'boule'],
+  [/micros|ESV\s*60|horiba/i, 'horiba'], [/v\s*check|bionote|生展/i, 'vcheck'], [/SNAP/i, 'snap'], [/CHEM8/i, 'istat8'], [/CG4/i, 'istat4'], [/\bepoc\b/i, 'epoc'], [/coag/i, 'coag']];
+function tplOf(r) {
+  if (Array.isArray(r?.tpl) && r.tpl.length) return r.tpl.filter(x => REP_TPLS[x]);
+  const txt = [r?.note, r?.title, r?.clinic].filter(Boolean).join(' '), got = [];
+  if (txt) for (const [re, id] of TPL_SNIFF) if (re.test(txt) && !got.includes(id)) got.push(id);
+  if (!got.some(x => REP_TPLS[x].fam === 'cbc')) { const d = TPL_NOW.find(x => REP_TPLS[x]?.fam === 'cbc'); if (d) got.unshift(d); }
+  if (!got.some(x => REP_TPLS[x].fam === 'chem')) { const d = TPL_NOW.find(x => REP_TPLS[x]?.fam === 'chem'); if (d) got.splice(1, 0, d); }
+  TPL_NOW.filter(x => REP_TPLS[x]?.fam === 'extra' && !got.includes(x)).forEach(x => got.push(x));
+  return got;
+}
+const tplLabel = ids => ids.map(x => REP_TPLS[x]?.label).filter(Boolean).join('＋');
+// 這份報告要怎麼排：[{ name, ents: [{ k, code, zh, alts, unit, range }] }]
+//   醫院 PDF 匯入（有 rows）→ 照報告原本的順序與寫法；否則照格式範本（預設 IDEXX，使用者在設定拖曳改過順序就照那個）；剩下的項目接在後面
+function repSecs(r) {
+  const secs = [], used = new Set(), push = (name, e) => { if (used.has(e.k)) return; used.add(e.k); let s = secs.find(x => x.name === name); if (!s) secs.push(s = { name, ents: [] }); s.ents.push(e); };
+  const keys = new Set((ITEMS_NOW || DEFAULT_ITEMS).map(i => i.key)), ids = tplOf(r), look = {};
+  ids.forEach(id => REP_TPLS[id].rows.forEach(([code, k, zh, alts]) => { const kk = k || 'x:' + code.toUpperCase(); if (!look[kk]) look[kk] = { code, zh, alts }; }));
+  const ent = (kk, base) => ({ k: kk, ...(look[kk] || {}), ...(base || {}) });
+  if (r?.rows?.length) for (const w of r.rows) push(w.sec || '檢驗結果', { k: w.k, code: w.code, zh: w.zh, unit: w.unit, range: w.range });
+  else if (ids.join() === TPL_DEF.join() && REP_CUSTOM) for (const s of orderSecs()) s.keys.forEach(k => push(s.name, ent(k)));
+  else for (const id of ids) for (const [code, k, zh, alts] of REP_TPLS[id].rows) { if (k && !keys.has(k)) continue; push(REP_TPLS[id].sec, { k: k || 'x:' + code.toUpperCase(), code, zh, alts }); }
+  for (const s of orderSecs()) s.keys.forEach(k => push(s.name, ent(k)));   // 其他項目（SDMA、心臟、內分泌…）
+  return secs;
+}
+let REP_CUSTOM = false;   // 使用者在設定拖曳改過 IDEXX 的順序
