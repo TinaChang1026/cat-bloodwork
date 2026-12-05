@@ -266,8 +266,9 @@ function visitDetailHTML(e) {
   const hrow = h => `<div class="vhrow"><div class="vnd">${h.date ? fmtDate(h.date) : '未填日期'}</div><div class="vtext">${esc(h.text)}</div></div>`;
   const none = '<div class="muted">未填</div>';
   return `<div class="card"><h3>看診醫師</h3>${v.doctor ? `<div class="vtext">${esc(v.doctor)}</div>` : none}</div>
-    <div class="card"><h3>疾病史${hist.length ? `<span class="muted small"> ${hist.length} 筆</span>` : ''}</h3>
-      ${hist.length ? hist.slice(0, 3).map(hrow).join('') + (hist.length > 3 ? `<details class="vnold"><summary>更早的紀錄 ${hist.length - 3} 筆</summary>${hist.slice(3).map(hrow).join('')}</details>` : '') : none}</div>
+    ${hist.length ? `<details class="card vhist"><summary><h3>疾病史<span class="muted small"> ${hist.length} 筆</span></h3>${ic('chev', 'ic-s vhchev')}</summary>
+      <div class="vhbody">${hist.map(hrow).join('')}</div></details>`
+      : `<div class="card"><h3>疾病史</h3>${none}</div>`}
     <div class="card"><h3>本次看診</h3>
       ${v.desc ? `<div class="vtext">${esc(v.desc)}</div>` : '<div class="muted">沒有填寫說明，按右上角「編輯」可以補上。</div>'}</div>
     ${v.rest || !v.saved ? `<div class="card"><h3>其他內容</h3>${v.rest ? visitNoteHTML(v.rest, e.date, false) : none}

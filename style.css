@@ -1787,3 +1787,11 @@ b, strong, h1, h2, h3, h4, h5, h6, th, summary, optgroup { font-weight: 500; -we
 .savebar .sbbtns { display: flex; gap: 12px; }
 .savebar .sbbtns .btn { flex: 1; width: auto; }
 .savebar .sbbtns .btn.primary { flex: 2; }
+
+/* v212 疾病史預設收起來，點標題展開 */
+details.vhist > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
+details.vhist > summary::-webkit-details-marker { display: none; }
+details.vhist > summary h3 { margin: 0; }
+details.vhist .vhchev { color: var(--text-2); transition: transform .2s; }
+details.vhist[open] .vhchev { transform: rotate(180deg); }
+details.vhist .vhbody { margin-top: 10px; }
