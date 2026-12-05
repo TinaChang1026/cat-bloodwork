@@ -179,7 +179,7 @@ async function tabReports(ctx, q) {
           if (!nd && !nk) return '';
           return `<a class="note warnnote rdupnote" href="#/dups">${ic('alert', 'ic-s')}<span>${[nd && `有 ${nd} 組報告可能重複`, nk && `${nk} 份報告的類型可能不對`].filter(Boolean).join('、')}，點這裡查看與整理</span><span class="chev">›</span></a>`;
         })()}<div class="rfilter">
-          <div class="rsearch"><input type="search" id="rq" placeholder="搜尋名稱、醫院、項目" autocomplete="off"></div>
+          <input type="hidden" id="rq" value="">
           <div class="filt3 rfilt">
             <label><span>類型</span><select id="rk"><option value="">全部</option>${kinds.map(k => `<option value="${k.k}">${k.label}</option>`).join('')}</select></label>
             <label><span>結果</span><select id="rabn"><option value="">全部</option><option value="1">只看異常</option></select></label>
@@ -200,7 +200,7 @@ async function tabReports(ctx, q) {
           if (cl) { if (fh) fh.appendChild(cl); cl.hidden = !fh; }
           $('#rnone').hidden = shown.size > 0;
         };
-        $('#rq').oninput = apply; apply();
+        apply();
         // 剛存好的新報告：捲到那一張並閃一下（v195）
         const hl = window._hlReport && $(`.rcard[data-id="${CSS.escape(window._hlReport)}"]`); window._hlReport = null;
         if (hl) { hl.classList.add('hlnew'); setTimeout(() => hl.scrollIntoView({ block: 'center' }), 80); setTimeout(() => hl.classList.remove('hlnew'), 2600); }
