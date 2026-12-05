@@ -2132,3 +2132,13 @@ button.evrow { width: 100%; background: none; border: 0; border-top: 1px solid v
 
 /* v284 還原確認頁各類「新增 N」顏色淺一點 */
 .rscnt .setkv b { color: color-mix(in srgb, var(--text) 45%, var(--text-2)); -webkit-text-stroke-width: .1px; }
+
+/* v290 日常紀錄類型編輯：和新增面板一樣的格子 */
+.evgrid .evt.off > span, .evgrid .evt.off { opacity: .45; }
+.evgrid .evt { position: relative; }
+.evgrid .evt small { position: absolute; top: 6px; right: 6px; font-size: 10px; color: var(--text-2); font-weight: 400; -webkit-text-stroke-width: 0; line-height: 1; }
+.evgrid .evadd { border: 1.5px dashed var(--line) !important; background: transparent !important; color: var(--accent-ink) !important; }
+.evgrid .evadd > span { background: transparent !important; }
+.evgrid .evt.dragging { transform: scale(1.08); box-shadow: 0 8px 24px rgba(0,0,0,.18); position: relative; z-index: 2; }
+.evgrid .evt { -webkit-touch-callout: none; user-select: none; }
+.scsheet .scshow { padding: 12px 0 0; margin-top: 10px; border-top: 1px solid var(--line); background: none; }

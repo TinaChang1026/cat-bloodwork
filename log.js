@@ -71,11 +71,12 @@ async function iconImgOf(file) {
 const usesSheet = e => !e.isRange && ['diet', 'water', 'stool', 'urine', 'symptom', 'med', 'scoop', 'nail', 'teeth', 'bath', 'custom', 'other'].includes(e.type);
 
 /* ---------- 快速記錄面板 ---------- */
-async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
+async function openLogSheet({ catId, type = 'diet', date, existing, preset } = {}) {
   if (type === 'weight') return openWeightSheet(catId);
   const cats = sortCats(await dbAll('cats'));
   if (!cats.length) return alert('請先新增貓咪');
   const e = existing ? { ...existing } : { id: uid(), catId: catId || cats[0].id, type, date: date || today(), time: nowTime(), title: '', tags: [], value: null, dose: '', note: '' };
+  if (!existing && preset) { e.title = preset.title || ''; if (preset.icon) e.icon = preset.icon; }
   // 最近用過的食物、藥名，方便快速選
   const recent = (await dbAll('events')).filter(x => x.title && ['diet', 'med'].includes(x.type)).sort((a, b) => b.date.localeCompare(a.date));
   const ov = document.createElement('div');
@@ -320,7 +321,7 @@ function openLogPicker(qcat, cats) {
   ov.className = 'sheet-ov';
   ov.innerHTML = `<div class="sheet" role="dialog" aria-label="新增日常紀錄"><div class="grab"></div>
     <div class="row-between" style="margin:0 0 12px"><h2 style="margin:0">新增日常紀錄</h2><a class="linkbtn" href="#/settings/evtypes?from=${encodeURIComponent(location.hash)}">${ic('pencil', 'ic-s')} 編輯</a></div>
-    <div class="quickrow logpick">${shownEvTypes().map(t => `<button type="button" data-t="${t.k}"><span>${icOf(t.icon)}</span>${t.label}</button>`).join('')}</div>
+    <div class="quickrow logpick">${pickTypes().filter(t => !t.hidden).map(t => `<button type="button" data-t="${t.k}"><span>${icOf(t.icon)}</span>${t.label}</button>`).join('')}</div>
     <div class="btnrow cbar"><button type="button" class="btn block" data-a="cancel">取消</button></div></div>`;
   document.body.appendChild(ov);
   document.body.classList.add('noscroll');
@@ -332,6 +333,8 @@ function openLogPicker(qcat, cats) {
     if (!b) return;
     const type = b.dataset.t;
     close();
+    const ex = EV_EXTRA.find(x => x.k === type);
+    if (ex) return openLogSheet({ catId: qcat || undefined, type: 'custom', preset: { title: ex.label, icon: ex.icon } });
     if (FULL_TYPES.includes(type)) {
       const id = qcat || (cats.length === 1 ? cats[0].id : await askChoice('新增' + evType(type).label, '是哪一隻貓咪？', cats.map(c => ({ k: c.id, label: c.name }))));
       if (id) location.hash = `#/event/new?cat=${id}&type=${type}`;

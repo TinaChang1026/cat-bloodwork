@@ -44,7 +44,7 @@ function rsVal(k, v) {
   if (k === 'supCats' && Array.isArray(v)) return v.map(c => c.label).join('、');
   if (k === 'carePresets' && Array.isArray(v)) return v.map(c => c.name).join('、');
   if (k === 'icFav' && Array.isArray(v)) return `${v.length} 個`;
-  if (k === 'evTypes' && v && typeof v === 'object') return (v.order || []).map(t => (v.hidden || []).includes(t) ? null : (v.label?.[t] || BASE_EVENT_TYPES.find(b => b.k === t)?.label || t)).filter(Boolean).join('、');
+  if (k === 'evTypes' && v && typeof v === 'object') return (v.order || []).map(t => (v.hidden || []).includes(t) ? null : (v.label?.[t] || BASE_EVENT_TYPES.find(b => b.k === t)?.label || (Array.isArray(v.extra) && v.extra.find(x => x && x.k === t)?.label) || t)).filter(Boolean).join('、');
   if (k === 'supTags' && Array.isArray(v)) return v.join('、');
   if (k === 'weightUnit') return ({ kg: '公斤', jin: '台斤', g: '公克' })[v] || v;
   if (Array.isArray(v)) return v.length && typeof v[0] === 'object' ? `${v.length} 筆` : v.join('、');

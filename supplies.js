@@ -128,7 +128,7 @@ function listEditHTML(rows, note, addLabel, reset) {
     ${reset ? `<p style="text-align:center;margin-top:18px"><button type="button" class="linkbtn" id="screset">${reset}</button></p>` : ''}`;
 }
 // 名稱＋圖案（＋天數）的編輯面板
-function openNameIconSheet({ title, cur, days, del, onSave }) {
+function openNameIconSheet({ title, cur, days, del, show, onSave }) {
   const o = { ...cur };
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
@@ -137,6 +137,7 @@ function openNameIconSheet({ title, cur, days, del, onSave }) {
     <div class="scedit"><button type="button" class="scic" id="scic" aria-label="更換圖案">${icOf(o.icon)}<small>更換</small></button>
       <div style="flex:1;min-width:0"><label class="field" style="margin:0 0 8px"><span>名&#8203;稱</span><input name="lbl_x" value="${esc(o.label)}" maxlength="12" required autocomplete="off"></label>
         ${days ? `<label class="field" style="margin:0"><span>預設多久一次（天）</span><input name="days" type="number" inputmode="numeric" min="1" value="${esc(o.days ?? 30)}"></label>` : ''}</div></div>
+    ${show != null ? `<div class="setrow scshow"><span class="settx"><b>在「新增日常紀錄」顯示</b><small>關掉＝藏起來，已經記的紀錄照常顯示</small></span><label class="switch"><input type="checkbox" name="show_x" ${show ? 'checked' : ''} aria-label="顯示"><span></span></label></div>` : ''}
     ${o.note ? `<p class="muted small" style="margin:8px 0 0">${esc(o.note)}</p>` : ''}
     <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
     ${del ? `<button type="button" class="btn danger block delbtn" id="scdel">${esc(del)}</button>` : ''}
@@ -150,7 +151,7 @@ function openNameIconSheet({ title, cur, days, del, onSave }) {
     e.preventDefault();
     const label = el('lbl_x').value.trim(); if (!label) return toast('請輸入名稱');
     const d = days ? numOrNull(el('days').value) : null; if (days && !(d > 0)) return toast('請填天數');
-    if (await onSave({ ...o, label, days: d }) !== false) close();
+    if (await onSave({ ...o, label, days: d, show: show != null ? el('show_x').checked : undefined }) !== false) close();
   };
   if (del) $('#scdel', ov).onclick = async () => { if (await onSave(null) !== false) close(); };
 }
@@ -184,28 +185,42 @@ async function viewCarePresets(q) {
 async function viewEvTypes(q) {
   const from = q.get('from') || '', back = /^#\/(rec|cal|cat\/|settings)/.test(from) ? from : '#/settings';
   const cfg0 = await dbGet('kv', 'evTypes').catch(() => null), custom = !!(cfg0 && typeof cfg0 === 'object');
-  const cfgOf = () => ({ order: EVENT_TYPES.map(t => t.k), hidden: EVENT_TYPES.filter(t => t.hidden).map(t => t.k),
-    label: Object.fromEntries(EVENT_TYPES.filter(t => t.label !== BASE_EVENT_TYPES.find(b => b.k === t.k).label).map(t => [t.k, t.label])),
-    icon: Object.fromEntries(EVENT_TYPES.filter(t => t.icon !== BASE_EVENT_TYPES.find(b => b.k === t.k).icon).map(t => [t.k, t.icon])) });
+  // v290 和「新增日常紀錄」面板一樣的格子：長按拖曳排序、點一格改名稱／圖案／隱藏、最後一格新增（自己新增的可以刪除）
+  let list = pickTypes().map(t => ({ ...t }));
+  const baseOf = k => BASE_EVENT_TYPES.find(x => x.k === k);
+  const cfgOf = () => {
+    const bi = list.filter(t => !t.extra);
+    return { order: list.map(t => t.k), hidden: list.filter(t => t.hidden).map(t => t.k),
+      label: Object.fromEntries(bi.filter(t => t.label !== baseOf(t.k).label).map(t => [t.k, t.label])),
+      icon: Object.fromEntries(bi.filter(t => t.icon !== baseOf(t.k).icon).map(t => [t.k, t.icon])),
+      extra: list.filter(t => t.extra).map(t => ({ k: t.k, label: t.label, icon: t.icon })) };
+  };
   const save = async (redraw = true) => { const c = cfgOf(); await dbPut('kv', c, 'evTypes'); applyEvTypes(c); if (redraw) goReplace(location.hash); };
-  render(listEditHTML(EVENT_TYPES.map(t => { const b = BASE_EVENT_TYPES.find(x => x.k === t.k);
-      return { id: t.k, icon: t.icon, label: t.label, sub: t.label !== b.label ? `原本是「${b.label}」` : '', toggle: !t.hidden, off: t.hidden }; }),
-    '「新增日常紀錄」裡的類型。點一列改名稱與圖案；右邊開關可以把不用的類型藏起來（已經記的紀錄照常顯示）；長按拖曳調整順序。', '', custom ? '還原預設類型' : ''),
+  render(`<p class="muted small" style="margin:4px 2px 12px">和「新增日常紀錄」看到的一樣。長按拖曳調整順序；點一格改名稱、圖案或藏起來；最後一格新增自己的項目。</p>
+    <div class="quickrow logpick evgrid" id="evg">${list.map(t => `<button type="button" class="evt${t.hidden ? ' off' : ''}" data-id="${esc(t.k)}"><span>${icOf(t.icon)}</span>${esc(t.label)}${t.hidden ? '<small>已隱藏</small>' : ''}</button>`).join('')}
+      <button type="button" class="evadd" id="evadd"><span>${ic('plus')}</span>新增</button></div>
+    ${custom ? `<p style="text-align:center;margin-top:18px"><button type="button" class="linkbtn" id="screset">還原預設類型</button></p>` : ''}`,
     { title: '日常紀錄類型', back });
-  enableReorder($('#scl'), async ids => { EVENT_TYPES.sort((a, b) => ids.indexOf(a.k) - ids.indexOf(b.k)); await save(false); toast('已調整順序'); }, '.scrow');
-  $('#scl').addEventListener('click', async e => {
-    const sw = e.target.closest('[data-sw]');
-    if (sw) { if (e.target.tagName !== 'INPUT') return; const t = EVENT_TYPES.find(x => x.k === sw.dataset.sw);
-      if (t.hidden === !e.target.checked) return;
-      if (!e.target.checked && EVENT_TYPES.filter(x => !x.hidden).length <= 1) { e.target.checked = true; return toast('至少要留一個類型'); }
-      t.hidden = !e.target.checked; await save(false); sw.closest('.scrow').classList.toggle('off', t.hidden); return; }
-    const r = e.target.closest('.scrow'); if (!r) return;
-    const t = EVENT_TYPES.find(x => x.k === r.dataset.id), b = BASE_EVENT_TYPES.find(x => x.k === t.k);
-    openNameIconSheet({ title: '編輯類型', cur: { label: t.label, icon: t.icon, note: `原本是「${b.label}」。只改顯示的名稱與圖案，記錄的方式不變。` },
-      onSave: async o => { if (EVENT_TYPES.some(x => x.k !== t.k && x.label === o.label)) { toast('已經有同名的類型'); return false; } t.label = o.label; t.icon = o.icon; await save(); toast('已儲存'); } });
+  enableReorder($('#evg'), async ids => { list.sort((a, b) => ids.indexOf(a.k) - ids.indexOf(b.k)); await save(false); toast('已調整順序'); }, '.evt[data-id]');
+  const shownN = () => list.filter(t => !t.hidden).length;
+  $('#evg').addEventListener('click', async e => {
+    if (e.target.closest('#evadd')) return openNameIconSheet({ title: '新增項目', cur: { label: '', icon: 'compose', note: '點了會開「自訂」紀錄並帶入這個名稱與圖案，例如剪毛、量體溫、梳毛。' },
+      onSave: async o => { if (list.some(x => x.label === o.label)) { toast('已經有同名的項目'); return false; }
+        list.push({ k: 'u' + uid(), label: o.label, icon: o.icon, extra: true, hidden: false }); await save(); toast('已新增'); } });
+    const r = e.target.closest('.evt'); if (!r) return;
+    const t = list.find(x => x.k === r.dataset.id); if (!t) return;
+    openNameIconSheet({ title: t.extra ? '編輯項目' : '編輯類型', show: !t.hidden, del: t.extra ? '刪除這個項目' : '',
+      cur: { label: t.label, icon: t.icon, note: t.extra ? '記成「自訂」紀錄。刪除這一格不會刪掉已經記的紀錄。' : `原本是「${baseOf(t.k).label}」。只改顯示的名稱與圖案，記錄的方式不變。` },
+      onSave: async o => {
+        if (!o) { if (!await askConfirm(`刪除「${t.label}」這一格？\n已經記的紀錄不會刪除。`, { ok: '刪除', danger: true })) return false;
+          if (!t.hidden && shownN() <= 1) { toast('至少要留一個類型'); return false; }
+          list = list.filter(x => x !== t); await save(); toast('已刪除'); return; }
+        if (list.some(x => x !== t && x.label === o.label)) { toast('已經有同名的類型'); return false; }
+        if (!o.show && !t.hidden && shownN() <= 1) { toast('至少要留一個類型'); return false; }
+        t.label = o.label; t.icon = o.icon; t.hidden = !o.show; await save(); toast('已儲存'); } });
   });
   if ($('#screset')) $('#screset').onclick = async () => {
-    if (!await askConfirm('類型的名稱、圖案、順序都回到預設，藏起來的類型會重新顯示。', { ok: '還原預設' })) return;
+    if (!await askConfirm('類型的名稱、圖案、順序都回到預設，藏起來的類型會重新顯示，自己新增的項目會移除（已經記的紀錄不會刪除）。', { ok: '還原預設' })) return;
     await dbDel('kv', 'evTypes'); applyEvTypes(null); toast('已還原'); goReplace(location.hash);
   };
 }

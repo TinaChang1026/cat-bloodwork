@@ -121,7 +121,15 @@ function applyEvTypes(cfg) {
   const pos = k => { const i = ord.indexOf(k); return i < 0 ? 1e4 + BASE_EVENT_TYPES.findIndex(t => t.k === k) : i; };
   list.sort((a, b) => pos(a.k) - pos(b.k));
   EVENT_TYPES.splice(0, EVENT_TYPES.length, ...list);
+  // v290 自己新增的類型（extra [{ k: 'u…', label, icon }]）：在「新增日常紀錄」裡是一格捷徑，點了開「自訂」紀錄並帶入名稱與圖案；不是新的紀錄類型
+  EV_EXTRA = (Array.isArray(c.extra) ? c.extra : []).filter(x => x && typeof x.k === 'string' && /^u/.test(x.k) && typeof x.label === 'string' && x.label.trim())
+    .map(x => ({ k: x.k, label: x.label.trim().slice(0, 12), icon: typeof x.icon === 'string' && x.icon ? x.icon : 'compose', extra: true, hidden: Array.isArray(c.hidden) && c.hidden.includes(x.k) }));
+  EV_ORDER = ord;
 }
+let EV_EXTRA = [], EV_ORDER = [];
+// 「新增日常紀錄」面板的全部格子（內建類型＋自己新增的），依排列順序
+const pickTypes = () => { const all = [...EVENT_TYPES, ...EV_EXTRA], p = k => { const i = EV_ORDER.indexOf(k); return i < 0 ? 2e4 + all.findIndex(t => t.k === k) : i; };
+  return all.map((t, i) => [t, i]).sort((a, b) => (p(a[0].k) - p(b[0].k)) || (a[1] - b[1])).map(x => x[0]); };
 // 新增紀錄時能選的類型（隱藏的不列，但正在編輯的那筆的類型照列）
 const shownEvTypes = cur => EVENT_TYPES.filter(t => !t.hidden || t.k === cur);
 const evType = k => EVENT_TYPES.find(t => t.k === k) || EVENT_TYPES.find(t => t.k === 'other');
