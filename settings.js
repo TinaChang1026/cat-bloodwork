@@ -63,7 +63,7 @@ async function viewSettings(sub, q = new URLSearchParams()) {
     </div>
 
     <div class="setlist">
-      ${setRow({ href: '#/settings/backup', icon: 'cloud', title: '自動備份', sub: linked ? '資料有變動、開啟 App 時自動備份' : '尚未設定',
+      ${setRow({ href: '#/settings/backup', icon: 'cloud', title: '自動備份', sub: linked ? '資料有變動、開啟 app 時自動備份' : '尚未設定',
         right: `<span class="setval">${linked ? 'Dropbox' : '未連結'}</span>` })}
       ${setRow({ href: '#/settings/reminders', icon: 'bell', title: '提醒', sub: '血檢、疫苗、點藥、回診、日常管理',
         right: nAtt ? `<span class="setval">${nAtt} 項</span>` : '' })}
@@ -132,7 +132,7 @@ async function viewDataSettings() {
   $('#wipe').onclick = wipeAllData;
   $('#files').onclick = () => openFilesSheet();
 }
-// v281 顯示與外觀（#/settings/display）：外觀、開啟 App 時的畫面、體重單位、列表顯示內容（體重單位存在資料庫、會備份；其他只存在這支手機）
+// v281 顯示與外觀（#/settings/display）：外觀、開啟 app 時的畫面、體重單位、列表顯示內容（體重單位存在資料庫、會備份；其他只存在這支手機）
 const START_PAGES = [['', '貓咪'], ['#/rec', '紀錄'], ['#/supplies', '管理'], ['#/cal', '日曆']];
 async function viewDisplaySettings() {
   const wu = await weightUnit(), st = lsGet(START_KEY);
@@ -141,7 +141,7 @@ async function viewDisplaySettings() {
     <div class="setlist">
       <div class="setrow"><span class="seti">${ic('contrast')}</span><span class="settx"><b>外觀</b><small>自動＝跟著 iPhone 的淺色／深色設定切換</small></span></div>
       <div class="setbtn" style="padding-top:0">${seg('data-theme-set', [['light', '淺色'], ['dark', '深色'], ['', '自動']], curTheme())}</div>
-      <div class="setrow"><span class="seti">${ic('home')}</span><span class="settx"><b>開啟 App 時的畫面</b><small>從主畫面圖示打開時先顯示哪一頁</small></span></div>
+      <div class="setrow"><span class="seti">${ic('home')}</span><span class="settx"><b>開啟 app 時的畫面</b><small>從主畫面圖示打開時先顯示哪一頁</small></span></div>
       <div class="setbtn" style="padding-top:0">${seg('data-start', START_PAGES, START_PAGES.some(x => x[0] === st) ? st : '')}</div>
       <div class="setrow"><span class="seti">${icOf(evType('weight').icon)}</span><span class="settx"><b>體重單位</b><small>體重頁、首頁與紀錄顯示的單位（台斤＝600 g）</small></span></div>
       <div class="setbtn" style="padding-top:0">${seg('data-wu', Object.entries(W_UNITS).map(([k, u]) => [k, u.label]), wu)}</div>
@@ -177,7 +177,7 @@ async function settingsWireRest() {
       return toast('已關閉圖示標記');
     }
     const perm = await Notification.requestPermission();
-    if (perm !== 'granted') { el.checked = false; return alert('沒有取得通知權限。可以到 iPhone「設定 → 通知」找到本 App 開啟後再試一次。'); }
+    if (perm !== 'granted') { el.checked = false; return alert('沒有取得通知權限。可以到 iPhone「設定 → 通知」找到本 app 開啟後再試一次。'); }
     await tx('kv', 'readwrite', t => t.objectStore('kv').put(true, 'badgeOn'), { quiet: true });
     await updateBadge(); toast(`已開啟，目前 ${await attentionCount()} 項需要注意`);
   };
@@ -189,7 +189,7 @@ async function viewBackupSettings() {
   if (!s.refresh) {
     render(`<div class="sethd">連結 Dropbox</div>
       <div class="setlist setpad">${dbxConnectHTML(s)}</div>
-      <p class="muted small setfoot">資料只會上傳到 Dropbox 裡本 App 專用的資料夾。需要先在 Dropbox 開發者網站建立 App（App folder），把 App key 貼在上面。</p>`,
+      <p class="muted small setfoot">資料只會上傳到 Dropbox 裡本 app 專用的資料夾。需要先在 Dropbox 開發者網站建立 App（App folder），把 App key 貼在上面。</p>`,
       { title: 'Dropbox 自動備份', back: '#/settings' });
     return bindDropboxCard();
   }
@@ -201,7 +201,7 @@ async function viewBackupSettings() {
       ${s.notice ? `<div class="setnote">${esc(s.notice)}</div>` : ''}
       <div class="setbtn"><button id="dbxnow" class="btn primary block">${ic('cloud', 'ic-s')} 立即備份</button></div>
     </div>
-    <p class="muted small setfoot" style="margin-top:8px">資料有變動、開啟 App 時會自動備份，平常不需手動操作。</p>
+    <p class="muted small setfoot" style="margin-top:8px">資料有變動、開啟 app 時會自動備份，平常不需手動操作。</p>
 
     <div class="sethd">Dropbox 裡的備份</div>
     <div class="setlist" id="bklist"><div class="setkv"><span class="muted">讀取中…</span></div></div>
@@ -361,8 +361,8 @@ async function exportBackup() {
 const BACKUP_VERSION = 3;
 function validateBackup(data, existingCatIds = new Set()) {
   const notes = [];
-  if (!data || typeof data !== 'object' || data.app !== 'catlab') return { fatal: '這不是本 App 的備份檔' };
-  if (+data.version > BACKUP_VERSION) return { fatal: `這個備份檔來自較新版本的 App（格式 ${data.version}），請先更新 App 再匯入。` };
+  if (!data || typeof data !== 'object' || data.app !== 'catlab') return { fatal: '這不是本 app 的備份檔' };
+  if (+data.version > BACKUP_VERSION) return { fatal: `這個備份檔來自較新版本的 app（格式 ${data.version}），請先更新 app 再匯入。` };
   for (const k of ['cats', 'reports', 'events', 'supplies', 'photos']) {
     if (data[k] != null && !Array.isArray(data[k])) return { fatal: `備份檔內容損壞（${k} 格式不對），沒有匯入任何資料。` };
   }
@@ -515,8 +515,8 @@ async function viewReminders() {
   const dateCtl = (id, f, v) => `<input type="date" class="remdate" data-ev="${esc(id)}" data-f="${f}" value="${esc(v)}"><button type="button" class="btn sm" data-stop="${esc(id)}" data-f="${f}">停止</button>`;
   const bOn = await badgeOn();
   let h = `<div class="sethd">通知方式</div><div class="setlist">
-      <div class="setrow"><span class="seti">${ic('alert')}</span><span class="settx"><b>開啟 App 時跳出提醒</b><small>每天第一次打開時，列出到期的疫苗、點藥</small></span>
-        <label class="switch"><input type="checkbox" id="popOn" ${popupOn() ? 'checked' : ''} aria-label="開啟 App 時跳出提醒"><span></span></label></div>
+      <div class="setrow"><span class="seti">${ic('alert')}</span><span class="settx"><b>開啟 app 時跳出提醒</b><small>每天第一次打開時，列出到期的疫苗、點藥</small></span>
+        <label class="switch"><input type="checkbox" id="popOn" ${popupOn() ? 'checked' : ''} aria-label="開啟 app 時跳出提醒"><span></span></label></div>
       <div class="setrow"><span class="seti">${ic('bell')}</span><span class="settx"><b>App 圖示數字</b><small>${badgeSupported() ? '顯示 3 天內到期與已過期的提醒數量' : '需要 iOS 16.4 以上，並從主畫面圖示開啟'}</small></span>
         <label class="switch"><input type="checkbox" id="badge" ${bOn ? 'checked' : ''} ${badgeSupported() ? '' : 'disabled'} aria-label="App 圖示數字"><span></span></label></div>
       ${setRow({ id: 'remics', icon: 'calendar', title: '加入 iPhone 行事曆', sub: '把下面所有的下次日期加入行事曆，前一天與當天提醒' })}

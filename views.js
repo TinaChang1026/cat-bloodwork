@@ -147,7 +147,7 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     const st = $('#pedst');
     if (t && Date.now() - t < 10 * 60e3 && st) {
       st.hidden = false; st.className = 'pedst w';
-      st.textContent = '上次自動填入時 App 意外中斷，可能與記憶體不足有關。已改用較省記憶體的辨識方式，可以再試一次，或手動填寫。';
+      st.textContent = '上次自動填入時 app 意外中斷，可能與記憶體不足有關。已改用較省記憶體的辨識方式，可以再試一次，或手動填寫。';
     }
   }
   wirePills($('#f'));
@@ -521,7 +521,7 @@ function openShortcutHelp() {
     <h2 style="margin:0 0 4px">捷徑設定</h2>
     <p class="muted small" style="margin:0 0 10px">只要設定一次，約 3 分鐘。</p>
     <ol class="steps">
-      <li>打開「捷徑」App，點右上角「＋」。</li>
+      <li>打開「捷徑」app，點右上角「＋」。</li>
       <li>把捷徑名稱改成「${SHORTCUT_NAME}」（要一字不差）。</li>
       <li>加入「選取照片」，展開後打開「選取多個」。</li>
       <li>加入「重複每一個項目」。</li>
@@ -529,7 +529,7 @@ function openShortcutHelp() {
       <li>在「結束重複」下面加入「合併文字」，輸入選「重複結果」，以「新行」合併。</li>
       <li>最後加入「拷貝到剪貼板」，點「完成」。</li>
     </ol>
-    <p class="muted small">使用方式：按「選擇照片」→ 選報告照片（可多張）→ 跑完點左上角「◀ 返回」→ 按「匯入結果」，再點跳出的「貼上」。iPhone 不允許捷徑直接把資料送回主畫面上的網頁 App，所以需要這一步。</p>
+    <p class="muted small">使用方式：按「選擇照片」→ 選報告照片（可多張）→ 跑完點左上角「◀ 返回」→ 按「匯入結果」，再點跳出的「貼上」。iPhone 不允許捷徑直接把資料送回主畫面上的網頁 app，所以需要這一步。</p>
     <button type="button" class="btn block" data-a="cancel" style="margin-top:6px">完成</button>
   </div>`;
   document.body.appendChild(ov);

@@ -8,7 +8,7 @@ const LOG_CFG = {
   water: { amount: 'ml', quick: [30, 50, 100, 150] },
   stool: { tagLabel: '便便型態（可複選）', tags: ['正常', '軟便', '腹瀉', '便秘', '帶血', '黏液', '有毛球'], abn: ['腹瀉', '便秘', '帶血', '黏液'],
     picks: [{ k: 'color', label: '顏色', opts: ['棕色', '深棕', '黃色', '黑色', '紅色', '綠色', '其他'], abn: ['黑色', '紅色'] }] },
-  urine: { tagLabel: '狀況（可複選）', tags: ['正常', '量多', '量少', '頻尿', '努責', '盆外排尿', '血尿', '尿不出來'], abn: ['量少', '頻尿', '努責', '盆外排尿', '血尿', '尿不出來'],
+  urine: { tagLabel: '狀況（可複選）', tags: ['正常', '量多', '量少', '頻尿', '努責', '盆外排尿', '血尿', '無法排尿'], abn: ['量少', '頻尿', '努責', '盆外排尿', '血尿', '無法排尿'],
     count: { label: '尿塊數量', unit: '塊' },
     picks: [{ k: 'size', label: '尿塊大小', opts: ['正常（約拳頭）', '比平常大', '比平常小', '只有小碎塊', '沒有尿塊'], abn: ['只有小碎塊', '沒有尿塊'] },
       { k: 'color', label: '尿液顏色', opts: ['淡黃', '深黃', '粉紅', '紅色', '無法判斷'], abn: ['粉紅', '紅色'] }] },
@@ -162,7 +162,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset } = {
       if (v === '正常') e.tags = e.tags.includes('正常') ? [] : ['正常'];
       else { e.tags = e.tags.filter(x => x !== '正常'); e.tags = e.tags.includes(v) ? e.tags.filter(x => x !== v) : e.tags.concat(v); }
       $$('[data-tag]', ov).forEach(b => b.classList.toggle('on', e.tags.includes(b.dataset.tag)));
-      if (v === '尿不出來' && e.tags.includes(v)) alert('貓（尤其公貓）頻繁進出貓砂盆卻無法排尿，可能是尿道阻塞，會在短時間內危及生命，請立即就醫！');
+      if (v === '無法排尿' && e.tags.includes(v)) alert('貓（尤其公貓）頻繁進出貓砂盆卻無法排尿，可能是尿道阻塞，會在短時間內危及生命，請立即就醫！');
     }
     if (qk) { el('value').value = fmtNum((numOf(el('value').value) || 0) + +qk.dataset.q); }
     const pk = ev.target.closest('[data-pk]'), cn = ev.target.closest('[data-cnt]');

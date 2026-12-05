@@ -262,13 +262,13 @@ async function openFilesSheet() {
   // 整體用量與是否不會被系統清除（v166 從設定頁最下方移過來）
   const est = navigator.storage?.estimate ? await navigator.storage.estimate().catch(() => null) : null;
   const persisted = navigator.storage?.persisted ? await navigator.storage.persisted().catch(() => null) : null;
-  const totalHTML = est?.usage != null || persisted != null ? `<div class="setlist" style="margin:8px 0 12px">${est?.usage != null ? `<div class="setkv"><span>這支手機上的資料</span><b>約 ${fmtMB(est.usage)}</b></div>` : ''}${persisted != null ? `<div class="setkv"><span>系統自動清除</span><b>${persisted ? '不會清除' : '可能被清除'}</b></div>` : ''}</div>${persisted === false ? '<div class="muted small" style="margin:-4px 0 10px">從主畫面圖示開啟本 App，資料比較不會被系統清除。</div>' : ''}` : '';
+  const totalHTML = est?.usage != null || persisted != null ? `<div class="setlist" style="margin:8px 0 12px">${est?.usage != null ? `<div class="setkv"><span>這支手機上的資料</span><b>約 ${fmtMB(est.usage)}</b></div>` : ''}${persisted != null ? `<div class="setkv"><span>系統自動清除</span><b>${persisted ? '不會清除' : '可能被清除'}</b></div>` : ''}</div>${persisted === false ? '<div class="muted small" style="margin:-4px 0 10px">從主畫面圖示開啟本 app，資料比較不會被系統清除。</div>' : ''}` : '';
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
   ov.innerHTML = `<div class="sheet"><div class="grab"></div><h2 style="margin:0 0 6px">儲存空間</h2>${totalHTML}
     <div class="muted small">報告照片與紀錄附件：</div>${localHTML}
     <h3 style="margin:16px 0 4px;font-size:15px">Dropbox 上已刪除的附件</h3>
-    <div id="dcbody"><div class="note" id="dcst">${linked ? '檢查中…' : '連結 Dropbox 後，可以在這裡清理 App 裡已刪除、但仍留在 Dropbox 的附件。'}</div></div>
+    <div id="dcbody"><div class="note" id="dcst">${linked ? '檢查中…' : '連結 Dropbox 後，可以在這裡清理 app 裡已刪除、但仍留在 Dropbox 的附件。'}</div></div>
     <button type="button" class="btn block" data-close style="margin-top:10px">關閉</button></div>`;
   document.body.appendChild(ov); document.body.classList.add('noscroll');
   requestAnimationFrame(() => ov.classList.add('on'));
@@ -286,12 +286,12 @@ async function openFilesSheet() {
   body.innerHTML = `<div class="muted small">Dropbox 裡的附件共 ${r.total} 個（${fmtMB(r.totalSize)}），其中 ${r.used} 個這支手機還在用，不會動到。</div>
     <div class="card" style="margin:10px 0 0;padding:12px">
       <b>可以清理：${r.free.length} 個（${fmtMB(r.freeSize)}）</b>
-      <div class="muted small" style="margin:4px 0 8px">已在 App 裡刪除，Dropbox 上的每一份備份都用不到。</div>
+      <div class="muted small" style="margin:4px 0 8px">已在 app 裡刪除，Dropbox 上的每一份備份都用不到。</div>
       <button type="button" class="btn primary block" id="dcfree"${r.free.length ? '' : ' disabled'}>${r.free.length ? `清理 ${r.free.length} 個` : '沒有需要清理的'}</button>
     </div>
     ${r.old.length ? `<div class="card" style="margin:10px 0 0;padding:12px">
       <b>還在舊備份裡：${r.old.length} 個（${fmtMB(r.oldSize)}）</b>
-      <div class="muted small" style="margin:4px 0 8px">已在 App 裡刪除，但較舊的備份還用得到。建議先留著：舊備份過期後（每天的 30 天、每月的 12 個月）就會變成「可以清理」。</div>
+      <div class="muted small" style="margin:4px 0 8px">已在 app 裡刪除，但較舊的備份還用得到。建議先留著：舊備份過期後（每天的 30 天、每月的 12 個月）就會變成「可以清理」。</div>
       <button type="button" class="btn danger block" id="dcold">連同這些一起清理</button>
     </div>` : ''}
     <div class="note" id="dcst" hidden></div>`;
@@ -304,7 +304,7 @@ async function openFilesSheet() {
       close(); toast(`已清理 ${n} 個附件`);
     } catch (e) { s.textContent = '清理到一半失敗：' + e.message + '。已刪除的不受影響，可以再按一次清理剩下的。'; }
   };
-  $('#dcfree', ov)?.addEventListener('click', () => del(r.free, `從 Dropbox 刪除 ${r.free.length} 個已刪除的附件（${fmtMB(r.freeSize)}）？\n這些附件 App 裡和所有備份都已用不到，刪除後無法復原。`));
+  $('#dcfree', ov)?.addEventListener('click', () => del(r.free, `從 Dropbox 刪除 ${r.free.length} 個已刪除的附件（${fmtMB(r.freeSize)}）？\n這些附件 app 裡和所有備份都已用不到，刪除後無法復原。`));
   $('#dcold', ov)?.addEventListener('click', () => del([...r.free, ...r.old], `從 Dropbox 刪除 ${r.free.length + r.old.length} 個附件（${fmtMB(r.freeSize + r.oldSize)}）？\n其中 ${r.old.length} 個仍在舊備份裡，刪除後，還原那些舊備份時會缺少這些照片或檔案（其他資料不受影響）。刪除後無法復原。`));
 }
 async function dbxDisconnect() {
@@ -324,7 +324,7 @@ function agoTxt(ts) {
 // 使用者自己的 Dropbox App（cat-backup-Tina）的 App key：只是公開的識別碼（PKCE 不用 App secret），預先填好，重新連結時不用再去開發者網站找
 const DBX_DEFAULT_KEY = 'pap2c5v0teyqzun';
 function dbxConnectHTML(s) {
-  return `<div class="muted small">連結後，開啟 App 或資料有變動時會自動備份到 Dropbox，不需手動匯出。</div>
+  return `<div class="muted small">連結後，開啟 app 或資料有變動時會自動備份到 Dropbox，不需手動匯出。</div>
     <label class="field" style="margin-top:12px"><span>App key</span><input id="dbxkey" value="${esc(s.appKey || DBX_DEFAULT_KEY)}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="在 Dropbox 開發者網站取得"></label>
     <div class="muted small" style="margin:-4px 2px 10px">已預先填好，直接按 ①。</div>
     <a id="dbxgo" class="btn primary block" href="#" target="_blank" rel="noopener" style="text-decoration:none;box-sizing:border-box">① 前往 Dropbox 授權</a>

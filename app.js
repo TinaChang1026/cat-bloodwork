@@ -66,7 +66,8 @@ navigator.storage?.persist?.().catch(() => {});
 { const st = (() => { try { return localStorage.getItem(START_KEY) || ''; } catch { return ''; } })();
   if (/^#\/(rec|supplies|cal)$/.test(st) && (!location.hash || location.hash === '#/' || location.hash === '#')) history.replaceState(null, '', st); }
 route();
-setTimeout(() => purgeTrash().catch(() => {}), 3000);   // v226 超過 30 天的最近刪除自動永久刪除
+setTimeout(() => purgeTrash().catch(() => {}), 3000);
+setTimeout(() => migrateEvText().catch(() => {}), 2000);   // v296 尿尿選項舊名稱改成新名稱   // v226 超過 30 天的最近刪除自動永久刪除
 // 疫苗／驅蟲到期：每天第一次打開（或切回前景）時提醒一次
 setTimeout(() => vaxDailyPopup().catch(() => {}), 1200);
 document.addEventListener('visibilitychange', () => {

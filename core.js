@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v295';
+const APP_VER = 'v296';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -286,7 +286,7 @@ async function allReminders() {
     if (due && due >= t) out.push({ uid: `due-${c.id}-${due}`, title: `${c.name} 血檢`, date: due, alarmDays: 3 });
     // 疫苗／驅蟲：前一天和當天早上 9 點各提醒一次；已過期的放在今天
     vaxDue(ctx.events).forEach(x => out.push({ uid: `vax-${x.e.id}-${x.date}`, title: `${c.name} ${x.label}`, date: x.date < t ? t : x.date,
-      desc: '在 App 按「已完成」記錄實際日期。間隔請以獸醫建議為準。', alarms: ['-PT15H', 'PT9H'] }));
+      desc: '在 app 按「已完成」記錄實際日期。間隔請以獸醫建議為準。', alarms: ['-PT15H', 'PT9H'] }));
   }
   for (const s of await dbAll('supplies')) {
     if (typeof isDone === 'function' && isDone(s)) continue;
@@ -389,7 +389,7 @@ async function vaxDailyPopup1(force) {
   ov.innerHTML = `<div class="sheet" role="dialog" aria-label="疫苗、點藥提醒">
     <div class="grab"></div>
     <h2 style="margin:0 0 4px">${ic('bell', 'ic-s')} 疫苗、點藥提醒</h2>
-    <p class="muted small" style="margin:0 0 10px">按「已完成」記錄實際完成的日期，就不會再提醒。還沒完成的話，明天開啟 App 時會再提醒一次。</p>
+    <p class="muted small" style="margin:0 0 10px">按「已完成」記錄實際完成的日期，就不會再提醒。還沒完成的話，明天開啟 app 時會再提醒一次。</p>
     <div class="vaxlist">${rows()}</div>
     <div class="btnrow"><button type="button" class="btn" data-a="later">今天先不要</button></div></div>`;
   document.body.appendChild(ov);
@@ -545,7 +545,7 @@ function openAttachment(p, list, edit) {
       ${edit && a.kind === 'image' ? `<button class="btn" data-a="crop">${ic('crop', 'ic-s')} 編輯</button>` : ''}${edit ? `<button class="btn" data-a="del" aria-label="刪除">${ic('trash', 'ic-s')}</button>` : ''}</span>`;
     zoom?.reset();
     st.innerHTML = vid ? `<video src="${urls[0]}" controls playsinline autoplay></video>`
-      : urls.map(u => `<img src="${u}" alt="">`).join('') || `<div class="fileview">${ic('doc')}<b>${esc(a.name || '檔案')}</b><span>這種檔案無法在 App 裡預覽，<br>請按上方「分享／開啟原檔」用其他 App 打開。</span></div>`;
+      : urls.map(u => `<img src="${u}" alt="">`).join('') || `<div class="fileview">${ic('doc')}<b>${esc(a.name || '檔案')}</b><span>這種檔案無法在 app 裡預覽，<br>請按上方「分享／開啟原檔」用其他 App 打開。</span></div>`;
     v.scrollTop = 0;
     if (dir) { st.classList.remove('slide-l', 'slide-r'); void st.offsetWidth; st.classList.add(dir > 0 ? 'slide-l' : 'slide-r'); }
   };

@@ -31,7 +31,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
       <label class="field"><span>項目</span><select name="vaxItem"><option value="">未指定（不提醒）</option>
         </select></label>
       <div class="field" id="routef"><span>方式<em class="opt">選填</em></span>${pillsHTML('dwroute', DW_ROUTES.map(x => [x, x]), e.type === 'deworm' ? e.route || '' : '')}</div>
-      <div class="field" id="nextf"><span class="muted small">下次日期（到期後每天開啟 App 時會提醒，直到記錄完成）</span>
+      <div class="field" id="nextf"><span class="muted small">下次日期（到期後每天開啟 app 時會提醒，直到記錄完成）</span>
         <input type="date" name="nextDate" value="${esc(e.nextDate || '')}">
         <label class="check" style="margin:6px 0 0"><input type="checkbox" name="noRemind" ${id && e.vaxItem && !e.nextDate ? 'checked' : ''}> 不需要提醒</label>
         <div class="muted small" id="nexthint"></div></div>
@@ -932,7 +932,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     if (pf.length) {
       pending = d.pending;
       const files = pf.map(x => new File([x.blob], x.name || '照片', { type: x.type || x.blob?.type || '' }));
-      const why = crashed ? '上次辨識沒有完成，App 意外中斷，可能與記憶體不足有關。' : '上次辨識沒有完成。';
+      const why = crashed ? '上次辨識沒有完成，app 意外中斷，可能與記憶體不足有關。' : '上次辨識沒有完成。';
       setStatus(`<div class="w">${why}還有 ${files.length} 個檔案沒有辨識，已讀到的結果都留著。</div>
         <div class="recbtns">
           <button type="button" class="btn ${crashed ? 'primary' : 'tint'}" id="resLow">用省記憶體模式辨識</button>
