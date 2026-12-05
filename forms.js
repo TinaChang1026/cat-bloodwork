@@ -227,7 +227,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   }).join('');
 
   const extrasCard = `<div class="card" id="excard">
-      <h3>其他項目 <span class="muted small" style="font-weight:400">— 清單裡沒有的，例如 PCR、快篩、尿檢</span></h3>
+      <h3>其他項目 <span class="muted small" style="font-weight:400;-webkit-text-stroke-width:0">— 清單裡沒有的，例如 PCR、快篩、尿檢</span></h3>
       <div id="exlist"></div>
       <div class="btnrow" style="margin-top:8px"><button type="button" class="btn sm tint" id="exadd">＋ 新增一項</button></div>
       <details class="expick"><summary class="muted small">常見 PCR／快篩項目（點一下加入）</summary>
