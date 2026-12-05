@@ -194,13 +194,27 @@ async function rsBuild(sources, opt) {
     else same.settings++;
   }
   // 手機上沒有這一筆，但已經有內容相同的另一筆（例如同一份醫院 PDF 在手機上匯入過、又還原補登檔）：標出來，「全選」不勾
-  const phRep = [...phone.reports.values()], phEv = [...phone.events.values()];
+  const phRep = [...phone.reports.values()], phEv = [...phone.events.values()], merges = [];
   items.forEach(it => {
     if (it.st !== 'missing' || !it.versions) return;
     const rec = it.versions[0].rec;
     const why = it.store === 'reports' ? phRep.map(o => dupReportWhy(rec, o)).find(Boolean) : it.store === 'events' ? phEv.map(o => dupEventWhy(rec, o)).find(Boolean) : '';
-    if (why) it.dup = why;
+    if (!why) return;
+    it.dup = why;
+    // v229 同一份報告：手機上那份（例如 PDF）和備份這份（例如照片）編號不同時，可以只把備份的附件加到手機那份，報告內容不變、不會多一份
+    const tgt = it.store === 'reports' && it.refs.length ? phRep.find(o => dupReportWhy(rec, o)) : null;
+    if (!tgt) return;
+    const mine = [...phPhotos.values()].filter(p => p.reportId === tgt.id), sizes = new Set(mine.map(p => p.blob?.size).filter(Boolean));
+    let ord = mine.reduce((a, p, i) => Math.max(a, Number.isFinite(p.order) ? p.order : i), -1);
+    const add = it.refs.filter(r => !phPhotos.has(r.id) && !(refSize(r) && sizes.has(refSize(r))));   // 一樣大小的視為同一個檔案，不重複加
+    if (!add.length) return;
+    const nImg = add.filter(r => (r.kind || 'image') === 'image').length, kinds = [nImg && `${nImg} 張照片`, add.length - nImg && `${add.length - nImg} 個檔案`].filter(Boolean).join('、');
+    it.mergeKey = 'attm:' + it.id;
+    merges.push({ key: it.mergeKey, store: 'att', id: tgt.id, c: 'att', st: 'missing', merge: true, srcKey: it.key,
+      label: label('reports', tgt), sub: `手機上已有這份報告。可以只加入備份裡的 ${kinds}，數值與其他內容不變`,
+      refs: add.map(r => ({ ...r, reportId: tgt.id, order: ++ord })), sort: it.sort, catId: tgt.catId });
   });
+  items.push(...merges);
   items.sort((a, b) => a.sort < b.sort ? 1 : a.sort > b.sort ? -1 : 0);
   items.forEach(it => { (it.refs || []).forEach(r => { r._size = refSize(r); r._gone = refGone(r); }); });
   return { items, only, same, notes, phoneCats: new Set(pc.map(c => c.id)), phPhotos, multi: sources.length > 1 };
@@ -211,7 +225,7 @@ async function rsStart(sources, opt) {
   const m = await rsBuild(sources, opt);
   const sel = new Map();
   m.items.forEach(it => sel.set(it.key, it.st === 'missing' ? false : it.hist ? 'phone' : null));
-  RS = { ...m, sel, opt, title: opt.title, size: opt.size, filterCat: '', show: 'diff', open: new Set(RS_CATS.map(x => x[0]).filter(c => m.items.some(it => it.c === c && it.st === 'diff' && !it.hist))) };
+  RS = { ...m, sel, opt, title: opt.title, size: opt.size, filterCat: '', show: 'diff', open: new Set(RS_CATS.map(x => x[0]).filter(c => m.items.some(it => it.c === c && ((it.st === 'diff' && !it.hist) || it.merge || it.mergeKey)))) };
 }
 async function importBackup(file) {
   let data;
@@ -329,6 +343,8 @@ function rsVisible() {
 function rsSetMiss(it, on) {
   const m = RS;
   m.sel.set(it.key, on);
+  if (on && it.merge) m.sel.set(it.srcKey, false);   // v229 只加附件 與 整份另存 二選一
+  if (on && it.mergeKey) m.sel.set(it.mergeKey, false);
   if (on && it.catId && !m.phoneCats.has(it.catId)) { const c = m.items.find(x => x.key === 'cats:' + it.catId); if (c) m.sel.set(c.key, true); }
   if (!on && it.store === 'cats') m.items.filter(x => x.catId === it.id && x.st === 'missing').forEach(x => m.sel.set(x.key, false));
 }
@@ -345,7 +361,7 @@ function rsDrawCats() {
         <span class="seti">${ic(icon)}</span><span class="settx"><b>${l}</b><small>${[miss.length ? `可還原 ${miss.length}` : '', diff.length ? `內容不同 ${diff.length}${left ? `（${left} 筆待選）` : ''}` : '', hist.length ? `舊版本 ${hist.length}` : ''].filter(Boolean).join('・')}</small></span>
         <span class="setchev${open ? ' up' : ''}">${ic('chev')}</span></div>
       ${open ? `<div class="rsitems">${diff.length > 1 ? `<div class="rsrow rsall"><span class="muted small">內容不同 ${diff.length} 筆</span><button type="button" class="btn tint sm" data-pickall="${c}|phone">全部保留目前</button><button type="button" class="btn tint sm" data-pickall="${c}|backup">全部使用備份</button></div>` : ''}${list.map(it => it.st === 'missing'
-        ? `<label class="rsrow"><input type="checkbox" data-k="${esc(it.key)}" ${m.sel.get(it.key) ? 'checked' : ''}><span class="rstx"><b>${esc(it.label)}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}${it.dup ? `<small class="rswarn">手機上已有相同內容（${esc(it.dup)}），全選時不會勾</small>` : ''}${(it.refs || []).some(r => r._gone) ? '<small class="rswarn">部分附件已不在備份裡</small>' : ''}</span></label>`
+        ? `<label class="rsrow"><input type="checkbox" data-k="${esc(it.key)}" ${m.sel.get(it.key) ? 'checked' : ''}><span class="rstx"><b>${esc(it.label)}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}${it.dup ? `<small class="rswarn">手機上已有相同內容（${esc(it.dup)}），全選時不會勾${it.mergeKey ? '；只想補照片的話，勾「照片與附件」裡的這份' : ''}</small>` : ''}${(it.refs || []).some(r => r._gone) ? '<small class="rswarn">部分附件已不在備份裡</small>' : ''}</span></label>`
         : !it.hist ? `<div class="rsrow rsdiff"><button type="button" class="rsdtx" data-cmp="${esc(it.key)}"><span class="rstx"><b>${esc(it.label)}</b><small>${esc(it.sub || '')}</small><small class="rslink">查看差異 ›</small></span></button>
             <div class="rsseg"><button type="button" data-pick="${esc(it.key)}|phone" class="${m.sel.get(it.key) === 'phone' ? 'on' : ''}">保留目前</button><button type="button" data-pick="${esc(it.key)}|backup" class="${m.sel.get(it.key) === 'backup' ? 'on' : ''}">使用備份</button></div></div>`
         : `<button type="button" class="rsrow" data-cmp="${esc(it.key)}"><span class="rstx"><b>${esc(it.label)}</b><small>${esc(it.sub || '')}</small></span>
