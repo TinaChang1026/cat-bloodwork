@@ -239,7 +239,37 @@ const careIsMed = s => s.icon === 'dropper' || /藥/.test(s.name || '');
 // v219 點藥（驅蟲藥）：完成時記成「點藥」類型的紀錄，和日常紀錄、日曆同一個名稱與圖示
 const careIsDrop = s => s.icon === 'dropper' || /點藥|驅蟲/.test(s.name || '');
 const careFor = (s, catId) => !(s.catIds || []).length || s.catIds.includes(catId);
-const nextCycle = s => (isCare(s) && s.cycleDays) ? addDays(s.lastDone || s.date || today(), +s.cycleDays) : null;
+/* v324 定期事項的排程（都是選填欄位，舊資料沒有就照原本「上次完成＋天數」）：
+   perDay＋times：每天多次（例如 08:00、20:00 點藥），cycleDays 視為 1；
+   sched 'plan'＋anchor：依原定排程（起始日＋每 N 天），提早或晚做都不改之後的日期；
+   paused：暫停提醒；endDate：這天之後結束 */
+const careTimes = s => (+s.perDay > 1 && Array.isArray(s.times)) ? s.times.filter(Boolean).slice().sort() : null;
+const careDoneOn = (s, d) => (s.history || []).filter(x => x === d).length;
+const careEnded = s => !!(s.endDate && s.endDate < today());
+const careOff = s => !!(s.paused || careEnded(s));
+function nextCycle(s) {
+  if (!isCare(s) || careOff(s)) return null;
+  const tm = careTimes(s), t = today();
+  let n = null;
+  if (tm) n = careDoneOn(s, t) < tm.length ? t : addDays(t, 1);
+  else if (s.cycleDays) {
+    const cyc = +s.cycleDays, base = s.lastDone || s.date || t;
+    if (s.sched === 'plan' && s.anchor) {
+      // 做的那天最接近哪一個排定日，就算完成了那一次；下一次是再下一個排定日
+      if (!s.lastDone) n = s.anchor;
+      else { const k = Math.round(daysBetween(s.anchor, s.lastDone) / cyc); n = k + 1 <= 0 ? s.anchor : addDays(s.anchor, (k + 1) * cyc); }
+    } else n = addDays(base, cyc);
+  }
+  if (n && s.endDate && n > s.endDate) return null;
+  return n;
+}
+// 每天多次：今天做了幾次、到現在該做幾次
+function careToday(s) {
+  const tm = careTimes(s);
+  if (!tm) return null;
+  const done = careDoneOn(s, today()), now = nowTime();
+  return { times: tm, done, due: tm.filter(x => x <= now).length, next: tm[done] || null };
+}
 // 補貨提醒：'cat' 同類別合計（貓砂預設）、'item' 這一款自己算、'tag' 同標籤合計（v151，標籤存在 s.tag）、'brand' 同類別同品牌合計（v152）、'none' 不提醒。舊資料沒有 lowBy
 const lowByOf = s => s.lowBy || (modeOf(s) === 'record' ? 'none' : isCare(s) ? 'item' : s.cat === 'litter' ? 'cat' : 'item');
 const supName = s => [s.brand, s.name].filter(Boolean).join(' ');
@@ -396,8 +426,10 @@ function supplyStatus(s) {
     if (d < 0) out.push({ lv: 'bad', icon: 'alert', text: `開封已超過 ${s.openDays} 天` });
     else if (d <= Math.max(1, Math.round(s.openDays * 0.15))) out.push({ lv: 'warn', cls: 'bad', icon: 'clock', text: d === 0 ? '開封後今天要用完' : `開封後 ${d} 天內要用完` });
   }
-  const nx = nextCycle(s);
-  if (nx) {
+  const nx = nextCycle(s), ct = careToday(s);
+  if (ct && !careOff(s)) {
+    if (ct.done < ct.due) out.push({ lv: ct.due - ct.done > 1 || ct.done === 0 && ct.due === ct.times.length ? 'bad' : 'warn', icon: 'cycle', text: `今天還有 ${ct.due - ct.done} 次沒完成` });
+  } else if (nx) {
     const d = daysBetween(t, nx);
     if (d < 0) out.push({ lv: 'bad', icon: 'cycle', text: `已超過 ${-d} 天，該處理了` });
     else if (d <= 3) out.push({ lv: 'warn', icon: 'cycle', text: d === 0 ? '今天要處理' : `${d} 天後要處理` });
@@ -456,6 +488,7 @@ function stockRow(s, catsById, ttot = {}, btot = {}) {
 }
 
 function careCard(s) {
+  if (careOff(s) || careTimes(s)) return careCard2(s);
   const nx = nextCycle(s), st = supplyStatus(s), d = nx ? daysBetween(today(), nx) : null;
   const passed = Math.max(0, daysBetween(s.lastDone || s.date || today(), today())), cyc = +s.cycleDays || 0;
   const pct = cyc ? Math.min(100, passed / cyc * 100) : 0;
@@ -469,7 +502,7 @@ function careCard(s) {
   const other = st.filter(x => x.icon !== 'cycle');
   return `<div class="card sup care ccard ${lv}" data-id="${s.id}">
     <a class="supmain" href="#/supply/${s.id}/edit">${supIcon(s)}
-      <div class="supname"><b>${esc(s.name)}</b><div class="muted small">每 ${fmtNum(s.cycleDays)} 天一次</div></div>
+      <div class="supname"><b>${esc(s.name)}</b><div class="muted small">每 ${fmtNum(s.cycleDays)} 天一次${s.sched === 'plan' ? '・照原定排程' : ''}${s.endDate ? `・到 ${sDate(s.endDate)}` : ''}</div></div>
       ${dv ? `<span class="cdue ${lv}"><small>${dl}</small><span class="cdv">${dv}</span></span>` : ''}</a>
     <div class="cprog ${lv}"><i style="width:${pct.toFixed(0)}%"></i></div>
     <div class="cfoot"><div class="cdates">
@@ -478,6 +511,25 @@ function careCard(s) {
         ${info ? `<div class="muted small">${info}</div>` : ''}
         ${other.length ? `<div class="sbad">${badgesHTML(other)}</div>` : ''}</div>
       <button type="button" class="cdbtn ${lv ? 'due' : ''}" data-act="done">標記完成</button></div>
+  </div>`;
+}
+
+// v324 每天多次、暫停、已結束的卡片
+function careCard2(s) {
+  const ct = careToday(s), off = careOff(s), st = supplyStatus(s);
+  const lv = off ? '' : st.some(x => x.lv === 'bad') ? 'bad' : st.some(x => x.lv === 'warn') ? 'warn' : '';
+  const freq = ct ? `每天 ${ct.times.length} 次・${ct.times.join('、')}` : `每 ${fmtNum(s.cycleDays)} 天一次`;
+  const right = off ? `<span class="cdue off"><small>${careEnded(s) ? '已結束' : '已暫停'}</small></span>`
+    : `<span class="cdue ${lv}"><small>今天</small><span class="cdv"><b>${ct.done}</b><span>/${ct.times.length} 次</span></span></span>`;
+  const line = off ? (careEnded(s) ? `${sDate(s.endDate)} 結束` : '暫停中，不會提醒')
+    : ct.next ? `下一次 ${ct.next}` : `今天都完成了・明天 ${ct.times[0]}`;
+  return `<div class="card sup care ccard ${lv} ${off ? 'off' : ''}" data-id="${s.id}">
+    <a class="supmain" href="#/supply/${s.id}/edit">${supIcon(s)}
+      <div class="supname"><b>${esc(s.name)}</b><div class="muted small">${freq}</div></div>${right}</a>
+    ${off ? '' : `<div class="cprog ${lv}"><i style="width:${(Math.min(1, ct.done / ct.times.length) * 100).toFixed(0)}%"></i></div>`}
+    <div class="cfoot"><div class="cdates"><div class="cnext">${line}</div>
+        ${s.lastDone ? `<div class="muted small">上次 ${sDate(s.lastDone)}</div>` : ''}</div>
+      ${careEnded(s) ? '' : off ? `<button type="button" class="cdbtn" data-act="resume">恢復提醒</button>` : `<button type="button" class="cdbtn ${lv ? 'due' : ''}" data-act="done">標記完成</button>`}</div>
   </div>`;
 }
 
@@ -538,8 +590,9 @@ async function viewSupplies(q) {
     h += `<p class="suplinks"><a class="linkbtn small" href="#/supplies/cats?from=${encodeURIComponent('#/supplies?tab=stock')}">編輯類別</a><a class="linkbtn small" href="#/supplies/names?from=${encodeURIComponent('#/supplies?tab=stock')}">編輯名稱</a></p>`;
     h += `<a class="fab" href="#/supply/new">＋ 新增品項</a>`;
   } else {
-    const list = careAll.filter(mine).sort((a, b) => (nextCycle(a) || '9999').localeCompare(nextCycle(b) || '9999') || a.name.localeCompare(b.name, 'zh-Hant'));
-    h += list.length ? list.map(careCard).join('') : `<div class="empty"><div class="big">${ic('cycle')}</div>還沒有定期事項<br>例如全盆換砂、換飲水機濾心，<br>時間到了會提醒</div>`;
+    const all2 = careAll.filter(mine).sort((a, b) => (nextCycle(a) || (a.paused ? '9998' : '9999')).localeCompare(nextCycle(b) || (b.paused ? '9998' : '9999')) || a.name.localeCompare(b.name, 'zh-Hant'));
+    const list = all2.filter(x => !careEnded(x)), ended = all2.filter(careEnded);
+    h += list.length ? list.map(careCard).join('') + (ended.length ? `<details class="cended"><summary class="muted small">已結束（${ended.length}）</summary>${ended.map(careCard).join('')}</details>` : '') : ended.length ? `<details class="cended" open><summary class="muted small">已結束（${ended.length}）</summary>${ended.map(careCard).join('')}</details>` : `<div class="empty"><div class="big">${ic('cycle')}</div>還沒有定期事項<br>例如全盆換砂、換飲水機濾心，<br>時間到了會提醒</div>`;
     h += `<p class="muted small" style="text-align:center">疫苗及點藥請到各隻貓咪的總覽管理</p>`;
     h += `<a class="fab" href="#/supply/new?t=care">＋ 新增事項</a>`;
   }
@@ -554,6 +607,7 @@ async function viewSupplies(q) {
     ev.preventDefault(); ev.stopPropagation();
     const id = b.closest('.sup').dataset.id, s = await dbGet('supplies', id), act = b.dataset.act;
     if (act === 'done') return openCareDone(s, () => viewSupplies(q));
+    if (act === 'resume') { delete s.paused; await dbPut('supplies', s); toast(`已恢復提醒，下次 ${sDate(nextCycle(s))}`); return viewSupplies(q); }
     if (act === 'restock') return openRestock(s, () => viewSupplies(q));
     if (act === 'use' && (canOpenCat(s.cat) || s.openedAt)) return openUseSheet(s, () => viewSupplies(q), { catLow, tagLow, brandLow });
     if (act === 'use') {   // 不記開封的類別：直接扣 1
@@ -727,7 +781,7 @@ async function openCareDone(s, after) {
   ov.className = 'sheet-ov';
   ov.innerHTML = `<form class="sheet cdone" role="dialog" aria-label="${esc(s.name)}完成"><div class="grab"></div>
     <h2 style="margin:0 0 4px">${esc(s.name)}・完成</h2>
-    <p class="muted small" style="margin:0 0 12px">記錄實際做的日期，下次會從這天開始算</p>
+    <p class="muted small" style="margin:0 0 12px">${careTimes(s) ? `今天已完成 ${careDoneOn(s, today())} / ${careTimes(s).length} 次` : s.sched === 'plan' ? '記錄實際做的日期，下次照原定排程' : '記錄實際做的日期，下次會從這天開始算'}</p>
     <div class="frow" style="border-top:0"><span>日期<br><small class="muted" id="cdnext"></small></span><input type="date" name="date" value="${today()}" max="${today()}" required></div>
     ${cats.length ? `<div class="flabel">記到紀錄</div>
       <div class="chips reccats">${cats.map(c => `<button type="button" class="chipbtn ${recSel.has(c.id) ? 'on' : ''}" data-rc="${c.id}">${esc(c.name)}</button>`).join('')}</div>
@@ -747,7 +801,8 @@ async function openCareDone(s, after) {
   recHint();
   const sync = () => {
     const d = f.elements.namedItem('date').value || today();
-    $('#cdnext', ov).textContent = `下次 ${sDate(addDays(d, +s.cycleDays || 30))}`;
+    const nx2 = nextCycle({ ...s, lastDone: !s.lastDone || d >= s.lastDone ? d : s.lastDone, history: [...(s.history || []), d] });
+    $('#cdnext', ov).textContent = nx2 ? `下次 ${sDate(nx2)}` : '';
     const hint = $('#usehint', ov);
     if (!hint) return;
     if (!ck) { hint.textContent = '本次不扣除庫存'; return; }
@@ -798,7 +853,7 @@ async function openCareDone(s, after) {
       const x = await dbGet('supplies', u.id);
       if (x) { const parts = takeParts(x, u.qty); addMove(x, { kind: 'care', date: d, qty: -u.qty, parts, note: s.name }); await dbPut('supplies', x); }
     }
-    let msg = `已完成，下次 ${sDate(nextCycle(cur))}`;
+    let msg = nextCycle(cur) ? `已完成，下次 ${sDate(nextCycle(cur))}` : '已完成';
     if (useOwn) msg += `，備品剩 ${fmtNum(cur.stock)} ${cur.unit || ''}`;
     if (ck && used.length) {
       const t = catTotals(await dbAll('supplies'), catLow)[ck];
@@ -1334,10 +1389,23 @@ function careForm(s, isNew, cats, q) {
         <button type="button" class="chipbtn ${s.preset === 'blank' ? 'on' : ''}" data-p="blank">${icOf('shapes', 'ic-s')} 自訂</button></div>` : ''}
     <div class="card">
       ${photoPick(photo, tileIcon(), `<input name="care_nm" required value="${esc(s.name)}" placeholder="名\u200b稱，例如：全盆換砂" class="bigname" autocomplete="off" autocorrect="off" spellcheck="false"><small class="muted small">點擊圖示更換圖案或照片</small>`)}
-      <div class="frow" style="margin-top:8px"><span>多久一次</span>${stepperHTML('cycleDays', s.cycleDays ?? 30, '天', { label: '週期天數', fixed: 1 })}</div>
-      <div class="chips" style="margin:2px 0 10px">${[7, 14, 30, 35, 60, 90].map(n => `<button type="button" class="chipbtn" data-days="${n}">${n} 天</button>`).join('')}</div>
+      <nav class="seg segc cfreq" style="margin-top:10px"><button type="button" data-fq="days">每隔幾天</button><button type="button" data-fq="day">每天多次</button></nav>
+      <div id="fqdays">
+        <div class="frow" style="margin-top:8px"><span>多久一次</span>${stepperHTML('cycleDays', careTimes(s) ? 30 : s.cycleDays ?? 30, '天', { label: '週期天數', fixed: 1 })}</div>
+        <div class="chips" style="margin:2px 0 10px">${[7, 14, 30, 35, 60, 90].map(n => `<button type="button" class="chipbtn" data-days="${n}">${n} 天</button>`).join('')}</div>
+        <div class="frow"><span>下次日期怎麼算</span><select name="sched"><option value="done">從實際完成日起算</option><option value="plan" ${s.sched === 'plan' ? 'selected' : ''}>照原定排程</option></select></div>
+        <div class="frow" id="anchorw"><span>排程起始日<br><small class="muted">之後每 N 天一次，提早或晚做都不改</small></span><input type="date" name="anchor" value="${esc(s.anchor || s.lastDone || today())}"></div>
+      </div>
+      <div id="fqday" hidden>
+        <div class="frow" style="margin-top:8px"><span>每天幾次</span>${stepperHTML('perDay', careTimes(s)?.length || 2, '次', { label: '每天次數', fixed: 1 })}</div>
+        <div class="ctimes" id="ctimes"></div>
+      </div>
       <div class="frow"><span>上次執行的日期</span><input type="date" name="lastDone" value="${esc(s.lastDone || today())}" max="${today()}"></div>
       <div class="preview" id="cycprev"></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <label class="check"><input type="checkbox" name="paused" ${s.paused ? 'checked' : ''}> 暫停提醒<small class="muted" style="margin-left:6px">例如療程中斷、外出寄宿</small></label>
+      ${dateRow('結束日期（選填）', 'endDate', s.endDate || '', '例如點藥療程到哪天，之後不再提醒')}
     </div>
     <p class="muted small" style="margin:4px 4px 12px">完成事項時，可選擇本次使用的用品（例如哪一款貓砂、幾包），系統將同步扣除庫存。</p>
     ${catsNoteHTML(s, cats)}
@@ -1348,15 +1416,33 @@ function careForm(s, isNew, cats, q) {
   </form>`, { title: isNew ? '新增定期事項' : '編輯定期事項', back: '#/supplies?tab=care' });
 
   const f = $('#f'), el = n => f.elements.namedItem(n);
+  let fq = careTimes(s) ? 'day' : 'days', times = careTimes(s) || ['08:00', '20:00'];
+  const DEF_T = ['08:00', '20:00', '12:00', '16:00', '22:00', '06:00'];
+  const drawTimes = () => {
+    const n = Math.min(6, Math.max(2, numOf(el('perDay').value) || 2));
+    while (times.length < n) times.push(DEF_T.find(x => !times.includes(x)) || '12:00');
+    times = times.slice(0, n);
+    $('#ctimes').innerHTML = times.map((t, i) => `<div class="frow"><span>第 ${i + 1} 次</span><input type="time" data-ti="${i}" value="${t}"></div>`).join('');
+    $$('#ctimes [data-ti]').forEach(inp => inp.onchange = () => { times[+inp.dataset.ti] = inp.value; sync(); });
+  };
+  const draft = () => ({ ...s, mode: 'cycle', cycleDays: fq === 'day' ? 1 : numOf(el('cycleDays').value), lastDone: el('lastDone').value, perDay: fq === 'day' ? times.length : null, times: fq === 'day' ? times : null,
+    sched: el('sched').value, anchor: el('anchor').value, paused: el('paused').checked, endDate: el('endDate').value });
   const sync = () => {
     const days = numOf(el('cycleDays').value), last = el('lastDone').value;
-    $('#cycprev').textContent = days > 0 && last ? `下次：${sDate(addDays(last, days))}（${dueTxt(addDays(last, days))}）` : '';
+    $$('[data-fq]', f).forEach(b => b.classList.toggle('on', b.dataset.fq === fq));
+    $('#fqdays').hidden = fq !== 'days'; $('#fqday').hidden = fq !== 'day';
+    $('#anchorw').hidden = el('sched').value !== 'plan';
+    if (fq === 'day' && $$('#ctimes [data-ti]').length !== Math.min(6, Math.max(2, numOf(el('perDay').value) || 2))) drawTimes();
+    const d = draft(), nx = nextCycle(d);
+    $('#cycprev').textContent = d.paused ? '暫停中，不會提醒' : careEnded(d) ? '已過結束日期，不會提醒' : fq === 'day' ? `每天 ${times.slice().sort().join('、')}` : nx ? `下次：${sDate(nx)}（${dueTxt(nx)}）` : days > 0 && last ? '已到結束日期' : '';
     $$('[data-days]', f).forEach(b => b.classList.toggle('on', +b.dataset.days === days));
     // 備品欄位已拿掉（v112）；舊資料的 stock／lowAt／unit 保留不動
     $('#savehint').textContent = el('care_nm').value.trim() ? '' : '請先填名稱';
   };
   wireForm(f, sync);
   $$('[data-days]', f).forEach(b => b.onclick = () => { el('cycleDays').value = b.dataset.days; sync(); });
+  $$('[data-fq]', f).forEach(b => b.onclick = () => { fq = b.dataset.fq; if (fq === 'day') drawTimes(); sync(); });
+  if (fq === 'day') drawTimes();
   const showTile = wirePhoto(() => photo, p => { photo = p; }, tileIcon);
   // v274 拿掉「圖案 · 更換」那一列：點大圖示（右下角小鉛筆）一律開圖案選擇，最後一格「自己的照片」開照片圖庫／拍照／選擇檔案；選系統圖案時換掉照片
   $('#pv').classList.add('icedit'); $('#pv').title = '點擊圖示更換'; $('#pv').setAttribute('aria-label', '點擊圖示更換');
@@ -1378,7 +1464,14 @@ function careForm(s, isNew, cats, q) {
     for (const k of ['name', 'lastDone', 'note']) o[k] = str(k === 'name' ? 'care_nm' : k);
     for (const k of ['cycleDays']) o[k] = numOrNull(str(k));
     if (!o.name) return toast('請先填名稱');
+    if (fq === 'day') {
+      if (new Set(times).size < times.length) return toast('有重複的時間');
+      o.cycleDays = 1; o.perDay = times.length; o.times = times.slice().sort();
+    } else { delete o.perDay; delete o.times; }
     if (!(o.cycleDays > 0)) return toast('請設定多久一次');
+    if (fq === 'days' && str('sched') === 'plan') { o.sched = 'plan'; o.anchor = str('anchor') || o.lastDone || today(); } else { delete o.sched; delete o.anchor; }
+    if (fd.get('paused')) o.paused = true; else delete o.paused;
+    if (str('endDate')) o.endDate = str('endDate'); else delete o.endDate;
     o.mode = 'cycle'; o.catIds = catIdsOf(fd, s); o.photo = photo; o.icon = icon;
     delete o.preset;
     await dbPut('supplies', o); toast('已儲存');

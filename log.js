@@ -360,7 +360,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     await saveEventMedia(e, media);
     if (dup !== 'new') await replaceOldEvent(dup.id, e.id, !hasMedia);
     close(); toast(dup !== 'new' ? '已取代舊紀錄' : '已儲存');
-    if (!existing && (e.type === 'med' || e.type === 'deworm') && !e.care) await askCareDone(e);
+    if (!existing && !e.care) await askCareDone(e);
     route();
   };
 }
@@ -455,12 +455,29 @@ function openOptEditor(g, label, done) {
   };
 }
 
-// 記用藥時，這隻貓有 3 天內到期（或過期）的點藥這類定期事項，問要不要一起標記已完成（v209）
+// 記了紀錄時，這隻貓（或共用）有對得上、快到期的定期事項，問要不要一起標記完成（v209；v324 所有類型都問）：
+// 點藥↔點藥事項、用藥↔名稱有藥的事項，其他看名稱：紀錄的標題或清潔項目和事項名稱相同或互相包含（例如清潔「全盆換砂」↔ 事項「全盆換砂」）
+function careMatch(s, e) {
+  if (e.type === 'deworm') return careIsDrop(s);
+  if (e.type === 'med') return careIsMed(s) && !careIsDrop(s);
+  const nm = String(s.name || '').trim();
+  if (!nm) return false;
+  return [e.title, ...(e.tags || [])].map(w => String(w || '').trim()).filter(w => w.length >= 2 && w !== '其他')
+    .some(w => w === nm || nm.includes(w) || w.includes(nm));
+}
 async function askCareDone(e) {
-  const list = (await dbAll('supplies')).filter(s => isCare(s) && (e.type === 'deworm' ? careIsDrop(s) : careIsMed(s)) && careFor(s, e.catId) && nextCycle(s)
-    && daysBetween(today(), nextCycle(s)) <= 3 && (!s.lastDone || s.lastDone < e.date));
+  const list = (await dbAll('supplies')).filter(s => {
+    if (!isCare(s) || careOff(s) || !careFor(s, e.catId) || !careMatch(s, e)) return false;
+    const ct = careToday(s);
+    if (ct) return e.date === today() && ct.done < ct.times.length;
+    const nx = nextCycle(s);
+    return nx && daysBetween(today(), nx) <= 3 && (!s.lastDone || s.lastDone < e.date);
+  });
   for (const s of list) {
-    if (!await askConfirm(`定期事項的「${s.name}」${vaxDueTxt(nextCycle(s)).replace('就是今天', '今天到期')}，要一起標記完成嗎？\n下次會從 ${sDate(e.date)} 開始算。`, { ok: '標記完成', cancel: '不用' })) continue;
+    const ct = careToday(s);
+    const msg = ct ? `定期事項的「${s.name}」今天已完成 ${ct.done} / ${ct.times.length} 次，要把這次算進去嗎？`
+      : `定期事項的「${s.name}」${vaxDueTxt(nextCycle(s)).replace('就是今天', '今天到期')}，要一起標記完成嗎？\n${s.sched === 'plan' ? '下次照原定排程。' : `下次會從 ${sDate(e.date)} 開始算。`}`;
+    if (!await askConfirm(msg, { ok: '標記完成', cancel: '不用' })) continue;
     const cur = await dbGet('supplies', s.id);
     if (!cur) continue;
     if (!cur.lastDone || e.date >= cur.lastDone) cur.lastDone = e.date;
