@@ -2055,3 +2055,6 @@ button.evrow { width: 100%; background: none; border: 0; border-top: 1px solid v
 
 /* v262／v263 物品卡片圖案和文字之間的間隙 10 → 14 → 16px（使用者要求） */
 .srow.scard .supmain { gap: 16px; }
+
+/* v265 日常管理卡片內距 ×1.2（使用者要求：上 14→17、左右 16→19、下 12→14px） */
+.care.ccard { padding: 17px 19px 14px; }
