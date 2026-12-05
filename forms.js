@@ -183,13 +183,12 @@ async function viewEventDetail(id, q = new URLSearchParams()) {
       ${e.type === 'vaccine' && e.nextDate ? `<div class="muted">下次 ${fmtDate(e.nextDate)}</div>` : ''}
       ${sm && sm !== e.title ? `<div class="muted">${esc(sm)}</div>` : ''}</div></div>
     <div class="card"><h3>${esc(nl)}</h3>
-      ${e.note ? (e.type === 'visit' ? visitNoteHTML(e.note, e.date) : `<div class="evnote">${esc(e.note)}</div>`) : `<div class="muted">沒有填寫${esc(nl)}，按下方「編輯」可以補上。</div>`}</div>
+      ${e.note ? (e.type === 'visit' ? visitNoteHTML(e.note, e.date) : `<div class="evnote">${esc(e.note)}</div>`) : `<div class="muted">沒有填寫${esc(nl)}，按右上角「編輯」可以補上。</div>`}</div>
     ${media.length ? `<div class="card"><h3>附件</h3><div class="photos repph">${media.map(p => attThumb(p)).join('')}</div>
       <div class="muted small" style="margin-top:8px">點縮圖可以放大查看${media.length > 1 ? '，左右滑換張' : ''}</div></div>` : ''}
     ${dayReps.length ? `<div class="card linkcard"><h3>同一天的檢查報告</h3>${dayReps.map(r => repLinkRow(r, self)).join('')}</div>` : ''}
-    ${sameDay.length ? `<div class="card"><h3>同一天的紀錄</h3>${sameDay.map(eventRow).join('')}</div>` : ''}
-    <div class="savebar editbar"><span>要刪除這筆，請按「編輯」，刪除在編輯頁最下方</span><a class="btn primary editbtn" href="#/event/${e.id}/edit?from=view">${ic('pencil', 'ic-s')} 編輯</a></div>`,
-    { title: `${c.name} · ${t.label}`, back: from || catURL(e.catId, { tab: 'calendar', day: e.date }) });
+    ${sameDay.length ? `<div class="card"><h3>同一天的紀錄</h3>${sameDay.map(eventRow).join('')}</div>` : ''}`,
+    { title: `${c.name} · ${t.label}`, back: from || catURL(e.catId, { tab: 'calendar', day: e.date }), action: { href: `#/event/${e.id}/edit?from=view`, label: '編輯', icon: 'pencil' } });
   $('#app').querySelectorAll('.repph .ph').forEach(el => el.onclick = () => openAttachment(media.find(p => p.id === el.dataset.id), media));
 
 }
@@ -237,45 +236,37 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     <datalist id="pathlist">${PATHOGENS.map(p => `<option value="${esc(p.name)}">`).join('')}</datalist>
     <datalist id="resopts"><option value="陰性"><option value="陽性"><option value="弱陽性"><option value="正常"><option value="異常"></datalist>`;
 
-  const picks = auto => `<div class="btn3 btn2">
-      <label class="btn">${ic('camera')}拍照<input type="file" accept="image/*" capture="environment" hidden class="pick" data-auto="${auto}"></label>
-      <label class="btn">${ic('photo')}照片或檔案<input type="file" accept="image/*,application/pdf,.pdf,.txt,.csv,text/plain,text/csv" multiple hidden class="pick" data-auto="${auto}"></label>
-    </div>`;
-  const mode0 = archive ? 'file' : 'ocr';
+  const ACCEPT = 'image/*,application/pdf,.pdf,.txt,.csv,text/plain,text/csv';
+  const orow = (icon, t, sub, attrs = '', tag = 'button') => `<${tag} ${tag === 'button' ? 'type="button" ' : ''}class="orow" ${attrs}>${ic(icon)}<span><b>${t}</b><small>${sub}</small></span>${ic('chev', 'ochev')}`;
   render(`<form id="f" class="rform">
     <label class="kindrow"><span>報告類型<small id="kinddesc">${esc(repKind(r).desc || '')}</small></span><span class="kindsel"><select name="kind">${REPORT_KINDS.map(k => `<option value="${k.k}" ${k.k === (r.kind || 'blood') ? 'selected' : ''}>${k.label}</option>`).join('')}</select>${ic('chev')}</span></label>
     <section id="step1" ${id ? 'hidden' : ''}>
       <div id="draftbar"></div>
-      <nav class="seg segc">${[['ocr', 'OCR'], ['sc', '捷徑'], ['file', '僅存檔']].map(([k, l]) => `<button type="button" data-mode="${k}" class="${k === mode0 ? 'on' : ''}">${l}</button>`).join('')}</nav>
-      <div class="ipane" data-pane="sc" ${mode0 === 'sc' ? '' : 'hidden'}>
-        <div class="ptitle">iPhone 捷徑辨識<small>使用 iPhone 內建文字辨識，支援多張照片</small></div>
-        <div class="two"><a class="btn" id="runsc" href="shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}">${ic('photo')}① 選擇照片</a><button type="button" class="btn primary" id="pastenow">${ic('download')}② 匯入結果</button></div>
-        <div class="hint">捷徑跑完後返回這裡，按「匯入結果」。</div>
-        <button type="button" class="linkbtn" id="scset">${ic('gear')}捷徑設定</button>
+      <div class="ipane autopane">
+        <div class="ptitle">自動辨識<small>照片或 PDF 在手機上辨識，不會上傳</small></div>
+        <label class="btn primary block clipbtn">${ic('clip')}選擇照片或檔案<input type="file" accept="${ACCEPT}" multiple hidden class="pick" data-auto="1"></label>
+        <div class="hint">可以拍照、從相簿或檔案選。多頁報告一次選多張，結果會合併。</div>
       </div>
-      <div class="ipane" data-pane="ocr" ${mode0 === 'ocr' ? '' : 'hidden'}>
-        <div class="ptitle">OCR 自動辨識<small>在手機上辨識照片或 PDF，照片不會上傳・第一次使用需網路下載辨識元件</small></div>
-        ${picks(1)}
-        <div class="hint">多頁報告可一次選多張，結果會合併。</div>
-      </div>
-      <div class="ipane" data-pane="file" ${mode0 === 'file' ? '' : 'hidden'}>
-        <div class="ptitle">僅存檔<small>不辨識內容，只把照片或 PDF 附在報告裡</small></div>
-        ${picks(0)}
-        <div class="hint">多頁報告可一次選多張，會存在同一份報告。</div>
-      </div>
-      <div id="prog" class="note" hidden></div>
-      <details class="moreopt">
-        <summary>${ic('more')}其他方式：醫院 PDF、貼上文字、手動輸入${ic('chev', 'chev')}</summary>
-        <a class="orow" href="#/import?cat=${encodeURIComponent(r.catId)}">${ic('hospital')}醫院提供的 PDF（檢驗報告、門診病歷，可一次匯入多份）</a>
-        <button type="button" class="orow" data-other="paste">${ic('paste')}貼上報告文字</button>
+      <div id="prog" hidden></div>
+      <div class="sethd">其他新增方式</div>
+      <div class="olist">
+        ${orow('hospital', '匯入醫院 PDF', '醫院提供的檢驗報告、門診病歷，可一次匯入多份', `href="#/import?cat=${encodeURIComponent(r.catId)}"`, 'a')}</a>
+        ${orow('paste', '貼上報告文字', '照片的「原況文字」拷貝後貼上', 'data-other="paste"')}</button>
         <div class="opane" data-pane="paste" hidden>
           <div class="hint">在「照片」打開報告 → 點「原況文字」→ 全選、拷貝，再貼到下面。可以一頁一頁貼，結果會合併。</div>
           <textarea id="pastetxt" placeholder="在這裡貼上報告文字" autocomplete="off"></textarea>
           <div class="two"><button type="button" class="btn" id="pasteclip">從剪貼簿貼上</button><button type="button" class="btn primary" id="pastego">辨識文字</button></div>
         </div>
-        <button type="button" class="orow" data-other="manual">${ic('pencil')}手動輸入檢驗數值</button>
-      </details>
-      <div class="savebar nextbar"><button type="button" class="btn primary" id="tonext">${id ? '回到報告內容' : '下一步'} ›</button></div>
+        ${orow('wand', 'iPhone 捷徑', '用 iPhone 內建的文字辨識，再匯入結果', 'data-other="sc"')}</button>
+        <div class="opane" data-pane="sc" hidden>
+          <div class="two"><a class="btn" id="runsc" href="shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}">${ic('photo')}① 選擇照片</a><button type="button" class="btn primary" id="pastenow">${ic('download')}② 匯入結果</button></div>
+          <div class="hint">捷徑跑完後返回這裡，按「匯入結果」。</div>
+          <button type="button" class="linkbtn" id="scset">${ic('gear')}捷徑設定</button>
+        </div>
+        ${orow('pencil', '手動輸入', '自己填寫檢驗數值', 'data-other="manual"')}</button>
+        ${orow('folder', '僅儲存原始報告', '不辨識，只把照片或 PDF 附在報告裡', '', 'label')}<input type="file" accept="${ACCEPT}" multiple hidden class="pick" data-auto="0"></label>
+      </div>
+      ${id ? '<div class="savebar nextbar"><button type="button" class="btn primary" id="tonext">回到報告內容 ›</button></div>' : ''}
     </section>
     <section id="step2" ${id ? '' : 'hidden'}>
       <div class="stephead"><h2>${id ? '報告內容' : '確認結果'}</h2><button type="button" class="linkbtn" id="toimp">${ic('plus')}繼續匯入</button></div>
@@ -343,7 +334,17 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   let shownum = false;
   $('#shownum').onclick = () => { shownum = true; placeExtras(); };
   drawExtras(); placeExtras();
-  $('select[name=kind]').onchange = () => { placeExtras(); $('#kinddesc').textContent = repKind({ kind: $('select[name=kind]').value }).desc || ''; };
+  let kindTouched = false;   // 使用者自己選過類型：草稿恢復、預設值都不能蓋掉
+  const onKind = () => { placeExtras(); $('#kinddesc').textContent = repKind({ kind: $('select[name=kind]').value }).desc || ''; };
+  $('select[name=kind]').onchange = () => {
+    kindTouched = true; onKind();
+    if (!id) {   // 新增報告：類型放進網址（不觸發換頁），App 被系統關掉、重新載入後仍是這個類型
+      const [path, qs] = location.hash.split('?'), u = new URLSearchParams(qs || '');
+      u.set('kind', $('select[name=kind]').value); u.delete('draft');
+      try { history.replaceState(history.state, '', path + '?' + u); } catch {}
+    }
+    saveDraft();
+  };
 
   // 兩個步驟：匯入 → 確認結果。只是切換顯示，已填的資料都留著
   const goStep = n => {
@@ -351,57 +352,48 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     window.scrollTo(0, 0);
   };
   $('#toimp').onclick = () => goStep(1);
-  $('#tonext').onclick = () => goStep(2);
+  if ($('#tonext')) $('#tonext').onclick = () => goStep(2);
   if (id) $('#del').onclick = async () => {
     if (!await askConfirm(`確定刪除 ${fmtDate(r.date)} 的報告？（附件一起刪除）`, { ok: '刪除', danger: true })) return;
     await deleteReport(id); toast('已刪除'); { const b = backTo(catURL(r.catId, { tab: 'reports', view: 'list' }), id); goReplace(/view=paged/.test(b) ? catURL(r.catId, { tab: 'reports', view: 'list' }) : b); }
   };
-  // 匯入方式：捷徑｜OCR｜僅存檔
-  $$('[data-mode]').forEach(b => b.onclick = () => {
-    $$('[data-mode]').forEach(o => o.classList.toggle('on', o === b));
-    $$('.ipane').forEach(p => p.hidden = p.dataset.pane !== b.dataset.mode);
-  });
   $('#scset').onclick = openShortcutHelp;
   $$('[data-other]').forEach(b => b.onclick = () => {
     if (b.dataset.other === 'manual') { shownum = true; placeExtras(); return goStep(2); }
-    const p = $('.opane[data-pane=paste]'); p.hidden = !p.hidden;
-    if (!p.hidden) $('#pastetxt').focus();
+    const k = b.dataset.other, p = $(`.opane[data-pane=${k}]`); p.hidden = !p.hidden;
+    b.classList.toggle('on', !p.hidden);
+    $$('.opane').forEach(o => { if (o !== p) { o.hidden = true; $(`[data-other=${o.dataset.pane}]`).classList.remove('on'); } });
+    if (!p.hidden && k === 'paste') $('#pastetxt').focus();
   });
 
   const phs = $('#phs'), status = $('#status'), prog = $('#prog');
   const setStatus = (html, cls = '') => { status.hidden = !html; status.className = 'note ' + cls; status.innerHTML = html; };
   const setProg = (html, cls = '') => { prog.hidden = !html; prog.className = 'note ' + cls; prog.innerHTML = html; };
-  // 辨識進度：文字＋進度條＋經過時間。PaddleOCR 認字時沒有百分比，用經過時間估計、慢慢往前，畫面不會停住
-  const PHASES = [[/下載辨識模型/, .06, .4], [/載入辨識模型/, .06, .3], [/準備下載/, .01, .03], [/讀取 PDF|處理照片/, 0, .08],
-    [/改用另一個/, .3, .5], [/尋找報告日期/, .88, .97], [/辨識文字/, .3, .95]];
+  // 辨識進度（v195）：只顯示真的知道的：目前步驟、第幾張；有百分比（下載模型、Tesseract）才畫進度，沒有就顯示不確定的流動條，不用時間假裝前進
   const P = { on: false, timer: 0 };
   const progTick = () => {
     if (!P.on || !prog.firstChild) return;
-    const k = P.pct != null ? P.pct : 1 - Math.exp(-(Date.now() - P.t) / 7000);
-    // 第一次下載模型是最久的一段：佔整條的 40%；之後每張照片平分剩下的部分
-    const f = /下載辨識模型/.test(P.msg) ? .02 + .38 * (P.pct || 0) : P.base + (1 - P.base) * (P.i + P.lo + (P.hi - P.lo) * Math.min(1, k)) / P.n;
-    P.shown = Math.max(P.shown, Math.min(.99, f));
-    $('.pmsg', prog).textContent = (P.tag ? P.tag + '：' : '') + P.msg;
+    $('.pmsg', prog).textContent = P.msg;
+    $('.pstep', prog).textContent = P.n > 1 ? `第 ${P.i + 1} / ${P.n} 個檔案` : '';
     const s = Math.round((Date.now() - P.t0) / 1000);
     $('.ptime', prog).textContent = s < 3 ? '' : s < 60 ? `${s} 秒` : `${Math.floor(s / 60)} 分 ${s % 60} 秒`;
-    $('.pbar i', prog).style.width = (P.shown * 100).toFixed(1) + '%';
+    const bar = $('.pbar', prog);
+    bar.classList.toggle('ind', P.pct == null);
+    $('i', bar).style.width = P.pct == null ? '' : (P.pct * 100).toFixed(1) + '%';
   };
   const progStart = n => {
-    Object.assign(P, { on: true, i: 0, n, tag: '', base: 0, lo: 0, hi: .08, pct: null, t: Date.now(), t0: Date.now(), shown: 0, msg: '準備中…' });
+    Object.assign(P, { on: true, i: 0, n, pct: null, t0: Date.now(), msg: '準備中…' });
     prog.hidden = false; prog.className = 'ocrprog';
     prog.innerHTML = `<div class="prow"><span class="spin" aria-hidden="true"></span><b class="pmsg"></b><span class="ptime"></span></div>
-      <div class="pbar"><i></i></div>
-      <small>辨識時請停留在這個畫面。切到其他 App 會暫停，回來後會繼續；如果 App 被系統關掉，再打開時會從中斷的那一張接著辨識。</small>`;
-    clearInterval(P.timer); P.timer = setInterval(progTick, 250); progTick();
-    prog.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      <div class="pbar ind"><i></i></div><div class="pstep"></div>
+      <small>辨識時請停留在這個畫面。切到其他 App 會暫停；如果 App 被系統關掉，再打開時可以選擇用省記憶體模式接著辨識。</small>`;
+    clearInterval(P.timer); P.timer = setInterval(progTick, 1000); progTick();
+    prog.scrollIntoView({ block: 'nearest' });
   };
-  const progFile = (i, tag) => Object.assign(P, { i, tag, lo: 0, hi: .08, pct: null, t: Date.now() });
+  const progFile = i => { Object.assign(P, { i, pct: null, msg: '準備中…' }); progTick(); };
   const progMsg = (msg, pct) => {
-    if (/下載辨識模型/.test(P.msg) && !/下載辨識模型/.test(msg)) P.base = P.shown;
-    const ph = PHASES.find(([re]) => re.test(msg));
-    if (ph && (ph[1] !== P.lo || ph[2] !== P.hi)) Object.assign(P, { lo: ph[1], hi: ph[2], t: Date.now() });
     const m = pct == null && /辨識文字中… (\d+)%/.exec(msg);   // Tesseract 有百分比
-    P.pct = pct != null ? pct : m ? m[1] / 100 : null;
+    P.pct = pct != null && isFinite(pct) ? Math.max(0, Math.min(1, pct)) : m ? m[1] / 100 : null;
     P.msg = msg.replace(/…\s*\d+%$/, '…'); progTick();
   };
   const progEnd = () => { P.on = false; clearInterval(P.timer); prog.hidden = true; prog.innerHTML = ''; };
@@ -545,32 +537,36 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const setBusy = b => { busy = b; window.reportBusy = b; $('#savebtn').disabled = b; $$('.pick').forEach(p => p.disabled = b); };
   let pending = null;   // 還沒辨識完的照片 { files: [{ blob, name, type }], auto, tries }，存在草稿裡
   const saveNow = async () => { if (id) return; dirty = true; await flushDraft(); };
-  const runImport = async (files, auto, tries = 0) => {
+  const runImport = async (files, auto, tries = 0, low = false) => {
     if (!files.length || busy) return;
+    setBusy(true);
+    goStep(1); progStart(files.length);
     // 醫院系統匯出的 PDF（一個檔案有很多次檢驗、或門診病歷）：建議改用「匯入醫院 PDF」一次拆好
     if (auto && !id && !tries && files.some(isPdf)) {
-      progStart(files.length); progMsg('讀取 PDF…');
+      progMsg('檢查 PDF 格式…');
       const sn = await hospSniff(files).catch(() => ({ labs: 0, recs: 0 }));
-      progEnd();
       if (sn.labs > 1 || sn.recs) {
+        progEnd(); setBusy(false);
         const k = await askChoice('這是醫院提供的 PDF', [sn.labs && `裡面有 ${sn.labs} 天的檢驗`, sn.recs && `${sn.recs} 份門診病歷`].filter(Boolean).join('、')
           + `。建議用「匯入醫院 PDF」：${[sn.labs && '每一天拆成一份報告', sn.recs && '病歷變成看診紀錄'].filter(Boolean).join('、')}，直接讀 PDF 裡的文字，不用辨識。`, [
           { k: 'hosp', label: '用匯入醫院 PDF', sub: '一次匯入全部', cls: 'primary' },
           { k: 'one', label: '照一般方式辨識', sub: '全部放進這一份報告' }]);
         if (!k) return;
         if (k === 'hosp') { hospPendingFiles = files; location.hash = `#/import?cat=${encodeURIComponent(r.catId)}`; return; }
+        setBusy(true); progStart(files.length);
       }
     }
     const mode = blood() ? 'blood' : 'zh';
     let found = [], exFound = [], dateFound = null, failed = [], srcEngine = '';
-    setBusy(true);
-    goStep(1); progStart(files.length); keepAwake(true);
-    if (!id) { pending = { files: files.map(f => ({ blob: new Blob([f], { type: f.type || '' }), name: f.name || '', type: f.type || '' })), auto, tries }; await saveNow(); }
+    keepAwake(true);
+    if (!id) { progMsg('保存草稿…'); pending = { files: files.map(f => ({ blob: new Blob([f], { type: f.type || '' }), name: f.name || '', type: f.type || '' })), auto, tries }; await saveNow(); }
+    if (auto) lsSet(OCR_RUN, JSON.stringify({ cat: r.catId, at: Date.now(), low }));   // 辨識中：App 被系統關掉時，下次打開看得到
+
     try {
       for (const [fi, f] of files.entries()) {
         try {
-          progFile(fi, files.length > 1 ? `第 ${fi + 1}/${files.length} 張` : '');
-          const res = await processFile(f, auto, progMsg, mode);
+          progFile(fi);
+          const res = await processFile(f, auto, progMsg, mode, low ? 'tess' : 'auto', low);
           added.push({ id: uid(), ...res.att });
           drawPhotos();
           if (res.text) {
@@ -599,7 +595,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
         }
         if (pending) { pending.files.shift(); if (!pending.files.length) pending = null; await saveNow(); }
       }
-    } finally { setBusy(false); progEnd(); keepAwake(false); if (pending) { pending = null; saveNow(); } }
+    } finally { setBusy(false); progEnd(); keepAwake(false); lsDel(OCR_RUN); if (pending) { pending = null; saveNow(); } }
     if (!auto) { setStatus(failed.length ? `<div class="w">失敗：${failed.map(esc).join('、')}</div>` : ''); drawReview(); goStep(2); saveDraft(); return; }
     found = [...new Set(found)];
     exFound.forEach(n => foundKeys.add('x:' + n));
@@ -609,7 +605,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     let msg = total ? '' : '找不到可辨識的內容，檔案已附上。可以手動輸入，或直接儲存只留存檔案。';
     if (failed.length) msg += `<div class="w">失敗：${failed.map(esc).join('、')}。可以再選一次重新辨識。</div>`;
     setStatus(msg);
-    finishImport(srcEngine === 'tess' && ocrEngine !== 'tess' ? 'Tesseract（改用舊版）' : { p6s: 'PaddleOCR', p6t: 'PaddleOCR（快速）', tess: 'Tesseract' }[srcEngine] || 'OCR', found.length);
+    finishImport(low ? 'Tesseract（省記憶體模式）' : srcEngine === 'tess' && ocrEngine !== 'tess' ? 'Tesseract（改用舊版）' : { p6s: 'PaddleOCR', p6t: 'PaddleOCR（快速）', tess: 'Tesseract' }[srcEngine] || 'OCR', found.length);
   };
   $$('.pick').forEach(inp => inp.onchange = e => {
     const files = [...e.target.files]; e.target.value = '';
@@ -701,14 +697,15 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   $('#f').addEventListener('input', e => { if (e.target.id !== 'pastetxt') saveDraft(); });
   $('#f').addEventListener('change', e => { if (!e.target.classList.contains('pick') && e.target.id !== 'pastetxt') saveDraft(); });
   let freshP = Promise.resolve();
-  const restoreDraft = async d => {
+  const restoreDraft = async (d, crashed = false) => {
     // 草稿裡的附件是從資料庫讀出來的：先另存一份新的（見 db.js freshBlobs），之後自動存草稿、正式儲存都不會弄壞照片
     freshP = (async () => {
       for (const p of d.added || []) { p.blob = await freshBlobs(p.blob); if (p.previews) p.previews = await freshBlobs(p.previews); }
       for (const x of d.pending?.files || []) x.blob = await freshBlobs(x.blob);
     })();
     await freshP;
-    $('select[name=kind]').value = REPORT_KINDS.some(k => k.k === d.kind) ? d.kind : 'blood'; $('select[name=kind]').onchange();
+    if (!kindTouched && !q.get('kind') && REPORT_KINDS.some(k => k.k === d.kind)) $('select[name=kind]').value = d.kind;
+    onKind();
     $('input[name=date]').value = d.date || r.date; $('input[name=clinic]').value = d.clinic || '';
     $('input[name=title]').value = d.title || ''; $('textarea[name=note]').value = d.note || '';
     (d.rows || []).forEach(x => {
@@ -731,19 +728,30 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     goStep(2);
     const pf = d.pending?.files || [];
     if (pf.length) {
-      const files = pf.map(x => new File([x.blob], x.name || '照片', { type: x.type || x.blob?.type || '' }));
-      const tries = (d.pending.tries || 0) + 1;
-      if (tries <= 2) { toast(`接著辨識剩下的 ${files.length} 張`); runImport(files, d.pending.auto, tries); return; }
       pending = d.pending;
-      setStatus(`<div class="w">辨識一直被中斷（可能是手機記憶體不足），還有 ${files.length} 張沒有辨識。可以先到「設定」把辨識引擎改成「快速」，再回來重試。</div>
-        <button type="button" class="btn tint" id="resumeOcr" style="margin-top:8px">重新辨識剩下的 ${files.length} 張</button>`);
-      $('#resumeOcr').onclick = () => { setStatus(''); runImport(files, d.pending.auto, 0); };
+      const files = pf.map(x => new File([x.blob], x.name || '照片', { type: x.type || x.blob?.type || '' }));
+      const why = crashed ? '上次辨識沒有完成，可能是手機記憶體不足，App 被系統關掉。' : '上次辨識沒有完成。';
+      setStatus(`<div class="w">${why}還有 ${files.length} 個檔案沒有辨識，已讀到的結果都留著。</div>
+        <div class="recbtns">
+          <button type="button" class="btn ${crashed ? 'primary' : 'tint'}" id="resLow">用省記憶體模式辨識</button>
+          ${crashed ? '' : '<button type="button" class="btn primary" id="resGo">繼續辨識</button>'}
+          <button type="button" class="btn tint" id="resAtt">不辨識，只附上檔案</button>
+        </div>
+        <small class="muted">省記憶體模式比較慢、準確度較低，結果請逐項核對。也可以自己對照報告輸入。</small>`);
+      const go = (auto, low) => { setStatus(''); pending = null; runImport(files, auto, 1, low); };
+      $('#resLow').onclick = () => go(d.pending.auto, true);
+      $('#resGo')?.addEventListener('click', () => go(d.pending.auto, false));
+      $('#resAtt').onclick = () => go(false, false);
     }
   };
   if (!id) {
     const d = await dbGet('kv', 'draft');
+    let crashed = null;
+    try { crashed = JSON.parse(lsGet(OCR_RUN) || 'null'); } catch {}
+    if (crashed && (crashed.cat !== r.catId || Date.now() - crashed.at > 864e5)) crashed = crashed.cat === r.catId ? (lsDel(OCR_RUN), null) : null;
+    if (crashed) lsDel(OCR_RUN);
     if (d && d.catId === r.catId) {
-      if (q.get('draft') === '1') restoreDraft(d);
+      if (q.get('draft') === '1' || crashed) restoreDraft(d, !!crashed);
       else {
         const n = (d.rows || []).filter(x => x.v.trim()).length + (d.extras || []).length, a = (d.added || []).length;
         $('#draftbar').innerHTML = `<div class="draftbar"><div><b>有一份尚未完成的報告</b><small>${esc(REPORT_KINDS.find(k => k.k === d.kind)?.label || '')}${n ? ` · ${n} 項` : ''}${a ? ` · ${a} 個附件` : ''}${d.pending?.files?.length ? ' · 辨識未完成' : ''} · 最後編輯 ${draftTime(d.at)}</small></div>
@@ -816,7 +824,12 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       saving = false; $('#savebtn').disabled = false;
       return alert('儲存失敗：' + err.message);
     }
-    toast(replaceOld ? '已取代舊的報告' : '已儲存');
-    location.hash = `#/report/${r.id}`;
+    toast(replaceOld ? '已取代舊的報告' : id ? '已儲存' : '報告已儲存');
+    if (id) location.hash = backTo(`#/report/${r.id}`);
+    else {
+      window._hlReport = r.id;
+      const list = catURL(r.catId, { tab: 'reports', view: 'list' }), b = backTo(list);
+      location.hash = /^#\/(rec\?|cat\/|cal)/.test(b) && !/view=paged/.test(b) ? b : list;
+    }
   };
 }

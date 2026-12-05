@@ -100,7 +100,7 @@ const OCR_ENGINES = {
   p6t: '快速（PaddleOCR v6 tiny，第一次下載約 45 MB）',
   tess: '舊版（Tesseract，準確率較低）',
 };
-let ocrEngine = 'p6s', _usedEngine = '';
+let ocrEngine = 'p6s', _usedEngine = '', _lowMem = false;   // _lowMem：省記憶體模式（v195，App 被系統關掉後重試用）
 async function ocrWithFallback(canvas, mode) {
   const chain = ocrEngine === 'tess' ? ['tess'] : ocrEngine === 'p6t' ? ['p6t', 'tess'] : ['p6s', 'p6t', 'tess'];
   let lastErr;
@@ -164,8 +164,9 @@ function wordsToRows(data) {
 // mode：'blood' = 院內血檢（英文縮寫＋數字）；'zh' = 外送檢驗、PCR（中文項目、表格）
 async function ocrCanvas(canvas, mode = 'blood', engine = 'tess') {
   if (PADDLE_MODELS[engine]) return paddleCanvas(canvas, engine);
-  if (Math.max(canvas.width, canvas.height) < 3000) {   // Tesseract 字要夠大：放大到長邊 3000（最多 3 倍）
-    const k = Math.min(3, 3000 / Math.max(canvas.width, canvas.height)), c2 = document.createElement('canvas');
+  const big = _lowMem ? 2000 : 3000;   // 省記憶體模式只放大到 2000
+  if (Math.max(canvas.width, canvas.height) < big) {   // Tesseract 字要夠大：放大到長邊 3000（最多 3 倍）
+    const k = Math.min(3, big / Math.max(canvas.width, canvas.height)), c2 = document.createElement('canvas');
     c2.width = Math.round(canvas.width * k); c2.height = Math.round(canvas.height * k);
     c2.getContext('2d').drawImage(canvas, 0, 0, c2.width, c2.height); canvas = c2;
   }
@@ -180,8 +181,9 @@ async function ocrCanvas(canvas, mode = 'blood', engine = 'tess') {
   // 6 = 當成一整塊文字，表格的同一列比較不會被拆開
   const w = await getWorker('eng', '6');
   let text = '';
-  for (const [i, t] of [0.15, 0.10].entries()) {
-    _progress(`辨識文字中（第 ${i + 1}/2 次）…`);
+  const passes = _lowMem ? [0.15] : [0.15, 0.10];   // 省記憶體模式只辨識一次
+  for (const [i, t] of passes.entries()) {
+    _progress(passes.length > 1 ? `辨識文字中（第 ${i + 1}/2 次）…` : '辨識文字中…');
     text += (await w.recognize(adaptiveBinarize(canvas, t))).data.text + '\n';
   }
   // 日期常用中文寫（2025年7月31日），英文辨識讀不出來：沒找到日期時，只用中文辨識報告上方 40%
@@ -275,8 +277,11 @@ const isPdf = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
 const isImage = f => (f.type || '').startsWith('image/') || /\.(jpe?g|png|heic|heif|webp|gif|bmp)$/i.test(f.name || '');
 
 // 回傳 { att: 要附在報告上的檔案, text: 讀到的文字或 null }
-async function processFile(file, autoRead, onProgress, mode = 'blood', engine = 'auto') {
-  _lowConf = []; _usedEngine = '';
+async function processFile(file, autoRead, onProgress, mode = 'blood', engine = 'auto', low = false) {
+  _lowConf = []; _usedEngine = ''; _lowMem = low;
+  try { return await processFile1(file, autoRead, onProgress, mode, engine, low); } finally { _lowMem = false; }
+}
+async function processFile1(file, autoRead, onProgress, mode, engine, low) {
   const run = (c, m) => engine === 'auto' ? ocrWithFallback(c, m) : ocrCanvas(c, m, engine);
   _progress = onProgress || (() => {});
   const name = file.name || '';
@@ -288,7 +293,7 @@ async function processFile(file, autoRead, onProgress, mode = 'blood', engine = 
     let usedOcr = false;
     let text = '';
     for (let p = 1; p <= n; p++) {
-      _progress(`讀取 PDF 第 ${p}/${n} 頁…`);
+      _progress(`讀取 PDF 第 ${p}/${n} 頁…`, (p - 1) / n);
       const page = await doc.getPage(p);
       const vp1 = page.getViewport({ scale: 1 });
       const vp = page.getViewport({ scale: Math.min(3, 1600 / vp1.width) });
@@ -302,7 +307,7 @@ async function processFile(file, autoRead, onProgress, mode = 'blood', engine = 
         if (t.replace(/\s/g, '').length < 20) {   // 掃描的 PDF 沒有文字層，改用 OCR
           let oc = c;
           if (mode === 'zh') {   // 中文表格需要較高解析度
-            const v2 = page.getViewport({ scale: Math.min(4, 3000 / vp1.width) });
+            const v2 = page.getViewport({ scale: Math.min(4, (low ? 2000 : 3000) / vp1.width) });
             oc = document.createElement('canvas'); oc.width = Math.round(v2.width); oc.height = Math.round(v2.height);
             const g2 = oc.getContext('2d'); g2.fillStyle = '#fff'; g2.fillRect(0, 0, oc.width, oc.height);
             await page.render({ canvasContext: g2, viewport: v2 }).promise;
@@ -317,7 +322,11 @@ async function processFile(file, autoRead, onProgress, mode = 'blood', engine = 
   if (isImage(file)) {
     _progress('處理照片…');
     const blob = await compressImage(file);
-    const text = autoRead ? await run(await imageToCanvas(file, 2400), mode) : null;
+    let text = null;
+    if (autoRead) {
+      const c = await imageToCanvas(file, low ? 1600 : 2400);
+      try { text = await run(c, mode); } finally { c.width = c.height = 0; }   // 辨識完馬上釋放畫布
+    }
     return { att: { kind: 'image', name, blob }, text, ocr: true, low: _lowConf, engine: _usedEngine };
   }
   const text = await file.text();

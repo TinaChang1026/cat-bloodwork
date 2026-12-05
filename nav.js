@@ -8,6 +8,8 @@
 const CUR_KEY = 'catlab-cur', CUR1_KEY = 'catlab-cur1';
 function lsGet(k) { try { return localStorage.getItem(k) || ''; } catch { return ''; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch { /* 私密瀏覽等情況不記也沒關係 */ } }
+function lsDel(k) { try { localStorage.removeItem(k); } catch {} }
+const OCR_RUN = 'catlab-ocr-run';   // v195 報告辨識中（App 被系統關掉時，下次打開表單會知道）
 // 目前選的貓咪：allowAll 時可以是 'all'；不允許時用最近一次選的單隻
 function curCatOf(cats, want, allowAll) {
   const ok = id => cats.some(c => c.id === id);
@@ -40,7 +42,7 @@ async function viewRecords(q) {
   const cats = sortCats(await dbAll('cats'));
   if (!cats.length) return render(`<div class="empty"><div class="big">${ic('cat')}</div>還沒有貓咪<br><a class="btn primary" style="margin-top:12px" href="#/cat/new">＋ 新增貓咪</a></div>`, { title: '紀錄' });
   const sec = ['all', 'reports', 'visits', 'daily', 'charts', 'weight'].includes(q.get('sec')) ? q.get('sec') : 'all';
-  const allowAll = sec === 'visits' || sec === 'daily' || sec === 'all';
+  const allowAll = sec === 'visits' || sec === 'all';   // 日常紀錄一定是某一隻貓（v195）
   const cur = curCatOf(cats, q.get('cat'), allowAll);
   const main = secMain(sec);
   const head = catStripHTML(cats, cur, id => recURL({ sec, cat: id }), allowAll)
@@ -56,7 +58,7 @@ async function viewRecords(q) {
   const fab = `<a class="fab" href="#/report/new?cat=${cur}">＋ 新增檢查報告</a>`;
   const from = /^#\/(cal|cat\/|rec\?sec=(all|daily|visits|reports)|event\/)/.test(q.get('from') || '') ? q.get('from') : '';   // 從日曆、總覽等打開時可以返回
   // 報告詳情、歷次比較是次頁面：不顯示貓咪列與分頁，左上角返回
-  if (body.sub) render(body.html + (body.fab ?? fab), { title: body.sub.title, back: from || body.sub.back });
+  if (body.sub) render(body.html + (body.fab ?? fab), { title: body.sub.title, back: from || body.sub.back, action: body.sub.action });
   else render(await draftBannerHTML(cur) + head + body.html + (body.fab ?? fab), { title: '紀錄', ...(from ? { back: from } : {}) });
   body.after?.();
 }

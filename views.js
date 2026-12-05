@@ -270,9 +270,8 @@ async function viewCatInfo(id) {
     <div class="setlist">
       ${kv('血檢間隔', rm === '12' ? '每年' : rm ? `每 ${rm} 個月` : '不提醒')}
     </div>
-    ${c.note ? `<div class="sethd">備註</div><div class="setlist setpad infonote">${esc(c.note)}</div>` : ''}
-    <div class="savebar editbar"><a class="btn primary editbtn" href="#/cat/${c.id}/edit?from=info">${ic('pencil', 'ic-s')} 編輯資料</a></div>`,
-    { title: '基本資料', back: catURL(c.id) });
+    ${c.note ? `<div class="sethd">備註</div><div class="setlist setpad infonote">${esc(c.note)}</div>` : ''}`,
+    { title: '基本資料', back: catURL(c.id), action: { href: `#/cat/${c.id}/edit?from=info`, label: '編輯', icon: 'pencil' } });
   const cp = $('#chipcopy'); if (cp) cp.onclick = async () => {
     try { await navigator.clipboard.writeText(c.chip); toast('已複製晶片號碼'); } catch { prompt('長按複製晶片號碼', c.chip); }
   };

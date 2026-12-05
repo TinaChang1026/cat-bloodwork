@@ -123,7 +123,7 @@ async function tabReports(ctx, q) {
       const nItems = Object.keys(r.values || {}).length + (r.extras || []).length;
       // 標題已經是類型名稱（血液檢查）時，下面不再重複類型
       const meta = [fmtMD(r.date), repTitle(r) !== repKind(r).label ? repKind(r).label : '', nItems ? `${nItems} 項檢驗` : '', nPhotos[i] ? `${nPhotos[i]} 個附件` : ''].filter(Boolean).join(' · ');
-      cards += `<a class="rcard" href="${catURL(id, { tab: 'reports', view: 'paged', i })}" data-kind="${r.kind || 'blood'}" data-year="${y}" data-abn="${abnormalKeys(r).length ? 1 : 0}" data-hay="${esc(hay(r))}">
+      cards += `<a class="rcard" href="${catURL(id, { tab: 'reports', view: 'paged', i })}" data-id="${r.id}" data-kind="${r.kind || 'blood'}" data-year="${y}" data-abn="${abnormalKeys(r).length ? 1 : 0}" data-hay="${esc(hay(r))}">
         <div class="rc-main"><b>${esc(repTitle(r))}</b><small>${meta}${r.clinic ? ' · ' + esc(r.clinic) : ''}</small></div>${badgeHTML(r)}</a>`;
     });
     return {
@@ -148,6 +148,9 @@ async function tabReports(ctx, q) {
           $('#rnone').hidden = shown.size > 0;
         };
         $('#rq').oninput = apply; apply();
+        // 剛存好的新報告：捲到那一張並閃一下（v195）
+        const hl = window._hlReport && $(`.rcard[data-id="${CSS.escape(window._hlReport)}"]`); window._hlReport = null;
+        if (hl) { hl.classList.add('hlnew'); setTimeout(() => hl.scrollIntoView({ block: 'center' }), 80); setTimeout(() => hl.classList.remove('hlnew'), 2600); }
         $$('[data-rk]').forEach(b => b.onclick = () => { kind = b.dataset.rk; $$('[data-rk]').forEach(o => o.classList.toggle('on', o === b)); apply(); });
         $('#rabn').onclick = () => { abn = !abn; $('#rabn').classList.toggle('on', abn); apply(); };
       },
@@ -250,7 +253,7 @@ async function tabReports(ctx, q) {
   const cards = reportCardsHTML(ctx, r, onlyAbn);
   const pu = ch => catURL(id, { tab: 'reports', view: 'paged', i, style: style === 'card' ? 'card' : '', only: onlyAbn ? '1' : '', from, ...ch });
   return {
-    sub: { title: '報告詳情', back: from || listURL }, fab: '',
+    sub: { title: '報告詳情', back: from || listURL, action: { href: `#/report/${r.id}/edit`, label: '編輯', icon: 'pencil' } }, fab: '',
     html: nav + `<div id="page">
       <div class="card"><div class="row-between">
         <div><h2>${fmtDate(r.date)}</h2><div class="muted">${icOf(repKind(r).icon, 'ic-s')} ${esc(repTitle(r))}${r.clinic ? ' · ' + esc(r.clinic) : ''}</div></div>${badgeHTML(r)}</div>
@@ -266,7 +269,6 @@ async function tabReports(ctx, q) {
       </div>` : ''}
       ${style === 'table' ? reportTablesHTML(ctx, r, onlyAbn) : cards.html}
       ${cards.total ? `<p class="muted small" style="margin-top:14px">說明為一般衛教資訊，幫助你在看診前先了解，不能取代獸醫診斷；請以報告上的參考範圍與醫師判讀為準。${style === 'table' ? '點項目名稱' : '點任一張卡片'}可以看完整說明。</p>` : ''}
-      <div class="savebar editbar"><span>要刪除這筆，請按「編輯」，刪除在編輯頁最下方</span><a class="btn primary editbtn" href="#/report/${r.id}/edit">${ic('pencil', 'ic-s')} 編輯</a></div>
       </div>`,
     after() {
       // 檢視器裡可以編輯（裁切、旋轉、放大縮小）或刪除，改完直接存

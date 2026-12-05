@@ -60,9 +60,20 @@ function tabCharts(ctx, q) {
     };
   }
 
-  const prefer = ['CREA', 'SDMA', 'BUN', 'PHOS', 'HCT', 'ALT', 'T4', 'GLU'];
-  const sel = all.find(i => i.key === q.get('item'))
-    || prefer.map(k => all.find(i => i.key === k)).find(i => i && seriesOf(ctx, i.key).length >= 2) || all[0];
+  // 預設項目（v195）：這支手機上次看的那項（每隻貓分開）＞最近一份報告裡異常、而且有 2 筆以上的項目＞資料筆數最多的項目
+  const ITEM_KEY = 'catlab-chartitem-' + id;
+  const pickDefault = () => {
+    const last = all.find(i => i.key === lsGet(ITEM_KEY));
+    if (last) return last;
+    const n = k => seriesOf(ctx, k).length;
+    const latest = [...ctx.reports].reverse().find(r => Object.keys(r.values || {}).length);
+    const abn = latest ? abnormalKeys(latest).map(k => all.find(i => i.key === k)).filter(i => i && n(i.key) >= 2) : [];
+    if (abn.length) return abn[0];
+    const lab = all.filter(i => i.key !== 'WEIGHT');   // 這裡是血檢，體重有自己的分頁
+    return lab.length ? lab.reduce((b, i) => n(i.key) > n(b.key) ? i : b, lab[0]) : all[0];
+  };
+  const sel = all.find(i => i.key === q.get('item')) || pickDefault();
+  if (q.get('item') === sel.key) lsSet(ITEM_KEY, sel.key);
   const pts = seriesOf(ctx, sel.key, from);
   const nums = pts.map(p => p.num);
   const outN = pts.filter(p => flagOf(p.raw, p.range || [sel.lo, sel.hi])).length;
