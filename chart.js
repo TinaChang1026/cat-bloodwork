@@ -1,6 +1,4 @@
 'use strict';
-// 說明小框的水平位置：依小框實際寬度，不超出圖表左右兩邊（v204）
-function tipX(tip, x, w) { const h = Math.min(tip.offsetWidth, w) / 2; return Math.min(Math.max(x, h), w - h); }
 /* 趨勢圖：單一數列 + 參考範圍帶 + 事件標記。不用外部套件。 */
 
 function niceStep(x) {
@@ -51,7 +49,6 @@ function drawChart(el, item, pts, opts = {}) {
     const d0 = new Date(t0).toISOString().slice(0, 10), d1 = new Date(t1).toISOString().slice(0, 10);
     if (t0 === t1) s += `<text class="ax" x="${X(t0)}" y="${H - 8}" text-anchor="middle">${fmtDate(d0)}</text>`;
     else s += `<text class="ax" x="${m.l}" y="${H - 8}">${fmtDate(d0)}</text><text class="ax" x="${W - m.r}" y="${H - 8}" text-anchor="end">${fmtDate(d1)}</text>`;
-    s += `<line class="xh" id="xh" y1="${m.t}" y2="${H - m.b}" x1="-10" x2="-10" visibility="hidden"/>`;
     events.forEach(e => {
       const x = X(T(e.date)), y = H - m.b;
       s += `<path class="evm" d="M${x},${y - 6} l5,6 l-5,6 l-5,-6 z"/>`;
@@ -63,41 +60,10 @@ function drawChart(el, item, pts, opts = {}) {
   });
   if (!compact) {
     s += `<text class="endlbl" x="${X(T(last.date)) + 9}" y="${Y(last.num) + 4}">${esc(last.raw)}</text>`;
-    s += `<rect x="0" y="0" width="${W}" height="${H}" fill="transparent"/>`;
   }
   s += `</svg>`;
-  if (!compact) s += `<div class="tip"></div>`;
   el.innerHTML = s;
-  if (compact) return;
 
-  const svg = el.querySelector('svg'), tip = el.querySelector('.tip'), xh = el.querySelector('#xh');
-  const targets = pts.map(p => ({ x: X(T(p.date)), p })).concat(events.map(e => ({ x: X(T(e.date)), e })));
-  const show = ev => {
-    const r = svg.getBoundingClientRect(), k = W / r.width, x = (ev.clientX - r.left) * k;
-    let best = targets[0];
-    for (const t of targets) if (Math.abs(t.x - x) < Math.abs(best.x - x)) best = t;
-    xh.setAttribute('x1', best.x); xh.setAttribute('x2', best.x); xh.setAttribute('visibility', 'visible');
-    const sameDay = d => events.filter(e => e.date === d).map(e => `${icOf(evType(e.type).icon, 'ic-s')} ${esc(e.title || evType(e.type).label)}`);
-    let html, ty;
-    if (best.p) {
-      const p = best.p, f = flagP(p);
-      html = `${fmtDate(p.date)}<br><b>${esc(p.raw)} ${esc(item.unit)}</b> · ${statusTxt(p.raw, p.range || [item.lo, item.hi])}${cmpOf(p.raw) ? '<br>檢測界限值，非精確數值' : ''}`;
-      const evs = sameDay(p.date); if (evs.length) html += '<br>' + evs.join('<br>');
-      ty = Y(p.num);
-    } else {
-      const e = best.e;
-      html = `${fmtDate(e.date)}<br>${sameDay(e.date).join('<br>')}`;
-      ty = H - m.b - 8;
-    }
-    tip.innerHTML = html;
-    tip.style.left = tipX(tip, best.x / k, r.width) + 'px';
-    tip.style.top = (ty / k) + 'px';
-    tip.classList.add('on');
-  };
-  const hide = () => { tip.classList.remove('on'); xh.setAttribute('visibility', 'hidden'); };
-  svg.addEventListener('pointermove', show);
-  svg.addEventListener('pointerdown', show);
-  svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hide(); });
 }
 
 /* ---------- 對照圖：多個指標上下並排、共用時間軸，期間事件畫成色帶 ---------- */
@@ -183,33 +149,7 @@ function drawCompare(el, panels, events = [], opts = {}) {
     const y = axisY + 24 + ranges.length * laneH + 4;
     points.forEach(e => { const x = X(T(e.date)); s += `<path class="evm" d="M${x},${y - 5} l5,5 l-5,5 l-5,-5 z"/>`; });
   }
-  s += `<line class="xh" y1="${titleH - 4}" y2="${axisY}" x1="-10" x2="-10" visibility="hidden"/>`;
-  s += `<rect x="0" y="0" width="${W}" height="${H}" fill="transparent"/></svg><div class="tip down"></div>`;
+  s += `</svg>`;
   el.innerHTML = s;
 
-  // 十字線：對齊最近的日期，列出每個指標當天的數值與進行中的事件
-  const svg = el.querySelector('svg'), tip = el.querySelector('.tip'), xh = el.querySelector('.xh');
-  const dates = [...new Set(panels.flatMap(p => p.pts.map(x => x.date)).concat(points.map(e => e.date)))].filter(d => T(d) >= t0 && T(d) <= t1).sort();
-  if (!dates.length) return;
-  const show = ev => {
-    const r = svg.getBoundingClientRect(), k = W / r.width, x = (ev.clientX - r.left) * k;
-    let best = dates[0];
-    for (const d of dates) if (Math.abs(X(T(d)) - x) < Math.abs(X(T(best)) - x)) best = d;
-    const px = X(T(best));
-    xh.setAttribute('x1', px); xh.setAttribute('x2', px); xh.setAttribute('visibility', 'visible');
-    const lines = panels.map(p => {
-      const v = p.pts.find(x => x.date === best); if (!v) return '';
-      const f = flagOf(v.raw, v.range || [p.item.lo, p.item.hi]);
-      return `${esc(p.item.abbr)} <b>${esc(v.raw)}</b>${f === 'H' ? ' ▲' : f === 'L' ? ' ▼' : ''}`;
-    }).filter(Boolean);
-    const active = ranges.filter(e => e.date <= best && best <= endOf(e)).map(e => `${icOf(evType(e.type).icon, 'ic-s')} ${esc(e.title || evType(e.type).label)} 第 ${daysBetween(e.date, best) + 1} 天`);
-    const pe = points.filter(e => e.date === best).map(e => `${icOf(evType(e.type).icon, 'ic-s')} ${esc(e.title || evType(e.type).label)}`);
-    tip.innerHTML = `${fmtDate(best)}<br>${lines.concat(active, pe).join('<br>')}`;
-    tip.style.left = tipX(tip, px / k, r.width) + 'px';
-    tip.style.top = titleH / k + "px";
-    tip.classList.add('on');
-  };
-  svg.addEventListener('pointermove', show);
-  svg.addEventListener('pointerdown', show);
-  svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { tip.classList.remove('on'); xh.setAttribute('visibility', 'hidden'); } });
 }
