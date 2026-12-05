@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v267';
+const APP_VER = 'v268';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -476,7 +476,7 @@ function eventRow(e) {
   const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : `href="${e.type === 'weight' ? catURL(e.catId, { tab: 'weight', edit: e.id }) : `#/event/${e.id}`}"`;
   const sm = evSummary(e), abn = isAbnEvent(e);
   if (isVaxType(e.type) && e.vaxItem) return eventRowVax(e, t, attrs, sm);
-  return `<a class="evrow" ${attrs}><span class="evi" aria-hidden="true">${icOf(evIcon(e))}</span>
+  return `<a class="evrow" ${attrs}><span class="evi" aria-hidden="true">${evIconHTML(e)}</span>
     <div><b>${esc(['diet', 'med', 'visit', 'vaccine', 'deworm', 'treatment', 'other'].includes(e.type) && e.title ? e.title : t.label)}</b>${abn ? ' <span class="badge bad">異常</span>' : ''}
     <div class="muted">${e.isRange ? `${fmtDate(e.date)} – ${e.endDate ? fmtDate(e.endDate) : '持續中'}` : fmtDate(e.date) + (e.time ? ' ' + e.time : '')} · ${t.label}${sm && !(['diet', 'med'].includes(e.type) && sm === e.title) ? ` · ${esc(sm)}` : ''}</div>
     ${noteLine(e)}</div></a>`;
@@ -486,7 +486,7 @@ function eventRow(e) {
 const LINK_EV = ['visit'];   // v246 治療改成清潔，不再算就醫紀錄
 const repLinkRow = (r, from) => `<a class="rcard" href="#/report/${encodeURIComponent(r.id)}?from=${encodeURIComponent(from)}">
   <div class="rc-main"><b>${esc(repTitle(r))}</b><small>${[r.title ? repKind(r).label : '', clinicOf(r) ? esc(clinicOf(r)) : ''].filter(Boolean).join(' · ') || fmtDate(r.date)}</small></div>${badgeHTML(r)}</a>`;
-const evLinkRow = (e, from) => `<a class="evrow" href="#/event/${e.id}?from=${encodeURIComponent(from)}"><span class="evi" aria-hidden="true">${icOf(evIcon(e))}</span>
+const evLinkRow = (e, from) => `<a class="evrow" href="#/event/${e.id}?from=${encodeURIComponent(from)}"><span class="evi" aria-hidden="true">${evIconHTML(e)}</span>
   <div><b>${esc(e.title || evType(e.type).label)}</b><div class="muted">${fmtDate(e.date)}${e.time ? ' ' + e.time : ''} · ${evType(e.type).label}</div>${noteLine(e)}</div></a>`;
 
 function eventRowVax(e, t, attrs, sm) {

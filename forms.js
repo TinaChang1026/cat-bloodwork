@@ -318,7 +318,7 @@ async function viewEventDetail(id, q = new URLSearchParams()) {
   const when = e.isRange ? `${fmtDate(e.date)} – ${e.endDate ? fmtDate(e.endDate) : '持續中'}` : fmtDate(e.date) + (e.time ? ' ' + e.time : '');
   const title = isVaxType(e.type) && e.vaxItem ? vaxLabel(e) : e.title || t.label;
   const sm = evSummary(e);
-  render(`<div class="card evhead"><span class="evi" aria-hidden="true">${icOf(evIcon(e))}</span>
+  render(`<div class="card evhead"><span class="evi" aria-hidden="true">${evIconHTML(e)}</span>
       <div><h2>${esc(title)}</h2><div class="muted">${esc(when)} · ${t.label}${isAbnEvent(e) ? ' <span class="badge bad">異常</span>' : ''}</div>
       ${isVaxType(e.type) && e.nextDate ? `<div class="muted">下次 ${fmtDate(e.nextDate)}</div>` : ''}
       ${sm && sm !== e.title && e.type !== 'visit' ? `<div class="muted">${esc(sm)}</div>` : ''}</div></div>

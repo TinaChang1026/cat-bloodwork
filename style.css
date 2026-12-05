@@ -2063,3 +2063,7 @@ button.evrow { width: 100%; background: none; border: 0; border-top: 1px solid v
 .icgrid button.icphoto { flex-direction: column; gap: 2px; }
 .icgrid button.icphoto .ic { width: 24px; height: 24px; }
 .icgrid button.icphoto small { font-size: 11px; color: var(--accent-ink); }
+
+/* v268 「其他」紀錄的自訂圖片 */
+.evi img.evimg, .supic img.evimg { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
+.evi:has(img.evimg), .supic:has(img.evimg) { overflow: hidden; background: none; }
