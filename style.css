@@ -2146,3 +2146,6 @@ button.evrow { width: 100%; background: none; border: 0; border-top: 1px solid v
 #vbox .card.vsec > .field:last-child { margin-bottom: 0; }
 /* v300 首頁貓咪名字放大 1.05 倍（20 → 21px）；v302 描邊 0.3px；v303 顏色主要文字 70%＋次要文字 */
 .cr-name { font-size: 21px; -webkit-text-stroke-width: .3px; color: color-mix(in srgb, var(--text) 70%, var(--text-2)); }
+
+/* v312 新增日常紀錄等圖示格：圖案放大 1.1 倍（26 → 28.6px），線寬改 1.64，實際粗細和原本一樣 */
+.quickrow button span .ic, .quickrow a span .ic { width: 28.6px; height: 28.6px; stroke-width: 1.64; }
