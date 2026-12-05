@@ -30,6 +30,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     <div id="vaxbox">
       <label class="field"><span>項目</span><select name="vaxItem"><option value="">未指定（不提醒）</option>
         </select></label>
+      <div class="field" id="routef"><span>方式<em class="opt">選填</em></span>${pillsHTML('dwroute', DW_ROUTES.map(x => [x, x]), e.type === 'deworm' ? e.route || '' : '')}</div>
       <div class="field" id="nextf"><span class="muted small">下次日期（到期後每天打開 app 會提醒，直到記錄完成）</span>
         <input type="date" name="nextDate" value="${esc(e.nextDate || '')}">
         <label class="check" style="margin:6px 0 0"><input type="checkbox" name="noRemind" ${id && e.vaxItem && !e.nextDate ? 'checked' : ''}> 不需要提醒</label>
@@ -90,7 +91,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     if (!vi && dateField.parentNode === $('#vdate')) { dateHome.after(dateField); $('#nf').before(titleField); }
     const [tl, tp, nl, np] = evFields(ty);
     $('#tlabel').textContent = tl; $('#nlabel').textContent = nl; f0.note.placeholder = np;
-    $('#vaxbox').hidden = !vx;
+    $('#vaxbox').hidden = !vx; $('#routef').hidden = ty !== 'deworm';
     const it = vaxItem(f0.vaxItem.value);
     $('#nextf').hidden = !it;
     f0.nextDate.disabled = f0.noRemind.checked;
@@ -106,7 +107,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     if (!isVaxType(ty) || ty === vaxTy) return;
     vaxTy = ty;
     const cur = f0.vaxItem.value || e.vaxItem || '', list = vaxItemsOf(ty);
-    f0.vaxItem.innerHTML = '<option value="">未指定（不提醒）</option>' + list.map(v => `<option value="${v.k}">${v.label}</option>`).join('');
+    f0.vaxItem.innerHTML = '<option value="">未指定（不提醒）</option>' + list.map(v => `<option value="${v.k}">${v.label}${v.desc ? `（${v.desc}）` : ''}</option>`).join('');
     f0.vaxItem.value = list.some(v => v.k === cur) ? cur : '';
   };
   // 下次日期：沒手動改過時，依日期＋項目的常見間隔自動帶入
@@ -120,6 +121,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   f0.addEventListener('change', syncW);
   if (!e.nextDate) autoNext();
   syncW();
+  wirePills($('#routef'));
   $('#f').onsubmit = async ev => {
     ev.preventDefault();
     if (media.busy) return toast('附件還在處理中');
@@ -146,6 +148,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     e.isRange = !['weight', 'vaccine', 'deworm'].includes(e.type) && !!fd.get('isRange');
     if (isVaxType(e.type)) {
       e.vaxItem = String(fd.get('vaxItem') || '');
+      if (e.type === 'deworm' && fd.get('dwroute')) e.route = String(fd.get('dwroute')); else if (e.type === 'deworm' || e.type === 'vaccine') delete e.route;
       e.nextDate = e.vaxItem && !fd.get('noRemind') ? String(fd.get('nextDate') || '') : '';
       if (e.vaxItem === 'other' && !e.title) return alert('請在「標題」填寫項目名稱');
       if (e.nextDate && e.nextDate <= e.date) return alert('下次日期要晚於這次的日期');

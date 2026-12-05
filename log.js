@@ -37,7 +37,7 @@ function evSummary(e) {
     case 'symptom': return [(e.tags || []).join('、') || e.title, e.severity].filter(Boolean).join(' · ');
     case 'med': return isFluid(e) ? [e.title || '皮下輸液', e.value != null ? `${fmtNum(e.value)} ml` : '', e.site].filter(Boolean).join(' · ')
       : [e.title, e.route && e.route !== '口服' ? e.route : '', e.dose].filter(Boolean).join(' · ');
-    case 'deworm': case 'vaccine': return e.vaxItem ? [vaxLabel(e), e.nextDate ? `下次 ${fmtDate(e.nextDate)}` : ''].filter(Boolean).join(' · ') : e.title || '';
+    case 'deworm': case 'vaccine': return e.vaxItem ? [vaxLabel(e), e.type === 'deworm' && DW_ROUTES.includes(e.route) ? e.route : '', e.nextDate ? `下次 ${fmtDate(e.nextDate)}` : ''].filter(Boolean).join(' · ') : e.title || '';
     default: return e.title || '';
   }
 }

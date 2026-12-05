@@ -256,11 +256,13 @@ async function updateBadge() {
 const VAX_ITEMS = [
   { k: 'fvrcp', label: '三合一疫苗', months: 12, ty: 'vaccine' },
   { k: 'rabies', label: '狂犬病疫苗', months: 12, ty: 'vaccine' },
-  { k: 'dewormIn', label: '體內驅蟲', months: 3, ty: 'deworm' },
-  { k: 'dewormOut', label: '體外驅蟲', months: 1, ty: 'deworm' },
-  { k: 'dewormAll', label: '體內外驅蟲', months: 1, ty: 'deworm' },
+  // 點藥（v223）：依防治範圍分三種，名稱簡短（日曆、提醒用），選單另有說明
+  { k: 'dewormOut', label: '體外驅蟲', desc: '跳蚤、壁蝨', months: 1, ty: 'deworm' },
+  { k: 'dewormIn', label: '體內驅蟲', desc: '腸道寄生蟲', months: 3, ty: 'deworm' },
+  { k: 'dewormAll', label: '體內外驅蟲', desc: '體內＋體外，部分產品含心絲蟲預防', months: 1, ty: 'deworm' },
   { k: 'other', label: '其他', months: 0 },
 ];
+const DW_ROUTES = ['點在皮膚上', '口服', '注射'];   // 點藥的方式（選填，v223）
 const isVaxType = t => t === 'vaccine' || t === 'deworm';
 const vaxItemsOf = ty => VAX_ITEMS.filter(v => !v.ty || v.ty === ty);
 const vaxItem = k => VAX_ITEMS.find(v => v.k === k) || null;

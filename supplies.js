@@ -45,6 +45,9 @@ async function loadSupCats() {
 // 類別被刪掉的用品（資料裡的 cat 不變）顯示在最後一個類別
 const supplyCat = k => SUPPLY_CATS.find(c => c.k === k) || SUPPLY_CATS[SUPPLY_CATS.length - 1];
 const catKeyOf = s => supplyCat(s.cat).k;
+// 有開封日期設定的類別（v223）：罐頭、餐包、貓砂通常一次用完或倒進盆裡，用掉 1 直接扣、不記開封
+const NO_OPEN = new Set(['can', 'wet', 'litter']);
+const canOpenCat = k => !NO_OPEN.has(supplyCat(k).k);
 // 新增庫存品項時帶入的預設：數量、補貨門檻、開封後使用期限（天）
 // 新增物品的數量一律預設 1（v159）；low 是單品提醒門檻的預設
 const CAT_DEF = { litter: { low: 2 }, can: { low: 6 }, wet: { low: 6 } };
@@ -398,7 +401,16 @@ async function viewSupplies(q) {
     const id = b.closest('.sup').dataset.id, s = await dbGet('supplies', id), act = b.dataset.act;
     if (act === 'done') return openCareDone(s, () => viewSupplies(q));
     if (act === 'restock') return openRestock(s, () => viewSupplies(q));
-    if (act === 'use') return openUseSheet(s, () => viewSupplies(q), { catLow, tagLow, brandLow });
+    if (act === 'use' && (canOpenCat(s.cat) || s.openedAt)) return openUseSheet(s, () => viewSupplies(q), { catLow, tagLow, brandLow });
+    if (act === 'use') {   // 不記開封的類別：直接扣 1
+      if (!(numOf(s.stock) > 0)) return toast('已經沒有庫存了');
+      const parts = takeParts(s, 1, null), unit = s.unit || supplyCat(s.cat).unit;
+      addMove(s, { kind: 'use', qty: -1, parts });
+      await dbPut('supplies', s);
+      toast(s.stock > 0 ? `用掉 1 ${unit}，還剩 ${fmtNum(s.stock)}` : `${supName(s)} 用完了`);
+      await lowToast(s, { catLow, tagLow, brandLow });
+      const y = window.scrollY; await viewSupplies(q); window.scrollTo(0, y); return;
+    }
     if (act === 'open') { addMove(s, { kind: 'open', qty: 0, prevOpen: s.openedAt || '', prevExp: s.openedExp }); s.openedAt = today(); s.openedExp = batchesOf(s)[0]?.expiry || ''; toast('已記錄開封日期'); }
     await dbPut('supplies', s);
     const y = window.scrollY; await viewSupplies(q); window.scrollTo(0, y);
@@ -881,7 +893,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     </div>
 
     <div class="flabel">選填</div>
-    <details class="card opt"><summary><span class="sumt">${ic('calendar')} 開封效期</span><small id="sum-exp"></small></summary>
+    <details class="card opt" id="optopen" ${canOpenCat(s.cat) || s.openedAt || s.openDays ? '' : 'hidden'}><summary><span class="sumt">${ic('calendar')} 開封效期</span><small id="sum-exp"></small></summary>
       ${dateRow('開封日期', 'openedAt', s.openedAt)}
       <div class="frow"><span>開封後效期<br><small class="muted">依商品標示設定</small></span>${stepperHTML('openDays', s.openDays, '天', { label: '開封後效期天數', ph: '未設定', fixed: 1 })}</div>
       <div class="preview" id="expcalc"></div>
@@ -1052,6 +1064,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   $$('.fstep button', f).forEach(b => b.addEventListener('click', () => { const n = b.closest('.fstep').querySelector('input').name; if (n === 'catLow') catLowTouched = true; if (n === 'brandLow') brandLowTouched = true; }));
   $$('input[name=cat]', f).forEach(r => r.addEventListener('change', () => {
     const c = supplyCat(r.value), d = catDef(c.k), pd = catDef(prevCat.k);
+    $('#optopen').hidden = !canOpenCat(c.k) && !el('openedAt').value && !el('openDays').value;
     if (!el('unit').value || el('unit').value === prevCat.unit) el('unit').value = c.unit;
     if (isNew) {
       if (numOrNull(el('lowAt').value) === pd.low) el('lowAt').value = d.low;
