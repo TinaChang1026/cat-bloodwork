@@ -1757,3 +1757,7 @@ input[type=date] { cursor: pointer; }
 .rcard.hlnew { box-shadow: 0 0 0 2px var(--accent); transition: box-shadow .3s; }
 /* v197 粗體字重 700 一律減 50 → 650（使用者要求）：上面的 700 已改成 650；這裡補瀏覽器預設是粗體（700）的元素 */
 b, strong, h1, h2, h3, h4, h5, h6, th, summary, optgroup { font-weight: 500; -webkit-text-stroke-width: var(--fwb); }
+
+/* v203 報告列表篩選：類型、結果兩個下拉（和紀錄頁同樣式）；就醫紀錄日期欄固定寬度，標題對齊 */
+.rfilt { grid-template-columns: 1fr 1fr; margin-top: 10px; }
+.vdate { width: 74px; min-width: 74px; }

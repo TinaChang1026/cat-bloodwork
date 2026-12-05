@@ -129,8 +129,10 @@ async function tabReports(ctx, q) {
     return {
       html: `<div class="rfilter">
           <div class="rsearch"><input type="search" id="rq" placeholder="搜尋名稱、醫院、項目" autocomplete="off"></div>
-          <div class="chips-nav scroll">${[['', '全部類型'], ...kinds.map(k => [k.k, k.label])].map(([k, l]) => `<button type="button" class="chipbtn ${k ? '' : 'on'}" data-rk="${k}">${l}</button>`).join('')}
-            <button type="button" class="chipbtn" id="rabn">只看異常</button></div>
+          <div class="filt3 rfilt">
+            <label><span>類型</span><select id="rk"><option value="">全部</option>${kinds.map(k => `<option value="${k.k}">${k.label}</option>`).join('')}</select></label>
+            <label><span>結果</span><select id="rabn"><option value="">全部</option><option value="1">只看異常</option></select></label>
+          </div>
         </div>
         <div class="rlist">${cards}</div>${desc.filter(hasData).length > 1 ? `<a class="cmplink" id="cmplink" href="${catURL(id, { tab: 'reports', view: 'all' })}">${ic('table', 'ic-s')}歷次比較 ›</a>` : ''}<div class="empty" id="rnone" hidden style="padding:20px">沒有符合的報告</div>`,
       after() {
@@ -151,8 +153,8 @@ async function tabReports(ctx, q) {
         // 剛存好的新報告：捲到那一張並閃一下（v195）
         const hl = window._hlReport && $(`.rcard[data-id="${CSS.escape(window._hlReport)}"]`); window._hlReport = null;
         if (hl) { hl.classList.add('hlnew'); setTimeout(() => hl.scrollIntoView({ block: 'center' }), 80); setTimeout(() => hl.classList.remove('hlnew'), 2600); }
-        $$('[data-rk]').forEach(b => b.onclick = () => { kind = b.dataset.rk; $$('[data-rk]').forEach(o => o.classList.toggle('on', o === b)); apply(); });
-        $('#rabn').onclick = () => { abn = !abn; $('#rabn').classList.toggle('on', abn); apply(); };
+        $('#rk').onchange = e => { kind = e.target.value; apply(); };
+        $('#rabn').onchange = e => { abn = e.target.value === '1'; apply(); };
       },
     };
   }
