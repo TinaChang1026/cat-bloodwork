@@ -70,7 +70,7 @@ async function viewDups() {
       ${groups.map((g, gi) => `<div class="card dupgrp" data-g="${gi}">
         <div class="duphd"><b>${esc(catName(g.items[0].catId))}・${g.store === 'reports' ? '檢驗報告' : evType(g.items[0].type).label}</b><span class="muted small">${esc(g.why)}</span></div>
         ${g.items.map(x => rowHTML(x, g.store)).join('')}</div>`).join('')}
-      <div class="muted small dupnote">刪除的資料會移到「最近刪除」，30 天內可以拿回來。</div>
+      <div class="muted small dupnote">刪除的資料會移到「最近刪除」，30 天內可以還原。</div>
       <div class="savebar"><button type="button" class="btn danger" id="dupdel"></button></div>`
     : `<div class="note ok">${ic('check', 'ic-s')} 沒有找到重複的資料。</div>`}`, { title: '資料整理', back: '#/settings/data' });
   $$('[data-fix]').forEach(b => b.onclick = async () => {

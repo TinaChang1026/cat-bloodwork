@@ -123,7 +123,7 @@ async function viewDataSettings() {
     </div>
     <div class="sethd">整理</div>
     <div class="setlist">
-      ${setRow({ href: '#/settings/trash', icon: 'trash', title: '最近刪除', sub: '刪除的資料保留 30 天，可以拿回來', right: nTrash ? `<span class="setval">${nTrash}</span>` : '' })}
+      ${setRow({ href: '#/settings/trash', icon: 'trash', title: '最近刪除', sub: '刪除的資料保留 30 天，可以還原', right: nTrash ? `<span class="setval">${nTrash}</span>` : '' })}
       ${setRow({ id: 'files', icon: 'folder', title: '儲存空間', sub: '照片、影片與文件佔用的空間' + (linked ? '・清理 Dropbox' : '') })}
       ${setRow({ href: '#/dups', icon: 'search', title: '資料整理', sub: '找出重複的報告、紀錄與體重' })}
     </div>
@@ -208,7 +208,7 @@ async function viewBackupSettings() {
     <p class="muted small setfoot" style="margin-top:8px">自動保留：每天一份（30 天）、每月一份（12 個月）；資料突然變少或還原前，會先多存一份。照片只上傳一次。</p>
 
     <div class="setlist" style="margin-top:18px">
-      ${setRow({ href: '#/restore', icon: 'cycle', title: '還原資料', sub: '選一份備份，勾選要拿回來的資料' })}
+      ${setRow({ href: '#/restore', icon: 'cycle', title: '還原資料', sub: '選一份備份，勾選要還原的資料' })}
     </div>
 
     <div class="setlist" style="margin-top:22px"><button type="button" class="setrow danger" id="dbxoff"><span class="settx"><b>解除連結</b></span></button></div>
@@ -580,12 +580,12 @@ async function viewTrash() {
   render(`<p class="muted small setfoot" style="margin-top:14px">刪除的報告、紀錄、貓咪與用品會先放在這裡 ${TRASH_DAYS} 天，之後自動永久刪除。這裡的資料只在這支手機，不會備份。</p>
     ${list.length ? `<div class="setlist">${list.map(te => { const x = info(te), cn = te.kind !== 'cat' && te.kind !== 'supply' ? catName(te.catId) : '';
       return `<div class="remrow"><span class="seti">${icOf(x.icon)}</span><span class="settx"><b>${esc(x.t)}</b><small>${esc([cn, x.k, x.n && x.n + ' 個附件'].filter(Boolean).join('・'))}</small><small>刪除於 ${esc(whenTxt(te.at))}・剩 ${trashLeft(te)} 天</small></span>
-        <span class="remctl"><button type="button" class="btn sm danger" data-purge="${esc(te.id)}">永久刪除</button><button type="button" class="btn sm tint" data-back="${esc(te.id)}">拿回來</button></span></div>`; }).join('')}</div>
+        <span class="remctl"><button type="button" class="btn sm danger" data-purge="${esc(te.id)}">永久刪除</button><button type="button" class="btn sm tint" data-back="${esc(te.id)}">還原</button></span></div>`; }).join('')}</div>
       <div class="setlist" style="margin-top:22px"><button type="button" class="setrow danger" id="trashall"><span class="settx"><b>全部永久刪除（${list.length}）</b></span></button></div>`
     : `<div class="note ok">${ic('check', 'ic-s')} 沒有最近刪除的資料。</div>`}`, { title: '最近刪除', back: '#/settings/data' });
   const again = () => goReplace('#/settings/trash');
   $$('[data-back]').forEach(b => b.onclick = async () => {
-    try { await restoreTrash(b.dataset.back); toast('已拿回來'); updateBadge(); again(); }
+    try { await restoreTrash(b.dataset.back); toast('已還原'); updateBadge(); again(); }
     catch (e) { alert(e.message); }
   });
   $$('[data-purge]').forEach(b => b.onclick = async () => {

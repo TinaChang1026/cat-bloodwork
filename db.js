@@ -109,7 +109,7 @@ const trashLeft = te => Math.max(0, TRASH_DAYS - Math.floor((Date.now() - new Da
 async function restoreTrash(tid) {
   const te = await tx('trash', 'readonly', t => t.objectStore('trash').get(tid));
   if (!te) return false;
-  if (te.kind !== 'cat' && te.kind !== 'supply' && te.data.catId && !(await dbGet('cats', te.data.catId))) throw new Error('這隻貓咪已經刪除了，請先把貓咪拿回來');
+  if (te.kind !== 'cat' && te.kind !== 'supply' && te.data.catId && !(await dbGet('cats', te.data.catId))) throw new Error('這隻貓咪已經刪除了，請先還原貓咪');
   const fr = await freshBlobs(te);
   await tx(['cats', 'reports', 'events', 'photos', 'supplies', 'trash'], 'readwrite', t => {
     const st = { report: 'reports', event: 'events', cat: 'cats', supply: 'supplies' }[fr.kind];
