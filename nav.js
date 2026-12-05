@@ -30,7 +30,7 @@ function catStripHTML(cats, cur, hrefOf, allowAll) {
 /* ================= 紀錄 ================= */
 // v150 全部紀錄（日常＋就醫＋檢查報告依時間）｜日常紀錄（快速紀錄的類型）｜醫療紀錄（檢查報告、就醫）｜分析
 // v321 全部｜日常｜異常｜醫療｜分析（頁面已叫「紀錄」，分頁不再重複「紀錄」）；醫療再分 檢查報告｜看診｜疫苗｜處置
-const REC_MAIN = [['all', '全部', 'all'], ['daily', '日常', 'daily'], ['abn', '異常', 'abn'], ['med', '醫療', 'reports'], ['ana', '分析', 'charts']];
+const REC_MAIN = [['all', '全部', 'all'], ['daily', '日常', 'daily'], ['abn', '異常', 'abn'], ['med', '醫療', 'visits'], ['ana', '分析', 'charts']];
 const MED_SECS = ['reports', 'visits', 'vaccines', 'procs'];
 const secMain = s => MED_SECS.includes(s) ? 'med' : s === 'daily' ? 'daily' : s === 'abn' ? 'abn' : s === 'all' ? 'all' : 'ana';
 function recURL(params) {
@@ -49,7 +49,7 @@ async function viewRecords(q) {
   const main = secMain(sec);
   const head = catStripHTML(cats, cur, id => recURL({ sec, cat: id }), allowAll)
     + `<nav class="mtabs">${REC_MAIN.map(([k, l, s]) => `<a href="${recURL({ sec: s })}" class="${main === k ? 'on' : ''}">${l}</a>`).join('')}</nav>`
-    + (main === 'med' ? subTabs([['reports', '檢查報告'], ['visits', '看診']], sec, cur)
+    + (main === 'med' ? subTabs([['visits', '看診紀錄'], ['reports', '檢查報告']], sec, cur)
       : main === 'ana' ? subTabs([['charts', '血檢'], ['weight', '體重']], sec, cur) : '');
   if (sec === 'daily' || sec === 'all' || sec === 'abn') return viewLog(q, { head, cat: cur === 'all' ? '' : cur, base: { sec, cat: cur }, mode: sec });
   if (sec === 'visits' || sec === 'vaccines' || sec === 'procs') return viewVisits(cats, cur, head, 'visits');   // v323 疫苗、處置併入看診

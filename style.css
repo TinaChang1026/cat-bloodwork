@@ -2230,3 +2230,9 @@ form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄�
 .lvlink { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--icon-bg); color: var(--accent-ink); text-decoration: none; }
 .lvlink span { flex: 1; }
 .vnd2 { color: var(--text-2); font-weight: 400; -webkit-text-stroke-width: 0; margin-right: 8px; }
+
+/* v328 紀錄頁主分頁（全部｜日常｜異常｜醫療｜分析）：平均分滿整列、字大一點、底線粗一點 */
+.mtabs { gap: 0; margin: 6px 0 14px; }
+.mtabs a { flex: 1; text-align: center; padding: 11px 0 12px; font-size: 17px; border-bottom-width: 3px; }
+.mtabs a.on { font-weight: 500; color: var(--accent-ink); border-color: var(--accent); }
+@media (prefers-color-scheme: dark) { .mtabs a.on { color: var(--accent-ink); } }
