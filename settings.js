@@ -33,6 +33,7 @@ async function viewSettings(sub, q = new URLSearchParams()) {
   if (sub === 'ranges') return viewRangeSettings();
   if (sub === 'order') return viewOrderSettings();
   if (sub === 'evtypes') return viewEvTypes(q);
+  if (sub === 'display') return viewDisplaySettings();
   if (sub === 'ocrtest') return viewOcrTest();
   if (sub === 'diag') return viewDiag();
   if (sub === 'reminders') return viewReminders();
@@ -70,9 +71,28 @@ async function viewSettings(sub, q = new URLSearchParams()) {
     <div class="sethd">通知與提醒</div>
     <div class="setlist">
       ${setRow({ href: '#/settings/reminders', icon: 'bell', title: '提醒管理', sub: '血檢、疫苗、點藥、回診、日常管理的下次日期' })}
-      ${setRow({ id: 'icsall', icon: 'calendar', title: 'iPhone 行事曆', sub: '加入下次血檢、疫苗、點藥、用品到期等提醒' })}
+      <div class="setrow"><span class="seti">${ic('alert')}</span><span class="settx"><b>打開 app 時跳出提醒</b><small>每天第一次打開時，列出到期的疫苗、點藥</small></span>
+        <label class="switch"><input type="checkbox" id="popOn" ${popupOn() ? 'checked' : ''} aria-label="打開 app 時跳出提醒"><span></span></label></div>
       <div class="setrow"><span class="seti">${ic('bell')}</span><span class="settx"><b>App 圖示數字</b><small>${badgeSupported() ? '顯示 3 天內到期與已過期的提醒數量' : '需要 iOS 16.4 以上，並從主畫面圖示開啟'}</small></span>
         <label class="switch"><input type="checkbox" id="badge" ${bOn ? 'checked' : ''} ${badgeSupported() ? '' : 'disabled'} aria-label="App 圖示數字"><span></span></label></div>
+      ${setRow({ id: 'icsall', icon: 'calendar', title: '加入 iPhone 行事曆', sub: '下次血檢、疫苗、點藥、用品到期等，前一天與當天提醒' })}
+    </div>
+
+    <div class="sethd">個人化</div>
+    <div class="setlist">
+      ${setRow({ href: '#/settings/display', icon: 'contrast', title: '顯示與外觀', sub: '淺色／深色、打開時的畫面、體重單位、列表顯示內容',
+        right: `<span class="setval">${{ light: '淺色', dark: '深色' }[curTheme()] || '自動'}</span>` })}
+      ${setRow({ href: '#/settings/evtypes', icon: 'compose', title: '日常紀錄類型', sub: '名稱、圖案、順序、隱藏不用的' })}
+      ${setRow({ href: '#/supplies/cats?from=%23%2Fsettings', icon: 'parcel', title: '物品類別', sub: '物品庫存的類別名稱、圖案、預設單位、順序' })}
+      ${setRow({ href: '#/supplies/presets?from=%23%2Fsettings', icon: 'cycle', title: '日常管理常用項目', sub: '新增日常管理事項時的常用項目與預設天數' })}
+    </div>
+
+    <div class="sethd">檢驗報告</div>
+    <div class="setlist">
+      ${setRow({ href: '#/settings/ranges', icon: 'list', title: '預設參考範圍', sub: '報告沒寫範圍時用的下限、上限與自訂項目' })}
+      ${setRow({ href: '#/settings/order', icon: 'list', title: '報告項目順序', sub: '報告詳情與歷次比較的分段與排列順序' })}
+      <div class="setrow"><span class="seti">${ic('viewfinder')}</span><span class="settx"><b>照片辨識引擎</b><small id="ocrCached">在手機上辨識，照片不會上傳</small></span></div>
+      <div class="setbtn" style="padding-top:0"><select id="ocrEng" class="kindsel" style="width:100%">${Object.entries(OCR_ENGINES).map(([k, l]) => `<option value="${k}" ${k === eng ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     </div>
 
     <div class="sethd">資料管理</div>
@@ -82,20 +102,9 @@ async function viewSettings(sub, q = new URLSearchParams()) {
       ${setRow({ href: '#/dups', icon: 'search', title: '資料整理', sub: '找出重複的報告、紀錄與體重' })}
     </div>
 
-    <div class="sethd">其他</div>
+    <div class="sethd">說明與支援</div>
     <div class="setlist">
-      <div class="setrow"><span class="seti">${ic('contrast')}</span><span class="settx"><b>外觀</b><small>自動＝跟著 iPhone 的淺色／深色設定切換</small></span></div>
-      <div class="setbtn" style="padding-top:0"><div class="seg segc themeseg">${[['light', '淺色'], ['dark', '深色'], ['', '自動']].map(([k, l]) => `<button type="button" data-theme-set="${k}" class="${k === curTheme() ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-      <div class="setrow"><span class="seti">${ic('viewfinder')}</span><span class="settx"><b>照片辨識引擎</b><small id="ocrCached">在手機上辨識，照片不會上傳</small></span></div>
-      <div class="setbtn" style="padding-top:0"><select id="ocrEng" class="kindsel" style="width:100%">${Object.entries(OCR_ENGINES).map(([k, l]) => `<option value="${k}" ${k === eng ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-      <div class="setrow"><span class="seti">${ic('hospital')}</span><span class="settx"><b>顯示醫院名稱</b><small>在檢查報告列表、報告詳情與日曆顯示醫院名稱</small></span>
-        <label class="switch"><input type="checkbox" id="clinicOn" ${lsGet(CLINIC_KEY) === '1' ? 'checked' : ''} aria-label="顯示醫院名稱"><span></span></label></div>
-      <div class="setrow"><span class="seti">${ic('clock')}</span><span class="settx"><b>紀錄顯示時間</b><small>在紀錄列表的每一筆右上角顯示幾點幾分</small></span>
-        <label class="switch"><input type="checkbox" id="timeOn" ${showTime() ? 'checked' : ''} aria-label="紀錄顯示時間"><span></span></label></div>
       ${setRow({ href: '#/settings/diag', icon: 'alert', title: '問題回報與診斷', sub: (n => n ? `最近 7 天有 ${n} 筆問題紀錄` : '錯誤紀錄、辨識測試、複製回報內容')(diagAll().filter(x => Date.now() - x.at < 7 * 864e5).length) })}
-      ${setRow({ href: '#/settings/ranges', icon: 'list', title: '預設參考範圍', sub: '新報告帶入的下限、上限與自訂項目' })}
-      ${setRow({ href: '#/settings/order', icon: 'list', title: '報告項目順序', sub: '報告詳情與歷次比較的分段與排列順序' })}
-      ${setRow({ href: '#/settings/evtypes', icon: 'compose', title: '日常紀錄類型', sub: '名稱、圖案、順序、隱藏不用的' })}
     </div>
 
     <div class="setlist wipebox"><button type="button" class="setrow danger" id="wipe"><span class="settx"><b>清除所有資料</b></span></button></div>
@@ -104,21 +113,43 @@ async function viewSettings(sub, q = new URLSearchParams()) {
 
   const showCached = async k => { const el = $('#ocrCached'); if (!el) return; el.textContent = k === 'tess' ? '在手機上辨識，照片不會上傳' : (await modelCached(k)) ? '模型已存在手機裡，可以離線辨識' : '第一次辨識時會下載模型'; };
   showCached(eng);
-  $$('[data-theme-set]').forEach(b => b.onclick = () => {
-    try { if (b.dataset.themeSet) localStorage.setItem('catlab-theme', b.dataset.themeSet); else localStorage.removeItem('catlab-theme'); } catch {}
-    window.applyTheme?.();
-    $$('[data-theme-set]').forEach(o => o.classList.toggle('on', o === b));
-  });
   $('#ocrEng').onchange = async e => { await tx('kv', 'readwrite', t => t.objectStore('kv').put(e.target.value, 'ocrEngine'), { quiet: true }); toast('已切換辨識引擎'); showCached(e.target.value); };
   $('#exp').onclick = exportBackup;
   $('#wipe').onclick = wipeAllData;
   $('#files').onclick = () => openFilesSheet();
   bindDropboxCard();
   if (s.notice) setTimeout(() => dbxSave({ notice: null }), 1000);
-  $('#timeOn').onchange = e => { try { e.target.checked ? localStorage.setItem(TIME_KEY, '1') : localStorage.removeItem(TIME_KEY); } catch {} };
-  $('#clinicOn').onchange = e => { try { e.target.checked ? localStorage.setItem(CLINIC_KEY, '1') : localStorage.removeItem(CLINIC_KEY); } catch {} };
+  $('#popOn').onchange = e => { try { e.target.checked ? localStorage.removeItem(POPUP_KEY) : localStorage.setItem(POPUP_KEY, '0'); } catch {} };
   $('#icsall').onclick = exportReminderICS;
   settingsWireRest();
+}
+// v281 顯示與外觀（#/settings/display）：外觀、打開 app 時的畫面、體重單位、列表顯示內容（體重單位存在資料庫、會備份；其他只存在這支手機）
+const START_PAGES = [['', '貓咪'], ['#/rec', '紀錄'], ['#/supplies', '管理'], ['#/cal', '日曆']];
+async function viewDisplaySettings() {
+  const wu = await weightUnit(), st = lsGet(START_KEY);
+  const seg = (attr, list, cur) => `<div class="seg segc themeseg">${list.map(([k, l]) => `<button type="button" ${attr}="${k}" class="${k === cur ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  render(`
+    <div class="setlist">
+      <div class="setrow"><span class="seti">${ic('contrast')}</span><span class="settx"><b>外觀</b><small>自動＝跟著 iPhone 的淺色／深色設定切換</small></span></div>
+      <div class="setbtn" style="padding-top:0">${seg('data-theme-set', [['light', '淺色'], ['dark', '深色'], ['', '自動']], curTheme())}</div>
+      <div class="setrow"><span class="seti">${ic('home')}</span><span class="settx"><b>打開 app 時的畫面</b><small>從主畫面圖示打開時先顯示哪一頁</small></span></div>
+      <div class="setbtn" style="padding-top:0">${seg('data-start', START_PAGES, START_PAGES.some(x => x[0] === st) ? st : '')}</div>
+      <div class="setrow"><span class="seti">${ic('scale')}</span><span class="settx"><b>體重單位</b><small>體重頁、首頁與紀錄顯示的單位（台斤＝600 g）</small></span></div>
+      <div class="setbtn" style="padding-top:0">${seg('data-wu', Object.entries(W_UNITS).map(([k, u]) => [k, u.label]), wu)}</div>
+    </div>
+    <div class="sethd">列表顯示</div>
+    <div class="setlist">
+      <div class="setrow"><span class="seti">${ic('hospital')}</span><span class="settx"><b>顯示醫院名稱</b><small>在檢查報告列表、報告詳情與日曆顯示醫院名稱</small></span>
+        <label class="switch"><input type="checkbox" id="clinicOn" ${lsGet(CLINIC_KEY) === '1' ? 'checked' : ''} aria-label="顯示醫院名稱"><span></span></label></div>
+      <div class="setrow"><span class="seti">${ic('clock')}</span><span class="settx"><b>紀錄顯示時間</b><small>在紀錄列表的每一筆右上角顯示幾點幾分</small></span>
+        <label class="switch"><input type="checkbox" id="timeOn" ${showTime() ? 'checked' : ''} aria-label="紀錄顯示時間"><span></span></label></div>
+    </div>`, { title: '顯示與外觀', back: '#/settings' });
+  const pick = (attr, fn) => document.querySelectorAll(`[${attr}]`).forEach(b => b.onclick = async () => { await fn(b.getAttribute(attr)); document.querySelectorAll(`[${attr}]`).forEach(o => o.classList.toggle('on', o === b)); });
+  pick('data-theme-set', k => { try { if (k) localStorage.setItem('catlab-theme', k); else localStorage.removeItem('catlab-theme'); } catch {} window.applyTheme?.(); });
+  pick('data-start', k => { try { if (k) localStorage.setItem(START_KEY, k); else localStorage.removeItem(START_KEY); } catch {} });
+  pick('data-wu', async k => { _wUnit = k; await dbPut('kv', k, 'weightUnit'); });
+  $('#timeOn').onchange = e => { try { e.target.checked ? localStorage.setItem(TIME_KEY, '1') : localStorage.removeItem(TIME_KEY); } catch {} };
+  $('#clinicOn').onchange = e => { try { e.target.checked ? localStorage.setItem(CLINIC_KEY, '1') : localStorage.removeItem(CLINIC_KEY); } catch {} };
 }
 async function exportReminderICS() {
   {

@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v280';
+const APP_VER = 'v281';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -369,6 +369,7 @@ window._formDirty = false;
 document.addEventListener('input', e => { if (e.target.closest && e.target.closest('form#f:not(.rform), .sheet form')) window._formDirty = true; }, true);
 let _vaxPopRun = false;
 async function vaxDailyPopup(force = false) {
+  if (!force && !popupOn()) return;
   if (_vaxPopRun || $('.sheet-ov') || document.body.classList.contains('formmode') || window.reportBusy || busyWhy() || /^#\/(restore|import|dups)/.test(location.hash)) return;
   _vaxPopRun = true;
   try { await vaxDailyPopup1(force); } finally { _vaxPopRun = false; }
@@ -466,7 +467,10 @@ function rangeFrom(range) {
 }
 // 列表裡的內容摘要：看診紀錄用整理過的一句話（v113，不顯示醫院原文裡的「看診醫師：」「2026/11/20：」），其他照原文
 // 醫療紀錄顯示醫院名稱：設定 → 其他，存在這支手機（預設不顯示，v222）
-const CLINIC_KEY = 'catlab-clinic', TIME_KEY = 'catlab-showtime';   // v230 紀錄列表顯示時間（預設不顯示）
+const CLINIC_KEY = 'catlab-clinic', TIME_KEY = 'catlab-showtime';
+// v281 打開 app 時的畫面（catlab-start，空＝貓咪）、每天跳出疫苗點藥提醒（catlab-popup '0'＝關），都只存在這支手機
+const START_KEY = 'catlab-start', POPUP_KEY = 'catlab-popup';
+const popupOn = () => { try { return localStorage.getItem(POPUP_KEY) !== '0'; } catch { return true; } };   // v230 紀錄列表顯示時間（預設不顯示）
 const showTime = () => lsGet(TIME_KEY) === '1';
 function clinicOf(r) { return r && r.clinic && lsGet(CLINIC_KEY) === '1' ? r.clinic : ''; }
 const noteLine = e => {

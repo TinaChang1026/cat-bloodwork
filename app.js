@@ -62,6 +62,9 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   }).catch(() => {});
 }
 navigator.storage?.persist?.().catch(() => {});
+// v281 打開 app 時的畫面（設定 → 顯示與外觀）：只在沒有指定網址時套用
+{ const st = (() => { try { return localStorage.getItem(START_KEY) || ''; } catch { return ''; } })();
+  if (/^#\/(rec|supplies|cal)$/.test(st) && (!location.hash || location.hash === '#/' || location.hash === '#')) history.replaceState(null, '', st); }
 route();
 setTimeout(() => purgeTrash().catch(() => {}), 3000);   // v226 超過 30 天的最近刪除自動永久刪除
 // 疫苗／驅蟲到期：每天第一次打開（或切回前景）時提醒一次

@@ -156,7 +156,7 @@ function openNameIconSheet({ title, cur, days, del, onSave }) {
 }
 // 日常管理的常用項目（#/supplies/presets?from=）
 async function viewCarePresets(q) {
-  const from = q.get('from') || '', back = /^#\/suppl/.test(from) ? from : '#/supplies?tab=care';
+  const from = q.get('from') || '', back = /^#\/(suppl|settings)/.test(from) ? from : '#/supplies?tab=care';
   const custom = !!validPresets(await dbGet('kv', 'carePresets').catch(() => null));
   render(listEditHTML(CARE_PRESETS.map(p => ({ id: p.id, icon: p.icon, label: p.name, sub: `每 ${p.cycleDays || 30} 天一次` })),
     '新增日常管理事項時上方的「常用」。點一列修改名稱、圖案、預設天數；長按拖曳調整順序。已經建立的事項不受影響。', '＋ 新增常用項目', custom ? '還原預設常用項目' : ''),
@@ -1377,7 +1377,7 @@ async function saveSupCats(list) {
   SUPPLY_CATS = list;
 }
 async function viewSupCats(q) {
-  const from = q.get('from') || '', back = /^#\/suppl/.test(from) ? from : '#/supplies?tab=stock';
+  const from = q.get('from') || '', back = /^#\/(suppl|settings)/.test(from) ? from : '#/supplies?tab=stock';
   const all = (await dbAll('supplies')).filter(s => !isCare(s));
   const cnt = k => all.filter(s => catKeyOf(s) === k).length;
   const custom = !!validSupCats(await dbGet('kv', 'supCats').catch(() => null));
@@ -1510,7 +1510,7 @@ function wireSuggest(f, pool, after) {
 
 /* ---------- 品牌、商品與標籤（v159，#/supplies/names）：改名稱、標籤後同名的物品全部一起套用 ---------- */
 async function viewSupNames(q) {
-  const from = q.get('from') || '', back = /^#\/suppl/.test(from) ? from : '#/supplies?tab=stock';
+  const from = q.get('from') || '', back = /^#\/(suppl|settings)/.test(from) ? from : '#/supplies?tab=stock';
   const all = (await dbAll('supplies')).filter(s => !isCare(s)), tags = await getTags();
   tagsOfAll(all).forEach(t => { if (!tags.includes(t)) tags.push(t); });
   // 品牌分組（不分大小寫、多餘空白），顯示最常用的寫法
