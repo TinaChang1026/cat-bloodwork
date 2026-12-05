@@ -361,12 +361,12 @@ function bindDropboxCard() {
         alert(remote.length ? `已連結 Dropbox。
 Dropbox 裡有 ${remote.length} 份備份（最新：${remote[0].info.label}），接著請按「還原資料」把資料載入這支手機。` : '已連結 Dropbox。之後新增資料就會自動備份。');
       } else {
-        history.replaceState(null, '', '#/settings/backup'); await route();
+        history.replaceState(null, '', '#/settings'); await route();   // v283 完成連結後回到設定頁，備份進度在備份狀態卡
         toast('已連結 Dropbox，開始第一次備份');
         $('#dbxnow')?.click();   // 和「立即備份」一樣顯示進度
         return;
       }
-      location.hash = '#/settings/backup';
+      history.replaceState(null, '', '#/settings'); route();
     } catch (e) { alert('連結失敗：' + e.message + '\n\n授權碼只能用一次；如果失敗，請重新按「① 前往 Dropbox 授權」取得新的授權碼。'); }
   });
   on('dbxnow', async () => {
