@@ -127,7 +127,11 @@ async function tabReports(ctx, q) {
         <div class="rc-main"><b>${esc(repTitle(r))}</b><small>${meta}${clinicOf(r) ? ' · ' + esc(clinicOf(r)) : ''}</small></div>${badgeHTML(r)}</a></div>`;
     });
     return {
-      html: `<div class="rfilter">
+      html: `${(() => {   // 主動提醒：可能重複、類型可能不對（v234；原本只有到設定 → 資料整理才看得到）
+          const nd = dupGroups(desc, dupReportWhy).length, nk = desc.filter(r => kindMismatch(r)).length;
+          if (!nd && !nk) return '';
+          return `<a class="note warnnote rdupnote" href="#/dups">${ic('alert', 'ic-s')}<span>${[nd && `有 ${nd} 組報告可能重複`, nk && `${nk} 份報告的類型可能不對`].filter(Boolean).join('、')}，點這裡查看與整理</span><span class="chev">›</span></a>`;
+        })()}<div class="rfilter">
           <div class="rsearch"><input type="search" id="rq" placeholder="搜尋名稱、醫院、項目" autocomplete="off"></div>
           <div class="filt3 rfilt">
             <label><span>類型</span><select id="rk"><option value="">全部</option>${kinds.map(k => `<option value="${k.k}">${k.label}</option>`).join('')}</select></label>

@@ -1947,3 +1947,9 @@ html[data-fwp="H"] .fws { font-weight: 400 !important; -webkit-text-stroke-width
 .logrow .lhd { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
 .logrow .lht { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .logrow .lhd + .muted.small:empty { display: none; }
+
+/* v234 報告列表的重複／類型提醒 */
+.rdupnote { display: flex; align-items: center; gap: 8px; text-decoration: none; color: inherit; margin: 0 0 10px; }
+.rdupnote > span:first-of-type { flex: 1; }
+.rdupnote .chev { color: var(--text-2); font-size: 18px; }
+.hosp-merge { color: var(--accent-ink); }

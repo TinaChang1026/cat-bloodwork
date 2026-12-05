@@ -32,7 +32,7 @@ async function viewDups() {
     ...by(events, e => e.catId + '|' + e.type).flatMap(l => dupGroups(l, dupEventWhy).map(g => ({ ...g, store: 'events' }))),
   ];
   // 每組保留資料最多的一筆（附件、數值、內容較多；一樣多就留最早建立的）
-  const score = (x, s) => (nAtt.get(x.id) || 0) * 1000 + (s === 'reports' ? Object.keys(x.values || {}).length * 10 + (x.extras || []).length : String(x.note || '').length > 0 ? 10 : 0) + (x.src ? 1 : 0);
+  const score = (x, s) => (nAtt.get(x.id) || 0) * 1000 + (s === 'reports' ? Object.keys(x.values || {}).length * 10 + (x.extras || []).length + (kindMismatch(x) ? 0 : 5) : String(x.note || '').length > 0 ? 10 : 0) + (x.src ? 1 : 0);
   groups.forEach(g => {
     g.items.sort((a, b) => score(b, g.store) - score(a, g.store) || String(a.createdAt || a.id).localeCompare(String(b.createdAt || b.id)));
     g.date = g.items[0].date || '';

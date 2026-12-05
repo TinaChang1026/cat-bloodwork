@@ -226,7 +226,8 @@ function hospStatus(e, catId, reports, events) {
     const same = reports.filter(r => r.catId === catId && r.date === e.date);
     const hit = same.find(o => { const ks = Object.keys(e.values).filter(k => o.values?.[k] != null && o.values[k] !== '');
       const n = ks.filter(k => String(o.values[k]).trim() === String(e.values[k]).trim()).length; return n >= 3 && n / ks.length >= 0.8; });
-    if (hit) return { dup: true, txt: '已經有這份報告' };
+    // 手機上已有同一天、數值相同的報告（例如自己拍照建的）：可以只把醫院 PDF 頁面補進那份（v234）
+    if (hit) return { dup: false, merge: hit, txt: '手機上已有這份報告' };
     if (same.length) return { dup: false, txt: '同一天已有另一份報告' };
     return { dup: false, txt: '' };
   }
@@ -246,7 +247,8 @@ async function viewHospImport(q) {
       <div class="muted">醫院系統匯出的<b>檢驗報告</b>與<b>門診病歷</b> PDF，可以一次選多個檔案：</div>
       <ul class="hosp-how muted small"><li>檢驗報告會依日期拆成一份一份（同一天的血球與生化合成一份），附上原始頁面</li>
         <li>門診病歷變成「看診」紀錄（主訴、症狀、用藥清單，附原始 PDF），有量體重的另存一筆體重與體溫</li>
-        <li>之前匯入過的會自動略過，醫院之後給的新檔案可以直接再匯入一次</li></ul>
+        <li>之前匯入過的會自動略過，醫院之後給的新檔案可以直接再匯入一次</li>
+        <li>手機上已經有同一天的報告（例如自己拍照建的）時，可以只把醫院的頁面加進那份，不會多一份</li></ul>
       <label class="btn primary block hosp-pick">${ic('clip', 'ic-s')} 選擇 PDF 檔案<input type="file" accept="application/pdf,.pdf" multiple hidden></label>
       <div class="muted small" style="margin-top:8px">只支援有文字的 PDF（醫院系統直接匯出的）。拍照或掃描的報告請用「新增報告」的照片辨識。</div>
     </div>
@@ -277,6 +279,7 @@ async function viewHospImport(q) {
       desc = ['看診', e.weight && `體重 ${fmtNum(e.weight)} kg`, e.temp && `體溫 ${e.temp} °C`].filter(Boolean).map(esc).join(' · ')
         + (e.summary ? `<br><small>${esc(e.summary.slice(0, 40))}</small>` : '');
     }
+    if (st.merge) desc += `<br><small class="hosp-merge">勾選＝把醫院 PDF 頁面加進手機上那份${st.merge.title ? `「${esc(st.merge.title)}」` : ''}報告，數值不變，只補上手機沒有的項目與範圍</small>`;
     return `<label class="hosp-row${st.dup ? ' dup' : ''}"><input type="checkbox" data-i="${i}" ${st.dup ? '' : 'checked'}>
       <span class="hosp-ic">${ic(isLab ? 'doc' : 'hospital')}</span>
       <span class="hosp-tx"><b>${fmtDate(e.date)}${e.time && !isLab ? ' ' + e.time : ''}</b>${st.txt ? ` <span class="hosp-st">${esc(st.txt)}</span>` : ''}<br>${desc}</span></label>`;
@@ -290,7 +293,7 @@ async function viewHospImport(q) {
           <label class="hosp-cat">存到<select data-g="${gi}">${opts(g.catId)}</select></label></div>
         <div class="muted small">${[labs && `檢驗報告 ${labs} 份`, vis && `看診 ${vis} 次`].filter(Boolean).join('、')}
           <button type="button" class="linkbtn" data-all="${gi}">全選</button><button type="button" class="linkbtn" data-none="${gi}">全不選</button></div>
-        ${g.entries.map((e, i) => entryHTML(e, i, hospStatus(e, g.catId, reports, events))).join('')}
+        ${g.entries.map((e, i) => entryHTML(e, i, (e._st = hospStatus(e, g.catId, reports, events)))).join('')}
       </div>`;
     }).join('') + (state.bad.length ? `<div class="note">這些檔案看不出是醫院提供的檢驗報告或病歷，沒有匯入：${state.bad.map(esc).join('、')}</div>` : '')
       + (state.groups.length ? `<div class="savebar"><button type="button" class="btn primary" id="hgo"></button></div>` : '');
@@ -308,13 +311,34 @@ async function viewHospImport(q) {
     btn.disabled = true;
     const todo = [];
     state.groups.forEach((g, gi) => $$(`.hosp-grp[data-g="${gi}"] input[type=checkbox]:checked`).forEach(c => todo.push({ g, e: g.entries[+c.dataset.i] })));
-    let nRep = 0, nVis = 0, nW = 0;
+    let nRep = 0, nVis = 0, nW = 0, nMerge = 0;
     try {
       const allEv = await dbAll('events');
       for (const [i, { g, e }] of todo.entries()) {
         prog(`匯入中 ${i + 1} / ${todo.length}…（正在把 PDF 頁面存成圖片，請停留在這個畫面）`); btn.textContent = `匯入中 ${i + 1} / ${todo.length}…`;
         const now = new Date().toISOString();
-        if (e.type === 'lab') {
+        if (e.type === 'lab' && e._st?.merge) {
+          // 補進手機上已有的那份：附件排在原本的後面；數值不改，只補空白的項目、範圍、單位
+          const r = await dbGet('reports', e._st.merge.id);
+          if (!r) continue;
+          const old = await dbByIdx('photos', 'reportId', r.id);
+          let ord = old.reduce((m, p) => Math.max(m, p.order ?? -1), old.length - 1) + 1;
+          const imgs = [];
+          for (const p of e.pages) imgs.push({ id: uid(), reportId: r.id, kind: 'image', name: `${e.file.name || 'PDF'} 第 ${p + 1} 頁`, blob: await pdfPageJpeg(e.doc, p + 1), order: ord++ });
+          r.values = { ...(r.values || {}) }; r.ranges = { ...(r.ranges || {}) };
+          for (const [k, v] of Object.entries(e.values)) {
+            if (dupBlank(r.values[k])) { r.values[k] = v; if (e.ranges[k]) r.ranges[k] = e.ranges[k]; if (e.units[k]) r.units = { ...(r.units || {}), [k]: e.units[k] }; }
+            else if (e.ranges[k] && !(r.ranges[k] || []).some(x => x != null && x !== '')) r.ranges[k] = e.ranges[k];
+          }
+          const names = new Set((r.extras || []).map(x => String(x.name || '').trim()));
+          const addEx = e.extras.filter(x => !names.has(String(x.name || '').trim()));
+          if (addEx.length) r.extras = [...(r.extras || []), ...addEx];
+          if (!r.src) r.src = e.src;
+          if (!r.clinic && g.clinic) r.clinic = g.clinic;
+          r.updatedAt = now;
+          await tx(['reports', 'photos'], 'readwrite', t => { t.objectStore('reports').put(r); imgs.forEach(p => t.objectStore('photos').put(p)); });
+          nMerge++;
+        } else if (e.type === 'lab') {
           const r = { id: uid(), catId: g.catId, kind: e.kind, title: '', date: e.date, clinic: g.clinic, note: `從醫院 PDF 匯入（${e.runs.join('、')}）`,
             values: e.values, ranges: e.ranges, extras: e.extras, src: e.src, createdAt: now, updatedAt: now };
           if (Object.keys(e.units).length) r.units = e.units;
@@ -342,9 +366,9 @@ async function viewHospImport(q) {
       return alert(`匯入到一半失敗：${err.message}\n已匯入的不會重複，可以再按一次匯入剩下的。`);
     }
     prog('');
-    toast(`已匯入 ${[nRep && `${nRep} 份報告`, nVis && `${nVis} 次看診`, nW && `${nW} 筆體重`].filter(Boolean).join('、')}`);
+    toast(`已匯入 ${[nRep && `${nRep} 份報告`, nMerge && `${nMerge} 份補上醫院頁面`, nVis && `${nVis} 次看診`, nW && `${nW} 筆體重`].filter(Boolean).join('、')}`);
     const ids = [...new Set(todo.map(x => x.g.catId))];
-    location.hash = ids.length === 1 ? catURL(ids[0], { tab: nRep ? 'reports' : 'overview' }) : '#/';
+    location.hash = ids.length === 1 ? catURL(ids[0], { tab: nRep || nMerge ? 'reports' : 'overview' }) : '#/';
   };
   $('.hosp-pick input').onchange = e => run([...e.target.files]);
   if (hospPendingFiles) { const f = hospPendingFiles; hospPendingFiles = null; run(f); }
