@@ -2149,3 +2149,5 @@ button.evrow { width: 100%; background: none; border: 0; border-top: 1px solid v
 
 /* v312 新增日常紀錄等圖示格：圖案放大 1.1 倍（26 → 28.6px），線寬改 1.64，實際粗細和原本一樣 */
 .quickrow button span .ic, .quickrow a span .ic { width: 28.6px; height: 28.6px; stroke-width: 1.64; }
+/* v313 再放大到 1.15 倍（26 → 29.9px），線寬 1.57，實際粗細不變 */
+.quickrow button span .ic, .quickrow a span .ic { width: 29.9px; height: 29.9px; stroke-width: 1.57; }
