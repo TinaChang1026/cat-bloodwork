@@ -1858,3 +1858,19 @@ html[data-fwp="D"] .fwt { color: color-mix(in srgb, var(--text) 78%, var(--text-
 .rsall .muted { flex: 1 1 100%; }
 .rsall .btn.sm { flex: 1; padding: 8px 6px; font-size: 14px; }
 .rscath[data-open] { -webkit-tap-highlight-color: transparent; }
+
+/* v222 貓咪頭像列放大、類別標題、紀錄卡片對齊 */
+.catstrip { gap: 16px; }
+.catstrip a { font-size: 14px; gap: 5px; min-width: 60px; }
+.catstrip a .avatar { width: 48px !important; height: 48px !important; }
+.catstrip a .avatar.allcats { font-size: 16px; }
+.sghead { margin: 4px 4px 10px; }
+.sghead > span:first-child { font-size: 19px; }
+.logrow { align-items: flex-start; }
+.logrow .evi { margin-top: 1px; }
+.logrow .lmain b { line-height: 1.35; }
+.logrow .lmain .row-between { min-height: 24px; }
+.logrow .lmain > div:nth-child(2) { margin-top: 4px; line-height: 1.4; }
+.logrow .lmain > .clamp { margin-top: 4px; line-height: 1.45; }
+.logrow .lmedia { margin-top: 10px; }
+.logrow .lmedia .lm { border: 1px solid var(--line); box-sizing: border-box; }

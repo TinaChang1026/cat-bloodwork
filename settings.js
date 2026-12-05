@@ -80,6 +80,8 @@ async function viewSettings(sub) {
       <div class="setbtn" style="padding-top:0"><div class="seg segc themeseg">${[['light', '淺色'], ['dark', '深色'], ['', '自動']].map(([k, l]) => `<button type="button" data-theme-set="${k}" class="${k === curTheme() ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       <div class="setrow"><span class="seti">${ic('viewfinder')}</span><span class="settx"><b>照片辨識引擎</b><small id="ocrCached">在手機上辨識，照片不會上傳</small></span></div>
       <div class="setbtn" style="padding-top:0"><select id="ocrEng" class="kindsel" style="width:100%">${Object.entries(OCR_ENGINES).map(([k, l]) => `<option value="${k}" ${k === eng ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <div class="setrow"><span class="seti">${ic('hospital')}</span><span class="settx"><b>顯示醫院名稱</b><small>在檢查報告列表、報告詳情與日曆顯示醫院名稱</small></span>
+        <label class="switch"><input type="checkbox" id="clinicOn" ${lsGet(CLINIC_KEY) === '1' ? 'checked' : ''} aria-label="顯示醫院名稱"><span></span></label></div>
       ${setRow({ id: 'fwprev', icon: 'contrast', title: '字重預覽（試用）', sub: '比較幾種粗字的粗細，每一頁都能看，選定後才會正式改' })}
       ${setRow({ href: '#/settings/ocrtest', icon: 'viewfinder', title: '辨識測試', sub: '辨識失敗時用這裡查原因，不會存成報告' })}
       ${setRow({ href: '#/settings/ranges', icon: 'list', title: '預設參考範圍', sub: '新報告帶入的下限、上限與自訂項目' })}
@@ -102,6 +104,7 @@ async function viewSettings(sub) {
   $('#files').onclick = () => openFilesSheet();
   bindDropboxCard();
   if (s.notice) setTimeout(() => dbxSave({ notice: null }), 1000);
+  $('#clinicOn').onchange = e => { try { e.target.checked ? localStorage.setItem(CLINIC_KEY, '1') : localStorage.removeItem(CLINIC_KEY); } catch {} };
   $('#fwprev').onclick = () => fwpSet(lsGet(FWP_KEY) || 'A');
   $('#icsall').onclick = async () => {
     const list = await allReminders();

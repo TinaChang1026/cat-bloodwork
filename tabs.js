@@ -139,7 +139,7 @@ async function tabCalendar(ctx, q) {
   cares.forEach(s => putDue(careBy, nextCycle(s), s));
   // v217 物品的增減（用掉、開封、補貨、日常管理用掉、改數量）：適用這隻貓或共用的物品
   const mvBy = {};
-  allSup.filter(s => !isCare(s) && careFor(s, id)).forEach(s => (s.moves || []).forEach(m => (mvBy[m.date] ||= []).push({ s, m })));
+  allSup.filter(s => !isCare(s) && careFor(s, id)).forEach(s => (s.moves || []).filter(m => !(m.kind === 'adjust' && !m.qty)).forEach(m => (mvBy[m.date] ||= []).push({ s, m })));
   let cells = '';
   for (let i = 0; i < startDow; i++) cells += '<span></span>';
   for (let d = 1; d <= nDays; d++) {
@@ -158,7 +158,7 @@ async function tabCalendar(ctx, q) {
   const desc = [...ctx.reports].reverse();
   const calHere = catURL(id, { tab: 'calendar', month, day: sel });
   const dayList = dx.r.map(r => `<a class="evrow" href="${catURL(id, { tab: 'reports', view: 'paged', i: desc.indexOf(r), from: calHere })}"><span class="evi">${icOf(repKind(r).icon)}</span>
-      <div><b>${esc(repTitle(r))}</b><div class="muted">${[esc(r.clinic), reportSummary(r).txt].filter(Boolean).join(' · ')}</div></div></a>`).join('')
+      <div><b>${esc(repTitle(r))}</b><div class="muted">${[esc(clinicOf(r)), reportSummary(r).txt].filter(Boolean).join(' · ')}</div></div></a>`).join('')
     + ctx.events.filter(e => e.date === sel || (e.isRange && e.date <= sel && sel <= (e.endDate || t)))
       .map(e => e.isRange && e.date !== sel ? eventRow(e).replace('</b>', `</b> <span class="badge muted">第 ${daysBetween(e.date, sel) + 1} 天</span>`) : eventRow(e)).join('')
     + (sel === due ? `<div class="evrow"><span class="evi">${ic('clock')}</span><div><b>建議血檢日</b><div class="muted">依每 ${ctx.cat.recheckMonths} 個月計算</div></div></div>` : '')

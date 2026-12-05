@@ -400,6 +400,9 @@ function rangeFrom(range) {
   return m ? addYears(today(), -m) : null;
 }
 // 列表裡的內容摘要：看診紀錄用整理過的一句話（v113，不顯示醫院原文裡的「看診醫師：」「2026/11/20：」），其他照原文
+// 醫療紀錄顯示醫院名稱：設定 → 其他，存在這支手機（預設不顯示，v222）
+const CLINIC_KEY = 'catlab-clinic';
+function clinicOf(r) { return r && r.clinic && lsGet(CLINIC_KEY) === '1' ? r.clinic : ''; }
 const noteLine = e => {
   const t = e.type === 'visit' && typeof visitSummary === 'function' ? visitSummary(e) || e.note : e.note;
   return t ? `<div class="muted clamp">${esc(t)}</div>` : '';
@@ -418,7 +421,7 @@ function eventRow(e) {
 // 看診紀錄和報告互相連結（v116）：同一隻貓、同一天就算相關，不另外存連結
 const LINK_EV = ['visit', 'treatment'];
 const repLinkRow = (r, from) => `<a class="rcard" href="#/report/${encodeURIComponent(r.id)}?from=${encodeURIComponent(from)}">
-  <div class="rc-main"><b>${esc(repTitle(r))}</b><small>${[repTitle(r) !== repKind(r).label ? repKind(r).label : '', r.clinic ? esc(r.clinic) : ''].filter(Boolean).join(' · ') || fmtDate(r.date)}</small></div>${badgeHTML(r)}</a>`;
+  <div class="rc-main"><b>${esc(repTitle(r))}</b><small>${[repTitle(r) !== repKind(r).label ? repKind(r).label : '', clinicOf(r) ? esc(clinicOf(r)) : ''].filter(Boolean).join(' · ') || fmtDate(r.date)}</small></div>${badgeHTML(r)}</a>`;
 const evLinkRow = (e, from) => `<a class="evrow" href="#/event/${e.id}?from=${encodeURIComponent(from)}"><span class="evi" aria-hidden="true">${icOf(evIcon(e))}</span>
   <div><b>${esc(e.title || evType(e.type).label)}</b><div class="muted">${fmtDate(e.date)}${e.time ? ' ' + e.time : ''} · ${evType(e.type).label}</div>${noteLine(e)}</div></a>`;
 

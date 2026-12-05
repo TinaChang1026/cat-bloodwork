@@ -124,7 +124,7 @@ async function tabReports(ctx, q) {
       // 標題已經是類型名稱（血液檢查）時，下面不再重複類型
       const meta = [fmtMD(r.date), repTitle(r) !== repKind(r).label ? repKind(r).label : '', nItems ? `${nItems} 項檢驗` : '', nPhotos[i] ? `${nPhotos[i]} 個附件` : ''].filter(Boolean).join(' · ');
       cards += `<div class="rswipe" data-id="${r.id}"><button type="button" class="rsdel" data-id="${r.id}" tabindex="-1">${ic('trash')}刪除</button><a class="rcard" href="${catURL(id, { tab: 'reports', view: 'paged', i })}" data-id="${r.id}" data-kind="${r.kind || 'blood'}" data-year="${y}" data-abn="${abnormalKeys(r).length ? 1 : 0}" data-hay="${esc(hay(r))}">
-        <div class="rc-main"><b>${esc(repTitle(r))}</b><small>${meta}${r.clinic ? ' · ' + esc(r.clinic) : ''}</small></div>${badgeHTML(r)}</a></div>`;
+        <div class="rc-main"><b>${esc(repTitle(r))}</b><small>${meta}${clinicOf(r) ? ' · ' + esc(clinicOf(r)) : ''}</small></div>${badgeHTML(r)}</a></div>`;
     });
     return {
       html: `<div class="rfilter">
@@ -263,7 +263,7 @@ async function tabReports(ctx, q) {
     sub: { title: '報告詳情', back: from || listURL, action: { href: `#/report/${r.id}/edit`, label: '編輯', icon: 'pencil' } }, fab: '',
     html: nav + `<div id="page">
       <div class="card"><div class="row-between">
-        <div><h2>${fmtDate(r.date)}</h2><div class="muted">${icOf(repKind(r).icon, 'ic-s')} ${esc(repTitle(r))}${r.clinic ? ' · ' + esc(r.clinic) : ''}</div></div>${badgeHTML(r)}</div>
+        <div><h2>${fmtDate(r.date)}</h2><div class="muted">${icOf(repKind(r).icon, 'ic-s')} ${esc(repTitle(r))}${clinicOf(r) ? ' · ' + esc(clinicOf(r)) : ''}</div></div>${badgeHTML(r)}</div>
         ${r.note ? `<div style="margin-top:8px;white-space:pre-wrap">${esc(r.note)}</div>` : ''}
       </div>
       ${dayVisits.length ? `<div class="card linkcard"><h3>同一天的就醫紀錄</h3>${dayVisits.map(e => evLinkRow(e, location.hash)).join('')}</div>` : ''}
