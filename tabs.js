@@ -136,6 +136,10 @@ async function tabCalendar(ctx, q) {
   // 建議血檢日：All 時每隻貓各算一次
   const dueBy = {};
   (allCats || [ctx.cat]).forEach(c => { const d = nextDue(allCats ? { cat: c, reports: ctx.reports.filter(r => r.catId === c.id) } : ctx); if (d) (dueBy[d] ||= []).push(c); });
+  // v339 定期健康檢查、自訂提醒（過期的也列在今天）
+  const ckBy = {}, remBy = {};
+  const putD = (by, d, x) => { (by[d] ||= []).push(x); if (d < t) (by[t] ||= []).push(x); };
+  (allCats || [ctx.cat]).forEach(c => { const d = checkupDue(c, ctx.events); if (d) putD(ckBy, d, c); remsOf(c).forEach(r => putD(remBy, r.date, { c, r })); });
   const byDay = {};
   const add = (d, k, v) => { (byDay[d] ||= { r: [], e: [] })[k].push(v); };
   ctx.reports.forEach(r => add(r.date, 'r', r));
@@ -159,7 +163,7 @@ async function tabCalendar(ctx, q) {
     const g = new Set();
     x?.r.forEach(r => { g.add('med'); if (abnormalKeys(r).length) g.add('abn'); });
     x?.e.forEach(e => g.add(isAbnEvent(e) ? 'abn' : evGroup(e.type) === 'med' ? 'med' : 'daily'));
-    if (dueBy[ds] || vxBy[ds] || careBy[ds]) g.add('plan');
+    if (dueBy[ds] || vxBy[ds] || careBy[ds] || ckBy[ds] || remBy[ds]) g.add('plan');
     if (mvBy[ds]) g.add('item');
     const dots = CAL_GROUPS.filter(c => g.has(c.k) && showG(c.k));
     // v330 標記方式：圖示（最多 3 個，只列顯示中的分類）
@@ -168,7 +172,8 @@ async function tabCalendar(ctx, q) {
       x?.r.forEach(r => { if (showG('med') || (showG('abn') && abnormalKeys(r).length)) icons.push(repKind(r).icon); });
       x?.e.forEach(e => { if (showG(evCalG(e))) icons.push(evIcon(e)); });
       if (showG('plan') && dueBy[ds]) icons.push('clock');
-      if (showG('plan') && (vxBy[ds] || careBy[ds])) icons.push('bell');
+      if (showG('plan') && (vxBy[ds] || careBy[ds] || remBy[ds])) icons.push('bell');
+      if (showG('plan') && ckBy[ds]) icons.push('stetho');
       if (showG('item') && mvBy[ds]) icons.push('parcel');
     }
     const inr = ctx.events.some(e => e.isRange && e.date < ds && ds <= (e.endDate || t));
@@ -183,6 +188,10 @@ async function tabCalendar(ctx, q) {
     + ctx.events.filter(e => (e.date === sel || (e.isRange && e.date <= sel && sel <= (e.endDate || t))) && showG(evCalG(e)))
       .map(e => withChip(e.isRange && e.date !== sel ? eventRow(e).replace('</b>', `</b> <span class="badge muted">第 ${daysBetween(e.date, sel) + 1} 天</span>`) : eventRow(e), e.catId, e)).join('')
     + (showG('plan') ? dueBy[sel] || [] : []).map(c => `<div class="evrow"><span class="evi">${ic('clock')}</span><div><b>建議血檢日</b>${chipFor(c.id)}<div class="muted">依每 ${c.recheckMonths} 個月計算</div></div></div>`).join('')
+    + (showG('plan') ? ckBy[sel] || [] : []).map(c => `<div class="evrow"><span class="evi">${ic('stetho')}</span><div style="flex:1"><b>預定：定期健康檢查</b>${chipFor(c.id)}
+        <div class="muted">${checkupTxt(c.checkupMonths)}・${vaxDueTxt(checkupDue(c, ctx.events))}</div></div><a class="btn ${daysBetween(t, sel) <= 3 ? 'primary' : 'tint'} sm" href="${checkupURL(c.id)}">標記完成</a></div>`).join('')
+    + (showG('plan') ? remBy[sel] || [] : []).map(({ c, r }) => `<div class="evrow"><span class="evi">${ic('bell')}</span><div style="flex:1"><b>預定：${esc(r.name)}</b>${chipFor(c.id)}
+        <div class="muted">自訂提醒・${vaxDueTxt(r.date)}</div></div><button type="button" class="btn ${daysBetween(t, sel) <= 3 ? 'primary' : 'tint'} sm" data-remdone="${c.id}|${r.id}">標記完成</button></div>`).join('')
     + (showG('plan') ? vxBy[sel] || [] : []).map(x => `<div class="evrow"><span class="evi">${ic('bell')}</span><div style="flex:1"><b>預定：${esc(x.label)}</b>${chipFor(x.e.catId)}
         <div class="muted">${vaxDueTxt(x.date)}</div></div><a class="btn ${x.date <= t ? 'primary' : 'tint'} sm" href="${vaxDoneURL(x.e.catId || id, x.e)}">標記完成</a></div>`).join('')
     + (showG('plan') ? careBy[sel] || [] : []).map(s => `<div class="evrow"><span class="evi">${icOf(s.icon || 'cycle')}</span><div style="flex:1"><b>預定：${esc(s.name)}</b>

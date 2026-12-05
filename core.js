@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v338';
+const APP_VER = 'v339';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -289,6 +289,9 @@ async function allReminders() {
   for (const c of await dbAll('cats')) {
     const ctx = await loadCat(c.id), due = nextDue(ctx);
     if (due && due >= t) out.push({ uid: `due-${c.id}-${due}`, title: `${c.name} 血檢`, date: due, alarmDays: 3 });
+    const ck = checkupDue(c, ctx.events);   // v339 定期健康檢查、自訂提醒
+    if (ck && ck >= t) out.push({ uid: `ck-${c.id}-${ck}`, title: `${c.name} 健康檢查`, date: ck, alarmDays: 3 });
+    remsOf(c).forEach(r => out.push({ uid: `rem-${r.id}-${r.date}`, title: `${c.name} ${r.name}`, date: r.date < t ? t : r.date, desc: r.note || '在 app 按「標記完成」記錄實際日期。', alarms: ['-PT15H', 'PT9H'] }));
     // 疫苗／驅蟲：前一天和當天早上 9 點各提醒一次；已過期的放在今天
     vaxDue(ctx.events).forEach(x => out.push({ uid: `vax-${x.e.id}-${x.date}`, title: `${c.name} ${x.label}`, date: x.date < t ? t : x.date,
       desc: '在 app 按「標記完成」記錄實際日期。間隔請以獸醫建議為準。', alarms: ['-PT15H', 'PT9H'] }));
@@ -308,6 +311,8 @@ async function attentionCount() {
   for (const c of await dbAll('cats')) {
     const ctx = await loadCat(c.id), d = nextDue(ctx);
     if (d && daysBetween(today(), d) <= 7) n++;
+    const ck = checkupDue(c, ctx.events); if (ck && daysBetween(today(), ck) <= 7) n++;
+    n += remsOf(c).filter(r => daysBetween(today(), r.date) <= 3).length;
     n += vaxDue(ctx.events).filter(x => daysBetween(today(), x.date) <= 3).length;   // 疫苗／驅蟲：3 天內到期或已過期
   }
   return n;
@@ -356,9 +361,123 @@ async function vaxStopRemind(e) {
 // 所有貓咪今天到期或已過期的項目
 async function vaxOverdue() {
   const out = [], t = today();
-  for (const c of await dbAll('cats')) vaxDue(await dbByIdx('events', 'catId', c.id)).filter(x => x.date <= t).forEach(x => out.push({ ...x, cat: c }));
-  return out;
+  for (const c of await dbAll('cats')) {
+    vaxDue(await dbByIdx('events', 'catId', c.id)).filter(x => x.date <= t).forEach(x => out.push({ ...x, cat: c }));
+    remsOf(c).filter(r => r.date <= t).forEach(r => out.push({ rem: r, label: r.name, date: r.date, cat: c }));   // v339 自訂提醒
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
 }
+
+/* ---------- v339 定期健康檢查與自訂提醒（都存在貓咪資料：checkupMonths；reminders [{ id, name, date, every, unit, note, last }]） ---------- */
+// 定期健康檢查：最近一筆事由有「健康檢查」的看診＋間隔；記一筆健康檢查的看診＝完成
+const isCheckup = e => e.type === 'visit' && /健康檢查/.test(e.title || '');
+function checkupDue(cat, events) {
+  if (!cat || !(+cat.checkupMonths > 0)) return null;
+  const last = events.filter(e => e.catId === cat.id && isCheckup(e)).sort((a, b) => a.date.localeCompare(b.date)).pop();
+  return last ? addMonths(last.date, +cat.checkupMonths) : null;
+}
+const checkupURL = catId => `#/event/new?cat=${catId}&type=visit&reason=${encodeURIComponent('健康檢查')}`;
+const CHECKUP_OPTS = [['', '不提醒'], ['6', '每 6 個月'], ['12', '每年'], ['24', '每 2 年']];
+const checkupTxt = m => (CHECKUP_OPTS.find(o => o[0] === String(m || '')) || [, `每 ${m} 個月`])[1];
+// 自訂提醒：名稱、日期、重複（不重複／每 N 天、週、個月、年）；標記完成時有重複就從完成那天算下次，不重複就移除
+const REM_UNITS = [['d', '天'], ['w', '週'], ['m', '個月'], ['y', '年']];
+const remsOf = cat => (cat && Array.isArray(cat.reminders) ? cat.reminders : []).filter(r => r && r.id && r.name && r.date);
+const remEveryTxt = r => +r.every > 0 ? `每 ${r.every} ${(REM_UNITS.find(u => u[0] === r.unit) || REM_UNITS[0])[1]}` : '不重複';
+function remNext(r, from) { const n = +r.every; if (!(n > 0)) return ''; return r.unit === 'm' ? addMonths(from, n) : r.unit === 'y' ? addMonths(from, n * 12) : addDays(from, r.unit === 'w' ? n * 7 : n); }
+async function saveRems(catId, fn) {
+  const c = await dbGet('cats', catId); if (!c) return null;
+  const l = fn(remsOf(c)); if (l.length) c.reminders = l; else Reflect.deleteProperty(c, 'reminders');
+  await dbPut('cats', c); updateBadge(); return c;
+}
+function remSheet(html, onSubmit, onClick) {
+  const ov = document.createElement('div');
+  ov.className = 'sheet-ov';
+  ov.innerHTML = `<form class="sheet" role="dialog">${html}</form>`;
+  document.body.appendChild(ov); document.body.classList.add('noscroll');
+  requestAnimationFrame(() => ov.classList.add('on'));
+  const close = () => { ov.classList.remove('on'); document.body.classList.remove('noscroll'); setTimeout(() => ov.remove(), 220); };
+  ov.addEventListener('click', ev => { if (ev.target === ov || ev.target.closest('[data-x=cancel]')) return close(); onClick && onClick(ev, close, ov); });
+  $('form', ov).onsubmit = ev => { ev.preventDefault(); onSubmit($('form', ov), close, ov); };
+  return ov;
+}
+// 新增／編輯自訂提醒
+function openRemSheet(catId, rem, after) {
+  const r = rem || { id: 'r' + uid(), name: '', date: addDays(today(), 7), every: 0, unit: 'm', note: '' };
+  const ev = +r.every > 0 ? String(r.every) : '0';
+  const ov = remSheet(`<div class="grab"></div><h2 style="margin:0 0 10px">${rem ? '編輯提醒' : '新增提醒'}</h2>
+    <label class="field"><span>名​稱</span><input name="rem_nm" required maxlength="30" value="${esc(r.name)}" placeholder="例如：心臟超音波追蹤、換項圈" autocomplete="off"></label>
+    <label class="field"><span>日期</span><input type="date" name="date" required value="${esc(r.date)}"></label>
+    <div class="field"><span>重複</span><div class="remrep"><select name="every">${['0', ...Array.from({ length: 12 }, (_, i) => String(i + 1))].map(v => `<option value="${v}" ${v === ev ? 'selected' : ''}>${v === '0' ? '不重複' : '每 ' + v}</option>`).join('')}</select>
+      <select name="unit" ${ev === '0' ? 'disabled' : ''}>${REM_UNITS.map(([k, l]) => `<option value="${k}" ${k === (r.unit || 'm') ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <small class="muted">有重複時，標記完成後從完成那天算下次；不重複的完成後移除</small></div>
+    <label class="field"><span>備註（選填）</span><input name="note" value="${esc(r.note || '')}" autocomplete="off"></label>
+    <div class="btnrow cbar"><button type="button" class="btn" data-x="cancel">取消</button><button class="btn primary">儲存</button></div>
+    ${rem ? '<button type="button" class="btn danger block delbtn" data-x="del">刪除這個提醒</button>' : ''}`,
+  async (f, close) => {
+    const g = k => f.elements.namedItem(k).value.trim();
+    const n = { ...r, name: g('rem_nm'), date: g('date'), every: +g('every') || 0, unit: g('unit') || 'm', note: g('note') };
+    if (!n.name || !n.date) return toast('請填名稱與日期');
+    if (!n.every) Reflect.deleteProperty(n, 'unit');
+    if (!n.note) Reflect.deleteProperty(n, 'note');
+    await saveRems(catId, l => rem ? l.map(x => x.id === r.id ? n : x) : [...l, n]);
+    close(); toast('已儲存'); after && after();
+  },
+  async (e, close) => {
+    if (e.target.closest('[data-x=del]') && await askConfirm(`刪除提醒「${r.name}」？`, { ok: '刪除', danger: true })) {
+      await saveRems(catId, l => l.filter(x => x.id !== r.id)); close(); toast('已刪除'); after && after();
+    }
+  });
+  const ev0 = ov.querySelector('[name=every]');
+  ev0.onchange = () => { ov.querySelector('[name=unit]').disabled = ev0.value === '0'; };
+}
+// 標記完成：選實際完成的日期
+function openRemDone(catId, r, after) {
+  const ov = remSheet(`<div class="grab"></div><h2 style="margin:0 0 6px">標記完成</h2><p class="muted" style="margin:0 0 10px">${esc(r.name)}</p>
+    <label class="field"><span>完成日期</span><input type="date" name="date" required value="${today()}" max="${today()}"></label>
+    <div class="muted small" id="remnx"></div>
+    <div class="btnrow cbar"><button type="button" class="btn" data-x="cancel">取消</button><button class="btn primary">標記完成</button></div>`,
+  async (f, close) => {
+    const d = f.elements.namedItem('date').value || today(), nx = remNext(r, d);
+    await saveRems(catId, l => nx ? l.map(x => x.id === r.id ? { ...x, date: nx, last: d } : x) : l.filter(x => x.id !== r.id));
+    close(); toast(nx ? `已完成，下次 ${fmtDate(nx)}` : '已完成'); after && after();
+  });
+  const di = ov.querySelector('[name=date]'), out = $('#remnx', ov);
+  const upd = () => { const nx = remNext(r, di.value || today()); out.textContent = nx ? `下次：${fmtDate(nx)}（${remEveryTxt(r)}）` : '這個提醒不重複，完成後會移除。'; };
+  di.addEventListener('change', upd); di.addEventListener('input', upd); upd();
+}
+// 新增提醒：自訂、疫苗、點藥、回診、定期健康檢查
+function openRemAdd(catId, after) {
+  const opt = (k, icon, t, s) => `<button type="button" class="setrow" data-k="${k}"><span class="seti">${icOf(icon)}</span><span class="settx"><b>${t}</b><small>${s}</small></span>${ic('chevr', 'ic-s chevr')}</button>`;
+  remSheet(`<div class="grab"></div><h2 style="margin:0 0 10px">新增提醒</h2>
+    <div class="setlist">${opt('rem', 'bell', '自訂提醒', '自己取名稱、選日期，可以重複')}${opt('vaccine', evType('vaccine').icon, '疫苗', '記一筆疫苗並填「下次日期」')}${opt('deworm', evType('deworm').icon, '點藥', '記一筆點藥並填「下次日期」')}${opt('visit', 'hospital', '回診', '記一筆看診並填「下次回診」')}${opt('checkup', 'stetho', '定期健康檢查', '設定健康檢查的間隔')}</div>
+    <div class="btnrow cbar"><button type="button" class="btn block" data-x="cancel">取消</button></div>`, () => {},
+  (ev, close) => {
+    const k = ev.target.closest('[data-k]')?.dataset.k; if (!k) return;
+    close();
+    if (k === 'rem') return setTimeout(() => openRemSheet(catId, null, after), 230);
+    if (k === 'checkup') return setTimeout(() => openCheckupSheet(catId, after), 230);
+    location.hash = `#/event/new?cat=${catId}&type=${k}`;
+  });
+}
+async function openCheckupSheet(catId, after) {
+  const c = await dbGet('cats', catId); if (!c) return;
+  remSheet(`<div class="grab"></div><h2 style="margin:0 0 10px">定期健康檢查</h2>
+    <label class="field"><span>間隔</span><select name="cm">${CHECKUP_OPTS.map(([v, l]) => `<option value="${v}" ${String(c.checkupMonths || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    <small class="muted">從最近一筆事由是「健康檢查」的看診算下次日期，請依獸醫建議</small></label>
+    <div class="btnrow cbar"><button type="button" class="btn" data-x="cancel">取消</button><button class="btn primary">儲存</button></div>`,
+  async (f, close) => { const c2 = await dbGet('cats', catId); if (!c2) return; c2.checkupMonths = f.elements.namedItem('cm').value; await dbPut('cats', c2); updateBadge(); close(); toast('已儲存'); after && after(); });
+}
+// 自訂提醒的「標記完成」「編輯」按鈕：總覽、日曆、提醒頁共用
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-remdone],[data-remedit]');
+  if (!b) return;
+  ev.preventDefault();
+  const [cid, rid] = (b.dataset.remdone || b.dataset.remedit).split('|');
+  const r = remsOf(await dbGet('cats', cid)).find(x => x.id === rid);
+  if (!r) return;
+  const after = () => goReplace(location.hash);
+  if (b.dataset.remdone) openRemDone(cid, r, after); else openRemSheet(cid, r, after);
+});
 // 每天第一次打開 app 時跳出一次，直到記錄完成或選「不再提醒」
 /* v217 正在進行、不能被更新或提醒打斷的工作（匯入醫院 PDF、刪除重複、清除資料…）；辨識（reportBusy）、Dropbox 備份還原（_dbxBusy）另有旗標 */
 const appTasks = new Set();
@@ -388,12 +507,12 @@ async function vaxDailyPopup1(force) {
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
   const rows = () => list.map((x, i) => `<div class="vaxrow" data-i="${i}">${avatarHTML(x.cat, 40)}
-      <div class="vx-main"><b>${esc(x.cat.name)}・${esc(x.label)}</b><span class="${x.date < t ? 'flag-H' : ''}">預定 ${fmtDate(x.date)}，${vaxDueTxt(x.date)}</span>
+      <div class="vx-main"><b>${esc(x.cat.name)}・${esc(x.label)}</b>${x.rem ? '<span class="muted small">自訂提醒</span>' : ''}<span class="${x.date < t ? 'flag-H' : ''}">預定 ${fmtDate(x.date)}，${vaxDueTxt(x.date)}</span>
         <button type="button" class="linkbtn small" data-a="stop">不再提醒</button></div>
       <button type="button" class="btn primary sm" data-a="done">標記完成</button></div>`).join('');
-  ov.innerHTML = `<div class="sheet" role="dialog" aria-label="疫苗、點藥提醒">
+  ov.innerHTML = `<div class="sheet" role="dialog" aria-label="到期提醒">
     <div class="grab"></div>
-    <h2 style="margin:0 0 4px">${ic('bell', 'ic-s')} 疫苗、點藥提醒</h2>
+    <h2 style="margin:0 0 4px">${ic('bell', 'ic-s')} 到期提醒</h2>
     <p class="muted small" style="margin:0 0 10px">按「標記完成」記錄實際完成的日期，就不會再提醒。還沒完成的話，明天開啟 app 時會再提醒一次。</p>
     <div class="vaxlist">${rows()}</div>
     <div class="btnrow"><button type="button" class="btn" data-a="later">今天先不要</button></div></div>`;
@@ -404,9 +523,10 @@ async function vaxDailyPopup1(force) {
   ov.addEventListener('click', async ev => {
     const a = ev.target.closest('[data-a]')?.dataset.a, x = list[+ev.target.closest('[data-i]')?.dataset.i];
     if (ev.target === ov || a === 'later') return close();
-    if (a === 'done' && x) { close(); location.hash = vaxDoneURL(x.cat.id, x.e); }
-    if (a === 'stop' && x && await askConfirm(`「${x.cat.name}・${x.label}」不再提醒？\n（之後記錄新的一筆並填下次日期，就會重新提醒）`, { ok: '不再提醒' })) {
-      await vaxStopRemind(x.e); list.splice(list.indexOf(x), 1);
+    if (a === 'done' && x) { close(); if (x.rem) return setTimeout(() => openRemDone(x.cat.id, x.rem, () => route()), 230); location.hash = vaxDoneURL(x.cat.id, x.e); }
+    if (a === 'stop' && x && await askConfirm(x.rem ? `刪除自訂提醒「${x.cat.name}・${x.label}」？` : `「${x.cat.name}・${x.label}」不再提醒？\n（之後記錄新的一筆並填下次日期，就會重新提醒）`, x.rem ? { ok: '刪除', danger: true } : { ok: '不再提醒' })) {
+      if (x.rem) await saveRems(x.cat.id, l => l.filter(r => r.id !== x.rem.id)); else await vaxStopRemind(x.e);
+      list.splice(list.indexOf(x), 1);
       if (!list.length) { close(); toast('已關閉提醒'); route(); } else $('.vaxlist', ov).innerHTML = rows();
     }
   });

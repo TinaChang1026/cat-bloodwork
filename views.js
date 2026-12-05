@@ -83,6 +83,9 @@ async function viewCatForm(id, q = new URLSearchParams()) {
       ${[['', '不提醒'], ['1', '每 1 個月'], ['2', '每 2 個月'], ['3', '每 3 個月'], ['6', '每 6 個月'], ['12', '每年']]
         .map(([v, l]) => `<option value="${v}" ${String(c.recheckMonths || '') === v ? 'selected' : ''}>${l}</option>`).join('')}
     </select><small class="muted">選了才會算下次血檢日並提醒，請依獸醫建議</small></label>
+    <label class="field"><span>健康檢查間隔<em class="opt">選填</em></span><select name="checkupMonths">
+      ${CHECKUP_OPTS.map(([v, l]) => `<option value="${v}" ${String(c.checkupMonths || '') === v ? 'selected' : ''}>${l}</option>`).join('')}
+    </select><small class="muted">從最近一筆事由是「健康檢查」的看診算下次日期並提醒</small></label>
     <label class="field"><span>備註<em class="opt">選填</em></span><textarea name="note" placeholder="病史、用藥等">${esc(c.note)}</textarea></label>
     </div>
     ${id ? `<button type="button" id="del" class="btn danger block delbtn">刪除這隻貓和所有資料</button>` : ''}
@@ -175,7 +178,7 @@ async function viewCatForm(id, q = new URLSearchParams()) {
   $('#f').onsubmit = async e => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    for (const k of ['name', 'birthday', 'breed', 'note', 'recheckMonths', 'chip']) c[k] = String(fd.get(k === 'name' ? 'pet_nm' : k) || '').trim();   // v180：欄位不叫 name，iPhone 才不會跳出自動填寫聯絡人
+    for (const k of ['name', 'birthday', 'breed', 'note', 'recheckMonths', 'checkupMonths', 'chip']) c[k] = String(fd.get(k === 'name' ? 'pet_nm' : k) || '').trim();   // v180：欄位不叫 name，iPhone 才不會跳出自動填寫聯絡人
     const g = fd.get('gender') || '';
     c.sex = g ? g + (fd.get('neut') === 'yes' ? '（已結紮）' : '') : '';
     // 血統證明（選填欄位，舊資料沒有）：沒填就不存
@@ -282,6 +285,8 @@ async function viewCatInfo(id) {
     <div class="sethd">定期檢查</div>
     <div class="setlist">
       ${kv('血檢間隔', rm === '12' ? '每年' : rm ? `每 ${rm} 個月` : '不提醒')}
+      ${kv('健康檢查間隔', checkupTxt(c.checkupMonths))}
+      <a class="setkv" href="#/settings/reminders"><span>自訂提醒</span><b class="${remsOf(c).length ? '' : 'muted'}">${remsOf(c).length ? esc(remsOf(c).map(r => r.name).join('、')) : '沒有'}</b>${ic('chevr', 'ic-s chevr')}</a>
     </div>
     ${c.note ? `<div class="sethd">備註</div><div class="setlist setpad infonote">${esc(c.note)}</div>` : ''}
     ${histAll.length ? `<details class="card vhist cathist"><summary><h3>疾病史<span class="muted small"> ${histAll.length} 筆</span></h3>${ic('chev', 'ic-s vhchev')}</summary>
@@ -351,6 +356,9 @@ async function tabOverview(ctx) {
   visitDue(events).forEach(x => todo.push({ date: x.date, icon: 'hospital', title: x.label, sub: visitName(x.e) || '看診', done: c => `<a class="btn ${c} sm" href="#/event/new?cat=${cat.id}&type=visit&reason=${encodeURIComponent(x.e.title || '')}&clinic=${encodeURIComponent(x.e.clinic || '')}">標記完成</a>` }));
   const due = nextDue(ctx);
   if (due) todo.push({ date: due, icon: 'drop', title: '定期血檢', sub: `每 ${cat.recheckMonths} 個月`, done: c => `<a class="btn ${c} sm" href="#/report/new?cat=${cat.id}">標記完成</a>` });
+  const ckd = checkupDue(cat, events);   // v339 定期健康檢查、自訂提醒
+  if (ckd) todo.push({ date: ckd, icon: 'stetho', title: '定期健康檢查', sub: checkupTxt(cat.checkupMonths), done: c => `<a class="btn ${c} sm" href="${checkupURL(cat.id)}">標記完成</a>` });
+  remsOf(cat).forEach(r => todo.push({ date: r.date, icon: 'bell', title: r.name, sub: `自訂提醒・${remEveryTxt(r)}`, done: c => `<button type="button" class="btn ${c} sm" data-remdone="${cat.id}|${r.id}">標記完成</button>` }));
   vaxDue(events).forEach(x => todo.push({ date: x.date, icon: evType(x.e.type).icon, title: x.label, sub: evType(x.e.type).label, done: c => `<a class="btn ${c} sm" href="${vaxDoneURL(cat.id, x.e)}">標記完成</a>` }));
   (await dbAll('supplies')).filter(s => isCare(s) && nextCycle(s) && (!(s.catIds || []).length || s.catIds.includes(cat.id)))
     .forEach(s => todo.push({ date: nextCycle(s), icon: s.icon || 'cycle', title: s.name, sub: (s.catIds || []).length ? '定期事項' : '定期事項・共用', done: c => `<button type="button" class="btn ${c} sm" data-caredone="${s.id}">標記完成</button>` }));

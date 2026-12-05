@@ -324,7 +324,7 @@ async function exportReminderICS() {
   {
     const list = await allReminders();
     if (!list.length) return alert('目前沒有未來的提醒日期。\n先在貓咪資料設定血檢間隔，或幫用品填有效期限／週期。');
-    if (!await askConfirm(`將加入 ${list.length} 個提醒（下次血檢、疫苗、點藥、用品到期與定期事項，前一天與當天提醒）：\n` + list.slice(0, 8).map(x => `${fmtDate(x.date)} ${x.title}`).join('\n') + (list.length > 8 ? '\n…' : '') + '\n\n接著在 iPhone 上選「全部加入」。加入後，iPhone 行事曆的小工具也看得到倒數；日期變動後可以再加入一次（舊的可在行事曆裡刪除）。', { ok: '加入行事曆' })) return;
+    if (!await askConfirm(`將加入 ${list.length} 個提醒（下次血檢、健康檢查、疫苗、點藥、自訂提醒、用品到期與定期事項，前一天與當天提醒）：\n` + list.slice(0, 8).map(x => `${fmtDate(x.date)} ${x.title}`).join('\n') + (list.length > 8 ? '\n…' : '') + '\n\n接著在 iPhone 上選「全部加入」。加入後，iPhone 行事曆的小工具也看得到倒數；日期變動後可以再加入一次（舊的可在行事曆裡刪除）。', { ok: '加入行事曆' })) return;
     downloadICSList(list, 'cat-reminders.ics');
   }
 }
@@ -676,7 +676,7 @@ async function viewReminders() {
   const dateCtl = (id, f, v) => `<input type="date" class="remdate" data-ev="${esc(id)}" data-f="${f}" value="${esc(v)}"><button type="button" class="btn sm" data-stop="${esc(id)}" data-f="${f}">停止</button>`;
   const bOn = await badgeOn();
   let h = `<div class="sethd">通知方式</div><div class="setlist">
-      <div class="setrow"><span class="seti">${ic('alert')}</span><span class="settx"><b>開啟 app 時跳出提醒</b><small>每天第一次打開時，列出到期的疫苗、點藥</small></span>
+      <div class="setrow"><span class="seti">${ic('alert')}</span><span class="settx"><b>開啟 app 時跳出提醒</b><small>每天第一次打開時，列出到期的疫苗、點藥與自訂提醒</small></span>
         <label class="switch"><input type="checkbox" id="popOn" ${popupOn() ? 'checked' : ''} aria-label="開啟 app 時跳出提醒"><span></span></label></div>
       <div class="setrow"><span class="seti">${ic('bell')}</span><span class="settx"><b>App 圖示數字</b><small>${badgeSupported() ? '顯示 3 天內到期與已過期的提醒數量' : '需要 iOS 16.4 以上，並從主畫面圖示開啟'}</small></span>
         <label class="switch"><input type="checkbox" id="badge" ${bOn ? 'checked' : ''} ${badgeSupported() ? '' : 'disabled'} aria-label="App 圖示數字"><span></span></label></div>
@@ -690,10 +690,15 @@ async function viewReminders() {
     let rows = row('drop', '定期血檢', due ? `下次 ${fmtDate(due)}・${left(due)}` : rm ? '存第一份血液檢查後開始算' : '不提醒',
       `<select class="remsel" data-rm="${esc(c.id)}">${[['', '不提醒'], ['1', '每 1 個月'], ['2', '每 2 個月'], ['3', '每 3 個月'], ['6', '每 6 個月'], ['12', '每年']]
         .map(([v, l]) => `<option value="${v}" ${rm === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`);
+    const ck = checkupDue(c, events), cm = String(c.checkupMonths || '');   // v339 定期健康檢查
+    rows += row('stetho', '定期健康檢查', ck ? `下次 ${fmtDate(ck)}・${left(ck)}` : cm ? '記一筆事由「健康檢查」的看診後開始算' : '不提醒',
+      `<select class="remsel" data-cm="${esc(c.id)}">${CHECKUP_OPTS.map(([v, l]) => `<option value="${v}" ${cm === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`);
     vaxDue(events).forEach(x => { rows += row(evType(x.e.type).icon, x.label, `${evType(x.e.type).label}・下次 ${fmtDate(x.date)}・${left(x.date)}`, dateCtl(x.e.id, 'nextDate', x.date)); });
     visitDue(events).forEach(x => { rows += row('hospital', x.label, `${esc(visitName(x.e) || '看診')}・${fmtDate(x.date)}・${left(x.date)}`, dateCtl(x.e.id, 'nextVisit', x.date)); });
+    remsOf(c).sort((a, b) => a.date.localeCompare(b.date)).forEach(r => { rows += row('bell', r.name, `${remEveryTxt(r)}・下次 ${fmtDate(r.date)}・${left(r.date)}`,
+      `<button type="button" class="btn sm tint" data-remedit="${esc(c.id)}|${esc(r.id)}">編輯</button><button type="button" class="btn sm primary" data-remdone="${esc(c.id)}|${esc(r.id)}">標記完成</button>`); });
     h += `<div class="sethd">${esc(c.name)}</div><div class="setlist">${rows}
-      <a class="setrow" href="#/event/new?cat=${esc(c.id)}&type=vaccine"><span class="seti">${ic('plus')}</span><span class="settx"><b>新增疫苗／點藥提醒</b><small>記一筆並填「下次日期」</small></span></a></div>`;
+      <button type="button" class="setrow" data-remadd="${esc(c.id)}"><span class="seti">${ic('plus')}</span><span class="settx"><b>新增提醒</b><small>自訂提醒、疫苗、點藥、回診、定期健康檢查</small></span></button></div>`;
   }
   const cares = sups.filter(s => isCare(s) && nextCycle(s)).sort((a, b) => nextCycle(a).localeCompare(nextCycle(b)));
   const cn = s => (s.catIds || []).length ? s.catIds.map(id => (cats.find(c => c.id === id) || {}).name).filter(Boolean).join('、') : '共用';
@@ -710,6 +715,11 @@ async function viewReminders() {
     const c = await dbGet('cats', el.dataset.rm); if (!c) return;
     c.recheckMonths = el.value; await dbPut('cats', c); updateBadge(); toast(el.value ? '已更新血檢間隔' : '已停止血檢提醒'); again();
   });
+  $$('[data-cm]').forEach(el => el.onchange = async () => {
+    const c = await dbGet('cats', el.dataset.cm); if (!c) return;
+    c.checkupMonths = el.value; await dbPut('cats', c); updateBadge(); toast(el.value ? '已更新健康檢查間隔' : '已停止健康檢查提醒'); again();
+  });
+  $$('[data-remadd]').forEach(b => b.onclick = () => openRemAdd(b.dataset.remadd, again));
   $$('.remdate').forEach(el => el.onchange = async () => {
     if (!el.value) return;
     const e = await dbGet('events', el.dataset.ev); if (!e) return;

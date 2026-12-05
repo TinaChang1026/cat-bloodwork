@@ -2311,3 +2311,7 @@ button.setrow { width: 100%; text-align: left; background: none; border: 0; font
 .symed .symedhd { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
 .symed .symedname { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; }
 .symed .symedadd { margin: 8px 4px 0; }
+
+/* v339 自訂提醒 */
+.remrep { display: flex; gap: 8px; }
+.remrep select { flex: 1; min-width: 0; }

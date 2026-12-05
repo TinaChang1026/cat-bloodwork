@@ -14,7 +14,7 @@ let RS = null;   // 目前這次還原的狀態（只在記憶體，重新整理
 const RS_CATS = [
   ['cats', '貓咪資料', 'cat'], ['reports', '檢驗報告', 'doc'], ['log', '紀錄', 'notebook'], ['weight', '體重紀錄', 'chart'],
   ['vax', '疫苗、點藥', 'syringe'], ['stock', '物品庫存', 'box'], ['care', '定期事項', 'cycle'], ['att', '照片與附件', 'photo'], ['settings', '設定', 'gear']];
-const RS_FIELD = { color: '顏色', size: '尿塊大小', count: '尿塊數量', severity: '嚴重程度', route: '給藥方式', site: '輸液部位', reaction: '貓咪反應', icon: '圖案', iconImg: '自訂圖片', name: '名字', birthday: '生日', sex: '性別', breed: '品種', note: '備註', recheckMonths: '血檢間隔', chip: '晶片號碼', pedigree: '血統證明', pedOrg: '血統登記協會', pedNo: '血統證明號碼', pedName: '登記名', pedColor: '毛色', pedSire: '父親', pedDam: '母親', pedBreeder: '繁殖者', pedDate: '登記日期', pedPhoto: '血統證明照片',
+const RS_FIELD = { color: '顏色', size: '尿塊大小', count: '尿塊數量', severity: '嚴重程度', route: '給藥方式', site: '輸液部位', reaction: '貓咪反應', icon: '圖案', iconImg: '自訂圖片', name: '名字', birthday: '生日', sex: '性別', breed: '品種', note: '備註', recheckMonths: '血檢間隔', checkupMonths: '健康檢查間隔', reminders: '自訂提醒', chip: '晶片號碼', pedigree: '血統證明', pedOrg: '血統登記協會', pedNo: '血統證明號碼', pedName: '登記名', pedColor: '毛色', pedSire: '父親', pedDam: '母親', pedBreeder: '繁殖者', pedDate: '登記日期', pedPhoto: '血統證明照片',
   photo: '大頭照', photoSrc: '大頭照原圖', photoCrop: '大頭照位置', date: '日期', time: '時間', title: '內容', value: '數值', tags: '標籤', dose: '劑量',
   care: '定期事項', cost: '費用', nextVisit: '下次回診', doctor: '看診醫師', desc: '本次看診', hist: '疾病史', temp: '體溫', endDate: '結束日期', isRange: '期間', nextDate: '下次日期', vaxItem: '項目', type: '類型', kind: '類型', clinic: '醫院', vomit: '內容物', status: '目前狀況', appetite: '食量', dur: '持續時間', recover: '恢復狀況', side: '部位', part: '部位', bleed: '出血狀況',
   ranges: '參考範圍', extras: '其他項目', units: '單位', brand: '品牌', stock: '數量', batches: '各批數量與效期', buys: '補貨紀錄', moves: '庫存異動紀錄', openedExp: '開封的那批效期', lastExp: '上次補貨效期', lowAt: '補貨門檻', lowBy: '補貨提醒', spec: '規格', specUnit: '規格單位', icon: '圖示',
@@ -39,6 +39,7 @@ function rsVal(k, v) {
   if (v instanceof Blob) return `照片 ${rsSize(v.size)}`;
   if (typeof v === 'string' && v.startsWith('data:')) return `照片 ${rsSize(durlSize(v))}`;
   if (k === 'catOrder' && Array.isArray(v)) return `${v.length} 隻`;
+  if (k === 'reminders' && Array.isArray(v)) return v.map(r => `${r.name} ${fmtDate(r.date)}`).join('、');
   if (k === 'repOrder' && Array.isArray(v)) return `${v.filter(x => x[0] !== '#').length} 項`;
   if ((k === 'repTpl' || k === 'tpl') && Array.isArray(v)) return tplLabel(v) || '未指定';
   if (k === 'supCats' && Array.isArray(v)) return v.map(c => c.label).join('、');
