@@ -1974,3 +1974,6 @@ html[data-fwp="H"] .fws { font-weight: 400 !important; -webkit-text-stroke-width
 /* v240 日常管理卡片：「下次」日期一律深灰色；「剩餘」和天數之間多留空間 */
 .care .cnext, .care.warn .cnext, .care.bad .cnext { color: color-mix(in srgb, var(--text) 35%, var(--text-2)); }
 .care .cdue small { margin-bottom: 7px; }
+
+/* v242 紀錄列表看診卡片第二行（醫院／事由）用次要文字色，和體重那行一致 */
+.logrow .lsub { color: var(--text-2); }

@@ -46,6 +46,8 @@ const OWN_SUM = ['weight', 'water', 'diet', 'stool', 'urine', 'symptom'];
 function evHead(e) {
   if (e.type === 'med' && !isFluid(e) && e.title) return { head: e.title, rest: [e.route && e.route !== '口服' ? e.route : '', e.dose].filter(Boolean).join(' · ') };
   if ((e.type === 'deworm' || e.type === 'vaccine') && e.vaxItem) return { head: vaxLabel(e), rest: [e.type === 'deworm' && DW_ROUTES.includes(e.route) ? e.route : '', e.nextDate ? `下次 ${fmtDate(e.nextDate)}` : ''].filter(Boolean).join(' · ') };
+  // v242 看診：標題只寫「看診紀錄」，第二行是醫院／事由，不顯示看診內容與附件縮圖
+  if (e.type === 'visit') return { head: '', rest: e.title || '' };
   if (!OWN_SUM.includes(e.type) && e.type !== 'med' && e.title) return { head: e.title, rest: '' };
   return { head: '', rest: evSummary(e) };
 }
@@ -282,8 +284,8 @@ async function viewLog(q, wrap = {}) {
       const hd = evHead(e), line2 = hd.rest || abn || e.isRange || !hd.head;
       h += `<a class="logrow ${abn ? 'abn' : ''}" ${attrs}><span class="evi">${icOf(t.icon)}</span><div class="lmain">
         <div class="row-between"><b class="lhd"><span class="lht">${t.label}紀錄${hd.head ? `（${esc(hd.head)}）` : ''}</span>${chip ? ' ' + chip : ''}</b><span class="muted small">${showTime() ? e.time || '' : ''}</span></div>
-        ${line2 ? `<div${e.type === 'weight' ? ' class="lnum"' : ''}>${esc(hd.rest) || (hd.head ? '' : `<span class="muted">${mediaOf[e.id] ? `附件 ${mediaOf[e.id].length} 個` : '—'}</span>`)}${abn ? ' <span class="badge bad">異常</span>' : ''}${e.isRange ? `<span class="muted small"> · 到 ${e.endDate ? fmtDate(e.endDate) : '持續中'}</span>` : ''}</div>` : ''}
-        ${noteLine(e).replace('class="muted clamp"', 'class="muted small clamp"')}${mediaStrip(mediaOf[e.id])}</div></a>`;
+        ${line2 ? `<div${e.type === 'weight' ? ' class="lnum"' : e.type === 'visit' ? ' class="lsub"' : ''}>${esc(hd.rest) || (hd.head ? '' : `<span class="muted">${mediaOf[e.id] ? `附件 ${mediaOf[e.id].length} 個` : '—'}</span>`)}${abn ? ' <span class="badge bad">異常</span>' : ''}${e.isRange ? `<span class="muted small"> · 到 ${e.endDate ? fmtDate(e.endDate) : '持續中'}</span>` : ''}</div>` : ''}
+        ${e.type === 'visit' ? '' : noteLine(e).replace('class="muted clamp"', 'class="muted small clamp"') + mediaStrip(mediaOf[e.id])}</div></a>`;
     }
   }
   render((wrap.head || '') + h, { title: '紀錄' });
