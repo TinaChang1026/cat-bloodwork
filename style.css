@@ -2144,3 +2144,5 @@ button.evrow { width: 100%; background: none; border: 0; border-top: 1px solid v
 #vbox .sethd .opt { margin-left: 6px; }
 #vbox .card.vsec { margin-bottom: 0; }
 #vbox .card.vsec > .field:last-child { margin-bottom: 0; }
+/* v300 首頁貓咪名字放大 1.05 倍（20 → 21px）＋ 0.5px 描邊 */
+.cr-name { font-size: 21px; -webkit-text-stroke-width: .5px; }
