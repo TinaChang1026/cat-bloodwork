@@ -340,7 +340,7 @@ async function tabOverview(ctx) {
       return `<button type="button" class="tday ${list.length ? 'has' : ''}" data-logadd="${k}" data-cat="${cat.id}"><span class="evi">${icOf(t.icon)}</span>
         <b>${t.label}</b><small>${list.length ? `${list.length} 次${lt ? '・' + lt : ''}` : '尚未紀錄'}</small></button>`;
     }).join('')}</div>`;
-  // ③ 近期照護事項：下次血檢、疫苗／驅蟲、用品的定期照護（適用這隻貓或沒指定貓的）。每一項都有「已完成」，可以提早做
+  // ③ 近期事項（v304 由「近期照護事項」改名）：下次血檢、疫苗／驅蟲、用品的定期照護（適用這隻貓或沒指定貓的）。每一項都有「已完成」，可以提早做
   const todo = [];
   // v213 下次回診：最近一次看診有填下次回診才列出；之後再記一筆看診就算完成
   const lastVisit = events.filter(e => e.type === 'visit').sort((a, b) => b.date.localeCompare(a.date))[0];
@@ -356,18 +356,12 @@ async function tabOverview(ctx) {
     return `<div class="todo ${n < 0 ? 'bad' : n <= 3 ? 'warn' : ''}"><span class="evi">${icOf(x.icon)}</span>
       <div class="tmain"><b>${esc(x.title)}</b><div class="muted small">${fmtDate(x.date)}・${esc(x.sub)}</div></div>
       <span class="tact"><span class="tdays">${n < 0 ? `過了 ${-n} 天` : n === 0 ? '今天' : `${n} 天後`}</span>${x.done(n <= 3 ? 'primary' : 'tint')}</span></div>`; };
-  h += `<div class="sec row-between"><span>近期照護事項</span><span><a href="#/event/new?cat=${cat.id}&type=vaccine">＋ 疫苗</a>　<a href="#/event/new?cat=${cat.id}&type=deworm">＋ 點藥</a></span></div>
+  h += `<div class="sec row-between"><span>近期事項</span><span><a href="#/event/new?cat=${cat.id}&type=vaccine">＋ 疫苗</a>　<a href="#/event/new?cat=${cat.id}&type=deworm">＋ 點藥</a></span></div>
     <div class="card todos">${soon.length ? soon.map(row).join('') : `<div class="muted small" style="padding:4px 0">30 天內沒有待辦事項</div>`}
     ${later.length ? `<details class="tlater"><summary class="muted small">之後還有 ${later.length} 項</summary>${later.map(row).join('')}</details>` : ''}
     ${!due ? `<div class="muted small tnote">${reports.length ? `<a href="#/cat/${cat.id}/edit">設定血檢間隔</a>，就會算出下次血檢日期` : '輸入第一份報告後，可以設定多久回診抽血一次'}</div>` : ''}
     ${due ? `<button type="button" class="linkbtn small tnote" id="ics">${ic('calendar', 'ic-s')} 下次血檢加入行事曆</button>` : ''}</div>`;
-  // ④ 重點項目趨勢
-  const keys = ['CREA', 'SDMA', 'BUN', 'PHOS', 'HCT', 'ALT', 'T4', 'GLU', 'WEIGHT'];
-  let avail = keys.map(k => itemByKey(ctx, k)).filter(i => i && seriesOf(ctx, i.key).length >= 2);
-  ctx.items.forEach(i => { if (!avail.includes(i) && seriesOf(ctx, i.key).length >= 2 && reports.some(r => flagOf(r.values?.[i.key], rngOf(r, i.key)))) avail.push(i); });
-  avail = avail.slice(0, 8);
-  if (avail.length) h += `<div class="sec row-between"><span>重點項目趨勢</span><a href="${catURL(cat.id, { tab: 'charts', mode: 'multi' })}">全部項目 ›</a></div>
-    <div class="multi">${avail.map(i => miniCard(ctx, i)).join('')}</div>`;
+  // ④ 重點項目趨勢：v304 移除（趨勢在「紀錄 → 分析」看）
   // ⑤ 最近紀錄（今天的飲食、飲水、尿尿、便便已經在上面）
   const recent = events.filter(e => e.date <= t0 && !(e.date === t0 && ['diet', 'water', 'urine', 'stool'].includes(e.type))).slice(-3).reverse();
   if (recent.length) h += `<div class="sec row-between"><span>最近紀錄</span><a href="${catURL(cat.id, { tab: 'calendar' })}">看日曆 ›</a></div>
