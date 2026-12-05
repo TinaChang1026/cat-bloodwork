@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v330';
+const APP_VER = 'v331';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -725,7 +725,7 @@ function mediaField(box, existing, ownerId) {
   const draw = () => {
     box.innerHTML = `<span class="muted small">照片／影片／文件（選填）</span>
       <div class="photos media">${st.list.map(p => attThumb(p, true)).join('')}
-        <label class="ph addm">${ic('camera')}<small>${st.busy ? '處理中…' : '加入'}</small>
+        <label class="ph addm">${ic('clip')}<small>${st.busy ? '處理中…' : '加入'}</small>
           <input type="file" multiple hidden ${st.busy ? 'disabled' : ''}></label></div>`;
   };
   box.addEventListener('click', async ev => {

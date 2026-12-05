@@ -26,7 +26,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   // v213 編輯舊紀錄、或從特定入口（看診紀錄、日常紀錄的看診／疫苗／驅蟲）新增時，類型只顯示一行，要改再按「更改」
   const typeFixed = !!id || (evType(q.get('type')).k === q.get('type') && !['other', 'custom'].includes(q.get('type')));
   render(`${doneFlow ? `<div class="note">${ic('check', 'ic-s')} 記錄「${esc(vaxLabel(e))}」實際完成的日期，細節可以自由填寫。儲存後提醒就會停止，並依新的日期算出下次提醒。</div>` : ''}<form id="f"><div class="card">
-    <div class="field"><span class="muted small">類型</span>${typeFixed ? `<div class="typefix" id="typefix"><span class="supic">${icOf(evType(e.type).icon)}</span><b>${evType(e.type).label}</b><button type="button" class="btn sm tint" id="typechg">更改</button></div>` : ''}<div class="typegrid" ${typeFixed ? 'hidden' : ''}>
+    <div class="field" ${typeFixed ? 'hidden' : ''}><span class="muted small">類型</span><div class="typegrid">
       ${shownEvTypes(e.type).map(t => `<label class="typebtn"><input type="radio" name="type" value="${t.k}" ${t.k === e.type ? 'checked' : ''}><span>${icOf(t.icon)}<br>${t.label}</span></label>`).join('')}
     </div></div>
     <label class="field"><span id="dlabel">日期 *</span><input name="date" type="date" required value="${esc(e.date)}"></label>
@@ -63,12 +63,11 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     <div class="field" id="emedia"></div></div>
     ${id ? `<button type="button" id="del" class="btn danger block delbtn">刪除這筆紀錄</button>` : ''}
     <div class="savebar"><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary">儲存</button></div></div>
-  </form>`, { title: `${c.name} · ${id ? '編輯事件' : '新增事件'}`, back });
+  </form>`, { title: `${c.name} · ${id ? '編輯' : '新增'}${typeFixed ? evType(e.type).label + '紀錄' : '紀錄'}`, back });
   const f0 = $('#f');
   $('#vreason').onclick = ev => { const b = ev.target.closest('[data-vr]'); if (!b) return; const t = f0.elements.namedItem('title'); t.value = b.dataset.vr; window._formDirty = true; syncVR(); };
   const syncVR = () => { const v = f0.elements.namedItem('title').value.trim(); $$('#vreason [data-vr]').forEach(b => b.classList.toggle('on', b.dataset.vr === v)); };
   f0.elements.namedItem('title').addEventListener('input', syncVR); syncVR();
-  if ($('#typechg')) $('#typechg').onclick = () => { $('#typefix').remove(); $('.typegrid').hidden = false; };
   const media = mediaField($('#emedia'), id ? await dbByIdx('photos', 'reportId', e.id) : [], e.id);
   // 內容欄依文字自動變高，不用在小框框裡捲
   const fit = (n, min) => { n.style.height = 'auto'; n.style.height = Math.max(n.scrollHeight + 2, min) + 'px'; };

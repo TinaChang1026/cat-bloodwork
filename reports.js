@@ -320,7 +320,7 @@ async function tabReports(ctx, q) {
         <div><h2>${fmtDate(r.date)}</h2><div class="muted">${icOf(repKind(r).icon, 'ic-s')} ${esc(repTitle(r))}${clinicOf(r) ? ' · ' + esc(clinicOf(r)) : ''}</div></div>${badgeHTML(r)}</div>
         ${r.note ? `<div style="margin-top:8px;white-space:pre-wrap">${esc(r.note)}</div>` : ''}
       </div>
-      ${dayVisits.length ? `<div class="card linkcard"><h3>同一天的就醫紀錄</h3>${dayVisits.map(e => evLinkRow(e, location.hash)).join('')}</div>` : ''}
+      ${dayVisits.length ? `<div class="card linkcard"><h3>同一天的看診紀錄</h3>${dayVisits.map(e => evLinkRow(e, location.hash)).join('')}</div>` : ''}
       ${repPhotosCard(photos)}
       ${cards.total ? `<div class="row-between" style="margin:4px 0 10px;gap:8px">
         <div class="unitseg"><a class="${style === 'table' ? 'on' : ''}" href="${pu({ style: '' })}">表格</a><a class="${style === 'card' ? 'on' : ''}" href="${pu({ style: 'card' })}">卡片</a></div>
@@ -387,8 +387,8 @@ async function tabReports(ctx, q) {
 
 // 原始報告卡片（檢視與編輯模式共用）：附件縮圖、加照片、長按排序；附件的修改直接存
 const repPhotosCard = photos => `<div class="card"><h3>原始報告</h3>
-        <div class="photos repph">${photos.map(p => attThumb(p)).join('')}<label class="ph addph">${ic('plus')}加照片<input type="file" accept="image/*,application/pdf" multiple hidden id="addph"></label></div>
-        <div class="muted small" style="margin-top:8px">${photos.length ? `點照片可以放大查看、編輯（裁切、旋轉）或刪除${photos.length > 1 ? '，左右滑換張；長按拖曳可以調整順序' : ''}` : '還沒有附上原始報告，可以按「加照片」補上照片或 PDF'}</div></div>`;
+        <div class="photos repph">${photos.map(p => attThumb(p)).join('')}<label class="ph addph">${ic('clip')}加入<input type="file" accept="image/*,application/pdf" multiple hidden id="addph"></label></div>
+        <div class="muted small" style="margin-top:8px">${photos.length ? `點照片可以放大查看、編輯（裁切、旋轉）或刪除${photos.length > 1 ? '，左右滑換張；長按拖曳可以調整順序' : ''}` : '還沒有附上原始報告，可以按「加入」補上照片或 PDF'}</div></div>`;
 function wireRepPhotos(r, photos, refresh = route) {
   // 檢視器裡可以編輯（裁切、旋轉、放大縮小）或刪除，改完直接存
   const edit = {

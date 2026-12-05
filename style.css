@@ -2246,3 +2246,6 @@ html[data-fs=l] { -webkit-text-size-adjust: 112%; text-size-adjust: 112%; }
 .optabn.env.on { background: var(--icon-bg); color: var(--accent-ink); border-color: var(--accent); }
 .day .dic.icm { gap: 0; min-height: 12px; }
 button.setrow { width: 100%; text-align: left; background: none; border: 0; font: inherit; color: inherit; }
+
+/* v331 事件表單類型固定時整列隱藏 */
+.field[hidden] { display: none !important; }
