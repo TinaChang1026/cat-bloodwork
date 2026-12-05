@@ -2058,3 +2058,8 @@ button.evrow { width: 100%; background: none; border: 0; border-top: 1px solid v
 
 /* v265 日常管理卡片內距 ×1.2（使用者要求：上 14→17、左右 16→19、下 12→14px） */
 .care.ccard { padding: 17px 19px 14px; }
+
+/* v266 圖案選擇最後一格「照片」 */
+.icgrid button.icphoto { flex-direction: column; gap: 2px; }
+.icgrid button.icphoto .ic { width: 24px; height: 24px; }
+.icgrid button.icphoto small { font-size: 11px; color: var(--accent-ink); }

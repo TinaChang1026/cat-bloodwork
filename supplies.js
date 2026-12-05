@@ -67,18 +67,20 @@ const CARE_ICONS = [
   ['生活', ['paw', 'toy', 'ball', 'wand', 'carrier', 'home', 'cake', 'gift', 'camera', 'star',
     'scale', 'cart2', 'box', 'shield', 'calendar', 'bell', 'clock', 'heart', 'sparkle', 'shapes']],
 ];
-function openIconPicker(cur, pick, extra) {
+function openIconPicker(cur, pick, extra, onPhoto) {   // v266 onPhoto：列表最後多一格「照片」，點了開照片圖庫／拍照／選擇檔案
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
   ov.innerHTML = `<div class="sheet icpicker" role="dialog" aria-label="選擇圖案"><div class="grab"></div>
     <h2 style="margin:0 0 8px">選擇圖案</h2>
     ${[...(extra || []), ...CARE_ICONS].map(([t, list]) => `<div class="flabel">${t}</div><div class="icgrid">${list.map(n => `<button type="button" class="${n === cur ? 'on' : ''}" data-ic="${n}" aria-label="${n}">${ic(n)}</button>`).join('')}</div>`).join('')}
+    ${onPhoto ? `<div class="flabel">自己的照片</div><div class="icgrid"><button type="button" class="icphoto" data-photo aria-label="使用照片">${ic('photo')}<small>照片</small></button></div>` : ''}
     <div class="cbar"><button type="button" class="btn" data-a="cancel">取消</button></div></div>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
   const close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 250); };
   ov.addEventListener('click', e => {
     if (e.target === ov || e.target.closest('[data-a=cancel]')) return close();
+    if (e.target.closest('[data-photo]')) { onPhoto(); return close(); }   // 在點擊當下開選檔（iOS 要使用者直接觸發）
     const b = e.target.closest('[data-ic]'); if (b) { pick(b.dataset.ic); close(); }
   });
 }
@@ -1216,7 +1218,7 @@ function careForm(s, isNew, cats, q) {
     icon = n; $('#icpick .supic').innerHTML = icOf(n);
     if (!photo && !custom) showTile();
     if (then) then();
-  });
+  }, null, () => $('#ph')?.click());
   $('#icpick').onclick = () => pickIcon();
   // 大圖示：有照片或「自訂」時開系統的照片圖庫／拍照／選擇檔案；其他時候開系統圖案選擇（v231）
   $('#pv').addEventListener('click', e => { if (photo || custom || e.target.closest('input')) return; e.preventDefault(); pickIcon(); });
