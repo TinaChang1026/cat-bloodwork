@@ -1953,3 +1953,20 @@ html[data-fwp="H"] .fws { font-weight: 400 !important; -webkit-text-stroke-width
 .rdupnote > span:first-of-type { flex: 1; }
 .rdupnote .chev { color: var(--text-2); font-size: 18px; }
 .hosp-merge { color: var(--accent-ink); }
+
+/* v238 管理頁排版（使用者選 D＋B）：篩選是膠囊、類別名稱放在卡片第一列 */
+.supfilt { display: flex; gap: 8px; flex-wrap: wrap; margin: 2px 0 14px; }
+.fpill { position: relative; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; height: 34px; padding: 0 12px 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-size: 15px; color: var(--text); font-weight: 400; -webkit-text-stroke-width: 0; }
+.fpill > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fpill > .ic { width: 16px; height: 16px; color: var(--text-2); flex: none; }
+.fpill.on { border-color: var(--accent); color: var(--accent-ink); }
+.fpill.on > .ic { color: var(--accent-ink); }
+.filters .fpill select#forKind, .filters .fpill select#forBrand, .filters .fpill select#forCat { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; padding: 0; border: 0; font-size: 16px; }
+.sgcard { padding-top: 0; padding-bottom: 2px; }
+.sgcard > .sghead { margin: 0 -16px 0; padding: 12px 16px 10px; border-bottom: 1px solid var(--line); line-height: 1.35; }
+.sgcard > .sghead > span:first-child { font-size: 15px; gap: 4px; row-gap: 4px; }
+.sgcard > .sghead > span:last-child { font-size: 13px; }
+.sgcard > .sghead + .srow, .sgcard > .sghead + .tagsum .tsrow:first-child { border-top: 0; }
+.sgcard > .brandsum { margin: 0 0 0; padding: 0; border-bottom: 1px solid var(--line); }
+.sgcard > .brandsum + .srow { border-top: 0; }
+.sgcard .srow { padding: 12px 0; }

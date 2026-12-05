@@ -279,6 +279,8 @@ async function supplyAlerts() {
 const badgesHTML = st => st.map(x => `<span class="badge ${x.cls || x.lv}">${x.icon ? icOf(x.icon, 'ic-s') + ' ' : ''}${x.text}</span>`).join('');
 const supIcon = s => s.photo ? `<img class="supimg" src="${blobURL(s.photo)}" alt="">` : `<span class="supic" aria-hidden="true">${icOf(s.icon || supplyCat(s.cat).icon)}</span>`;
 
+// 篩選膠囊（v238）：顯示目前選的文字，原生下拉疊在上面（透明），點了照常開系統選單
+const fpill = (txt, sel, on) => `<label class="fpill${on ? ' on' : ''}"><span>${esc(txt)}</span>${ic('chev', 'ic-s')}${sel}</label>`;
 function stockRow(s, catsById, ttot = {}) {
   const c = supplyCat(s.cat), stock = numOf(s.stock), st = supplyStatus(s).filter(x => x.lv !== 'muted');
   // v171：依標籤提醒、這個標籤合計已到門檻時，卡片上也顯示（原本只在最上方「標籤合計」卡，看物品時看不到）
@@ -357,9 +359,9 @@ async function viewSupplies(q) {
   });
   if (forBrand && !bmap.has(forBrand)) bmap.set(forBrand, { n: 0, name: forBrand === '-' ? '未填品牌' : (stockAll.find(s => brandKeyOf(s) === forBrand)?.brand || forBrand) });
   const brands = [...bmap.entries()].sort((a, b) => (a[0] === '-') - (b[0] === '-') || a[1].name.localeCompare(b[1].name, 'zh-Hant'));
-  if (tab === 'stock' && stockAll.length) h += `<div class="filters supfilt"><select id="forKind" aria-label="類別"><option value="">全部類別</option>${kinds.map(([c, n]) => `<option value="${c.k}" ${c.k === forKind ? 'selected' : ''}>${esc(c.label)}（${n}）</option>`).join('')}</select>
-    <select id="forBrand" aria-label="品牌"><option value="">全部品牌</option>${brands.map(([k, b]) => `<option value="${esc(k)}" ${k === forBrand ? 'selected' : ''}>${esc(b.name)}（${b.n}）</option>`).join('')}</select></div>`;
-  if (tab === 'care' && cats.length > 1 && careAll.length) h += `<div class="filters"><select id="forCat"><option value="">所有貓咪</option>${cats.map(c => `<option value="${c.id}" ${c.id === forCat ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>`;
+  if (tab === 'stock' && stockAll.length) h += `<div class="filters supfilt">${fpill(kinds.find(([c]) => c.k === forKind)?.[0].label || '全部類別', `<select id="forKind" aria-label="類別"><option value="">全部類別</option>${kinds.map(([c, n]) => `<option value="${c.k}" ${c.k === forKind ? 'selected' : ''}>${esc(c.label)}（${n}）</option>`).join('')}</select>`, !!forKind)}
+    ${fpill(bmap.get(forBrand)?.name || '全部品牌', `<select id="forBrand" aria-label="品牌"><option value="">全部品牌</option>${brands.map(([k, b]) => `<option value="${esc(k)}" ${k === forBrand ? 'selected' : ''}>${esc(b.name)}（${b.n}）</option>`).join('')}</select>`, !!forBrand)}</div>`;
+  if (tab === 'care' && cats.length > 1 && careAll.length) h += `<div class="filters supfilt">${fpill(cats.find(c => c.id === forCat)?.name || '所有貓咪', `<select id="forCat"><option value="">所有貓咪</option>${cats.map(c => `<option value="${c.id}" ${c.id === forCat ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`, !!forCat)}</div>`;
 
   if (tab === 'stock') {
     const nDone = stockAll.filter(s => isDone(s) && (!forKind || catKeyOf(s) === forKind) && okBrand(s)).length;
@@ -371,12 +373,12 @@ async function viewSupplies(q) {
       const bl = Object.values(btot).filter(b => b.cat === c.k && (!forBrand || b.key === brandKey(c.k, forBrand))).sort((a, b) => (b.isLow - a.isLow) || a.name.localeCompare(b.name, 'zh-Hant'));
       if (!items.length && (forBrand || !(t && t.isLow) && !bl.some(b => b.isLow))) return '';
       items.sort((a, b) => worstLv(a) - worstLv(b) || supName(a).localeCompare(supName(b), 'zh-Hant'));
-      // v187：類別標題一律只寫「共 N 項」（使用者指定，不再寫合計包數與門檻；不足時下方黃色警告照常）
+      // v238 類別名稱放進卡片第一列（使用者選 D）；v187：類別標題一律只寫「共 N 項」（使用者指定，不再寫合計包數與門檻；不足時下方黃色警告照常）
       const head = `共 ${items.length} 項`;
-      return `<div class="sgroup"><div class="sghead"><span>${c.label}${t && t.isLow ? `<span class="sgwarn">${lowBadge(c.label, t)}</span>` : ''}</span><span>${head}</span></div>
-        ${bl.length ? `<div class="card tagsum brandsum">${bl.map(b => `<div class="tsrow ${b.isLow ? 'low' : ''}"><b>${esc(b.name.slice(0, -c.label.length - 1))}</b><span class="tsv"><small>共 ${b.n} 項</small></span>
+      return `<div class="card slist sgcard"><div class="sghead"><span>${c.label}${t && t.isLow ? `<span class="sgwarn">${lowBadge(c.label, t)}</span>` : ''}</span><span>${head}</span></div>
+        ${bl.length ? `<div class="tagsum brandsum">${bl.map(b => `<div class="tsrow ${b.isLow ? 'low' : ''}"><b>${esc(b.name.slice(0, -c.label.length - 1))}</b><span class="tsv"><small>共 ${b.n} 項</small></span>
           ${b.isLow ? `<div class="tsbad">${lowBadge(b.name, b)}</div>` : ''}</div>`).join('')}</div>` : ''}
-        <div class="card slist">${items.map(s => stockRow(s, catsById, ttot)).join('') || `<div class="muted small" style="padding:8px 0">目前沒有庫存</div>`}</div></div>`;
+        ${items.map(s => stockRow(s, catsById, ttot)).join('') || `<div class="muted small" style="padding:10px 0">目前沒有庫存</div>`}</div>`;
     }).join('');
     h += groups || `<div class="empty"><div class="big">${ic('box')}</div>${stockAll.length ? '沒有符合的品項' : '還沒有庫存紀錄<br>記下家裡有哪些貓砂、飼料、罐頭，<br>快用完時提醒補貨'}</div>`;
     if (nDone) h += `<label class="check showdone"><input type="checkbox" id="done" ${showDone ? 'checked' : ''}> 顯示已用完（${nDone}）</label>`;
