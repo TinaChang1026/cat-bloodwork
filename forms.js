@@ -328,7 +328,7 @@ async function viewEventDetail(id, q = new URLSearchParams()) {
   const catEvs = e.type === 'visit' ? await dbByIdx('events', 'catId', e.catId) : [];
   const abnRel = e.type === 'visit' ? abnBeforeVisit(e, catEvs) : [];
   const abnIds = new Set(abnRel.map(x => x.id));
-  const from = /^#\/(cal|cat\/|rec\?|report\/)/.test(q.get('from') || '') ? q.get('from') : '';
+  const from = /^#\/(search|cal|cat\/|rec\?|report\/)/.test(q.get('from') || '') ? q.get('from') : '';
   // 從報告詳情點進來時，再點報告不再帶上一層的來源，避免來回點網址越來越長
   const self = `#/event/${e.id}${from && !/view=paged/.test(from) ? '?from=' + encodeURIComponent(from) : ''}`;
   const when = e.isRange ? `${fmtDate(e.date)} – ${e.endDate ? fmtDate(e.endDate) : '持續中'}` : fmtDate(e.date) + (e.time ? ' ' + e.time : '');

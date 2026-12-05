@@ -35,8 +35,9 @@ async function viewHome(q = new URLSearchParams()) {
       <span class="alertgo">查看 ›</span>
     </a>` : '';
   // 列表下方：編輯資料／完成；新增貓咪改成右下角的藍色浮動按鈕（和「新增報告」一樣）
+  const srch = !editing && cats.length ? `<a class="srentry" href="#/search">${ic('search', 'ic-s')}<span>搜尋全部資料</span></a>` : '';   // v332 全 app 搜尋入口
   const top = editing ? `<div class="muted small edithint">點選要編輯的貓咪${cats.length > 1 ? '，長按拖曳可以調整順序' : ''}</div>` : await draftBannerHTML() + dbxCard + alertCard;
-  render(top + (cards.length ? `<div class="catlist${editing ? ' editlist' : ''}">${cards.join('')}</div>` : `<div class="empty"><div class="big">${ic('cat')}</div>還沒有貓咪資料<br>按右下角「新增貓咪」開始</div>`)
+  render(srch + top + (cards.length ? `<div class="catlist${editing ? ' editlist' : ''}">${cards.join('')}</div>` : `<div class="empty"><div class="big">${ic('cat')}</div>還沒有貓咪資料<br>按右下角「新增貓咪」開始</div>`)
     + (cards.length ? (editing ? `<a class="addcat" href="#/">完成</a>` : `<a class="addcat" href="#/?edit=1">${ic('pencil', 'ic-s')} 編輯資料</a>`) : '')
     + `<a class="fab" href="#/cat/new">＋ 新增貓咪</a>`, { title: editing ? '編輯資料' : '貓咪' });
   if (editing) $('.catlist')?.addEventListener('click', e => { const r = e.target.closest('.catrow[data-href]'); if (r) location.hash = r.dataset.href; });
