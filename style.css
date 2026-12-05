@@ -2162,3 +2162,8 @@ form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄�
 
 /* v316 面板裡換類型（例如換到體重）時直接換內容，不再先滑下去再滑上來，和其他類型切換一樣 */
 .sheet-ov.instant, .sheet-ov.instant .sheet { transition: none !important; }
+
+/* v317 新增日常紀錄面板：取消按鈕短一點、往下移（底部留白減少） */
+.sheet.lpicker { padding-bottom: calc(6px + var(--safe-b)); }
+.sheet.lpicker > .cbar { justify-content: center; padding-bottom: calc(6px + var(--safe-b)); bottom: calc(-6px - var(--safe-b)); margin-top: 4px; }
+.sheet.lpicker > .cbar .btn { flex: none; width: 55%; }

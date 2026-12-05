@@ -345,7 +345,7 @@ async function viewLog(q, wrap = {}) {
 function openLogPicker(qcat, cats) {
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
-  ov.innerHTML = `<div class="sheet" role="dialog" aria-label="新增日常紀錄"><div class="grab"></div>
+  ov.innerHTML = `<div class="sheet lpicker" role="dialog" aria-label="新增日常紀錄"><div class="grab"></div>
     <div class="row-between" style="margin:0 0 12px"><h2 style="margin:0">新增日常紀錄</h2><a class="linkbtn" href="#/settings/evtypes?from=${encodeURIComponent(location.hash)}">${ic('pencil', 'ic-s')} 編輯</a></div>
     <div class="quickrow logpick">${pickTypes().filter(t => !t.hidden).map(t => `<button type="button" data-t="${t.k}"><span>${icOf(t.icon)}</span>${t.label}</button>`).join('')}</div>
     <div class="btnrow cbar"><button type="button" class="btn block" data-a="cancel">取消</button></div></div>`;
