@@ -246,6 +246,17 @@ async function viewCatInfo(id) {
   const sx = c.sex || '', gender = sx.startsWith('公') ? '公' : sx.startsWith('母') ? '母' : '';
   const kv = (k, v, extra = '') => `<div class="setkv"><span>${k}</span><b class="${v ? '' : 'muted'}">${v ? esc(v) : '未填'}</b>${extra}</div>`;
   const rm = String(c.recheckMonths || '');
+  // v213 這隻貓的疾病史總表：所有看診的疾病史＋本次看診說明，同日期同內容去重（只整理顯示，不改資料）
+  const seen = new Set(), histAll = [];
+  for (const e of (await dbByIdx('events', 'catId', id)).filter(x => x.type === 'visit')) {
+    const v = visitParts(e);
+    for (const h of [...v.hist, ...(v.desc ? [{ date: e.date, text: v.desc }] : [])]) {
+      const k = (h.date || '') + '|' + String(h.text || '').replace(/\s+/g, '');
+      if (!h.text || seen.has(k)) continue;
+      seen.add(k); histAll.push({ ...h, id: e.id });
+    }
+  }
+  histAll.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const bd = c.birthday ? `${fmtDate(c.birthday)}${ageTxt(c.birthday) ? `（${ageTxt(c.birthday)}）` : ''}` : '';
   render(`<div class="infohero">${avatarHTML(c, 96)}<b>${esc(c.name)}</b></div>
     <div class="sethd">基本資料</div>
@@ -270,7 +281,10 @@ async function viewCatInfo(id) {
     <div class="setlist">
       ${kv('血檢間隔', rm === '12' ? '每年' : rm ? `每 ${rm} 個月` : '不提醒')}
     </div>
-    ${c.note ? `<div class="sethd">備註</div><div class="setlist setpad infonote">${esc(c.note)}</div>` : ''}`,
+    ${c.note ? `<div class="sethd">備註</div><div class="setlist setpad infonote">${esc(c.note)}</div>` : ''}
+    ${histAll.length ? `<details class="card vhist cathist"><summary><h3>疾病史<span class="muted small"> ${histAll.length} 筆</span></h3>${ic('chev', 'ic-s vhchev')}</summary>
+      <div class="muted small">整理自所有看診紀錄的疾病史與本次看診說明，相同內容只列一次。點一筆可以看那次看診。</div>
+      <div class="vhbody">${histAll.map(h => `<a class="vhrow" href="#/event/${h.id}?from=${encodeURIComponent(location.hash)}"><div class="vnd">${h.date ? fmtDate(h.date) : '未填日期'}</div><div class="vtext">${esc(h.text)}</div></a>`).join('')}</div></details>` : ''}`,
     { title: '基本資料', back: catURL(c.id), action: { href: `#/cat/${c.id}/edit?from=info`, label: '編輯', icon: 'pencil' } });
   const cp = $('#chipcopy'); if (cp) cp.onclick = async () => {
     try { await navigator.clipboard.writeText(c.chip); toast('已複製晶片號碼'); } catch { prompt('長按複製晶片號碼', c.chip); }
@@ -327,9 +341,12 @@ async function tabOverview(ctx) {
     }).join('')}</div>`;
   // ③ 近期照護事項：下次血檢、疫苗／驅蟲、用品的定期照護（適用這隻貓或沒指定貓的）。每一項都有「已完成」，可以提早做
   const todo = [];
+  // v213 下次回診：最近一次看診有填下次回診才列出；之後再記一筆看診就算完成
+  const lastVisit = events.filter(e => e.type === 'visit').sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (lastVisit?.nextVisit) todo.push({ date: lastVisit.nextVisit, icon: 'hospital', title: '回診', sub: lastVisit.title || '看診', done: c => `<a class="btn ${c} sm" href="#/event/new?cat=${cat.id}&type=visit">已完成</a>` });
   const due = nextDue(ctx);
   if (due) todo.push({ date: due, icon: 'drop', title: '定期血檢', sub: `每 ${cat.recheckMonths} 個月`, done: c => `<a class="btn ${c} sm" href="#/report/new?cat=${cat.id}">已完成</a>` });
-  vaxDue(events).forEach(x => todo.push({ date: x.date, icon: 'syringe', title: x.label, sub: '疫苗／驅蟲', done: c => `<a class="btn ${c} sm" href="${vaxDoneURL(cat.id, x.e)}">已完成</a>` }));
+  vaxDue(events).forEach(x => todo.push({ date: x.date, icon: evType(x.e.type).icon, title: x.label, sub: evType(x.e.type).label, done: c => `<a class="btn ${c} sm" href="${vaxDoneURL(cat.id, x.e)}">已完成</a>` }));
   (await dbAll('supplies')).filter(s => isCare(s) && nextCycle(s) && (!(s.catIds || []).length || s.catIds.includes(cat.id)))
     .forEach(s => todo.push({ date: nextCycle(s), icon: s.icon || 'cycle', title: s.name, sub: (s.catIds || []).length ? '日常管理' : '日常管理・共用', done: c => `<button type="button" class="btn ${c} sm" data-caredone="${s.id}">已完成</button>` }));
   todo.sort((a, b) => a.date.localeCompare(b.date));
@@ -338,7 +355,7 @@ async function tabOverview(ctx) {
     return `<div class="todo ${n < 0 ? 'bad' : n <= 3 ? 'warn' : ''}"><span class="evi">${icOf(x.icon)}</span>
       <div class="tmain"><b>${esc(x.title)}</b><div class="muted small">${fmtDate(x.date)}・${esc(x.sub)}</div></div>
       <span class="tact"><span class="tdays">${n < 0 ? `過了 ${-n} 天` : n === 0 ? '今天' : `${n} 天後`}</span>${x.done(n <= 3 ? 'primary' : 'tint')}</span></div>`; };
-  h += `<div class="sec row-between"><span>近期照護事項</span><a href="#/event/new?cat=${cat.id}&type=vaccine">＋ 疫苗／驅蟲</a></div>
+  h += `<div class="sec row-between"><span>近期照護事項</span><span><a href="#/event/new?cat=${cat.id}&type=vaccine">＋ 疫苗</a>　<a href="#/event/new?cat=${cat.id}&type=deworm">＋ 驅蟲</a></span></div>
     <div class="card todos">${soon.length ? soon.map(row).join('') : `<div class="muted small" style="padding:4px 0">30 天內沒有待辦事項</div>`}
     ${later.length ? `<details class="tlater"><summary class="muted small">之後還有 ${later.length} 項</summary>${later.map(row).join('')}</details>` : ''}
     ${!due ? `<div class="muted small tnote">${reports.length ? `<a href="#/cat/${cat.id}/edit">設定血檢間隔</a>，就會算出下次血檢日期` : '輸入第一份報告後，可以設定多久回診抽血一次'}</div>` : ''}

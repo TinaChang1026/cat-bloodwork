@@ -46,7 +46,7 @@
 | `restore.js` | 比對還原（Dropbox 還原與匯入資料共用）：`openRestore`、`rsBuild`、`rsApply` |
 | `dups.js` | 檢查重複（`#/dups`，設定頁「資料管理」）：用 core.js `dupReportWhy`／`dupEventWhy` 把重複的報告、紀錄、體重分組，勾選刪除 |
 | `hospital.js` | 匯入醫院匯出的 PDF（`#/import`）：檢驗紀錄依日期拆成報告、門診病歷變成看診紀錄＋體重；直接讀 PDF 文字層，不用 OCR |
-| `nav.js` | 導覽（v86）：紀錄頁 `viewRecords`（`#/rec?sec=reports|visits|daily|charts|weight&cat=`，v150 起：全部紀錄（預設）、日常紀錄、醫療紀錄＝報告｜就醫（含治療、疫苗）、分析＝血檢｜體重）、就醫列表 `viewVisits`、日曆頁 `viewCalendarPage`（`#/cal?cat=`）；上方貓咪頭像列 `catStripHTML`，目前的貓存 localStorage `catlab-cur`／`catlab-cur1`（`curCatOf`、`rememberCat`）。在 restore.js 之後載入 |
+| `nav.js` | 導覽（v86）：紀錄頁 `viewRecords`（`#/rec?sec=reports|visits|daily|charts|weight&cat=`，v150 起：全部紀錄（預設）、日常紀錄、醫療紀錄＝報告｜看診（v213 只列看診）、分析＝血檢｜體重）、就醫列表 `viewVisits`、日曆頁 `viewCalendarPage`（`#/cal?cat=`）；上方貓咪頭像列 `catStripHTML`，目前的貓存 localStorage `catlab-cur`／`catlab-cur1`（`curCatOf`、`rememberCat`）。在 restore.js 之後載入 |
 | `app.js` | 啟動：Service Worker 註冊與更新提示、`route()`（必須是最後載入的檔案） |
 | `sw.js` | 快取優先、背景更新；辨識元件放獨立快取 `catlab-libs-v1`（改版不刪） |
 | `style.css` | 依版本往下附加的樣式；深色模式用 CSS 變數 |
@@ -494,6 +494,20 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 → v211 紀錄卡片體重那行（「4.55 kg」）顏色改成和檢查報告的「24 項指標」一樣的次要文字色（使用者指定，style.css `.lnum` 加 `color: var(--text-2)`）。測試：本機 Chromium 模擬 iPhone 淺色／深色，兩行顏色相同（#666／#A1A1AA），無 JS 錯誤。尚未在真機確認。
 
 → v212 看診詳情的「疾病史」預設收起來（使用者要求）：整張卡片是 `<details class="card vhist">`，標題「疾病史 N 筆」右邊向下箭頭，點標題展開／收起（箭頭轉向），展開後列出全部（新到舊，不再分「更早的紀錄」）；沒有疾病史時照舊顯示「未填」。測試：本機 Chromium 模擬 iPhone 深色，預設收起、點了展開 2 筆、沒有疾病史的看診，無 JS 錯誤。尚未在真機測。
+
+→ v213 依使用者決定與先前的建議調整：
+  - 類型：「疫苗／驅蟲」拆成「疫苗」（syringe）與「驅蟲」（新圖示 `bug`）兩個類型（items.js `EVENT_TYPES` 新 `deworm`）。`VAX_ITEMS` 加 `ty`（`vaxItemsOf(ty)`、`isVaxType`），表單換類型時重做項目選單；`vaxDue`、提醒、日曆、行事曆、總覽照常（驅蟲也有下次日期與已完成）。**舊資料不轉換**：db.js `normEv` 在 `dbGet`／`dbAll`／`dbByIdx` 讀 events 時把 type vaccine＋vaxItem dewormIn/Out/All 當成 deworm（資料庫裡不改，下次儲存才寫成 deworm），還原比對時備份的紀錄也套用。
+  - 日常紀錄放所有類型：快速格多了看診、疫苗、驅蟲（連到完整表單，`FULL_TYPES`）、治療、其他，類型篩選也列全部；快速面板點看診／疫苗／驅蟲轉到完整表單。紀錄 → 醫療紀錄的「就醫紀錄」改名「看診紀錄」，只列看診（`MED_EV = ['visit']`）；治療、疫苗、驅蟲只在日常紀錄（全部紀錄照常全部都有）。
+  - 事件表單：編輯舊紀錄、或從特定入口新增（網址帶 type，例如看診紀錄、日常紀錄的看診）時，類型只顯示一行「驅蟲　更改」，按更改才攤開類型格（`#typefix`）。
+  - 看診多兩個選填欄位：費用 `cost`（數字）、下次回診 `nextVisit`；詳情頁本次看診卡下方顯示；最近一次看診有下次回診時列入貓咪總覽「近期照護事項」（再記一筆看診＝已完成）。
+  - 辨識結果分級：退回 Tesseract、省記憶體模式或內容像 PCR 時，摘要改成黃色「部分辨識，請逐項核對」，所有自動填入的數值都列入待核對；引擎錯誤收成一行「快速辨識引擎沒有成功，已改用舊版（點開看詳細）」。
+  - 設定 → 其他 →「辨識測試」（`#/settings/ocrtest`，settings.js `viewOcrTest`）：選引擎（和新增報告一樣／只用某一個）與省記憶體模式，用 app 的 `processFile` 跑一張照片或 PDF，顯示用了哪個引擎、總時間、每個步驟的時間、錯誤訊息、裝置與記憶體、讀到幾項，可展開原始文字、「複製結果（不含原始文字）」。不存資料、照片不上傳。
+  - 紀錄列表：日常紀錄（已選定一隻貓）不再顯示貓咪小標，只有全部紀錄才有；卡片內容最多兩行。
+  - 刪除日常管理「已完成」產生的紀錄（有 `care`）：同一次完成的其他貓咪紀錄也都刪了，就把那次完成從 log／history 拿掉，上次完成日期退回前一次（db.js `careUndo`，扣掉的庫存不自動加回）。
+  - 日曆：已過期的預定（疫苗、驅蟲、日常管理）也列在今天。
+  - 基本資料頁最下方「疾病史」總表（預設收起）：整理這隻貓所有看診的疾病史與本次看診說明，同日期同內容只列一次，點一筆開那次看診。只整理顯示，不改資料。
+  - 沒做：PaddleOCR 改 Worker（要先確認 iPhone Safari 能載入模組 Worker，等辨識測試的結果再決定）、提醒排程方式選擇、特殊檢查專屬欄位。
+  - 測試：本機 Chromium 模擬 iPhone 淺色／深色：舊的體內驅蟲紀錄顯示成驅蟲、編輯時類型一行與項目只列驅蟲、改成疫苗後只列疫苗項目；日常紀錄快速格 12 個；看診紀錄只有看診；新增看診存費用 1,200→1200 與下次回診並出現在總覽；疾病史總表去重；日曆今天列出過期的驅蟲；刪除點藥紀錄後上次完成退回；模擬退回 Tesseract 的辨識顯示部分辨識與 2 項待核對、錯誤收合；辨識測試頁開啟，無 JS 錯誤。尚未在真機測。
 
 ## 目前待辦／已知限制
 

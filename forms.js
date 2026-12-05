@@ -20,14 +20,16 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   if (!c) return (location.hash = '#/');
   const fromView = id && q.get('from') === 'view';   // 從詳情頁按「編輯」進來：返回與儲存後回到詳情頁
   const back = fromView ? `#/event/${id}` : catURL(e.catId, { tab: 'calendar', day: e.date });
+  // v213 編輯舊紀錄、或從特定入口（看診紀錄、日常紀錄的看診／疫苗／驅蟲）新增時，類型只顯示一行，要改再按「更改」
+  const typeFixed = !!id || (evType(q.get('type')).k === q.get('type') && q.get('type') !== 'other');
   render(`${doneFlow ? `<div class="note">${ic('check', 'ic-s')} 記錄「${esc(vaxLabel(e))}」實際完成的日期，細節可以自由填寫。儲存後提醒就會停止，並依新的日期算出下次提醒。</div>` : ''}<form id="f"><div class="card">
-    <div class="field"><span class="muted small">類型</span><div class="typegrid">
+    <div class="field"><span class="muted small">類型</span>${typeFixed ? `<div class="typefix" id="typefix"><span class="supic">${icOf(evType(e.type).icon)}</span><b>${evType(e.type).label}</b><button type="button" class="btn sm tint" id="typechg">更改</button></div>` : ''}<div class="typegrid" ${typeFixed ? 'hidden' : ''}>
       ${EVENT_TYPES.map(t => `<label class="typebtn"><input type="radio" name="type" value="${t.k}" ${t.k === e.type ? 'checked' : ''}><span>${icOf(t.icon)}<br>${t.label}</span></label>`).join('')}
     </div></div>
     <label class="field"><span id="dlabel">日期 *</span><input name="date" type="date" required value="${esc(e.date)}"></label>
     <div id="vaxbox">
       <label class="field"><span>項目</span><select name="vaxItem"><option value="">未指定（不提醒）</option>
-        ${VAX_ITEMS.map(v => `<option value="${v.k}" ${v.k === e.vaxItem ? 'selected' : ''}>${v.label}</option>`).join('')}</select></label>
+        </select></label>
       <div class="field" id="nextf"><span class="muted small">下次日期（到期後每天打開 app 會提醒，直到記錄完成）</span>
         <input type="date" name="nextDate" value="${esc(e.nextDate || '')}">
         <label class="check" style="margin:6px 0 0"><input type="checkbox" name="noRemind" ${id && e.vaxItem && !e.nextDate ? 'checked' : ''}> 不需要提醒</label>
@@ -44,7 +46,9 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
       <div class="field"><span>疾病史<small class="opt">選填</small></span><div class="muted small">一筆＝一個日期＋內容，例如先前的檢查或診斷</div>
         <div id="vhist"></div><button type="button" class="btn tint sm" id="vhadd">${ic('plus', 'ic-s')} 新增一筆</button></div>
       <div class="vsub"><h4>本次看診</h4><div id="vdate"></div>
-        <label class="field"><span>說明<small class="opt">選填</small></span><textarea name="vdesc" class="autogrow" placeholder="這次為什麼來、醫師說了什麼、診斷…"></textarea></label></div>
+        <label class="field"><span>說明<small class="opt">選填</small></span><textarea name="vdesc" class="autogrow" placeholder="這次為什麼來、醫師說了什麼、診斷…"></textarea></label>
+        <div class="grid2"><label class="field"><span>費用（元）<small class="opt">選填</small></span><input name="vcost" inputmode="numeric" value="${e.cost ?? ''}"></label>
+        <label class="field"><span>下次回診<small class="opt">選填</small></span><input name="vnext" type="date" value="${esc(e.nextVisit || '')}"></label></div></div>
     </div>
     <label class="field" id="nf"><span id="nlabel">備註</span><textarea name="note" class="autogrow">${esc(e.note)}</textarea></label>
     <div class="field" id="emedia"></div>
@@ -53,6 +57,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     <div class="savebar"><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary">儲存</button></div></div>
   </form>`, { title: `${c.name} · ${id ? '編輯事件' : '新增事件'}`, back });
   const f0 = $('#f');
+  if ($('#typechg')) $('#typechg').onclick = () => { $('#typefix').remove(); $('.typegrid').hidden = false; };
   const media = mediaField($('#emedia'), id ? await dbByIdx('photos', 'reportId', e.id) : [], e.id);
   // 內容欄依文字自動變高，不用在小框框裡捲
   const fit = (n, min) => { n.style.height = 'auto'; n.style.height = Math.max(n.scrollHeight + 2, min) + 'px'; };
@@ -75,7 +80,8 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   const dateField = f0.date.closest('.field'), titleField = f0.elements.namedItem('title').closest('.field');
   const dateHome = document.createComment('date'); dateField.before(dateHome);
   const syncW = () => {
-    const ty = $('input[name=type]:checked').value, w = ty === 'weight', vx = ty === 'vaccine', r = !w && !vx && f0.isRange.checked;
+    const ty = $('input[name=type]:checked').value, w = ty === 'weight', vx = isVaxType(ty), r = !w && !vx && f0.isRange.checked;
+    vaxOpts(ty);
     $('#wf').hidden = !w; $('#rangebox').hidden = w || vx || !e.isRange; $('#rf').hidden = !r; $('#emedia').hidden = w;
     const vi = ty === 'visit';
     $('#vbox').hidden = !vi;
@@ -93,6 +99,15 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     grow();
     f0.endDate.disabled = f0.ongoing.checked;
     $('#dlabel').textContent = r ? '開始日期 *' : vi ? '看診日期 *' : '日期 *';
+  };
+  // 疫苗、驅蟲各自的項目（v213 分成兩個類型）；換類型時重做選單，原本選的不屬於新類型就清掉
+  let vaxTy = '';
+  const vaxOpts = ty => {
+    if (!isVaxType(ty) || ty === vaxTy) return;
+    vaxTy = ty;
+    const cur = f0.vaxItem.value || e.vaxItem || '', list = vaxItemsOf(ty);
+    f0.vaxItem.innerHTML = '<option value="">未指定（不提醒）</option>' + list.map(v => `<option value="${v.k}">${v.label}</option>`).join('');
+    f0.vaxItem.value = list.some(v => v.k === cur) ? cur : '';
   };
   // 下次日期：沒手動改過時，依日期＋項目的常見間隔自動帶入
   let nextTouched = !!e.nextDate;
@@ -116,15 +131,20 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     if (e.type === 'visit') {
       if (vhist.some(h => !h.text)) return alert('疾病史有一筆只有日期、沒有內容，請填寫內容或移除');
       e.doctor = vdoc; e.desc = vdesc; e.hist = vhist;
+      // v213 費用、下次回診（選填欄位，舊資料沒有）
+      const cost = numOf(String(fd.get('vcost') || '').replace(/[,，元\s]/g, '')), nv = String(fd.get('vnext') || '');
+      if (cost != null && cost >= 0) e.cost = cost; else delete e.cost;
+      if (nv && nv <= e.date) return alert('下次回診要晚於這次看診的日期');
+      if (nv) e.nextVisit = nv; else delete e.nextVisit;
     } else {
       // 從看診改成其他類型：格子的內容併回備註，不會不見
       const extra = [vdoc && `看診醫師：${vdoc}`, vdesc && `${fmtDate(e.date)}：${vdesc}`, ...vhist.map(h => `${h.date ? fmtDate(h.date) + '：' : ''}${h.text}`)].filter(Boolean);
       if (e.type !== 'weight' && extra.length && $('#vbox').dataset.used) e.note = [...extra, e.note].filter(Boolean).join('\n');
-      delete e.doctor; delete e.desc; delete e.hist;
+      delete e.doctor; delete e.desc; delete e.hist; delete e.cost; delete e.nextVisit;
     }
     e.value = e.type === 'weight' ? numOf(fd.get('value')) : null;
-    e.isRange = !['weight', 'vaccine'].includes(e.type) && !!fd.get('isRange');
-    if (e.type === 'vaccine') {
+    e.isRange = !['weight', 'vaccine', 'deworm'].includes(e.type) && !!fd.get('isRange');
+    if (isVaxType(e.type)) {
       e.vaxItem = String(fd.get('vaxItem') || '');
       e.nextDate = e.vaxItem && !fd.get('noRemind') ? String(fd.get('nextDate') || '') : '';
       if (e.vaxItem === 'other' && !e.title) return alert('請在「標題」填寫項目名稱');
@@ -270,7 +290,8 @@ function visitDetailHTML(e) {
       <div class="vhbody">${hist.map(hrow).join('')}</div></details>`
       : `<div class="card"><h3>疾病史</h3>${none}</div>`}
     <div class="card"><h3>本次看診</h3>
-      ${v.desc ? `<div class="vtext">${esc(v.desc)}</div>` : '<div class="muted">沒有填寫說明，按右上角「編輯」可以補上。</div>'}</div>
+      ${v.desc ? `<div class="vtext">${esc(v.desc)}</div>` : '<div class="muted">沒有填寫說明，按右上角「編輯」可以補上。</div>'}
+      ${e.cost != null || e.nextVisit ? `<div class="vmeta">${e.cost != null ? `<div><small>費用</small><b>${fmtNum(e.cost)} 元</b></div>` : ''}${e.nextVisit ? `<div><small>下次回診</small><b>${fmtDate(e.nextVisit)}</b></div>` : ''}</div>` : ''}</div>
     ${v.rest || !v.saved ? `<div class="card"><h3>其他內容</h3>${v.rest ? visitNoteHTML(v.rest, e.date, false) : none}
       ${!v.saved && e.note ? `<details class="vnraw"><summary>顯示原始文字</summary><div class="evnote">${esc(e.note)}</div></details>` : ''}</div>` : ''}`;
 }
@@ -291,11 +312,11 @@ async function viewEventDetail(id, q = new URLSearchParams()) {
   // 從報告詳情點進來時，再點報告不再帶上一層的來源，避免來回點網址越來越長
   const self = `#/event/${e.id}${from && !/view=paged/.test(from) ? '?from=' + encodeURIComponent(from) : ''}`;
   const when = e.isRange ? `${fmtDate(e.date)} – ${e.endDate ? fmtDate(e.endDate) : '持續中'}` : fmtDate(e.date) + (e.time ? ' ' + e.time : '');
-  const title = e.type === 'vaccine' && e.vaxItem ? vaxLabel(e) : e.title || t.label;
+  const title = isVaxType(e.type) && e.vaxItem ? vaxLabel(e) : e.title || t.label;
   const sm = evSummary(e);
   render(`<div class="card evhead"><span class="evi" aria-hidden="true">${icOf(evIcon(e))}</span>
       <div><h2>${esc(title)}</h2><div class="muted">${esc(when)} · ${t.label}${isAbnEvent(e) ? ' <span class="badge bad">異常</span>' : ''}</div>
-      ${e.type === 'vaccine' && e.nextDate ? `<div class="muted">下次 ${fmtDate(e.nextDate)}</div>` : ''}
+      ${isVaxType(e.type) && e.nextDate ? `<div class="muted">下次 ${fmtDate(e.nextDate)}</div>` : ''}
       ${sm && sm !== e.title && e.type !== 'visit' ? `<div class="muted">${esc(sm)}</div>` : ''}</div></div>
     ${e.type === 'visit' ? visitDetailHTML(e) : `<div class="card"><h3>${esc(nl)}</h3>
       ${e.note ? `<div class="evnote">${esc(e.note)}</div>` : `<div class="muted">沒有填寫${esc(nl)}，按右上角「編輯」可以補上。</div>`}</div>`}
@@ -387,7 +408,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       <div class="stephead"><h2>${id ? '報告內容' : '確認結果'}</h2><button type="button" class="linkbtn" id="toimp">${ic('plus')}繼續匯入</button></div>
       <div id="summary" hidden>
         <div class="sumhead">${ic('check')}<span id="sTitle">辨識完成</span></div>
-        <div class="w" id="sEng" hidden>這次 PaddleOCR 沒有成功執行（可能是手機記憶體不足或模型沒下載完），改用舊版辨識，準確度低很多，請每一項都對照報告核對。可以重新打開 App 後再辨識一次。</div>
+        <div class="w" id="sEng" hidden>這次改用舊版辨識，準確度較低，所有讀到的數值都列在待核對，請逐項對照報告。</div>
         <div class="sumstats"><div><b id="sN">0</b><small>辨識項目</small></div><div><b id="sW">0</b><small>待核對</small></div><div><b id="sA">0</b><small>附件</small></div></div>
       </div>
       <div id="review"></div>
@@ -552,7 +573,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const itemOf = k => items.find(i => i.key === k);
   const review = new Map();          // key → { type: 'conflict' | 'sug' | 'suspect' | 'check', ... }
   const foundKeys = new Set();
-  let pages = 0, srcName = '', dateNeedsCheck = false;
+  let pages = 0, srcName = '', dateNeedsCheck = false, partialOcr = false;
   const RANK = { conflict: 5, unit: 4, sug: 3, suspect: 2, check: 1 };
   const addReview = (k, x) => {
     if (!rowOf(k)) return;
@@ -565,7 +586,10 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     $('#sN').textContent = foundKeys.size; $('#sW').textContent = review.size;
     $('#summary').hidden = !pages;
     $('#sEng').hidden = !/改用舊版/.test(srcName);
-    $('#sTitle').textContent = pages ? `辨識完成 · ${srcName}${pages > 1 ? `（${pages} 次匯入）` : ''}` : '';
+    // v213 改用舊版辨識、或內容像 PCR（讀不完整）：標成「部分辨識」黃色，不顯示成「完成」
+    $('#summary').classList.toggle('partial', partialOcr);
+    $('#summary .sumhead .ic')?.replaceWith(document.createRange().createContextualFragment(ic(partialOcr ? 'warn' : 'check')));
+    $('#sTitle').textContent = pages ? `${partialOcr ? '部分辨識，請逐項核對' : '辨識完成'} · ${srcName}${pages > 1 ? `（${pages} 次匯入）` : ''}` : '';
     const list = [...review.entries()].filter(([k]) => rowOf(k));
     const anySug = list.some(([, x]) => x.type === 'sug' || x.type === 'conflict');
     $('#review').innerHTML = !list.length ? '' : `<div class="rvhead"><span>待核對 ${list.length} 項</span>${anySug ? '<button type="button" class="linkbtn" data-rvall>全部套用建議</button>' : ''}</div>
@@ -734,7 +758,9 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     let msg = total ? '' : '找不到可辨識的內容，檔案已附上。可以手動輸入，或直接儲存只留存檔案。';
     if (failed.length) msg += `<div class="w">失敗：${failed.map(esc).join('、')}。可以再選一次重新辨識。</div>`;
     if (toPcr) { $('select[name=kind]').value = 'pcr'; onKind(); msg += '<div>內容像 PCR／傳染病檢驗，類型已改成「PCR／傳染病」，不對的話可以在上面改回來。</div>'; }
-    if (errs.length && srcEngine === 'tess' && ocrEngine !== 'tess') msg += `<div class="muted small">辨識引擎的錯誤訊息（回報問題時可以截圖給我）：${[...new Set(errs)].map(esc).join('；')}</div>`;
+    const fellBack = srcEngine === 'tess' && ocrEngine !== 'tess';
+    if (errs.length && fellBack) msg += `<details class="ocrerr"><summary>快速辨識引擎沒有成功，已改用舊版（點開看詳細）</summary><div class="muted small">${[...new Set(errs)].map(esc).join('<br>')}</div><div class="muted small">回報問題時可以截圖這段給我。</div></details>`;
+    if (fellBack || toPcr || low) { partialOcr = true; found.forEach(k => addReview(k, { type: 'check' })); }
     setStatus(msg);
     finishImport(low ? 'Tesseract（省記憶體模式）' : srcEngine === 'tess' && ocrEngine !== 'tess' ? 'Tesseract（改用舊版）' : { p6s: 'PaddleOCR', p6t: 'PaddleOCR（快速）', tess: 'Tesseract' }[srcEngine] || 'OCR', found.length);
   };

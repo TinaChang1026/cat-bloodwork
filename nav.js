@@ -47,7 +47,7 @@ async function viewRecords(q) {
   const main = secMain(sec);
   const head = catStripHTML(cats, cur, id => recURL({ sec, cat: id }), allowAll)
     + `<nav class="mtabs">${REC_MAIN.map(([k, l, s]) => `<a href="${recURL({ sec: s, cat: cur })}" class="${main === k ? 'on' : ''}">${l}</a>`).join('')}</nav>`
-    + (main === 'med' ? subTabs([['reports', '檢查報告'], ['visits', '就醫紀錄']], sec, cur)
+    + (main === 'med' ? subTabs([['reports', '檢查報告'], ['visits', '看診紀錄']], sec, cur)
       : main === 'ana' ? subTabs([['charts', '血檢'], ['weight', '體重']], sec, cur) : '');
   if (sec === 'daily' || sec === 'all') return viewLog(q, { head, cat: cur === 'all' ? '' : cur, base: { sec, cat: cur }, mode: sec });
   if (sec === 'visits') return viewVisits(cats, cur, head);
@@ -63,8 +63,8 @@ async function viewRecords(q) {
   body.after?.();
 }
 
-/* ---------- 就醫（看診、治療、疫苗／驅蟲） ---------- */
-const MED_EV = ['visit', 'treatment', 'vaccine'];
+/* ---------- 看診紀錄（v213 只列看診；治療、疫苗、驅蟲都是日常紀錄） ---------- */
+const MED_EV = ['visit'];
 async function viewVisits(cats, cur, head) {
   const byId = Object.fromEntries(cats.map(c => [c.id, c]));
   const [events, media] = await Promise.all([dbAll('events'), dbAll('photos')]);
@@ -72,26 +72,26 @@ async function viewVisits(cats, cur, head) {
   const list = events.filter(e => MED_EV.includes(e.type) && byId[e.catId] && (cur === 'all' || e.catId === cur))
     .sort((a, b) => b.date.localeCompare(a.date) || (b.time || '').localeCompare(a.time || ''));
   let h = head, year = '';
-  if (!list.length) h += `<div class="empty"><div class="big">${ic('hospital')}</div>還沒有就醫紀錄<br><small>按右下角「＋ 新增就醫紀錄」記下看診的醫院與診斷，或按上方「匯入醫院 PDF」</small></div>`;
+  if (!list.length) h += `<div class="empty"><div class="big">${ic('hospital')}</div>還沒有看診紀錄<br><small>按右下角「＋ 新增看診紀錄」記下看診的醫院與診斷，或按上方「匯入醫院 PDF」</small></div>`;
   else h += '<div class="vlist">';
   for (const e of list) {
     const y = e.date.slice(0, 4);
     if (y !== year) { if (year) h += '</div>'; year = y; h += `<div class="sec">${y}</div><div class="card vcard">`; }
     const c = byId[e.catId], first = visitSummary(e);
     h += `<a class="vrow" href="#/event/${e.id}"><div class="vdate"><b>${fmtMD(e.date)}</b><small>（${'日一二三四五六'[new Date(e.date + 'T00:00').getDay()]}）</small></div>
-      <div class="vmain"><b>${e.type !== 'visit' ? `<span class="vtype">${evType(e.type).label}</span>` : ''}${esc(e.title || (e.type === 'vaccine' ? vaxLabel(e) : evType(e.type).label))}</b>${cur === 'all' ? ` <span class="catchip">${avatarHTML(c, 20)}${esc(c.name)}</span>` : ''}
+      <div class="vmain"><b>${e.type !== 'visit' ? `<span class="vtype">${evType(e.type).label}</span>` : ''}${esc(e.title || (isVaxType(e.type) ? vaxLabel(e) : evType(e.type).label))}</b>${cur === 'all' ? ` <span class="catchip">${avatarHTML(c, 20)}${esc(c.name)}</span>` : ''}
         ${first ? `<div class="muted small clamp1">${esc(first)}</div>` : ''}
         ${nMedia[e.id] ? `<div class="muted small">${ic('clip', 'ic-s')} ${nMedia[e.id]} 個附件</div>` : ''}</div>
       <span class="setchev">${ic('chev')}</span></a>`;
   }
   if (list.length) h += '</div></div>';
-  h += `<a class="fab" href="#" id="addvisit">＋ 新增就醫紀錄</a>`;
+  h += `<a class="fab" href="#" id="addvisit">＋ 新增看診紀錄</a>`;
   render(h, { title: '紀錄' });
   $('#addvisit').onclick = async ev => {
     ev.preventDefault();
     let id = cur;
     if (cur === 'all') {
-      id = cats.length === 1 ? cats[0].id : await askChoice('新增就醫紀錄', '是哪一隻貓咪看診？', cats.map(c => ({ k: c.id, label: c.name })));
+      id = cats.length === 1 ? cats[0].id : await askChoice('新增看診紀錄', '是哪一隻貓咪看診？', cats.map(c => ({ k: c.id, label: c.name })));
       if (!id) return;
     }
     location.hash = `#/event/new?cat=${id}&type=visit`;

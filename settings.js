@@ -31,6 +31,7 @@ async function badgeOn() {
 async function viewSettings(sub) {
   if (sub === 'backup') return viewBackupSettings();
   if (sub === 'ranges') return viewRangeSettings();
+  if (sub === 'ocrtest') return viewOcrTest();
   const s = await dbxState();
   const lastExport = await dbGet('kv', 'lastExport').catch(() => null);
   const eng = (await dbGet('kv', 'ocrEngine').catch(() => null)) || 'p6s';
@@ -62,7 +63,7 @@ async function viewSettings(sub) {
 
     <div class="sethd">通知與提醒</div>
     <div class="setlist">
-      ${setRow({ id: 'icsall', icon: 'calendar', title: 'iPhone 行事曆', sub: '加入下次血檢、疫苗／驅蟲、用品到期等提醒' })}
+      ${setRow({ id: 'icsall', icon: 'calendar', title: 'iPhone 行事曆', sub: '加入下次血檢、疫苗、驅蟲、用品到期等提醒' })}
       <div class="setrow"><span class="seti">${ic('bell')}</span><span class="settx"><b>App 圖示數字</b><small>${badgeSupported() ? '顯示 3 天內到期與已過期的提醒數量' : '需要 iOS 16.4 以上，並從主畫面圖示開啟'}</small></span>
         <label class="switch"><input type="checkbox" id="badge" ${bOn ? 'checked' : ''} ${badgeSupported() ? '' : 'disabled'} aria-label="App 圖示數字"><span></span></label></div>
     </div>
@@ -79,6 +80,7 @@ async function viewSettings(sub) {
       <div class="setbtn" style="padding-top:0"><div class="seg segc themeseg">${[['light', '淺色'], ['dark', '深色'], ['', '自動']].map(([k, l]) => `<button type="button" data-theme-set="${k}" class="${k === curTheme() ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       <div class="setrow"><span class="seti">${ic('viewfinder')}</span><span class="settx"><b>照片辨識引擎</b><small id="ocrCached">在手機上辨識，照片不會上傳</small></span></div>
       <div class="setbtn" style="padding-top:0"><select id="ocrEng" class="kindsel" style="width:100%">${Object.entries(OCR_ENGINES).map(([k, l]) => `<option value="${k}" ${k === eng ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      ${setRow({ href: '#/settings/ocrtest', icon: 'viewfinder', title: '辨識測試', sub: '辨識失敗時用這裡查原因，不會存成報告' })}
       ${setRow({ href: '#/settings/ranges', icon: 'list', title: '預設參考範圍', sub: '新報告帶入的下限、上限與自訂項目' })}
     </div>
 
@@ -102,7 +104,7 @@ async function viewSettings(sub) {
   $('#icsall').onclick = async () => {
     const list = await allReminders();
     if (!list.length) return alert('目前沒有未來的提醒日期。\n先在貓咪資料設定血檢間隔，或幫用品填有效期限／週期。');
-    if (!await askConfirm(`將加入 ${list.length} 個提醒（下次血檢、疫苗／驅蟲、用品到期與日常管理事項，前一天與當天提醒）：\n` + list.slice(0, 8).map(x => `${fmtDate(x.date)} ${x.title}`).join('\n') + (list.length > 8 ? '\n…' : '') + '\n\n接著在 iPhone 上選「全部加入」。加入後，iPhone 行事曆的小工具也看得到倒數；日期變動後可以再加入一次（舊的可在行事曆裡刪除）。', { ok: '加入行事曆' })) return;
+    if (!await askConfirm(`將加入 ${list.length} 個提醒（下次血檢、疫苗、驅蟲、用品到期與日常管理事項，前一天與當天提醒）：\n` + list.slice(0, 8).map(x => `${fmtDate(x.date)} ${x.title}`).join('\n') + (list.length > 8 ? '\n…' : '') + '\n\n接著在 iPhone 上選「全部加入」。加入後，iPhone 行事曆的小工具也看得到倒數；日期變動後可以再加入一次（舊的可在行事曆裡刪除）。', { ok: '加入行事曆' })) return;
     downloadICSList(list, 'cat-reminders.ics');
   };
   $('#badge').onchange = async e => {
@@ -327,4 +329,51 @@ async function wipeAllData() {
   alert('已清除所有資料');
   location.replace(location.pathname + '#/');
   location.reload();
+}
+
+/* ---------- v213 辨識測試：用 app 本身的辨識程式跑一張照片，看引擎、時間、錯誤與讀到的文字；不存任何資料、照片不上傳 ---------- */
+async function viewOcrTest() {
+  render(`<div class="note">在手機上辨識，照片不會上傳，也不會存成報告。辨識失敗時，把結果截圖或按「複製結果」傳給我，比較容易查出原因。</div>
+    <div class="card">
+      <label class="field" style="margin-top:0"><span>引擎</span><select id="otEng" class="kindsel" style="width:100%">
+        <option value="auto">和新增報告一樣（設定的引擎，失敗時改用備援）</option>
+        ${Object.entries(OCR_ENGINES).map(([k, l]) => `<option value="${k}">只用：${l}</option>`).join('')}</select></label>
+      <label class="check"><input type="checkbox" id="otLow"> 省記憶體模式</label>
+      <label class="btn primary block" style="margin-top:12px">${ic('clip', 'ic-s')} 選擇照片或 PDF<input type="file" id="otFile" accept="image/*,application/pdf" hidden></label>
+      <div class="muted small" id="otProg" style="margin-top:10px"></div>
+    </div>
+    <div id="otOut"></div>`, { title: '辨識測試', back: '#/settings' });
+  $('#otFile').onchange = async ev => {
+    const f = ev.target.files[0]; ev.target.value = '';
+    if (!f) return;
+    const eng = $('#otEng').value, low = $('#otLow').checked, t0 = Date.now(), steps = [];
+    let last = t0;
+    const prog = m => { const now = Date.now(); steps.push(`${((now - t0) / 1000).toFixed(1)} 秒　${m}`); last = now; $('#otProg').textContent = m; };
+    $('#otOut').innerHTML = ''; $('#otFile').disabled = true; window.reportBusy = true;
+    let res = null, err = '';
+    try { res = await processFile(f, true, prog, 'blood', low && eng === 'auto' ? 'tess' : eng, low); }
+    catch (e) { err = e.message || String(e); }
+    finally { $('#otFile').disabled = false; window.reportBusy = false; $('#otProg').textContent = ''; }
+    const sec = ((Date.now() - t0) / 1000).toFixed(1);
+    const pr = res?.text ? parseOcrText(res.text, await getItems()) : null;
+    const nv = pr ? Object.keys(pr.values).length : 0, nx = res?.text ? parseExtras(res.text).length : 0;
+    const info = [
+      `結果：${err ? '失敗' : res?.text ? '有讀到文字' : '沒有讀到文字'}`,
+      `用了：${{ p6s: 'PaddleOCR', p6t: 'PaddleOCR（快速）', tess: 'Tesseract' }[res?.engine] || res?.engine || '—'}`,
+      `選的引擎：${eng}${low ? '（省記憶體）' : ''}`,
+      `總時間：${sec} 秒`,
+      `檔案：${f.type || '未知類型'}，${(f.size / 1024 / 1024).toFixed(1)} MB`,
+      `讀到：數值項目 ${nv} 項、陰性陽性類 ${nx} 項、日期 ${pr?.date || '沒有'}`,
+      `裝置：${navigator.userAgent}`,
+      `記憶體：${navigator.deviceMemory ? navigator.deviceMemory + ' GB' : '瀏覽器不提供'}，多執行緒：${self.crossOriginIsolated ? '可以' : '不行'}`,
+    ];
+    const errs = [...new Set([...(res?.errs || []), ...(err ? [err] : [])])];
+    const report = [...info, '', '錯誤：', ...(errs.length ? errs : ['沒有']), '', '步驟：', ...steps].join('\n');
+    $('#otOut').innerHTML = `<div class="card"><h3>結果</h3>${info.map(x => `<div class="small" style="word-break:break-all">${esc(x)}</div>`).join('')}
+        <h3 style="margin-top:12px">錯誤訊息</h3>${errs.length ? errs.map(x => `<div class="small flag-H" style="word-break:break-all">${esc(x)}</div>`).join('') : '<div class="muted small">沒有</div>'}
+        <details style="margin-top:12px"><summary>步驟與時間（${steps.length}）</summary><div class="muted small" style="white-space:pre-wrap">${esc(steps.join('\n'))}</div></details>
+        <details style="margin-top:8px"><summary>讀到的原始文字</summary><pre class="ottext">${esc(res?.text || '')}</pre></details>
+        <button type="button" class="btn tint block" id="otCopy" style="margin-top:12px">複製結果（不含原始文字）</button></div>`;
+    $('#otCopy').onclick = async () => { try { await navigator.clipboard.writeText(report); toast('已複製'); } catch { prompt('長按複製', report); } };
+  };
 }

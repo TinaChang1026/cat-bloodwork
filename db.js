@@ -33,9 +33,12 @@ async function tx(stores, mode, fn, opts = {}) {
   if (mode === 'readwrite' && !opts.quiet && typeof markDirty === 'function') markDirty();   // 觸發自動備份
   return val;
 }
-const dbGet = (s, k) => tx(s, 'readonly', t => t.objectStore(s).get(k));
-const dbAll = s => tx(s, 'readonly', t => t.objectStore(s).getAll());
-const dbByIdx = (s, i, v) => tx(s, 'readonly', t => t.objectStore(s).index(i).getAll(v));
+// v213 疫苗、驅蟲分成兩個類型：舊資料的驅蟲是 type 'vaccine'＋vaxItem dewormIn/Out/All，讀出來時當成 'deworm'（資料不改，下次儲存才寫成新類型）
+const normEv = e => { if (e && e.type === 'vaccine' && /^deworm/.test(e.vaxItem || '')) e.type = 'deworm'; return e; };
+const normEvs = (s, v) => s !== 'events' ? v : Array.isArray(v) ? v.map(normEv) : normEv(v);
+const dbGet = (s, k) => tx(s, 'readonly', t => t.objectStore(s).get(k)).then(v => normEvs(s, v));
+const dbAll = s => tx(s, 'readonly', t => t.objectStore(s).getAll()).then(v => normEvs(s, v));
+const dbByIdx = (s, i, v) => tx(s, 'readonly', t => t.objectStore(s).index(i).getAll(v)).then(x => normEvs(s, x));
 // iOS Safari：從資料庫讀出來的照片（Blob）原封不動再存回去，舊紀錄被覆蓋時照片檔可能被系統刪掉，畫面變成「?」。
 // 所以存檔前一律把 Blob 讀出來、另做一份新的（照片、影片、PDF、預覽圖都一樣）。讀不出來的（已經壞掉）照原樣保留
 async function freshBlobs(v, depth = 0) {
@@ -59,11 +62,30 @@ async function deleteReport(id) {
 }
 // 刪除紀錄（連同它的照片／影片，存在 photos、reportId＝紀錄 id）
 async function deleteEvent(id) {
-  const media = await dbByIdx('photos', 'reportId', id);
+  const media = await dbByIdx('photos', 'reportId', id), ev = await dbGet('events', id);
   await tx(['events', 'photos'], 'readwrite', t => {
     t.objectStore('events').delete(id);
     media.forEach(p => t.objectStore('photos').delete(p.id));
   });
+  if (ev?.care) await careUndo(ev).catch(() => {});
+}
+// v213 刪掉日常管理「已完成」產生的紀錄：那次完成的其他貓咪紀錄也都刪了，就把那次完成拿掉，上次完成日期退回前一次（扣掉的庫存不自動加回）
+async function careUndo(ev) {
+  const s = await dbGet('supplies', ev.care);
+  if (!s || !Array.isArray(s.log)) return;
+  const i = s.log.findIndex(x => (x.evIds || []).includes(ev.id));
+  if (i < 0) return;
+  const ent = s.log[i], left = ent.evIds.filter(x => x !== ev.id);
+  if (left.length) { s.log[i] = { ...ent, evIds: left }; return dbPut('supplies', s); }
+  s.log.splice(i, 1);
+  const h = (s.history || []).slice(), j = h.lastIndexOf(ent.date);
+  if (j >= 0) h.splice(j, 1);
+  s.history = h;
+  const prev = [...h, ...s.log.map(x => x.date)].filter(Boolean).sort().pop();
+  const back = prev && s.lastDone === ent.date && prev !== ent.date;
+  if (back) s.lastDone = prev;
+  await dbPut('supplies', s);
+  if (back && typeof toast === 'function') setTimeout(() => toast(`日常管理「${s.name}」的上次完成日期已改回 ${prev}`), 400);
 }
 // 儲存紀錄與照片／影片的增減（同一個交易，避免只存一半）
 async function saveEventMedia(e, st) {

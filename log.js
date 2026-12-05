@@ -23,6 +23,8 @@ const LOG_CFG = {
 const LOG_EXTRA = ['color', 'size', 'count', 'severity', 'route', 'site', 'reaction'];
 const isFluid = e => e.type === 'med' && e.route === '皮下輸液';
 const QUICK_TYPES = ['diet', 'water', 'stool', 'urine', 'weight', 'symptom', 'med'];
+// 要選項目、下次日期或分格填寫的類型，用完整表單（快速面板點了會轉過去）
+const FULL_TYPES = ['visit', 'vaccine', 'deworm'];
 const nowTime = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 function evSummary(e) {
@@ -35,7 +37,7 @@ function evSummary(e) {
     case 'symptom': return [(e.tags || []).join('、') || e.title, e.severity].filter(Boolean).join(' · ');
     case 'med': return isFluid(e) ? [e.title || '皮下輸液', e.value != null ? `${fmtNum(e.value)} ml` : '', e.site].filter(Boolean).join(' · ')
       : [e.title, e.route && e.route !== '口服' ? e.route : '', e.dose].filter(Boolean).join(' · ');
-    case 'vaccine': return e.vaxItem ? [vaxLabel(e), e.nextDate ? `下次 ${fmtDate(e.nextDate)}` : ''].filter(Boolean).join(' · ') : e.title || '';
+    case 'deworm': case 'vaccine': return e.vaxItem ? [vaxLabel(e), e.nextDate ? `下次 ${fmtDate(e.nextDate)}` : ''].filter(Boolean).join(' · ') : e.title || '';
     default: return e.title || '';
   }
 }
@@ -126,8 +128,8 @@ async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
     if (t) {
       sync();
       if (t.dataset.t === 'weight') { close(); return openWeightSheet(e.catId); }
-      // 疫苗／驅蟲要選項目、下次日期，用完整表單
-      if (t.dataset.t === 'vaccine' && !existing) { close(); location.hash = `#/event/new?cat=${e.catId}&date=${el('date').value}&type=vaccine`; return; }
+      // 看診、疫苗、驅蟲用完整表單
+      if (FULL_TYPES.includes(t.dataset.t) && !existing) { close(); location.hash = `#/event/new?cat=${e.catId}&date=${el('date').value}&type=${t.dataset.t}`; return; }
       e.type = t.dataset.t; e.tags = [];
       $$('.ltypes button', ov).forEach(b => b.classList.toggle('on', b === t)); drawFields();
     }
@@ -223,7 +225,7 @@ async function viewLog(q, wrap = {}) {
   const dTo = custom ? q.get('to') || '' : '';
   const url = ch => '#/rec?' + new URLSearchParams(Object.entries({ ...(wrap.base || { sec: 'daily', cat }), type, range, ...(custom ? { from: dFrom, to: dTo } : {}), ...ch }).filter(([, v]) => v)).toString();
   // v150 日常紀錄只放快速紀錄的類型（含其他）；全部紀錄＝所有紀錄＋檢查報告
-  const isAll = wrap.mode === 'all', DAILY = [...QUICK_TYPES, 'other'];
+  const isAll = wrap.mode === 'all', DAILY = EVENT_TYPES.map(t => t.k);   // v213 所有類型都是日常紀錄，看診另外也列在看診紀錄
   let list = events.filter(e => catsById[e.catId] && (isAll || DAILY.includes(e.type))).map(e => ({ kind: 'e', date: e.date, time: e.time || '', e }));
   if (isAll) list = list.concat(reports.filter(r => catsById[r.catId] && r.date).map(r => ({ kind: 'r', date: r.date, time: '', r })));
   if (cat) list = list.filter(x => (x.e || x.r).catId === cat);
@@ -241,8 +243,10 @@ async function viewLog(q, wrap = {}) {
     count('urine') ? `尿尿 ${count('urine')} 次` : '', todayEv.some(isAbnEvent) ? '有異常紀錄' : ''].filter(Boolean);
 
   const dow = d => '日一二三四五六'[new Date(d + 'T00:00').getDay()];
-  let h = `${isAll ? "" : `<div class="quickrow">${QUICK_TYPES.map(k => { const t = evType(k);
-    return `<button type="button" data-logadd="${k}" data-cat="${cat || (cats.length === 1 ? cats[0].id : '')}"><span>${icOf(t.icon)}</span>${t.label}</button>`; }).join('')}</div>`}
+  const qcat = cat || (cats.length === 1 ? cats[0].id : '');
+  let h = `${isAll ? "" : `<div class="quickrow">${EVENT_TYPES.map(t => FULL_TYPES.includes(t.k) && qcat
+    ? `<a href="#/event/new?cat=${qcat}&type=${t.k}"><span>${icOf(t.icon)}</span>${t.label}</a>`
+    : `<button type="button" data-logadd="${t.k}" data-cat="${qcat}"><span>${icOf(t.icon)}</span>${t.label}</button>`).join('')}</div>`}
     ${!isAll && sum.length ? `<div class="card todaysum"><b>今天${cat ? '・' + esc(catsById[cat]?.name || '') : ''}</b><div>${sum.join('　')}</div></div>` : ''}
     ${isAll ? '' : '<div class="sec" style="margin-top:6px">歷史紀錄</div>'}
     <div class="filt3">
@@ -258,7 +262,7 @@ async function viewLog(q, wrap = {}) {
       h += `<div class="logdate">${x.date.slice(0, 4) === today().slice(0, 4) ? fmtMD(x.date) : fmtDate(x.date)}（${dow(x.date)}）</div>`;
     }
     const c = catsById[(x.e || x.r).catId];
-    const chip = cats.length > 1 ? `<span class="catchip">${avatarHTML(c, 22)}${esc(c.name)}</span>` : '';
+    const chip = isAll && !cat && cats.length > 1 ? `<span class="catchip">${avatarHTML(c, 22)}${esc(c.name)}</span>` : '';
     if (x.kind === 'r') {
       const r = x.r, n = Object.keys(r.values || {}).length + (r.extras || []).length, ab = abnormalKeys(r).length;
       h += `<a class="logrow" href="#/report/${r.id}?from=${encodeURIComponent(location.hash)}"><span class="evi">${icOf(repKind(r).icon)}</span><div class="lmain">

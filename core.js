@@ -253,21 +253,23 @@ async function updateBadge() {
 /* ---------- 疫苗／驅蟲：項目、下次日期、每日提醒 ---------- */
 // months＝常見間隔，只用來先帶入「下次日期」，一律以獸醫建議為準（可以改）
 const VAX_ITEMS = [
-  { k: 'fvrcp', label: '三合一疫苗', months: 12 },
-  { k: 'rabies', label: '狂犬病疫苗', months: 12 },
-  { k: 'dewormIn', label: '體內驅蟲', months: 3 },
-  { k: 'dewormOut', label: '體外驅蟲', months: 1 },
-  { k: 'dewormAll', label: '體內外驅蟲', months: 1 },
+  { k: 'fvrcp', label: '三合一疫苗', months: 12, ty: 'vaccine' },
+  { k: 'rabies', label: '狂犬病疫苗', months: 12, ty: 'vaccine' },
+  { k: 'dewormIn', label: '體內驅蟲', months: 3, ty: 'deworm' },
+  { k: 'dewormOut', label: '體外驅蟲', months: 1, ty: 'deworm' },
+  { k: 'dewormAll', label: '體內外驅蟲', months: 1, ty: 'deworm' },
   { k: 'other', label: '其他', months: 0 },
 ];
+const isVaxType = t => t === 'vaccine' || t === 'deworm';
+const vaxItemsOf = ty => VAX_ITEMS.filter(v => !v.ty || v.ty === ty);
 const vaxItem = k => VAX_ITEMS.find(v => v.k === k) || null;
-const vaxLabel = e => (e.vaxItem && e.vaxItem !== 'other' && vaxItem(e.vaxItem)?.label) || e.title || '疫苗／驅蟲';
+const vaxLabel = e => (e.vaxItem && e.vaxItem !== 'other' && vaxItem(e.vaxItem)?.label) || e.title || (e.type === 'deworm' ? '驅蟲' : '疫苗');
 // 同一隻貓、同一個項目只看最新一筆；最新一筆有「下次日期」就是待辦。記錄新的一筆＝完成
 function vaxDue(events) {
   const latest = {};
   for (const e of events) {
-    if (e.type !== 'vaccine' || !e.vaxItem) continue;
-    const g = e.vaxItem === 'other' ? 'other:' + (e.title || '') : e.vaxItem, cur = latest[g];
+    if (!isVaxType(e.type) || !e.vaxItem) continue;
+    const g = e.vaxItem === 'other' ? e.type + ':other:' + (e.title || '') : e.vaxItem, cur = latest[g];
     if (!cur || e.date > cur.date || (e.date === cur.date && (e.time || '') >= (cur.time || ''))) latest[g] = e;
   }
   return Object.values(latest).filter(e => e.nextDate).map(e => ({ e, label: vaxLabel(e), date: e.nextDate }))
@@ -275,7 +277,7 @@ function vaxDue(events) {
 }
 function vaxDueTxt(d) { const n = daysBetween(today(), d); return n > 0 ? `還有 ${n} 天` : n === 0 ? '就是今天' : `已過 ${-n} 天`; }
 // 「已完成」：開新增紀錄，帶入同一個項目，日期預設今天（可改成實際完成的日期）
-const vaxDoneURL = (catId, e) => `#/event/new?cat=${catId}&type=vaccine&item=${e.vaxItem}&done=1${e.vaxItem === 'other' && e.title ? '&title=' + encodeURIComponent(e.title) : ''}`;
+const vaxDoneURL = (catId, e) => `#/event/new?cat=${catId}&type=${e.type === 'deworm' ? 'deworm' : 'vaccine'}&item=${e.vaxItem}&done=1${e.vaxItem === 'other' && e.title ? '&title=' + encodeURIComponent(e.title) : ''}`;
 async function vaxStopRemind(e) {
   const cur = await dbGet('events', e.id);
   if (cur) { cur.nextDate = ''; await dbPut('events', cur); }
@@ -300,9 +302,9 @@ async function vaxDailyPopup(force = false) {
       <div class="vx-main"><b>${esc(x.cat.name)}・${esc(x.label)}</b><span class="${x.date < t ? 'flag-H' : ''}">預定 ${fmtDate(x.date)}，${vaxDueTxt(x.date)}</span>
         <button type="button" class="linkbtn small" data-a="stop">不再提醒</button></div>
       <button type="button" class="btn primary sm" data-a="done">已完成</button></div>`).join('');
-  ov.innerHTML = `<div class="sheet" role="dialog" aria-label="疫苗／驅蟲提醒">
+  ov.innerHTML = `<div class="sheet" role="dialog" aria-label="疫苗、驅蟲提醒">
     <div class="grab"></div>
-    <h2 style="margin:0 0 4px">${ic('bell', 'ic-s')} 疫苗／驅蟲提醒</h2>
+    <h2 style="margin:0 0 4px">${ic('bell', 'ic-s')} 疫苗、驅蟲提醒</h2>
     <p class="muted small" style="margin:0 0 10px">按「已完成」記錄實際完成的日期，就不會再提醒。還沒完成的話，明天打開 app 會再提醒一次。</p>
     <div class="vaxlist">${rows()}</div>
     <div class="btnrow"><button type="button" class="btn" data-a="later">今天先不要</button></div></div>`;
@@ -388,9 +390,9 @@ function eventRow(e) {
   const t = evType(e.type);
   const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : `href="${e.type === 'weight' ? catURL(e.catId, { tab: 'weight', edit: e.id }) : `#/event/${e.id}`}"`;
   const sm = evSummary(e), abn = isAbnEvent(e);
-  if (e.type === 'vaccine' && e.vaxItem) return eventRowVax(e, t, attrs, sm);
+  if (isVaxType(e.type) && e.vaxItem) return eventRowVax(e, t, attrs, sm);
   return `<a class="evrow" ${attrs}><span class="evi" aria-hidden="true">${icOf(evIcon(e))}</span>
-    <div><b>${esc(['diet', 'med', 'visit', 'vaccine', 'treatment', 'other'].includes(e.type) && e.title ? e.title : t.label)}</b>${abn ? ' <span class="badge bad">異常</span>' : ''}
+    <div><b>${esc(['diet', 'med', 'visit', 'vaccine', 'deworm', 'treatment', 'other'].includes(e.type) && e.title ? e.title : t.label)}</b>${abn ? ' <span class="badge bad">異常</span>' : ''}
     <div class="muted">${e.isRange ? `${fmtDate(e.date)} – ${e.endDate ? fmtDate(e.endDate) : '持續中'}` : fmtDate(e.date) + (e.time ? ' ' + e.time : '')} · ${t.label}${sm && !(['diet', 'med'].includes(e.type) && sm === e.title) ? ` · ${esc(sm)}` : ''}</div>
     ${noteLine(e)}</div></a>`;
 }
