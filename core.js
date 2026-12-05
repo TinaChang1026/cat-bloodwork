@@ -1026,7 +1026,7 @@ async function openImageEditor(blob) {
   document.addEventListener('click', e => {
     const a = e.target.closest('.bottomnav a.on');
     if (!a) return;
-    const h = location.hash || '#/', href = a.getAttribute('href');
+    const h = location.hash || '#/', href = a.getAttribute('href') || a.dataset.lkh;
     const root = href === '#/' ? (h === '#/' || h === '#') : h === href || (h.startsWith(href + '?') && !/[?&](view|sub)=/.test(h) && !/[?&]sec=reports&.*view=/.test(h));
     if (root) { e.preventDefault(); if (scrollY > 0) scrollTo({ top: 0, behavior: 'smooth' }); }
   });
@@ -1135,3 +1135,30 @@ document.addEventListener('click', ev => {
   const b = $('#back');
   if (b && !b.hidden && b.getAttribute('href')) b.click(); else history.back();
 });
+
+/* ---------- v214 長按不跳出 Safari 的連結預覽（打開／加入閱讀列表／拷貝連結），比較像 App ----------
+   iPhone 長按 <a href> 一定會出現網址預覽，CSS 擋不住。手指按下時先把 app 內部連結（# 開頭）的 href 拿掉，
+   這樣長按時它不是連結；點一下時由這裡換頁，之後再把 href 放回去（其他程式照常讀得到）。外部連結、下載不處理。 */
+(() => {
+  let held = null, timer = 0;
+  const restore = () => { clearTimeout(timer); if (held && held.dataset.lkh != null) { held.setAttribute('href', held.dataset.lkh); delete held.dataset.lkh; } held = null; };
+  document.addEventListener('touchstart', ev => {
+    restore();
+    const a = ev.target.closest && ev.target.closest('a[href^="#"]');
+    if (!a || a.hasAttribute('download') || a.target) return;
+    held = a; a.dataset.lkh = a.getAttribute('href'); a.removeAttribute('href');
+  }, { capture: true, passive: true });
+  const later = () => { clearTimeout(timer); timer = setTimeout(restore, 700); };
+  document.addEventListener('touchend', later, { capture: true, passive: true });
+  document.addEventListener('touchcancel', later, { capture: true, passive: true });
+  // 點一下：元素自己的處理先跑（它們多半 preventDefault），沒有被擋下才換頁
+  document.addEventListener('click', ev => {
+    const a = ev.target.closest && ev.target.closest('a[data-lkh]');
+    if (!a) return;
+    const h = a.dataset.lkh;
+    restore();
+    if (ev.defaultPrevented || !h || h === '#') return;
+    ev.preventDefault();
+    if (location.hash === h) { if (typeof goReplace === 'function') goReplace(h); } else location.hash = h;
+  });
+})();

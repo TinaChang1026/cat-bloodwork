@@ -1815,3 +1815,7 @@ details.ocrerr > div { margin-top: 6px; word-break: break-all; }
 .ottext { white-space: pre-wrap; word-break: break-all; font-size: 12px; max-height: 50vh; overflow: auto; background: var(--surface-2); padding: 8px; border-radius: 8px; }
 .vmeta { display: flex; gap: 24px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .vmeta small { display: block; color: var(--text-2); font-size: 12px; }
+/* v214 像 App：長按不出現系統選單、文字不會被選取；輸入框和看診內容、辨識文字等仍可選取複製 */
+body { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+input, textarea, select, [contenteditable], .vtext, .evnote, .ottext, .infonote, .selectable { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+a, button, img { -webkit-touch-callout: none; }
