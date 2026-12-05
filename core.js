@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v349';
+const APP_VER = 'v350';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -695,8 +695,8 @@ function eventRow(e) {
   if (e.type === 'visit') return `<a class="evrow" ${attrs}><span class="evi" aria-hidden="true">${evIconHTML(e)}</span>
     <div><b>看診紀錄</b><div class="muted">${fmtDate(e.date)}${e.time ? ' ' + e.time : ''}${visitName(e) ? ` · ${esc(visitName(e))}` : ''}</div></div></a>`;
   return `<a class="evrow" ${attrs}><span class="evi" aria-hidden="true">${evIconHTML(e)}</span>
-    <div><b>${esc(['symptom', 'treatment', 'supp', 'proc'].includes(e.type) ? `${t.label}${evHead(e).head ? ' · ' + evHead(e).head : ''}` : ['diet', 'med', 'visit', 'vaccine', 'deworm', 'custom', 'other'].includes(e.type) && e.title ? e.title : t.label)}</b>${abn && e.type !== 'symptom' ? ' <span class="badge bad">異常</span>' : ''}
-    <div class="muted">${e.isRange ? `${fmtDate(e.date)} – ${e.endDate ? fmtDate(e.endDate) : '持續中'}` : fmtDate(e.date) + (e.time ? ' ' + e.time : '')} · ${t.label}${sm && !(['diet', 'med'].includes(e.type) && sm === e.title) ? ` · ${esc(sm)}` : ''}</div>
+    <div><b>${(hd => e.type === 'custom' && hd ? esc(hd) : `${t.label}紀錄${hd ? '：' + esc(hd) : ''}`)(evHead(e).head)}</b>${abn && e.type !== 'symptom' ? ' <span class="badge bad">異常</span>' : ''}
+    <div class="muted">${e.isRange ? `${fmtDate(e.date)} – ${e.endDate ? fmtDate(e.endDate) : '持續中'}` : fmtDate(e.date) + (e.time ? ' ' + e.time : '')}${(r2 => r2 ? ` · ${esc(r2)}` : '')(evHead(e).head ? evHead(e).rest : sm)}</div>
     ${noteLine(e)}</div></a>`;
 }
 
@@ -711,7 +711,7 @@ const evLinkRow = (e, from) => `<a class="evrow" href="#/event/${e.id}?from=${en
 function eventRowMini(e) {
   const t = evType(e.type), hd = evHead(e), abn = isAbnEvent(e);
   const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : `href="${e.type === 'weight' ? catURL(e.catId, { tab: 'weight', edit: e.id }) : `#/event/${e.id}`}"`;
-  const head = e.type === 'custom' && hd.head ? esc(hd.head) : `${t.label}紀錄${hd.head ? `（${esc(hd.head)}）` : ''}`;
+  const head = e.type === 'custom' && hd.head ? esc(hd.head) : `${t.label}紀錄${hd.head ? `：${esc(hd.head)}` : ''}`;
   return `<a class="evrow evmini" ${attrs}><span class="evi" aria-hidden="true">${evIconHTML(e)}</span>
     <div><b>${head}</b>${abn ? ' <span class="badge bad">異常</span>' : ''}<div class="muted">${fmtMD(e.date)}${e.isRange ? ` – ${e.endDate ? fmtMD(e.endDate) : '持續中'}` : ''}${hd.rest ? ` · ${esc(hd.rest)}` : ''}</div></div></a>`;
 }

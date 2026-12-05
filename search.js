@@ -53,7 +53,7 @@ async function srIndex() {
     try { const h = evHead(e); head = h.head; rest = h.rest; } catch (x) { rest = e.title || ''; }
     let sum = ''; try { sum = evSummary(e); } catch (x) {}
     out.push({ g: med ? 'med' : isAbnEvent(e) ? 'abn' : 'daily', cat: e.shared ? '*' : e.catId, date: e.date, icon: evIconHTML(e),
-      title: e.type === 'custom' && e.title ? e.title : t.label + '紀錄' + (head ? `（${head}）` : ''), sub: rest,
+      title: e.type === 'custom' && e.title ? e.title : t.label + '紀錄' + (head ? `：${head}` : ''), sub: rest,
       ...(usesSheet(e) ? { logedit: e.id } : e.type === 'weight' ? { href: catURL(e.catId, { tab: 'weight', edit: e.id }) } : { href: `#/event/${e.id}`, from: 1 }),
       f: [['類型', t.label], ['名稱', e.title], ['醫院', e.clinic], ['醫師', e.doctor], ['本次看診', e.desc], ['內容', e.note], ['項目', (e.tags || []).join('、')],
         ['疾病史', (e.hist || []).map(h => h.text).join('　')], ['劑量', e.dose], ['項目', e.vaxItem ? vaxLabel(e) : ''], ['方式', e.route], ['摘要', sum], ['附件', (files[e.id] || []).join('、')]] });
