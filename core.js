@@ -1105,7 +1105,7 @@ function openDatePicker(inp) {
         <span class="dpnav"><button type="button" data-a="prev" aria-label="上個月" ${prevOk ? '' : 'disabled'}>‹</button><button type="button" data-a="next" aria-label="下個月" ${nextOk ? '' : 'disabled'}>›</button></span></div>
         <div class="dpwk">${'日一二三四五六'.split('').map(w => `<span>${w}</span>`).join('')}</div><div class="dpgrid">${g}</div>`;
     } else {
-      const yrs = []; for (let i = yHi; i >= yLo; i--) yrs.push(i);
+      const yrs = []; for (let i = yLo; i <= yHi; i++) yrs.push(i);   // v218 小的年份在左、大的在右
       body.innerHTML = `<div class="dphd"><button type="button" class="dpym on" data-a="day">${y}年${m}月 ${ic('chev', 'ic-s flip')}</button></div>
         <div class="yrs">${yrs.map(i => `<button type="button" data-yr="${i}" class="${i === y ? 'on' : ''}">${i}</button>`).join('')}</div>
         <div class="mgrid">${Array.from({ length: 12 }, (_, i) => { const k = `${y}-${p2(i + 1)}`;

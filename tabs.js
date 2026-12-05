@@ -209,7 +209,7 @@ function openMonthPicker(ctx, y0, m0, urlOf) {
   const dates = [...ctx.reports.map(r => r.date), ...ctx.events.map(e => e.date), ctx.cat.birthday].filter(d => /^\d{4}-\d\d/.test(d || ''));
   const has = new Set(dates.map(d => d.slice(0, 7)));
   const lo = Math.min(y0, ty, ...dates.map(d => +d.slice(0, 4))), hi = Math.max(y0, ty + 1, ...dates.map(d => +d.slice(0, 4)));
-  const years = []; for (let y = hi; y >= lo; y--) years.push(y);
+  const years = []; for (let y = lo; y <= hi; y++) years.push(y);   // v218 小的年份在左、大的在右
   let yy = y0;
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
