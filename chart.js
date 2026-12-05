@@ -1,4 +1,6 @@
 'use strict';
+// 說明小框的水平位置：依小框實際寬度，不超出圖表左右兩邊（v204）
+function tipX(tip, x, w) { const h = Math.min(tip.offsetWidth, w) / 2; return Math.min(Math.max(x, h), w - h); }
 /* 趨勢圖：單一數列 + 參考範圍帶 + 事件標記。不用外部套件。 */
 
 function niceStep(x) {
@@ -88,7 +90,7 @@ function drawChart(el, item, pts, opts = {}) {
       ty = H - m.b - 8;
     }
     tip.innerHTML = html;
-    tip.style.left = Math.min(Math.max(best.x / k, 80), r.width - 80) + 'px';
+    tip.style.left = tipX(tip, best.x / k, r.width) + 'px';
     tip.style.top = (ty / k) + 'px';
     tip.classList.add('on');
   };
@@ -203,7 +205,7 @@ function drawCompare(el, panels, events = [], opts = {}) {
     const active = ranges.filter(e => e.date <= best && best <= endOf(e)).map(e => `${icOf(evType(e.type).icon, 'ic-s')} ${esc(e.title || evType(e.type).label)} 第 ${daysBetween(e.date, best) + 1} 天`);
     const pe = points.filter(e => e.date === best).map(e => `${icOf(evType(e.type).icon, 'ic-s')} ${esc(e.title || evType(e.type).label)}`);
     tip.innerHTML = `${fmtDate(best)}<br>${lines.concat(active, pe).join('<br>')}`;
-    tip.style.left = Math.min(Math.max(px / k, 85), r.width - 85) + 'px';
+    tip.style.left = tipX(tip, px / k, r.width) + 'px';
     tip.style.top = titleH / k + "px";
     tip.classList.add('on');
   };

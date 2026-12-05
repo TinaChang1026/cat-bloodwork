@@ -1761,3 +1761,6 @@ b, strong, h1, h2, h3, h4, h5, h6, th, summary, optgroup { font-weight: 500; -we
 /* v203 報告列表篩選：類型、結果兩個下拉（和紀錄頁同樣式）；就醫紀錄日期欄固定寬度，標題對齊 */
 .rfilt { grid-template-columns: 1fr 1fr; margin-top: 10px; }
 .vdate { width: 74px; min-width: 74px; }
+
+/* v204 圖表說明小框裡的圖示原本被 .chart-wrap svg（width 100%）放大成整塊：只讓圖表本身全寬，小框圖示固定 14px */
+.chart-wrap .tip svg.ic { display: inline-block; width: 14px; height: 14px; fill: none; stroke: currentColor; vertical-align: -2px; touch-action: auto; }
