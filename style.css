@@ -2049,3 +2049,6 @@ button.evrow { width: 100%; background: none; border: 0; border-top: 1px solid v
 .srow.scard .supname .sbrand { font-size: 17.6px; }
 .srow.scard .supname .sbrand + b { font-size: 15.75px; }
 .srow.scard .supname > b:first-child { font-size: 17.6px; }
+
+/* v261 「用掉 1」往下移 1px（使用者要求：看起來比「補貨」高一點） */
+.srow.scard .sbtns button[data-act="use"] { position: relative; top: 1px; }
