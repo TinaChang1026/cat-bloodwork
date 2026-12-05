@@ -2295,3 +2295,19 @@ button.setrow { width: 100%; text-align: left; background: none; border: 0; font
 /* v336 日常紀錄類型編輯格和「新增日常紀錄」面板看起來一樣：格子放在白色面板裡，同樣的寬度、圖示大小與間距 */
 .quickrow.evgrid { background: var(--surface); border-radius: 20px; padding: 22px 4px 18px; margin-top: 4px; }
 .evgrid .evt.dragging { background: var(--surface); border-radius: 16px; }
+
+/* v338 異常紀錄：已選的項目、搜尋或輸入、一次只看一個分類 */
+.symfield .symsel { margin: 2px 0 10px; }
+.symfield .symsel .chipbtn { display: inline-flex; align-items: center; gap: 6px; }
+.symx { font-size: 15px; opacity: .75; }
+.symfield .symq { margin: 0 0 10px; }
+#symbrowse[hidden] { display: none; }
+.symtabs { display: flex; gap: 18px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); margin: 2px 0 12px; }
+.symtabs::-webkit-scrollbar { display: none; }
+.symtabs button { flex: none; background: none; border: 0; padding: 8px 0 9px; font: inherit; font-size: 15px; color: var(--text-2); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+.symtabs button.on { color: var(--accent-ink); border-bottom-color: var(--accent); font-weight: 500; }
+.symchips .symto .muted { font-size: 12px; }
+.symed .symedcat { margin-bottom: 16px; }
+.symed .symedhd { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
+.symed .symedname { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; }
+.symed .symedadd { margin: 8px 4px 0; }
