@@ -112,7 +112,19 @@ const EVENT_TYPES = [
   { k: 'custom', label: '自訂', icon: 'compose' },
   { k: 'other', label: '其他', icon: 'shapes' },
 ];
-const evType = k => EVENT_TYPES.find(t => t.k === k) || EVENT_TYPES[EVENT_TYPES.length - 1];
+// v277 類型可以自己改名稱、圖案、順序、隱藏（kv evTypes { order, hidden, label, icon }）；key 與功能不變，舊紀錄照常
+const BASE_EVENT_TYPES = EVENT_TYPES.map(t => ({ ...t }));
+function applyEvTypes(cfg) {
+  const c = cfg && typeof cfg === 'object' ? cfg : {}, ord = Array.isArray(c.order) ? c.order : [];
+  const list = BASE_EVENT_TYPES.map(t => ({ ...t, label: (c.label && typeof c.label[t.k] === 'string' && c.label[t.k].trim()) || t.label,
+    icon: (c.icon && typeof c.icon[t.k] === 'string' && c.icon[t.k]) || t.icon, hidden: Array.isArray(c.hidden) && c.hidden.includes(t.k) }));
+  const pos = k => { const i = ord.indexOf(k); return i < 0 ? 1e4 + BASE_EVENT_TYPES.findIndex(t => t.k === k) : i; };
+  list.sort((a, b) => pos(a.k) - pos(b.k));
+  EVENT_TYPES.splice(0, EVENT_TYPES.length, ...list);
+}
+// 新增紀錄時能選的類型（隱藏的不列，但正在編輯的那筆的類型照列）
+const shownEvTypes = cur => EVENT_TYPES.filter(t => !t.hidden || t.k === cur);
+const evType = k => EVENT_TYPES.find(t => t.k === k) || EVENT_TYPES.find(t => t.k === 'other');
 
 // v249 報告顯示順序（報告詳情、卡片、歷次比較）：預設照使用者的 IDEXX 報告（ProCyte＝CBC、Catalyst＝生化），
 // '#名稱'＝段落標題，'x:代碼'＝沒有欄位、存在其他項目裡的（%RETIC、BUN/CREA、Osm Calc）；設定 → 報告項目順序可以改（kv repOrder）

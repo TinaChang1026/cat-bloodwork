@@ -28,10 +28,11 @@ async function badgeOn() {
   return (await dbGet('kv', 'badgeOn').catch(() => null)) !== false;
 }
 
-async function viewSettings(sub) {
+async function viewSettings(sub, q = new URLSearchParams()) {
   if (sub === 'backup') return viewBackupSettings();
   if (sub === 'ranges') return viewRangeSettings();
   if (sub === 'order') return viewOrderSettings();
+  if (sub === 'evtypes') return viewEvTypes(q);
   if (sub === 'ocrtest') return viewOcrTest();
   if (sub === 'diag') return viewDiag();
   if (sub === 'reminders') return viewReminders();
@@ -94,6 +95,7 @@ async function viewSettings(sub) {
       ${setRow({ href: '#/settings/diag', icon: 'alert', title: '問題回報與診斷', sub: (n => n ? `最近 7 天有 ${n} 筆問題紀錄` : '錯誤紀錄、辨識測試、複製回報內容')(diagAll().filter(x => Date.now() - x.at < 7 * 864e5).length) })}
       ${setRow({ href: '#/settings/ranges', icon: 'list', title: '預設參考範圍', sub: '新報告帶入的下限、上限與自訂項目' })}
       ${setRow({ href: '#/settings/order', icon: 'list', title: '報告項目順序', sub: '報告詳情與歷次比較的分段與排列順序' })}
+      ${setRow({ href: '#/settings/evtypes', icon: 'compose', title: '日常紀錄類型', sub: '名稱、圖案、順序、隱藏不用的' })}
     </div>
 
     <div class="setlist wipebox"><button type="button" class="setrow danger" id="wipe"><span class="settx"><b>清除所有資料</b></span></button></div>
@@ -283,7 +285,8 @@ async function buildBackupData(inlinePhotos = true) {
   const settings = { weightUnit: await dbGet('kv', 'weightUnit').catch(() => null), ocrEngine: await dbGet('kv', 'ocrEngine').catch(() => null),
     catOrder: await dbGet('kv', 'catOrder').catch(() => null), repOrder: await dbGet('kv', 'repOrder').catch(() => null), repTpl: await dbGet('kv', 'repTpl').catch(() => null), supCats: await dbGet('kv', 'supCats').catch(() => null),
     supTags: await dbGet('kv', 'supTags').catch(() => null), supTagLow: await dbGet('kv', 'supTagLow').catch(() => null),
-    supBrandLow: await dbGet('kv', 'supBrandLow').catch(() => null), supLowDef: await dbGet('kv', 'supLowDef').catch(() => null) };
+    supBrandLow: await dbGet('kv', 'supBrandLow').catch(() => null), supLowDef: await dbGet('kv', 'supLowDef').catch(() => null),
+    carePresets: await dbGet('kv', 'carePresets').catch(() => null), evTypes: await dbGet('kv', 'evTypes').catch(() => null), icFav: await dbGet('kv', 'icFav').catch(() => null) };
   const withPhoto = list => Promise.all(list.map(async o => ({ ...o, ...('photo' in o ? { photo: o.photo ? await blobToDataURL(o.photo) : null } : {}),
     ...(o.photoSrc instanceof Blob ? { photoSrc: await blobToDataURL(o.photoSrc) } : { photoSrc: undefined }),
     ...(o.pedPhoto instanceof Blob ? { pedPhoto: await blobToDataURL(o.pedPhoto) } : { pedPhoto: undefined }) })));

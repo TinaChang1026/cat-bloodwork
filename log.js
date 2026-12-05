@@ -80,7 +80,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing } = {}) {
   const recent = (await dbAll('events')).filter(x => x.title && ['diet', 'med'].includes(x.type)).sort((a, b) => b.date.localeCompare(a.date));
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
-  const types = EVENT_TYPES.filter(t => t.k !== 'weight' || !existing);
+  const types = shownEvTypes(e.type).filter(t => t.k !== 'weight' || !existing);
   ov.innerHTML = `<form class="sheet" role="dialog" aria-label="新增紀錄">
     <div class="grab"></div>
     <div class="row-between"><h2 style="margin:0">${existing ? '編輯紀錄' : '新增紀錄'}</h2></div>
@@ -319,8 +319,8 @@ function openLogPicker(qcat, cats) {
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
   ov.innerHTML = `<div class="sheet" role="dialog" aria-label="新增日常紀錄"><div class="grab"></div>
-    <h2 style="margin:0 0 12px">新增日常紀錄</h2>
-    <div class="quickrow logpick">${EVENT_TYPES.map(t => `<button type="button" data-t="${t.k}"><span>${icOf(t.icon)}</span>${t.label}</button>`).join('')}</div>
+    <div class="row-between" style="margin:0 0 12px"><h2 style="margin:0">新增日常紀錄</h2><a class="linkbtn" href="#/settings/evtypes?from=${encodeURIComponent(location.hash)}">${ic('pencil', 'ic-s')} 編輯</a></div>
+    <div class="quickrow logpick">${shownEvTypes().map(t => `<button type="button" data-t="${t.k}"><span>${icOf(t.icon)}</span>${t.label}</button>`).join('')}</div>
     <div class="btnrow cbar"><button type="button" class="btn block" data-a="cancel">取消</button></div></div>`;
   document.body.appendChild(ov);
   document.body.classList.add('noscroll');

@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v276';
+const APP_VER = 'v277';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -833,6 +833,7 @@ async function route() {
   const p = path.split('/').filter(Boolean), q = new URLSearchParams(qs || '');
   CAT_ORDER = await dbGet('kv', 'catOrder').catch(() => null) || [];
   await loadSupCats();
+  await loadCustomLists();   // v277 日常管理常用項目、紀錄類型、常用圖案
   try {
     if (!p.length) return await viewHome(q);
     if (p[0] === 'cat' && p[1] === 'new') return await viewCatForm(null);
@@ -844,6 +845,7 @@ async function route() {
     if (p[0] === 'report') return await gotoReport(p[1], q);
     if (p[0] === 'event' && p[1] === 'new') return await viewEventForm(null, q.get('cat'), q.get('date'), q.get('type'), q.get('range'), q);
     if (p[0] === 'supplies' && p[1] === 'cats') return await viewSupCats(q);
+    if (p[0] === 'supplies' && p[1] === 'presets') return await viewCarePresets(q);
     if (p[0] === 'supplies' && p[1] === 'names') return await viewSupNames(q);
     if (p[0] === 'supplies') return await viewSupplies(q);
     if (p[0] === 'log') { q.set('sec', 'daily'); return goReplace('#/rec?' + q); }
@@ -853,7 +855,7 @@ async function route() {
     if (p[0] === 'supply' && p[2] === 'edit') return await viewSupplyForm(p[1], q);
     if (p[0] === 'event' && p[2] === 'edit') return await viewEventForm(p[1], null, null, null, null, q);
     if (p[0] === 'event' && p[1]) return await viewEventDetail(p[1], q);
-    if (p[0] === 'settings') return await viewSettings(p[1]);
+    if (p[0] === 'settings') return await viewSettings(p[1], q);
     if (p[0] === 'restore') return await viewRestore(p[1]);
     if (p[0] === 'import') return await viewHospImport(q);
     if (p[0] === 'dups') return await viewDups();

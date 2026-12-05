@@ -54,11 +54,22 @@ const CAT_DEF = { litter: { low: 2 }, can: { low: 6 }, wet: { low: 6 } };
 const catDef = k => ({ stock: 1, low: 1, openDays: null, ...(CAT_DEF[k] || {}) });
 
 // 定期照護的常用項目（疫苗、驅蟲在各隻貓咪的「疫苗／驅蟲」管理，不放在這裡）
-const CARE_PRESETS = [
+const BASE_CARE_PRESETS = [
   { id: 'litter-change', icon: 'cycle', name: '全盆換砂', cat: 'litter', cycleDays: 35, useCat: 'litter', useQty: 2 },
   { id: 'filter', icon: 'filter', name: '飲水機濾心', cat: 'goods', cycleDays: 30 },
   { id: 'eyedrop', icon: 'dropper', name: '點藥', cat: 'medicine', cycleDays: 30 },   // v118 取代「換貓抓板」；天數依獸醫指示自己改
 ];
+// v277 常用項目可以自己改：名稱、圖案、預設天數、新增、刪除、順序，存在 kv carePresets（完整清單）；沒改過用內建的
+let CARE_PRESETS = BASE_CARE_PRESETS.map(p => ({ ...p }));
+const validPresets = v => Array.isArray(v) && v.every(x => x && typeof x.id === 'string' && typeof x.name === 'string' && typeof x.icon === 'string') ? v : null;
+// 選擇圖案面板的「常用」一組可以自己挑（kv icFav，圖示名稱陣列）
+let IC_FAV = null;
+async function loadCustomLists() {
+  const [cp, et, fav] = await Promise.all(['carePresets', 'evTypes', 'icFav'].map(k => dbGet('kv', k).catch(() => null)));
+  CARE_PRESETS = (validPresets(cp) || BASE_CARE_PRESETS).map(p => ({ ...p }));
+  applyEvTypes(et);
+  IC_FAV = Array.isArray(fav) && fav.every(x => typeof x === 'string') ? fav.filter(n => IC[n]) : null;
+}
 // 日常管理可選的圖案（v118）：常用 10 個＋備選 20 個，存在事項的 icon
 const CARE_ICONS = [
   ['常用', ['cycle', 'filter', 'dropper', 'litcat', 'scissors', 'nailclip', 'toothbrush', 'comb', 'bath', 'scoop', 'broom']],
@@ -70,19 +81,133 @@ const CARE_ICONS = [
 function openIconPicker(cur, pick, extra, onPhoto) {   // v266 onPhoto：列表最後多一格「照片」，點了開照片圖庫／拍照／選擇檔案
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
-  ov.innerHTML = `<div class="sheet icpicker" role="dialog" aria-label="選擇圖案"><div class="grab"></div>
-    <h2 style="margin:0 0 8px">選擇圖案</h2>
-    ${[...(extra || []), ...CARE_ICONS].map(([t, list]) => `<div class="flabel">${t}</div><div class="icgrid">${list.map(n => `<button type="button" class="${n === cur ? 'on' : ''}" data-ic="${n}" aria-label="${n}">${ic(n)}</button>`).join('')}</div>`).join('')}
+  let editing = false, fav = [...(IC_FAV || CARE_ICONS[0][1])];
+  const groups = () => [...(extra || []), ['常用', fav], ...CARE_ICONS.slice(1), ...(IC_FAV ? [['其他', CARE_ICONS[0][1].filter(n => !CARE_ICONS.slice(1).some(g => g[1].includes(n)))]] : [])].filter(g => g[1].length || g[0] === '常用');
+  const allIcons = () => [...new Set([...CARE_ICONS.flatMap(g => g[1]), ...fav])];
+  const draw = () => {
+    ov.innerHTML = `<div class="sheet icpicker" role="dialog" aria-label="選擇圖案"><div class="grab"></div>
+    ${editing ? `<h2 style="margin:0 0 4px">編輯常用圖案</h2><div class="muted small" style="margin:0 2px 8px">點圖案加入或移出「常用」，常用裡長按拖曳可以調整順序</div>
+      <div class="flabel">常用（${fav.length}）</div><div class="icgrid" id="icfav">${fav.map(n => `<button type="button" class="on" data-fav="${n}" data-id="${n}" aria-label="${n}">${ic(n)}</button>`).join('') || '<span class="muted small">還沒有常用圖案</span>'}</div>
+      <div class="flabel">全部圖案</div><div class="icgrid">${allIcons().map(n => `<button type="button" class="${fav.includes(n) ? 'sel' : ''}" data-fav="${n}" aria-label="${n}">${ic(n)}</button>`).join('')}</div>
+      <div class="cbar btnrow"><button type="button" class="btn" data-a="ecancel">取消</button><button type="button" class="btn primary" data-a="esave">完成</button></div>
+      ${IC_FAV ? '<p style="text-align:center;margin:10px 0 0"><button type="button" class="linkbtn" data-a="ereset">還原預設常用</button></p>' : ''}`
+    : `<h2 style="margin:0 0 8px">選擇圖案</h2>
+    ${groups().map(([t, list]) => `<div class="flabel${t === '常用' ? ' row-between' : ''}">${t === '常用' ? `<span>常用</span><button type="button" class="linkbtn" data-a="edit">${ic('pencil', 'ic-s')} 編輯</button>` : t}</div><div class="icgrid">${list.map(n => `<button type="button" class="${n === cur ? 'on' : ''}" data-ic="${n}" aria-label="${n}">${ic(n)}</button>`).join('')}</div>`).join('')}
     ${onPhoto ? `<div class="flabel">自己的照片</div><div class="icgrid"><button type="button" class="icphoto" data-photo aria-label="使用照片">${ic('photo')}<small>照片</small></button></div>` : ''}
-    <div class="cbar"><button type="button" class="btn" data-a="cancel">取消</button></div></div>`;
+    <div class="cbar"><button type="button" class="btn" data-a="cancel">取消</button></div>`}</div>`;
+    if (editing && $('#icfav', ov) && fav.length > 1) enableReorder($('#icfav', ov), ids => { fav = ids; }, '[data-fav]');
+  };
+  draw();
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
   const close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 250); };
-  ov.addEventListener('click', e => {
-    if (e.target === ov || e.target.closest('[data-a=cancel]')) return close();
+  ov.addEventListener('click', async e => {
+    const a = e.target.closest('[data-a]')?.dataset.a;
+    if (editing) {
+      if (e.target === ov || a === 'ecancel') { editing = false; fav = [...(IC_FAV || CARE_ICONS[0][1])]; return draw(); }
+      if (a === 'esave') { await dbPut('kv', fav, 'icFav'); IC_FAV = [...fav]; editing = false; toast('已更新常用圖案'); return draw(); }
+      if (a === 'ereset') { await dbDel('kv', 'icFav'); IC_FAV = null; fav = [...CARE_ICONS[0][1]]; editing = false; toast('已還原預設'); return draw(); }
+      const b = e.target.closest('[data-fav]'); if (!b) return;
+      const n = b.dataset.fav; fav = fav.includes(n) ? fav.filter(x => x !== n) : [...fav, n]; const y = ov.querySelector('.sheet').scrollTop; draw(); ov.querySelector('.sheet').scrollTop = y; return;
+    }
+    if (e.target === ov || a === 'cancel') return close();
+    if (a === 'edit') { editing = true; return draw(); }
     if (e.target.closest('[data-photo]')) { onPhoto(); return close(); }   // 在點擊當下開選檔（iOS 要使用者直接觸發）
     const b = e.target.closest('[data-ic]'); if (b) { pick(b.dataset.ic); close(); }
   });
+}
+
+/* ---------- v277 自己編輯的清單（日常管理常用項目、日常紀錄類型）：長按拖曳排序、點一列開面板 ---------- */
+function listEditHTML(rows, note, addLabel, reset) {
+  return `<p class="muted small" style="margin:4px 2px 10px">${note}</p>
+    <div class="card scatlist" id="scl">${rows.map(r => `<div class="scrow${r.off ? ' off' : ''}" role="button" tabindex="0" data-id="${esc(r.id)}">
+      <span class="supic" aria-hidden="true">${icOf(r.icon)}</span>
+      <span class="scname"><b>${esc(r.label)}</b><small class="muted">${esc(r.sub || '')}</small></span>
+      ${r.toggle != null ? `<label class="switch" data-sw="${esc(r.id)}"><input type="checkbox" ${r.toggle ? 'checked' : ''} aria-label="顯示"><span></span></label>` : `<span class="chev">${ic('chevr')}</span>`}</div>`).join('')}</div>
+    ${addLabel ? `<button type="button" class="btn tint" id="scadd" style="width:100%;margin-top:12px">${addLabel}</button>` : ''}
+    ${reset ? `<p style="text-align:center;margin-top:18px"><button type="button" class="linkbtn" id="screset">${reset}</button></p>` : ''}`;
+}
+// 名稱＋圖案（＋天數）的編輯面板
+function openNameIconSheet({ title, cur, days, del, onSave }) {
+  const o = { ...cur };
+  const ov = document.createElement('div');
+  ov.className = 'sheet-ov';
+  ov.innerHTML = `<form class="sheet scsheet" role="dialog" aria-label="${esc(title)}"><div class="grab"></div>
+    <h2 style="margin:0 0 12px">${esc(title)}</h2>
+    <div class="scedit"><button type="button" class="scic" id="scic" aria-label="更換圖案">${icOf(o.icon)}<small>更換</small></button>
+      <div style="flex:1;min-width:0"><label class="field" style="margin:0 0 8px"><span>名&#8203;稱</span><input name="lbl_x" value="${esc(o.label)}" maxlength="12" required autocomplete="off"></label>
+        ${days ? `<label class="field" style="margin:0"><span>預設多久一次（天）</span><input name="days" type="number" inputmode="numeric" min="1" value="${esc(o.days ?? 30)}"></label>` : ''}</div></div>
+    ${o.note ? `<p class="muted small" style="margin:8px 0 0">${esc(o.note)}</p>` : ''}
+    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
+    ${del ? `<button type="button" class="btn danger block delbtn" id="scdel">${esc(del)}</button>` : ''}
+  </form>`;
+  document.body.appendChild(ov);
+  requestAnimationFrame(() => ov.classList.add('on'));
+  const f = ov.querySelector('form'), el = k => f.elements.namedItem(k), close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
+  ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-a=cancel]')) close(); });
+  $('#scic', ov).onclick = () => openIconPicker(o.icon, i => { o.icon = i; $('#scic', ov).innerHTML = `${icOf(i)}<small>更換</small>`; });
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const label = el('lbl_x').value.trim(); if (!label) return toast('請輸入名稱');
+    const d = days ? numOrNull(el('days').value) : null; if (days && !(d > 0)) return toast('請填天數');
+    if (await onSave({ ...o, label, days: d }) !== false) close();
+  };
+  if (del) $('#scdel', ov).onclick = async () => { if (await onSave(null) !== false) close(); };
+}
+// 日常管理的常用項目（#/supplies/presets?from=）
+async function viewCarePresets(q) {
+  const from = q.get('from') || '', back = /^#\/suppl/.test(from) ? from : '#/supplies?tab=care';
+  const custom = !!validPresets(await dbGet('kv', 'carePresets').catch(() => null));
+  render(listEditHTML(CARE_PRESETS.map(p => ({ id: p.id, icon: p.icon, label: p.name, sub: `每 ${p.cycleDays || 30} 天一次` })),
+    '新增日常管理事項時上方的「常用」。點一列修改名稱、圖案、預設天數；長按拖曳調整順序。已經建立的事項不受影響。', '＋ 新增常用項目', custom ? '還原預設常用項目' : ''),
+    { title: '編輯常用項目', back });
+  const save = async list => { await dbPut('kv', list, 'carePresets'); CARE_PRESETS = list.map(p => ({ ...p })); goReplace(location.hash); };
+  enableReorder($('#scl'), async ids => { await save(ids.map(k => CARE_PRESETS.find(p => p.id === k))); toast('已調整順序'); }, '.scrow');
+  const open = p => openNameIconSheet({ title: p ? '編輯常用項目' : '新增常用項目', cur: { label: p?.name || '', icon: p?.icon || 'cycle', days: p?.cycleDays ?? 30 }, days: true,
+    del: p ? '刪除這個常用項目' : '',
+    onSave: async o => {
+      const list = CARE_PRESETS.map(x => ({ ...x }));
+      if (!o) { if (!await askConfirm(`刪除常用項目「${p.name}」？\n已經建立的日常管理事項不會刪除。`, { ok: '刪除', danger: true })) return false; await save(list.filter(x => x.id !== p.id)); toast('已刪除'); return; }
+      if (list.some(x => x.name === o.label && x.id !== p?.id)) { toast('已經有同名的項目'); return false; }
+      if (p) Object.assign(list.find(x => x.id === p.id), { name: o.label, icon: o.icon, cycleDays: o.days });
+      else list.push({ id: 'p' + uid(), name: o.label, icon: o.icon, cycleDays: o.days, cat: 'other' });
+      await save(list); toast(p ? '已儲存' : '已新增');
+    } });
+  $('#scl').addEventListener('click', e => { const r = e.target.closest('.scrow'); if (r) open(CARE_PRESETS.find(p => p.id === r.dataset.id)); });
+  $('#scadd').onclick = () => open(null);
+  if ($('#screset')) $('#screset').onclick = async () => {
+    if (!await askConfirm('常用項目回到預設（全盆換砂、飲水機濾心、點藥），自己新增的會移除。已經建立的事項不受影響。', { ok: '還原預設' })) return;
+    await dbDel('kv', 'carePresets'); CARE_PRESETS = BASE_CARE_PRESETS.map(p => ({ ...p })); toast('已還原'); goReplace(location.hash);
+  };
+}
+// 日常紀錄類型（#/settings/evtypes?from=）：改名稱、圖案、順序、隱藏；類型本身與功能不變
+async function viewEvTypes(q) {
+  const from = q.get('from') || '', back = /^#\/(rec|cal|cat\/)/.test(from) ? from : '#/settings';
+  const cfg0 = await dbGet('kv', 'evTypes').catch(() => null), custom = !!(cfg0 && typeof cfg0 === 'object');
+  const cfgOf = () => ({ order: EVENT_TYPES.map(t => t.k), hidden: EVENT_TYPES.filter(t => t.hidden).map(t => t.k),
+    label: Object.fromEntries(EVENT_TYPES.filter(t => t.label !== BASE_EVENT_TYPES.find(b => b.k === t.k).label).map(t => [t.k, t.label])),
+    icon: Object.fromEntries(EVENT_TYPES.filter(t => t.icon !== BASE_EVENT_TYPES.find(b => b.k === t.k).icon).map(t => [t.k, t.icon])) });
+  const save = async (redraw = true) => { const c = cfgOf(); await dbPut('kv', c, 'evTypes'); applyEvTypes(c); if (redraw) goReplace(location.hash); };
+  render(listEditHTML(EVENT_TYPES.map(t => { const b = BASE_EVENT_TYPES.find(x => x.k === t.k);
+      return { id: t.k, icon: t.icon, label: t.label, sub: t.label !== b.label ? `原本是「${b.label}」` : '', toggle: !t.hidden, off: t.hidden }; }),
+    '「新增日常紀錄」裡的類型。點一列改名稱與圖案；右邊開關可以把不用的類型藏起來（已經記的紀錄照常顯示）；長按拖曳調整順序。', '', custom ? '還原預設類型' : ''),
+    { title: '日常紀錄類型', back });
+  enableReorder($('#scl'), async ids => { EVENT_TYPES.sort((a, b) => ids.indexOf(a.k) - ids.indexOf(b.k)); await save(false); toast('已調整順序'); }, '.scrow');
+  $('#scl').addEventListener('click', async e => {
+    const sw = e.target.closest('[data-sw]');
+    if (sw) { if (e.target.tagName !== 'INPUT') return; const t = EVENT_TYPES.find(x => x.k === sw.dataset.sw);
+      if (t.hidden === !e.target.checked) return;
+      if (!e.target.checked && EVENT_TYPES.filter(x => !x.hidden).length <= 1) { e.target.checked = true; return toast('至少要留一個類型'); }
+      t.hidden = !e.target.checked; await save(false); sw.closest('.scrow').classList.toggle('off', t.hidden); return; }
+    const r = e.target.closest('.scrow'); if (!r) return;
+    const t = EVENT_TYPES.find(x => x.k === r.dataset.id), b = BASE_EVENT_TYPES.find(x => x.k === t.k);
+    openNameIconSheet({ title: '編輯類型', cur: { label: t.label, icon: t.icon, note: `原本是「${b.label}」。只改顯示的名稱與圖案，記錄的方式不變。` },
+      onSave: async o => { if (EVENT_TYPES.some(x => x.k !== t.k && x.label === o.label)) { toast('已經有同名的類型'); return false; } t.label = o.label; t.icon = o.icon; await save(); toast('已儲存'); } });
+  });
+  if ($('#screset')) $('#screset').onclick = async () => {
+    if (!await askConfirm('類型的名稱、圖案、順序都回到預設，藏起來的類型會重新顯示。', { ok: '還原預設' })) return;
+    await dbDel('kv', 'evTypes'); applyEvTypes(null); toast('已還原'); goReplace(location.hash);
+  };
 }
 
 const addDays = (s, n) => new Date(Date.parse(s) + n * 864e5).toISOString().slice(0, 10);
@@ -1184,7 +1309,7 @@ function careForm(s, isNew, cats, q) {
   const tileIcon = () => custom ? 'clip' : icon;
   const hist = (s.log && s.log.length ? s.log : (s.history || []).map(d => ({ date: d }))).slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
   render(`<form id="f" class="sform">
-    ${isNew ? `<div class="flabel" style="margin:2px 4px 6px">常用</div>
+    ${isNew ? `<div class="flabel row-between" style="margin:2px 4px 6px"><span>常用</span><a class="linkbtn" href="#/supplies/presets?from=${encodeURIComponent(location.hash)}">${ic('pencil', 'ic-s')} 編輯</a></div>
       <div class="chips-nav scroll" style="margin:0 0 12px">${CARE_PRESETS.map(p => `<button type="button" class="chipbtn ${s.preset === p.id ? 'on' : ''}" data-p="${p.id}">${icOf(p.icon, 'ic-s')} ${p.name}</button>`).join('')}
         <button type="button" class="chipbtn ${s.preset === 'blank' ? 'on' : ''}" data-p="blank">${icOf('shapes', 'ic-s')} 自訂</button></div>` : ''}
     <div class="card">

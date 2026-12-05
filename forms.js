@@ -24,7 +24,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   const typeFixed = !!id || (evType(q.get('type')).k === q.get('type') && !['other', 'custom'].includes(q.get('type')));
   render(`${doneFlow ? `<div class="note">${ic('check', 'ic-s')} 記錄「${esc(vaxLabel(e))}」實際完成的日期，細節可以自由填寫。儲存後提醒就會停止，並依新的日期算出下次提醒。</div>` : ''}<form id="f"><div class="card">
     <div class="field"><span class="muted small">類型</span>${typeFixed ? `<div class="typefix" id="typefix"><span class="supic">${icOf(evType(e.type).icon)}</span><b>${evType(e.type).label}</b><button type="button" class="btn sm tint" id="typechg">更改</button></div>` : ''}<div class="typegrid" ${typeFixed ? 'hidden' : ''}>
-      ${EVENT_TYPES.map(t => `<label class="typebtn"><input type="radio" name="type" value="${t.k}" ${t.k === e.type ? 'checked' : ''}><span>${icOf(t.icon)}<br>${t.label}</span></label>`).join('')}
+      ${shownEvTypes(e.type).map(t => `<label class="typebtn"><input type="radio" name="type" value="${t.k}" ${t.k === e.type ? 'checked' : ''}><span>${icOf(t.icon)}<br>${t.label}</span></label>`).join('')}
     </div></div>
     <label class="field"><span id="dlabel">日期 *</span><input name="date" type="date" required value="${esc(e.date)}"></label>
     <div id="vaxbox">

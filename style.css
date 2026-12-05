@@ -2118,3 +2118,11 @@ button.evrow { width: 100%; background: none; border: 0; border-top: 1px solid v
 .supphoto #pv.icedit::after { content: ''; position: absolute; right: -5px; bottom: -5px; width: 24px; height: 24px; border-radius: 50%;
   background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4'/%3E%3C/svg%3E") center / 13px no-repeat;
   box-shadow: 0 0 0 2.5px var(--surface); pointer-events: none; }
+
+/* v277 自己編輯的清單與常用圖案 */
+.scrow.off .supic, .scrow.off .scname { opacity: .45; }
+.icpicker .flabel.row-between { display: flex; align-items: center; justify-content: space-between; }
+.icpicker .flabel .linkbtn { font-size: 13px; display: inline-flex; align-items: center; gap: 3px; }
+.icpicker .icgrid button.sel { box-shadow: inset 0 0 0 2px var(--accent); color: var(--accent); }
+.icpicker #icfav button.dragging { opacity: .6; transform: scale(1.08); }
+.flabel.row-between .linkbtn { display: inline-flex; align-items: center; gap: 3px; font-size: 13px; text-decoration: none; }
