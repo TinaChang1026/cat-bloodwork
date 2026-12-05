@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v263';
+const APP_VER = 'v264';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -169,6 +169,8 @@ function repContent(r) {
   const gs = [];
   Object.keys(r.values || {}).forEach(k => { if (dupBlank(r.values[k])) return; const g = repGroupName(itemGroupOf(k)); if (g && g !== '其他' && !gs.includes(g)) gs.push(g); });
   const order = GROUPS.map(repGroupName); gs.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  // v264 電解質（Na、K、Cl…）在院內報告本來就掛在生化套組底下：有其他生化項目時併進「生化」，只單驗電解質時才寫「電解質」
+  if (gs.includes('生化') && gs.includes('電解質')) gs.splice(gs.indexOf('電解質'), 1);
   const vk = Object.keys(r.values || {}).filter(k => k !== 'WEIGHT' && !dupBlank(r.values[k]));
   if (vk.length && vk.length <= 3 && !(r.extras || []).length) return vk.map(k => (ITEMS_NOW || DEFAULT_ITEMS).find(i => i.key === k)?.abbr || k).join('、');   // 項目很少：直接列項目
   if (gs.length && isNumKind(r.kind)) return gs.length > 3 ? `${gs.slice(0, 2).join('、')}等 ${gs.length} 類` : gs.join('、');
