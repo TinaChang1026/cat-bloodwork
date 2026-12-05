@@ -191,7 +191,7 @@ async function tabCalendar(ctx, q) {
       </div>
       <div class="card"><h3 style="margin:0">${fmtDate(sel)}</h3>
         ${dayList || '<div class="muted" style="margin-top:8px">這天沒有紀錄</div>'}</div>
-      ${monthEvents.length ? `<div class="card"><h3>本月事件（${monthEvents.length}）</h3>${monthEvents.map(e => withChip(eventRow(e), e.catId)).join('')}</div>` : ''}
+      ${monthEvents.length ? `<div class="card"><h3>本月事件（${monthEvents.length}）</h3>${monthEvents.map(e => withChip(eventRowMini(e), e.catId)).join('')}</div>` : ''}
       <div class="muted small" style="line-height:1.9">${legend}</div>`,
     after() {
       $('#calpick').onclick = () => openMonthPicker(ctx, y, m, mon => catURL(id, { tab: 'calendar', month: mon, day: sel }));
