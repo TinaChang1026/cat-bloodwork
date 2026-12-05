@@ -491,8 +491,8 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   $('#toimp').onclick = () => goStep(1);
   if ($('#tonext')) $('#tonext').onclick = () => goStep(2);
   if (id) $('#del').onclick = async () => {
-    if (!await askConfirm(`確定刪除 ${fmtDate(r.date)} 的報告？（附件一起刪除）`, { ok: '刪除', danger: true })) return;
-    await deleteReport(id); toast('已刪除');
+    if (!await delReportFlow(r)) return;
+    toast('已刪除');
     { // 上一頁是這份報告的詳情：回到詳情的來源（例如日曆，v217），沒有來源就回報告列表
       const list = catURL(r.catId, { tab: 'reports', view: 'list' }), b = backTo(list, id);
       const fm = /view=paged/.test(b) ? new URLSearchParams(b.split('?')[1] || '').get('from') : null;

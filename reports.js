@@ -123,8 +123,8 @@ async function tabReports(ctx, q) {
       const nItems = Object.keys(r.values || {}).length + (r.extras || []).length;
       // 標題已經是類型名稱（血液檢查）時，下面不再重複類型
       const meta = [fmtMD(r.date), repTitle(r) !== repKind(r).label ? repKind(r).label : '', nItems ? `${nItems} 項檢驗` : '', nPhotos[i] ? `${nPhotos[i]} 個附件` : ''].filter(Boolean).join(' · ');
-      cards += `<a class="rcard" href="${catURL(id, { tab: 'reports', view: 'paged', i })}" data-id="${r.id}" data-kind="${r.kind || 'blood'}" data-year="${y}" data-abn="${abnormalKeys(r).length ? 1 : 0}" data-hay="${esc(hay(r))}">
-        <div class="rc-main"><b>${esc(repTitle(r))}</b><small>${meta}${r.clinic ? ' · ' + esc(r.clinic) : ''}</small></div>${badgeHTML(r)}</a>`;
+      cards += `<div class="rswipe" data-id="${r.id}"><button type="button" class="rsdel" data-id="${r.id}" tabindex="-1">${ic('trash')}刪除</button><a class="rcard" href="${catURL(id, { tab: 'reports', view: 'paged', i })}" data-id="${r.id}" data-kind="${r.kind || 'blood'}" data-year="${y}" data-abn="${abnormalKeys(r).length ? 1 : 0}" data-hay="${esc(hay(r))}">
+        <div class="rc-main"><b>${esc(repTitle(r))}</b><small>${meta}${r.clinic ? ' · ' + esc(r.clinic) : ''}</small></div>${badgeHTML(r)}</a></div>`;
     });
     return {
       html: `<div class="rfilter">
@@ -142,7 +142,7 @@ async function tabReports(ctx, q) {
           const shown = new Set();
           $$('.rcard').forEach(c => {
             const ok = (!kind || c.dataset.kind === kind) && (!abn || c.dataset.abn === '1') && (!qv || c.dataset.hay.includes(qv));
-            c.hidden = !ok; if (ok) shown.add(c.dataset.year);
+            c.closest('.rswipe').hidden = !ok; if (ok) shown.add(c.dataset.year);
           });
           $$('.yearhead').forEach(h => h.hidden = !shown.has(h.dataset.year));
           const cl = $('#cmplink'), fh = $$('.yearhead').find(h => !h.hidden);
@@ -155,6 +155,11 @@ async function tabReports(ctx, q) {
         if (hl) { hl.classList.add('hlnew'); setTimeout(() => hl.scrollIntoView({ block: 'center' }), 80); setTimeout(() => hl.classList.remove('hlnew'), 2600); }
         $('#rk').onchange = e => { kind = e.target.value; apply(); };
         $('#rabn').onchange = e => { abn = e.target.value === '1'; apply(); };
+        // 向左滑出現刪除（v220，參考 LINE 留言）
+        wireSwipeDel($('.rlist'), async rid => {
+          const r = desc.find(x => x.id === rid);
+          if (r && await delReportFlow(r)) { toast('已刪除'); route(); }
+        });
       },
     };
   }
@@ -271,8 +276,14 @@ async function tabReports(ctx, q) {
       </div>` : ''}
       ${style === 'table' ? reportTablesHTML(ctx, r, onlyAbn) : cards.html}
       ${cards.total ? `<p class="muted small" style="margin-top:14px">說明為一般衛教資訊，幫助你在看診前先了解，不能取代獸醫診斷；請以報告上的參考範圍與醫師判讀為準。${style === 'table' ? '點項目名稱' : '點任一張卡片'}可以看完整說明。</p>` : ''}
+      <button type="button" id="repdel" class="btn danger block delbtn">刪除這份報告</button>
       </div>`,
     after() {
+      $('#repdel').onclick = async () => {
+        if (!await delReportFlow(r)) return;
+        toast('已刪除');
+        goReplace(from && /^#\/(cal|cat\/|rec\?sec=(daily|visits|all)|event\/)/.test(from) ? from : listURL);
+      };
       // 檢視器裡可以編輯（裁切、旋轉、放大縮小）或刪除，改完直接存
       const edit = {
         save: (p, blob) => dbPut('photos', { ...p, blob, rev: Date.now() }),
@@ -341,4 +352,52 @@ async function tabReports(ctx, q) {
       pg.addEventListener('touchcancel', () => { if (st) { st = null; reset(); } });
     },
   };
+}
+
+
+// 刪除報告：兩次確認（v220），確定後刪掉報告與附件，回傳是否刪除
+async function delReportFlow(r) {
+  const n = await tx('photos', 'readonly', t => t.objectStore('photos').index('reportId').count(r.id)).catch(() => 0);
+  if (!await askConfirm(`刪除 ${fmtDate(r.date)} 的「${repTitle(r)}」？${n ? `\n${n} 個附件會一起刪除。` : ''}`, { ok: '刪除', danger: true })) return false;
+  if (!await askConfirm('最後確認：刪除後無法復原（Dropbox 舊備份裡仍有）。確定要刪除嗎？', { ok: '確定刪除', cancel: '不要刪除', danger: true })) return false;
+  await deleteReport(r.id);
+  return true;
+}
+
+// 列表卡片向左滑出現刪除鍵；同時只開一張，點其他地方收回
+function wireSwipeDel(box, onDel) {
+  if (!box) return;
+  const W = 88;
+  let open = null, cur = null, x0 = 0, y0 = 0, dx = 0, dir = '', base = 0, moved = false;
+  const set = (w, x, anim) => { const a = w.querySelector('.rcard'); a.style.transition = anim ? 'transform .2s' : 'none'; a.style.transform = x ? `translateX(${x}px)` : ''; w.classList.toggle('open', x < 0); };
+  const close = (anim = true) => { if (open) set(open, 0, anim); open = null; };
+  box.addEventListener('touchstart', e => {
+    const w = e.target.closest('.rswipe'); if (!w || e.touches.length > 1) return;
+    if (e.target.closest('.rsdel')) return;
+    if (open && open !== w) close();
+    cur = w; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; dir = ''; moved = false;
+    base = open === w ? -W : 0;
+  }, { passive: true });
+  box.addEventListener('touchmove', e => {
+    if (!cur) return;
+    const t = e.touches[0], mx = t.clientX - x0, my = t.clientY - y0;
+    if (!dir) { if (Math.abs(mx) < 8 && Math.abs(my) < 8) return; dir = Math.abs(mx) > Math.abs(my) ? 'h' : 'v'; }
+    if (dir !== 'h') { cur = null; return; }
+    moved = true; e.preventDefault();
+    dx = Math.min(0, Math.max(-W - 30, base + mx));
+    set(cur, dx, false);
+  }, { passive: false });
+  box.addEventListener('touchend', () => {
+    if (!cur || !moved) { cur = null; return; }
+    const w = cur; cur = null;
+    if (dx < -W / 2) { set(w, -W, true); open = w; } else { set(w, 0, true); if (open === w) open = null; }
+  });
+  // 滑過、或有一張開著時點卡片：只收回，不打開報告
+  box.addEventListener('click', e => {
+    const a = e.target.closest('.rcard');
+    if (a && (moved || open)) { e.preventDefault(); e.stopPropagation(); moved = false; close(); return; }
+    const b = e.target.closest('.rsdel');
+    if (b) { e.preventDefault(); const id = b.dataset.id; onDel(id).finally(() => close()); }
+  }, true);
+  document.addEventListener('touchstart', e => { if (open && !e.target.closest('.rswipe.open')) close(); }, { passive: true });
 }
