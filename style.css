@@ -2052,3 +2052,6 @@ button.evrow { width: 100%; background: none; border: 0; border-top: 1px solid v
 
 /* v261 「用掉 1」往下移 1px（使用者要求：看起來比「補貨」高一點） */
 .srow.scard .sbtns button[data-act="use"] { position: relative; top: 1px; }
+
+/* v262 物品卡片圖案和文字之間的間隙 10 → 14px（使用者要求） */
+.srow.scard .supmain { gap: 14px; }
