@@ -2029,3 +2029,7 @@ button.evrow { width: 100%; background: none; border: 0; border-top: 1px solid v
 
 /* v255 日常管理卡片「下次 2026/12/15」大一點、深一點（使用者要求） */
 .care.ccard .cnext, .care.ccard.warn .cnext, .care.ccard.bad .cnext { font-size: 15px; color: color-mix(in srgb, var(--text) 60%, var(--text-2)); }
+
+/* v256 管理頁篩選膠囊的字改成深灰（使用者要求，原本次要文字灰太淡） */
+.supfilt .fpill { color: color-mix(in srgb, var(--text) 80%, var(--text-2)); }
+.supfilt .fpill.on { color: var(--accent-ink); }
