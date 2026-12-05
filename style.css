@@ -1881,3 +1881,19 @@ html[data-fwp="D"] .fwt { color: color-mix(in srgb, var(--text) 78%, var(--text-
 .kfrow .duptx { flex: 1; min-width: 0; }
 .kfrow .duptx small { display: block; color: var(--text-2); font-size: 13px; }
 .kfbtns { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
+
+/* v225 問題回報與診斷 */
+.diagrow { border-top: 1px solid var(--line); }
+.diagrow:first-child { border-top: 0; }
+.diagrow summary { display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; list-style: none; cursor: pointer; }
+.diagrow summary::-webkit-details-marker { display: none; }
+.diagk { flex: none; font-size: 12px; padding: 2px 7px; border-radius: 7px; background: var(--surface-2); color: var(--text-2); margin-top: 1px; }
+.diagk.js, .diagk.backup { background: var(--critical-bg); color: var(--critical); }
+.diagk.ocr { background: var(--icon-bg); color: var(--accent-ink); }
+.diagm { min-width: 0; flex: 1; }
+.diagm b { display: block; font-size: 15px; font-weight: 400; -webkit-text-stroke-width: 0; word-break: break-word; }
+.diagm small { display: block; color: var(--text-2); font-size: 12px; margin-top: 2px; }
+.diagd { margin: 0 14px 12px; padding: 8px 10px; background: var(--surface-2); border-radius: 8px; font-size: 12px; white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: auto; }
+.selectable, pre.diagd { -webkit-user-select: text; user-select: text; }
+.setkv > span:first-child { flex: none; }
+.setkv > b.selectable { text-align: right; word-break: break-word; min-width: 0; }

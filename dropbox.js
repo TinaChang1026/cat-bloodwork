@@ -158,6 +158,7 @@ async function dbxAutoBackup(force = false) {
     return true;
   } catch (e) {
     await dbxSave({ error: e.message });
+    logIssue('backup', e.message, force ? '立即備份' : '自動備份');
     if (force) throw e;
     return false;
   } finally { _dbxBusy = false; dbxProgress(''); }

@@ -32,6 +32,7 @@ async function viewSettings(sub) {
   if (sub === 'backup') return viewBackupSettings();
   if (sub === 'ranges') return viewRangeSettings();
   if (sub === 'ocrtest') return viewOcrTest();
+  if (sub === 'diag') return viewDiag();
   const s = await dbxState();
   const lastExport = await dbGet('kv', 'lastExport').catch(() => null);
   const eng = (await dbGet('kv', 'ocrEngine').catch(() => null)) || 'p6s';
@@ -83,7 +84,7 @@ async function viewSettings(sub) {
       <div class="setrow"><span class="seti">${ic('hospital')}</span><span class="settx"><b>顯示醫院名稱</b><small>在檢查報告列表、報告詳情與日曆顯示醫院名稱</small></span>
         <label class="switch"><input type="checkbox" id="clinicOn" ${lsGet(CLINIC_KEY) === '1' ? 'checked' : ''} aria-label="顯示醫院名稱"><span></span></label></div>
       ${setRow({ id: 'fwprev', icon: 'contrast', title: '字重預覽（試用）', sub: '比較幾種粗字的粗細，每一頁都能看，選定後才會正式改' })}
-      ${setRow({ href: '#/settings/ocrtest', icon: 'viewfinder', title: '辨識測試', sub: '辨識失敗時用這裡查原因，不會存成報告' })}
+      ${setRow({ href: '#/settings/diag', icon: 'alert', title: '問題回報與診斷', sub: (n => n ? `最近 7 天有 ${n} 筆問題紀錄` : '錯誤紀錄、辨識測試、複製回報內容')(diagAll().filter(x => Date.now() - x.at < 7 * 864e5).length) })}
       ${setRow({ href: '#/settings/ranges', icon: 'list', title: '預設參考範圍', sub: '新報告帶入的下限、上限與自訂項目' })}
     </div>
 
@@ -347,7 +348,7 @@ async function viewOcrTest() {
       <label class="btn primary block" style="margin-top:12px">${ic('clip', 'ic-s')} 選擇照片或 PDF<input type="file" id="otFile" accept="image/*,application/pdf" hidden></label>
       <div class="muted small" id="otProg" style="margin-top:10px"></div>
     </div>
-    <div id="otOut"></div>`, { title: '辨識測試', back: '#/settings' });
+    <div id="otOut"></div>`, { title: '辨識測試', back: '#/settings/diag' });
   $('#otFile').onchange = async ev => {
     const f = ev.target.files[0]; ev.target.value = '';
     if (!f) return;
@@ -381,4 +382,47 @@ async function viewOcrTest() {
         <button type="button" class="btn tint block" id="otCopy" style="margin-top:12px">複製結果（不含原始文字）</button></div>`;
     $('#otCopy').onclick = async () => { try { await navigator.clipboard.writeText(report); toast('已複製'); } catch { prompt('長按複製', report); } };
   };
+}
+
+
+/* ================= 問題回報與診斷（v225，#/settings/diag） =================
+   集中看這支手機記下的問題（程式錯誤、照片辨識、Dropbox 備份），可以複製回報內容；辨識測試也在這裡。
+   之後可以在這裡加上「直接回報」。 */
+async function viewDiag() {
+  const list = diagAll().reverse();
+  const dbx = await dbxState().catch(() => ({}));
+  const est = navigator.storage?.estimate ? await navigator.storage.estimate().catch(() => null) : null;
+  const persisted = navigator.storage?.persisted ? await navigator.storage.persisted().catch(() => null) : null;
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const info = [
+    ['App 版本', APP_VER],
+    ['裝置', (navigator.userAgent.match(/\(([^)]+)\)/) || [, navigator.userAgent])[1]],
+    ['開啟方式', standalone ? '主畫面 App' : '瀏覽器分頁'],
+    ['資料用量', est?.usage != null ? `約 ${(est.usage / 1048576).toFixed(1)} MB` : '瀏覽器不提供'],
+    ['系統自動清除', persisted == null ? '瀏覽器不提供' : persisted ? '不會清除' : '可能被清除'],
+    ['Dropbox', dbx.refresh ? (dbx.error ? `已連結・上次失敗：${dbx.error}` : `已連結・上次備份 ${dbx.lastBackupAt ? whenTxt(dbx.lastBackupAt) : '還沒有'}`) : '未連結'],
+    ['照片辨識引擎', OCR_ENGINES[(await dbGet('kv', 'ocrEngine').catch(() => null)) || 'p6s'] || ''],
+  ];
+  const when = t => { const d = new Date(t), p2 = n => String(n).padStart(2, '0'); return `${fmtDate(`${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  render(`<div class="note">這裡記下這支手機遇到的問題，只存在手機裡，不會自動上傳。遇到問題時按「複製回報內容」貼給我，比較容易查出原因。</div>
+    <div class="sethd">這支手機</div>
+    <div class="setlist">${info.map(([k, v]) => `<div class="setkv"><span>${k}</span><b class="selectable">${esc(v)}</b></div>`).join('')}</div>
+    <div class="sethd">問題紀錄（${list.length}）</div>
+    ${list.length ? `<div class="setlist diaglist">${list.map((x, i) => `<details class="diagrow"><summary><span class="diagk ${x.kind}">${esc(DIAG_KINDS[x.kind] || x.kind)}</span><span class="diagm"><b>${esc(x.msg)}</b><small>${when(x.at)}${x.n > 1 ? `・${x.n} 次` : ''}・${esc(x.page)}・${esc(x.ver || '')}</small></span></summary>${x.detail ? `<pre class="diagd selectable">${esc(x.detail)}</pre>` : '<div class="muted small diagd">沒有更多資訊</div>'}</details>`).join('')}</div>`
+      : `<div class="setlist"><div class="setkv"><span>${ic('check', 'ic-s')} 沒有問題紀錄</span></div></div>`}
+    <div class="setbtn"><button type="button" class="btn primary block" id="dgcopy">${ic('doc', 'ic-s')} 複製回報內容</button></div>
+    <div class="sethd">工具</div>
+    <div class="setlist">
+      ${setRow({ href: '#/settings/ocrtest', icon: 'viewfinder', title: '辨識測試', sub: '用一張照片測試辨識，不會存成報告' })}
+      ${list.length ? `<button type="button" class="setrow" id="dgclear"><span class="seti">${ic('trash')}</span><span class="settx"><b>清除問題紀錄</b><small>只清這裡的紀錄，不影響貓咪資料</small></span></button>` : ''}
+    </div>`, { title: '問題回報與診斷', back: '#/settings' });
+  $('#dgcopy').onclick = async () => {
+    const txt = ['【貓咪日記 問題回報】', ...info.map(([k, v]) => `${k}：${v}`), '', `問題紀錄（最近 ${Math.min(20, list.length)} 筆）：`,
+      ...(list.length ? list.slice(0, 20).map(x => `- ${when(x.at)} [${DIAG_KINDS[x.kind] || x.kind}] ${x.msg}${x.n > 1 ? `（${x.n} 次）` : ''}　${x.page} ${x.ver || ''}${x.detail ? '\n    ' + x.detail.split('\n').slice(0, 4).join('\n    ') : ''}`) : ['沒有']),
+      '', '問題描述：（請寫下當時在做什麼、看到什麼）'].join('\n');
+    try { await navigator.clipboard.writeText(txt); toast('已複製，可以貼到訊息裡'); }
+    catch { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('已複製'); }
+  };
+  const cl = $('#dgclear');
+  if (cl) cl.onclick = async () => { if (!await askConfirm('清除所有問題紀錄？', { ok: '清除', danger: true })) return; try { localStorage.removeItem(DIAG_KEY); } catch {} viewDiag(); };
 }

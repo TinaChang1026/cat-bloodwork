@@ -1,4 +1,19 @@
 'use strict';
+/* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
+const APP_VER = 'v225';
+const DIAG_KEY = 'catlab-diag';
+const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
+function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
+function logIssue(kind, msg, detail = '') {
+  try {
+    const l = diagAll(), m = String(msg || '').slice(0, 300), last = l[l.length - 1];
+    if (last && last.kind === kind && last.msg === m && Date.now() - last.at < 60000) { last.n = (last.n || 1) + 1; last.at = Date.now(); }   // 同樣的錯誤一分鐘內只記一筆
+    else l.push({ at: Date.now(), kind, msg: m, detail: String(detail || '').slice(0, 1500), page: location.hash.split('?')[0] || '#/', ver: APP_VER });
+    localStorage.setItem(DIAG_KEY, JSON.stringify(l.slice(-80)));
+  } catch {}
+}
+window.addEventListener('error', e => { if (e.message) logIssue('js', e.message, `${(e.filename || '').split('/').pop()}:${e.lineno || ''}:${e.colno || ''}\n${e.error?.stack || ''}`); });
+window.addEventListener('unhandledrejection', e => { const r = e.reason; logIssue('js', r?.message || String(r), r?.stack || ''); });
 /* 共用小工具、判定、單隻貓的資料、附件顯示、路由（原本都在 app.js；依 index.html 的順序載入，共用全域函式） */
 
 /* ================= 小工具 ================= */

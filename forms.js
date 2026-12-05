@@ -785,6 +785,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     if (failed.length) msg += `<div class="w">失敗：${failed.map(esc).join('、')}。可以再選一次重新辨識。</div>`;
     if (toPcr && $('select[name=kind]').value !== 'auto') { $('select[name=kind]').value = 'pcr'; onKind(); msg += '<div>內容像 PCR／傳染病檢驗，類型已改成「PCR／傳染病」，不對的話可以在上面改回來。</div>'; }
     const fellBack = srcEngine === 'tess' && ocrEngine !== 'tess';
+    if (failed.length || errs.length) logIssue('ocr', failed.length ? `辨識失敗：${failed.join('、')}` : '快速辨識引擎沒有成功，改用舊版', [...new Set(errs)].join('\n'));
     if (errs.length && fellBack) msg += `<details class="ocrerr"><summary>快速辨識引擎沒有成功，已改用舊版（點開看詳細）</summary><div class="muted small">${[...new Set(errs)].map(esc).join('<br>')}</div><div class="muted small">回報問題時可以截圖這段給我。</div></details>`;
     if (fellBack || srcEngine === 'tess') { partialOcr = true; found.forEach(k => addReview(k, { type: 'check' })); }
     setStatus(msg);
