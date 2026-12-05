@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v347';
+const APP_VER = 'v348';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -96,7 +96,7 @@ function rangeTxt(r) {
   return '';
 }
 // 性別顯示：「公（已結紮）」→「公・已結紮」（存的值不變）
-const sexTxt = s => (s || '').replace(/（(.+)）/, '・$1');
+const sexTxt = s => (s || '').replace(/（(.+)）/, ' · $1');
 function ageTxt(bd) {
   if (!bd) return '';
   const b = new Date(bd), n = new Date();
@@ -579,7 +579,7 @@ async function vaxDailyPopup1(force) {
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
   const rows = () => list.map((x, i) => `<div class="vaxrow" data-i="${i}">${avatarHTML(x.cat, 40)}
-      <div class="vx-main"><b>${esc(x.cat.name)}・${esc(x.label)}</b>${x.rem ? '<span class="muted small">自訂提醒</span>' : ''}<span class="${x.date < t ? 'flag-H' : ''}">預定 ${fmtDate(x.date)}，${vaxDueTxt(x.date)}</span>
+      <div class="vx-main"><b>${esc(x.cat.name)} · ${esc(x.label)}</b>${x.rem ? '<span class="muted small">自訂提醒</span>' : ''}<span class="${x.date < t ? 'flag-H' : ''}">預定 ${fmtDate(x.date)}，${vaxDueTxt(x.date)}</span>
         <button type="button" class="linkbtn small" data-a="stop">不再提醒</button></div>
       <button type="button" class="btn primary sm" data-a="done">標記完成</button></div>`).join('');
   ov.innerHTML = `<div class="sheet" role="dialog" aria-label="到期提醒">
@@ -596,7 +596,7 @@ async function vaxDailyPopup1(force) {
     const a = ev.target.closest('[data-a]')?.dataset.a, x = list[+ev.target.closest('[data-i]')?.dataset.i];
     if (ev.target === ov || a === 'later') return close();
     if (a === 'done' && x) { close(); if (x.rem) return setTimeout(() => openRemDone(x.cat.id, x.rem, () => route()), 230); location.hash = vaxDoneURL(x.cat.id, x.e); }
-    if (a === 'stop' && x && await askConfirm(x.rem ? `刪除自訂提醒「${x.cat.name}・${x.label}」？` : `「${x.cat.name}・${x.label}」不再提醒？\n（之後記錄新的一筆並填下次日期，就會重新提醒）`, x.rem ? { ok: '刪除', danger: true } : { ok: '不再提醒' })) {
+    if (a === 'stop' && x && await askConfirm(x.rem ? `刪除自訂提醒「${x.cat.name} · ${x.label}」？` : `「${x.cat.name} · ${x.label}」不再提醒？\n（之後記錄新的一筆並填下次日期，就會重新提醒）`, x.rem ? { ok: '刪除', danger: true } : { ok: '不再提醒' })) {
       if (x.rem) await saveRems(x.cat.id, l => l.filter(r => r.id !== x.rem.id)); else await vaxStopRemind(x.e);
       list.splice(list.indexOf(x), 1);
       if (!list.length) { close(); toast('已關閉提醒'); route(); } else $('.vaxlist', ov).innerHTML = rows();
@@ -695,7 +695,7 @@ function eventRow(e) {
   if (e.type === 'visit') return `<a class="evrow" ${attrs}><span class="evi" aria-hidden="true">${evIconHTML(e)}</span>
     <div><b>看診紀錄</b><div class="muted">${fmtDate(e.date)}${e.time ? ' ' + e.time : ''}${visitName(e) ? ` · ${esc(visitName(e))}` : ''}</div></div></a>`;
   return `<a class="evrow" ${attrs}><span class="evi" aria-hidden="true">${evIconHTML(e)}</span>
-    <div><b>${esc(['symptom', 'treatment', 'supp', 'proc'].includes(e.type) ? `${t.label}${evHead(e).head ? '・' + evHead(e).head : ''}` : ['diet', 'med', 'visit', 'vaccine', 'deworm', 'custom', 'other'].includes(e.type) && e.title ? e.title : t.label)}</b>${abn && e.type !== 'symptom' ? ' <span class="badge bad">異常</span>' : ''}
+    <div><b>${esc(['symptom', 'treatment', 'supp', 'proc'].includes(e.type) ? `${t.label}${evHead(e).head ? ' · ' + evHead(e).head : ''}` : ['diet', 'med', 'visit', 'vaccine', 'deworm', 'custom', 'other'].includes(e.type) && e.title ? e.title : t.label)}</b>${abn && e.type !== 'symptom' ? ' <span class="badge bad">異常</span>' : ''}
     <div class="muted">${e.isRange ? `${fmtDate(e.date)} – ${e.endDate ? fmtDate(e.endDate) : '持續中'}` : fmtDate(e.date) + (e.time ? ' ' + e.time : '')} · ${t.label}${sm && !(['diet', 'med'].includes(e.type) && sm === e.title) ? ` · ${esc(sm)}` : ''}</div>
     ${noteLine(e)}</div></a>`;
 }

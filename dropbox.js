@@ -258,7 +258,7 @@ async function openFilesSheet() {
     const g = photos.filter(p => (k === 'doc' ? p.kind === 'pdf' || p.kind === 'file' : (p.kind || 'image') === k));
     return { l, n: g.length, size: g.reduce((a, p) => a + (p.blob?.size || 0), 0) };
   }).filter(x => x.n);
-  const localHTML = `<div class="setlist" style="margin:8px 0 0">${kinds.length ? kinds.map(x => `<div class="setkv"><span>${x.l}</span><b>${x.n} 個・${fmtMB(x.size)}</b></div>`).join('') : '<div class="setkv"><span class="muted">還沒有照片或檔案</span></div>'}</div>`;
+  const localHTML = `<div class="setlist" style="margin:8px 0 0">${kinds.length ? kinds.map(x => `<div class="setkv"><span>${x.l}</span><b>${x.n} 個 · ${fmtMB(x.size)}</b></div>`).join('') : '<div class="setkv"><span class="muted">還沒有照片或檔案</span></div>'}</div>`;
   // 整體用量與是否不會被系統清除（v166 從設定頁最下方移過來）
   const est = navigator.storage?.estimate ? await navigator.storage.estimate().catch(() => null) : null;
   const persisted = navigator.storage?.persisted ? await navigator.storage.persisted().catch(() => null) : null;

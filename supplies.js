@@ -501,7 +501,7 @@ function stockRow(s, catsById, ttot = {}, btot = {}) {
     nb > 1 ? `共 ${nb} 批` : '',
     forCats.length ? forCats.map(esc).join('、') : '',
     lowByOf(s) === 'item' && s.lowAt != null && stock != null && !st.some(x => x.icon === 'warn') ? `補貨門檻 ${fmtNum(s.lowAt)}` : '',
-  ].filter(Boolean).join('・');
+  ].filter(Boolean).join(' · ');
   return `<div class="sup srow stk scard ${isDone(s) ? 'done' : ''}" data-id="${s.id}">
     <a class="supmain" href="#/supply/${s.id}/edit">${supIcon(s)}
       <div class="supname">${(s.brand || '').trim() ? `<div class="sbrand">${esc(s.brand.trim())}</div>` : ''}<b>${esc((s.brand || '').trim() ? (s.name || '') : supName(s))}</b>${meta ? `<div class="muted small">${meta}</div>` : ''}
@@ -524,16 +524,16 @@ function careCard(s) {
   const [dl, dv] = d == null ? ['', ''] : d < 0 ? ['已超過', `<b>${-d}</b><span>天</span>`] : ['剩餘', `<b>${d}</b><span>天</span>`];
   const info = [
     stock != null ? `備品剩 ${fmtNum(stock)} ${esc(s.unit || '')}` : '',
-  ].filter(Boolean).join('・');
+  ].filter(Boolean).join(' · ');
   const other = st.filter(x => x.icon !== 'cycle');
   return `<div class="card sup care ccard ${lv}" data-id="${s.id}">
     <a class="supmain" href="#/supply/${s.id}/edit">${supIcon(s)}
-      <div class="supname"><b>${esc(s.name)}</b><div class="muted small">每 ${fmtNum(s.cycleDays)} 天一次${s.sched === 'plan' ? '・照原定排程' : ''}${s.endDate ? `・到 ${sDate(s.endDate)}` : ''}</div></div>
+      <div class="supname"><b>${esc(s.name)}</b><div class="muted small">每 ${fmtNum(s.cycleDays)} 天一次${s.sched === 'plan' ? ' · 照原定排程' : ''}${s.endDate ? ` · 到 ${sDate(s.endDate)}` : ''}</div></div>
       ${dv && cv.days ? `<span class="cdue ${lv}"><small>${dl}</small><span class="cdv">${dv}</span></span>` : ''}</a>
     ${cv.prog ? `<div class="cprog ${lv}"><i style="width:${pct.toFixed(0)}%"></i></div>` : ''}
     <div class="cfoot"><div class="cdates">
-        ${nx && cv.next ? `<div class="cnext">下次 ${sDate(nx)}${cv.days ? '' : `・${dueTxt(nx)}`}</div>` : ''}
-        ${s.lastDone && cv.last ? `<div class="muted small">上次 ${sDate(s.lastDone)}${s.lastUsed ? `・用了 ${esc(s.lastUsed.name)} ${fmtNum(s.lastUsed.qty)}${s.lastUsed.unit ? ' ' + esc(s.lastUsed.unit) : ''}` : ''}</div>` : ''}
+        ${nx && cv.next ? `<div class="cnext">下次 ${sDate(nx)}${cv.days ? '' : ` · ${dueTxt(nx)}`}</div>` : ''}
+        ${s.lastDone && cv.last ? `<div class="muted small">上次 ${sDate(s.lastDone)}${s.lastUsed ? ` · 用了 ${esc(s.lastUsed.name)} ${fmtNum(s.lastUsed.qty)}${s.lastUsed.unit ? ' ' + esc(s.lastUsed.unit) : ''}` : ''}</div>` : ''}
         ${info ? `<div class="muted small">${info}</div>` : ''}
         ${other.length ? `<div class="sbad">${badgesHTML(other)}</div>` : ''}</div>
       <button type="button" class="cdbtn ${lv ? 'due' : ''}" data-act="done">標記完成</button></div>
@@ -544,11 +544,11 @@ function careCard(s) {
 function careCard2(s) {
   const ct = careToday(s), off = careOff(s), st = supplyStatus(s);
   const lv = off ? '' : st.some(x => x.lv === 'bad') ? 'bad' : st.some(x => x.lv === 'warn') ? 'warn' : '';
-  const freq = ct ? `每天 ${ct.times.length} 次・${ct.times.join('、')}` : `每 ${fmtNum(s.cycleDays)} 天一次`;
+  const freq = ct ? `每天 ${ct.times.length} 次 · ${ct.times.join('、')}` : `每 ${fmtNum(s.cycleDays)} 天一次`;
   const right = off ? `<span class="cdue off"><small>${careEnded(s) ? '已結束' : '已暫停'}</small></span>`
     : `<span class="cdue ${lv}"><small>今天</small><span class="cdv"><b>${ct.done}</b><span>/${ct.times.length} 次</span></span></span>`;
   const line = off ? (careEnded(s) ? `${sDate(s.endDate)} 結束` : '暫停中，不會提醒')
-    : ct.next ? `下一次 ${ct.next}` : `今天都完成了・明天 ${ct.times[0]}`;
+    : ct.next ? `下一次 ${ct.next}` : `今天都完成了 · 明天 ${ct.times[0]}`;
   return `<div class="card sup care ccard ${lv} ${off ? 'off' : ''}" data-id="${s.id}">
     <a class="supmain" href="#/supply/${s.id}/edit">${supIcon(s)}
       <div class="supname"><b>${esc(s.name)}</b><div class="muted small">${freq}</div></div>${right}</a>
@@ -664,7 +664,7 @@ function openMoveSheet(s, m, after) {
   ov.innerHTML = `<div class="sheet rstock" role="dialog" aria-label="物品異動"><div class="grab"></div>
     <h2 style="margin:0 0 4px">${esc(supName(s))}</h2>
     <p style="margin:0 0 4px"><b>${esc(moveTxt(m, unit))}</b></p>
-    <p class="muted small" style="margin:0 0 8px">${sDate(m.date)}${m.time ? ' ' + m.time : ''}・目前 ${fmtNum(numOf(s.stock) || 0)} ${esc(unit)}</p>
+    <p class="muted small" style="margin:0 0 8px">${sDate(m.date)}${m.time ? ' ' + m.time : ''} · 目前 ${fmtNum(numOf(s.stock) || 0)} ${esc(unit)}</p>
     <p class="muted small" style="margin:0 0 10px">記錯了可以刪除這筆，${undoTxt}</p>
     <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">關閉</button><a class="btn tint" href="#/supply/${s.id}/edit">編輯物品</a></div>
     <button type="button" class="btn danger block" data-a="del" style="margin-top:10px">刪除這筆紀錄</button>
@@ -808,7 +808,7 @@ async function openCareDone(s, after) {
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
   ov.innerHTML = `<form class="sheet cdone" role="dialog" aria-label="${esc(s.name)}完成"><div class="grab"></div>
-    <h2 style="margin:0 0 4px">${esc(s.name)}・完成</h2>
+    <h2 style="margin:0 0 4px">${esc(s.name)} · 完成</h2>
     <p class="muted small" style="margin:0 0 12px">${careTimes(s) ? `今天已完成 ${careDoneOn(s, today())} / ${careTimes(s).length} 次` : s.sched === 'plan' ? '記錄實際做的日期，下次照原定排程' : '記錄實際做的日期，下次會從這天開始算'}</p>
     <div class="frow" style="border-top:0"><span>日期<br><small class="muted" id="cdnext"></small></span><input type="date" name="date" value="${today()}" max="${today()}" required></div>
     ${cats.length ? `<div class="flabel">記到紀錄</div>
@@ -845,7 +845,7 @@ async function openCareDone(s, after) {
     if (!box) return;
     const uc = ck ? supplyCat(ck) : null;
     box.innerHTML = uc ? `<div class="card slist usepick">${stockOf(ck).map(x => `<div class="srow" data-id="${x.id}">
-        <div class="supmain">${supIcon(x)}<div class="supname"><b>${esc(supName(x))}</b><div class="muted small">庫存 ${fmtNum(x.stock)} ${esc(x.unit || uc.unit)}${batchesOf(x).length > 1 ? `・最早到期 ${sDate(x.expiry)}` : ''}</div></div></div>
+        <div class="supmain">${supIcon(x)}<div class="supname"><b>${esc(supName(x))}</b><div class="muted small">庫存 ${fmtNum(x.stock)} ${esc(x.unit || uc.unit)}${batchesOf(x).length > 1 ? ` · 最早到期 ${sDate(x.expiry)}` : ''}</div></div></div>
         <div class="stepper"><button type="button" data-d="-1" aria-label="減少">−</button><span><b>${fmtNum(qty[x.id] || 0)}</b><small>${esc(x.unit || uc.unit)}</small></span><button type="button" data-d="1" aria-label="增加">＋</button></div></div>`).join('')}</div>` : '';
     $$('.usepick .srow', ov).forEach(r => r.querySelectorAll('button').forEach(b => b.onclick = () => {
       const x = all.find(p => p.id === r.dataset.id), v = Math.min(numOf(x.stock), Math.max(0, (qty[x.id] || 0) + +b.dataset.d));
@@ -906,7 +906,7 @@ async function openRestock(s, after) {
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
   ov.innerHTML = `<form class="sheet rstock" role="dialog" aria-label="補貨"><div class="grab"></div>
-    <h2 style="margin:0 0 4px">補貨・${esc(supName(s))}</h2>
+    <h2 style="margin:0 0 4px">補貨 · ${esc(supName(s))}</h2>
     <p class="muted small" style="margin:0 0 8px">目前 ${fmtNum(numOf(s.stock) || 0)} ${esc(unit)}${bl.length > 1 ? `，分 ${bl.length} 批` : ''}</p>
     <div class="frow" style="border-top:0"><span>數量</span>${stepperHTML('qty', 1, unit, { label: '補貨數量' })}</div>
     ${dateRow('有效期限', 'expiry', defExp, '依包裝標示，可不填')}
@@ -1145,7 +1145,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
       <div class="frow"><span>平均單價</span><span class="muted" id="unitp">—</span></div>
       <label class="field" style="margin:8px 0 0"><span>購買通路</span><input name="store" data-hist="store" value="${esc(s.store || '')}" placeholder="選擇或輸入購買通路"></label>
       ${(s.buys || []).length ? `<div class="buys"><div class="muted small">補貨紀錄</div>${s.buys.slice(-10).reverse().map(b =>
-        `<div class="buy"><span>${sDate(b.date || b.at || '')}</span><span>${fmtNum(b.qty)} ${esc(s.unit || '')}${b.expiry ? `・效期 ${sDate(b.expiry)}` : ''}</span><span>${[b.price != null ? '$' + fmtNum(b.price) : '', esc(b.store || '')].filter(Boolean).join(' · ')}</span></div>`).join('')}</div>` : ''}
+        `<div class="buy"><span>${sDate(b.date || b.at || '')}</span><span>${fmtNum(b.qty)} ${esc(s.unit || '')}${b.expiry ? ` · 效期 ${sDate(b.expiry)}` : ''}</span><span>${[b.price != null ? '$' + fmtNum(b.price) : '', esc(b.store || '')].filter(Boolean).join(' · ')}</span></div>`).join('')}</div>` : ''}
     </details>
     ${catsNoteHTML(s, cats)}
 
@@ -1440,7 +1440,7 @@ function careForm(s, isNew, cats, q) {
     <p class="muted small" style="margin:4px 4px 12px">完成事項時，可選擇本次使用的用品（例如哪一款貓砂、幾包），系統將同步扣除庫存。</p>
     ${catsNoteHTML(s, cats)}
     ${isNew ? '' : `${hist.length ? `<div class="card" style="margin-top:12px"><div class="flabel" style="margin-top:0">完成紀錄</div>${hist.map(x => `<div class="hrow"><b>${sDate(x.date)}</b>
-        <span class="muted small">${[(x.used || []).map(u => `${esc(u.name)} ${fmtNum(u.qty)}`).join('、'), esc(x.note || '')].filter(Boolean).join('・')}</span></div>`).join('')}</div>` : ''}
+        <span class="muted small">${[(x.used || []).map(u => `${esc(u.name)} ${fmtNum(u.qty)}`).join('、'), esc(x.note || '')].filter(Boolean).join(' · ')}</span></div>`).join('')}</div>` : ''}
       <button type="button" id="del" class="btn danger block delbtn">刪除這個事項</button>`}
     <div class="savebar"><span id="savehint"></span><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary">儲存</button></div></div>
   </form>`, { title: isNew ? '新增定期事項' : '編輯定期事項', back: '#/supplies?tab=care' });
@@ -1527,7 +1527,7 @@ async function viewSupCats(q) {
   render(`<p class="muted small" style="margin:4px 2px 10px">點類別修改名稱、圖案、預設單位；長按拖曳調整順序。</p>
     <div class="card scatlist" id="scl">${SUPPLY_CATS.map(c => `<div class="scrow" role="button" tabindex="0" data-id="${esc(c.k)}">
       <span class="supic" aria-hidden="true">${icOf(c.icon)}</span>
-      <span class="scname"><b>${esc(c.label)}</b><small class="muted">預設單位 ${esc(c.unit)}${cnt(c.k) ? `・${cnt(c.k)} 個用品` : ''}</small></span>
+      <span class="scname"><b>${esc(c.label)}</b><small class="muted">預設單位 ${esc(c.unit)}${cnt(c.k) ? ` · ${cnt(c.k)} 個用品` : ''}</small></span>
       <span class="chev">${ic('chevr')}</span></div>`).join('')}</div>
     <button type="button" class="btn tint" id="scadd" style="width:100%;margin-top:12px">＋ 新增類別</button>
     ${custom ? `<p style="text-align:center;margin-top:18px"><button type="button" class="linkbtn" id="screset">還原預設類別</button></p>` : ''}`,
@@ -1675,11 +1675,11 @@ async function viewSupNames(q) {
     <div class="sethd">品牌與商品</div>
     ${list.length ? `<div class="setlist" id="nmb">${list.map(g => {
       const b = spellOf(g), ns = [...g.names.values()].sort((x, y) => x.items[0].name.localeCompare(y.items[0].name, 'zh-Hant')), on = open.has(g.key) || list.length === 1;
-      return `<div class="nmgrp"><button type="button" class="setrow" data-g="${esc(g.key)}"><span class="settx"><b>${b ? esc(b) : '<span class="muted">（沒填品牌）</span>'}</b><small>${ns.length} 種商品・${ns.reduce((n, x) => n + x.items.length, 0)} 筆</small></span><span class="setchev${on ? ' dn' : ''}">${ic('chev')}</span></button>
+      return `<div class="nmgrp"><button type="button" class="setrow" data-g="${esc(g.key)}"><span class="settx"><b>${b ? esc(b) : '<span class="muted">（沒填品牌）</span>'}</b><small>${ns.length} 種商品 · ${ns.reduce((n, x) => n + x.items.length, 0)} 筆</small></span><span class="setchev${on ? ' dn' : ''}">${ic('chev')}</span></button>
         ${on ? `<div class="nmsub">${b ? `<button type="button" class="nmrow nmbrand" data-brand="${esc(g.key)}"><span>${ic('pencil', 'ic-s')} 修改品牌名稱</span></button>` : ''}
           ${ns.map(n => { const s0 = n.items[0], tg = [...new Set(n.items.flatMap(tagsOf))];
             return `<button type="button" class="nmrow" data-brand="${esc(g.key)}" data-name="${esc(n.key)}"><span class="settx"><b>${esc(s0.name)}</b>
-              <small>${esc(supplyCat(s0.cat).label)}${n.items.length > 1 ? `・${n.items.length} 筆` : ''}</small>${tg.length ? `<span class="nmtags">${tg.map(t => `<span class="stag">${esc(t)}</span>`).join('')}</span>` : ''}</span>${setChev()}</button>`; }).join('')}</div>` : ''}</div>`;
+              <small>${esc(supplyCat(s0.cat).label)}${n.items.length > 1 ? ` · ${n.items.length} 筆` : ''}</small>${tg.length ? `<span class="nmtags">${tg.map(t => `<span class="stag">${esc(t)}</span>`).join('')}</span>` : ''}</span>${setChev()}</button>`; }).join('')}</div>` : ''}</div>`;
     }).join('')}</div>` : '<div class="setlist setpad muted small">還沒有物品</div>'}
     <div class="sethd">標籤</div>
     <div class="setlist" id="nmt">${tags.map(t => `<button type="button" class="setrow" data-tag="${esc(t)}"><span class="settx"><b>${esc(t)}</b><small>${tagCnt(t) ? `${tagCnt(t)} 筆物品` : '還沒有物品'}</small></span>${setChev()}</button>`).join('')}

@@ -818,7 +818,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     if (errs.length && fellBack) msg += `<details class="ocrerr"><summary>快速辨識引擎沒有成功，已改用舊版（點開看詳細）</summary><div class="muted small">${[...new Set(errs)].map(esc).join('<br>')}</div><div class="muted small">回報問題時可以截圖這段給我。</div></details>`;
     if (fellBack || srcEngine === 'tess') { partialOcr = true; found.forEach(k => addReview(k, { type: 'check' })); }
     setStatus(msg);
-    finishImport((srcEngine === 'tess' && ocrEngine !== 'tess' ? 'Tesseract（改用舊版）' : { p6s: 'PaddleOCR', p6t: 'PaddleOCR（快速）', tess: 'Tesseract' }[srcEngine] || 'OCR') + (low ? '・省記憶體模式' : ''), found.length);
+    finishImport((srcEngine === 'tess' && ocrEngine !== 'tess' ? 'Tesseract（改用舊版）' : { p6s: 'PaddleOCR', p6t: 'PaddleOCR（快速）', tess: 'Tesseract' }[srcEngine] || 'OCR') + (low ? ' · 省記憶體模式' : ''), found.length);
   };
   $$('.pick').forEach(inp => inp.onchange = e => {
     const files = [...e.target.files]; e.target.value = '';

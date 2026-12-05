@@ -11,7 +11,7 @@ async function viewHome(q = new URLSearchParams()) {
   for (const c of cats) {
     const ctx = await loadCat(c.id);
     const w = ctx.events.filter(e => e.type === 'weight' && e.value != null && !isNaN(+e.value)).pop();
-    const sub = [c.breed, ageTxt(c.birthday)].filter(Boolean).join('・');
+    const sub = [c.breed, ageTxt(c.birthday)].filter(Boolean).join(' · ');
     // 首頁只放基本資料：照片、名字、性別、品種・年齡、最新體重（日期在貓咪頁的體重分頁）
     // 編輯模式不用連結：iPhone 長按連結會跳出網址預覽（會看到網站網址），改成一般區塊、點了再換頁
     cards.push(`${editing ? `<div class="catrow editing" role="button" tabindex="0" data-id="${c.id}" data-href="#/cat/${c.id}/edit?from=home">` : `<a class="catrow" href="${catURL(c.id)}">`}${avatarHTML(c, 64, true)}<div class="cr-main">
@@ -275,7 +275,7 @@ async function viewCatInfo(id) {
     <div class="sethd">身分</div>
     <div class="setlist">
       <div class="setkv"><span>晶片號碼</span>${c.chip ? `<button type="button" class="chipcp" id="chipcopy"><b>${esc(c.chip)}</b>${ic('paste', 'ic-s')}</button>` : '<b class="muted">未填</b>'}</div>
-      ${kv('血統證明（綠單）', c.pedigree === 'yes' ? ['有', c.pedOrg].filter(Boolean).join('・') : c.pedigree === 'no' ? '沒有' : '')}
+      ${kv('血統證明（綠單）', c.pedigree === 'yes' ? ['有', c.pedOrg].filter(Boolean).join(' · ') : c.pedigree === 'no' ? '沒有' : '')}
     </div>
     ${c.pedigree === 'yes' ? `<div class="sethd">血統證明</div><div class="setlist">
       ${c.pedNo ? kv('證明號碼', c.pedNo) : ''}
@@ -327,7 +327,7 @@ async function tabOverview(ctx) {
     : `<a class="card stat" href="${catURL(cat.id, { tab: 'weight', add: 1 })}"><div class="muted small">最新體重</div><div class="sv muted">—</div><div class="small acc">＋ 記錄體重</div></a>`;
   const rCard = last ? `<a class="card stat" href="#/report/${encodeURIComponent(last.id)}?from=${encodeURIComponent(catURL(cat.id))}"><div class="muted small">最近檢驗</div>
       <div class="sv">${fmtMD(last.date)}<small> ${last.date.slice(0, 4)}</small></div>
-      <div class="muted small ell">${esc(repTitle(last))}${clinicOf(last) ? '・' + esc(clinicOf(last)) : ''}</div>
+      <div class="muted small ell">${esc(repTitle(last))}${clinicOf(last) ? ' · ' + esc(clinicOf(last)) : ''}</div>
       <div>${badgeHTML(last)}</div></a>`
     : `<a class="card stat" href="#/report/new?cat=${cat.id}"><div class="muted small">最近檢驗</div><div class="sv muted">—</div><div class="small acc">＋ 新增報告</div></a>`;
   h += `<div class="ovstats">${wCard}${rCard}</div>`; put('stats');
@@ -347,7 +347,7 @@ async function tabOverview(ctx) {
       const t = evType(k), list = todays.filter(e => e.type === k).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
       const lt = list.length ? list[list.length - 1].time : '';
       return `<button type="button" class="tday ${list.length ? 'has' : ''}" data-logadd="${k}" data-cat="${cat.id}"><span class="evi">${icOf(t.icon)}</span>
-        <b>${t.label}</b><small>${list.length ? `${list.length} 次${lt ? '・' + lt : ''}` : '尚未紀錄'}</small></button>`;
+        <b>${t.label}</b><small>${list.length ? `${list.length} 次${lt ? ' · ' + lt : ''}` : '尚未紀錄'}</small></button>`;
     }).join('')}</div>`;
   put('today');
   // ③ 近期事項（v304 由「近期照護事項」改名）：下次血檢、疫苗／驅蟲、用品的定期照護（適用這隻貓或沒指定貓的）。每一項都有「標記完成」，可以提早做
@@ -358,15 +358,15 @@ async function tabOverview(ctx) {
   if (due) todo.push({ date: due, icon: 'drop', title: '定期血檢', sub: `每 ${cat.recheckMonths} 個月`, done: c => `<a class="btn ${c} sm" href="#/report/new?cat=${cat.id}">標記完成</a>` });
   const ckd = checkupDue(cat, events);   // v339 定期健康檢查、自訂提醒
   if (ckd) todo.push({ date: ckd, icon: 'stetho', title: '定期健康檢查', sub: checkupTxt(cat.checkupMonths), done: c => `<a class="btn ${c} sm" href="${checkupURL(cat.id)}">標記完成</a>` });
-  remsOf(cat).forEach(r => todo.push({ date: r.date, icon: 'bell', title: r.name, sub: `自訂提醒・${remEveryTxt(r)}`, done: c => `<button type="button" class="btn ${c} sm" data-remdone="${cat.id}|${r.id}">標記完成</button>` }));
+  remsOf(cat).forEach(r => todo.push({ date: r.date, icon: 'bell', title: r.name, sub: `自訂提醒 · ${remEveryTxt(r)}`, done: c => `<button type="button" class="btn ${c} sm" data-remdone="${cat.id}|${r.id}">標記完成</button>` }));
   vaxDue(events).forEach(x => todo.push({ date: x.date, icon: evType(x.e.type).icon, title: x.label, sub: evType(x.e.type).label, done: c => `<a class="btn ${c} sm" href="${vaxDoneURL(cat.id, x.e)}">標記完成</a>` }));
   (await dbAll('supplies')).filter(s => isCare(s) && nextCycle(s) && (!(s.catIds || []).length || s.catIds.includes(cat.id)))
-    .forEach(s => todo.push({ date: nextCycle(s), icon: s.icon || 'cycle', title: s.name, sub: (s.catIds || []).length ? '定期事項' : '定期事項・共用', done: c => `<button type="button" class="btn ${c} sm" data-caredone="${s.id}">標記完成</button>` }));
+    .forEach(s => todo.push({ date: nextCycle(s), icon: s.icon || 'cycle', title: s.name, sub: (s.catIds || []).length ? '定期事項' : '定期事項 · 共用', done: c => `<button type="button" class="btn ${c} sm" data-caredone="${s.id}">標記完成</button>` }));
   todo.sort((a, b) => a.date.localeCompare(b.date));
   const soon = todo.slice(0, cfg.todoN || 3);   // v305 只列最近幾項（v330 筆數可在設定改）
   const row = x => { const n = daysBetween(t0, x.date);
     return `<div class="todo ${n < 0 ? 'bad' : n <= 3 ? 'warn' : ''}"><span class="evi">${icOf(x.icon)}</span>
-      <div class="tmain"><b>${esc(x.title)}</b><div class="muted small">${fmtDate(x.date)}・${esc(x.sub)}</div></div>
+      <div class="tmain"><b>${esc(x.title)}</b><div class="muted small">${fmtDate(x.date)} · ${esc(x.sub)}</div></div>
       <span class="tact"><span class="tdays">${n < 0 ? `過了 ${-n} 天` : n === 0 ? '今天' : `${n} 天後`}</span>${x.done(n <= 3 ? 'primary' : 'tint')}</span></div>`; };
   // v305 拿掉「＋ 疫苗／＋ 點藥」、「之後還有 N 項」、設定血檢間隔與加入行事曆的說明列；沒有事項時不顯示這一區
   if (soon.length) h += `<div class="sec row-between"><span>近期事項</span><a href="#/supplies?tab=care">管理 ›</a></div>

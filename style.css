@@ -2330,3 +2330,6 @@ button.setrow { width: 100%; text-align: left; background: none; border: 0; font
 #exk.xkinds { margin: 0 0 12px; padding: 0; background: none; }
 .xktag { font-size: 13px; color: var(--accent-ink); }
 .xkhint { display: block; margin-top: 4px; }
+
+/* v348 持續時間：選項下方自己輸入 */
+.lpick .durx { margin-top: 8px; width: 100%; }

@@ -45,7 +45,7 @@ async function srIndex() {
   // 各儀器報告上的中文名（例如 HCT＝血容比＝血球容積比），讓不同寫法都找得到
   const zhAlt = {};
   Object.values(typeof REP_TPLS === 'object' ? REP_TPLS : {}).forEach(t => (t.rows || []).forEach(([code, k, zh]) => { if (k && zh) (zhAlt[k] = zhAlt[k] || new Set()).add(zh); }));
-  cats.forEach(c => out.push({ g: 'cat', cat: c.id, icon: avatarHTML(c, 40), title: c.name, sub: [c.breed, ageTxt(c.birthday)].filter(Boolean).join('・'), href: `#/cat/${c.id}/info`,
+  cats.forEach(c => out.push({ g: 'cat', cat: c.id, icon: avatarHTML(c, 40), title: c.name, sub: [c.breed, ageTxt(c.birthday)].filter(Boolean).join(' · '), href: `#/cat/${c.id}/info`,
     f: [['名字', c.name], ['品種', c.breed], ['晶片號碼', c.chip], ['備註', c.note], ['血統證明', [c.pedName, c.pedNo, c.pedOrg].filter(Boolean).join(' ')], ['自訂提醒', remsOf(c).map(r => r.name).join(' ')]] }));
   events.forEach(e => {
     const t = evType(e.type), med = ['visit', 'vaccine', 'proc'].includes(e.type);
@@ -71,7 +71,7 @@ async function srIndex() {
   supplies.forEach(s => {
     const care = isCare(s), ids = s.catIds || [];
     out.push({ g: care ? 'care' : 'sup', cat: ids.length === 1 ? ids[0] : ids.length ? ids : '*', icon: supIcon(s),
-      title: care ? s.name : supName(s) || s.name, sub: care ? (s.perDay > 1 ? `每天 ${s.perDay} 次` : s.cycleDays ? `每 ${s.cycleDays} 天一次` : '') : [supplyCat(s.cat).label, s.spec ? `${s.spec} ${s.specUnit || ''}` : '', s.stock != null ? `庫存 ${s.stock}${s.unit || ''}` : ''].filter(Boolean).join('・'),
+      title: care ? s.name : supName(s) || s.name, sub: care ? (s.perDay > 1 ? `每天 ${s.perDay} 次` : s.cycleDays ? `每 ${s.cycleDays} 天一次` : '') : [supplyCat(s.cat).label, s.spec ? `${s.spec} ${s.specUnit || ''}` : '', s.stock != null ? `庫存 ${s.stock}${s.unit || ''}` : ''].filter(Boolean).join(' · '),
       href: `#/supply/${s.id}/edit`,
       f: [['品牌', s.brand], ['名稱', s.name], ['類別', care ? '' : supplyCat(s.cat).label], ['規格', s.spec ? `${s.spec}${s.specUnit || ''}` : ''], ['購買通路', s.store],
         ['標籤', (s.tags || (s.tag ? [s.tag] : [])).join('、')], ['備註', s.note]] });
@@ -146,7 +146,7 @@ async function viewSearch(q) {
     const here = encodeURIComponent(urlOf());
     const row = it => {
       const cn = it.g === 'cat' || it.g === 'set' ? '' : it.cat === '*' ? '共用' : Array.isArray(it.cat) ? it.cat.map(catName).join('、') : cats.length > 1 ? catName(it.cat) : '';
-      const sn = srSnippet(it, toks), meta = [it.date ? fmtDate(it.date) : '', cn].filter(Boolean).join('・');
+      const sn = srSnippet(it, toks), meta = [it.date ? fmtDate(it.date) : '', cn].filter(Boolean).join(' · ');
       const attr = it.logedit ? `href="#" data-logedit="${esc(it.logedit)}"` : `href="${esc(it.href + (it.from ? (it.href.includes('?') ? '&' : '?') + 'from=' + here : ''))}"`;
       return `<a class="srrow" ${attr}><span class="sricon">${it.icon}</span><span class="srmain"><b>${esc(it.title)}</b>${it.sub ? `<span class="muted small">${esc(it.sub)}</span>` : ''}${sn ? `<span class="srsn small">${sn}</span>` : ''}${meta ? `<span class="muted small">${esc(meta)}</span>` : ''}</span><span class="cr-chev">›</span></a>`;
     };

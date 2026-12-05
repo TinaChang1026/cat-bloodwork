@@ -89,10 +89,10 @@ function logOptGroups() {
   for (const [t, c] of Object.entries(LOG_CFG)) {
     const ty = EVENT_TYPES.find(x => x.k === t);
     if (!ty || ty.g === 'legacy' || ty.old) continue;
-    if (c.tags && optGet(t + '.tags')) out.push([t + '.tags', `${ty.label}・${(c.tagLabel || '狀況').replace(/（.*?）/g, '')}`, ty.icon]);
-    (c.picks || []).forEach(p => { if (p.k !== 'vaxItem' && optGet(t + '.' + p.k)) out.push([t + '.' + p.k, `${ty.label}・${p.label.replace(/（.*?）/g, '')}`, ty.icon]); });
+    if (c.tags && optGet(t + '.tags')) out.push([t + '.tags', `${ty.label} · ${(c.tagLabel || '狀況').replace(/（.*?）/g, '')}`, ty.icon]);
+    (c.picks || []).forEach(p => { if (p.k !== 'vaxItem' && optGet(t + '.' + p.k)) out.push([t + '.' + p.k, `${ty.label} · ${p.label.replace(/（.*?）/g, '')}`, ty.icon]); });
   }
-  if (optGet('deworm.route')) out.push(['deworm.route', `${evType('deworm').label}・方式`, evType('deworm').icon]);
+  if (optGet('deworm.route')) out.push(['deworm.route', `${evType('deworm').label} · 方式`, evType('deworm').icon]);
   return out.filter((x, i, a) => a.findIndex(y => y[0] === x[0]) === i);
 }
 function viewRecSettings() {
@@ -203,8 +203,8 @@ async function viewSettings(sub, q = new URLSearchParams()) {
     : _dbxBusy ? { k: 'busy', icon: 'cycle', t: '備份中', d: _dbxProg || '正在上傳資料與附件' }
     : s.error ? { k: 'bad', icon: 'warn', t: '上次備份沒有完成', d: s.error }
     : !s.lastBackupAt ? { k: 'warn', icon: 'cloud', t: '還沒有備份', d: '按「立即備份」備份第一次' }
-    : changed > s.lastBackupAt ? { k: 'warn', icon: 'cloud', t: '有尚未備份的變更', d: '上次成功備份：' + whenTxt(s.lastBackupAt) + (navigator.onLine ? '' : '・等待網路連線') }
-    : { k: 'ok', icon: 'check', t: '備份已完成', d: '上次成功備份：' + whenTxt(s.lastBackupAt) + '・Dropbox' };
+    : changed > s.lastBackupAt ? { k: 'warn', icon: 'cloud', t: '有尚未備份的變更', d: '上次成功備份：' + whenTxt(s.lastBackupAt) + (navigator.onLine ? '' : ' · 等待網路連線') }
+    : { k: 'ok', icon: 'check', t: '備份已完成', d: '上次成功備份：' + whenTxt(s.lastBackupAt) + ' · Dropbox' };
   render(`
     <div class="bkstat ${st.k}">
       <div class="bkhead"><span class="bkic">${ic(st.icon)}</span><span class="bktx"><b>${st.t}</b><small>${esc(st.d)}</small></span></div>
@@ -283,13 +283,13 @@ async function viewDataSettings() {
   const lastExport = await dbGet('kv', 'lastExport').catch(() => null);
   const nTrash = await tx('trash', 'readonly', t => t.objectStore('trash').count()).catch(() => 0);
   render(`<div class="sethd">備份檔</div><div class="setlist">
-      ${setRow({ id: 'exp', icon: 'download', title: '下載備份檔', sub: '存到「檔案」或 iCloud Drive・上次：' + (lastExport ? whenTxt(lastExport) : '還沒有') })}
+      ${setRow({ id: 'exp', icon: 'download', title: '下載備份檔', sub: '存到「檔案」或 iCloud Drive · 上次：' + (lastExport ? whenTxt(lastExport) : '還沒有') })}
       ${setRow({ href: '#/restore', icon: 'cycle', title: '還原資料', sub: '從 Dropbox 或備份檔還原' })}
     </div>
     <div class="sethd">整理</div>
     <div class="setlist">
       ${setRow({ href: '#/settings/trash', icon: 'trash', title: '最近刪除', sub: '刪除的資料保留 30 天，可以還原', right: nTrash ? `<span class="setval">${nTrash}</span>` : '' })}
-      ${setRow({ id: 'files', icon: 'folder', title: '儲存空間', sub: '照片、影片與文件佔用的空間' + (linked ? '・清理 Dropbox' : '') })}
+      ${setRow({ id: 'files', icon: 'folder', title: '儲存空間', sub: '照片、影片與文件佔用的空間' + (linked ? ' · 清理 Dropbox' : '') })}
       ${setRow({ href: '#/dups', icon: 'search', title: '資料整理', sub: '找出重複的報告、紀錄與體重' })}
     </div>
     <div class="setlist wipebox"><button type="button" class="setrow danger" id="wipe"><span class="settx"><b>清除所有資料</b></span></button></div>`, { title: '資料管理', back: '#/settings' });
@@ -385,8 +385,8 @@ async function viewBackupSettings() {
     const newest = list.filter(f => f.info.kind === 0)[0] || list[0];
     const parts = [[0, '每天'], [2, '每月'], [1, '另存']].filter(([k]) => n(k)).map(([k, l]) => `${l} ${n(k)}`);
     el.innerHTML = `<div class="setkv"><span>最新</span><b>${esc(newest.info.label)}</b></div>
-      <div class="setkv"><span>共 ${list.length} 份</span><b class="muted">${parts.join('・')}・${fmtMB(list.reduce((a, f) => a + f.size, 0))}</b></div>
-      <details class="bkmore"><summary>查看全部</summary>${list.map(f => `<div class="setkv"><span>${esc(f.info.label)}${f.info.tag ? `<small class="muted"> ・${f.info.tag}</small>` : ''}</span><b class="muted">${fmtMB(f.size)}</b></div>`).join('')}</details>`;
+      <div class="setkv"><span>共 ${list.length} 份</span><b class="muted">${parts.join(' · ')} · ${fmtMB(list.reduce((a, f) => a + f.size, 0))}</b></div>
+      <details class="bkmore"><summary>查看全部</summary>${list.map(f => `<div class="setkv"><span>${esc(f.info.label)}${f.info.tag ? `<small class="muted">  · ${f.info.tag}</small>` : ''}</span><b class="muted">${fmtMB(f.size)}</b></div>`).join('')}</details>`;
   } catch (e) { if (el) el.innerHTML = `<div class="setnote bad">讀取失敗：${esc(e.message)}</div>`; }
 }
 
@@ -640,7 +640,7 @@ async function viewDiag() {
     ['開啟方式', standalone ? '主畫面 App' : '瀏覽器分頁'],
     ['資料用量', est?.usage != null ? `約 ${(est.usage / 1048576).toFixed(1)} MB` : '瀏覽器不提供'],
     ['系統自動清除', persisted == null ? '瀏覽器不提供' : persisted ? '不會清除' : '可能被清除'],
-    ['Dropbox', dbx.refresh ? (dbx.error ? `已連結・上次失敗：${dbx.error}` : `已連結・上次備份 ${dbx.lastBackupAt ? whenTxt(dbx.lastBackupAt) : '還沒有'}`) : '未連結'],
+    ['Dropbox', dbx.refresh ? (dbx.error ? `已連結 · 上次失敗：${dbx.error}` : `已連結 · 上次備份 ${dbx.lastBackupAt ? whenTxt(dbx.lastBackupAt) : '還沒有'}`) : '未連結'],
     ['照片辨識引擎', OCR_ENGINES[(await dbGet('kv', 'ocrEngine').catch(() => null)) || 'p6s'] || ''],
   ];
   const when = t => { const d = new Date(t), p2 = n => String(n).padStart(2, '0'); return `${fmtDate(`${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -648,7 +648,7 @@ async function viewDiag() {
     <div class="sethd">這支手機</div>
     <div class="setlist">${info.map(([k, v]) => `<div class="setkv"><span>${k}</span><b class="selectable">${esc(v)}</b></div>`).join('')}</div>
     <div class="sethd">問題紀錄（${list.length}）</div>
-    ${list.length ? `<div class="setlist diaglist">${list.map((x, i) => `<details class="diagrow"><summary><span class="diagk ${x.kind}">${esc(DIAG_KINDS[x.kind] || x.kind)}</span><span class="diagm"><b>${esc(x.msg)}</b><small>${when(x.at)}${x.n > 1 ? `・${x.n} 次` : ''}・${esc(x.page)}・${esc(x.ver || '')}</small></span></summary>${x.detail ? `<pre class="diagd selectable">${esc(x.detail)}</pre>` : '<div class="muted small diagd">沒有更多資訊</div>'}</details>`).join('')}</div>`
+    ${list.length ? `<div class="setlist diaglist">${list.map((x, i) => `<details class="diagrow"><summary><span class="diagk ${x.kind}">${esc(DIAG_KINDS[x.kind] || x.kind)}</span><span class="diagm"><b>${esc(x.msg)}</b><small>${when(x.at)}${x.n > 1 ? ` · ${x.n} 次` : ''} · ${esc(x.page)} · ${esc(x.ver || '')}</small></span></summary>${x.detail ? `<pre class="diagd selectable">${esc(x.detail)}</pre>` : '<div class="muted small diagd">沒有更多資訊</div>'}</details>`).join('')}</div>`
       : `<div class="setlist"><div class="setkv"><span>${ic('check', 'ic-s')} 沒有問題紀錄</span></div></div>`}
     <div class="setbtn"><button type="button" class="btn primary block" id="dgcopy">${ic('doc', 'ic-s')} 複製回報內容</button></div>
     <div class="sethd">工具</div>
@@ -687,15 +687,15 @@ async function viewReminders() {
     const [reports, events] = await Promise.all([dbByIdx('reports', 'catId', c.id), dbByIdx('events', 'catId', c.id)]);
     reports.sort((a, b) => a.date.localeCompare(b.date));
     const due = nextDue({ cat: c, reports }), rm = String(c.recheckMonths || '');
-    let rows = row('drop', '定期血檢', due ? `下次 ${fmtDate(due)}・${left(due)}` : rm ? '存第一份血液檢查後開始算' : '不提醒',
+    let rows = row('drop', '定期血檢', due ? `下次 ${fmtDate(due)} · ${left(due)}` : rm ? '存第一份血液檢查後開始算' : '不提醒',
       `<select class="remsel" data-rm="${esc(c.id)}">${[['', '不提醒'], ['1', '每 1 個月'], ['2', '每 2 個月'], ['3', '每 3 個月'], ['6', '每 6 個月'], ['12', '每年']]
         .map(([v, l]) => `<option value="${v}" ${rm === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`);
     const ck = checkupDue(c, events), cm = String(c.checkupMonths || '');   // v339 定期健康檢查
-    rows += row('stetho', '定期健康檢查', ck ? `下次 ${fmtDate(ck)}・${left(ck)}` : cm ? '記一筆事由「健康檢查」的看診後開始算' : '不提醒',
+    rows += row('stetho', '定期健康檢查', ck ? `下次 ${fmtDate(ck)} · ${left(ck)}` : cm ? '記一筆事由「健康檢查」的看診後開始算' : '不提醒',
       `<select class="remsel" data-cm="${esc(c.id)}">${CHECKUP_OPTS.map(([v, l]) => `<option value="${v}" ${cm === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`);
-    vaxDue(events).forEach(x => { rows += row(evType(x.e.type).icon, x.label, `${evType(x.e.type).label}・下次 ${fmtDate(x.date)}・${left(x.date)}`, dateCtl(x.e.id, 'nextDate', x.date)); });
-    visitDue(events).forEach(x => { rows += row('hospital', x.label, `${esc(visitName(x.e) || '看診')}・${fmtDate(x.date)}・${left(x.date)}`, dateCtl(x.e.id, 'nextVisit', x.date)); });
-    remsOf(c).sort((a, b) => a.date.localeCompare(b.date)).forEach(r => { rows += row('bell', r.name, `${remEveryTxt(r)}・下次 ${fmtDate(r.date)}・${left(r.date)}`,
+    vaxDue(events).forEach(x => { rows += row(evType(x.e.type).icon, x.label, `${evType(x.e.type).label} · 下次 ${fmtDate(x.date)} · ${left(x.date)}`, dateCtl(x.e.id, 'nextDate', x.date)); });
+    visitDue(events).forEach(x => { rows += row('hospital', x.label, `${esc(visitName(x.e) || '看診')} · ${fmtDate(x.date)} · ${left(x.date)}`, dateCtl(x.e.id, 'nextVisit', x.date)); });
+    remsOf(c).sort((a, b) => a.date.localeCompare(b.date)).forEach(r => { rows += row('bell', r.name, `${remEveryTxt(r)} · 下次 ${fmtDate(r.date)} · ${left(r.date)}`,
       `<button type="button" class="btn sm tint" data-remedit="${esc(c.id)}|${esc(r.id)}">編輯</button><button type="button" class="btn sm primary" data-remdone="${esc(c.id)}|${esc(r.id)}">標記完成</button>`); });
     h += `<div class="sethd">${esc(c.name)}</div><div class="setlist">${rows}
       <button type="button" class="setrow" data-remadd="${esc(c.id)}"><span class="seti">${ic('plus')}</span><span class="settx"><b>新增提醒</b><small>自訂提醒、疫苗、點藥、回診、定期健康檢查</small></span></button></div>`;
@@ -703,7 +703,7 @@ async function viewReminders() {
   const cares = sups.filter(s => isCare(s) && nextCycle(s)).sort((a, b) => nextCycle(a).localeCompare(nextCycle(b)));
   const cn = s => (s.catIds || []).length ? s.catIds.map(id => (cats.find(c => c.id === id) || {}).name).filter(Boolean).join('、') : '共用';
   h += `<div class="sethd">定期事項</div><div class="setlist">${cares.map(s => { const d = nextCycle(s);
-      return row(s.icon || 'cycle', supName(s), `每 ${s.cycleDays} 天・${esc(cn(s))}・下次 ${fmtDate(d)}・${left(d)}`,
+      return row(s.icon || 'cycle', supName(s), `每 ${s.cycleDays} 天 · ${esc(cn(s))} · 下次 ${fmtDate(d)} · ${left(d)}`,
         `<a class="btn sm tint" href="#/supply/${esc(s.id)}/edit">編輯</a><button type="button" class="btn sm primary" data-cdone="${esc(s.id)}">標記完成</button>`); }).join('')}
     <a class="setrow" href="#/supply/new?t=care"><span class="seti">${ic('plus')}</span><span class="settx"><b>新增定期事項</b><small>換砂、濾心、點藥…多久做一次</small></span></a></div>`;
   render(h, { title: '提醒', back: '#/settings' });
@@ -745,12 +745,12 @@ async function viewTrash() {
     if (te.kind === 'report') return { icon: 'doc', t: `${fmtDate(d.date)} ${repTitle(d)}`, k: '檢查報告', n };
     if (te.kind === 'event') return { icon: evType(d.type).icon, t: `${fmtDate(d.date)} ${d.type === 'weight' && d.value != null ? `體重 ${fmtNum(d.value)} kg` : d.title || evType(d.type).label}`, k: evType(d.type).label, n };
     if (te.kind === 'setting') return { icon: d.icon || 'gear', t: d.label || '', k: { evtype: '日常紀錄類型', extra: '日常紀錄類型', supcat: '物品類別', preset: '定期事項常用項目' }[d.what] || '設定', n: 0 };
-    if (te.kind === 'cat') { const x = te.extra || {}; return { icon: 'cat', t: d.name || '貓咪', k: `貓咪・${(x.reports || []).length} 份報告、${(x.events || []).length} 筆紀錄`, n }; }
+    if (te.kind === 'cat') { const x = te.extra || {}; return { icon: 'cat', t: d.name || '貓咪', k: `貓咪 · ${(x.reports || []).length} 份報告、${(x.events || []).length} 筆紀錄`, n }; }
     return { icon: isCare(d) ? (d.icon || 'cycle') : 'parcel', t: supName(d) || d.name || '用品', k: isCare(d) ? '定期事項' : '物品', n };
   };
   render(`<p class="muted small setfoot" style="margin-top:14px">刪除的報告、紀錄、貓咪、用品，以及設定裡的類型、類別與常用項目會先放在這裡 ${TRASH_DAYS} 天，之後自動永久刪除。這裡的資料只在這支手機，不會備份。</p>
     ${list.length ? `<div class="setlist">${list.map(te => { const x = info(te), cn = te.kind !== 'cat' && te.kind !== 'supply' ? catName(te.catId) : '';
-      return `<div class="remrow"><span class="seti">${icOf(x.icon)}</span><span class="settx"><b>${esc(x.t)}</b><small>${esc([cn, x.k, x.n && x.n + ' 個附件'].filter(Boolean).join('・'))}</small><small>刪除於 ${esc(whenTxt(te.at))}・剩 ${trashLeft(te)} 天</small></span>
+      return `<div class="remrow"><span class="seti">${icOf(x.icon)}</span><span class="settx"><b>${esc(x.t)}</b><small>${esc([cn, x.k, x.n && x.n + ' 個附件'].filter(Boolean).join(' · '))}</small><small>刪除於 ${esc(whenTxt(te.at))} · 剩 ${trashLeft(te)} 天</small></span>
         <span class="remctl"><button type="button" class="btn sm danger" data-purge="${esc(te.id)}">永久刪除</button><button type="button" class="btn sm tint" data-back="${esc(te.id)}">還原</button></span></div>`; }).join('')}</div>
       <div class="setlist" style="margin-top:22px"><button type="button" class="setrow danger" id="trashall"><span class="settx"><b>全部永久刪除（${list.length}）</b></span></button></div>`
     : `<div class="note ok">${ic('check', 'ic-s')} 沒有最近刪除的資料。</div>`}`, { title: '最近刪除', back: '#/settings/data' });

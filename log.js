@@ -45,7 +45,7 @@ setSymCats(SYM_BASE);
 const SYM_F = {
   count: { c: '次數', unit: '次' }, vomit: { p: '內容物', opts: ['未消化食物', '液體', '白色泡沫', '黃色液體', '毛球', '帶血', '其他', '無法判斷'] },
   status: { p: '目前狀況', opts: ['持續中', '已停止', '不確定'] }, appetite: { p: '食量', opts: ['比平常少', '吃不到一半', '完全不吃'] },
-  dur: { t: '持續時間', ph: '例如：2 分鐘、半天、3 天' }, recover: { p: '恢復狀況', opts: ['很快恢復', '恢復較慢', '尚未恢復'] },
+  dur: { d: '持續時間' }, recover: { p: '恢復狀況', opts: ['很快恢復', '恢復較慢', '尚未恢復'] },
   eye: { k: 'side', p: '部位', opts: ['左眼', '右眼', '雙眼'] }, ear: { k: 'side', p: '部位', opts: ['左耳', '右耳', '雙耳'] },
   part: { t: '部位', ph: '例如：左前腳、下巴' }, bleed: { p: '出血狀況', opts: ['沒有出血', '少量', '持續出血'] }, temp: { n: '體溫', unit: '°C' },
 };
@@ -57,6 +57,9 @@ const SYM_FIELDS = {
   '受傷': ['part', 'bleed'], '出血': ['part', 'bleed'], '紅腫': ['part'], '搔癢': ['part'], '異常掉毛': ['part'], '皮膚病灶': ['part'],
   '體溫異常': ['temp'], '疼痛': ['part'],
 };
+// v348 持續時間改成點選（打字太多）：癲癇、抽搐、顫抖用分鐘，其他用天；選不到的可以在下面自己輸入
+const DUR_SHORT = ['不到1分鐘', '1–2分鐘', '2–5分鐘', '5分鐘以上'], DUR_LONG = ['不到1天', '1–2天', '3–6天', '1週以上'];
+const durOpts = tags => (tags || []).some(t => ['癲癇發作', '抽搐', '顫抖'].includes(SYM_ALIAS[t] || t)) ? DUR_SHORT : DUR_LONG;
 const SYM_KEYS = ['count', 'vomit', 'status', 'appetite', 'dur', 'recover', 'side', 'part', 'bleed', 'temp'];
 const symFieldsOf = tags => [...new Set((tags || []).flatMap(t => SYM_FIELDS[t] || SYM_FIELDS[SYM_ALIAS[t]] || []))];
 // v321 清潔：一次可以選好幾項（存在 tags）；v337 刷牙、剪指甲、梳毛、洗澡、鏟屎獨立成類型，拿掉點眼、全盆換砂、清洗飲水機（使用者指定）
@@ -160,7 +163,7 @@ function evSummary(e) {
 }
 // 異常的專屬欄位摘要（嘔吐 2 次・白色泡沫…）
 function symDetail(e) {
-  return [e.count ? `${fmtNum(e.count)} 次` : '', e.vomit, e.appetite, e.side, e.part, e.bleed, e.temp ? `${e.temp} °C` : '', e.dur ? `持續 ${e.dur}` : '', e.recover, e.status].filter(Boolean).join('・');
+  return [e.count ? `${fmtNum(e.count)} 次` : '', e.vomit, e.appetite, e.side, e.part, e.bleed, e.temp ? `${e.temp} °C` : '', e.dur ? `持續${e.dur}` : '', e.recover, e.status].filter(Boolean).join(' · ');
 }
 // v233 列表標題「看診紀錄（成功動物醫院 門診）」：自己填的名稱放進標題括號，第二行只留其他資訊
 const OWN_SUM = ['weight', 'water', 'diet', 'stool', 'urine', 'symptom'];
@@ -302,6 +305,9 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
         const d = SYM_F[fk], k = d.k || fk;
         if (d.p) h += pickHTML({ k, label: d.p + '（選填）', opts: d.opts });
         else if (d.c) h += `<div class="frow lcount"><span>${d.c}<small class="muted">（選填）</small></span><div class="stepper"><button type="button" data-cnt="-1" aria-label="減少">−</button><b id="lcnt">${e.count ?? '—'}</b><button type="button" data-cnt="1" aria-label="增加">＋</button><span class="u">${d.unit}</span></div></div>`;
+        else if (d.d) { const os = durOpts(e.tags), cus = e.dur && !os.includes(e.dur) ? e.dur : '';
+          h += `<div class="field lpick"><span class="muted small lphd">${d.d}（選填）</span><div class="chips">${os.map(o => `<button type="button" class="chipbtn ${e.dur === o ? 'on' : ''}" data-pk="dur" data-pv="${esc(o)}">${esc(o)}</button>`).join('')}</div>
+            <input name="durx" class="durx" value="${esc(cus)}" placeholder="或自己輸入，例如：半天" autocomplete="off"></div>`; }
         else if (d.t) h += `<label class="field" style="margin-top:10px"><span>${d.t}（選填）</span><input name="${k}" value="${esc(e[k] || '')}" placeholder="${d.ph}" autocomplete="off"></label>`;
         else if (d.n) h += `<label class="field" style="margin-top:10px"><span>${d.n}（${d.unit}，選填）</span><input name="${k}" inputmode="decimal" value="${e[k] ?? ''}" placeholder="例如：39.6"></label>`;
       }
@@ -334,7 +340,8 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     if (el('dose')) e.dose = el('dose').value.trim();
     if (el('value')) e.value = numOf(el('value').value);
     if (el('nextDate')) e.nextDate = el('nextDate').value;
-    ['dur', 'part'].forEach(k => { if (el(k)) e[k] = el(k).value.trim(); });
+    ['part'].forEach(k => { if (el(k)) e[k] = el(k).value.trim(); });
+    if (el('durx')) { const v = el('durx').value.trim(); if (v) e.dur = v; else if (!$(`[data-pk="dur"].on`, ov)) e.dur = ''; }
     if (el('temp') && e.type === 'symptom') e.temp = numOf(el('temp').value);
   };
   let nextTouched = !!(existing && existing.nextDate);
@@ -344,6 +351,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     if (ev.target.name === 'date' && isVaxType(e.type) && !nextTouched && el('nextDate')) { e.date = el('date').value; autoNext(); el('nextDate').value = e.nextDate; }
   };
   ov.addEventListener('input', onDate); ov.addEventListener('change', onDate);
+  ov.addEventListener('input', ev => { if (ev.target.name === 'durx' && ev.target.value.trim()) $$('[data-pk="dur"]', ov).forEach(b => b.classList.toggle('on', false)); });
   drawFields();
   ov.addEventListener('click', async ev => {
     const t = ev.target.closest('[data-t]'), cb = ev.target.closest('[data-cat]'), tag = ev.target.closest('[data-tag]'), qk = ev.target.closest('[data-q]');
@@ -396,6 +404,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
       if (k === 'route') { sync(); drawFields(); return; }
       if (k === 'vaxItem') { sync(); autoNext(); drawFields(); return; }
       $$(`[data-pk="${k}"]`, ov).forEach(b => b.classList.toggle('on', b.dataset.pv === e[k]));
+      if (k === 'dur' && el('durx')) el('durx').value = '';   // 點了選項就清掉自己輸入的
       if (k === 'size' && v === '沒有尿塊' && e[k]) alert('一整天都沒有尿塊，或頻繁進出貓砂盆卻無法排尿，可能是尿道阻塞，請盡快就醫！');
     }
     if (cn) { const n = Math.max(0, (e.count ?? 0) + +cn.dataset.cnt); e.count = n; $('#lcnt', ov).textContent = n; }
@@ -708,7 +717,7 @@ async function viewLog(q, wrap = {}) {
   // v247 日常紀錄的類型格收進右下角「＋ 新增日常紀錄」的面板（和醫療紀錄一樣，頁面直接是篩選＋列表）
   const typeOpts = isAbn ? `<option value="" ${!type ? 'selected' : ''}>症狀與觀察</option><option value="lab" ${labMode ? 'selected' : ''}>異常檢驗結果</option>`
     : `<option value="">全部</option>${(isAll ? [...EVENT_TYPES.filter(t => t.g !== 'legacy'), { k: 'report', label: '檢查報告' }, { k: 'doc', label: '文件' }] : EVENT_TYPES.filter(t => t.g === 'daily')).map(t => `<option value="${t.k}" ${t.k === type ? 'selected' : ''}>${t.label}</option>`).join('')}`;
-  let h = `${!isAll && !isAbn && sum.length ? `<div class="card todaysum"><b>今天${cat ? '・' + esc(catsById[cat]?.name || '') : ''}</b><div>${sum.join('　')}</div></div>` : ''}
+  let h = `${!isAll && !isAbn && sum.length ? `<div class="card todaysum"><b>今天${cat ? ' · ' + esc(catsById[cat]?.name || '') : ''}</b><div>${sum.join('　')}</div></div>` : ''}
     <div class="filt3">
       <label><span>類型</span><select id="ft">${typeOpts}</select></label>
       <label><span>日期</span><select id="fr">${[['all', '全部'], ['7', '近 7 天'], ['30', '近 30 天'], ['90', '近 3 個月'], ['365', '近 1 年'], ['custom', '指定區間']].map(([v, l]) => `<option value="${v}" ${v === range ? 'selected' : ''}>${l}</option>`).join('')}</select></label>

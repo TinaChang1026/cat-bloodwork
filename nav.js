@@ -159,7 +159,7 @@ async function viewRecAll(cats, sec, q, head) {
       const item = { ...WEIGHT_ITEM, unit: U.label };
       const data = ctxs.map(ctx => ({ ctx, pts: weightSeries(ctx).map(e => ({ date: e.date, raw: wFmt(e.value, u), num: +wFmt(e.value, u), range: null })) }));
       h += data.map(({ ctx, pts }, i) => { const last = pts[pts.length - 1];
-        return `<div class="card allana"><div class="row-between"><b>${catChipOf(ctx.cat)}</b>${last ? `<span class="muted small">${fmtDate(last.date)}・<b class="wnow">${last.raw} ${U.label}</b></span>` : ''}</div>
+        return `<div class="card allana"><div class="row-between"><b>${catChipOf(ctx.cat)}</b>${last ? `<span class="muted small">${fmtDate(last.date)} · <b class="wnow">${last.raw} ${U.label}</b></span>` : ''}</div>
           ${pts.length ? `<div class="chart-wrap" id="allc${i}"></div>` : '<div class="muted small" style="padding:8px 0">還沒有體重紀錄</div>'}
           <a class="small" href="${catURL(ctx.cat.id, { tab: 'weight' })}">看${esc(ctx.cat.name)}的體重紀錄 ›</a></div>`; }).join('');
       h += `<button type="button" class="fab" id="alladd">＋ 記錄體重</button>`;
@@ -179,7 +179,7 @@ async function viewRecAll(cats, sec, q, head) {
         h += `<div class="filters"><select id="allitem" aria-label="項目">${items.map(x => `<option value="${x.key}" ${x.key === key ? 'selected' : ''}>${esc(x.abbr)} ${esc(x.name)}</option>`).join('')}</select></div>`;
         const data = ctxs.map(ctx => ({ ctx, pts: seriesOf(ctx, key) }));
         h += data.map(({ ctx, pts }, i) => { const last = pts[pts.length - 1];
-          return `<div class="card allana"><div class="row-between"><b>${catChipOf(ctx.cat)}</b>${last ? `<span class="muted small">${fmtDate(last.date)}・<b>${esc(last.raw)}${it.unit ? ' ' + esc(it.unit) : ''}</b></span>` : ''}</div>
+          return `<div class="card allana"><div class="row-between"><b>${catChipOf(ctx.cat)}</b>${last ? `<span class="muted small">${fmtDate(last.date)} · <b>${esc(last.raw)}${it.unit ? ' ' + esc(it.unit) : ''}</b></span>` : ''}</div>
             ${pts.length ? `<div class="chart-wrap" id="allc${i}"></div>` : '<div class="muted small" style="padding:8px 0">沒有這個項目的數值</div>'}
             <a class="small" href="${catURL(ctx.cat.id, { tab: 'charts', item: key })}">看${esc(ctx.cat.name)}的詳細圖表 ›</a></div>`; }).join('');
         after = () => {

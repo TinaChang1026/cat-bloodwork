@@ -164,10 +164,10 @@ async function rsBuild(sources, opt) {
   const label = (s, r) => {
     if (s === 'cats') return r.name;
     if (s === 'supplies') return supName(r) || r.name;
-    if (s === 'reports') return `${catName(r.catId)}・${fmtDate(r.date)} ${(REPORT_KINDS.find(k => k.k === (r.kind || 'blood')) || {}).label || '報告'}${r.clinic ? ' ' + r.clinic : ''}`;
+    if (s === 'reports') return `${catName(r.catId)} · ${fmtDate(r.date)} ${(REPORT_KINDS.find(k => k.k === (r.kind || 'blood')) || {}).label || '報告'}${r.clinic ? ' ' + r.clinic : ''}`;
     const t = (EVENT_TYPES.find(x => x.k === r.type) || {}).label || '紀錄';
     const vx = isVaxType(r.type) ? (VAX_ITEMS.find(x => x.k === r.vaxItem) || {}).label : '';
-    return `${catName(r.catId)}・${fmtDate(r.date)}${r.time ? ' ' + r.time : ''} ${vx || t}${r.type === 'weight' && r.value != null ? ' ' + (+r.value).toFixed(2) + ' kg' : r.title ? '：' + r.title : ''}`;
+    return `${catName(r.catId)} · ${fmtDate(r.date)}${r.time ? ' ' + r.time : ''} ${vx || t}${r.type === 'weight' && r.value != null ? ' ' + (+r.value).toFixed(2) + ' kg' : r.title ? '：' + r.title : ''}`;
   };
   const items = [], only = {}, same = {};
   RS_CATS.forEach(([c]) => { only[c] = 0; same[c] = 0; });
@@ -188,7 +188,7 @@ async function rsBuild(sources, opt) {
       if (older < 0) same[c]++;
       else if (vl[0].sig === phSig) {   // 最新的備份和手機相同，但更早的備份有不同的版本（搜尋所有備份時）：預設保留目前，可點開選舊版本
         it.st = 'diff'; it.hist = true; it.ver = older; it.fields = rsFields(ph, vl[older].rec);
-        it.sub = `有 ${vl.length - 1} 個舊版本・${rsBrief(it.fields)}`; items.push(it);
+        it.sub = `有 ${vl.length - 1} 個舊版本 · ${rsBrief(it.fields)}`; items.push(it);
       } else { it.st = 'diff'; it.fields = rsFields(ph, rec); it.sub = rsBrief(it.fields); items.push(it); }
       // 附件：手機少了的（可還原）、手機上被編輯過的（內容不同）
       const add = it.refs.filter(r => !phPhotos.has(r.id)), chg = it.refs.filter(r => phPhotos.has(r.id) && (phPhotos.get(r.id).rev || 0) !== (r.rev || 0));
@@ -307,7 +307,7 @@ const rsChosen = it => it.st === 'missing' ? RS.sel.get(it.key) === true : RS.se
 function rsViewDiff() {
   const m = RS, cnt = st => m.items.filter(it => it.st === st && !it.hist).length, nHist = m.items.filter(it => it.hist).length;
   const nSame = Object.values(m.same).reduce((a, b) => a + b, 0), nOnly = Object.values(m.only).reduce((a, b) => a + b, 0);
-  const cats = [...new Map(m.items.filter(it => it.catId).map(it => [it.catId, it.label.split('・')[0]]))];
+  const cats = [...new Map(m.items.filter(it => it.catId).map(it => [it.catId, it.label.split(' · ')[0]]))];
   render(`<div class="rsstep">2 / 3　選擇還原項目</div>
     <div class="setlist rsver"><div class="setkv"><span>${m.opt.source === 'file' ? '備份檔' : m.multi ? '比對範圍' : '備份版本'}</span><b>${esc(m.title)}</b></div>
       <div class="setkv"><span class="muted small">${m.opt.source === 'file' ? '從檔案匯入' : 'Dropbox'}${m.size ? ' · ' + rsSize(m.size) : ''}${m.opt.all ? ` · ${m.opt.all} 份備份` : ''}</span>
@@ -376,7 +376,7 @@ function rsDrawCats() {
     const left = diff.filter(it => !m.sel.get(it.key)).length;
     return `<div class="rscat"><div class="rscath" data-open="${c}">
         ${miss.length ? `<input type="checkbox" data-gc="${c}" ${nOn && missOk.every(it => m.sel.get(it.key)) ? 'checked' : ''} aria-label="全選${l}">` : ''}
-        <span class="seti">${c === "weight" ? icOf(evType("weight").icon) : ic(icon)}</span><span class="settx"><b>${l}</b><small>${[miss.length ? `可還原 ${miss.length}` : '', diff.length ? `內容不同 ${diff.length}${left ? `（${left} 筆待選）` : ''}` : '', hist.length ? `舊版本 ${hist.length}` : ''].filter(Boolean).join('・')}</small></span>
+        <span class="seti">${c === "weight" ? icOf(evType("weight").icon) : ic(icon)}</span><span class="settx"><b>${l}</b><small>${[miss.length ? `可還原 ${miss.length}` : '', diff.length ? `內容不同 ${diff.length}${left ? `（${left} 筆待選）` : ''}` : '', hist.length ? `舊版本 ${hist.length}` : ''].filter(Boolean).join(' · ')}</small></span>
         <span class="setchev${open ? ' up' : ''}">${ic('chev')}</span></div>
       ${open ? `<div class="rsitems">${diff.length > 1 ? `<div class="rsrow rsall"><span class="muted small">內容不同 ${diff.length} 筆</span><button type="button" class="btn tint sm" data-pickall="${c}|phone">全部保留目前</button><button type="button" class="btn tint sm" data-pickall="${c}|backup">全部使用備份</button></div>` : ''}${list.map(it => it.st === 'missing'
         ? `<label class="rsrow"><input type="checkbox" data-k="${esc(it.key)}" ${m.sel.get(it.key) ? 'checked' : ''}><span class="rstx"><b>${esc(it.label)}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}${it.dup ? `<small class="rswarn">手機上已有相同內容（${esc(it.dup)}），全選時不會勾${it.mergeKey ? '；只想補照片的話，勾「照片與附件」裡的這份' : ''}</small>` : ''}${(it.refs || []).some(r => r._gone) ? '<small class="rswarn">部分附件已不在備份裡</small>' : ''}</span></label>`
@@ -453,7 +453,7 @@ async function rsViewConfirm() {
   const byCat = RS_CATS.map(([c, l]) => [l, p.chosen.filter(it => it.c === c)]).filter(x => x[1].length);
   render(`<div class="rsstep">3 / 3　確認還原</div>
     <div class="rsum three"><span><b>${p.add}</b>新增</span><span><b>${p.over}</b>覆蓋</span><span><b>${p.refs.length}</b>附件${p.size ? `<i>${rsSize(p.size)}</i>` : ''}</span></div>
-    <div class="setlist rscnt">${byCat.map(([l, list]) => `<div class="setkv"><span>${l}</span><b>${[list.filter(it => it.st === 'missing').length ? `新增 ${list.filter(it => it.st === 'missing').length}` : '', list.filter(it => it.st === 'diff').length ? `覆蓋 ${list.filter(it => it.st === 'diff').length}` : ''].filter(Boolean).join('・')}</b></div>`).join('')}</div>
+    <div class="setlist rscnt">${byCat.map(([l, list]) => `<div class="setkv"><span>${l}</span><b>${[list.filter(it => it.st === 'missing').length ? `新增 ${list.filter(it => it.st === 'missing').length}` : '', list.filter(it => it.st === 'diff').length ? `覆蓋 ${list.filter(it => it.st === 'diff').length}` : ''].filter(Boolean).join(' · ')}</b></div>`).join('')}</div>
     ${p.gone.length ? `<div class="note warnnote">${p.gone.length} 個附件已不在備份裡（可能在「儲存空間」清理過），無法還原；其他資料照常還原。</div>` : ''}
     ${p.over ? `<div class="note">${p.over} 筆會用備份的內容覆蓋目前的資料。</div>` : ''}
     <div class="muted small rsfoot">${linked ? '還原前會先把手機目前的資料另存一份到 Dropbox（「還原前另存」；手機資料和最新的備份一樣時不重複另存）。' : m.phoneCats.size ? '還沒連結 Dropbox，無法自動另存；如果擔心，可以先到設定「下載備份檔」。' : ''}還原只會新增或覆蓋上面這些資料，不會刪除任何東西；中途失敗的話手機上的資料不會改變。</div>
