@@ -2026,3 +2026,6 @@ button.evrow { width: 100%; background: none; border: 0; border-top: 1px solid v
 .sgcard.sgrp > .sghd { margin: 0 -16px; padding: 12px 16px 10px; border-bottom: 1px solid var(--line); }
 .sgcard.sgrp > .srow.scard { padding: 14px 0 12px; border-top: 1px solid var(--line); }
 .sgcard.sgrp > .sghd + .srow.scard { border-top: 0; }
+
+/* v255 日常管理卡片「下次 2026/12/15」大一點、深一點（使用者要求） */
+.care.ccard .cnext, .care.ccard.warn .cnext, .care.ccard.bad .cnext { font-size: 15px; color: color-mix(in srgb, var(--text) 60%, var(--text-2)); }
