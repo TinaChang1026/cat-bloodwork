@@ -2225,10 +2225,6 @@ form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄�
 @media (prefers-color-scheme: dark) { .d-abn { background: #FF6961; } .d-med { background: #B48CF0; } .d-plan { background: #FFA733; } .d-daily { background: #64AAF0; } .d-item { background: #4CC77A; } }
 
 /* v325 看診與異常紀錄的關聯 */
-.lvisit { display: flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 13px; color: var(--accent-ink); }
-.lvisit .ic { width: 14px; height: 14px; }
-.lvlink { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--icon-bg); color: var(--accent-ink); text-decoration: none; }
-.lvlink span { flex: 1; }
 .vnd2 { color: var(--text-2); font-weight: 400; -webkit-text-stroke-width: 0; margin-right: 8px; }
 
 /* v328 紀錄頁主分頁（全部｜日常｜異常｜醫療｜分析）：平均分滿整列、字大一點、底線粗一點 */

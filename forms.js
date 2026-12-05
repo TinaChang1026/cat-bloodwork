@@ -325,9 +325,6 @@ async function viewEventDetail(id, q = new URLSearchParams()) {
   const sameDay = (await dbByIdx('events', 'catId', e.catId)).filter(x => x.id !== e.id && x.date === e.date)
     .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
   const dayReps = (await dbByIdx('reports', 'catId', e.catId)).filter(r => r.date === e.date);
-  const catEvs = e.type === 'visit' ? await dbByIdx('events', 'catId', e.catId) : [];
-  const abnRel = e.type === 'visit' ? abnBeforeVisit(e, catEvs) : [];
-  const abnIds = new Set(abnRel.map(x => x.id));
   const from = /^#\/(search|cal|cat\/|rec\?|report\/)/.test(q.get('from') || '') ? q.get('from') : '';
   // 從報告詳情點進來時，再點報告不再帶上一層的來源，避免來回點網址越來越長
   const self = `#/event/${e.id}${from && !/view=paged/.test(from) ? '?from=' + encodeURIComponent(from) : ''}`;
@@ -343,8 +340,7 @@ async function viewEventDetail(id, q = new URLSearchParams()) {
     ${media.length ? `<div class="card"><h3>附件</h3><div class="photos repph">${media.map(p => attThumb(p)).join('')}</div>
       <div class="muted small" style="margin-top:8px">點縮圖可以放大查看${media.length > 1 ? '，左右滑換張' : ''}</div></div>` : ''}
     ${dayReps.length ? `<div class="card linkcard"><h3>同一天的檢查報告</h3>${dayReps.map(r => repLinkRow(r, self)).join('')}</div>` : ''}
-    ${abnRel.length ? `<div class="card"><h3>看診前的異常紀錄<span class="muted small">（${VISIT_WIN} 天內）</span></h3>${abnRel.map(eventRow).join('')}</div>` : ''}
-    ${sameDay.filter(x => !abnIds.has(x.id)).length ? `<div class="card"><h3>同一天的紀錄</h3>${sameDay.filter(x => !abnIds.has(x.id)).map(eventRow).join('')}</div>` : ''}`,
+    ${sameDay.length ? `<div class="card"><h3>同一天的紀錄</h3>${sameDay.map(eventRow).join('')}</div>` : ''}`,
     { title: `${c.name} · ${t.label}`, back: from || catURL(e.catId, { tab: 'calendar', day: e.date }), action: { href: `#/event/${e.id}/edit?from=view`, label: '編輯', icon: 'pencil' } });
   $('#app').querySelectorAll('.repph .ph').forEach(el => el.onclick = () => openAttachment(media.find(p => p.id === el.dataset.id), media));
 

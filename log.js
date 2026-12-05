@@ -53,7 +53,7 @@ const SYM_FIELDS = {
 const SYM_KEYS = ['count', 'vomit', 'status', 'appetite', 'dur', 'recover', 'side', 'part', 'bleed', 'temp'];
 const symFieldsOf = tags => [...new Set((tags || []).flatMap(t => SYM_FIELDS[t] || []))];
 // v321 清潔：一次可以選好幾項（存在 tags）；點眼、點耳也在這裡（使用者指定）
-LOG_CFG.treatment = { tagLabel: '清潔項目（可複選）', tags: ['清眼睛', '點眼', '清耳朵', '點耳', '清下巴', '刷牙', '剪指甲', '洗澡', '梳毛', '清潔腳掌', '鏟砂', '全盆換砂', '清洗飲水機', '其他'], abn: [],
+LOG_CFG.treatment = { tagLabel: '清潔項目（可複選）', tags: ['清眼睛', '點眼', '清耳朵', '點耳', '清下巴', '刷牙', '剪指甲', '洗澡', '梳毛', '清潔腳掌', '鏟屎', '全盆換砂', '清洗飲水機', '其他'], abn: [],
   title: '說明', titlePh: '選填，例如：用的清潔用品', opt: true };
 // v321 保健品（和用藥分開）
 LOG_CFG.supp = { title: '名稱', titlePh: '例如：益生菌、魚油', dose: true, opt: true,
@@ -68,7 +68,7 @@ LOG_CFG.custom = { title: '名稱', titlePh: '例如：剪毛、量體溫、梳�
 const LOG_BASE = JSON.parse(JSON.stringify(LOG_CFG));
 const LOG_LOCK = { 'stool.tags': ['正常'], 'urine.tags': ['正常'], 'med.route': ['皮下輸液'] };
 // v325 家裡共用環境的清潔項目：有好幾隻貓時記成「共用」一筆（shared: true，catId 仍放記錄時選的貓），每隻貓的紀錄、日曆都看得到，不會每隻各記一次
-const ENV_TAGS = ['鏟砂', '全盆換砂', '清洗飲水機'];
+const ENV_TAGS = ['鏟屎', '全盆換砂', '清洗飲水機'];
 let ENV_CUR = null;   // v330 清潔項目的「共用」可以自己標（logOpts['treatment.tags'].env）
 const isEnvTag = t => (ENV_CUR || ENV_TAGS).includes(t);
 const NO_ABN_G = ['symptom.tags', 'deworm.route', 'med.route', 'treatment.tags', 'supp.kind', 'proc.kind'];   // 這些組不需要「異常」   // 有特別作用的選項不能改名、刪除
@@ -98,6 +98,9 @@ function applyLogOpts(v) {
   }
   DW_ROUTES_CUR = null; ENV_CUR = null;
   if (!v || typeof v !== 'object' || Array.isArray(v)) return;
+  // v333「鏟砂」改名「鏟屎」：自己改過的清潔項目設定也換掉
+  const tt = v['treatment.tags'];
+  if (tt && typeof tt === 'object') ['opts', 'abn', 'env'].forEach(k => { if (Array.isArray(tt[k])) tt[k] = [...new Set(tt[k].map(x => x === '鏟砂' ? '鏟屎' : x))]; });
   if (Array.isArray(v['treatment.tags']?.env)) ENV_CUR = v['treatment.tags'].env.filter(x => typeof x === 'string');
   for (const [g, o] of Object.entries(v)) {
     if (!o || !Array.isArray(o.opts) || !optGet(g)) continue;
@@ -194,7 +197,6 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     <label class="field" style="margin-top:10px"><span>備註</span><input name="note" value="${esc(e.note || '')}" placeholder="選填"></label>
     <div class="field" id="lmedia" style="margin-top:10px"></div>
     <div class="muted small" id="lmore"></div>
-    <div id="lvisit"></div>
     <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
     ${existing ? '<button type="button" class="btn danger block delbtn" data-a="del">刪除這筆紀錄</button>' : ''}
   </form>`;
@@ -208,10 +210,6 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
   const media = mediaField($('#lmedia', ov), existing ? await dbByIdx('photos', 'reportId', e.id) : [], e.id);
 
   wireTimeField(f);
-  if (existing && isAbnEvent(e)) {   // v325 這筆異常之後 7 天內有看診：可以直接點過去
-    const v = visitAfterAbn(e, recent);
-    if (v) $('#lvisit', ov).innerHTML = `<a class="lvlink" href="#/event/${v.id}">${ic('hospital', 'ic-s')}<span>之後的看診：${fmtMD(v.date)}${visitName(v) ? '・' + esc(visitName(v)) : ''}</span>${ic('chevr', 'ic-s')}</a>`;
-  }
   const pickHTML = (p, g) => `<div class="field lpick"><span class="muted small lphd">${p.label}${g ? optEditBtn(g) : ''}</span><div class="chips">${optsWith(p.opts, e[p.k]).map(o =>
     `<button type="button" class="chipbtn ${e[p.k] === o ? 'on' : ''} ${g && abnOpt(g, o) ? 'abn' : ''}" data-pk="${p.k}" data-pv="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`;
   // v180：最近用過的食物、藥名只列「這隻貓」的，用藥再分一般藥與皮下輸液（原本列出所有貓、輸液和藥混在一起）
@@ -613,8 +611,7 @@ async function viewLog(q, wrap = {}) {
       h += `<a class="logrow ${abn && !isAbn && e.type !== 'symptom' ? 'abn' : ''}" ${attrs}><span class="evi">${evIconHTML(e)}</span><div class="lmain">
         <div class="row-between"><b class="lhd"><span class="lht">${e.type === 'custom' && hd.head ? esc(hd.head) : `${t.label}紀錄${hd.head ? `（${esc(hd.head)}）` : ''}`}</span>${chip ? ' ' + chip : ''}</b><span class="muted small">${showTime() ? e.time || '' : ''}</span></div>
         ${line2 ? `<div${e.type === 'weight' ? ' class="lnum"' : e.type === 'visit' ? ' class="lsub"' : ''}>${esc(hd.rest) || (hd.head ? '' : `<span class="muted">${mediaOf[e.id] ? `附件 ${mediaOf[e.id].length} 個` : '—'}</span>`)}${abn && !isAbn && e.type !== 'symptom' ? ' <span class="badge bad">異常</span>' : ''}${e.isRange ? `<span class="muted small"> · 到 ${e.endDate ? fmtDate(e.endDate) : '持續中'}</span>` : ''}</div>` : ''}
-        ${e.type === 'visit' ? '' : noteLine(e).replace('class="muted clamp"', 'class="muted small clamp"') + (showThumbs() ? mediaStrip(mediaOf[e.id]) : '')}
-        ${isAbn && visitAfterAbn(e, events) ? `<div class="lvisit">${ic('hospital', 'ic-s')} ${fmtMD(visitAfterAbn(e, events).date)} 看診${visitName(visitAfterAbn(e, events)) ? '・' + esc(visitName(visitAfterAbn(e, events))) : ''}</div>` : ''}</div></a>`;
+        ${e.type === 'visit' ? '' : noteLine(e).replace('class="muted clamp"', 'class="muted small clamp"') + (showThumbs() ? mediaStrip(mediaOf[e.id]) : '')}</div></a>`;
     }
   }
   if (!isAll) h += `<button type="button" class="fab" id="logfab">＋ 新增${isAbn ? '異常' : '日常'}紀錄</button>`;
