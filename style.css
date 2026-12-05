@@ -2131,4 +2131,4 @@ button.evrow { width: 100%; background: none; border: 0; border-top: 1px solid v
 .care.ccard .cnext { position: relative; top: 3px; }
 
 /* v284 還原確認頁各類「新增 N」顏色淺一點 */
-.rscnt .setkv b { color: color-mix(in srgb, var(--text) 45%, var(--text-2)); -webkit-text-stroke-width: 1px; }
+.rscnt .setkv b { color: color-mix(in srgb, var(--text) 45%, var(--text-2)); -webkit-text-stroke-width: .2px; }
