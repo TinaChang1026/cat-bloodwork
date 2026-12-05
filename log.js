@@ -634,24 +634,51 @@ function openAbnPicker(qcat, events) {
   const extra = LOG_CFG.symptom.tags.filter(t => !SYM_CATS.some(([, l]) => l.includes(t)));
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
+  // v335 先選分類（預設全部收起來，一次只展開一個）再選標籤；也可以直接打字
+  const allIt = [...new Set([...SYM_CATS.flatMap(([, l]) => l), ...extra])];
   ov.innerHTML = `<div class="sheet lpicker abnpick" role="dialog" aria-label="新增異常紀錄"><div class="grab"></div>
-    <h2 style="margin:0 0 6px">新增異常紀錄</h2>
-    <p class="muted small" style="margin:0 0 6px">選一個最接近的狀況，下一步可以再補充其他項目。</p>
-    ${recent.length ? `<div class="symcat">最近記錄過</div><div class="chips">${recent.map(chip).join('')}</div>` : ''}
-    ${SYM_CATS.map(([cn, l]) => `<div class="symcat">${cn}</div><div class="chips">${[...l, ...(cn === '其他異常' ? extra : [])].map(chip).join('')}${cn === '其他異常' ? `<button type="button" class="chipbtn" data-it="">自訂異常</button>` : ''}</div>`).join('')}
+    <h2 style="margin:0 0 10px">新增異常紀錄</h2>
+    <div class="srbox abnq">${ic('search', 'ic-s')}<input type="search" id="abnq" placeholder="輸入狀況，例如：嘔吐" autocomplete="off" enterkeyhint="done"></div>
+    <div id="abnhit"></div>
+    <div id="abnbrowse">
+      ${recent.length ? `<div class="symcat">最近記錄過</div><div class="chips">${recent.map(chip).join('')}</div>` : ''}
+      <div class="symcat">選擇分類</div>
+      <div class="symacc">${SYM_CATS.map(([cn, l]) => { const items = [...l, ...(cn === '其他異常' ? extra : [])];
+        return `<details class="symgrp"><summary><span>${esc(cn)}</span><small>${items.length + (cn === '其他異常' ? 1 : 0)}</small>${ic('chev', 'ic-s')}</summary>
+          <div class="chips">${items.map(chip).join('')}${cn === '其他異常' ? `<button type="button" class="chipbtn" data-it="">自訂異常</button>` : ''}</div></details>`; }).join('')}</div>
+    </div>
     <div class="btnrow cbar"><button type="button" class="btn block" data-a="cancel">取消</button></div></div>`;
   document.body.appendChild(ov);
   document.body.classList.add('noscroll');
   requestAnimationFrame(() => ov.classList.add('on'));
   const close = () => { document.body.classList.remove('noscroll'); ov.remove(); };
-  ov.addEventListener('click', ev => {
-    if (ev.target === ov || ev.target.closest('[data-a=cancel]')) return close();
-    const b = ev.target.closest('[data-it]');
-    if (!b) return;
-    const it = b.dataset.it, to = SYM_TO[it];
+  const go = (it, typed) => {
+    const to = SYM_TO[it];
     close();
     if (to) return openLogSheet({ catId: qcat || undefined, type: to[0], preset: { tags: to[1] } });
+    if (typed) return openLogSheet({ catId: qcat || undefined, type: 'symptom', preset: { tags: [], title: typed } });   // 清單裡沒有：當成自訂異常
     openLogSheet({ catId: qcat || undefined, type: 'symptom', preset: { tags: it ? [it] : [] } });
+  };
+  // 一次只展開一個分類
+  $$('.symgrp', ov).forEach(d => d.addEventListener('toggle', () => { if (d.open) $$('.symgrp', ov).forEach(x => { if (x !== d) x.open = false; }); }));
+  const q = $('#abnq', ov), hit = $('#abnhit', ov), browse = $('#abnbrowse', ov);
+  const draw = () => {
+    const t = q.value.trim(), n = t.toLowerCase();
+    browse.hidden = !!t;
+    if (!t) { hit.innerHTML = ''; return; }
+    const m = allIt.filter(x => x.toLowerCase().includes(n)).sort((a, b) => (b.toLowerCase().startsWith(n) ? 1 : 0) - (a.toLowerCase().startsWith(n) ? 1 : 0));
+    const exact = allIt.find(x => x === t);
+    hit.innerHTML = (m.length ? `<div class="symcat">符合的狀況</div><div class="chips">${m.slice(0, 12).map(chip).join('')}</div>` : '')
+      + (exact ? '' : `<button type="button" class="btn tint block abnuse" data-typed="${esc(t)}">${ic('plus', 'ic-s')} 記錄「${esc(t)}」</button>`);
+  };
+  q.addEventListener('input', draw);
+  q.addEventListener('keydown', e => { if (e.key !== 'Enter') return; e.preventDefault(); const t = q.value.trim(); if (!t) return; const ex = allIt.find(x => x === t); go(ex || '', ex ? '' : t); });
+  ov.addEventListener('click', ev => {
+    if (ev.target === ov || ev.target.closest('[data-a=cancel]')) return close();
+    const u = ev.target.closest('[data-typed]');
+    if (u) return go('', u.dataset.typed);
+    const b = ev.target.closest('[data-it]');
+    if (b) go(b.dataset.it);
   });
 }
 // v247 「＋ 新增日常紀錄」：先選類型（所有類型的圖示都在這裡），再開快速面板或完整表單

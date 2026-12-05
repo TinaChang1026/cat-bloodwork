@@ -2276,3 +2276,18 @@ button.setrow { width: 100%; text-align: left; background: none; border: 0; font
 .srchips .chipbtn { flex: none; white-space: nowrap; }
 .srbox input[type=search]:focus { outline: none; }
 .srbox:focus-within { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
+
+/* v335 新增異常紀錄：打字或先選分類再選標籤 */
+.abnpick .abnq { margin-bottom: 4px; }
+#abnbrowse[hidden] { display: none; }
+.symacc { background: var(--surface); border-radius: 14px; overflow: hidden; border: 1px solid var(--line); }
+.symgrp + .symgrp { border-top: 1px solid var(--line); }
+.symgrp summary { list-style: none; display: flex; align-items: center; gap: 8px; padding: 13px 14px; font-size: 16px; cursor: pointer; }
+.symgrp summary::-webkit-details-marker { display: none; }
+.symgrp summary span { flex: 1; }
+.symgrp summary small { color: var(--text-2); font-size: 13px; }
+.symgrp summary .ic { color: var(--text-2); transition: transform .2s; }
+.symgrp[open] summary .ic { transform: rotate(180deg); }
+.symgrp[open] summary { color: var(--accent-ink); }
+.symgrp .chips { padding: 0 14px 14px; }
+.abnuse { margin-top: 14px; }
