@@ -116,6 +116,7 @@ function tabCharts(ctx, q) {
 
 /* ---------- 日曆 ---------- */
 // v325 日曆格子的分類（只用圓點，圖例只有這幾個）
+const evCalG = e => isAbnEvent(e) ? 'abn' : evGroup(e.type) === 'med' ? 'med' : 'daily';
 const CAL_GROUPS = [{ k: 'abn', label: '異常' }, { k: 'med', label: '醫療（看診、檢查報告）' }, { k: 'plan', label: '預定（血檢、疫苗、點藥、定期事項）' }, { k: 'daily', label: '日常紀錄' }, { k: 'item', label: '物品增減' }];
 async function tabCalendar(ctx, q) {
   const id = ctx.cat.id, t = today();
@@ -126,7 +127,9 @@ async function tabCalendar(ctx, q) {
   const sel = q.get('day') || t;
   const month = q.get('month') || sel.slice(0, 7);
   const [y, m] = month.split('-').map(Number);
-  const startDow = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+  const cc = typeof PREFS !== 'undefined' ? PREFS.calCfg : { weekStart: 0, mark: 'dot', show: CAL_GROUPS.map(g => g.k), month: true, legend: true };
+  const ws = cc.weekStart === 1 ? 1 : 0, showG = k => cc.show.includes(k);
+  const startDow = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() - ws + 7) % 7;
   const nDays = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const prevM = new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
   const nextM = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7);
@@ -158,27 +161,36 @@ async function tabCalendar(ctx, q) {
     x?.e.forEach(e => g.add(isAbnEvent(e) ? 'abn' : evGroup(e.type) === 'med' ? 'med' : 'daily'));
     if (dueBy[ds] || vxBy[ds] || careBy[ds]) g.add('plan');
     if (mvBy[ds]) g.add('item');
-    const dots = CAL_GROUPS.filter(c => g.has(c.k));
+    const dots = CAL_GROUPS.filter(c => g.has(c.k) && showG(c.k));
+    // v330 標記方式：圖示（最多 3 個，只列顯示中的分類）
+    const icons = [];
+    if (cc.mark === 'icon') {
+      x?.r.forEach(r => { if (showG('med') || (showG('abn') && abnormalKeys(r).length)) icons.push(repKind(r).icon); });
+      x?.e.forEach(e => { if (showG(evCalG(e))) icons.push(evIcon(e)); });
+      if (showG('plan') && dueBy[ds]) icons.push('clock');
+      if (showG('plan') && (vxBy[ds] || careBy[ds])) icons.push('bell');
+      if (showG('item') && mvBy[ds]) icons.push('parcel');
+    }
     const inr = ctx.events.some(e => e.isRange && e.date < ds && ds <= (e.endDate || t));
     cells += `<a class="day ${ds === sel ? 'sel' : ''} ${ds === t ? 'today' : ''} ${inr ? 'inr' : ''}" href="${catURL(id, { tab: 'calendar', month, day: ds })}">
-      <span class="dn">${d}</span><span class="dic">${dots.map(c => `<i class="cd d-${c.k}"></i>`).join('')}</span></a>`;
+      <span class="dn">${d}</span><span class="dic ${cc.mark === 'icon' ? 'icm' : ''}">${cc.mark === 'icon' ? [...new Set(icons)].slice(0, 3).map(n => icOf(n)).join('') : dots.map(c => `<i class="cd d-${c.k}"></i>`).join('')}</span></a>`;
   }
   const dx = byDay[sel] || { r: [], e: [] };
   const desc = [...ctx.reports].reverse();
   const calHere = catURL(id, { tab: 'calendar', month, day: sel });
-  const dayList = dx.r.map(r => `<a class="evrow" href="${allCats ? `#/report/${r.id}?from=${encodeURIComponent(calHere)}` : catURL(id, { tab: 'reports', view: 'paged', i: desc.indexOf(r), from: calHere })}"><span class="evi">${icOf(repKind(r).icon)}</span>
+  const dayList = dx.r.filter(r => showG('med') || (showG('abn') && abnormalKeys(r).length)).map(r => `<a class="evrow" href="${allCats ? `#/report/${r.id}?from=${encodeURIComponent(calHere)}` : catURL(id, { tab: 'reports', view: 'paged', i: desc.indexOf(r), from: calHere })}"><span class="evi">${icOf(repKind(r).icon)}</span>
       <div><b>${esc(repTitle(r))}</b>${chipFor(r.catId)}<div class="muted">${[esc(clinicOf(r)), reportSummary(r).txt].filter(Boolean).join(' · ')}</div></div></a>`).join('')
-    + ctx.events.filter(e => e.date === sel || (e.isRange && e.date <= sel && sel <= (e.endDate || t)))
+    + ctx.events.filter(e => (e.date === sel || (e.isRange && e.date <= sel && sel <= (e.endDate || t))) && showG(evCalG(e)))
       .map(e => withChip(e.isRange && e.date !== sel ? eventRow(e).replace('</b>', `</b> <span class="badge muted">第 ${daysBetween(e.date, sel) + 1} 天</span>`) : eventRow(e), e.catId, e)).join('')
-    + (dueBy[sel] || []).map(c => `<div class="evrow"><span class="evi">${ic('clock')}</span><div><b>建議血檢日</b>${chipFor(c.id)}<div class="muted">依每 ${c.recheckMonths} 個月計算</div></div></div>`).join('')
-    + (vxBy[sel] || []).map(x => `<div class="evrow"><span class="evi">${ic('bell')}</span><div style="flex:1"><b>預定：${esc(x.label)}</b>${chipFor(x.e.catId)}
+    + (showG('plan') ? dueBy[sel] || [] : []).map(c => `<div class="evrow"><span class="evi">${ic('clock')}</span><div><b>建議血檢日</b>${chipFor(c.id)}<div class="muted">依每 ${c.recheckMonths} 個月計算</div></div></div>`).join('')
+    + (showG('plan') ? vxBy[sel] || [] : []).map(x => `<div class="evrow"><span class="evi">${ic('bell')}</span><div style="flex:1"><b>預定：${esc(x.label)}</b>${chipFor(x.e.catId)}
         <div class="muted">${vaxDueTxt(x.date)}</div></div><a class="btn ${x.date <= t ? 'primary' : 'tint'} sm" href="${vaxDoneURL(x.e.catId || id, x.e)}">標記完成</a></div>`).join('')
-    + (careBy[sel] || []).map(s => `<div class="evrow"><span class="evi">${icOf(s.icon || 'cycle')}</span><div style="flex:1"><b>預定：${esc(s.name)}</b>
+    + (showG('plan') ? careBy[sel] || [] : []).map(s => `<div class="evrow"><span class="evi">${icOf(s.icon || 'cycle')}</span><div style="flex:1"><b>預定：${esc(s.name)}</b>
         <div class="muted">定期事項・${vaxDueTxt(sel)}</div></div><button type="button" class="btn ${daysBetween(t, sel) <= 3 ? 'primary' : 'tint'} sm" data-caredone="${s.id}">標記完成</button></div>`).join('')
-    + (mvBy[sel] || []).sort((a, b) => (a.m.time || '').localeCompare(b.m.time || '')).map(({ s, m }) => `<button type="button" class="evrow mvrow" data-mv="${s.id}|${m.id}"><span class="evi">${icOf(supplyCat(s.cat).icon)}</span>
+    + (showG('item') ? mvBy[sel] || [] : []).sort((a, b) => (a.m.time || '').localeCompare(b.m.time || '')).map(({ s, m }) => `<button type="button" class="evrow mvrow" data-mv="${s.id}|${m.id}"><span class="evi">${icOf(supplyCat(s.cat).icon)}</span>
         <div style="flex:1"><b>${esc(supName(s))}</b><div class="muted">${esc(moveTxt(m, s.unit || supplyCat(s.cat).unit))}${m.time && m.date === today() ? ' · ' + m.time : ''}</div></div>${ic('chevr', 'ic-s chevr')}</button>`).join('');
-  const monthEvents = ctx.events.filter(e => e.date.startsWith(month) || (e.isRange && e.date <= `${month}-31` && (e.endDate || t) >= `${month}-01`));
-  const legend = CAL_GROUPS.filter(c => c.k !== 'item' || Object.keys(mvBy).some(d => d.startsWith(month)))
+  const monthEvents = !cc.month ? [] : ctx.events.filter(e => showG(evCalG(e))).filter(e => e.date.startsWith(month) || (e.isRange && e.date <= `${month}-31` && (e.endDate || t) >= `${month}-01`));
+  const legend = !cc.legend || cc.mark === 'icon' ? '' : CAL_GROUPS.filter(c => showG(c.k) && (c.k !== 'item' || Object.keys(mvBy).some(d => d.startsWith(month))))
     .map(c => `<span class="lg"><i class="cd d-${c.k}"></i>${c.label}</span>`).join('')
     + (monthEvents.some(e => e.isRange) ? '<span class="lg">▁ 期間進行中</span>' : '');
   return {
@@ -188,7 +200,7 @@ async function tabCalendar(ctx, q) {
           <button type="button" class="calpick" id="calpick" aria-label="選擇年份與月份">${y}年${m}月${ic('chev', 'ic-s')}</button>
           <a class="btn" href="${catURL(id, { tab: 'calendar', month: nextM, day: sel })}" aria-label="下個月">›</a>
         </div>
-        <div class="grid7 dow">${['日', '一', '二', '三', '四', '五', '六'].map(d => `<span>${d}</span>`).join('')}</div>
+        <div class="grid7 dow">${[...['日', '一', '二', '三', '四', '五', '六'].slice(ws), ...['日', '一', '二', '三', '四', '五', '六'].slice(0, ws)].map(d => `<span>${d}</span>`).join('')}</div>
         <div class="grid7">${cells}</div>
         ${month !== t.slice(0, 7) ? `<div style="text-align:center;margin-top:8px"><a href="${catURL(id, { tab: 'calendar' })}">回到今天</a></div>` : ''}
       </div>

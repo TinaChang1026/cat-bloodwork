@@ -240,6 +240,7 @@ async function viewEvTypes(q) {
   };
 }
 
+const expDaysPref = () => (typeof PREFS !== 'undefined' && +PREFS.supPrefs?.expDays) || 30;   // v330 效期提前幾天提醒
 const addDays = (s, n) => new Date(Date.parse(s) + n * 864e5).toISOString().slice(0, 10);
 const LV_ORDER = { bad: 0, warn: 1, muted: 3 };
 const modeOf = s => s.mode || 'stock';
@@ -356,7 +357,7 @@ function moveTxt(m, unit) {
 const expTag = exp => {
   if (!exp) return null;
   const d = daysBetween(today(), exp);
-  return d < 0 ? { lv: 'bad', text: `已過期 ${-d} 天` } : d <= 30 ? { lv: 'warn', cls: 'bad', text: d === 0 ? '今天到期' : `${d} 天後到期` } : null;
+  return d < 0 ? { lv: 'bad', text: `已過期 ${-d} 天` } : d <= expDaysPref() ? { lv: 'warn', cls: 'bad', text: d === 0 ? '今天到期' : `${d} 天後到期` } : null;
 };
 
 // 類別合計門檻存在 kv supCatLow { 類別: 數字或 null（不提醒） }；沒設定過就用該類別品項裡最大的補貨門檻
@@ -429,7 +430,7 @@ function supplyStatus(s) {
     // 分好幾批時，只有最早那批快到期：註明是幾份
     const part = bl.length > 1 ? `（${fmtNum(bl.filter(b => b.expiry === s.expiry).reduce((n, b) => n + b.qty, 0))} ${s.unit || supplyCat(s.cat).unit}）` : '';
     if (d < 0) out.push({ lv: 'bad', icon: 'alert', text: `已過期 ${-d} 天${part}` });
-    else if (d <= 30) out.push({ lv: 'warn', cls: 'bad', icon: 'clock', text: (d === 0 ? '今天到期' : `${d} 天後到期`) + part });
+    else if (d <= expDaysPref()) out.push({ lv: 'warn', cls: 'bad', icon: 'clock', text: (d === 0 ? '今天到期' : `${d} 天後到期`) + part });
   }
   if (s.openedAt && s.openDays && !usedUp) {
     const d = daysBetween(t, addDays(s.openedAt, +s.openDays));
@@ -500,6 +501,7 @@ function stockRow(s, catsById, ttot = {}, btot = {}) {
 function careCard(s) {
   if (careOff(s) || careTimes(s)) return careCard2(s);
   const nx = nextCycle(s), st = supplyStatus(s), d = nx ? daysBetween(today(), nx) : null;
+  const cv = typeof PREFS !== 'undefined' ? PREFS.careView : { prog: true, last: true, next: true, days: true };   // v330 卡片顯示偏好
   const passed = Math.max(0, daysBetween(s.lastDone || s.date || today(), today())), cyc = +s.cycleDays || 0;
   const pct = cyc ? Math.min(100, passed / cyc * 100) : 0;
   const lv = d == null ? '' : d < 0 ? 'bad' : d <= 3 ? 'warn' : '';
@@ -513,11 +515,11 @@ function careCard(s) {
   return `<div class="card sup care ccard ${lv}" data-id="${s.id}">
     <a class="supmain" href="#/supply/${s.id}/edit">${supIcon(s)}
       <div class="supname"><b>${esc(s.name)}</b><div class="muted small">每 ${fmtNum(s.cycleDays)} 天一次${s.sched === 'plan' ? '・照原定排程' : ''}${s.endDate ? `・到 ${sDate(s.endDate)}` : ''}</div></div>
-      ${dv ? `<span class="cdue ${lv}"><small>${dl}</small><span class="cdv">${dv}</span></span>` : ''}</a>
-    <div class="cprog ${lv}"><i style="width:${pct.toFixed(0)}%"></i></div>
+      ${dv && cv.days ? `<span class="cdue ${lv}"><small>${dl}</small><span class="cdv">${dv}</span></span>` : ''}</a>
+    ${cv.prog ? `<div class="cprog ${lv}"><i style="width:${pct.toFixed(0)}%"></i></div>` : ''}
     <div class="cfoot"><div class="cdates">
-        ${nx ? `<div class="cnext">下次 ${sDate(nx)}</div>` : ''}
-        ${s.lastDone ? `<div class="muted small">上次 ${sDate(s.lastDone)}${s.lastUsed ? `・用了 ${esc(s.lastUsed.name)} ${fmtNum(s.lastUsed.qty)}${s.lastUsed.unit ? ' ' + esc(s.lastUsed.unit) : ''}` : ''}</div>` : ''}
+        ${nx && cv.next ? `<div class="cnext">下次 ${sDate(nx)}${cv.days ? '' : `・${dueTxt(nx)}`}</div>` : ''}
+        ${s.lastDone && cv.last ? `<div class="muted small">上次 ${sDate(s.lastDone)}${s.lastUsed ? `・用了 ${esc(s.lastUsed.name)} ${fmtNum(s.lastUsed.qty)}${s.lastUsed.unit ? ' ' + esc(s.lastUsed.unit) : ''}` : ''}</div>` : ''}
         ${info ? `<div class="muted small">${info}</div>` : ''}
         ${other.length ? `<div class="sbad">${badgesHTML(other)}</div>` : ''}</div>
       <button type="button" class="cdbtn ${lv ? 'due' : ''}" data-act="done">標記完成</button></div>
@@ -584,7 +586,9 @@ async function viewSupplies(q) {
       // 這一類依品牌提醒的合計（v152）
       const bl = Object.values(btot).filter(b => b.cat === c.k && (!forBrand || b.key === brandKey(c.k, forBrand))).sort((a, b) => (b.isLow - a.isLow) || a.name.localeCompare(b.name, 'zh-Hant'));
       if (!items.length && (forBrand || !(t && t.isLow) && !bl.some(b => b.isLow))) return '';
-      items.sort((a, b) => worstLv(a) - worstLv(b) || supName(a).localeCompare(supName(b), 'zh-Hant'));
+      const so = typeof PREFS !== 'undefined' ? PREFS.supPrefs.sort : 'status', byName = (a, b) => supName(a).localeCompare(supName(b), 'zh-Hant');
+      items.sort(so === 'name' ? byName : so === 'expiry' ? (a, b) => (a.expiry || '9999').localeCompare(b.expiry || '9999') || byName(a, b)
+        : so === 'stock' ? (a, b) => (numOf(a.stock) ?? 1e9) - (numOf(b.stock) ?? 1e9) || byName(a, b) : (a, b) => worstLv(a) - worstLv(b) || byName(a, b));
       // v238 類別名稱放進卡片第一列（使用者選 D）；v187：類別標題一律只寫「共 N 項」（使用者指定，不再寫合計包數與門檻；不足時下方黃色警告照常）
       const head = items.length ? `共 ${items.length} 項` : '';  // v243：都用完時不寫「共 0 項」
       // v243：拿掉品牌合計列（看起來像另一個分類、數字和類別重複）；品牌合計不足時顯示在該品牌的物品卡片上，那個品牌沒有顯示中的物品（都用完了）才放在類別名稱後面

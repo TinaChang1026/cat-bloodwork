@@ -69,7 +69,8 @@ const LOG_BASE = JSON.parse(JSON.stringify(LOG_CFG));
 const LOG_LOCK = { 'stool.tags': ['正常'], 'urine.tags': ['正常'], 'med.route': ['皮下輸液'] };
 // v325 家裡共用環境的清潔項目：有好幾隻貓時記成「共用」一筆（shared: true，catId 仍放記錄時選的貓），每隻貓的紀錄、日曆都看得到，不會每隻各記一次
 const ENV_TAGS = ['鏟砂', '全盆換砂', '清洗飲水機'];
-const isEnvTag = t => ENV_TAGS.includes(t);
+let ENV_CUR = null;   // v330 清潔項目的「共用」可以自己標（logOpts['treatment.tags'].env）
+const isEnvTag = t => (ENV_CUR || ENV_TAGS).includes(t);
 const NO_ABN_G = ['symptom.tags', 'deworm.route', 'med.route', 'treatment.tags', 'supp.kind', 'proc.kind'];   // 這些組不需要「異常」   // 有特別作用的選項不能改名、刪除
 let DW_ROUTES_CUR = null;   // 點藥的方式（null＝用 core.js 的 DW_ROUTES；log.js 比 core.js 早載入）
 const dwRoutes = () => DW_ROUTES_CUR || DW_ROUTES;
@@ -95,8 +96,9 @@ function applyLogOpts(v) {
     if (b.tags) { c.tags = b.tags.slice(); c.abn = (b.abn || []).slice(); }
     (b.picks || []).forEach((p, i) => { c.picks[i].opts = p.opts.slice(); c.picks[i].abn = p.abn ? p.abn.slice() : undefined; });
   }
-  DW_ROUTES_CUR = null;
+  DW_ROUTES_CUR = null; ENV_CUR = null;
   if (!v || typeof v !== 'object' || Array.isArray(v)) return;
+  if (Array.isArray(v['treatment.tags']?.env)) ENV_CUR = v['treatment.tags'].env.filter(x => typeof x === 'string');
   for (const [g, o] of Object.entries(v)) {
     if (!o || !Array.isArray(o.opts) || !optGet(g)) continue;
     const opts = o.opts.filter(x => typeof x === 'string' && x.trim());
@@ -434,13 +436,14 @@ function wireHist(inp, getList) {
 }
 // 編輯一組標籤：改名、異常、刪除、新增、長按拖曳排序（v319）
 function openOptEditor(g, label, done) {
-  const cur = optGet(g), lock = LOG_LOCK[g] || [], abnOk = !NO_ABN_G.includes(g);
-  let rows = cur.opts.map(v => ({ id: uid(), v, orig: v, abn: cur.abn.includes(v) }));
+  const cur = optGet(g), lock = LOG_LOCK[g] || [], abnOk = !NO_ABN_G.includes(g), envOk = g === 'treatment.tags', flagOk = abnOk || envOk;
+  // 清潔項目：同一個按鈕改成「共用」（家裡共用環境，有好幾隻貓時記成共用一筆）
+  let rows = cur.opts.map(v => ({ id: uid(), v, orig: v, abn: envOk ? isEnvTag(v) : cur.abn.includes(v) }));
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
   ov.innerHTML = `<form class="sheet optsheet" role="dialog" aria-label="編輯選項"><div class="grab"></div>
     <h2 style="margin:0 0 6px">編輯「${esc(label)}」</h2>
-    <p class="muted small" style="margin:0 0 10px">長按 ${ic('grip')} 拖曳調整順序${abnOk ? '；「異常」會在紀錄上標示異常' : ''}。已記錄的紀錄不會改變。</p>
+    <p class="muted small" style="margin:0 0 10px">長按 ${ic('grip')} 拖曳調整順序${abnOk ? '；「異常」會在紀錄上標示異常' : envOk ? '；「共用」＝家裡共用環境的項目，有好幾隻貓時記成共用一筆' : ''}。已記錄的紀錄不會改變。</p>
     <div class="card optlist" id="ol"></div>
     <button type="button" class="btn tint" data-x="add" style="width:100%;margin-top:10px">＋ 新增選項</button>
     <p style="text-align:center;margin:10px 0 0"><button type="button" class="linkbtn" data-x="reset">還原預設</button></p>
@@ -453,7 +456,7 @@ function openOptEditor(g, label, done) {
   const draw = () => {
     box.innerHTML = rows.map(r => { const lk = lock.includes(r.orig) && r.v === r.orig;
       return `<div class="optrow" data-id="${r.id}"><span class="grip" aria-hidden="true">${ic('grip')}</span><input value="${esc(r.v)}" maxlength="16" placeholder="選項名稱" autocomplete="off" ${lk ? 'readonly' : ''}>
-        ${abnOk && !lk ? `<button type="button" class="optabn ${r.abn ? 'on' : ''}" data-x="abn">異常</button>` : ''}
+        ${flagOk && !lk ? `<button type="button" class="optabn ${envOk ? 'env' : ''} ${r.abn ? 'on' : ''}" data-x="abn">${envOk ? '共用' : '異常'}</button>` : ''}
         ${lk ? '<span class="muted small optfix">固定</span>' : `<button type="button" class="optdel" data-x="del" aria-label="刪除">${ic('trash')}</button>`}</div>`; }).join('');
     $$('input, button', box).forEach(x => x.addEventListener('touchstart', ev => ev.stopPropagation(), { passive: true }));
   };
@@ -470,17 +473,18 @@ function openOptEditor(g, label, done) {
     if (x === 'abn' && r) { r.abn = !r.abn; ev.target.closest('[data-x]').classList.toggle('on', r.abn); return; }
     if (x === 'del' && r) { rows = rows.filter(y => y !== r); draw(); return; }
     if (x === 'add') { rows.push({ id: uid(), v: '', orig: '', abn: false }); draw(); const ins = $$('.optrow input', box); ins[ins.length - 1].focus(); return; }
-    if (x === 'reset') { const b = optGet(g, true); rows = b.opts.map(v => ({ id: uid(), v, orig: v, abn: b.abn.includes(v) })); draw(); }
+    if (x === 'reset') { const b = optGet(g, true); rows = b.opts.map(v => ({ id: uid(), v, orig: v, abn: envOk ? ENV_TAGS.includes(v) : b.abn.includes(v) })); draw(); }
   });
   $('form', ov).onsubmit = async ev => {
     ev.preventDefault(); readDom();
     const list = rows.map(r => ({ ...r, v: r.v.trim() })).filter(r => r.v);
     if (!list.length) return toast('至少要有一個選項');
     if (new Set(list.map(r => r.v)).size < list.length) return toast('有重複的選項名稱');
-    const opts = list.map(r => r.v), abn = abnOk ? list.filter(r => r.abn).map(r => r.v) : [];
-    const b = optGet(g, true), same = JSON.stringify(opts) === JSON.stringify(b.opts) && JSON.stringify([...abn].sort()) === JSON.stringify(b.abn.filter(v => b.opts.includes(v)).sort());
+    const opts = list.map(r => r.v), abn = abnOk ? list.filter(r => r.abn).map(r => r.v) : [], env = envOk ? list.filter(r => r.abn).map(r => r.v) : null;
+    const b = optGet(g, true), same = JSON.stringify(opts) === JSON.stringify(b.opts) && JSON.stringify([...abn].sort()) === JSON.stringify(b.abn.filter(v => b.opts.includes(v)).sort())
+      && (!envOk || JSON.stringify([...env].sort()) === JSON.stringify(ENV_TAGS.filter(v => opts.includes(v)).sort()));
     const all = { ...((await dbGet('kv', 'logOpts').catch(() => null)) || {}) };
-    if (same) delete all[g]; else all[g] = { opts, abn };
+    if (same) delete all[g]; else all[g] = { opts, abn, ...(env ? { env } : {}) };
     await dbPut('kv', all, 'logOpts');
     applyLogOpts(all);
     const ren = {}; list.forEach(r => { if (r.orig && r.orig !== r.v) ren[r.orig] = r.v; });
@@ -609,7 +613,7 @@ async function viewLog(q, wrap = {}) {
       h += `<a class="logrow ${abn && !isAbn && e.type !== 'symptom' ? 'abn' : ''}" ${attrs}><span class="evi">${evIconHTML(e)}</span><div class="lmain">
         <div class="row-between"><b class="lhd"><span class="lht">${e.type === 'custom' && hd.head ? esc(hd.head) : `${t.label}紀錄${hd.head ? `（${esc(hd.head)}）` : ''}`}</span>${chip ? ' ' + chip : ''}</b><span class="muted small">${showTime() ? e.time || '' : ''}</span></div>
         ${line2 ? `<div${e.type === 'weight' ? ' class="lnum"' : e.type === 'visit' ? ' class="lsub"' : ''}>${esc(hd.rest) || (hd.head ? '' : `<span class="muted">${mediaOf[e.id] ? `附件 ${mediaOf[e.id].length} 個` : '—'}</span>`)}${abn && !isAbn && e.type !== 'symptom' ? ' <span class="badge bad">異常</span>' : ''}${e.isRange ? `<span class="muted small"> · 到 ${e.endDate ? fmtDate(e.endDate) : '持續中'}</span>` : ''}</div>` : ''}
-        ${e.type === 'visit' ? '' : noteLine(e).replace('class="muted clamp"', 'class="muted small clamp"') + mediaStrip(mediaOf[e.id])}
+        ${e.type === 'visit' ? '' : noteLine(e).replace('class="muted clamp"', 'class="muted small clamp"') + (showThumbs() ? mediaStrip(mediaOf[e.id]) : '')}
         ${isAbn && visitAfterAbn(e, events) ? `<div class="lvisit">${ic('hospital', 'ic-s')} ${fmtMD(visitAfterAbn(e, events).date)} 看診${visitName(visitAfterAbn(e, events)) ? '・' + esc(visitName(visitAfterAbn(e, events))) : ''}</div>` : ''}</div></a>`;
     }
   }

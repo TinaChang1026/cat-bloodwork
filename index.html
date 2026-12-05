@@ -44,6 +44,12 @@ window.applyTheme = function () {
   }
 };
 applyTheme();
+/* v330 文字大小（這支手機的 localStorage catlab-fs：s 較小、l 較大）：整個 app 一起縮放，大標、內文、小字比例不變 */
+window.applyFs = function () {
+  var f = ''; try { f = localStorage.getItem('catlab-fs') || ''; } catch (e) {}
+  if (f === 's' || f === 'l') document.documentElement.setAttribute('data-fs', f); else document.documentElement.removeAttribute('data-fs');
+};
+applyFs();
 </script>
 </head>
 <body>

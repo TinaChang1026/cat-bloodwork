@@ -2236,3 +2236,13 @@ form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄�
 .mtabs a { flex: 1; text-align: center; padding: 11px 0 12px; font-size: 17px; border-bottom-width: 3px; }
 .mtabs a.on { font-weight: 500; color: var(--accent-ink); border-color: var(--accent); }
 @media (prefers-color-scheme: dark) { .mtabs a.on { color: var(--accent-ink); } }
+
+/* v330 偏好設定 */
+html[data-fs=s] { -webkit-text-size-adjust: 92%; text-size-adjust: 92%; }
+html[data-fs=l] { -webkit-text-size-adjust: 112%; text-size-adjust: 112%; }
+.hsec .grip { color: var(--text-2); margin-right: 10px; display: inline-flex; }
+.hsec .grip .ic { width: 18px; height: 18px; }
+.todaygrid.n1 { grid-template-columns: 1fr; } .todaygrid.n2 { grid-template-columns: repeat(2, 1fr); } .todaygrid.n3 { grid-template-columns: repeat(3, 1fr); }
+.optabn.env.on { background: var(--icon-bg); color: var(--accent-ink); border-color: var(--accent); }
+.day .dic.icm { gap: 0; min-height: 12px; }
+button.setrow { width: 100%; text-align: left; background: none; border: 0; font: inherit; color: inherit; }

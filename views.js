@@ -309,6 +309,8 @@ async function tabOverview(ctx) {
   const { cat, reports, events } = ctx, t0 = today(), wu = await weightUnit();
   const last = reports.filter(isBloodReport).pop() || reports[reports.length - 1];
   let h = '';
+  const cfg = typeof PREFS !== 'undefined' ? PREFS.homeCfg : { order: ['stats', 'attn', 'today', 'todo', 'abn', 'recent'], hidden: ['abn'], todoN: 3, recentN: 3, today: ['diet', 'water', 'urine', 'stool'] };
+  const parts = {}, put = k => { parts[k] = h; h = ''; };   // v330 各區塊先分開組好，最後依「貓咪首頁」設定的順序與顯示組合
   // ① 最新體重｜最近檢驗
   const ws = seriesOf(ctx, 'WEIGHT'), lw = ws[ws.length - 1], pw = ws[ws.length - 2];
   const dw = lw && pw ? lw.num - pw.num : null;
@@ -322,7 +324,7 @@ async function tabOverview(ctx) {
       <div class="muted small ell">${esc(repTitle(last))}${clinicOf(last) ? '・' + esc(clinicOf(last)) : ''}</div>
       <div>${badgeHTML(last)}</div></a>`
     : `<a class="card stat" href="#/report/new?cat=${cat.id}"><div class="muted small">最近檢驗</div><div class="sv muted">—</div><div class="small acc">＋ 新增報告</div></a>`;
-  h += `<div class="ovstats">${wCard}${rCard}</div>`;
+  h += `<div class="ovstats">${wCard}${rCard}</div>`; put('stats');
   // 最近檢驗需要注意的項目（小字是和上一次相比的變化）
   if (last) {
     const abn = ctx.items.filter(i => flagOf(last.values?.[i.key], rngOf(last, i.key)));
@@ -331,15 +333,17 @@ async function tabOverview(ctx) {
       return `<span class="chip flag-${f}" data-gloss="${esc(i.key)}">${esc(i.abbr)} ${esc(last.values[i.key])}${flagMark(f)}${d ? `<small>${d}</small>` : ''}</span>`;
     }).join('')}</div></div>`;
   }
+  put('attn');
   // ② 今日紀錄：點一下直接開快速記錄
   const todays = events.filter(e => e.date === t0);
   h += `<div class="sec row-between"><span>今日紀錄</span><a href="#/rec?sec=daily&cat=${cat.id}">歷史紀錄 ›</a></div>
-    <div class="todaygrid">${['diet', 'water', 'urine', 'stool'].map(k => {
+    <div class="todaygrid n${cfg.today.length}">${cfg.today.filter(k => EVENT_TYPES.some(t => t.k === k)).map(k => {
       const t = evType(k), list = todays.filter(e => e.type === k).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
       const lt = list.length ? list[list.length - 1].time : '';
       return `<button type="button" class="tday ${list.length ? 'has' : ''}" data-logadd="${k}" data-cat="${cat.id}"><span class="evi">${icOf(t.icon)}</span>
         <b>${t.label}</b><small>${list.length ? `${list.length} 次${lt ? '・' + lt : ''}` : '尚未紀錄'}</small></button>`;
     }).join('')}</div>`;
+  put('today');
   // ③ 近期事項（v304 由「近期照護事項」改名）：下次血檢、疫苗／驅蟲、用品的定期照護（適用這隻貓或沒指定貓的）。每一項都有「標記完成」，可以提早做
   const todo = [];
   // v213 下次回診：最近一次看診有填下次回診才列出；之後再記一筆看診就算完成
@@ -350,7 +354,7 @@ async function tabOverview(ctx) {
   (await dbAll('supplies')).filter(s => isCare(s) && nextCycle(s) && (!(s.catIds || []).length || s.catIds.includes(cat.id)))
     .forEach(s => todo.push({ date: nextCycle(s), icon: s.icon || 'cycle', title: s.name, sub: (s.catIds || []).length ? '定期事項' : '定期事項・共用', done: c => `<button type="button" class="btn ${c} sm" data-caredone="${s.id}">標記完成</button>` }));
   todo.sort((a, b) => a.date.localeCompare(b.date));
-  const soon = todo.slice(0, 3);   // v305 只列最近 3 項
+  const soon = todo.slice(0, cfg.todoN || 3);   // v305 只列最近幾項（v330 筆數可在設定改）
   const row = x => { const n = daysBetween(t0, x.date);
     return `<div class="todo ${n < 0 ? 'bad' : n <= 3 ? 'warn' : ''}"><span class="evi">${icOf(x.icon)}</span>
       <div class="tmain"><b>${esc(x.title)}</b><div class="muted small">${fmtDate(x.date)}・${esc(x.sub)}</div></div>
@@ -358,11 +362,18 @@ async function tabOverview(ctx) {
   // v305 拿掉「＋ 疫苗／＋ 點藥」、「之後還有 N 項」、設定血檢間隔與加入行事曆的說明列；沒有事項時不顯示這一區
   if (soon.length) h += `<div class="sec row-between"><span>近期事項</span><a href="#/supplies?tab=care">管理 ›</a></div>
     <div class="card todos">${soon.map(row).join('')}</div>`;
+  put('todo');
+  // v330 最近異常（預設不顯示，設定 → 貓咪首頁 打開）：最近 30 天的異常紀錄
+  const abnL = events.filter(e => e.date <= t0 && e.date >= addDays(t0, -30) && isAbnEvent(e)).slice(-3).reverse();
+  if (abnL.length) h += `<div class="sec row-between"><span>最近異常</span><a href="#/rec?sec=abn&cat=${cat.id}">異常紀錄 ›</a></div><div class="card">${abnL.map(eventRow).join('')}</div>`;
+  put('abn');
   // ④ 重點項目趨勢：v304 移除（趨勢在「紀錄 → 分析」看）
   // ⑤ 最近紀錄（今天的飲食、飲水、尿尿、便便已經在上面）
-  const recent = events.filter(e => e.date <= t0 && !(e.date === t0 && ['diet', 'water', 'urine', 'stool'].includes(e.type))).slice(-3).reverse();
+  const recent = events.filter(e => e.date <= t0 && !(e.date === t0 && !cfg.hidden.includes('today') && cfg.today.includes(e.type))).slice(-(cfg.recentN || 3)).reverse();
   if (recent.length) h += `<div class="sec row-between"><span>最近紀錄</span><a href="${catURL(cat.id, { tab: 'calendar' })}">日曆 ›</a></div>
     <div class="card">${recent.map(eventRow).join('')}</div>`;
+  put('recent');
+  h = cfg.order.filter(k => !cfg.hidden.includes(k)).map(k => parts[k] || '').join('');
   return {
     html: h,
     after() {
