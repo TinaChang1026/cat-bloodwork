@@ -1125,3 +1125,11 @@ function openDatePicker(inp) {
   document.addEventListener('focusin', e => { if (isDate(e.target)) open(e.target); });
   document.addEventListener('keydown', e => { if (isDate(e.target) && !['Tab', 'Escape'].includes(e.key)) e.preventDefault(); }, true);
 })();
+
+// 表單底部的「取消」（v210）＝左上角返回
+document.addEventListener('click', ev => {
+  if (!ev.target.closest('[data-cancel]')) return;
+  ev.preventDefault();
+  const b = $('#back');
+  if (b && !b.hidden && b.getAttribute('href')) b.click(); else history.back();
+});

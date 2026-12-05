@@ -61,14 +61,29 @@ function getPaddle(model) {
   return _paddle[model] ||= (async () => {
     _dl.clear();
     navigator.storage?.persist?.().catch(() => {});   // 請系統不要在空間不足時自動清掉模型
-    _progress(await modelCached(model) ? '載入辨識模型（已存在手機裡，不用網路）…' : '準備下載辨識模型（只有第一次需要）…');
+    const cached = await modelCached(model);
+    _progress(cached ? '載入辨識模型（已存在手機裡，不用網路）…' : '準備下載辨識模型（只有第一次需要）…');
     const { PaddleOCR } = await import(LIB.paddle);
     const [det, rec] = PADDLE_MODELS[model];
-    return PaddleOCR.create({
-      textDetectionModelName: det, textRecognitionModelName: rec, fetch: modelFetch,
-      ortOptions: { backend: 'wasm', wasmPaths: LIB.ort, numThreads: self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1 },
-    });
+    try {
+      return await PaddleOCR.create({
+        textDetectionModelName: det, textRecognitionModelName: rec, fetch: modelFetch,
+        ortOptions: { backend: 'wasm', wasmPaths: LIB.ort, numThreads: self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1 },
+      });
+    } catch (e) {
+      // 存在手機裡的模型載入失敗：多半是上次下載中斷、檔案不完整，清掉讓下次重新下載（v210）
+      if (cached) { await dropModelCache(model); e.message = `${e.message || e}（已清除手機裡的模型，下次會重新下載）`; }
+      throw e;
+    }
   })().catch(e => { delete _paddle[model]; throw e; });
+}
+async function dropModelCache(model) {
+  try { const c = await caches.open(MODEL_CACHE); await Promise.all(PADDLE_MODELS[model].map(n => c.delete(modelURL(n), { ignoreVary: true }))); } catch {}
+}
+// 辨識失敗後放掉這個引擎（釋放記憶體），換下一個引擎時才不會兩個模型同時佔著記憶體
+function dropPaddle(model) {
+  const p = _paddle[model]; delete _paddle[model];
+  p?.then(o => { try { o?.dispose?.(); } catch {} }).catch(() => {});
 }
 // PaddleOCR 的結果是一個個文字框（座標＋文字＋信心分數），依高度排成一列一列
 function paddleRows(items) {
@@ -100,13 +115,17 @@ const OCR_ENGINES = {
   p6t: '快速（PaddleOCR v6 tiny，第一次下載約 45 MB）',
   tess: '舊版（Tesseract，準確率較低）',
 };
-let ocrEngine = 'p6s', _usedEngine = '', _lowMem = false;   // _lowMem：省記憶體模式（v195，App 被系統關掉後重試用）
+let ocrEngine = 'p6s', _usedEngine = '', _lowMem = false, _ocrErrs = [];   // _ocrErrs：這次各引擎失敗的原因（顯示在確認結果，方便找問題）   // _lowMem：省記憶體模式（v195，App 被系統關掉後重試用）
 async function ocrWithFallback(canvas, mode) {
   const chain = ocrEngine === 'tess' ? ['tess'] : ocrEngine === 'p6t' ? ['p6t', 'tess'] : ['p6s', 'p6t', 'tess'];
   let lastErr;
   for (const eng of chain) {
     try { const t = await ocrCanvas(canvas, mode, eng); _usedEngine = eng; return t; }
-    catch (e) { console.warn('OCR 引擎失敗', eng, e); lastErr = e; if (eng !== 'tess') _progress('改用另一個辨識引擎…'); }
+    catch (e) {
+      console.warn('OCR 引擎失敗', eng, e); lastErr = e;
+      _ocrErrs.push(`${{ p6s: 'PaddleOCR', p6t: 'PaddleOCR 快速', tess: 'Tesseract' }[eng]}：${String(e?.message || e).slice(0, 160)}`);
+      if (eng !== 'tess') { dropPaddle(eng); _progress('改用另一個辨識引擎…'); }
+    }
   }
   throw lastErr;
 }
@@ -278,7 +297,7 @@ const isImage = f => (f.type || '').startsWith('image/') || /\.(jpe?g|png|heic|h
 
 // 回傳 { att: 要附在報告上的檔案, text: 讀到的文字或 null }
 async function processFile(file, autoRead, onProgress, mode = 'blood', engine = 'auto', low = false) {
-  _lowConf = []; _usedEngine = ''; _lowMem = low;
+  _lowConf = []; _usedEngine = ''; _lowMem = low; _ocrErrs = [];
   try { return await processFile1(file, autoRead, onProgress, mode, engine, low); } finally { _lowMem = false; }
 }
 async function processFile1(file, autoRead, onProgress, mode, engine, low) {
@@ -317,7 +336,7 @@ async function processFile1(file, autoRead, onProgress, mode, engine, low) {
         text += t + '\n';
       }
     }
-    return { att: { kind: 'pdf', name, blob: new Blob([file], { type: 'application/pdf' }), previews }, text: autoRead ? text : null, ocr: usedOcr, low: _lowConf, engine: _usedEngine };
+    return { att: { kind: 'pdf', name, blob: new Blob([file], { type: 'application/pdf' }), previews }, text: autoRead ? text : null, ocr: usedOcr, low: _lowConf, engine: _usedEngine, errs: _ocrErrs.slice() };
   }
   if (isImage(file)) {
     _progress('處理照片…');
@@ -327,10 +346,16 @@ async function processFile1(file, autoRead, onProgress, mode, engine, low) {
       const c = await imageToCanvas(file, low ? 1600 : 2400);
       try { text = await run(c, mode); } finally { c.width = c.height = 0; }   // 辨識完馬上釋放畫布
     }
-    return { att: { kind: 'image', name, blob }, text, ocr: true, low: _lowConf, engine: _usedEngine };
+    return { att: { kind: 'image', name, blob }, text, ocr: true, low: _lowConf, engine: _usedEngine, errs: _ocrErrs.slice() };
   }
   const text = await file.text();
   return { att: { kind: 'file', name, blob: new Blob([file], { type: file.type || 'text/plain' }) }, text: autoRead ? text : null };
+}
+
+// 照片讀出來的文字像 PCR／外送檢驗（病原、陰性陽性、Ct），而且幾乎沒有血檢數值（v210）
+const PCR_HINT = /PCR|Mycoplasma|haemo|real-?time|陰性|陽性|Negative|Positive|Not Detected|病原|Ct\b/i;
+function looksPcr(text, pr) {
+  return PCR_HINT.test(text || '') && Object.values(pr?.values || {}).filter(v => /\d/.test(v)).length < 3;
 }
 
 /* ---------- 從文字找出項目與數值 ---------- */
@@ -568,12 +593,12 @@ function parseReport(text, items, opts = {}) {
 /* ---------- 外送檢驗、PCR、快篩：一列「項目 … 陰性／陽性」 ---------- */
 // 不同檢驗所寫法不同，用關鍵字對到同一個名稱，方便跨報告追蹤
 const PATHOGENS = [
-  { name: '血巴東體 M. haemofelis（俄亥俄州型）', kw: ['HAEMOFELIS', '俄亥俄', '亥俄州', '俄州型', 'MHF'] },
-  { name: '血巴東體 M. haemominutum（加州型）', kw: ['HAEMOMINUTUM', '加州型', 'CMHM'] },
+  { name: '血巴東體 M. haemofelis（俄亥俄州型）', kw: ['HAEMOFELIS', 'AEMOFELIS', 'EMOFELIS', '俄亥俄', '亥俄州', '俄州型', 'MHF', 'FE0003-2', 'E0003-2', 'E0003.2'] },
+  { name: '血巴東體 M. haemominutum（加州型）', kw: ['HAEMOMINUTUM', 'AEMOMINUTUM', 'EMOMINUTUM', '加州型', 'CMHM', 'FE0003-1', 'E0003-1', 'E0003.1'] },
   { name: '血巴東體 M. turicensis', kw: ['TURICENSIS', 'CMT'] },
-  { name: '貓巴貝氏蟲 Babesia', kw: ['巴貝', '貝氏蟲', '巴貝氏蟲', 'BABESIA'] },
-  { name: '萊姆病 Borrelia', kw: ['萊姆', '姆病', 'BORRELIA', 'LYME'] },
-  { name: '庫姆氏檢測 Coombs', kw: ['庫姆', '姆氏檢', 'COOMBS'] },
+  { name: '貓巴貝氏蟲 Babesia', kw: ['巴貝', '貝氏蟲', '巴貝氏蟲', 'BABESIA', 'FE0029'] },
+  { name: '萊姆病 Borrelia', kw: ['萊姆', '姆病', 'BORRELIA', 'LYME', 'FE0002'] },
+  { name: '庫姆氏檢測 Coombs', kw: ['庫姆', '姆氏檢', 'COOMBS', 'FE0021'] },
   { name: '貓瘟 FPV', kw: ['貓瘟', 'PANLEUKOPENIA', 'FPV', 'PARVO'] },
   { name: '杯狀病毒 FCV', kw: ['杯狀', 'CALICI', 'FCV'] },
   { name: '疱疹病毒 FHV-1', kw: ['疱疹', '皰疹', 'HERPES', 'FHV'] },
@@ -594,9 +619,9 @@ const PATHOGENS = [
 ];
 // 照片 OCR 常把 N 讀成「\ | /」、i 讀成「1 l !」、g 讀成 q：「\egative」「Negatlve」也算
 const RESULT_RE = /(弱陽性|陽性|陰性|NOT\s*DETECTED|DETECTED|[N\\|\/]?E[GQ]AT[I1L!]VE|P?OS[I1L!]T[I1L!]VE|ABNORMAL|NORMAL|NEG|POS)\s*[|\]】)]*\s*$/i;
-const SPECIMEN = /(全血|血清|血漿|糞便|尿液|拭子|口腔|眼結膜|鼻腔|胸水|腹水|組織)/;
+const SPECIMEN = /(全血|金血|血清|血漿|糞便|尿液|拭子|口腔|眼結膜|鼻腔|胸水|腹水|組織)/;
 function normalizeResult(r) {
-  const u = r.toUpperCase().replace(/\s/g, '');
+  const u = r.toUpperCase().replace(/\s/g, '').replace(/^[險陸隱]性$/, '陰性');   // OCR 把「陰」讀錯（v210）
   if (u === '弱陽性') return '弱陽性';
   if (/陽|POS|OSIT|^DETECTED|ABNORMAL/.test(u) && !/NOT/.test(u)) return '陽性';
   if (u === 'NORMAL') return '正常';
@@ -610,14 +635,15 @@ function kwHit(U, kw) {
   return false;
 }
 const EX_FIX = { 猫: '貓', 莱: '萊', 蠢: '蟲', 毒: '蟲', 检: '檢', 测: '測', 验: '驗', 东: '東', 钱: '俄', 疯: '瘟', 搜: '滋' };
-const RES_STRONG = /(弱陽性|陽性|陰性|NOT\s*DETECTED|DETECTED|[N\\|\/]?E[GQ]AT[I1L!]VE|P?OS[I1L!]T[I1L!]VE|NEG|POS)(?![A-Z])/i;
+const RES_STRONG = /(弱陽性|陽性|陰性|[險陸隱]性|NOT\s*DETECTED|DETECTED|[N\\|\/]?E[GQ]AT[I1L!]VE|P?OS[I1L!]T[I1L!]VE|NEG|POS)(?![A-Z])/i;
 const RES_WEAK = /(異常|正常|ABNORMAL|NORMAL)(?![A-Z])/i;
 const EX_JUNK = s => /[:：]/.test(s) || /^\d/.test(s) || /^[<>≤≥]?\s*[\d.,]+\s*([xX×*]\s*10\S*)?\s*%?$/.test(s) || /^[ACGT]\s*\/\s*[ACGT]$/.test(s)
   || /^(抗原|抗體|全血|血清|血漿|糞便|尿液|N|Z|CT|單位|結果|參考值)$/i.test(s) || /^[<>≤≥]\s*\d/.test(s) || SPECIMEN.test(s) && s.length <= 4;
 function parseExtras(text) {
-  const out = [], seen = new Set();
-  for (const raw of text.split(/\r?\n/)) {
+  const out = [], seen = new Set(), lines = text.split(/\r?\n/);
+  for (const [li, raw] of lines.entries()) {
     let line = normalizeLine(raw).replace(/[_~]/g, ' ').replace(/./g, c => EX_FIX[c] || ZH_FIX[c] || c).trim();
+    line = line.replace(/([陰陽險陸隱])\s+性/g, '$1性');   // 「陰 性」
     const cols = /\S\s{2,}\S/.test(line);              // PaddleOCR：欄位之間是兩個空白
     if (!cols) line = line.replace(/([一-鿿])\s+(?=[一-鿿])/g, '$1');   // Tesseract：中文字之間的空白
     if (line.length > 110 || /若為|表示|僅提供|不作為|請勿|說明|偏限|侷限/.test(line)) continue;   // 說明文字
@@ -627,7 +653,12 @@ function parseExtras(text) {
     if (r < 0) { r = segs.findIndex(x => RES_WEAK.test(x) && x.length <= 8); weak = true; }
     if (r <= 0) continue;
     const before = segs.slice(0, r).join(' '), U = before.toUpperCase();
-    const pg = PATHOGENS.find(p => p.kw.some(k => kwHit(U, k)));
+    // 中文字之間有空白（「加 州 型」）也要認得；拉丁學名常換到下一行（「haemofelis」）（v210）
+    // 往下看最多 3 行（遇到下一個結果就停）：只認拉丁學名與檢驗代碼
+    const U2 = U.replace(/\s/g, '');
+    let nx = '';
+    for (let j = li + 1; j <= li + 3 && j < lines.length && !RES_STRONG.test(lines[j]); j++) nx += lines[j].toUpperCase().replace(/\s/g, '');
+    const pg = PATHOGENS.find(p => p.kw.some(k => kwHit(U, k) || kwHit(U2, k))) || (nx && PATHOGENS.find(p => p.kw.some(k => /^[A-Z0-9.\-]{6,}$/.test(k) && nx.includes(k))));
     if (weak && !pg) continue;                         // 「正常」只有在檢驗項目認得時才算（理學檢查的「視力 正常」不要）
     let result = normalizeResult(segs[r].match(weak ? RES_WEAK : RES_STRONG)[1]);
     if (weak) result = result === '陽性' ? '陽性' : '陰性';   // 快篩寫「正常」＝陰性

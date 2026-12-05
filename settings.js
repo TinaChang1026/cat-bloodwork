@@ -183,7 +183,7 @@ async function viewRangeSettings() {
     <p class="muted" style="margin:4px 2px 12px">新報告會帶入這裡的範圍（下限／上限），已存的報告不受影響。留空的項目各儀器差異大，以報告上的範圍為準（自動辨識時會一併讀入）。</p>
     ${rows}
     <div class="btnrow" style="margin-bottom:16px"><button id="reset" class="btn tint">還原預設範圍</button></div>
-    <div class="savebar"><button id="saveR" class="btn primary">儲存範圍修改</button></div>
+    <div class="savebar"><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button id="saveR" class="btn primary">儲存</button></div></div>
     <div class="card"><h2>新增自訂項目</h2>
       <form id="addf">
         <label class="field"><span>縮寫 *（例：UPC）</span><input name="abbr" required></label>

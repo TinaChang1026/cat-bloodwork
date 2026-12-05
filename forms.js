@@ -50,7 +50,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     <div class="field" id="emedia"></div>
     </div>
     ${id ? `<button type="button" id="del" class="btn danger block delbtn">刪除這筆紀錄</button>` : ''}
-    <div class="savebar"><button class="btn primary">儲存</button></div>
+    <div class="savebar"><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary">儲存</button></div></div>
   </form>`, { title: `${c.name} · ${id ? '編輯事件' : '新增事件'}`, back });
   const f0 = $('#f');
   const media = mediaField($('#emedia'), id ? await dbByIdx('photos', 'reportId', e.id) : [], e.id);
@@ -409,7 +409,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       </div>
       <div id="exBottom">${extrasCard}</div>
       ${id ? `<button type="button" id="del" class="btn danger block delbtn">刪除這份報告</button>` : ''}
-      <div class="savebar"><button class="btn primary" id="savebtn">儲存報告</button></div>
+      <div class="savebar"><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary" id="savebtn">儲存</button></div></div>
     </section>
   </form>`, { title: `${ctx.cat.name} · ${id ? '編輯報告' : '新增報告'}`, back: id ? `#/report/${id}` : catURL(r.catId) });
 
@@ -671,7 +671,8 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       }
     }
     const mode = blood() ? 'blood' : 'zh';
-    let found = [], exFound = [], dateFound = null, failed = [], srcEngine = '';
+    let found = [], exFound = [], dateFound = null, failed = [], srcEngine = '', errs = [], toPcr = false;
+    const lowMem = low;
     keepAwake(true);
     if (!id) { progMsg('保存草稿…'); pending = { files: files.map(f => ({ blob: new Blob([f], { type: f.type || '' }), name: f.name || '', type: f.type || '' })), auto, tries }; await saveNow(); }
     if (auto) lsSet(OCR_RUN, JSON.stringify({ cat: r.catId, at: Date.now(), low }));   // 辨識中：App 被系統關掉時，下次打開看得到
@@ -683,9 +684,22 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
           const res = await processFile(f, auto, progMsg, mode, low ? 'tess' : 'auto', low);
           added.push({ id: uid(), ...res.att });
           drawPhotos();
+          errs.push(...(res.errs || []));
           if (res.text) {
-            const pr = parseOcrText(res.text, items);
+            let pr = parseOcrText(res.text, items);
             if (res.engine) srcEngine = res.engine;
+            // 選的是血液檢查，讀出來卻像 PCR／外送報告（v210）：舊版辨識只讀英文，改用中文辨識再讀一次；
+            // 數值項目多半是誤讀（「Page 1/1」→ PHOS 1），只留陰性／陽性；使用者沒自己選過類型就改成 PCR
+            if (mode === 'blood' && looksPcr(res.text, pr)) {
+              if (res.engine === 'tess') {
+                progMsg('看起來是 PCR／外送報告，改用中文辨識…');
+                const r2 = await processFile(f, true, progMsg, 'zh', 'tess', lowMem).catch(e => { errs.push(`中文辨識：${e.message}`); return null; });
+                if (r2?.text) res.text = r2.text + '\n' + res.text;
+              }
+              pr = parseOcrText(res.text, items);
+              Object.keys(pr.values).forEach(k => { if (!items.find(i => i.key === k)?.qual) delete pr.values[k]; });
+              if (!kindTouched && !q.get('kind')) toPcr = true;
+            }
             // 外送／PCR 報告：一列「項目 … 陰性／陽性」
             parseExtras(res.text).forEach(x => {
               if (x.item && !pr.values[x.item]) { pr.values[x.item] = x.result; return; }   // FIV、FeLV 放進內建項目
@@ -718,6 +732,8 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     setDate(dateFound, total > 0);
     let msg = total ? '' : '找不到可辨識的內容，檔案已附上。可以手動輸入，或直接儲存只留存檔案。';
     if (failed.length) msg += `<div class="w">失敗：${failed.map(esc).join('、')}。可以再選一次重新辨識。</div>`;
+    if (toPcr) { $('select[name=kind]').value = 'pcr'; onKind(); msg += '<div>內容像 PCR／傳染病檢驗，類型已改成「PCR／傳染病」，不對的話可以在上面改回來。</div>'; }
+    if (errs.length && srcEngine === 'tess' && ocrEngine !== 'tess') msg += `<div class="muted small">辨識引擎的錯誤訊息（回報問題時可以截圖給我）：${[...new Set(errs)].map(esc).join('；')}</div>`;
     setStatus(msg);
     finishImport(low ? 'Tesseract（省記憶體模式）' : srcEngine === 'tess' && ocrEngine !== 'tess' ? 'Tesseract（改用舊版）' : { p6s: 'PaddleOCR', p6t: 'PaddleOCR（快速）', tess: 'Tesseract' }[srcEngine] || 'OCR', found.length);
   };

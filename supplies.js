@@ -773,7 +773,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
 
     ${isNew ? '' : `${s.expiry ? `<div class="btnrow"><button type="button" class="btn tint" id="ics">${ic('calendar')} 最早到期日加入行事曆</button></div>` : ''}
       <button type="button" id="del" class="btn danger block delbtn">刪除這個品項</button>`}
-    <div class="savebar"><span id="savehint"></span><button class="btn primary" id="savebtn">儲存</button></div>
+    <div class="savebar"><span id="savehint"></span><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary" id="savebtn">儲存</button></div></div>
   </form>`, { title: isNew ? '新增用品' : '編輯用品', back: '#/supplies' });
 
   const f = $('#f'), el = n => f.elements.namedItem(n);
@@ -1045,7 +1045,7 @@ function careForm(s, isNew, cats, q) {
     ${isNew ? '' : `${hist.length ? `<div class="card" style="margin-top:12px"><div class="flabel" style="margin-top:0">完成紀錄</div>${hist.map(x => `<div class="hrow"><b>${sDate(x.date)}</b>
         <span class="muted small">${[(x.used || []).map(u => `${esc(u.name)} ${fmtNum(u.qty)}`).join('、'), esc(x.note || '')].filter(Boolean).join('・')}</span></div>`).join('')}</div>` : ''}
       <button type="button" id="del" class="btn danger block delbtn">刪除這個事項</button>`}
-    <div class="savebar"><span id="savehint"></span><button class="btn primary">儲存</button></div>
+    <div class="savebar"><span id="savehint"></span><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary">儲存</button></div></div>
   </form>`, { title: isNew ? '新增日常管理事項' : '編輯日常管理事項', back: '#/supplies?tab=care' });
 
   const f = $('#f'), el = n => f.elements.namedItem(n);

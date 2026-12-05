@@ -85,7 +85,7 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     <label class="field"><span>備註<em class="opt">選填</em></span><textarea name="note" placeholder="病史、用藥等">${esc(c.note)}</textarea></label>
     </div>
     ${id ? `<button type="button" id="del" class="btn danger block delbtn">刪除這隻貓和所有資料</button>` : ''}
-    <div class="savebar"><button class="btn primary">儲存</button></div>
+    <div class="savebar"><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary">儲存</button></div></div>
   </form>`, { title: id ? '編輯貓咪' : '新增貓咪', back: fromHome ? '#/?edit=1' : fromInfo ? `#/cat/${id}/info` : id ? catURL(id) : '#/' });
   const drawAv = () => {
     $('#av').innerHTML = avatarHTML({ ...c, name: $('input[name=pet_nm]').value || c.name || '?', photo }, 96);

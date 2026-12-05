@@ -1782,3 +1782,8 @@ b, strong, h1, h2, h3, h4, h5, h6, th, summary, optgroup { font-weight: 500; -we
 .logrow .lmain > div.lnum { font-size: 16px; }
 /* v209 日常管理完成時記到哪隻貓 */
 .reccats { margin-top: 2px; }
+
+/* v210 表單底部：左取消、右儲存 */
+.savebar .sbbtns { display: flex; gap: 12px; }
+.savebar .sbbtns .btn { flex: 1; width: auto; }
+.savebar .sbbtns .btn.primary { flex: 2; }
