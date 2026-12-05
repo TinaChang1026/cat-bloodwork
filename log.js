@@ -272,7 +272,7 @@ async function viewLog(q, wrap = {}) {
       const e = x.e, t = evType(e.type), abn = isAbnEvent(e);
       const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : e.type === 'weight' ? `href="${catURL(e.catId, { tab: 'weight', edit: e.id })}"` : `href="#/event/${e.id}"`;
       h += `<a class="logrow ${abn ? 'abn' : ''}" ${attrs}><span class="evi">${icOf(t.icon)}</span><div class="lmain">
-        <div class="row-between"><b>${t.label}紀錄 ${chip}</b><span class="muted small">${e.time || ''}</span></div>
+        <div class="row-between"><b>${t.label}紀錄 ${chip}</b><span class="muted small">${showTime() ? e.time || '' : ''}</span></div>
         <div${e.type === 'weight' ? ' class="lnum"' : ''}>${esc(evSummary(e)) || `<span class="muted">${mediaOf[e.id] ? `附件 ${mediaOf[e.id].length} 個` : '—'}</span>`}${abn ? ' <span class="badge bad">異常</span>' : ''}${e.isRange ? `<span class="muted small"> · 到 ${e.endDate ? fmtDate(e.endDate) : '持續中'}</span>` : ''}</div>
         ${noteLine(e).replace('class="muted clamp"', 'class="muted small clamp"')}${mediaStrip(mediaOf[e.id])}</div></a>`;
     }

@@ -88,6 +88,8 @@ async function viewSettings(sub) {
       <div class="setbtn" style="padding-top:0"><select id="ocrEng" class="kindsel" style="width:100%">${Object.entries(OCR_ENGINES).map(([k, l]) => `<option value="${k}" ${k === eng ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div class="setrow"><span class="seti">${ic('hospital')}</span><span class="settx"><b>顯示醫院名稱</b><small>在檢查報告列表、報告詳情與日曆顯示醫院名稱</small></span>
         <label class="switch"><input type="checkbox" id="clinicOn" ${lsGet(CLINIC_KEY) === '1' ? 'checked' : ''} aria-label="顯示醫院名稱"><span></span></label></div>
+      <div class="setrow"><span class="seti">${ic('clock')}</span><span class="settx"><b>紀錄顯示時間</b><small>在紀錄列表的每一筆右上角顯示幾點幾分</small></span>
+        <label class="switch"><input type="checkbox" id="timeOn" ${showTime() ? 'checked' : ''} aria-label="紀錄顯示時間"><span></span></label></div>
       ${setRow({ id: 'fwprev', icon: 'contrast', title: '字重預覽（試用）', sub: '比較 5 種分層粗細（大標＞項目＞按鈕），每一頁都能看，選定後才會正式改' })}
       ${setRow({ href: '#/settings/diag', icon: 'alert', title: '問題回報與診斷', sub: (n => n ? `最近 7 天有 ${n} 筆問題紀錄` : '錯誤紀錄、辨識測試、複製回報內容')(diagAll().filter(x => Date.now() - x.at < 7 * 864e5).length) })}
       ${setRow({ href: '#/settings/ranges', icon: 'list', title: '預設參考範圍', sub: '新報告帶入的下限、上限與自訂項目' })}
@@ -110,6 +112,7 @@ async function viewSettings(sub) {
   $('#files').onclick = () => openFilesSheet();
   bindDropboxCard();
   if (s.notice) setTimeout(() => dbxSave({ notice: null }), 1000);
+  $('#timeOn').onchange = e => { try { e.target.checked ? localStorage.setItem(TIME_KEY, '1') : localStorage.removeItem(TIME_KEY); } catch {} };
   $('#clinicOn').onchange = e => { try { e.target.checked ? localStorage.setItem(CLINIC_KEY, '1') : localStorage.removeItem(CLINIC_KEY); } catch {} };
   $('#fwprev').onclick = () => fwpSet(lsGet(FWP_KEY) || 'A');
   $('#icsall').onclick = exportReminderICS;
