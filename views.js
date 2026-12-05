@@ -351,16 +351,14 @@ async function tabOverview(ctx) {
   (await dbAll('supplies')).filter(s => isCare(s) && nextCycle(s) && (!(s.catIds || []).length || s.catIds.includes(cat.id)))
     .forEach(s => todo.push({ date: nextCycle(s), icon: s.icon || 'cycle', title: s.name, sub: (s.catIds || []).length ? '日常管理' : '日常管理・共用', done: c => `<button type="button" class="btn ${c} sm" data-caredone="${s.id}">已完成</button>` }));
   todo.sort((a, b) => a.date.localeCompare(b.date));
-  const soon = todo.filter(x => daysBetween(t0, x.date) <= 30), later = todo.filter(x => !soon.includes(x));
+  const soon = todo.slice(0, 3);   // v305 只列最近 3 項
   const row = x => { const n = daysBetween(t0, x.date);
     return `<div class="todo ${n < 0 ? 'bad' : n <= 3 ? 'warn' : ''}"><span class="evi">${icOf(x.icon)}</span>
       <div class="tmain"><b>${esc(x.title)}</b><div class="muted small">${fmtDate(x.date)}・${esc(x.sub)}</div></div>
       <span class="tact"><span class="tdays">${n < 0 ? `過了 ${-n} 天` : n === 0 ? '今天' : `${n} 天後`}</span>${x.done(n <= 3 ? 'primary' : 'tint')}</span></div>`; };
-  h += `<div class="sec row-between"><span>近期事項</span><span><a href="#/event/new?cat=${cat.id}&type=vaccine">＋ 疫苗</a>　<a href="#/event/new?cat=${cat.id}&type=deworm">＋ 點藥</a></span></div>
-    <div class="card todos">${soon.length ? soon.map(row).join('') : `<div class="muted small" style="padding:4px 0">30 天內沒有待辦事項</div>`}
-    ${later.length ? `<details class="tlater"><summary class="muted small">之後還有 ${later.length} 項</summary>${later.map(row).join('')}</details>` : ''}
-    ${!due ? `<div class="muted small tnote">${reports.length ? `<a href="#/cat/${cat.id}/edit">設定血檢間隔</a>，就會算出下次血檢日期` : '輸入第一份報告後，可以設定多久回診抽血一次'}</div>` : ''}
-    ${due ? `<button type="button" class="linkbtn small tnote" id="ics">${ic('calendar', 'ic-s')} 下次血檢加入行事曆</button>` : ''}</div>`;
+  // v305 拿掉「＋ 疫苗／＋ 點藥」、「之後還有 N 項」、設定血檢間隔與加入行事曆的說明列；沒有事項時不顯示這一區
+  if (soon.length) h += `<div class="sec"><span>近期事項</span></div>
+    <div class="card todos">${soon.map(row).join('')}</div>`;
   // ④ 重點項目趨勢：v304 移除（趨勢在「紀錄 → 分析」看）
   // ⑤ 最近紀錄（今天的飲食、飲水、尿尿、便便已經在上面）
   const recent = events.filter(e => e.date <= t0 && !(e.date === t0 && ['diet', 'water', 'urine', 'stool'].includes(e.type))).slice(-3).reverse();
