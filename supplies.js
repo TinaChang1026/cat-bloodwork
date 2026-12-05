@@ -182,7 +182,7 @@ async function viewCarePresets(q) {
 }
 // 日常紀錄類型（#/settings/evtypes?from=）：改名稱、圖案、順序、隱藏；類型本身與功能不變
 async function viewEvTypes(q) {
-  const from = q.get('from') || '', back = /^#\/(rec|cal|cat\/)/.test(from) ? from : '#/settings';
+  const from = q.get('from') || '', back = /^#\/(rec|cal|cat\/|settings)/.test(from) ? from : '#/settings';
   const cfg0 = await dbGet('kv', 'evTypes').catch(() => null), custom = !!(cfg0 && typeof cfg0 === 'object');
   const cfgOf = () => ({ order: EVENT_TYPES.map(t => t.k), hidden: EVENT_TYPES.filter(t => t.hidden).map(t => t.k),
     label: Object.fromEntries(EVENT_TYPES.filter(t => t.label !== BASE_EVENT_TYPES.find(b => b.k === t.k).label).map(t => [t.k, t.label])),

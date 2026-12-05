@@ -34,14 +34,15 @@ async function viewSettings(sub, q = new URLSearchParams()) {
   if (sub === 'order') return viewOrderSettings();
   if (sub === 'evtypes') return viewEvTypes(q);
   if (sub === 'display') return viewDisplaySettings();
+  if (sub === 'lists') return viewListSettings();
+  if (sub === 'lab') return viewLabSettings();
+  if (sub === 'data') return viewDataSettings();
   if (sub === 'ocrtest') return viewOcrTest();
   if (sub === 'diag') return viewDiag();
   if (sub === 'reminders') return viewReminders();
   if (sub === 'trash') return viewTrash();
   const s = await dbxState();
-  const lastExport = await dbGet('kv', 'lastExport').catch(() => null);
-  const eng = (await dbGet('kv', 'ocrEngine').catch(() => null)) || 'p6s';
-  const bOn = await badgeOn();
+  const nAtt = await attentionCount().catch(() => 0);
   const nTrash = await tx('trash', 'readonly', t => t.objectStore('trash').count()).catch(() => 0);
   const linked = !!s.refresh;
   // 備份狀態：連結狀態和「資料是不是都備份了」分開看；只有成功備份、之後沒有變動才算「備份已完成」
@@ -61,67 +62,75 @@ async function viewSettings(sub, q = new URLSearchParams()) {
         <a class="btn tint" href="#/restore">還原資料</a></div>
     </div>
 
-    <div class="sethd">備份</div>
     <div class="setlist">
       ${setRow({ href: '#/settings/backup', icon: 'cloud', title: '自動備份', sub: linked ? '資料有變動、打開 app 時自動備份' : '尚未設定',
         right: `<span class="setval">${linked ? 'Dropbox' : '未連結'}</span>` })}
-      ${setRow({ id: 'exp', icon: 'download', title: '下載備份檔', sub: '存到「檔案」或 iCloud Drive・上次：' + (lastExport ? whenTxt(lastExport) : '還沒有') })}
-    </div>
-
-    <div class="sethd">通知與提醒</div>
-    <div class="setlist">
-      ${setRow({ href: '#/settings/reminders', icon: 'bell', title: '提醒管理', sub: '血檢、疫苗、點藥、回診、日常管理的下次日期' })}
-      <div class="setrow"><span class="seti">${ic('alert')}</span><span class="settx"><b>打開 app 時跳出提醒</b><small>每天第一次打開時，列出到期的疫苗、點藥</small></span>
-        <label class="switch"><input type="checkbox" id="popOn" ${popupOn() ? 'checked' : ''} aria-label="打開 app 時跳出提醒"><span></span></label></div>
-      <div class="setrow"><span class="seti">${ic('bell')}</span><span class="settx"><b>App 圖示數字</b><small>${badgeSupported() ? '顯示 3 天內到期與已過期的提醒數量' : '需要 iOS 16.4 以上，並從主畫面圖示開啟'}</small></span>
-        <label class="switch"><input type="checkbox" id="badge" ${bOn ? 'checked' : ''} ${badgeSupported() ? '' : 'disabled'} aria-label="App 圖示數字"><span></span></label></div>
-      ${setRow({ id: 'icsall', icon: 'calendar', title: '加入 iPhone 行事曆', sub: '下次血檢、疫苗、點藥、用品到期等，前一天與當天提醒' })}
-    </div>
-
-    <div class="sethd">個人化</div>
-    <div class="setlist">
-      ${setRow({ href: '#/settings/display', icon: 'contrast', title: '顯示與外觀', sub: '淺色／深色、打開時的畫面、體重單位、列表顯示內容',
+      ${setRow({ href: '#/settings/reminders', icon: 'bell', title: '提醒', sub: '血檢、疫苗、點藥、回診、日常管理',
+        right: nAtt ? `<span class="setval">${nAtt} 項</span>` : '' })}
+      ${setRow({ href: '#/settings/display', icon: 'contrast', title: '顯示與外觀', sub: '外觀、打開時的畫面、體重單位',
         right: `<span class="setval">${{ light: '淺色', dark: '深色' }[curTheme()] || '自動'}</span>` })}
-      ${setRow({ href: '#/settings/evtypes', icon: 'compose', title: '日常紀錄類型', sub: '名稱、圖案、順序、隱藏不用的' })}
-      ${setRow({ href: '#/supplies/cats?from=%23%2Fsettings', icon: 'parcel', title: '物品類別', sub: '物品庫存的類別名稱、圖案、預設單位、順序' })}
-      ${setRow({ href: '#/supplies/presets?from=%23%2Fsettings', icon: 'cycle', title: '日常管理常用項目', sub: '新增日常管理事項時的常用項目與預設天數' })}
     </div>
 
-    <div class="sethd">檢驗報告</div>
+    <div class="sethd">自訂</div>
     <div class="setlist">
+      ${setRow({ href: '#/settings/lists', icon: 'compose', title: '類型與常用項目', sub: '紀錄類型、物品類別、常用項目' })}
+      ${setRow({ href: '#/settings/lab', icon: 'list', title: '檢驗報告', sub: '參考範圍、項目順序、照片辨識引擎' })}
+    </div>
+
+    <div class="sethd">資料</div>
+    <div class="setlist">
+      ${setRow({ href: '#/settings/data', icon: 'folder', title: '資料管理', sub: '備份檔、最近刪除、儲存空間、整理', right: nTrash ? `<span class="setval">最近刪除 ${nTrash}</span>` : '' })}
+      ${setRow({ href: '#/settings/diag', icon: 'alert', title: '問題回報與診斷', sub: (n => n ? `最近 7 天有 ${n} 筆問題紀錄` : '錯誤紀錄、辨識測試、複製回報內容')(diagAll().filter(x => Date.now() - x.at < 7 * 864e5).length) })}
+    </div>
+
+  `, { title: '設定' });
+
+  bindDropboxCard();
+  if (s.notice) setTimeout(() => dbxSave({ notice: null }), 1000);
+}
+// v282 設定第二層：類型與常用項目、檢驗報告、資料管理
+function viewListSettings() {
+  const F = '%23%2Fsettings%2Flists';
+  render(`<div class="setlist" style="margin-top:14px">
+      ${setRow({ href: '#/settings/evtypes?from=' + F, icon: 'compose', title: '日常紀錄類型', sub: '名稱、圖案、順序、隱藏不用的' })}
+      ${setRow({ href: '#/supplies/cats?from=' + F, icon: 'parcel', title: '物品類別', sub: '物品庫存的類別名稱、圖案、預設單位、順序' })}
+      ${setRow({ href: '#/supplies/presets?from=' + F, icon: 'cycle', title: '日常管理常用項目', sub: '新增日常管理事項時的常用項目與預設天數' })}
+    </div>
+    <p class="muted small setfoot">選擇圖案時的「常用」圖案，在選擇圖案面板裡按「編輯」調整。</p>`, { title: '類型與常用項目', back: '#/settings' });
+}
+async function viewLabSettings() {
+  const eng = (await dbGet('kv', 'ocrEngine').catch(() => null)) || 'p6s';
+  render(`<div class="setlist" style="margin-top:14px">
       ${setRow({ href: '#/settings/ranges', icon: 'list', title: '預設參考範圍', sub: '報告沒寫範圍時用的下限、上限與自訂項目' })}
       ${setRow({ href: '#/settings/order', icon: 'list', title: '報告項目順序', sub: '報告詳情與歷次比較的分段與排列順序' })}
-      <div class="setrow"><span class="seti">${ic('viewfinder')}</span><span class="settx"><b>照片辨識引擎</b><small id="ocrCached">在手機上辨識，照片不會上傳</small></span></div>
-      <div class="setbtn" style="padding-top:0"><select id="ocrEng" class="kindsel" style="width:100%">${Object.entries(OCR_ENGINES).map(([k, l]) => `<option value="${k}" ${k === eng ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     </div>
-
-    <div class="sethd">資料管理</div>
+    <div class="sethd">照片辨識</div>
+    <div class="setlist">
+      <div class="setrow"><span class="seti">${ic('viewfinder')}</span><span class="settx"><b>辨識引擎</b><small id="ocrCached">在手機上辨識，照片不會上傳</small></span></div>
+      <div class="setbtn" style="padding-top:0"><select id="ocrEng" class="kindsel" style="width:100%">${Object.entries(OCR_ENGINES).map(([k, l]) => `<option value="${k}" ${k === eng ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    </div>`, { title: '檢驗報告', back: '#/settings' });
+  const showCached = async k => { const el = $('#ocrCached'); if (!el) return; el.textContent = k === 'tess' ? '在手機上辨識，照片不會上傳' : (await modelCached(k)) ? '模型已存在手機裡，可以離線辨識' : '第一次辨識時會下載模型'; };
+  showCached(eng);
+  $('#ocrEng').onchange = async e => { await tx('kv', 'readwrite', t => t.objectStore('kv').put(e.target.value, 'ocrEngine'), { quiet: true }); toast('已切換辨識引擎'); showCached(e.target.value); };
+}
+async function viewDataSettings() {
+  const s = await dbxState(), linked = !!s.refresh;
+  const lastExport = await dbGet('kv', 'lastExport').catch(() => null);
+  const nTrash = await tx('trash', 'readonly', t => t.objectStore('trash').count()).catch(() => 0);
+  render(`<div class="sethd">備份檔</div><div class="setlist">
+      ${setRow({ id: 'exp', icon: 'download', title: '下載備份檔', sub: '存到「檔案」或 iCloud Drive・上次：' + (lastExport ? whenTxt(lastExport) : '還沒有') })}
+      ${setRow({ href: '#/restore', icon: 'cycle', title: '還原資料', sub: '從 Dropbox 或備份檔還原' })}
+    </div>
+    <div class="sethd">整理</div>
     <div class="setlist">
       ${setRow({ href: '#/settings/trash', icon: 'trash', title: '最近刪除', sub: '刪除的資料保留 30 天，可以拿回來', right: nTrash ? `<span class="setval">${nTrash}</span>` : '' })}
       ${setRow({ id: 'files', icon: 'folder', title: '儲存空間', sub: '照片、影片與文件佔用的空間' + (linked ? '・清理 Dropbox' : '') })}
       ${setRow({ href: '#/dups', icon: 'search', title: '資料整理', sub: '找出重複的報告、紀錄與體重' })}
     </div>
-
-    <div class="sethd">說明與支援</div>
-    <div class="setlist">
-      ${setRow({ href: '#/settings/diag', icon: 'alert', title: '問題回報與診斷', sub: (n => n ? `最近 7 天有 ${n} 筆問題紀錄` : '錯誤紀錄、辨識測試、複製回報內容')(diagAll().filter(x => Date.now() - x.at < 7 * 864e5).length) })}
-    </div>
-
-    <div class="setlist wipebox"><button type="button" class="setrow danger" id="wipe"><span class="settx"><b>清除所有資料</b></span></button></div>
-
-  `, { title: '設定' });
-
-  const showCached = async k => { const el = $('#ocrCached'); if (!el) return; el.textContent = k === 'tess' ? '在手機上辨識，照片不會上傳' : (await modelCached(k)) ? '模型已存在手機裡，可以離線辨識' : '第一次辨識時會下載模型'; };
-  showCached(eng);
-  $('#ocrEng').onchange = async e => { await tx('kv', 'readwrite', t => t.objectStore('kv').put(e.target.value, 'ocrEngine'), { quiet: true }); toast('已切換辨識引擎'); showCached(e.target.value); };
+    <div class="setlist wipebox"><button type="button" class="setrow danger" id="wipe"><span class="settx"><b>清除所有資料</b></span></button></div>`, { title: '資料管理', back: '#/settings' });
   $('#exp').onclick = exportBackup;
   $('#wipe').onclick = wipeAllData;
   $('#files').onclick = () => openFilesSheet();
-  bindDropboxCard();
-  if (s.notice) setTimeout(() => dbxSave({ notice: null }), 1000);
-  $('#popOn').onchange = e => { try { e.target.checked ? localStorage.removeItem(POPUP_KEY) : localStorage.setItem(POPUP_KEY, '0'); } catch {} };
-  $('#icsall').onclick = exportReminderICS;
-  settingsWireRest();
 }
 // v281 顯示與外觀（#/settings/display）：外觀、打開 app 時的畫面、體重單位、列表顯示內容（體重單位存在資料庫、會備份；其他只存在這支手機）
 const START_PAGES = [['', '貓咪'], ['#/rec', '紀錄'], ['#/supplies', '管理'], ['#/cal', '日曆']];
@@ -235,7 +244,7 @@ async function viewOrderSettings() {
       ? `<div class="ordrow ordhd" data-id="${esc(x)}">${esc(x.slice(1))}</div>`
       : (([a, b]) => `<div class="ordrow" data-id="${esc(x)}"><b>${esc(a)}</b><small class="muted">${esc(b)}</small><span class="ordgrip"></span></div>`)(lbl(x))).join('')}</div>
     <div class="btnrow" style="margin-bottom:16px"><button id="ordreset" class="btn tint">還原預設順序</button></div>
-  `, { title: '報告項目順序', back: '#/settings' });
+  `, { title: '報告項目順序', back: '#/settings/lab' });
   $('#tpldef').onclick = () => openTplPicker(TPL_NOW, async ids => { await dbPut('kv', ids, 'repTpl'); TPL_NOW = ids.length ? ids : TPL_DEF; toast('已更改預設格式'); viewOrderSettings(); });
   enableReorder($('#ordl'), async ids => { await dbPut('kv', ids, 'repOrder'); REP_ORDER = mergeOrder(ids, items); toast('已儲存順序'); }, '.ordrow');
   $('#ordreset').onclick = async () => {
@@ -272,7 +281,7 @@ async function viewRangeSettings() {
         <button class="btn block tint">新增項目</button>
       </form></div>
     <p class="muted small" style="text-align:center;margin-top:24px">預設範圍僅供參考，請以檢驗報告與獸醫判讀為準。</p>
-  `, { title: '預設參考範圍', back: '#/settings' });
+  `, { title: '預設參考範圍', back: '#/settings/lab' });
   const collect = () => items.map(i => {
     const row = $(`.irow[data-key="${CSS.escape(i.key)}"]`);
     return row && $('.lo', row) ? { ...i, lo: numOrNull($('.lo', row).value.trim()), hi: numOrNull($('.hi', row).value.trim()) } : i;
@@ -504,7 +513,15 @@ async function viewReminders() {
   const left = d => { const n = daysBetween(t, d); return `<span class="${n < 0 ? 'bad' : n <= 3 ? 'warn' : ''}">${n > 0 ? `還有 ${n} 天` : n === 0 ? '就是今天' : `已過 ${-n} 天`}</span>`; };
   const row = (icon, title, sub, ctl) => `<div class="remrow"><span class="seti">${icOf(icon)}</span><span class="settx"><b>${esc(title)}</b><small>${sub}</small></span><span class="remctl">${ctl}</span></div>`;
   const dateCtl = (id, f, v) => `<input type="date" class="remdate" data-ev="${esc(id)}" data-f="${f}" value="${esc(v)}"><button type="button" class="btn sm" data-stop="${esc(id)}" data-f="${f}">停止</button>`;
-  let h = `<p class="muted small setfoot" style="margin-top:14px">提醒會在打開 app 時跳出、算進 App 圖示數字，也可以加入 iPhone 行事曆。日期請依獸醫建議。</p>`;
+  const bOn = await badgeOn();
+  let h = `<div class="sethd">通知方式</div><div class="setlist">
+      <div class="setrow"><span class="seti">${ic('alert')}</span><span class="settx"><b>打開 app 時跳出提醒</b><small>每天第一次打開時，列出到期的疫苗、點藥</small></span>
+        <label class="switch"><input type="checkbox" id="popOn" ${popupOn() ? 'checked' : ''} aria-label="打開 app 時跳出提醒"><span></span></label></div>
+      <div class="setrow"><span class="seti">${ic('bell')}</span><span class="settx"><b>App 圖示數字</b><small>${badgeSupported() ? '顯示 3 天內到期與已過期的提醒數量' : '需要 iOS 16.4 以上，並從主畫面圖示開啟'}</small></span>
+        <label class="switch"><input type="checkbox" id="badge" ${bOn ? 'checked' : ''} ${badgeSupported() ? '' : 'disabled'} aria-label="App 圖示數字"><span></span></label></div>
+      ${setRow({ id: 'remics', icon: 'calendar', title: '加入 iPhone 行事曆', sub: '把下面所有的下次日期加入行事曆，前一天與當天提醒' })}
+    </div>
+    <p class="muted small setfoot">日期請依獸醫建議。</p>`;
   for (const c of cats) {
     const [reports, events] = await Promise.all([dbByIdx('reports', 'catId', c.id), dbByIdx('events', 'catId', c.id)]);
     reports.sort((a, b) => a.date.localeCompare(b.date));
@@ -523,11 +540,12 @@ async function viewReminders() {
   h += `<div class="sethd">日常管理</div><div class="setlist">${cares.map(s => { const d = nextCycle(s);
       return row(s.icon || 'cycle', supName(s), `每 ${s.cycleDays} 天・${esc(cn(s))}・下次 ${fmtDate(d)}・${left(d)}`,
         `<a class="btn sm tint" href="#/supply/${esc(s.id)}/edit">編輯</a><button type="button" class="btn sm primary" data-cdone="${esc(s.id)}">已完成</button>`); }).join('')}
-    <a class="setrow" href="#/supply/new?t=care"><span class="seti">${ic('plus')}</span><span class="settx"><b>新增日常管理事項</b><small>換砂、濾心、點藥…多久做一次</small></span></a></div>
-    <div class="setlist" style="margin-top:18px">${setRow({ id: 'remics', icon: 'calendar', title: '加入 iPhone 行事曆', sub: '把上面所有的下次日期加入行事曆' })}</div>`;
-  render(h, { title: '提醒管理', back: '#/settings' });
+    <a class="setrow" href="#/supply/new?t=care"><span class="seti">${ic('plus')}</span><span class="settx"><b>新增日常管理事項</b><small>換砂、濾心、點藥…多久做一次</small></span></a></div>`;
+  render(h, { title: '提醒', back: '#/settings' });
   const again = () => goReplace('#/settings/reminders');
   $('#remics').onclick = exportReminderICS;
+  $('#popOn').onchange = e => { try { e.target.checked ? localStorage.removeItem(POPUP_KEY) : localStorage.setItem(POPUP_KEY, '0'); } catch {} };
+  settingsWireRest();
   $$('[data-rm]').forEach(el => el.onchange = async () => {
     const c = await dbGet('cats', el.dataset.rm); if (!c) return;
     c.recheckMonths = el.value; await dbPut('cats', c); updateBadge(); toast(el.value ? '已更新血檢間隔' : '已停止血檢提醒'); again();
@@ -564,7 +582,7 @@ async function viewTrash() {
       return `<div class="remrow"><span class="seti">${icOf(x.icon)}</span><span class="settx"><b>${esc(x.t)}</b><small>${esc([cn, x.k, x.n && x.n + ' 個附件'].filter(Boolean).join('・'))}</small><small>刪除於 ${esc(whenTxt(te.at))}・剩 ${trashLeft(te)} 天</small></span>
         <span class="remctl"><button type="button" class="btn sm danger" data-purge="${esc(te.id)}">永久刪除</button><button type="button" class="btn sm tint" data-back="${esc(te.id)}">拿回來</button></span></div>`; }).join('')}</div>
       <div class="setlist" style="margin-top:22px"><button type="button" class="setrow danger" id="trashall"><span class="settx"><b>全部永久刪除（${list.length}）</b></span></button></div>`
-    : `<div class="note ok">${ic('check', 'ic-s')} 沒有最近刪除的資料。</div>`}`, { title: '最近刪除', back: '#/settings' });
+    : `<div class="note ok">${ic('check', 'ic-s')} 沒有最近刪除的資料。</div>`}`, { title: '最近刪除', back: '#/settings/data' });
   const again = () => goReplace('#/settings/trash');
   $$('[data-back]').forEach(b => b.onclick = async () => {
     try { await restoreTrash(b.dataset.back); toast('已拿回來'); updateBadge(); again(); }
