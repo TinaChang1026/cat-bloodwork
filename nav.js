@@ -42,17 +42,17 @@ const subTabs = (opts, sec, cur) => `<nav class="tabs subtabs">${opts.map(([s, l
 async function viewRecords(q) {
   const cats = sortCats(await dbAll('cats'));
   if (!cats.length) return render(`<div class="empty"><div class="big">${ic('cat')}</div>還沒有貓咪<br><a class="btn primary" style="margin-top:12px" href="#/cat/new">＋ 新增貓咪</a></div>`, { title: '紀錄' });
-  const sec = ['all', 'daily', 'abn', ...MED_SECS, 'charts', 'weight'].includes(q.get('sec')) ? q.get('sec') : 'all';
+  const sec0 = ['all', 'daily', 'abn', ...MED_SECS, 'charts', 'weight'].includes(q.get('sec')) ? q.get('sec') : 'all', sec = sec0 === 'vaccines' || sec0 === 'procs' ? 'visits' : sec0;
   const allowAll = true;   // v244 每一頁上方都是 All＋各隻貓
   // v260 切換主分頁（全部紀錄｜日常｜醫療｜分析）時不帶目前的貓，一律用那一頁的預設：全部紀錄＝All，其他＝第一隻貓（使用者指定）；子分頁（檢查報告｜看診、血檢｜體重）保留目前的貓
   const cur = curCatOf(cats, q.get('cat'), allowAll, sec === 'all' ? 'all' : '');
   const main = secMain(sec);
   const head = catStripHTML(cats, cur, id => recURL({ sec, cat: id }), allowAll)
     + `<nav class="mtabs">${REC_MAIN.map(([k, l, s]) => `<a href="${recURL({ sec: s })}" class="${main === k ? 'on' : ''}">${l}</a>`).join('')}</nav>`
-    + (main === 'med' ? subTabs([['reports', '檢查報告'], ['visits', '看診'], ['vaccines', '疫苗'], ['procs', '處置']], sec, cur)
+    + (main === 'med' ? subTabs([['reports', '檢查報告'], ['visits', '看診']], sec, cur)
       : main === 'ana' ? subTabs([['charts', '血檢'], ['weight', '體重']], sec, cur) : '');
   if (sec === 'daily' || sec === 'all' || sec === 'abn') return viewLog(q, { head, cat: cur === 'all' ? '' : cur, base: { sec, cat: cur }, mode: sec });
-  if (sec === 'visits' || sec === 'vaccines' || sec === 'procs') return viewVisits(cats, cur, head, sec);
+  if (sec === 'visits' || sec === 'vaccines' || sec === 'procs') return viewVisits(cats, cur, head, 'visits');   // v323 疫苗、處置併入看診
   if (cur === 'all') return viewRecAll(cats, sec, q, head);
   const ctx = await loadCat(cur);
   if (!ctx) return goReplace('#/');
@@ -68,15 +68,14 @@ async function viewRecords(q) {
 
 /* ---------- 看診／疫苗／醫療處置（v321 醫療紀錄的三個子分頁共用這個列表） ---------- */
 const MED_EV = ['visit'];
-const MED_LIST = { visits: { t: 'visit', name: '看診紀錄', empty: '按右下角「＋ 新增看診紀錄」記下看診的醫院與診斷' },
-  vaccines: { t: 'vaccine', name: '疫苗紀錄', empty: '按右下角「＋ 新增疫苗紀錄」記下接種的疫苗與下次日期' },
-  procs: { t: 'proc', name: '醫療處置', empty: '手術、住院、輸液、洗牙等，按右下角「＋ 新增醫療處置」記錄' } };
+const MED_LIST = { visits: { t: 'visit', name: '看診紀錄', empty: '按右下角「＋ 新增看診紀錄」記下看診的醫院與診斷；疫苗、洗牙、結紮也記在這裡，事由填「疫苗」等即可' },
+};
 async function viewVisits(cats, cur, head, sec = 'visits') {
   const M = MED_LIST[sec], ty = M.t;
   const byId = Object.fromEntries(cats.map(c => [c.id, c]));
   const [events, media] = await Promise.all([dbAll('events'), dbAll('photos')]);
   const nMedia = {}; media.forEach(p => { nMedia[p.reportId] = (nMedia[p.reportId] || 0) + 1; });
-  const list = events.filter(e => e.type === ty && byId[e.catId] && (cur === 'all' || e.catId === cur))
+  const list = events.filter(e => (e.type === ty || (ty === 'visit' && ['vaccine', 'proc'].includes(e.type))) && byId[e.catId] && (cur === 'all' || e.catId === cur))
     .sort((a, b) => b.date.localeCompare(a.date) || (b.time || '').localeCompare(a.time || ''));
   let h = head, year = '';
   if (!list.length) h += `<div class="empty"><div class="big">${icOf(evType(ty).icon)}</div>還沒有${M.name}<br><small>${M.empty}</small></div>`;
@@ -84,9 +83,9 @@ async function viewVisits(cats, cur, head, sec = 'visits') {
   for (const e of list) {
     const y = e.date.slice(0, 4);
     if (y !== year) { if (year) h += '</div>'; year = y; h += `<div class="sec">${y}</div><div class="card vcard">`; }
-    const c = byId[e.catId], first = ty === 'visit' ? visitSummary(e) : ty === 'vaccine' ? [e.vaxItem && e.title ? e.title : '', e.nextDate ? `下次 ${fmtDate(e.nextDate)}` : ''].filter(Boolean).join(' · ') : [e.title ? e.kind : '', e.note].filter(Boolean).join(' · ');
+    const c = byId[e.catId], first = e.type === 'visit' ? visitSummary(e) : e.type === 'vaccine' ? [e.vaxItem && e.title ? e.title : '', e.nextDate ? `下次 ${fmtDate(e.nextDate)}` : ''].filter(Boolean).join(' · ') : [e.title ? e.kind : '', e.note].filter(Boolean).join(' · ');
     h += `<a class="vrow" href="#/event/${e.id}"><div class="vdate"><b>${fmtMD(e.date)}</b><small>（${'日一二三四五六'[new Date(e.date + 'T00:00').getDay()]}）</small></div>
-      <div class="vmain"><b>${esc((e.type === 'visit' ? visitName(e) : isVaxType(e.type) && e.vaxItem ? vaxLabel(e) : e.title || e.kind) || evType(e.type).label)}</b>${cur === 'all' ? ` <span class="catchip">${avatarHTML(c, 20)}${esc(c.name)}</span>` : ''}
+      <div class="vmain"><b>${e.type !== 'visit' ? `<span class="vtype">${evType(e.type).label}</span>` : ''}${esc((e.type === 'visit' ? visitName(e) : isVaxType(e.type) && e.vaxItem ? vaxLabel(e) : e.title || e.kind) || evType(e.type).label)}</b>${cur === 'all' ? ` <span class="catchip">${avatarHTML(c, 20)}${esc(c.name)}</span>` : ''}
         ${first ? `<div class="muted small clamp1">${esc(first)}</div>` : ''}
         ${nMedia[e.id] ? `<div class="muted small">${ic('clip', 'ic-s')} ${nMedia[e.id]} 個附件</div>` : ''}</div>
       <span class="setchev">${ic('chev')}</span></a>`;

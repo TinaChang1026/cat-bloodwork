@@ -109,8 +109,9 @@ const EVENT_TYPES = [
   { k: 'custom', label: '自訂', icon: 'compose', g: 'daily' },
   { k: 'symptom', label: '異常', icon: 'list', g: 'abn' },
   { k: 'visit', label: '看診', icon: 'hospital', g: 'med' },
-  { k: 'vaccine', label: '疫苗', icon: 'syringe', g: 'med' },
-  { k: 'proc', label: '醫療處置', icon: 'stetho', g: 'med' },
+  // v323 疫苗、醫療處置併入看診（事由填疫苗、洗牙…）；舊的疫苗紀錄照常顯示、提醒，列在看診裡
+  { k: 'vaccine', label: '疫苗', icon: 'syringe', g: 'med', old: true },
+  { k: 'proc', label: '醫療處置', icon: 'stetho', g: 'med', old: true },
   { k: 'teeth', label: '刷牙', icon: 'toothbrush', g: 'legacy' },
   { k: 'bath', label: '洗澡', icon: 'bath', g: 'legacy' },
   { k: 'scoop', label: '鏟屎', icon: 'scoop', g: 'legacy' },
@@ -137,7 +138,7 @@ let EV_EXTRA = [], EV_ORDER = [];
 const pickTypes = () => { const all = [...EVENT_TYPES.filter(t => t.g === 'daily'), ...EV_EXTRA], p = k => { const i = EV_ORDER.indexOf(k); return i < 0 ? 2e4 + all.findIndex(t => t.k === k) : i; };
   return all.map((t, i) => [t, i]).sort((a, b) => (p(a[0].k) - p(b[0].k)) || (a[1] - b[1])).map(x => x[0]); };
 // 新增紀錄時能選的類型（隱藏的不列，但正在編輯的那筆的類型照列）
-const shownEvTypes = cur => EVENT_TYPES.filter(t => (!t.hidden && t.g !== 'legacy') || t.k === cur);
+const shownEvTypes = cur => EVENT_TYPES.filter(t => (!t.hidden && t.g !== 'legacy' && !t.old) || t.k === cur);
 const evType = k => EVENT_TYPES.find(t => t.k === k) || EVENT_TYPES.find(t => t.k === 'other');
 
 // v249 報告顯示順序（報告詳情、卡片、歷次比較）：預設照使用者的 IDEXX 報告（ProCyte＝CBC、Catalyst＝生化），

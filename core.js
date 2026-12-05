@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v322';
+const APP_VER = 'v323';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -478,6 +478,14 @@ const START_KEY = 'catlab-start', POPUP_KEY = 'catlab-popup';
 const popupOn = () => { try { return localStorage.getItem(POPUP_KEY) !== '0'; } catch { return true; } };   // v230 紀錄列表顯示時間（預設不顯示）
 const showTime = () => lsGet(TIME_KEY) === '1';
 function clinicOf(r) { return r && r.clinic && lsGet(CLINIC_KEY) === '1' ? r.clinic : ''; }
+// v323 下次回診提醒：每一筆有填「下次回診」的看診各算一個（例如疫苗一年後、回診兩週後）；
+// 之後再記一筆「事由」相同的看診（事由空白的：之後任何一筆看診）就算完成
+function visitDue(events) {
+  const vs = events.filter(e => e.type === 'visit');
+  const key = e => String(e.title || '').trim();
+  return vs.filter(v => v.nextVisit && !vs.some(o => o.id !== v.id && o.catId === v.catId && o.date > v.date && (!key(v) || key(o) === key(v))))
+    .map(v => ({ e: v, date: v.nextVisit, label: key(v) ? `下次${key(v)}` : '下次回診' })).sort((a, b) => a.date.localeCompare(b.date));
+}
 // v320 看診名稱＝看診醫院＋事由（例如「成功動物醫院 回診」）
 const visitName = e => [e.clinic, e.title].map(s => String(s || '').trim()).filter(Boolean).join(' ');
 const noteLine = e => {

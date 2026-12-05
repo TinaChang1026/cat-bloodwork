@@ -9,11 +9,14 @@ const EV_FIELDS = {
   med: ['藥名', '例如：止吐藥', '用法與說明', '劑量、次數、療程天數（依獸醫處方）…'],
   symptom: ['症狀', '例如：嘔吐、食慾變差', '症狀描述', '什麼時候開始、次數、樣子…'],
 };
+// v323 看診事由的快選（疫苗、洗牙、結紮…都記成看診，不另外分類型）
+const VISIT_REASONS = ['門診', '回診', '健康檢查', '疫苗', '洗牙', '結紮', '手術', '住院', '急診'];
 const evFields = ty => EV_FIELDS[ty] || ['標題', '例如：換新的貓砂', '備註', ''];
 async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchParams()) {
   const e = id ? await dbGet('events', id) : { id: uid(), catId, date: date || today(), type: evType(type).k === type ? type : 'visit', title: '', note: '', value: null, isRange: isRange === '1', endDate: '' };
   // 從提醒按「標記完成」進來：帶入同一個項目，日期預設今天
   const doneFlow = !id && q.get('done') === '1';
+  if (!id && e.type === 'visit') { if (q.get('reason')) e.title = q.get('reason'); if (q.get('clinic')) e.clinic = q.get('clinic'); }   // v323 從「下次○○」按標記完成：帶入同一個事由與醫院
   if (!id && vaxItem(q.get('item'))) { e.vaxItem = q.get('item'); if (q.get('title')) e.title = q.get('title'); }
   if (!e) return (location.hash = '#/');
   const c = await dbGet('cats', e.catId);
@@ -44,6 +47,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     <div id="vdocw" class="vcd" hidden><label class="field"><span>看診醫院<small class="opt">選填</small></span><input name="vclinic" autocomplete="off" placeholder="例如：○○動物醫院"></label>
       <label class="field"><span>看診醫師<small class="opt">選填</small></span><input name="vdoc" autocomplete="off" placeholder="例如：王醫師"></label></div>
     <label class="field"><span id="tlabel">標題</span><input name="title" value="${esc(e.title)}"></label>
+    <div class="chips vreason" id="vreason" hidden>${VISIT_REASONS.map(r => `<button type="button" class="chipbtn" data-vr="${r}">${r}</button>`).join('')}</div>
     <div id="nhome" hidden></div>
     </div>
     <div id="vbox" hidden>
@@ -61,6 +65,9 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     <div class="savebar"><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary">儲存</button></div></div>
   </form>`, { title: `${c.name} · ${id ? '編輯事件' : '新增事件'}`, back });
   const f0 = $('#f');
+  $('#vreason').onclick = ev => { const b = ev.target.closest('[data-vr]'); if (!b) return; const t = f0.elements.namedItem('title'); t.value = b.dataset.vr; window._formDirty = true; syncVR(); };
+  const syncVR = () => { const v = f0.elements.namedItem('title').value.trim(); $$('#vreason [data-vr]').forEach(b => b.classList.toggle('on', b.dataset.vr === v)); };
+  f0.elements.namedItem('title').addEventListener('input', syncVR); syncVR();
   if ($('#typechg')) $('#typechg').onclick = () => { $('#typefix').remove(); $('.typegrid').hidden = false; };
   const media = mediaField($('#emedia'), id ? await dbByIdx('photos', 'reportId', e.id) : [], e.id);
   // 內容欄依文字自動變高，不用在小框框裡捲
@@ -88,12 +95,12 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     vaxOpts(ty);
     $('#wf').hidden = !w; $('#rangebox').hidden = w || vx || !e.isRange; $('#rf').hidden = !r; $('#emedia').hidden = w;
     const vi = ty === 'visit';
-    $('#vbox').hidden = !vi; $('#vdocw').hidden = !vi;
+    $('#vbox').hidden = !vi; $('#vdocw').hidden = !vi; $('#vreason').hidden = !vi;
     if (vi) $('#vbox').dataset.used = '1';
     // v298 看診：本次看診、疾病史、其他內容各一張卡片；其他類型照舊整張表單一張卡片
     const nHome = vi ? $('#vother') : $('#nhome');
     if (vi) nHome.append($('#nf'), $('#emedia')); else nHome.before($('#nf'), $('#emedia'));
-    if (vi && dateField.parentNode !== $('#vdate')) { $('#vdocw').after(titleField); $('#vdate').appendChild(dateField); }
+    if (vi && dateField.parentNode !== $('#vdate')) { $('#vdocw').after(titleField); titleField.after($('#vreason')); $('#vdate').appendChild(dateField); }
     if (!vi && dateField.parentNode === $('#vdate')) { dateHome.after(dateField); $('#nf').before(titleField); }
     const [tl, tp, nl, np] = evFields(ty);
     $('#tlabel').innerHTML = esc(tl) + (vi ? '<small class="opt">選填</small>' : ''); $('#nlabel').textContent = nl; $('#nlabel').style.display = vi ? 'none' : ''; f0.note.placeholder = np;

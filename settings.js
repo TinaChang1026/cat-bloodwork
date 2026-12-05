@@ -530,8 +530,7 @@ async function viewReminders() {
       `<select class="remsel" data-rm="${esc(c.id)}">${[['', '不提醒'], ['1', '每 1 個月'], ['2', '每 2 個月'], ['3', '每 3 個月'], ['6', '每 6 個月'], ['12', '每年']]
         .map(([v, l]) => `<option value="${v}" ${rm === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`);
     vaxDue(events).forEach(x => { rows += row(evType(x.e.type).icon, x.label, `${evType(x.e.type).label}・下次 ${fmtDate(x.date)}・${left(x.date)}`, dateCtl(x.e.id, 'nextDate', x.date)); });
-    const lv = events.filter(e => e.type === 'visit').sort((a, b) => b.date.localeCompare(a.date))[0];
-    if (lv?.nextVisit) rows += row('hospital', '下次回診', `${esc(visitName(lv) || '看診')}・${fmtDate(lv.nextVisit)}・${left(lv.nextVisit)}`, dateCtl(lv.id, 'nextVisit', lv.nextVisit));
+    visitDue(events).forEach(x => { rows += row('hospital', x.label, `${esc(visitName(x.e) || '看診')}・${fmtDate(x.date)}・${left(x.date)}`, dateCtl(x.e.id, 'nextVisit', x.date)); });
     h += `<div class="sethd">${esc(c.name)}</div><div class="setlist">${rows}
       <a class="setrow" href="#/event/new?cat=${esc(c.id)}&type=vaccine"><span class="seti">${ic('plus')}</span><span class="settx"><b>新增疫苗／點藥提醒</b><small>記一筆並填「下次日期」</small></span></a></div>`;
   }
