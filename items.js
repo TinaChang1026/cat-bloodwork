@@ -89,6 +89,8 @@ const DEFAULT_ITEMS = [
   ['Folate', '葉酸', 'µg/L', null, null, '腸胃吸收', { key: 'FOL' }],
   ['FIV', '貓愛滋病毒抗體', '', null, null, '傳染病快篩', { qual: true }],
   ['FeLV', '貓白血病病毒抗原', '', null, null, '傳染病快篩', { qual: true }],
+  ['FPV', '貓瘟病毒', '', null, null, '傳染病快篩', { qual: true }],   // v342 快篩、PCR 常見，和 FIV、FeLV 放在一起
+  ['Heartworm', '心絲蟲', '', null, null, '傳染病快篩', { key: 'HW', qual: true }],
 ].map(([abbr, name, unit, lo, hi, group, x = {}]) => ({ key: x.key || abbr.toUpperCase(), abbr, name, unit, lo, hi, group, ...(x.qual ? { qual: true } : {}), ...(x.snap ? { snap: true } : {}) }));
 const WEIGHT_ITEM = { key: 'WEIGHT', abbr: '體重', name: '體重', unit: 'kg', lo: null, hi: null, group: '體重' };
 const CHART_GROUPS = [...GROUPS, '體重'];

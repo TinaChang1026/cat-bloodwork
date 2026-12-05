@@ -80,7 +80,22 @@ async function migrateEvText() {
   if (fix.length || add.length) await tx('events', 'readwrite', t => [...fix, ...add].forEach(v => t.objectStore('events').put(v)));
   return fix.length + add.length;
 }
-const normRep = r => { if (r && r.kind === 'special') r.kind = 'blood'; return r; };   // v235 特殊檢驗併入血液檢查
+// v235 特殊檢驗併入血液檢查；v342 其他項目裡的 FIV、FeLV、貓瘟、心絲蟲、proBNP 快篩（陰性／陽性、沒有 Ct 等說明）讀出時放進內建項目（資料庫不改，下次儲存才寫入）
+const normRep = r => {
+  if (!r) return r;
+  if (r.kind === 'special') r.kind = 'blood';
+  if (Array.isArray(r.extras) && r.extras.length && typeof PATHOGENS !== 'undefined') {
+    r.extras = r.extras.filter(x => {
+      if (!x || x.detail || !/^(陰性|陽性|弱陽性|正常|異常|negative|positive|normal|abnormal)$/i.test(String(x.result || '').trim())) return true;
+      const U = String(x.name || '').toUpperCase(), p = PATHOGENS.find(z => z.item && z.kw.some(k => U.includes(k)));
+      if (!p) return true;
+      r.values = r.values || {};
+      if (r.values[p.item] != null && r.values[p.item] !== '') return true;
+      r.values[p.item] = String(x.result).trim(); return false;
+    });
+  }
+  return r;
+};
 const normEvs = (s, v) => { const f = s === 'events' ? normEv : s === 'reports' ? normRep : null; return !f ? v : Array.isArray(v) ? v.map(f) : f(v); };
 const dbGet = (s, k) => tx(s, 'readonly', t => t.objectStore(s).get(k)).then(v => normEvs(s, v));
 const dbAll = s => tx(s, 'readonly', t => t.objectStore(s).getAll()).then(v => normEvs(s, v));

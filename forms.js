@@ -766,8 +766,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
             }
             // 外送／PCR 報告：一列「項目 … 陰性／陽性」
             parseExtras(res.text).forEach(x => {
-              if (x.item && !pr.values[x.item]) { pr.values[x.item] = x.result; return; }   // FIV、FeLV 放進內建項目
-              if (x.item) return;
+              if (x.item && !x.detail) { if (!pr.values[x.item]) pr.values[x.item] = x.result; return; }   // FIV、FeLV、FPV、心絲蟲放進內建項目（有 Ct 等說明的留在其他項目）
               exFound.push(x.name); addExtra(x);
             });
             found = found.concat(applyParsed(pr));
@@ -840,7 +839,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     const res = parseReportText(text, items);
     const exFound = [];
     parseExtras(text).forEach(x => {
-      if (x.item) { if (!res.values[x.item]) res.values[x.item] = x.result; return; }
+      if (x.item && !x.detail) { if (!res.values[x.item]) res.values[x.item] = x.result; return; }
       exFound.push(x.name); addExtra(x);
     });
     lastPasted = text;

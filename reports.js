@@ -9,9 +9,10 @@ function reportTablesHTML(ctx, r, onlyAbn = false) {
   const used = new Set(), usedEx = new Set(), secs = [];
   // 報告沒寫範圍時用的是設定裡的預設範圍（IDEXX 的數值）；別台儀器的報告註明是 IDEXX 的，避免誤以為是那台儀器的範圍
   const defLbl = !r.rows?.length && tplOf(r).some(x => REP_TPLS[x].fam !== 'extra' && !['procyte', 'catalyst'].includes(x)) ? 'IDEXX 預設' : '預設';
-  const put = (name, html) => { let g = secs.find(x => x.name === name); if (!g) secs.push(g = { name, rows: [] }); g.rows.push(html); };
-  const rowHTML = (code, zh, gloss, raw, f, unit, d, rg, def) => `<tr class="${f ? 'abn-' + f : ''}"><td class="nm"${gloss ? ` data-gloss="${esc(gloss)}"` : ''}><span class="${gloss ? 'gltap' : ''}">${esc(code)}</span>${zh ? `<small>${esc(zh)}</small>` : ''}</td>
-    <td class="v ${f ? 'flag-' + f : ''}">${esc(raw)}${flagMark(f)}${unit ? `<small>${esc(unit)}</small>` : ''}</td><td class="d">${d}</td><td class="r">${rg}${def ? `<small class="defrng">${defLbl}</small>` : ''}</td></tr>`;
+  // v342 這一區沒有任何「比上次」與「參考範圍」（例如只有陰性／陽性的快篩）時，只顯示項目與結果兩欄
+  const put = (name, row) => { let g = secs.find(x => x.name === name); if (!g) secs.push(g = { name, rows: [], dr: false }); g.rows.push(row); if (row.dr) g.dr = true; };
+  const rowHTML = (code, zh, gloss, raw, f, unit, d, rg, def) => ({ dr: !!(d || rg), h: full => `<tr class="${f ? 'abn-' + f : ''}"><td class="nm"${gloss ? ` data-gloss="${esc(gloss)}"` : ''}><span class="${gloss ? 'gltap' : ''}">${esc(code)}</span>${zh ? `<small>${esc(zh)}</small>` : ''}</td>
+    <td class="v ${f ? 'flag-' + f : ''}">${esc(raw)}${flagMark(f)}${unit ? `<small>${esc(unit)}</small>` : ''}</td>${full ? `<td class="d">${d}</td><td class="r">${rg}${def ? `<small class="defrng">${defLbl}</small>` : ''}</td>` : ''}</tr>` });
   const exRow = (name, x, e) => {
     const code = e.k.slice(2), unit = e.unit || '';
     let raw = String(x.result || '').trim();
@@ -30,6 +31,7 @@ function reportTablesHTML(ctx, r, onlyAbn = false) {
     const raw = r.values?.[k], it = ctx.items.find(i => i.key === k);
     if (raw == null || raw === '' || !it || used.has(k)) continue; used.add(k);
     const f = flagOf(raw, rngOf(r, k)); if (onlyAbn && !f) continue;
+    if (snapTxt(it, raw)) { put(sec.name, rowHTML(e.code || it.abbr, e.zh || it.name, k, raw, f, '', '', '', false)); continue; }   // v342 快篩結果（陰性／Normal…）：不顯示單位與數值範圍
     put(sec.name, rowHTML(e.code || it.abbr, e.zh || it.name, k, raw, f, otherUnit(r, it) || e.unit || it.unit, deltaTxt(deltaOf(ctx, k, r)), rangeTxt(rngOf(r, k)), rngIsDef(r, k)));
   }
   // 不在項目清單裡的數值（例如已刪除的自訂項目）、沒有對應順序的其他項目
@@ -45,17 +47,19 @@ function reportTablesHTML(ctx, r, onlyAbn = false) {
   }
   if (!secs.length) return onlyAbn && hasData(r) ? '<div class="empty" style="padding:20px">這份報告沒有需要注意的項目</div>' : '<div class="empty" style="padding:20px">這份報告僅儲存原始檔案，沒有輸入數值</div>';
   return secs.map(g => `<div class="card"><h3>${esc(g.name)}</h3><table class="rtable">
-      <colgroup><col style="width:36%"><col style="width:23%"><col style="width:17%"><col style="width:24%"></colgroup>
-      <tr><th>項目</th><th class="ra">結果</th><th class="ra">比上次</th><th class="ra">參考範圍</th></tr>${g.rows.join('')}</table></div>`).join('');
+      ${g.dr ? '<colgroup><col style="width:36%"><col style="width:23%"><col style="width:17%"><col style="width:24%"></colgroup>' : '<colgroup><col style="width:64%"><col style="width:36%"></colgroup>'}
+      <tr><th>項目</th><th class="ra">結果</th>${g.dr ? '<th class="ra">比上次</th><th class="ra">參考範圍</th>' : ''}</tr>${g.rows.map(x => x.h(g.dr)).join('')}</table></div>`).join('');
 }
+// v342 可填數值或陰性／Normal 的項目（snap，例如 NT-proBNP），這次填的是文字結果
+const snapTxt = (it, raw) => !!(it && it.snap && raw != null && raw !== '' && isNaN(parseFloat(String(raw).replace(/^[<>≤≥]\s*/, ''))));
 function itemCardHTML(ctx, r, i) {
-  const raw = r.values[i.key], f = flagOf(raw, rngOf(r, i.key)), st = statusOf(raw, rngOf(r, i.key)), g = GLOSSARY[i.key];
-  const d = deltaTxt(deltaOf(ctx, i.key, r)), rg = rangeTxt(rngOf(r, i.key));
+  const raw = r.values[i.key], sq = snapTxt(i, raw), f = flagOf(raw, sq ? null : rngOf(r, i.key)), st = statusOf(raw, sq ? null : rngOf(r, i.key)), g = GLOSSARY[i.key];
+  const d = sq ? '' : deltaTxt(deltaOf(ctx, i.key, r)), rg = sq ? '' : rangeTxt(rngOf(r, i.key));
   const why = f && g ? (f === 'L' ? g.lo : g.hi) : null;
   return `<div class="icard ${f ? 'abn abn-' + f : ''}" data-gloss="${esc(i.key)}">
     <div class="row-between" style="align-items:flex-start">
       <div><div class="ic-abbr">${esc(i.abbr)}</div><div class="muted small">${esc(i.name)}</div></div>
-      <div class="ra"><div class="ic-val ${f ? 'flag-' + f : ''}">${esc(raw)}<small> ${esc(otherUnit(r, i) || i.unit)}</small></div>${rg ? `<div class="muted small">參考 ${rg}${rngIsDef(r, i.key) ? '（預設）' : ''}</div>` : ''}</div>
+      <div class="ra"><div class="ic-val ${f ? 'flag-' + f : ''}">${esc(raw)}${sq ? '' : `<small> ${esc(otherUnit(r, i) || i.unit)}</small>`}</div>${rg ? `<div class="muted small">參考 ${rg}${rngIsDef(r, i.key) ? '（預設）' : ''}</div>` : ''}</div>
     </div>
     <div class="row-between ic-meta"><span class="muted small">${d ? '比上次 ' + d : ''}${cmpOf(raw) ? `${d ? ' · ' : ''}檢測界限值` : ''}${otherUnit(r, i) ? '單位和平常不同，未列入趨勢比較' : ''}</span><span class="badge ${statusCls(st)}">${FLAG_TXT[st]}</span></div>
     ${g ? `<div class="ic-what">${esc(g.what)}</div>` : ''}
@@ -326,7 +330,7 @@ async function tabReports(ctx, q) {
         <div class="unitseg"><a class="${style === 'table' ? 'on' : ''}" href="${pu({ style: '' })}">表格</a><a class="${style === 'card' ? 'on' : ''}" href="${pu({ style: 'card' })}">卡片</a></div>
         ${cards.abnTotal || onlyAbn ? `<div class="unitseg"><a class="${!onlyAbn ? 'on' : ''}" href="${pu({ only: '' })}">全部</a><a class="${onlyAbn ? 'on' : ''}" href="${pu({ only: '1' })}">需注意 ${cards.abnTotal}</a></div>` : ''}
       </div>
-      <div class="tplbar">${r.rows?.length ? `<span>照醫院 PDF 的原始順序與名稱</span>` : `<span>報告格式：${esc(tplLabel(tplOf(r)) || '未指定')}</span><button type="button" class="linkbtn" id="tplch">更改</button>`}</div>` : ''}
+      ${!r.rows?.length && !Object.entries(r.values || {}).some(([k, v]) => v !== '' && v != null && ctx.items.some(i => i.key === k && !i.qual && !i.snap)) ? '' : `<div class="tplbar">${r.rows?.length ? `<span>照醫院 PDF 的原始順序與名稱</span>` : `<span>報告格式：${esc(tplLabel(tplOf(r)) || '未指定')}</span><button type="button" class="linkbtn" id="tplch">更改</button>`}</div>`}` : ''}
       ${style === 'table' ? reportTablesHTML(ctx, r, onlyAbn) : cards.html}
       ${cards.total ? `<p class="muted small" style="margin-top:14px">說明為一般衛教資訊，幫助看診前先了解，不能取代獸醫診斷；請以報告上的參考範圍與醫師判讀為準。${style === 'table' ? '點項目名稱' : '點任一張卡片'}可以看完整說明。</p>` : ''}
       <button type="button" id="repdel" class="btn danger block delbtn">刪除這份報告</button>

@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v341';
+const APP_VER = 'v342';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -176,7 +176,9 @@ function repContent(r) {
   const vk = Object.keys(r.values || {}).filter(k => k !== 'WEIGHT' && !dupBlank(r.values[k]));
   if (vk.length && vk.length <= 3 && !(r.extras || []).length) return vk.map(k => (ITEMS_NOW || DEFAULT_ITEMS).find(i => i.key === k)?.abbr || k).join('、');   // 項目很少：直接列項目
   if (gs.length && isNumKind(r.kind)) return gs.length > 3 ? `${gs.slice(0, 2).join('、')}等 ${gs.length} 類` : gs.join('、');
-  const ns = []; (r.extras || []).forEach(x => { const n = exShort(x.name); if (n && !ns.includes(n)) ns.push(n); });
+  // v342 陰性陽性類：內建項目（FIV、FeLV、FPV…）和其他項目一起列
+  const ns = isNumKind(r.kind) ? [] : vk.map(k => (ITEMS_NOW || DEFAULT_ITEMS).find(i => i.key === k)?.abbr || k);
+  (r.extras || []).forEach(x => { const n = exShort(x.name); if (n && !ns.includes(n)) ns.push(n); });
   if (ns.length) return ns.slice(0, 3).join('、') + (ns.length > 3 ? '…' : '');
   return gs.length > 3 ? `${gs.slice(0, 2).join('、')}等 ${gs.length} 類` : gs.join('、');
 }
@@ -231,7 +233,7 @@ function reportSummary(r) {
   if (!hasData(r)) return { cls: 'muted', txt: '僅存檔' };
   const sts = Object.keys(r.values || {}).map(k => statusOf(r.values[k], rngOf(r, k))).concat((r.extras || []).map(x => statusOf(x.result))).filter(Boolean);
   const unk = sts.filter(s => s === 'X' || s === 'U').length;
-  if (!unk) return { cls: 'ok', txt: !Object.keys(r.values || {}).length && (r.extras || []).every(x => qualOf(x.result) === 'neg') ? '均為陰性' : '全部正常' };
+  if (!unk) return { cls: 'ok', txt: Object.values(r.values || {}).filter(v => !dupBlank(v)).every(v => qualOf(v) === 'neg') && (r.extras || []).every(x => qualOf(x.result) === 'neg') ? '均為陰性' : '全部正常' };
   return { cls: 'muted', txt: '未見異常' };   // v276 報告上沒寫範圍的項目（比例、計算值）照報告顯示，不再列「幾項未判定」
 }
 const badgeHTML = r => { const s = reportSummary(r); return `<span class="badge ${s.cls}">${s.txt}</span>`; };

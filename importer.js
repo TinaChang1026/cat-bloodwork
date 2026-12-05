@@ -396,7 +396,7 @@ const ALIASES = {
   ANGAP: ['ANGAP', 'AN GAP', 'ANION GAP'], LAC: ['LAC', 'LACT', 'LACTATE'],
   PROBNP: ['NT-PROBNP', 'PROBNP', 'FPROBNP', 'NTPROBNP', 'CARDIOPET PROBNP', 'SNAP FEPROBNP', 'FEPROBNP'],
   FTNI: ['FTNI', 'CTNI', 'TNI', 'TROPONIN I'], FT4: ['FT4', 'FREE T4'], SAA: ['SAA', 'FSAA'],
-  PT: ['PT'], APTT: ['APTT', 'PTT'], FIV: ['FIV', 'FIV AB'], FELV: ['FELV', 'FELV AG'],
+  PT: ['PT'], APTT: ['APTT', 'PTT'], FIV: ['FIV', 'FIV AB'], FELV: ['FELV', 'FELV AG'], FPV: ['FPV', 'FPV AG'], HW: ['HEARTWORM', 'HW', 'HW AG'],
 };
 // 白血球的百分比（%）放到另一個項目，和絕對數量（#）分開
 const PCT_KEY = { NEU: 'NEUP', LYM: 'LYMP', MONO: 'MONOP', EOS: 'EOSP', BASO: 'BASOP' };
@@ -608,7 +608,7 @@ const PATHOGENS = [
   { name: '貓巴貝氏蟲 Babesia', kw: ['巴貝', '貝氏蟲', '巴貝氏蟲', 'BABESIA', 'FE0029'] },
   { name: '萊姆病 Borrelia', kw: ['萊姆', '姆病', 'BORRELIA', 'LYME', 'FE0002'] },
   { name: '庫姆氏檢測 Coombs', kw: ['庫姆', '姆氏檢', 'COOMBS', 'FE0021'] },
-  { name: '貓瘟 FPV', kw: ['貓瘟', 'PANLEUKOPENIA', 'FPV', 'PARVO'] },
+  { name: '貓瘟 FPV', kw: ['貓瘟', 'PANLEUKOPENIA', 'FPV', 'PARVO'], item: 'FPV' },
   { name: '杯狀病毒 FCV', kw: ['杯狀', 'CALICI', 'FCV'] },
   { name: '疱疹病毒 FHV-1', kw: ['疱疹', '皰疹', 'HERPES', 'FHV'] },
   { name: '冠狀病毒 FCoV', kw: ['冠狀', 'CORONA', 'FCOV'] },
@@ -619,7 +619,8 @@ const PATHOGENS = [
   { name: '三毛滴蟲 T. foetus', kw: ['滴蟲', 'TRITRICHOMONAS', 'FOETUS'] },
   { name: '弓漿蟲 Toxoplasma', kw: ['弓漿', '弓形', 'TOXOPLASMA'] },
   { name: '隱孢子蟲 Cryptosporidium', kw: ['隱孢', 'CRYPTOSPORIDIUM'] },
-  { name: '心絲蟲 Heartworm', kw: ['心絲', 'HEARTWORM', 'DIROFILARIA'] },
+  { name: '心絲蟲 Heartworm', kw: ['心絲', 'HEARTWORM', 'DIROFILARIA'], item: 'HW' },
+  { name: '心臟病指標 proBNP', kw: ['PROBNP', '心臟病指標'], item: 'PROBNP' },   // v342 SNAP proBNP 快篩（陰性／陽性）放進 NT-proBNP 欄位
   { name: '巴通氏菌 Bartonella', kw: ['巴通', 'BARTONELLA'] },
   { name: '艾利希體 Ehrlichia', kw: ['艾利希', 'EHRLICHIA'] },
   { name: '無形體 Anaplasma', kw: ['無形體', 'ANAPLASMA'] },
