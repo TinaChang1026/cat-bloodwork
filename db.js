@@ -194,6 +194,7 @@ async function mergeIntoReport(oldId, src, atts = []) {
   const names = new Set((r.extras || []).map(x => String(x.name || '').trim()));
   const addEx = (src.extras || []).filter(x => x.name && !names.has(String(x.name).trim()));
   if (addEx.length) { r.extras = [...(r.extras || []), ...addEx]; nVal += addEx.length; }
+  if (!r.rows?.length && src.rows?.length) { r.rows = src.rows; nVal++; }   // v248 補上報告原本的項目順序
   if (!r.src && src.src) r.src = src.src;
   if (!r.clinic && src.clinic) r.clinic = src.clinic;
   r.updatedAt = new Date().toISOString();

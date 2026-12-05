@@ -3,6 +3,7 @@
 
 /* ---------- 報告：列表 / 報告詳情 / 歷次比較 ---------- */
 function reportTablesHTML(ctx, r, onlyAbn = false) {
+  if (r.rows?.length) return reportRowsHTML(ctx, r, onlyAbn);
   let body = '';
   for (const g of GROUPS) {
     const gi = ctx.items.filter(i => i.group === g && r.values?.[i.key] != null && r.values[i.key] !== '' && (!onlyAbn || flagOf(r.values[i.key], rngOf(r, i.key))));
@@ -31,6 +32,46 @@ function reportTablesHTML(ctx, r, onlyAbn = false) {
     </table></div>`;
   if (!body && onlyAbn && hasData(r)) return '<div class="empty" style="padding:20px">這份報告沒有需要注意的項目</div>';
   return body || '<div class="empty" style="padding:20px">這份報告只留存檔案，沒有輸入數值</div>';
+}
+// v248 有報告原本的項目順序（醫院 PDF 匯入，選填欄位 rows）時：照報告的順序、代碼、中文名、單位顯示，同一台儀器一張表
+function reportRowsHTML(ctx, r, onlyAbn) {
+  const exOf = code => (r.extras || []).find(x => String(x.name || '').trim().split(/\s+/)[0].toUpperCase() === String(code).toUpperCase());
+  const used = new Set(), usedEx = new Set(), secs = [];
+  const put = (sec, html, k) => { let g = secs.find(x => x.sec === sec); if (!g) secs.push(g = { sec, rows: [], gs: [] }); g.rows.push(html);
+    const it = k && ctx.items.find(i => i.key === k); if (it) g.gs.push(repGroupName(it.group)); };
+  // 儀器名稱後面加上這一段是什麼（CBC、生化…，取最多的那類）
+  const secName = g => { const c = {}; g.gs.forEach(x => c[x] = (c[x] || 0) + 1); const top = Object.keys(c).sort((a, b) => c[b] - c[a])[0];
+    const nm = g.sec || '檢驗結果'; return top && g.sec !== '其他' && !nm.includes(top) ? `${nm}（${top}）` : nm; };
+  const rowHTML = (code, zh, gloss, raw, f, unit, d, rg, def) => `<tr class="${f ? 'abn-' + f : ''}"><td class="nm"${gloss ? ` data-gloss="${esc(gloss)}"` : ''}><span class="${gloss ? 'gltap' : ''}">${esc(code)}</span>${zh ? `<small>${esc(zh)}</small>` : ''}</td>
+    <td class="v ${f ? 'flag-' + f : ''}">${esc(raw)}${flagMark(f)}${unit ? `<small>${esc(unit)}</small>` : ''}</td><td class="d">${d}</td><td class="r">${rg}${def ? '<small class="defrng">預設</small>' : ''}</td></tr>`;
+  for (const w of r.rows) {
+    if (String(w.k).startsWith('x:')) {
+      const x = exOf(w.code); if (!x) continue; usedEx.add(x);
+      const raw = String(x.result || '').replace(new RegExp('\\s*' + String(w.unit || '').replace(/[.*+?^${}()|[\]\\%]/g, '\\$&') + '$'), '').trim() || x.result;
+      const f = flagOf(raw, w.range); if (onlyAbn && !f) continue;
+      put(w.sec, rowHTML(w.code, w.zh, '', raw, f, w.unit, '', w.range ? rangeTxt(w.range) : '', false));
+      continue;
+    }
+    const k = w.k, raw = r.values?.[k], it = ctx.items.find(i => i.key === k);
+    if (raw == null || raw === '' || used.has(k)) continue; used.add(k);
+    const f = flagOf(raw, rngOf(r, k)); if (onlyAbn && !f) continue;
+    put(w.sec, rowHTML(w.code, w.zh || it?.name || '', k, raw, f, w.unit || (it ? otherUnit(r, it) || it.unit : ''), deltaTxt(deltaOf(ctx, k, r)), rangeTxt(rngOf(r, k)), rngIsDef(r, k)), k);
+  }
+  // 之後自己加的項目（不在報告原本的順序裡）放在最後
+  for (const [k, raw] of Object.entries(r.values || {})) {
+    if (used.has(k) || raw == null || raw === '') continue;
+    const it = ctx.items.find(i => i.key === k), f = flagOf(raw, rngOf(r, k)); if (onlyAbn && !f) continue;
+    put('其他', rowHTML(it?.abbr || k.replace(/^C_/, ''), it?.name || '', it ? k : '', raw, f, it ? otherUnit(r, it) || it.unit : '', deltaTxt(deltaOf(ctx, k, r)), rangeTxt(rngOf(r, k)), rngIsDef(r, k)));
+  }
+  for (const x of (r.extras || [])) {
+    if (usedEx.has(x)) continue;
+    const f = flagOf(x.result); if (onlyAbn && !f) continue;
+    put('其他', rowHTML(x.name, x.detail || '', '', x.result, f, '', '', '', false));
+  }
+  if (!secs.length) return onlyAbn && hasData(r) ? '<div class="empty" style="padding:20px">這份報告沒有需要注意的項目</div>' : '<div class="empty" style="padding:20px">這份報告只留存檔案，沒有輸入數值</div>';
+  return secs.map(g => `<div class="card"><h3>${esc(secName(g))}</h3><table class="rtable">
+      <colgroup><col style="width:36%"><col style="width:23%"><col style="width:17%"><col style="width:24%"></colgroup>
+      <tr><th>項目</th><th class="ra">結果</th><th class="ra">比上次</th><th class="ra">參考範圍</th></tr>${g.rows.join('')}</table></div>`).join('');
 }
 function itemCardHTML(ctx, r, i) {
   const raw = r.values[i.key], f = flagOf(raw, rngOf(r, i.key)), st = statusOf(raw, rngOf(r, i.key)), g = GLOSSARY[i.key];

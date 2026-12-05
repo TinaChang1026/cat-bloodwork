@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v247';
+const APP_VER = 'v248';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -161,7 +161,8 @@ const REPORT_KINDS = [
 const repKind = r => REPORT_KINDS.find(k => k.k === (r.kind || 'blood')) || REPORT_KINDS[0];
 // 報告名稱：自己填的標題優先；沒填時「類型（內容）」，內容由項目自動產生、不另外存（v224）
 const CHEM_G = ['腎臟', '肝膽', '蛋白質', '血糖血脂', '胰臟／肌肉'];
-const repGroupName = g => CHEM_G.includes(g) ? '生化' : g === '白血球比例' ? '血球' : g === '電解質／礦物質' ? '電解質' : g;
+const repGroupName = g => CHEM_G.includes(g) ? '生化' : g === '血球' || g === '白血球比例' ? 'CBC' :   // v248 血球計數統稱 CBC
+  g === '電解質／礦物質' ? '電解質' : g;
 const itemGroupOf = k => (ITEMS_NOW || DEFAULT_ITEMS).find(i => i.key === k)?.group || '';
 const exShort = n => { const s = String(n || '').trim(), z = s.replace(/\s*[A-Za-z][\s\S]*$/, '').trim(); return z || s; };
 function repContent(r) {

@@ -134,10 +134,15 @@ function hospLabReports(sessions, items) {
   return [...byDate].map(([date, ss]) => {
     ss.sort((a, b) => a.time.localeCompare(b.time));
     const values = {}, ranges = {}, units = {}, ex = new Map(), pages = new Set();
+    // v248 報告原本的項目順序、代碼、中文名、單位（報告詳情照這個順序顯示）；同一項驗兩次留較晚的
+    const rows = [], pos = new Map();
     ss.forEach(s => {
       s.pages.forEach(p => pages.add(p));
       s.rows.forEach(r => {
         const k = hospKeyOf(r.code, map), it = k && items.find(i => i.key === k);
+        const rk = it ? k : 'x:' + r.code.toUpperCase(), row = { k: rk, code: r.code, zh: r.zh || '', unit: r.unit || '', sec: s.inst };
+        if (!it && r.range) row.range = r.range;
+        if (pos.has(rk)) rows[pos.get(rk)] = row; else { pos.set(rk, rows.length); rows.push(row); }
         if (it) {
           values[k] = r.value;
           ranges[k] = r.range || [it.lo ?? null, it.hi ?? null];
@@ -150,7 +155,7 @@ function hospLabReports(sessions, items) {
       });
     });
     const kind = ss.every(s => /sedi|urine|urin|UA\b/i.test(s.inst)) ? 'urine' : 'blood';
-    return { type: 'lab', date, time: ss[0].time, kind, values, ranges, units, extras: [...ex.values()],
+    return { type: 'lab', date, time: ss[0].time, kind, values, ranges, units, rows, extras: [...ex.values()],
       pages: [...pages].sort((a, b) => a - b), runs: ss.map(s => `${s.inst} ${s.time}`) };
   });
 }
@@ -225,21 +230,21 @@ function hospNew(e, r, pages) {
   const have = (pages.get(r.id) || 0);
   const vals = Object.keys(e.values).filter(k => dupBlank(r.values?.[k])).length
     + e.extras.filter(x => !(r.extras || []).some(y => String(y.name || '').trim() === String(x.name || '').trim())).length;
-  return { pg: Math.max(0, e.pages.length - have), vals };
+  return { pg: Math.max(0, e.pages.length - have), vals, ord: !r.rows?.length && e.rows?.length ? 1 : 0 };
 }
-const hospNewTxt = n => [n.pg && `${n.pg} 頁醫院頁面`, n.vals && `${n.vals} 個項目`].filter(Boolean).join('、');
+const hospNewTxt = n => [n.pg && `${n.pg} 頁醫院頁面`, n.vals && `${n.vals} 個項目`, n.ord && '報告原本的項目順序'].filter(Boolean).join('、');
 function hospStatus(e, catId, reports, events, pages = new Map()) {
   if (e.type === 'lab') {
     const prev = reports.find(r => r.catId === catId && r.src === e.src);
     if (prev) {   // 之前匯入過，但 PDF 有新的內容（例如頁面被刪掉、同一天多驗了幾項）→ 可以補進去
       const n = hospNew(e, prev, pages);
-      return n.pg || n.vals ? { dup: false, merge: prev, txt: '之前匯入過，有新的內容', more: hospNewTxt(n) } : { dup: true, txt: '之前匯入過' };
+      return n.pg || n.vals || n.ord ? { dup: false, merge: prev, txt: '之前匯入過，有新的內容', more: hospNewTxt(n) } : { dup: true, txt: '之前匯入過' };
     }
     const same = reports.filter(r => r.catId === catId && r.date === e.date);
     const hit = same.find(o => { const ks = Object.keys(e.values).filter(k => o.values?.[k] != null && o.values[k] !== '');
       const n = ks.filter(k => String(o.values[k]).trim() === String(e.values[k]).trim()).length; return n >= 3 && n / ks.length >= 0.8; });
     // 手機上已有同一天、數值相同的報告（例如自己拍照建的）：可以只把醫院 PDF 頁面補進那份（v234）
-    if (hit) { const n = hospNew(e, hit, pages); return n.pg || n.vals ? { dup: false, merge: hit, txt: '手機上已有這份報告', more: hospNewTxt(n) } : { dup: true, txt: '已經有這份報告' }; }
+    if (hit) { const n = hospNew(e, hit, pages); return n.pg || n.vals || n.ord ? { dup: false, merge: hit, txt: '手機上已有這份報告', more: hospNewTxt(n) } : { dup: true, txt: '已經有這份報告' }; }
     if (same.length) return { dup: false, txt: '同一天已有另一份報告' };
     return { dup: false, txt: '' };
   }
@@ -335,12 +340,12 @@ async function viewHospImport(q) {
           // 補進手機上已有的那份（db.js mergeIntoReport）：數值不改，只補空白的；一樣的頁面不重複加
           const imgs = [];
           for (const p of e.pages) imgs.push({ kind: 'image', name: `${e.file.name || 'PDF'} 第 ${p + 1} 頁`, blob: await pdfPageJpeg(e.doc, p + 1) });
-          const res = await mergeIntoReport(e._st.merge.id, { values: e.values, ranges: e.ranges, units: e.units, extras: e.extras, src: e.src, clinic: g.clinic }, imgs);
+          const res = await mergeIntoReport(e._st.merge.id, { values: e.values, ranges: e.ranges, units: e.units, extras: e.extras, rows: e.rows, src: e.src, clinic: g.clinic }, imgs);
           if (!res.nAtt && !res.nVal) continue;
           nMerge++;
         } else if (e.type === 'lab') {
           const r = { id: uid(), catId: g.catId, kind: e.kind, title: '', date: e.date, clinic: g.clinic, note: `從醫院 PDF 匯入（${e.runs.join('、')}）`,
-            values: e.values, ranges: e.ranges, extras: e.extras, src: e.src, createdAt: now, updatedAt: now };
+            values: e.values, ranges: e.ranges, extras: e.extras, rows: e.rows, src: e.src, createdAt: now, updatedAt: now };
           if (Object.keys(e.units).length) r.units = e.units;
           const imgs = [];
           for (const p of e.pages) imgs.push({ id: uid(), reportId: r.id, kind: 'image', name: `${e.file.name || 'PDF'} 第 ${p + 1} 頁`, blob: await pdfPageJpeg(e.doc, p + 1), order: imgs.length });
