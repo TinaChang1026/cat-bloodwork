@@ -6,7 +6,7 @@
 <title>貓咪日記</title>
 <!-- v181：樣式表還沒載入前就先用系統的深淺色畫底色，打開 app 時不會先閃一下白色再變深色 -->
 <meta name="color-scheme" content="light dark">
-<style>html{background:#f6f5f2;color:#191919}@media (prefers-color-scheme:dark){html{background:#121212;color:#f2f2f7;color-scheme:dark}}</style>
+<style>html{background:#f6f5f2;color:#191919}@media (prefers-color-scheme:dark){html{background:#121212;color:#f2f2f7;color-scheme:dark}}html[data-theme=dark]{background:#121212;color:#f2f2f7}html[data-theme=light]{background:#f6f5f2;color:#191919}</style>
 <meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,6 +17,34 @@
 <link rel="apple-touch-icon" href="icons/touch-v136.png">
 <link rel="icon" type="image/png" href="icons/icon-v136-192.png">
 <link rel="stylesheet" href="style.css">
+<script>
+/* v196 外觀：淺色／深色／自動（自動＝跟著 iPhone 系統）。設定存在這支手機的 localStorage catlab-theme。
+   樣式表裡所有 @media (prefers-color-scheme: dark) 的規則：深色時改成 all、淺色時改成 not all、自動時還原。
+   放在樣式表後面：瀏覽器會等樣式表載入完才執行，畫面第一次畫出來就是選的外觀。 */
+window.applyTheme = function () {
+  var t = ''; try { t = localStorage.getItem('catlab-theme') || ''; } catch (e) {}
+  if (t !== 'dark' && t !== 'light') t = '';
+  var root = document.documentElement;
+  if (t) root.setAttribute('data-theme', t); else root.removeAttribute('data-theme');
+  root.style.colorScheme = t;
+  if (!window._darkRules) {
+    window._darkRules = [];
+    for (var i = 0; i < document.styleSheets.length; i++) {
+      var rs; try { rs = document.styleSheets[i].cssRules; } catch (e) { continue; }
+      for (var j = 0; j < rs.length; j++) if (rs[j].media && /prefers-color-scheme:\s*dark/.test(rs[j].media.mediaText)) window._darkRules.push([rs[j], rs[j].media.mediaText]);
+    }
+  }
+  window._darkRules.forEach(function (x) { x[0].media.mediaText = t === 'dark' ? 'all' : t === 'light' ? 'not all' : x[1]; });
+  var metas = document.querySelectorAll('meta[name=theme-color]');
+  for (var k = 0; k < metas.length; k++) {
+    var m = metas[k], dk = /dark/.test(m.getAttribute('data-m') || m.media || '');
+    if (!m.getAttribute('data-m')) m.setAttribute('data-m', m.media);
+    m.media = t ? '' : m.getAttribute('data-m');
+    if (t) m.content = t === 'dark' ? '#121212' : '#f6f5f2'; else m.content = dk ? '#121212' : '#f6f5f2';
+  }
+};
+applyTheme();
+</script>
 </head>
 <body>
 <header class="topbar">

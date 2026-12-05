@@ -75,6 +75,8 @@ async function viewSettings(sub) {
 
     <div class="sethd">其他</div>
     <div class="setlist">
+      <div class="setrow"><span class="seti">${ic('contrast')}</span><span class="settx"><b>外觀</b><small>自動＝跟著 iPhone 的淺色／深色設定切換</small></span></div>
+      <div class="setbtn" style="padding-top:0"><div class="seg segc themeseg">${[['light', '淺色'], ['dark', '深色'], ['', '自動']].map(([k, l]) => `<button type="button" data-theme-set="${k}" class="${k === curTheme() ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       <div class="setrow"><span class="seti">${ic('viewfinder')}</span><span class="settx"><b>照片辨識引擎</b><small id="ocrCached">在手機上辨識，照片不會上傳</small></span></div>
       <div class="setbtn" style="padding-top:0"><select id="ocrEng" class="kindsel" style="width:100%">${Object.entries(OCR_ENGINES).map(([k, l]) => `<option value="${k}" ${k === eng ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       ${setRow({ href: '#/settings/ranges', icon: 'list', title: '預設參考範圍', sub: '新報告帶入的下限、上限與自訂項目' })}
@@ -86,6 +88,11 @@ async function viewSettings(sub) {
 
   const showCached = async k => { const el = $('#ocrCached'); if (!el) return; el.textContent = k === 'tess' ? '在手機上辨識，照片不會上傳' : (await modelCached(k)) ? '模型已存在手機裡，可以離線辨識' : '第一次辨識時會下載模型'; };
   showCached(eng);
+  $$('[data-theme-set]').forEach(b => b.onclick = () => {
+    try { if (b.dataset.themeSet) localStorage.setItem('catlab-theme', b.dataset.themeSet); else localStorage.removeItem('catlab-theme'); } catch {}
+    window.applyTheme?.();
+    $$('[data-theme-set]').forEach(o => o.classList.toggle('on', o === b));
+  });
   $('#ocrEng').onchange = async e => { await tx('kv', 'readwrite', t => t.objectStore('kv').put(e.target.value, 'ocrEngine'), { quiet: true }); toast('已切換辨識引擎'); showCached(e.target.value); };
   $('#exp').onclick = exportBackup;
   $('#wipe').onclick = wipeAllData;

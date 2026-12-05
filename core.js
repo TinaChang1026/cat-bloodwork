@@ -90,6 +90,8 @@ function ageTxt(bd) {
   const y = Math.floor(m / 12); m %= 12;
   return y ? `${y} 歲${m ? ` ${m} 個月` : ''}` : `${m} 個月`;
 }
+// 外觀設定（v196，index.html applyTheme）：'light'｜'dark'｜''（自動）
+const curTheme = () => { try { const t = localStorage.getItem('catlab-theme'); return t === 'light' || t === 'dark' ? t : ''; } catch { return ''; } };
 function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('on');
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 2200);
