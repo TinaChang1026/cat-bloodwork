@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v227';
+const APP_VER = 'v228';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -1267,8 +1267,16 @@ document.addEventListener('click', ev => {
    存在這支手機的 localStorage catlab-fwp（不備份）。只改「粗字」：原本用 font-weight 500＋描邊 var(--fwb) 的文字，
    開啟時找出這些文字加上 .fwb（顏色是主要文字色的再加 .fwt），依選項換成不同的粗細或顏色。 */
 const FWP_KEY = 'catlab-fwp';
-const FWP_OPTS = [['now', '現在'], ['A', 'A'], ['B', 'B'], ['C', 'C'], ['D', 'D']];
-const FWP_DESC = { now: '現在：中黑＋描邊 0.25', A: 'A：中黑＋細描邊 0.12', B: 'B：中黑、不描邊', C: 'C：粗黑（Semibold）、不描邊', D: 'D：中黑、不描邊、顏色淡一點' };
+const FWP_OPTS = [['now', '現在'], ['A', 'A'], ['B', 'B'], ['C', 'C'], ['D', 'D'], ['E', 'E']];
+// v228 分三層，保留重要順序：①大標（頁面標題、貓名、大數字）②項目標題（卡片、清單、商品名稱）③按鈕、分頁、標籤
+const FWP_DESC = {
+  now: '現在：三層都一樣（中黑＋描邊 0.25）',
+  A: 'A：大標 粗黑＞項目 中黑＋細描邊＞按鈕 中黑',
+  B: 'B：大標 粗黑＞項目 中黑＞按鈕 中黑、顏色淡一點',
+  C: 'C：大標 中黑＋描邊＞項目 中黑＞按鈕 一般＋細描邊',
+  D: 'D：大標 粗黑＞項目 中黑＞按鈕 一般（最清爽）',
+  E: 'E：大標 粗黑＋描邊＞項目 中黑＋描邊＞按鈕 中黑，內文淡一點（對比最強）',
+};
 let _fwpObs = null, _fwpRaf = 0, _fwpText = '';
 function fwpMark() {
   _fwpRaf = 0;
@@ -1277,8 +1285,12 @@ function fwpMark() {
   delete html.dataset.fwp;   // 先用原本的樣式判斷哪些是粗字
   document.querySelectorAll('#app *, .sheet *, header *, .bottomnav *, .savebar *').forEach(el => {
     if (el.closest('#fwpbar')) return;
-    const cs = getComputedStyle(el), bold = parseFloat(cs.webkitTextStrokeWidth) > 0;
+    const cs = getComputedStyle(el), bold = parseFloat(cs.webkitTextStrokeWidth) > 0, size = parseFloat(cs.fontSize);
+    const ctl = bold && !!el.closest('button, .btn, [role=button], .seg, .tabs, .ltabs, .bottomnav, .chip, .pill, .pills, summary, .linkbtn');
+    const tier = !bold ? 0 : (size >= 19 || (!ctl && el.closest('h1, h2, header, .tbar, #title'))) ? 1 : ctl ? 3 : size >= 15.5 ? 2 : 3;
     el.classList.toggle('fwb', bold);
+    el.classList.toggle('fw1', tier === 1); el.classList.toggle('fw2', tier === 2); el.classList.toggle('fw3', tier === 3);
+    el.classList.toggle('fwn', !bold && cs.color === _fwpText && !!el.childNodes.length && [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()));
     el.classList.toggle('fwt', bold && cs.color === _fwpText);
   });
   if (v) html.dataset.fwp = v;
@@ -1287,6 +1299,7 @@ function fwpSet(v) {
   const html = document.documentElement;
   if (!v) {
     lsDel(FWP_KEY); delete html.dataset.fwp; $('#fwpbar')?.remove();
+    document.querySelectorAll('.fwb, .fwn').forEach(el => el.classList.remove('fwb', 'fw1', 'fw2', 'fw3', 'fwn', 'fwt'));
     if (_fwpObs) { _fwpObs.disconnect(); _fwpObs = null; }
     document.querySelectorAll('.fwb, .fwt').forEach(el => el.classList.remove('fwb', 'fwt'));
     return;

@@ -1835,10 +1835,25 @@ body:has(.savebar) #fwpbar, body:has(.rsbar) #fwpbar { bottom: calc(84px + env(s
 #fwpbar .fwpseg button { min-width: 44px; height: 34px; border: 0; border-radius: 10px; background: var(--surface-2); color: var(--text); font: inherit; font-size: 15px; font-weight: 400; -webkit-text-stroke-width: 0; }
 #fwpbar .fwpseg button.on { background: var(--accent); color: #fff; }
 #fwpbar .fwpdesc { font-size: 12px; color: var(--text-2); text-align: center; margin-top: 4px; font-weight: 400; -webkit-text-stroke-width: 0; }
-html[data-fwp="A"] .fwb { -webkit-text-stroke-width: .12px !important; }
-html[data-fwp="B"] .fwb, html[data-fwp="D"] .fwb { -webkit-text-stroke-width: 0 !important; }
-html[data-fwp="C"] .fwb { font-weight: 600 !important; -webkit-text-stroke-width: 0 !important; }
-html[data-fwp="D"] .fwt { color: color-mix(in srgb, var(--text) 78%, var(--text-2)) !important; }
+/* v228 三層：fw1 大標、fw2 項目標題、fw3 按鈕分頁標籤；fwn 一般內文 */
+html[data-fwp="A"] .fw1 { font-weight: 600 !important; -webkit-text-stroke-width: 0 !important; }
+html[data-fwp="A"] .fw2 { -webkit-text-stroke-width: .15px !important; }
+html[data-fwp="A"] .fw3 { -webkit-text-stroke-width: 0 !important; }
+html[data-fwp="B"] .fw1 { font-weight: 600 !important; -webkit-text-stroke-width: 0 !important; }
+html[data-fwp="B"] .fw2 { -webkit-text-stroke-width: 0 !important; }
+html[data-fwp="B"] .fw3 { -webkit-text-stroke-width: 0 !important; }
+html[data-fwp="B"] .fw3.fwt { color: color-mix(in srgb, var(--text) 75%, var(--text-2)) !important; }
+html[data-fwp="C"] .fw1 { -webkit-text-stroke-width: .3px !important; }
+html[data-fwp="C"] .fw2 { -webkit-text-stroke-width: 0 !important; }
+html[data-fwp="C"] .fw3 { font-weight: 400 !important; -webkit-text-stroke-width: .2px !important; }
+html[data-fwp="D"] .fw1 { font-weight: 600 !important; -webkit-text-stroke-width: 0 !important; }
+html[data-fwp="D"] .fw2 { -webkit-text-stroke-width: 0 !important; }
+html[data-fwp="D"] .fw3 { font-weight: 400 !important; -webkit-text-stroke-width: 0 !important; }
+html[data-fwp="E"] .fw1 { font-weight: 600 !important; -webkit-text-stroke-width: .2px !important; }
+html[data-fwp="E"] .fw2 { -webkit-text-stroke-width: .2px !important; }
+html[data-fwp="E"] .fw3 { -webkit-text-stroke-width: 0 !important; }
+html[data-fwp="E"] .fwn { color: color-mix(in srgb, var(--text) 80%, var(--text-2)); }
+#fwpbar .fwpseg button { min-width: 38px; }
 
 /* v220 報告列表向左滑刪除 */
 .rswipe { position: relative; margin-bottom: 8px; border-radius: var(--radius); overflow: hidden; }

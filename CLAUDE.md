@@ -62,7 +62,7 @@
 - `events`（索引 catId）：日曆／日常紀錄 `{ id, catId, type, date, time, title, value, tags[], dose, temp, note, isRange, endDate }`。疫苗／驅蟲（type `vaccine`）另有 `vaxItem`（`VAX_ITEMS` 的 key：fvrcp／rabies／dewormIn／dewormOut／dewormAll／other）與 `nextDate`；舊資料沒有這兩個欄位，視為不提醒。體重 = `type:'weight'`，value 單位 kg。
 - `supplies`：用品 `{ id, name, cat, mode('stock'|'cycle'|'record'), stock, lowAt, unit, cycleDays, lastDone, expiry, openedAt, openDays, … }`
 - `kv`：`items`（使用者改過的參考範圍與自訂項目）、`weightUnit`、`dbx`（Dropbox 狀態）
-- `trash`（v226，版本 4）：最近刪除 `{ id, kind(report|event|cat|supply), at, catId, data, photos[], extra{reports,events} }`，保留 30 天，不備份。刪除一律用 `deleteReport`／`deleteEvent`／`deleteCat`／`deleteSupply`（會先放進 trash，`{ purge: true }` 才直接永久刪）。
+- `trash`（v227，版本 4）：最近刪除 `{ id, kind(report|event|cat|supply), at, catId, data, photos[], extra{reports,events} }`，保留 30 天，不備份。刪除一律用 `deleteReport`／`deleteEvent`／`deleteCat`／`deleteSupply`（會先放進 trash，`{ purge: true }` 才直接永久刪）。
 
 ### 檢驗項目
 
@@ -539,6 +539,8 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 → v226 提醒管理（使用者同意「提醒統一管理」，settings.js `viewReminders`，`#/settings/reminders`，設定 → 通知與提醒 →「提醒管理」）：每隻貓一組，列出定期血檢（直接改血檢間隔，顯示下次日期與倒數）、每個疫苗／點藥項目（`vaxDue`，可改下次日期或「停止」＝清空 nextDate）、最近一次看診的下次回診（改日期或停止）、「＋ 新增疫苗／點藥提醒」；下方「日常管理」列出所有定期事項（適用的貓、下次日期，「編輯」與「已完成」開 `openCareDone`）、「＋ 新增日常管理事項」；最下面「加入 iPhone 行事曆」（共用 `exportReminderICS`，從設定頁抽出成函式）。已過期紅字、3 天內黃字。改完更新 App 圖示數字並重新整理這頁。資料欄位不變。測試：本機 Chromium 模擬 iPhone 深色：兩隻貓（血檢、疫苗、點藥、回診）＋換砂：改血檢間隔存檔、改點藥日期、停止回診、換砂已完成後回到這頁；設定頁其他開關照常，無 JS 錯誤。尚未在真機測。
 
 → v227 最近刪除（回收桶，使用者同意）＋刪除影響說明：資料庫升到版本 4，新增 `trash` 物件庫（舊資料自動保留；舊頁面收到 versionchange 會讓出連線，被擋住時提示關掉其他分頁）。刪除報告、紀錄（含體重）、貓咪、物品與日常管理事項時，整筆連同附件先移到 trash（db.js `deleteReport`／`deleteEvent`／`deleteCat`／`deleteSupply`，`{ purge: true }` 才直接永久刪；刪貓咪時貓咪、所有報告、紀錄與附件放進同一筆，拿回來時整隻一起回來；移除 db.js 裡重複的舊 deleteCat），保留 30 天（`TRASH_DAYS`），打開 app 3 秒後自動永久刪除過期的（`purgeTrash`）。設定 → 資料管理 →「最近刪除」（`#/settings/trash`，settings.js `viewTrash`，右邊顯示筆數）：每筆顯示名稱、貓咪、類型、附件數、刪除時間與剩幾天，「拿回來」（`restoreTrash`，照原 id 寫回、附件另做新 Blob；所屬貓咪已刪除時提示先拿回貓咪）／「永久刪除」，最下面「全部永久刪除」。trash 只在這支手機、不備份；清除所有資料會一起清掉。刪除確認都加上影響說明：附件數量、「會移到設定 → 最近刪除，30 天內可以拿回來」；刪貓咪列出會一起刪除的報告、紀錄、附件數量與「指定給牠的用品不會刪除」；刪日常管理事項說明過去的完成紀錄不會刪；報告的第二次確認改成「確定要刪除這份報告嗎？30 天後會永久刪除」；刪除後提示「已刪除（30 天內可在「最近刪除」拿回來）」。資料整理的刪除也進最近刪除。測試：本機 Chromium 模擬 iPhone：先建版本 3 的資料庫再開 app，升級後原資料還在且有 trash；報告詳情兩次確認刪除（含附件）、刪貓咪（1 份報告、2 筆紀錄、1 個附件）、刪物品；最近刪除列表；拿回貓咪後報告、紀錄、附件（大小一致）全部回來；拿回報告附件回來；貓咪不在時拿回紀錄會提示；31 天前的自動清除；全部永久刪除，無 JS 錯誤。尚未在真機測（資料庫升級要在 iPhone 上確認）。
+
+→ v228 字重預覽重新設計（使用者要求「改字重也要保留原本的階級，看得出重要順序；可以用粗細、描邊、顏色」）：設定 → 其他 →「字重預覽（試用）」的切換列改成「現在｜A｜B｜C｜D｜E」。開啟時把原本的粗字分成三層（core.js `fwpMark`）：①大標（字級 19px 以上、頁面標題列與 h1／h2，`.fw1`）②項目標題（卡片、清單、商品名稱等 15.5px 以上，`.fw2`）③按鈕、分頁、標籤、底部選單與小標（`.fw3`）；主要文字色的一般內文 `.fwn`。選項：現在＝三層都一樣（中黑＋描邊 0.25）；A＝大標粗黑（600）＞項目中黑＋細描邊 0.15＞按鈕中黑；B＝大標粗黑＞項目中黑＞按鈕中黑、顏色淡一點；C＝大標中黑＋描邊 0.3＞項目中黑＞按鈕一般字重＋細描邊 0.2；D＝大標粗黑＞項目中黑＞按鈕一般字重（最清爽）；E＝大標粗黑＋描邊＞項目中黑＋描邊＞按鈕中黑、一般內文淡一點（對比最強）。下方一行說明目前選項；按 ✕ 結束並清掉所有暫時的樣式。存在這支手機的 localStorage `catlab-fwp`，不備份。**使用者選定後要把選的樣式正式寫進 style.css，並拿掉這個預覽（core.js fwp、style.css v219／v228、settings.js 的 fwprev 列）。** 測試：本機 Chromium 模擬 iPhone：設定頁標題列＝大標、設定列＝項目、分組小標與底部選單＝按鈕層，六個選項的計算字重與描邊符合說明、換頁後照樣套用、✕ 後全部還原，無 JS 錯誤。測試環境沒有蘋方字型，**實際粗細要在真機上用預覽比較**。
 
 ## 目前待辦／已知限制
 
