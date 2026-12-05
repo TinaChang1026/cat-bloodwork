@@ -65,7 +65,8 @@ const validPresets = v => Array.isArray(v) && v.every(x => x && typeof x.id === 
 // 選擇圖案面板的「常用」一組可以自己挑（kv icFav，圖示名稱陣列）
 let IC_FAV = null;
 async function loadCustomLists() {
-  const [cp, et, fav] = await Promise.all(['carePresets', 'evTypes', 'icFav'].map(k => dbGet('kv', k).catch(() => null)));
+  const [cp, et, fav, lo] = await Promise.all(['carePresets', 'evTypes', 'icFav', 'logOpts'].map(k => dbGet('kv', k).catch(() => null)));
+  applyLogOpts(lo);
   CARE_PRESETS = (validPresets(cp) || BASE_CARE_PRESETS).map(p => ({ ...p }));
   applyEvTypes(et);
   IC_FAV = Array.isArray(fav) && fav.every(x => typeof x === 'string') ? fav.filter(n => IC[n]) : null;

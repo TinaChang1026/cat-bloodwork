@@ -45,6 +45,8 @@ function evTextFix(e) {
   let ch = false;
   if (EV_TEXT_FIX.color[e.color]) { e.color = EV_TEXT_FIX.color[e.color]; ch = true; }
   if (Array.isArray(e.tags) && e.tags.some(t => EV_TEXT_FIX.tags[t])) { e.tags = [...new Set(e.tags.map(t => EV_TEXT_FIX.tags[t] || t))]; ch = true; }
+  // v319 便便「腹瀉」改名「水便」（症狀的腹瀉不變；使用者自己把腹瀉加回便便選項時不改）
+  if (e.type === 'stool' && Array.isArray(e.tags) && e.tags.includes('腹瀉') && !(typeof LOG_CFG !== 'undefined' && LOG_CFG.stool.tags.includes('腹瀉'))) { e.tags = [...new Set(e.tags.map(t => t === '腹瀉' ? '水便' : t))]; ch = true; }
   return ch;
 }
 async function migrateEvText() {

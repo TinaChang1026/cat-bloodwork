@@ -118,7 +118,7 @@ async function openWeightSheet(catId, existing, stay = false, { date, instant, t
     ${types.length ? `<div class="ltabs scroll">${types.map(t => `<button type="button" data-t="${t.k}" class="${t.k === 'weight' ? 'on' : ''}">${icOf(t.icon, 'ic-s')}${t.label}</button>`).join('')}</div>` : ''}
     <div class="grid2" style="margin-top:10px">
       <label class="field" style="margin:0"><span>日期</span><input type="date" name="date" required value="${existing ? existing.date : date || today()}"></label>
-      <label class="field" style="margin:0"><span>時間</span><input type="time" name="time" value="${existing ? existing.time || '' : nowTime()}"></label>
+      ${timeFieldHTML(existing ? existing.time || '' : nowTime())}
     </div>
     <div class="field" style="margin-top:10px"><span class="muted small">體重</span>
       <div class="wentry small"><input name="v" inputmode="decimal" autocomplete="off" placeholder="0${U.dp ? '.' + '0'.repeat(U.dp) : ''}" value="${existing ? wFmt(existing.value, u) : ''}" aria-label="體重"><span>${U.label}</span></div>
@@ -133,6 +133,7 @@ async function openWeightSheet(catId, existing, stay = false, { date, instant, t
   if (instant) { ov.classList.add('instant', 'on'); requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.remove('instant'))); }
   else requestAnimationFrame(() => ov.classList.add('on'));
   const f = $('form', ov), vin = f.elements.v;
+  wireTimeField(f);
   const tab0 = $('.ltabs .on', ov); if (tab0) $('.ltabs', ov).scrollLeft = tabX != null ? tabX : tab0.offsetLeft - 60;
   setTimeout(() => vin.focus(), 250);
   const close = () => { ov.classList.remove('on'); document.body.classList.remove('noscroll'); setTimeout(() => ov.remove(), 220); };
@@ -164,8 +165,8 @@ async function openWeightSheet(catId, existing, stay = false, { date, instant, t
     if (n == null || n <= 0) { vin.focus(); return toast('請輸入體重'); }
     const kg = +U.to(n).toFixed(3);
     if (kg > 15 && !await askConfirm(`${n} ${U.label} = ${kg} kg，確定沒有輸入錯嗎？`, { ok: '沒有錯' })) return;
-    const ev = existing ? { ...existing } : { id: uid(), type: 'weight', title: '', catId: cur, time: nowTime() };
-    ev.catId = cur; ev.date = f.elements.date.value; ev.time = f.elements.time.value || ev.time || ''; ev.value = kg; ev.note = f.elements.note.value.trim();
+    const ev = existing ? { ...existing } : { id: uid(), type: 'weight', title: '', catId: cur };
+    ev.catId = cur; ev.date = f.elements.date.value; ev.time = f.elements.time.value; ev.value = kg; ev.note = f.elements.note.value.trim();
     ev.temp = numOf(f.elements.temp.value);
     if (ev.temp != null && (ev.temp < 35 || ev.temp > 42) && !await askConfirm(`體溫 ${ev.temp} °C 可能有誤，請確認是否正確`, { ok: '數值正確' })) return;
     if (ev.temp >= 39.5) alert('體溫偏高（貓正常約 38–39.2 °C），若同時精神或食慾差，建議就醫。');

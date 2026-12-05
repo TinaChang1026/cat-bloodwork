@@ -2167,3 +2167,22 @@ form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄�
 .sheet.lpicker { padding-bottom: calc(6px + var(--safe-b)); }
 .sheet.lpicker > .cbar { justify-content: center; padding-bottom: calc(6px + var(--safe-b)); bottom: calc(-6px - var(--safe-b)); margin-top: 4px; }
 .sheet.lpicker > .cbar .btn { flex: none; width: 55%; }
+
+/* v319 標籤組右邊「編輯」、時間「清除／現在」、編輯標籤面板 */
+.lphd, .field > span.lphd, .lpick > span.lphd { display: flex !important; justify-content: space-between; align-items: center; gap: 8px; }
+.optedit { border: 0; background: none; color: var(--accent-ink); font: inherit; font-size: 13px; padding: 0 2px; cursor: pointer; }
+.optlist { padding: 0 12px; }
+.optrow { display: flex; align-items: center; gap: 8px; padding: 8px 0; background: var(--surface); }
+.optrow + .optrow { border-top: 1px solid var(--line); }
+.optrow .grip { color: var(--text-2); display: inline-flex; padding: 6px 2px; touch-action: none; }
+.optrow .grip .ic { width: 20px; height: 20px; }
+.optrow input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 16px; padding: 6px 0; }
+.optrow input[readonly] { color: var(--text-2); }
+.optrow input:focus { outline: none; }
+.optabn { flex: none; border: 1px solid var(--line); background: none; color: var(--text-2); border-radius: 999px; font: inherit; font-size: 13px; padding: 4px 10px; cursor: pointer; }
+.optabn.on { border-color: var(--bad, #d83b3b); color: var(--bad, #d83b3b); background: rgba(216,59,59,.08); }
+.optdel { flex: none; border: 0; background: none; color: var(--text-2); padding: 6px; cursor: pointer; display: inline-flex; }
+.optdel .ic { width: 20px; height: 20px; }
+.optfix { flex: none; padding: 0 6px; }
+.optrow.dragging { box-shadow: 0 6px 20px rgba(0,0,0,.18); position: relative; z-index: 2; border-radius: 10px; }
+.optlist.reordering .optrow:not(.dragging) { opacity: .75; }

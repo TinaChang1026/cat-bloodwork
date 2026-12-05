@@ -6,9 +6,9 @@
 const LOG_CFG = {
   diet: { title: '食物', titlePh: '例如：主食罐、乾糧、肉泥', amount: 'g' },
   water: { amount: 'ml', quick: [30, 50, 100, 150] },
-  stool: { tagLabel: '便便型態（可複選）', tags: ['正常', '軟便', '腹瀉', '便秘', '帶血', '黏液', '有毛球'], abn: ['腹瀉', '便秘', '帶血', '黏液'],
+  stool: { tagLabel: '便便型態（可複選）', tags: ['正常', '軟便', '水便', '便秘', '帶血', '黏液', '有毛球'], abn: ['水便', '腹瀉', '便秘', '帶血', '黏液'],
     picks: [{ k: 'color', label: '顏色', opts: ['棕色', '深棕', '黃色', '黑色', '紅色', '綠色', '其他'], abn: ['黑色', '紅色'] }] },
-  urine: { tagLabel: '狀況（可複選）', tags: ['正常', '量多', '量少', '頻尿', '努責', '盆外排尿', '血尿', '無法排尿'], abn: ['量少', '頻尿', '努責', '盆外排尿', '血尿', '無法排尿'],
+  urine: { tagLabel: '狀況（可複選）', tags: ['正常', '量多', '量少', '頻尿', '血尿', '無法排尿'], abn: ['量少', '頻尿', '努責', '盆外排尿', '血尿', '無法排尿'],
     count: { label: '尿塊數量', unit: '塊' },
     picks: [{ k: 'size', label: '尿塊大小', opts: ['正常（約拳頭）', '比平常大', '比平常小', '只有小碎塊', '沒有尿塊'], abn: ['只有小碎塊', '沒有尿塊'] },
       { k: 'color', label: '尿液顏色', opts: ['淡黃', '深黃', '粉紅', '紅色', '無法判斷'], abn: ['粉紅', '紅色'] }] },
@@ -24,6 +24,44 @@ const LOG_CFG = {
 ['scoop', 'nail', 'teeth', 'bath'].forEach(k => { LOG_CFG[k] = {}; });
 // v269「自訂」：自己取名稱、選圖案或照片；「其他」是固定的一般項目（圖示不能換）
 LOG_CFG.custom = { title: '名稱', titlePh: '例如：剪毛、量體溫、梳毛' };
+// v319 標籤可以自己編輯：kv logOpts { 'stool.tags': { opts, abn }, 'urine.size': {...}, 'deworm.route': {...} }，沒改過的組用內建的。
+// 已記錄的紀錄不改；不在目前選項裡的舊值照常顯示，異常判斷沿用內建的（例如已拿掉的「努責」）
+const LOG_BASE = JSON.parse(JSON.stringify(LOG_CFG));
+const LOG_LOCK = { 'stool.tags': ['正常'], 'urine.tags': ['正常'], 'med.route': ['皮下輸液'] };   // 有特別作用的選項不能改名、刪除
+let DW_ROUTES_CUR = null;   // 點藥的方式（null＝用 core.js 的 DW_ROUTES；log.js 比 core.js 早載入）
+const dwRoutes = () => DW_ROUTES_CUR || DW_ROUTES;
+function optGet(g, base) {
+  const [t, k] = g.split('.'), c = (base ? LOG_BASE : LOG_CFG)[t];
+  if (g === 'deworm.route') return { opts: (base ? DW_ROUTES : dwRoutes()).slice(), abn: [] };
+  if (!c) return null;
+  if (k === 'tags') return c.tags ? { opts: c.tags.slice(), abn: (c.abn || []).slice() } : null;
+  const p = (c.picks || []).find(x => x.k === k);
+  return p ? { opts: p.opts.slice(), abn: (p.abn || []).slice() } : null;
+}
+function optSet(g, opts, abn) {
+  const [t, k] = g.split('.'), c = LOG_CFG[t];
+  if (g === 'deworm.route') { DW_ROUTES_CUR = opts; return; }
+  if (!c) return;
+  if (k === 'tags') { if (c.tags) { c.tags = opts; c.abn = abn; } return; }
+  const p = (c.picks || []).find(x => x.k === k);
+  if (p) { p.opts = opts; p.abn = abn; }
+}
+function applyLogOpts(v) {
+  for (const [t, b] of Object.entries(LOG_BASE)) {
+    const c = LOG_CFG[t];
+    if (b.tags) { c.tags = b.tags.slice(); c.abn = (b.abn || []).slice(); }
+    (b.picks || []).forEach((p, i) => { c.picks[i].opts = p.opts.slice(); c.picks[i].abn = p.abn ? p.abn.slice() : undefined; });
+  }
+  DW_ROUTES_CUR = null;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return;
+  for (const [g, o] of Object.entries(v)) {
+    if (!o || !Array.isArray(o.opts) || !optGet(g)) continue;
+    const opts = o.opts.filter(x => typeof x === 'string' && x.trim());
+    if (opts.length) optSet(g, opts, Array.isArray(o.abn) ? o.abn.filter(x => opts.includes(x)) : []);
+  }
+}
+// 這個值算不算異常：目前選項標了異常；或已不在目前選項裡、內建標了異常
+const abnOpt = (g, v) => { const c = optGet(g), b = optGet(g, true); return !!v && !!c && (c.abn.includes(v) || (!c.opts.includes(v) && !!b && b.abn.includes(v))); };
 const LOG_EXTRA = ['color', 'size', 'count', 'severity', 'route', 'site', 'reaction'];
 const isFluid = e => e.type === 'med' && e.route === '皮下輸液';
 const QUICK_TYPES = ['diet', 'water', 'stool', 'urine', 'weight', 'symptom', 'med'];
@@ -41,7 +79,7 @@ function evSummary(e) {
     case 'symptom': return [(e.tags || []).join('、') || e.title, e.severity].filter(Boolean).join(' · ');
     case 'med': return isFluid(e) ? [e.title || '皮下輸液', e.value != null ? `${fmtNum(e.value)} ml` : '', e.site].filter(Boolean).join(' · ')
       : [e.title, e.route && e.route !== '口服' ? e.route : '', e.dose].filter(Boolean).join(' · ');
-    case 'deworm': case 'vaccine': return e.vaxItem ? [vaxLabel(e), e.type === 'deworm' && DW_ROUTES.includes(e.route) ? e.route : '', e.nextDate ? `下次 ${fmtDate(e.nextDate)}` : ''].filter(Boolean).join(' · ') : e.title || '';
+    case 'deworm': case 'vaccine': return e.vaxItem ? [vaxLabel(e), e.type === 'deworm' && e.route ? e.route : '', e.nextDate ? `下次 ${fmtDate(e.nextDate)}` : ''].filter(Boolean).join(' · ') : e.title || '';
     default: return e.title || '';
   }
 }
@@ -49,13 +87,14 @@ function evSummary(e) {
 const OWN_SUM = ['weight', 'water', 'diet', 'stool', 'urine', 'symptom'];
 function evHead(e) {
   if (e.type === 'med' && !isFluid(e) && e.title) return { head: e.title, rest: [e.route && e.route !== '口服' ? e.route : '', e.dose].filter(Boolean).join(' · ') };
-  if ((e.type === 'deworm' || e.type === 'vaccine') && e.vaxItem) return { head: vaxLabel(e), rest: [e.type === 'deworm' && DW_ROUTES.includes(e.route) ? e.route : '', e.nextDate ? `下次 ${fmtDate(e.nextDate)}` : ''].filter(Boolean).join(' · ') };
+  if ((e.type === 'deworm' || e.type === 'vaccine') && e.vaxItem) return { head: vaxLabel(e), rest: [e.type === 'deworm' && e.route ? e.route : '', e.nextDate ? `下次 ${fmtDate(e.nextDate)}` : ''].filter(Boolean).join(' · ') };
   // v242 看診：標題只寫「看診紀錄」，第二行是醫院／事由，不顯示看診內容與附件縮圖
   if (e.type === 'visit') return { head: '', rest: e.title || '' };
   if (!OWN_SUM.includes(e.type) && e.type !== 'med' && e.title) return { head: e.title, rest: '' };
   return { head: '', rest: evSummary(e) };
 }
-const isAbnEvent = e => (e.tags || []).some(t => (LOG_CFG[e.type]?.abn || []).includes(t)) || (LOG_CFG[e.type]?.picks || []).some(p => p.abn && p.abn.includes(e[p.k]));
+const isAbnEvent = e => { const c = LOG_CFG[e.type]; if (!c) return false;
+  return (c.tags ? (e.tags || []).some(t => abnOpt(e.type + '.tags', t)) : false) || (c.picks || []).some(p => e[p.k] && abnOpt(e.type + '.' + p.k, e[p.k])); };
 // 「其他」類型可以自己選圖案（v120，選填欄位 icon）
 const evIcon = e => e.type === 'custom' && e.icon ? e.icon : evType(e.type).icon;
 // v268「其他」也可以用自己的圖片（選填欄位 iconImg：120×120 JPEG 的 dataURL 字串，備份還原照常；沒有就用圖案）
@@ -76,9 +115,10 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
   const cats = sortCats(await dbAll('cats'));
   if (!cats.length) return alert('請先新增貓咪');
   const e = existing ? { ...existing } : { id: uid(), catId: catId || cats[0].id, type, date: date || today(), time: nowTime(), title: '', tags: [], value: null, dose: '', note: '' };
+  if (!existing && type === 'urine') e.count = 0;   // v319 尿塊數量預設 0
   if (!existing && preset) { e.title = preset.title || ''; if (preset.icon) e.icon = preset.icon; }
-  // 最近用過的食物、藥名，方便快速選
-  const recent = (await dbAll('events')).filter(x => x.title && ['diet', 'med'].includes(x.type)).sort((a, b) => b.date.localeCompare(a.date));
+  // 輸入過的內容（名稱、劑量），點輸入框時列出、打字時篩選（v319）
+  const recent = (await dbAll('events')).sort((a, b) => b.date.localeCompare(a.date) || (b.time || '').localeCompare(a.time || ''));
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
   const types = shownEvTypes(e.type).filter(t => (t.k !== 'weight' || !existing) && t.k !== 'visit');   // v318 看診在醫療紀錄，日常紀錄不放
@@ -89,7 +129,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     <div class="ltabs scroll">${types.map(t => `<button type="button" data-t="${t.k}" class="${t.k === e.type ? 'on' : ''}">${icOf(t.icon, 'ic-s')}${t.label}</button>`).join('')}</div>
     <div class="grid2" style="margin-top:10px">
       <label class="field" style="margin:0"><span>日期</span><input type="date" name="date" required value="${e.date}"></label>
-      <label class="field" style="margin:0"><span>時間</span><input type="time" name="time" value="${e.time || ''}"></label>
+      ${timeFieldHTML(e.time || '')}
     </div>
     <div id="lfields"></div>
     <label class="field" style="margin-top:10px"><span>備註</span><input name="note" value="${esc(e.note || '')}" placeholder="選填"></label>
@@ -97,7 +137,6 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     <div class="muted small" id="lmore"></div>
     <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
     ${existing ? '<button type="button" class="btn danger block delbtn" data-a="del">刪除這筆紀錄</button>' : ''}
-    <datalist id="dietlist"></datalist><datalist id="medlist"></datalist>
   </form>`;
   document.body.appendChild(ov);
   document.body.classList.add('noscroll');
@@ -108,15 +147,13 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
   const close = () => { ov.classList.remove('on'); document.body.classList.remove('noscroll'); setTimeout(() => ov.remove(), 220); };
   const media = mediaField($('#lmedia', ov), existing ? await dbByIdx('photos', 'reportId', e.id) : [], e.id);
 
-  const pickHTML = p => `<div class="field lpick"><span class="muted small">${p.label}</span><div class="chips">${p.opts.map(o =>
-    `<button type="button" class="chipbtn ${e[p.k] === o ? 'on' : ''} ${(p.abn || []).includes(o) ? 'abn' : ''}" data-pk="${p.k}" data-pv="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`;
+  wireTimeField(f);
+  const pickHTML = (p, g) => `<div class="field lpick"><span class="muted small lphd">${p.label}${g ? optEditBtn(g) : ''}</span><div class="chips">${optsWith(p.opts, e[p.k]).map(o =>
+    `<button type="button" class="chipbtn ${e[p.k] === o ? 'on' : ''} ${g && abnOpt(g, o) ? 'abn' : ''}" data-pk="${p.k}" data-pv="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`;
   // v180：最近用過的食物、藥名只列「這隻貓」的，用藥再分一般藥與皮下輸液（原本列出所有貓、輸液和藥混在一起）
-  const fillLists = () => {
-    const fluid = isFluid(e), mine = recent.filter(x => x.catId === e.catId && x.id !== e.id);
-    const opts = arr => [...new Set(arr.map(x => x.title.trim()))].slice(0, 15).map(t => `<option value="${esc(t)}">`).join('');
-    $('#dietlist', ov).innerHTML = opts(mine.filter(x => x.type === 'diet'));
-    $('#medlist', ov).innerHTML = opts(mine.filter(x => x.type === 'med' && isFluid(x) === fluid));
-  };
+  // v319 同一隻貓、同類型輸入過的內容（用藥再分一般藥與皮下輸液），用過越多次、越近的排越前面
+  const histOf = k => recent.filter(x => x.catId === e.catId && x.id !== e.id && x.type === e.type && (e.type !== 'med' || isFluid(x) === isFluid(e))).map(x => String(x[k] || '').trim()).filter(Boolean);
+  const fillLists = () => { ['title', 'dose'].forEach(k => { const inp = el(k); if (inp) wireHist(inp, () => histOf(k)); }); };
   const drawFields = () => {
     const c = LOG_CFG[e.type] || { title: '內容', titlePh: '例如：想記下的其他事情' }, fluid = isFluid(e), picks = c.picks || [];
     let h = '';
@@ -124,23 +161,23 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     if (isVaxType(e.type)) {   // v314 疫苗、點藥：項目、方式、名稱、下次日期
       const items = vaxItemsOf(e.type), it = vaxItem(e.vaxItem);
       h += `<div class="field lpick"><span class="muted small">項目</span><div class="chips">${items.map(v => `<button type="button" class="chipbtn ${e.vaxItem === v.k ? 'on' : ''}" data-pk="vaxItem" data-pv="${v.k}">${esc(v.label)}</button>`).join('')}</div>${it?.desc ? `<div class="muted small" style="margin-top:4px">${esc(it.desc)}</div>` : ''}</div>`;
-      if (e.type === 'deworm') h += pickHTML({ k: 'route', label: '方式（選填）', opts: DW_ROUTES });
-      h += `<label class="field" style="margin-top:10px"><span>名稱${e.vaxItem === 'other' ? '' : '（選填）'}</span><input name="title" value="${esc(e.title || '')}" placeholder="${e.type === 'deworm' ? '例如：產品名稱' : '例如：貓白血病疫苗'}"></label>`;
+      if (e.type === 'deworm') h += pickHTML({ k: 'route', label: '方式（選填）', opts: dwRoutes() }, 'deworm.route');
+      h += `<label class="field" style="margin-top:10px"><span>名稱${e.vaxItem === 'other' ? '' : '（選填）'}</span><input name="title" value="${esc(e.title || '')}" placeholder="${e.type === 'deworm' ? '例如：產品名稱' : '例如：貓白血病疫苗'}" autocomplete="off"></label>`;
       if (e.vaxItem) h += `<label class="field" style="margin-top:10px"><span>下次日期（選填）</span><input type="date" name="nextDate" value="${esc(e.nextDate || '')}"></label><div class="muted small">依常見間隔自動帶入，請以獸醫建議為準；清除＝不提醒。</div>`;
       $('#lfields', ov).innerHTML = h; fillLists(); $('#lmore', ov).innerHTML = '';
       return;
     }
-    if (e.type === 'med') h += pickHTML(picks[0]);
-    if (c.tags) h += `<div class="field lpick"><span class="muted small">${c.tagLabel || '狀況（可複選）'}</span><div class="chips">${c.tags.map(t =>
-      `<button type="button" class="chipbtn tag ${(e.tags || []).includes(t) ? 'on' : ''} ${(c.abn || []).includes(t) ? 'abn' : ''}" data-tag="${t}">${t}</button>`).join('')}</div></div>`;
-    if (c.title) h += `<label class="field" style="margin-top:10px"><span>${fluid ? '輸液名稱（選填）' : c.title}</span><input name="title" value="${esc(e.title || '')}" placeholder="${fluid ? '例如：乳酸林格氏液' : c.titlePh || ''}" ${e.type === 'diet' ? 'list="dietlist"' : e.type === 'med' ? 'list="medlist"' : ''}></label>`;
-    if (c.dose && !fluid) h += `<label class="field"><span>劑量／用法</span><input name="dose" value="${esc(e.dose || '')}" placeholder="例如：1/4 顆，一天兩次"></label>`;
+    if (e.type === 'med') h += pickHTML(picks[0], 'med.route');
+    if (c.tags) h += `<div class="field lpick"><span class="muted small lphd">${c.tagLabel || '狀況（可複選）'}${optEditBtn(e.type + '.tags')}</span><div class="chips">${optsWith(c.tags, e.tags).map(t =>
+      `<button type="button" class="chipbtn tag ${(e.tags || []).includes(t) ? 'on' : ''} ${abnOpt(e.type + '.tags', t) ? 'abn' : ''}" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`;
+    if (c.title) h += `<label class="field" style="margin-top:10px"><span>${fluid ? '輸液名稱（選填）' : c.title}</span><input name="title" value="${esc(e.title || '')}" placeholder="${fluid ? '例如：乳酸林格氏液' : c.titlePh || ''}" autocomplete="off"></label>`;
+    if (c.dose && !fluid) h += `<label class="field"><span>劑量／用法</span><input name="dose" value="${esc(e.dose || '')}" placeholder="例如：1/4 顆，一天兩次" autocomplete="off"></label>`;
     const amt = fluid ? 'ml' : c.amount, quick = fluid ? [50, 100, 150] : c.quick;
     if (amt) h += `<div class="field" style="margin-top:10px"><span class="muted small">${e.type === 'water' ? '喝水量' : fluid ? '輸液量' : '份量（選填）'}</span>
       <div class="wentry small"><input name="value" inputmode="decimal" value="${e.value ?? ''}" placeholder="0"><span>${amt}</span></div>
       ${quick ? `<div class="chips" style="justify-content:center">${quick.map(n => `<button type="button" class="chipbtn" data-q="${n}">+${n}</button>`).join('')}</div>` : ''}</div>`;
     if (c.count) h += `<div class="frow lcount"><span>${c.count.label}<small class="muted">（選填）</small></span><div class="stepper"><button type="button" data-cnt="-1" aria-label="減少">−</button><b id="lcnt">${e.count ?? '—'}</b><button type="button" data-cnt="1" aria-label="增加">＋</button><span class="u">${c.count.unit}</span></div></div>`;
-    picks.slice(e.type === 'med' ? 1 : 0).filter(p => !p.only || fluid).forEach(p => { h += pickHTML(p); });
+    picks.slice(e.type === 'med' ? 1 : 0).filter(p => !p.only || fluid).forEach(p => { h += pickHTML(p, e.type + '.' + p.k); });
     $('#lfields', ov).innerHTML = h;
     fillLists();
     $('#lmore', ov).innerHTML = '';
@@ -165,6 +202,15 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     const a = ev.target.closest('[data-a]')?.dataset.a;
     if (ev.target === ov || a === 'cancel') return close();
     if (a === 'full') { close(); return; }
+    if (a === 'optedit') {   // v319 編輯這一組標籤
+      const g = ev.target.closest('[data-g]').dataset.g, lb = ev.target.closest('.lphd').firstChild.textContent.replace(/（.*?）/g, '');
+      return openOptEditor(g, lb, ren => {
+        sync();
+        const k = g.split('.')[1];
+        if (k === 'tags') e.tags = [...new Set((e.tags || []).map(x => ren[x] || x))]; else if (e[k] && ren[e[k]]) e[k] = ren[e[k]];
+        drawFields();
+      });
+    }
     if (a === 'del' && await askConfirm((media.list.length ? '刪除這筆紀錄和它的附件？' : '刪除這筆紀錄？') + '\n' + TRASH_NOTE, { ok: '刪除', danger: true })) { await deleteEvent(e.id); close(); toast(TRASH_TOAST); route(); return; }
     if (cb) { e.catId = cb.dataset.cat; $$('.sheetcats button', ov).forEach(b => b.classList.toggle('on', b === cb)); fillLists(); }
     if (t) {
@@ -173,6 +219,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
       // 看診、疫苗、驅蟲用完整表單
       if (FULL_TYPES.includes(t.dataset.t) && !existing) { close(); location.hash = `#/event/new?cat=${e.catId}&date=${el('date').value}&type=${t.dataset.t}`; return; }
       e.type = t.dataset.t; e.tags = [];
+      if (e.type === 'urine' && e.count == null) e.count = 0;
       if (isVaxType(e.type) && !vaxItemsOf(e.type).some(v => v.k === e.vaxItem)) { e.vaxItem = ''; nextTouched = false; autoNext(); }
       $$('.ltabs button', ov).forEach(b => b.classList.toggle('on', b === t)); drawFields();
     }
@@ -204,7 +251,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     ev.preventDefault(); sync();
     if (media.busy) return toast('附件還在處理中');
     const c = LOG_CFG[e.type], hasMedia = media.list.length > 0;
-    if (c?.tags && !e.tags.length && !e.note && !hasMedia && !(c.picks || []).some(p => e[p.k]) && e.count == null) return toast('請選擇狀況');
+    if (c?.tags && !e.tags.length && !e.note && !hasMedia && !(c.picks || []).some(p => e[p.k]) && !e.count) return toast('請選擇狀況');
     if (e.type === 'water' && !(e.value > 0)) return toast('請輸入喝水量');
     if (isFluid(e)) { if (!(e.value > 0)) return toast('請輸入輸液量'); }
     else if (['diet', 'med', 'custom'].includes(e.type) && !e.title) return toast(`請填${c.title}`);
@@ -215,7 +262,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
       if (e.nextDate && e.nextDate <= e.date) return toast('下次日期要晚於這次的日期');
     } else { Reflect.deleteProperty(e, 'vaxItem'); Reflect.deleteProperty(e, 'nextDate'); }
     // 換過類型時，不屬於這個類型的細項不存
-    const keep = new Set([...(c?.picks || []).filter(p => !p.only || isFluid(e)).map(p => p.k), ...(c?.count ? ['count'] : []), ...(e.type === 'deworm' && DW_ROUTES.includes(e.route) ? ['route'] : [])]);
+    const keep = new Set([...(c?.picks || []).filter(p => !p.only || isFluid(e)).map(p => p.k), ...(c?.count ? ['count'] : []), ...(e.type === 'deworm' && (dwRoutes().includes(e.route) || DW_ROUTES.includes(e.route)) ? ['route'] : [])]);
     LOG_EXTRA.forEach(k => { if (!keep.has(k) || e[k] == null || e[k] === '') Reflect.deleteProperty(e, k); });
     if (e.type !== 'custom') { Reflect.deleteProperty(e, 'icon'); Reflect.deleteProperty(e, 'iconImg'); }
     if (!c && !isVaxType(e.type) && !e.title && !e.note && !hasMedia) return toast('請填內容');
@@ -226,6 +273,96 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     close(); toast(dup !== 'new' ? '已取代舊紀錄' : '已儲存');
     if (!existing && (e.type === 'med' || e.type === 'deworm') && !e.care) await askCareDone(e);
     route();
+  };
+}
+
+// v319 選項後面接上這筆紀錄裡、已不在選項中的舊值（才不會編輯時消失）
+const optsWith = (opts, cur) => [...opts, ...[].concat(cur || []).filter(v => v && !opts.includes(v))];
+const optEditBtn = g => `<button type="button" class="optedit" data-a="optedit" data-g="${g}">編輯</button>`;
+// 時間（選填）：預設現在，可以清除；清除後按「現在」再帶入
+const timeFieldHTML = v => `<div class="field" style="margin:0"><span class="lphd">時間（選填）<button type="button" class="optedit" data-tclr>${v ? '清除' : '現在'}</button></span><input type="time" name="time" value="${esc(v)}"></div>`;
+function wireTimeField(f) {
+  const inp = f.elements.namedItem('time'), b = f.querySelector('[data-tclr]');
+  if (!inp || !b) return;
+  const upd = () => { b.textContent = inp.value ? '清除' : '現在'; };
+  b.addEventListener('click', ev => { ev.stopPropagation(); inp.value = inp.value ? '' : nowTime(); upd(); });
+  inp.addEventListener('input', upd); inp.addEventListener('change', upd);
+}
+// 輸入框下方的歷史清單：點進去列出全部，打字時篩選（包含就列，開頭符合的排前面）
+function wireHist(inp, getList) {
+  const wrap = document.createElement('div'); wrap.className = 'sgwrap';
+  inp.parentNode.insertBefore(wrap, inp); wrap.appendChild(inp);
+  const box = document.createElement('div'); box.className = 'sugg'; box.hidden = true; wrap.appendChild(box);
+  const list = () => { const m = new Map(); getList().forEach((v, i) => { const k = v.toLowerCase(), o = m.get(k); if (o) o.n++; else m.set(k, { v, n: 1, i }); }); return [...m.values()]; };
+  const show = all => {
+    const t = inp.value.trim().toLowerCase();
+    let m = list().filter(x => x.v.toLowerCase() !== t);
+    if (!all && t) m = m.filter(x => x.v.toLowerCase().includes(t)).sort((a, b) => (a.v.toLowerCase().startsWith(t) ? 0 : 1) - (b.v.toLowerCase().startsWith(t) ? 0 : 1) || b.n - a.n || a.i - b.i);
+    else m.sort((a, b) => b.n - a.n || a.i - b.i);
+    if (!m.length) { box.hidden = !(all && !t && !list().length); box.innerHTML = '<div class="sgempty">還沒有輸入過的內容</div>'; box._m = []; return; }
+    box.hidden = false; box._m = m; box.scrollTop = 0;
+    box.innerHTML = m.map((x, i) => `<button type="button" data-i="${i}">${esc(x.v)}</button>`).join('');
+  };
+  let hideT = 0;
+  inp.addEventListener('input', () => { clearTimeout(hideT); show(false); });
+  inp.addEventListener('focus', () => { clearTimeout(hideT); show(true); setTimeout(() => { if (!box.hidden) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 350); });
+  inp.addEventListener('blur', () => { hideT = setTimeout(() => { box.hidden = true; }, 150); });
+  box.addEventListener('mousedown', ev => ev.preventDefault());
+  box.addEventListener('click', ev => { ev.preventDefault(); const b = ev.target.closest('button[data-i]'); if (!b) return; inp.value = box._m[+b.dataset.i].v; box.hidden = true; inp.dispatchEvent(new Event('input', { bubbles: true })); box.hidden = true; });
+}
+// 編輯一組標籤：改名、異常、刪除、新增、長按拖曳排序（v319）
+function openOptEditor(g, label, done) {
+  const cur = optGet(g), lock = LOG_LOCK[g] || [], abnOk = g !== 'deworm.route' && g !== 'med.route';
+  let rows = cur.opts.map(v => ({ id: uid(), v, orig: v, abn: cur.abn.includes(v) }));
+  const ov = document.createElement('div');
+  ov.className = 'sheet-ov';
+  ov.innerHTML = `<form class="sheet optsheet" role="dialog" aria-label="編輯選項"><div class="grab"></div>
+    <h2 style="margin:0 0 6px">編輯「${esc(label)}」</h2>
+    <p class="muted small" style="margin:0 0 10px">長按 ${ic('grip')} 拖曳調整順序${abnOk ? '；「異常」會在紀錄上標示異常' : ''}。已記錄的紀錄不會改變。</p>
+    <div class="card optlist" id="ol"></div>
+    <button type="button" class="btn tint" data-x="add" style="width:100%;margin-top:10px">＋ 新增選項</button>
+    <p style="text-align:center;margin:10px 0 0"><button type="button" class="linkbtn" data-x="reset">還原預設</button></p>
+    <div class="btnrow cbar"><button type="button" class="btn" data-x="cancel">取消</button><button class="btn primary">儲存</button></div>
+  </form>`;
+  document.body.appendChild(ov);
+  requestAnimationFrame(() => ov.classList.add('on'));
+  const box = $('#ol', ov);
+  const readDom = () => { const by = Object.fromEntries(rows.map(r => [r.id, r])); rows = $$('.optrow', box).map(d => { const r = by[d.dataset.id]; r.v = $('input', d).value; return r; }); };
+  const draw = () => {
+    box.innerHTML = rows.map(r => { const lk = lock.includes(r.orig) && r.v === r.orig;
+      return `<div class="optrow" data-id="${r.id}"><span class="grip" aria-hidden="true">${ic('grip')}</span><input value="${esc(r.v)}" maxlength="16" placeholder="選項名稱" autocomplete="off" ${lk ? 'readonly' : ''}>
+        ${abnOk && !lk ? `<button type="button" class="optabn ${r.abn ? 'on' : ''}" data-x="abn">異常</button>` : ''}
+        ${lk ? '<span class="muted small optfix">固定</span>' : `<button type="button" class="optdel" data-x="del" aria-label="刪除">${ic('trash')}</button>`}</div>`; }).join('');
+    $$('input, button', box).forEach(x => x.addEventListener('touchstart', ev => ev.stopPropagation(), { passive: true }));
+  };
+  draw();
+  enableReorder(box, () => readDom(), '.optrow');
+  const close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
+  ov.addEventListener('click', ev => {
+    if (ev.target === ov) return close();
+    const x = ev.target.closest('[data-x]')?.dataset.x;
+    if (!x) return;
+    if (x === 'cancel') return close();
+    readDom();
+    const id = ev.target.closest('.optrow')?.dataset.id, r = rows.find(y => y.id === id);
+    if (x === 'abn' && r) { r.abn = !r.abn; ev.target.closest('[data-x]').classList.toggle('on', r.abn); return; }
+    if (x === 'del' && r) { rows = rows.filter(y => y !== r); draw(); return; }
+    if (x === 'add') { rows.push({ id: uid(), v: '', orig: '', abn: false }); draw(); const ins = $$('.optrow input', box); ins[ins.length - 1].focus(); return; }
+    if (x === 'reset') { const b = optGet(g, true); rows = b.opts.map(v => ({ id: uid(), v, orig: v, abn: b.abn.includes(v) })); draw(); }
+  });
+  $('form', ov).onsubmit = async ev => {
+    ev.preventDefault(); readDom();
+    const list = rows.map(r => ({ ...r, v: r.v.trim() })).filter(r => r.v);
+    if (!list.length) return toast('至少要有一個選項');
+    if (new Set(list.map(r => r.v)).size < list.length) return toast('有重複的選項名稱');
+    const opts = list.map(r => r.v), abn = abnOk ? list.filter(r => r.abn).map(r => r.v) : [];
+    const b = optGet(g, true), same = JSON.stringify(opts) === JSON.stringify(b.opts) && JSON.stringify([...abn].sort()) === JSON.stringify(b.abn.filter(v => b.opts.includes(v)).sort());
+    const all = { ...((await dbGet('kv', 'logOpts').catch(() => null)) || {}) };
+    if (same) delete all[g]; else all[g] = { opts, abn };
+    await dbPut('kv', all, 'logOpts');
+    applyLogOpts(all);
+    const ren = {}; list.forEach(r => { if (r.orig && r.orig !== r.v) ren[r.orig] = r.v; });
+    close(); toast('已儲存'); done && done(ren);
   };
 }
 
