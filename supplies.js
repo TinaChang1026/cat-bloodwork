@@ -73,7 +73,7 @@ async function loadCustomLists() {
 }
 // 定期事項可選的圖案（v118）：常用 10 個＋備選 20 個，存在事項的 icon
 const CARE_ICONS = [
-  ['常用', ['cycle', 'filter', 'dropper', 'litcat', 'scissors', 'nailclip', 'toothbrush', 'comb', 'bath', 'scoop', 'broom']],
+  ['常用', ['cycle', 'filter', 'dropper', 'litcat', 'scissors', 'nailclip', 'toothbrush', 'brush', 'comb', 'bath', 'scoop', 'broom']],
   ['醫療', ['pills', 'pill', 'capsule', 'syringe', 'hospital', 'stetho', 'medkit', 'heartplus', 'thermo', 'eye', 'ear', 'spray']],
   ['飲食', ['bowl', 'fork', 'glass', 'fish', 'can', 'pouch', 'bagfish', 'shrimp', 'bottle', 'leaf']],
   ['生活', ['paw', 'toy', 'ball', 'wand', 'carrier', 'home', 'cake', 'gift', 'camera', 'star',

@@ -101,7 +101,7 @@ function viewRecSettings() {
       ${setRow({ href: '#/settings/evtypes?from=' + F, icon: 'compose', title: '日常紀錄類型', sub: '名稱、圖案、順序、隱藏、刪除、自己新增' })}
     </div>
     <div class="sethd">選項</div>
-    <p class="muted small" style="margin:-2px 6px 8px">紀錄面板裡的標籤：新增、改名、排序、標示異常；清潔項目可以標示「共用」（家裡共用環境，例如鏟屎）。已記錄的紀錄不會改變。</p>
+    <p class="muted small" style="margin:-2px 6px 8px">紀錄面板裡的標籤：新增、改名、排序、標示異常；清潔項目可以標示「共用」（家裡共用環境的項目，每隻貓的紀錄都看得到）。已記錄的紀錄不會改變。</p>
     <div class="setlist">${logOptGroups().map(([g, l, icn]) => `<button type="button" class="setrow" data-og="${g}" data-ol="${esc(l)}"><span class="seti">${icOf(icn)}</span><span class="settx"><b>${esc(l)}</b><small>${esc(optGet(g).opts.slice(0, 5).join('、'))}${optGet(g).opts.length > 5 ? '…' : ''}</small></span><span class="chev">${ic('chevr')}</span></button>`).join('')}</div>
     <div class="sethd">列表顯示</div>
     <div class="setlist">

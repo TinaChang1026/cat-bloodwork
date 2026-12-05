@@ -52,9 +52,11 @@ const SYM_FIELDS = {
 };
 const SYM_KEYS = ['count', 'vomit', 'status', 'appetite', 'dur', 'recover', 'side', 'part', 'bleed', 'temp'];
 const symFieldsOf = tags => [...new Set((tags || []).flatMap(t => SYM_FIELDS[t] || []))];
-// v321 清潔：一次可以選好幾項（存在 tags）；點眼、點耳也在這裡（使用者指定）
-LOG_CFG.treatment = { tagLabel: '清潔項目（可複選）', tags: ['清眼睛', '點眼', '清耳朵', '點耳', '清下巴', '刷牙', '剪指甲', '洗澡', '梳毛', '清潔腳掌', '鏟屎', '全盆換砂', '清洗飲水機', '其他'], abn: [],
+// v321 清潔：一次可以選好幾項（存在 tags）；v337 刷牙、剪指甲、梳毛、洗澡、鏟屎獨立成類型，拿掉點眼、全盆換砂、清洗飲水機（使用者指定）
+LOG_CFG.treatment = { tagLabel: '清潔項目（可複選）', tags: ['清潔眼睛', '清潔鼻子', '清潔嘴巴', '擦臉', '清潔耳朵', '點耳', '清潔下巴', '清潔腳掌', '其他'], abn: [],
   title: '說明', titlePh: '選填，例如：用的清潔用品', opt: true };
+// v337 刷牙、剪指甲、梳毛、洗澡、鏟屎：記下「做了」就好，說明、備註、照片選填
+['teeth', 'nail', 'groom', 'bath', 'scoop'].forEach(k => { LOG_CFG[k] = { title: '說明', titlePh: '選填', opt: true }; });
 // v321 保健品（和用藥分開）
 LOG_CFG.supp = { title: '名稱', titlePh: '例如：益生菌、魚油', dose: true, opt: true,
   picks: [{ k: 'kind', label: '種類（選填）', opts: ['益生菌', '魚油', '維生素', '關節保健', '營養補充', '其他'] }] };
@@ -68,7 +70,7 @@ LOG_CFG.custom = { title: '名稱', titlePh: '例如：剪毛、量體溫、梳�
 const LOG_BASE = JSON.parse(JSON.stringify(LOG_CFG));
 const LOG_LOCK = { 'stool.tags': ['正常'], 'urine.tags': ['正常'], 'med.route': ['皮下輸液'] };
 // v325 家裡共用環境的清潔項目：有好幾隻貓時記成「共用」一筆（shared: true，catId 仍放記錄時選的貓），每隻貓的紀錄、日曆都看得到，不會每隻各記一次
-const ENV_TAGS = ['鏟屎', '全盆換砂', '清洗飲水機'];
+const ENV_TAGS = [];   // v337 鏟屎獨立成類型（預設共用）；清潔項目預設都不共用，可以自己標
 let ENV_CUR = null;   // v330 清潔項目的「共用」可以自己標（logOpts['treatment.tags'].env）
 const isEnvTag = t => (ENV_CUR || ENV_TAGS).includes(t);
 const NO_ABN_G = ['symptom.tags', 'deworm.route', 'med.route', 'treatment.tags', 'supp.kind', 'proc.kind'];   // 這些組不需要「異常」   // 有特別作用的選項不能改名、刪除
@@ -100,7 +102,9 @@ function applyLogOpts(v) {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return;
   // v333「鏟砂」改名「鏟屎」：自己改過的清潔項目設定也換掉
   const tt = v['treatment.tags'];
-  if (tt && typeof tt === 'object') ['opts', 'abn', 'env'].forEach(k => { if (Array.isArray(tt[k])) tt[k] = [...new Set(tt[k].map(x => x === '鏟砂' ? '鏟屎' : x))]; });
+  // v337 清眼睛等改名；刷牙、剪指甲、梳毛、洗澡、鏟屎獨立成類型，點眼、全盆換砂、清洗飲水機拿掉
+  const REN = { '鏟砂': '鏟屎', '清眼睛': '清潔眼睛', '清耳朵': '清潔耳朵', '清下巴': '清潔下巴' }, DROP = ['點眼', '全盆換砂', '清洗飲水機'];
+  if (tt && typeof tt === 'object') ['opts', 'abn', 'env'].forEach(k => { if (Array.isArray(tt[k])) tt[k] = [...new Set(tt[k].map(x => REN[x] || x))].filter(x => !SPLIT_TAG[x] && !DROP.includes(x)); });
   if (Array.isArray(v['treatment.tags']?.env)) ENV_CUR = v['treatment.tags'].env.filter(x => typeof x === 'string');
   for (const [g, o] of Object.entries(v)) {
     if (!o || !Array.isArray(o.opts) || !optGet(g)) continue;
@@ -216,11 +220,13 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
   // v319 同一隻貓、同類型輸入過的內容（用藥再分一般藥與皮下輸液），用過越多次、越近的排越前面
   let symOpen = !(e.type === 'symptom' && (e.tags || []).length);
   let sharedOn = existing ? !!e.shared : true;
+  // 共用的項目：清潔裡標了共用的項目；v337 鏟屎類型本身就是家裡共用的（有兩隻以上的貓時）
+  const envOf = () => cats.length < 2 ? [] : e.type === 'treatment' ? (e.tags || []).filter(isEnvTag) : e.type === 'scoop' ? [evType('scoop').label] : [];
   const drawShared = () => {
     const box = $('#lshared', ov);
     if (!box) return;
-    const env = e.type === 'treatment' && cats.length > 1 ? (e.tags || []).filter(isEnvTag) : [];
-    const mine = (e.tags || []).filter(t => !isEnvTag(t));
+    const env = envOf();
+    const mine = e.type === 'treatment' ? (e.tags || []).filter(t => !isEnvTag(t)) : [];
     box.hidden = !env.length;
     if (!env.length) return;
     const cn = cats.find(c => c.id === e.catId)?.name || '';
@@ -278,7 +284,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
       ${quick ? `<div class="chips" style="justify-content:center">${quick.map(n => `<button type="button" class="chipbtn" data-q="${n}">+${n}</button>`).join('')}</div>` : ''}</div>`;
     if (c.count) h += `<div class="frow lcount"><span>${c.count.label}<small class="muted">（選填）</small></span><div class="stepper"><button type="button" data-cnt="-1" aria-label="減少">−</button><b id="lcnt">${e.count ?? '—'}</b><button type="button" data-cnt="1" aria-label="增加">＋</button><span class="u">${c.count.unit}</span></div></div>`;
     picks.slice(e.type === 'med' ? 1 : 0).filter(p => !p.only || fluid).forEach(p => { h += pickHTML(p, e.type + '.' + p.k); });
-    if (e.type === 'treatment') h += `<div class="lshared" id="lshared" hidden></div>`;
+    if (e.type === 'treatment' || e.type === 'scoop') h += `<div class="lshared" id="lshared" hidden></div>`;
     $('#lfields', ov).innerHTML = h;
     fillLists(); drawShared();
     $('#lmore', ov).innerHTML = '';
@@ -380,9 +386,9 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     if (!c && !isVaxType(e.type) && !e.title && !e.note && !hasMedia) return toast('請填內容');
     // v325 共用環境的清潔項目：新增時有共用也有個別的項目，就拆成兩筆（共用一筆、這隻貓一筆）
     let extraEv = null;
-    const envT = e.type === 'treatment' && cats.length > 1 && sharedOn ? (e.tags || []).filter(isEnvTag) : [];
+    const envT = sharedOn ? envOf() : [];
     if (envT.length) {
-      const mine = e.tags.filter(t => !isEnvTag(t));
+      const mine = e.type === 'treatment' ? e.tags.filter(t => !isEnvTag(t)) : [];
       if (mine.length && !existing) { extraEv = { ...e, id: uid(), tags: envT, title: '', note: '', shared: true }; e.tags = mine; Reflect.deleteProperty(e, 'shared'); }
       else e.shared = true;
     } else Reflect.deleteProperty(e, 'shared');
@@ -497,7 +503,7 @@ function careMatch(s, e) {
   if (e.type === 'med') return careIsMed(s) && !careIsDrop(s);
   const nm = String(s.name || '').trim();
   if (!nm) return false;
-  return [e.title, ...(e.tags || [])].map(w => String(w || '').trim()).filter(w => w.length >= 2 && w !== '其他')
+  return [e.title, ...(e.tags || []), SPLIT_TYPES.includes(e.type) ? evType(e.type).label : ''].map(w => String(w || '').trim()).filter(w => w.length >= 2 && w !== '其他')
     .some(w => w === nm || nm.includes(w) || w.includes(nm));
 }
 async function askCareDone(e) {

@@ -39,7 +39,7 @@ async function tx(stores, mode, fn, opts = {}) {
 const normEv = e => { if (e && e.type === 'vaccine' && /^deworm/.test(e.vaxItem || '')) e.type = 'deworm'; if (e && e.type === 'other' && (e.icon || e.iconImg)) e.type = 'custom'; evTextFix(e); return e; };
 // v296 尿尿選項改名：尿液顏色「看不出來」→「無法判斷」、狀況「尿不出來」→「無法排尿」。
 // 打開 app 時把資料庫裡的舊值改掉一次（migrateEvText）；還原舊備份時讀出來也會換成新的名稱
-const EV_TEXT_FIX = { color: { '看不出來': '無法判斷' }, tags: { '尿不出來': '無法排尿', '鏟砂': '鏟屎' } };   // v333 清潔「鏟砂」改名「鏟屎」
+const EV_TEXT_FIX = { color: { '看不出來': '無法判斷' }, tags: { '尿不出來': '無法排尿', '鏟砂': '鏟屎', '清眼睛': '清潔眼睛', '清耳朵': '清潔耳朵', '清下巴': '清潔下巴' } };   // v333 清潔「鏟砂」改名「鏟屎」；v337 清眼睛／清耳朵／清下巴改名
 function evTextFix(e) {
   if (!e || typeof e !== 'object') return false;
   let ch = false;
@@ -47,9 +47,8 @@ function evTextFix(e) {
   if (Array.isArray(e.tags) && e.tags.some(t => EV_TEXT_FIX.tags[t])) { e.tags = [...new Set(e.tags.map(t => EV_TEXT_FIX.tags[t] || t))]; ch = true; }
   // v319 便便「腹瀉」改名「水便」（症狀的腹瀉不變；使用者自己把腹瀉加回便便選項時不改）
   if (e.type === 'stool' && Array.isArray(e.tags) && e.tags.includes('腹瀉') && !(typeof LOG_CFG !== 'undefined' && LOG_CFG.stool.tags.includes('腹瀉'))) { e.tags = [...new Set(e.tags.map(t => t === '腹瀉' ? '水便' : t))]; ch = true; }
-  // v321 刷牙、洗澡、鏟屎、剪指甲併入「清潔」（項目存在 tags）；症狀改名
-  const LEG = { teeth: '刷牙', bath: '洗澡', scoop: '鏟屎', nail: '剪指甲' };
-  if (LEG[e.type]) { e.tags = [...new Set([LEG[e.type], ...(Array.isArray(e.tags) ? e.tags : [])])]; e.type = 'treatment'; ch = true; }
+  // v337 刷牙、剪指甲、梳毛、洗澡、鏟屎又獨立成類型：清潔紀錄只有這一項的，直接改成那個類型（好幾項的由 migrateEvText 拆開）
+  if (e.type === 'treatment' && Array.isArray(e.tags) && e.tags.length === 1 && SPLIT_TAG[e.tags[0]]) { e.type = SPLIT_TAG[e.tags[0]]; Reflect.deleteProperty(e, 'tags'); ch = true; }
   const SYM_REN = { '食慾差': '食慾下降', '精神差': '精神不佳', '躲起來': '躲藏', '走路異常': '步態異常' };
   if (e.type === 'symptom' && Array.isArray(e.tags) && e.tags.some(t => SYM_REN[t])) { e.tags = [...new Set(e.tags.map(t => SYM_REN[t] || t))]; ch = true; }
   // v320 看診的「看診醫院／事由」分成兩格：舊紀錄的標題「成功動物醫院 門診」拆成看診醫院＋事由
@@ -63,8 +62,23 @@ const VISIT_CLINIC_RE = /^(.*?(?:醫院|診所|醫療中心|醫學中心|hospita
 async function migrateEvText() {
   const fix = [];
   await tx('events', 'readonly', t => { const rq = t.objectStore('events').openCursor(); rq.onsuccess = () => { const c = rq.result; if (!c) return; const v = c.value; if (evTextFix(v)) fix.push(v); c.continue(); }; });
-  if (fix.length) await tx('events', 'readwrite', t => fix.forEach(v => t.objectStore('events').put(v)));
-  return fix.length;
+  // v337 清潔紀錄裡有刷牙、剪指甲、梳毛、洗澡、鏟屎（和其他項目一起記的）：拆成各自類型的紀錄；原本那筆留其他清潔項目、說明、備註與附件
+  const add = [], all = [];
+  await tx('events', 'readonly', t => { const rq = t.objectStore('events').openCursor(); rq.onsuccess = () => { const c = rq.result; if (!c) return; all.push(c.value); c.continue(); }; });
+  for (const v of all) {
+    if (v.type !== 'treatment' || !Array.isArray(v.tags)) continue;
+    const sp = v.tags.filter(t => SPLIT_TAG[t]);
+    if (!sp.length) continue;
+    const rest = v.tags.filter(t => !SPLIT_TAG[t]);
+    const base = { catId: v.catId, date: v.date, time: v.time || '', ...(v.shared ? { shared: true } : {}) };
+    let mk = sp;
+    if (rest.length) v.tags = rest;
+    else { v.type = SPLIT_TAG[sp[0]]; Reflect.deleteProperty(v, 'tags'); mk = sp.slice(1); }
+    mk.forEach(t => add.push({ id: uid(), ...base, type: SPLIT_TAG[t] }));
+    if (!fix.includes(v)) fix.push(v);
+  }
+  if (fix.length || add.length) await tx('events', 'readwrite', t => [...fix, ...add].forEach(v => t.objectStore('events').put(v)));
+  return fix.length + add.length;
 }
 const normRep = r => { if (r && r.kind === 'special') r.kind = 'blood'; return r; };   // v235 特殊檢驗併入血液檢查
 const normEvs = (s, v) => { const f = s === 'events' ? normEv : s === 'reports' ? normRep : null; return !f ? v : Array.isArray(v) ? v.map(f) : f(v); };

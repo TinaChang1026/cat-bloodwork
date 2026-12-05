@@ -57,6 +57,7 @@ const IC = {
   bowl: '<path d="M3 11.5h18a9 9 0 0 1-18 0z"/><path d="M8.5 8.5h.01M12 7h.01M15.5 8.5h.01" stroke-width="2.4"/>',
   can: '<ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 11.5c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/>',
   pouch: '<path d="M6 3.5h12V19a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19z"/><path d="M6 7.5h12M15.5 3.5v2"/><path d="M8.8 14c1.6-2 4.4-2 6 0-1.6 2-4.4 2-6 0zM14.8 14l1.7-1.3v2.6z"/>',
+  brush: '<rect x="3.5" y="3" width="17" height="8.5" rx="3.5"/><path d="M7.5 6v2.5M10.5 6v2.5M13.5 6v2.5M16.5 6v2.5"/><path d="M10 11.5h4l-.7 8.3a1.3 1.3 0 0 1-2.6 0z"/>',   // v337 梳毛：梳子（刷頭＋刷毛＋握柄）
   comb: '<rect x="3" y="5" width="18" height="5.5" rx="2"/><path d="M6 10.5V18M9 10.5V18M12 10.5V18M15 10.5V18M18 10.5V18"/>',
   shapes: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><circle cx="16.5" cy="16.5" r="3.5"/>',
   table: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M3 14.8h18M9.5 4v16"/>',

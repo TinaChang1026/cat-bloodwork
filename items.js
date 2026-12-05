@@ -94,7 +94,7 @@ const WEIGHT_ITEM = { key: 'WEIGHT', abbr: '體重', name: '體重', unit: 'kg',
 const CHART_GROUPS = [...GROUPS, '體重'];
 
 // v321 類型分成三組 g：daily 日常（今天做了什麼、吃了什麼）／abn 異常（症狀與觀察）／med 醫療（看診、疫苗、處置）；
-// legacy＝v267 的刷牙、洗澡、鏟屎、剪指甲，已併入「清潔」（舊紀錄讀出時轉成清潔＋項目，db.js normEv），只留著讓 evType 找得到
+// v337 刷牙、剪指甲、梳毛、洗澡、鏟屎又獨立成自己的類型（使用者指定；v321 曾併入「清潔」，舊的清潔紀錄由 db.js 轉回來）
 const EVENT_TYPES = [
   { k: 'diet', label: '飲食', icon: 'fork', g: 'daily' },
   { k: 'water', label: '飲水', icon: 'glass', g: 'daily' },
@@ -102,6 +102,11 @@ const EVENT_TYPES = [
   { k: 'urine', label: '尿尿', icon: 'drops', g: 'daily' },
   { k: 'weight', label: '體重', icon: 'chart', g: 'daily' },
   { k: 'treatment', label: '清潔', icon: 'sparkles', g: 'daily' },
+  { k: 'teeth', label: '刷牙', icon: 'toothbrush', g: 'daily' },
+  { k: 'nail', label: '剪指甲', icon: 'nailclip', g: 'daily' },
+  { k: 'groom', label: '梳毛', icon: 'brush', g: 'daily' },
+  { k: 'bath', label: '洗澡', icon: 'bath', g: 'daily' },
+  { k: 'scoop', label: '鏟屎', icon: 'scoop', g: 'daily' },
   { k: 'med', label: '餵藥', icon: 'capsule', g: 'daily' },   // v334 預設名稱改「餵藥」（使用者指定）
   { k: 'supp', label: '保健品', icon: 'pills', g: 'daily', old: true },   // v334 預設不在「新增日常紀錄」裡，舊紀錄照常顯示
   { k: 'deworm', label: '點藥', icon: 'dropper', g: 'daily' },
@@ -112,17 +117,16 @@ const EVENT_TYPES = [
   // v323 疫苗、醫療處置併入看診（事由填疫苗、洗牙…）；舊的疫苗紀錄照常顯示、提醒，列在看診裡
   { k: 'vaccine', label: '疫苗', icon: 'syringe', g: 'med', old: true },
   { k: 'proc', label: '醫療處置', icon: 'stetho', g: 'med', old: true },
-  { k: 'teeth', label: '刷牙', icon: 'toothbrush', g: 'legacy' },
-  { k: 'bath', label: '洗澡', icon: 'bath', g: 'legacy' },
-  { k: 'scoop', label: '鏟屎', icon: 'scoop', g: 'legacy' },
-  { k: 'nail', label: '剪指甲', icon: 'nailclip', g: 'legacy' },
 ];
 const evGroup = k => (EVENT_TYPES.find(t => t.k === k) || {}).g || 'daily';
 const typesOf = g => EVENT_TYPES.filter(t => t.g === g);
 // v277 類型可以自己改名稱、圖案、順序、隱藏（kv evTypes { order, hidden, label, icon }）；key 與功能不變，舊紀錄照常
 const BASE_EVENT_TYPES = EVENT_TYPES.map(t => ({ ...t }));
 function applyEvTypes(cfg) {
-  const c = cfg && typeof cfg === 'object' ? cfg : {}, ord = Array.isArray(c.order) ? c.order : [];
+  const c = cfg && typeof cfg === 'object' ? cfg : {};
+  let ord = Array.isArray(c.order) ? c.order.slice() : [];
+  // v337 自己排過順序的：新加回的刷牙、剪指甲、梳毛、洗澡、鏟屎排在「清潔」後面（不是最後面）
+  if (ord.includes('treatment')) { const miss = SPLIT_TYPES.filter(k => !ord.includes(k)); if (miss.length) ord.splice(ord.indexOf('treatment') + 1, 0, ...miss); }
   const list = BASE_EVENT_TYPES.map(t => ({ ...t, label: (c.label && typeof c.label[t.k] === 'string' && c.label[t.k].trim()) || t.label,
     icon: (c.icon && typeof c.icon[t.k] === 'string' && c.icon[t.k]) || t.icon, hidden: Array.isArray(c.hidden) && c.hidden.includes(t.k),
     removed: Array.isArray(c.removed) && c.removed.includes(t.k) }));   // v327 刪除的內建類型：不出現在新增裡，已記的紀錄照常顯示
@@ -135,6 +139,9 @@ function applyEvTypes(cfg) {
   EV_ORDER = ord;
 }
 let EV_EXTRA = [], EV_ORDER = [];
+const SPLIT_TYPES = ['teeth', 'nail', 'groom', 'bath', 'scoop'];
+// v337 原本是清潔項目、現在獨立的類型（清潔項目名稱 → 類型 key）
+const SPLIT_TAG = { '刷牙': 'teeth', '剪指甲': 'nail', '梳毛': 'groom', '洗澡': 'bath', '鏟屎': 'scoop' };
 // 「新增日常紀錄」面板的全部格子（內建類型＋自己新增的），依排列順序
 const pickTypes = () => { const all = [...EVENT_TYPES.filter(t => t.g === 'daily' && !t.removed && !t.old), ...EV_EXTRA], p = k => { const i = EV_ORDER.indexOf(k); return i < 0 ? 2e4 + all.findIndex(t => t.k === k) : i; };
   return all.map((t, i) => [t, i]).sort((a, b) => (p(a[0].k) - p(b[0].k)) || (a[1] - b[1])).map(x => x[0]); };
