@@ -2042,3 +2042,10 @@ button.evrow { width: 100%; background: none; border: 0; border-top: 1px solid v
 
 /* v258 日常管理卡片標題（全盆換砂等）大一點（使用者要求，16 → 17px） */
 .care.ccard .supname b { font-size: 17px; }
+
+/* v259 物品卡片：圖案 42 → 48px、對三行字上下置中；品牌 ×1.1（16 → 17.6px）、商品名稱 ×1.05（15 → 15.75px）（使用者要求） */
+.srow.scard .supmain { align-items: center; }
+.srow.scard .supic, .srow.scard .supimg { width: 48px; height: 48px; border-radius: 12px; }
+.srow.scard .supname .sbrand { font-size: 17.6px; }
+.srow.scard .supname .sbrand + b { font-size: 15.75px; }
+.srow.scard .supname > b:first-child { font-size: 17.6px; }
