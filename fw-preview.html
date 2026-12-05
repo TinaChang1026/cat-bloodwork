@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>字重預覽</title>
+<style>
+:root { --bg: #f6f5f2; --card: #fff; --ink: #191919; --muted: #6b6b6b; --line: #e6e4df; --accent: #2a7de1; --tint: #e8f0fb; --tink: #1f63b8; }
+@media (prefers-color-scheme: dark) { :root { --bg: #121212; --card: #1c1c1e; --ink: #f2f2f7; --muted: #a1a1aa; --line: #303032; --accent: #3089e5; --tint: #1f2b3a; --tink: #64aaf0; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; padding: 16px 16px 40px; -webkit-text-size-adjust: 100%; }
+h1 { font-size: 22px; margin: 6px 0 4px; }
+.note { color: var(--muted); font-size: 14px; line-height: 1.5; margin: 0 0 14px; }
+.v { background: var(--card); border-radius: 16px; padding: 14px 16px; margin-bottom: 12px; }
+.tag { display: inline-block; font: 400 13px -apple-system, sans-serif; color: var(--muted); -webkit-text-stroke: 0; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 2px 8px; }
+.t1 { font-size: 22px; margin: 0 0 6px; }
+.t2 { font-size: 17px; margin: 0 0 4px; }
+.sub { font-size: 14px; color: var(--muted); font-weight: 400; -webkit-text-stroke: 0; margin-bottom: 10px; }
+.btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.b { border-radius: 999px; padding: 8px 16px; font-size: 16px; }
+.b.p { background: var(--accent); color: #fff; }
+.b.t { background: var(--tint); color: var(--tink); }
+.b.g { background: rgba(127,127,127,.15); }
+.w400 .x { font-weight: 400; }
+.w500 .x { font-weight: 500; }
+.s2 .x { font-weight: 500; -webkit-text-stroke: .2px currentColor; }
+.s3 .x { font-weight: 500; -webkit-text-stroke: .3px currentColor; }
+.s4 .x { font-weight: 500; -webkit-text-stroke: .4px currentColor; }
+.w600 .x { font-weight: 600; }
+.cur .x { font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>字重預覽</h1>
+<p class="note">同一段文字的六種粗細，請在 iPhone 上比較。B、C、D 是「500＋描邊」，數字越大越接近 600。挑一個告訴我，我再套用到整個 app。（這頁只是預覽，選好後會刪掉。）</p>
+<div id="list"></div>
+<script>
+var V = [
+  ['w400', 'A　400（一般文字）'],
+  ['w500', 'B　500'],
+  ['s2', 'C　500 ＋ 描邊 0.2'],
+  ['s3', 'D　500 ＋ 描邊 0.3'],
+  ['s4', 'E　500 ＋ 描邊 0.4'],
+  ['w600', 'F　600（目前的樣子）']
+];
+document.getElementById('list').innerHTML = V.map(function (v) {
+  return '<div class="v ' + v[0] + '"><span class="tag">' + v[1] + '</span>' +
+    '<div class="t1 x">摩卡　備份已完成</div>' +
+    '<div class="t2 x">Acana 愛肯拿 農場盛宴　飼料</div>' +
+    '<div class="sub">300 g・效期 2027/06/17（一般文字 400 對照）</div>' +
+    '<div class="btns"><span class="b p x">立即備份</span><span class="b t x">補貨</span><span class="b g x">用掉 1</span><span class="b g x">Dropbox 4.55 kg</span></div></div>';
+}).join('');
+</script>
+</body>
+</html>
