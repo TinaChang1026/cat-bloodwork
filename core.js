@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v450';
+const APP_VER = 'v451';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -1416,7 +1416,10 @@ async function openImageEditor(blob) {
     s.app.style.transition = 'transform .2s ease-out, opacity .2s ease-out';
     if (go) {
       s.app.style.transform = `translateX(${innerWidth}px)`;
-      setTimeout(() => { s.app.style.transition = 'none'; s.app.style.transform = ''; s.app.style.opacity = ''; const bk = $('#back'); location.hash = bk.getAttribute('href') || bk.dataset.lkh || '#/'; }, 180);
+      setTimeout(() => { s.app.style.transition = 'none'; s.app.style.transform = ''; s.app.style.opacity = ''; const bk = $('#back');
+        // v451 返回鍵被頁面接手時（有未儲存修改的設定、日常紀錄類型、報告編輯）照返回鍵的處理，會先問要不要放棄
+        if (bk.onclick) return bk.onclick({ preventDefault() {}, stopPropagation() {} });
+        location.hash = bk.getAttribute('href') || bk.dataset.lkh || '#/'; }, 180);
     } else { s.app.style.transform = ''; s.app.style.opacity = ''; }
   };
   document.addEventListener('touchend', ebEnd);

@@ -38,6 +38,7 @@ const PREF_DEF = {
 const HOME_SECS = { stats: '最新體重｜最近檢驗', attn: '需注意的項目', today: '今日紀錄', todo: '近期事項', abn: '最近異常', recent: '最近紀錄' };
 let PREFS = JSON.parse(JSON.stringify(PREF_DEF));
 async function loadPrefs() {
+  if (PD) { if (location.hash.split('?')[0] === PD.path) return; pdRevert(); }   // v451 草稿：同一頁重畫時保留，離開就放棄
   for (const k of Object.keys(PREF_DEF)) {
     const v = await dbGet('kv', k).catch(() => null);
     PREFS[k] = { ...JSON.parse(JSON.stringify(PREF_DEF[k])), ...(v && typeof v === 'object' && !Array.isArray(v) ? v : {}) };
@@ -48,8 +49,73 @@ async function loadPrefs() {
   if (!Array.isArray(h.today) || !h.today.length) h.today = PREF_DEF.homeCfg.today.slice();
   if (!Array.isArray(PREFS.calCfg.show)) PREFS.calCfg.show = PREF_DEF.calCfg.show.slice();
 }
-async function savePref(k, patch) { PREFS[k] = { ...PREFS[k], ...patch }; await dbPut('kv', PREFS[k], k); }
-async function resetPref(k) { await dbDel('kv', k); PREFS[k] = JSON.parse(JSON.stringify(PREF_DEF[k])); }
+async function savePref(k, patch) { PREFS[k] = { ...PREFS[k], ...patch }; if (PD) { PD.touched.add(k); return pdDirty(); } await dbPut('kv', PREFS[k], k); }
+async function resetPref(k) { if (PD) { PREFS[k] = JSON.parse(JSON.stringify(PREF_DEF[k])); PD.touched.add(k); PD.reset.add(k); return pdDirty(); } await dbDel('kv', k); PREFS[k] = JSON.parse(JSON.stringify(PREF_DEF[k])); }
+/* v451 設定頁草稿：日曆偏好、貓咪首頁、紀錄偏好、物品庫存、定期事項、顯示與外觀、檢驗報告、提醒的通知方式。
+   改的時候畫面先跟著變（PREFS 只改記憶體、localStorage 先套用但記下原值），按底部「儲存」才寫入資料庫；
+   「取消」、左上角返回、邊緣滑動返回、頁面裡的連結在有修改時先問「放棄這次的修改？」，放棄＝全部回到原本的設定。 */
+let PD = null;
+function pdStart(back) {
+  const path = location.hash.split('?')[0];
+  if (PD && PD.path === path) return;   // 同一頁重新畫（恢復預設、改單位後重畫）時保留草稿
+  if (PD) pdRevert();
+  PD = { path, back, snap: JSON.parse(JSON.stringify(PREFS)), touched: new Set(), reset: new Set(), ls: {}, kv: {}, dirty: false };
+}
+function pdLS(key, val) {   // localStorage 先套用（外觀、文字大小要即時看到），取消時改回原值
+  if (!PD) { try { val == null ? localStorage.removeItem(key) : localStorage.setItem(key, val); } catch {} return; }
+  if (!(key in PD.ls)) { let o = null; try { o = localStorage.getItem(key); } catch {} PD.ls[key] = o; }
+  try { val == null ? localStorage.removeItem(key) : localStorage.setItem(key, val); } catch {}
+  pdDirty();
+}
+function pdKV(key, val) { if (!PD) return dbPut('kv', val, key); PD.kv[key] = val; pdDirty(); }
+function pdDirty() {
+  if (!PD) return;
+  PD.dirty = true; window._formDirty = true;
+  const h = $('#savehint'), b = $('#pdsave'); if (h) h.textContent = '有尚未儲存的修改'; if (b) b.disabled = false;
+}
+function pdRevert() {
+  if (!PD) return;
+  const p = PD; PD = null;
+  for (const [k, v] of Object.entries(p.ls)) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} }
+  PREFS = p.snap;
+  window.applyTheme?.(); window.applyFs?.();
+  window._formDirty = false;
+}
+async function pdSave() {
+  if (!PD) return;
+  const p = PD;
+  for (const k of p.touched) {
+    if (p.reset.has(k) && JSON.stringify(PREFS[k]) === JSON.stringify(PREF_DEF[k])) await dbDel('kv', k);
+    else await dbPut('kv', PREFS[k], k);
+  }
+  for (const [k, v] of Object.entries(p.kv)) await tx('kv', 'readwrite', t => t.objectStore('kv').put(v, k), { quiet: true });
+  if ('badgeOn' in p.kv) { if (p.kv.badgeOn) await updateBadge(); else navigator.clearAppBadge?.().catch?.(() => {}); }
+  PD = null; window._formDirty = false;
+  toast('已儲存');
+  location.hash = backTo(p.back);
+}
+async function pdLeave(to) {
+  if (PD && PD.dirty && !await askConfirm('放棄這次的修改？', { ok: '放棄', cancel: '繼續編輯', danger: true })) return;
+  const back = PD ? PD.back : '#/settings';
+  pdRevert();
+  location.hash = to || backTo(back);
+}
+const pdBar = () => `<div class="savebar"><span id="savehint">${PD && PD.dirty ? '有尚未儲存的修改' : ''}</span><div class="sbbtns"><button type="button" class="btn" id="pdcancel">取消</button><button type="button" class="btn primary" id="pdsave"${PD && PD.dirty ? '' : ' disabled'}>儲存</button></div></div>`;
+function pdWire() {
+  $('#back').onclick = ev => { ev.preventDefault(); ev.stopPropagation(); pdLeave(); };
+  $('#pdcancel').onclick = () => pdLeave();
+  $('#pdsave').onclick = pdSave;
+  if (PD && PD.dirty) window._formDirty = true;
+}
+// 頁面裡的連結（例如「日常紀錄類型」「物品類別」）：有修改時先問
+document.addEventListener('click', e => {
+  if (!PD || !PD.dirty) return;
+  const a = e.target.closest && e.target.closest('a[href^="#"], a[data-lkh]');
+  if (!a || a.id === 'back' || a.closest('.sheet-ov')) return;
+  const to = a.getAttribute('href') || a.dataset.lkh; if (!to || to === location.hash) return;
+  e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+  pdLeave(to);
+}, true);
 const prefSwitch = (id, on, title, sub, icon) => `<div class="setrow"><span class="seti">${ic(icon)}</span><span class="settx"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span>
   <label class="switch"><input type="checkbox" id="${id}" ${on ? 'checked' : ''} aria-label="${title}"><span></span></label></div>`;
 const prefSeg = (attr, list, cur) => `<div class="seg segc themeseg">${list.map(([k, l]) => `<button type="button" ${attr}="${k}" class="${String(k) === String(cur) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
@@ -83,6 +149,7 @@ function openTodayPicker(list, cur, onSave) {
 }
 // 貓咪首頁：區塊顯示、順序、筆數、今日紀錄的類型（所有貓咪共用）
 async function viewHomeSettings() {
+  pdStart('#/settings');
   const h = PREFS.homeCfg;
   // v406 和「新增日常紀錄」完全同一份清單與順序（上廁所一格、自己新增的格子也在）
   const today = todayKeys(h.today);
@@ -99,13 +166,14 @@ async function viewHomeSettings() {
       <div class="setrow"><span class="settx"><b>近期事項</b></span></div><div class="setbtn" style="padding-top:0">${prefSeg('data-tn', [[3, '3 筆'], [5, '5 筆'], [10, '10 筆']], h.todoN)}</div>
       <div class="setrow"><span class="settx"><b>最近紀錄</b></span></div><div class="setbtn" style="padding-top:0">${prefSeg('data-rn', [[3, '3 筆'], [5, '5 筆'], [10, '10 筆']], h.recentN)}</div>
     </div>
-    <p style="text-align:center;margin-top:18px"><button type="button" class="linkbtn" id="hreset">恢復預設配置</button></p>`, { title: '貓咪首頁', back: '#/settings' });
-  enableReorder($('#hsecs'), async ids => { await savePref('homeCfg', { order: ids }); toast('已調整順序'); }, '.hsec');
+    <p style="text-align:center;margin-top:18px"><button type="button" class="linkbtn" id="hreset">恢復預設配置</button></p>${pdBar()}`, { title: '貓咪首頁', back: '#/settings' });
+  pdWire();
+  enableReorder($('#hsecs'), async ids => { await savePref('homeCfg', { order: ids }); }, '.hsec');
   $$('[data-hs]').forEach(x => x.onchange = async () => { const k = x.dataset.hs, hid = PREFS.homeCfg.hidden.filter(y => y !== k); if (!x.checked) hid.push(k); await savePref('homeCfg', { hidden: hid }); });
-  $('#tdbox').onclick = () => openTodayPicker(daily, todayKeys(PREFS.homeCfg.today), async l => { await savePref('homeCfg', { today: l }); $('#tdprev').innerHTML = tdPreview(l); toast('已儲存'); });
+  $('#tdbox').onclick = () => openTodayPicker(daily, todayKeys(PREFS.homeCfg.today), async l => { await savePref('homeCfg', { today: l }); $('#tdprev').innerHTML = tdPreview(l); });
   prefPick('data-tn', v => savePref('homeCfg', { todoN: +v }));
   prefPick('data-rn', v => savePref('homeCfg', { recentN: +v }));
-  $('#hreset').onclick = async () => { await resetPref('homeCfg'); await loadPrefs(); toast('已恢復預設'); goReplace(location.hash); };
+  $('#hreset').onclick = async () => { await resetPref('homeCfg'); toast('已恢復預設，按「儲存」後生效'); goReplace(location.hash); };
 }
 
 // 紀錄偏好：類型、各組選項、列表顯示
@@ -121,6 +189,7 @@ function logOptGroups() {
   return out.filter((x, i, a) => a.findIndex(y => y[0] === x[0]) === i);
 }
 function viewRecSettings() {
+  pdStart('#/settings');
   const F = '%23%2Fsettings%2Frec';
   render(`<div class="setlist" style="margin-top:14px">
       ${setRow({ href: '#/settings/evtypes?from=' + F, icon: 'compose', title: '日常紀錄類型', sub: '名稱、圖案、順序、隱藏、刪除、自己新增' })}
@@ -134,9 +203,10 @@ function viewRecSettings() {
       ${prefSwitch('thumbOn', showThumbs(), '顯示附件縮圖', '在紀錄列表顯示照片預覽', 'photo')}
       ${prefSwitch('clinicOn', lsGet(CLINIC_KEY) === '1', '顯示醫院名稱', '在檢查報告列表、報告詳情與日曆顯示醫院名稱', 'hospital')}
     </div>
-    <p class="muted small setfoot">列表顯示只存在這支手機。</p>`, { title: '紀錄偏好', back: '#/settings' });
+    <p class="muted small setfoot">列表顯示只存在這支手機。</p>${pdBar()}`, { title: '紀錄偏好', back: '#/settings' });
+  pdWire();
   $$('[data-og]').forEach(b => b.onclick = () => openOptEditor(b.dataset.og, b.dataset.ol, () => goReplace(location.hash)));
-  const ls = (k, on, v = '1') => { try { on ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} };
+  const ls = (k, on, v = '1') => pdLS(k, on ? v : null);
   $('#timeOn').onchange = e => ls(TIME_KEY, e.target.checked);
   $('#thumbOn').onchange = e => ls(THUMB_KEY, !e.target.checked, '0');
   $('#clinicOn').onchange = e => ls(CLINIC_KEY, e.target.checked);
@@ -145,6 +215,7 @@ function viewRecSettings() {
 // 日曆偏好
 const lgGapOf = c => { const g = +(c && c.lgGap); return Number.isFinite(g) && c.lgGap != null ? Math.min(30, Math.max(14, g)) : 14; };
 function viewCalSettings() {
+  pdStart('#/settings');
   const c = PREFS.calCfg;
   render(`<div class="setlist" style="margin-top:14px">
       <div class="setrow"><span class="seti">${ic('calendar')}</span><span class="settx"><b>每週起始日</b></span></div>
@@ -166,7 +237,8 @@ function viewCalSettings() {
       <div class="setbtn" style="padding-top:0"><div id="lgpv" class="muted small callegend lg-${c.lgStyle === 'center4' ? 'center4' : 'grid4'}" style="margin:0 -14px;--lggap:${lgGapOf(c)}px">${CAL_GROUPS.map(g => `<span class="lg"><i class="cd d-${g.k}"></i>${g.s}</span>`).join('')}</div></div>
       <div class="setbtn lgslide"><span>窄</span><input type="range" id="lggap" min="0" max="16" step="1" value="${30 - lgGapOf(c)}" aria-label="圖例左右寬度"><span>寬</span></div>
     </div>
-    <p style="text-align:center;margin-top:18px"><button type="button" class="linkbtn" id="creset">恢復預設</button></p>`, { title: '日曆偏好', back: '#/settings' });
+    <p style="text-align:center;margin-top:18px"><button type="button" class="linkbtn" id="creset">恢復預設</button></p>${pdBar()}`, { title: '日曆偏好', back: '#/settings' });
+  pdWire();
   prefPick('data-ws', v => savePref('calCfg', { weekStart: +v }));
   prefPick('data-mk', v => savePref('calCfg', { mark: v }));
   $$('[data-cs]').forEach(x => x.onchange = async () => { const k = x.dataset.cs, l = PREFS.calCfg.show.filter(y => y !== k); if (x.checked) l.push(k); await savePref('calCfg', { show: l }); });
@@ -174,11 +246,12 @@ function viewCalSettings() {
   $('#calLegend').onchange = e => savePref('calCfg', { legend: e.target.checked });
   { const r = $('#lggap'); if (r) { r.oninput = () => { const l = $('#lgpv'); if (l) l.style.setProperty('--lggap', (30 - r.value) + 'px'); }; r.onchange = () => savePref('calCfg', { lgGap: 30 - r.value }); } }
   prefPick('data-lgs', async v => { await savePref('calCfg', { lgStyle: v }); const l = $('#lgpv'); if (l) l.className = 'muted small callegend lg-' + v; });
-  $('#creset').onclick = async () => { await resetPref('calCfg'); toast('已恢復預設'); goReplace(location.hash); };
+  $('#creset').onclick = async () => { await resetPref('calCfg'); toast('已恢復預設，按「儲存」後生效'); goReplace(location.hash); };
 }
 
 // 管理偏好：物品庫存、定期事項
 function viewSupSettings() {
+  pdStart('#/settings');
   const p = PREFS.supPrefs, F = '%23%2Fsettings%2Fsup';
   render(`<div class="setlist" style="margin-top:14px">
       ${setRow({ href: '#/supplies/cats?from=' + F, icon: 'parcel', title: '物品類別', sub: '名稱、圖案、預設單位、順序' })}
@@ -191,12 +264,14 @@ function viewSupSettings() {
       <div class="setbtn" style="padding-top:0">${prefSeg('data-ed', [[7, '7 天'], [14, '14 天'], [30, '30 天'], [60, '60 天']], p.expDays)}</div></div>
     <div class="sethd">排列順序</div>
     <div class="setlist"><div class="setbtn">${prefSeg('data-so', [['status', '需注意優先'], ['name', '名稱'], ['expiry', '效期'], ['stock', '庫存少的']], p.sort)}</div></div>
-    <p class="muted small setfoot">補貨門檻、規格、效期等個別設定在每個物品的編輯頁修改。</p>`, { title: '物品庫存', back: '#/settings' });
+    <p class="muted small setfoot">補貨門檻、規格、效期等個別設定在每個物品的編輯頁修改。</p>${pdBar()}`, { title: '物品庫存', back: '#/settings' });
+  pdWire();
   SUPPLY_CATS.forEach(c => { const r = document.getElementById('su-' + c.k); if (r) r.onclick = () => openUnitPicker(c.k, () => goReplace(location.hash)); });
   prefPick('data-ed', v => savePref('supPrefs', { expDays: +v }));
   prefPick('data-so', v => savePref('supPrefs', { sort: v }));
 }
 function viewCareSettings() {
+  pdStart('#/settings');
   const v = PREFS.careView, F = '%23%2Fsettings%2Fcare';
   render(`<div class="setlist" style="margin-top:14px">
       ${setRow({ href: '#/supplies/presets?from=' + F, icon: 'cycle', title: '常用項目', sub: '新增定期事項時的常用項目與預設天數' })}
@@ -208,7 +283,8 @@ function viewCareSettings() {
       ${prefSwitch('cvNext', v.next, '下次日期', '', 'calendar')}
       ${prefSwitch('cvLast', v.last, '上次日期', '', 'check')}
     </div>
-    <p class="muted small setfoot">事項的名稱、圖案、週期、提醒方式在每個事項的編輯頁修改。</p>`, { title: '定期事項', back: '#/settings' });
+    <p class="muted small setfoot">事項的名稱、圖案、週期、提醒方式在每個事項的編輯頁修改。</p>${pdBar()}`, { title: '定期事項', back: '#/settings' });
+  pdWire();
   [['cvProg', 'prog'], ['cvDays', 'days'], ['cvNext', 'next'], ['cvLast', 'last']].forEach(([id, k]) => { $('#' + id).onchange = e => savePref('careView', { [k]: e.target.checked }); });
 }
 
@@ -303,7 +379,8 @@ function viewListSettings() {
     <p class="muted small setfoot">選擇圖案時的「常用」圖案，在選擇圖案面板裡按「編輯」調整。</p>`, { title: '類型與常用項目', back: '#/settings' });
 }
 async function viewLabSettings() {
-  const eng = (await dbGet('kv', 'ocrEngine').catch(() => null)) || 'p6s';
+  pdStart('#/settings');
+  const eng = (PD && 'ocrEngine' in PD.kv ? PD.kv.ocrEngine : null) || (await dbGet('kv', 'ocrEngine').catch(() => null)) || 'p6s';
   render(`<div class="setlist" style="margin-top:14px">
       ${setRow({ href: '#/settings/ranges', icon: 'list', title: '預設參考範圍', sub: '報告沒寫範圍時用的下限、上限與自訂項目' })}
       ${setRow({ href: '#/settings/order', icon: 'list', title: '報告項目順序', sub: '報告詳情與歷次比較的分段與排列順序' })}
@@ -312,10 +389,11 @@ async function viewLabSettings() {
     <div class="setlist">
       <div class="setrow"><span class="seti">${ic('viewfinder')}</span><span class="settx"><b>辨識引擎</b><small id="ocrCached">在手機上辨識，照片不會上傳</small></span></div>
       <div class="setbtn" style="padding-top:0"><select id="ocrEng" class="kindsel" style="width:100%">${Object.entries(OCR_ENGINES).map(([k, l]) => `<option value="${k}" ${k === eng ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-    </div>`, { title: '檢驗報告', back: '#/settings' });
+    </div>${pdBar()}`, { title: '檢驗報告', back: '#/settings' });
+  pdWire();
   const showCached = async k => { const el = $('#ocrCached'); if (!el) return; el.textContent = k === 'tess' ? '在手機上辨識，照片不會上傳' : (await modelCached(k)) ? '模型已存在手機裡，可以離線辨識' : '第一次辨識時會下載模型'; };
   showCached(eng);
-  $('#ocrEng').onchange = async e => { await tx('kv', 'readwrite', t => t.objectStore('kv').put(e.target.value, 'ocrEngine'), { quiet: true }); toast('已切換辨識引擎'); showCached(e.target.value); };
+  $('#ocrEng').onchange = async e => { pdKV('ocrEngine', e.target.value); showCached(e.target.value); };
 }
 async function viewDataSettings() {
   const s = await dbxState(), linked = !!s.refresh;
@@ -337,6 +415,7 @@ async function viewDataSettings() {
 // v281 顯示與外觀（#/settings/display）：外觀、文字大小、開啟 app 時的畫面（都只存在這支手機）；v355 體重單位改在記錄體重時選
 const START_PAGES = [['', '貓咪'], ['#/rec', '紀錄'], ['#/supplies', '管理'], ['#/cal', '日曆']];
 async function viewDisplaySettings() {
+  pdStart('#/settings');
   const st = lsGet(START_KEY);
   const seg = (attr, list, cur) => `<div class="seg segc themeseg">${list.map(([k, l]) => `<button type="button" ${attr}="${k}" class="${k === cur ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   render(`
@@ -349,12 +428,13 @@ async function viewDisplaySettings() {
       <div class="setrow"><span class="seti">${ic('home')}</span><span class="settx"><b>開啟 app 時的畫面</b><small>從主畫面圖示打開時先顯示哪一頁</small></span></div>
       <div class="setbtn" style="padding-top:0">${seg('data-start', START_PAGES, START_PAGES.some(x => x[0] === st) ? st : '')}</div>
     </div>
-    <p class="muted small setfoot">外觀、文字大小、開啟時的畫面只存在這支手機。紀錄列表的顯示（時間、縮圖、醫院名稱）在「紀錄偏好」。</p>`, { title: '顯示與外觀', back: '#/settings' });
+    <p class="muted small setfoot">外觀、文字大小、開啟時的畫面只存在這支手機。紀錄列表的顯示（時間、縮圖、醫院名稱）在「紀錄偏好」。</p>${pdBar()}`, { title: '顯示與外觀', back: '#/settings' });
+  pdWire();
   $('#brandrow').onclick = e => { e.preventDefault(); openBrandSheet(); };
   const pick = (attr, fn) => document.querySelectorAll(`[${attr}]`).forEach(b => b.onclick = async () => { await fn(b.getAttribute(attr)); document.querySelectorAll(`[${attr}]`).forEach(o => o.classList.toggle('on', o === b)); });
-  pick('data-theme-set', k => { try { if (k) localStorage.setItem('catlab-theme', k); else localStorage.removeItem('catlab-theme'); } catch {} window.applyTheme?.(); });
-  pick('data-start', k => { try { if (k) localStorage.setItem(START_KEY, k); else localStorage.removeItem(START_KEY); } catch {} });
-  pick('data-fs', k => { try { if (k) localStorage.setItem('catlab-fs', k); else localStorage.removeItem('catlab-fs'); } catch {} window.applyFs?.(); });
+  pick('data-theme-set', k => { pdLS('catlab-theme', k || null); window.applyTheme?.(); });
+  pick('data-start', k => pdLS(START_KEY, k || null));
+  pick('data-fs', k => { pdLS('catlab-fs', k || null); window.applyFs?.(); });
 }
 async function exportReminderICS() {
   {
@@ -367,15 +447,10 @@ async function exportReminderICS() {
 async function settingsWireRest() {
   $('#badge').onchange = async e => {
     const el = e.target;
-    if (!el.checked) {
-      await tx('kv', 'readwrite', t => t.objectStore('kv').put(false, 'badgeOn'), { quiet: true });
-      navigator.clearAppBadge?.().catch?.(() => {});
-      return toast('已關閉圖示標記');
-    }
+    if (!el.checked) return pdKV('badgeOn', false);
     const perm = await Notification.requestPermission();
     if (perm !== 'granted') { el.checked = false; return alert('沒有取得通知權限。可以到 iPhone「設定 → 通知」找到本 app 開啟後再試一次。'); }
-    await tx('kv', 'readwrite', t => t.objectStore('kv').put(true, 'badgeOn'), { quiet: true });
-    await updateBadge(); toast(`已開啟，目前 ${await attentionCount()} 項需要注意`);
+    pdKV('badgeOn', true);
   };
 }
 
@@ -705,12 +780,13 @@ async function viewDiag() {
 
 // v226 提醒管理（#/settings/reminders）：每隻貓的定期血檢、疫苗／點藥、下次回診，以及定期事項，集中在這裡改日期或停止提醒
 async function viewReminders() {
+  pdStart('#/settings');
   const [cats0, sups] = await Promise.all([dbAll('cats'), dbAll('supplies')]);
   const cats = sortCats(cats0), t = today();
   const left = d => { const n = daysBetween(t, d); return `<span class="${n < 0 ? 'bad' : n <= 3 ? 'warn' : ''}">${n > 0 ? `還有 ${n} 天` : n === 0 ? '就是今天' : `已過 ${-n} 天`}</span>`; };
   const row = (icon, title, sub, ctl) => `<div class="remrow"><span class="seti">${icOf(icon)}</span><span class="settx"><b>${esc(title)}</b><small>${sub}</small></span><span class="remctl">${ctl}</span></div>`;
   const dateCtl = (id, f, v) => `<input type="date" class="remdate" data-ev="${esc(id)}" data-f="${f}" value="${esc(v)}"><button type="button" class="btn sm" data-stop="${esc(id)}" data-f="${f}">停止</button>`;
-  const bOn = await badgeOn();
+  const bOn = PD && 'badgeOn' in PD.kv ? PD.kv.badgeOn : await badgeOn();
   let h = `<div class="sethd">通知方式</div><div class="setlist">
       <div class="setrow"><span class="seti">${ic('alert')}</span><span class="settx"><b>開啟 app 時跳出提醒</b><small>每天第一次打開時，列出到期的疫苗、點藥與自訂提醒</small></span>
         <label class="switch"><input type="checkbox" id="popOn" ${popupOn() ? 'checked' : ''} aria-label="開啟 app 時跳出提醒"><span></span></label></div>
@@ -742,10 +818,11 @@ async function viewReminders() {
       return row(s.icon || 'cycle', supName(s), `每 ${s.cycleDays} 天 · ${esc(cn(s))} · 下次 ${fmtDate(d)} · ${left(d)}`,
         `<a class="btn sm tint" href="#/supply/${esc(s.id)}/edit">編輯</a><button type="button" class="btn sm primary" data-cdone="${esc(s.id)}">已完成</button>`); }).join('')}
     <a class="setrow" href="#/supply/new?t=care"><span class="seti">${ic('plus')}</span><span class="settx"><b>新增定期事項</b><small>換砂、濾心、點藥…多久做一次</small></span></a></div>`;
-  render(h, { title: '提醒', back: '#/settings' });
+  render(h + pdBar(), { title: '提醒', back: '#/settings' });
+  pdWire();
   const again = () => goReplace('#/settings/reminders');
   $('#remics').onclick = exportReminderICS;
-  $('#popOn').onchange = e => { try { e.target.checked ? localStorage.removeItem(POPUP_KEY) : localStorage.setItem(POPUP_KEY, '0'); } catch {} };
+  $('#popOn').onchange = e => pdLS(POPUP_KEY, e.target.checked ? null : '0');
   settingsWireRest();
   $$('[data-rm]').forEach(el => el.onchange = async () => {
     const c = await dbGet('cats', el.dataset.rm); if (!c) return;
