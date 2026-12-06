@@ -375,7 +375,7 @@ function moveTxt(m, unit) {
 const expTag = exp => {
   if (!exp) return null;
   const d = daysBetween(today(), exp);
-  return d < 0 ? { lv: 'bad', text: `已過期 ${-d} 天` } : d <= expDaysPref() ? { lv: 'warn', cls: 'bad', text: d === 0 ? '今天到期' : `${d} 天後到期` } : null;
+  return d < 0 ? { lv: 'bad', text: `已過期 ${-d} 天` } : d <= expDaysPref() ? { lv: 'warn', cls: 'bad', text: d === 0 ? '今天過期' : `${d} 天後過期` } : null;
 };
 
 // 類別合計門檻存在 kv supCatLow { 類別: 數字或 null（不提醒） }；沒設定過就用該類別品項裡最大的補貨門檻
@@ -448,7 +448,7 @@ function supplyStatus(s) {
     // 分好幾批時，只有最早那批快到期：註明是幾份
     const part = bl.length > 1 ? `（${fmtNum(bl.filter(b => b.expiry === s.expiry).reduce((n, b) => n + b.qty, 0))} ${s.unit || supplyCat(s.cat).unit}）` : '';
     if (d < 0) out.push({ lv: 'bad', icon: 'alert', text: `已過期 ${-d} 天${part}` });
-    else if (d <= expDaysPref()) out.push({ lv: 'warn', cls: 'bad', icon: 'clock', text: (d === 0 ? '今天到期' : `${d} 天後到期`) + part });
+    else if (d <= expDaysPref()) out.push({ lv: 'warn', cls: 'bad', icon: 'clock', text: (d === 0 ? '今天過期' : `${d} 天後過期`) + part });
   }
   if (s.openedAt && s.openDays && !usedUp) {
     const d = daysBetween(t, addDays(s.openedAt, +s.openDays));
@@ -501,7 +501,7 @@ function stockRow(s, catsById, ttot = {}, btot = {}) {
     specTxt(s),
     tagsOf(s).map(t => `<span class="stag">${esc(t)}</span>`).join(' '),
     s.openedAt && !isDone(s) ? `已開封 ${daysBetween(s.openedAt, today()) + 1} 天` : '',
-    s.expiry && !st.some(x => x.icon === 'alert' || x.icon === 'clock') ? `${nb > 1 ? '最早到期' : '效期'} ${sDate(s.expiry)}` : '',
+    s.expiry && !st.some(x => x.icon === 'alert' || x.icon === 'clock') ? `${nb > 1 ? '最早過期' : '效期'} ${sDate(s.expiry)}` : '',
     nb > 1 ? `共 ${nb} 批` : '',
     forCats.length ? forCats.map(esc).join('、') : '',
     lowByOf(s) === 'item' && s.lowAt != null && stock != null && !st.some(x => x.icon === 'warn') ? `補貨門檻 ${fmtNum(s.lowAt)}` : '',
@@ -577,8 +577,8 @@ async function viewSupplies(q) {
   const [all, cats, catLow, tagLow, brandLow] = await Promise.all([dbAll('supplies'), dbAll('cats'), getCatLow(), getTagLow(), getBrandLow()]);
   const catsById = Object.fromEntries(cats.map(c => [c.id, c]));
   CARE_CATS = sortCats(cats);
-  const tab = q.get('tab') === 'care' ? 'care' : 'stock', showDone = q.get('done') === '1', forCat = q.get('cat') || '', forKind = q.get('k') || '', forBrand = q.get('b') || '';
-  const url = ch => '#/supplies?' + new URLSearchParams(Object.entries({ tab, done: showDone ? '1' : '', cat: forCat, k: forKind, b: forBrand, ...ch }).filter(([, v]) => v && v !== 'stock')).toString();
+  const tab = q.get('tab') === 'care' ? 'care' : 'stock', showDone = q.get('done') === '1', forCat = q.get('cat') || '', forKind = q.get('k') || '', forBrand = q.get('b') || '', forSt = ['low', 'exp', 'open'].includes(q.get('f')) ? q.get('f') : '';
+  const url = ch => '#/supplies?' + new URLSearchParams(Object.entries({ tab, done: showDone ? '1' : '', cat: forCat, k: forKind, b: forBrand, f: forSt, ...ch }).filter(([, v]) => v && v !== 'stock')).toString();
   const mine = s => !forCat || !(s.catIds || []).length || (s.catIds || []).includes(forCat);
   const stockAll = all.filter(s => !isCare(s)), careAll = all.filter(isCare);
   const totals = catTotals(all, catLow);
@@ -596,6 +596,11 @@ async function viewSupplies(q) {
   // 品牌（v162，網址 b＝品牌小寫，'-'＝沒填品牌）：選了類別時只列這一類有的品牌
   const brandKeyOf = s => normName(s.brand) || '-';
   const okBrand = s => !forBrand || brandKeyOf(s) === forBrand;
+  // v369 狀態篩選（網址 f）：需補貨＝已用完、單品／類別／標籤／品牌合計到門檻；快過期＝有效期限或開封效期快到或已過
+  const isLowS = s => isDone(s) || supplyStatus(s).some(x => x.icon === 'warn') || lowByOf(s) === 'cat' && totals[catKeyOf(s)]?.isLow
+    || remTags(s).some(t => ttot[t]?.isLow) || btot[brandOf(s)]?.isLow;
+  const isExpS = s => supplyStatus(s).some(x => x.icon === 'clock' || x.icon === 'alert');
+  const okSt = s => !forSt || (forSt === 'low' ? isLowS(s) : forSt === 'open' ? !!s.openedAt && !isDone(s) : isExpS(s));
   const bmap = new Map();
   stockAll.filter(s => (!forKind || catKeyOf(s) === forKind) && (showDone || !isDone(s))).forEach(s => {
     const k = brandKeyOf(s), b = bmap.get(k) || { n: 0, name: k === '-' ? '未填品牌' : String(s.brand).trim() }; b.n++; if (k !== '-' && b.name === b.name.toLowerCase() && String(s.brand).trim() !== b.name) b.name = String(s.brand).trim(); bmap.set(k, b);
@@ -603,18 +608,19 @@ async function viewSupplies(q) {
   if (forBrand && !bmap.has(forBrand)) bmap.set(forBrand, { n: 0, name: forBrand === '-' ? '未填品牌' : (stockAll.find(s => brandKeyOf(s) === forBrand)?.brand || forBrand) });
   const brands = [...bmap.entries()].sort((a, b) => (a[0] === '-') - (b[0] === '-') || a[1].name.localeCompare(b[1].name, 'zh-Hant'));
   if (tab === 'stock' && stockAll.length) h += `<div class="filters supfilt">${fpill(kinds.find(([c]) => c.k === forKind)?.[0].label || '全部類別', `<select id="forKind" aria-label="類別"><option value="">全部類別</option>${kinds.map(([c, n]) => `<option value="${c.k}" ${c.k === forKind ? 'selected' : ''}>${esc(c.label)}（${n}）</option>`).join('')}</select>`, !!forKind)}
-    ${fpill(bmap.get(forBrand)?.name || '全部品牌', `<select id="forBrand" aria-label="品牌"><option value="">全部品牌</option>${brands.map(([k, b]) => `<option value="${esc(k)}" ${k === forBrand ? 'selected' : ''}>${esc(b.name)}（${b.n}）</option>`).join('')}</select>`, !!forBrand)}</div>`;
+    ${fpill(bmap.get(forBrand)?.name || '全部品牌', `<select id="forBrand" aria-label="品牌"><option value="">全部品牌</option>${brands.map(([k, b]) => `<option value="${esc(k)}" ${k === forBrand ? 'selected' : ''}>${esc(b.name)}（${b.n}）</option>`).join('')}</select>`, !!forBrand)}
+    ${fpill(forSt === 'low' ? '需補貨' : forSt === 'exp' ? '快過期' : forSt === 'open' ? '已開封' : '全部', `<select id="forSt" aria-label="狀態"><option value="">全部</option><option value="low" ${forSt === 'low' ? 'selected' : ''}>需補貨</option><option value="exp" ${forSt === 'exp' ? 'selected' : ''}>快過期</option><option value="open" ${forSt === 'open' ? 'selected' : ''}>已開封</option></select>`, !!forSt).replace('class="fpill', 'class="fpill fright')}</div>`;
   if (tab === 'care' && cats.length > 1 && careAll.length) h += `<div class="filters supfilt">${fpill(cats.find(c => c.id === forCat)?.name || '所有貓咪', `<select id="forCat"><option value="">所有貓咪</option>${cats.map(c => `<option value="${c.id}" ${c.id === forCat ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`, !!forCat)}</div>`;
 
   if (tab === 'stock') {
-    const nDone = stockAll.filter(s => isDone(s) && (!forKind || catKeyOf(s) === forKind) && okBrand(s)).length;
+    const nDone = forSt ? 0 : stockAll.filter(s => isDone(s) && (!forKind || catKeyOf(s) === forKind) && okBrand(s)).length;
     // v173：不再顯示最上方的「標籤合計」卡（使用者要求只顯示各類別）；標籤合計不足時，物品卡片上有警告（v171）
     const groups = SUPPLY_CATS.filter(c => !forKind || c.k === forKind).map(c => {
-      const items = stockAll.filter(s => catKeyOf(s) === c.k && okBrand(s) && (showDone || !isDone(s)));
+      const items = stockAll.filter(s => catKeyOf(s) === c.k && okBrand(s) && okSt(s) && (showDone || !isDone(s) || forSt === 'low'));
       const t = totals[c.k];
       // 這一類依品牌提醒的合計（v152）
       const bl = Object.values(btot).filter(b => b.cat === c.k && (!forBrand || b.key === brandKey(c.k, forBrand))).sort((a, b) => (b.isLow - a.isLow) || a.name.localeCompare(b.name, 'zh-Hant'));
-      if (!items.length && (forBrand || !(t && t.isLow) && !bl.some(b => b.isLow))) return '';
+      if (!items.length && (forBrand || forSt || !(t && t.isLow) && !bl.some(b => b.isLow))) return '';
       const so = typeof PREFS !== 'undefined' ? PREFS.supPrefs.sort : 'status', byName = (a, b) => supName(a).localeCompare(supName(b), 'zh-Hant');
       items.sort(so === 'name' ? byName : so === 'expiry' ? (a, b) => (a.expiry || '9999').localeCompare(b.expiry || '9999') || byName(a, b)
         : so === 'stock' ? (a, b) => (numOf(a.stock) ?? 1e9) - (numOf(b.stock) ?? 1e9) || byName(a, b) : (a, b) => worstLv(a) - worstLv(b) || byName(a, b));
@@ -646,6 +652,7 @@ async function viewSupplies(q) {
   $('#forCat') && ($('#forCat').onchange = e => navReplace(url({ cat: e.target.value })));
   $('#forKind') && ($('#forKind').onchange = e => navReplace(url({ k: e.target.value })));
   $('#forBrand') && ($('#forBrand').onchange = e => navReplace(url({ b: e.target.value })));
+  $('#forSt') && ($('#forSt').onchange = e => navReplace(url({ f: e.target.value })));
   $$('.sup [data-act]').forEach(b => b.onclick = async ev => {
     ev.preventDefault(); ev.stopPropagation();
     const id = b.closest('.sup').dataset.id, s = await dbGet('supplies', id), act = b.dataset.act;
@@ -860,7 +867,7 @@ async function openCareDone(s, after) {
     if (!box) return;
     const uc = ck ? supplyCat(ck) : null;
     box.innerHTML = uc ? `<div class="card slist usepick">${stockOf(ck).map(x => `<div class="srow" data-id="${x.id}">
-        <div class="supmain">${supIcon(x)}<div class="supname"><b>${esc(supName(x))}</b><div class="muted small">庫存 ${fmtNum(x.stock)} ${esc(x.unit || uc.unit)}${batchesOf(x).length > 1 ? ` · 最早到期 ${sDate(x.expiry)}` : ''}</div></div></div>
+        <div class="supmain">${supIcon(x)}<div class="supname"><b>${esc(supName(x))}</b><div class="muted small">庫存 ${fmtNum(x.stock)} ${esc(x.unit || uc.unit)}${batchesOf(x).length > 1 ? ` · 最早過期 ${sDate(x.expiry)}` : ''}</div></div></div>
         <div class="stepper"><button type="button" data-d="-1" aria-label="減少">−</button><span><b>${fmtNum(qty[x.id] || 0)}</b><small>${esc(x.unit || uc.unit)}</small></span><button type="button" data-d="1" aria-label="增加">＋</button></div></div>`).join('')}</div>` : '';
     $$('.usepick .srow', ov).forEach(r => r.querySelectorAll('button').forEach(b => b.onclick = () => {
       const x = all.find(p => p.id === r.dataset.id), v = Math.min(numOf(x.stock), Math.max(0, (qty[x.id] || 0) + +b.dataset.d));
@@ -936,8 +943,8 @@ async function openRestock(s, after) {
     $$('.dclr', f).forEach(b => { b.hidden = !el(b.dataset.clr).value; });
     const total = fmtNum((numOf(s.stock) || 0) + q);
     $('#rshint', ov).textContent = !q ? '請填數量'
-      : same ? `和現有${exp ? ` ${sDate(exp)} 到期` : '沒填效期'}的那批（${fmtNum(same.qty)} ${unit}）合併，補完共 ${total} ${unit}`
-      : bl.length ? `新增一批${exp ? `（${sDate(exp)} 到期）` : ''}，補完共 ${total} ${unit}、分 ${bl.length + 1} 批` : `補完共 ${total} ${unit}`;
+      : same ? `和現有${exp ? ` ${sDate(exp)} 過期` : '沒填效期'}的那批（${fmtNum(same.qty)} ${unit}）合併，補完共 ${total} ${unit}`
+      : bl.length ? `新增一批${exp ? `（${sDate(exp)} 過期）` : ''}，補完共 ${total} ${unit}、分 ${bl.length + 1} 批` : `補完共 ${total} ${unit}`;
     f.querySelector('.cbar .primary').disabled = !q;
   };
   $$('.fstep button', f).forEach(b => b.onclick = () => { const i = b.parentElement.querySelector('input'); i.value = fmtNum(Math.max(0, (numOf(i.value) ?? 0) + +b.dataset.d)); sync(); });
