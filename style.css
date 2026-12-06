@@ -2780,3 +2780,8 @@ main .btn.danger.delbtn { border: 1px solid var(--line); border-radius: 14px; bo
 /* v415 總覽沒有內容的區塊：和紀錄列同樣的圖示＋兩行字，圖示塊淡灰（表示目前沒有東西） */
 .card.ovnone .evi { color: var(--text-2); background: var(--surface-2); }
 .card.ovnone .evrow b { color: var(--text-2); }
+
+/* v416 已超過改成 Apple 系統紅（原本 #d83b3b 偏暗磚紅，和 Apple 橘、藍放在一起不協調）；定期事項與總覽近期事項 */
+.caregrp .crow.bad .crdays b, .todo.bad .tdays { color: #FF3B30; }
+.caregrp .crow.bad .cprog2 i { background: #FF3B30; }
+@media (prefers-color-scheme: dark) { .caregrp .crow.bad .crdays b, .todo.bad .tdays { color: #FF453A; } .caregrp .crow.bad .cprog2 i { background: #FF453A; } }
