@@ -214,11 +214,12 @@ async function careUndo(ev) {
 }
 // 儲存紀錄與照片／影片的增減（同一個交易，避免只存一半）
 async function saveEventMedia(e, st) {
+  const puts = await mediaPuts(st, e.id);   // v439 含調整過的順序
   await tx(['events', 'photos'], 'readwrite', t => {
     t.objectStore('events').put(e);
     if (!st) return;
     st.removed.forEach(pid => t.objectStore('photos').delete(pid));
-    st.added.forEach(p => t.objectStore('photos').put({ ...p, reportId: e.id }));
+    puts.forEach(p => t.objectStore('photos').put(p));
   });
 }
 

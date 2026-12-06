@@ -80,7 +80,7 @@ async function viewDocForm(id, q) {
   const leave = () => { window._formDirty = false; location.hash = viewURL ? backTo(viewURL) : backTo(listURL); };
   const gone = () => { window._formDirty = false; location.hash = backTo(listURL, `/doc/${id}`); };
   $('#doccancel').onclick = async () => {
-    if ((dirty || media.added.length || media.removed.size) && !await askConfirm('放棄這次的修改？', { ok: '放棄', cancel: '繼續編輯', danger: true })) return;
+    if ((dirty || media.added.length || media.removed.size || media.reordered) && !await askConfirm('放棄這次的修改？', { ok: '放棄', cancel: '繼續編輯', danger: true })) return;
     leave();
   };
   $('#docsave').onclick = async () => {
@@ -88,13 +88,12 @@ async function viewDocForm(id, q) {
     if (!title) { el('doc_ttl').focus(); return toast('請填文件名稱'); }
     if (media.busy) return toast('附件還在處理中，請稍候');
     const rec = { ...r, kind: 'doc', title, catId: el('catId')?.value || r.catId, date: el('date').value || '', note: el('note').value.trim() };
-    const base = media.list.filter(p => !media.added.includes(p));
-    let ord = base.reduce((m, p) => Math.max(m, Number.isFinite(p.order) ? p.order : -1), base.length - 1) + 1;
     try {
+      const puts = await mediaPuts(media, rec.id);   // v439 含調整過的順序
       await tx(['reports', 'photos'], 'readwrite', t => {
         t.objectStore('reports').put(rec);
         media.removed.forEach(pid => t.objectStore('photos').delete(pid));
-        media.added.forEach(p => t.objectStore('photos').put({ ...p, reportId: rec.id, order: ord++ }));
+        puts.forEach(p => t.objectStore('photos').put(p));
       });
     } catch (e) { logIssue('error', '文件儲存失敗', String(e?.message || e)); return toast('儲存失敗：' + (e?.message || e)); }
     toast('已儲存'); leave();

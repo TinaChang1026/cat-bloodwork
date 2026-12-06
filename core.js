@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v438';
+const APP_VER = 'v439';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -911,7 +911,7 @@ async function fileToMedia(file, ownerId) {
 }
 // 附件欄位（照片、影片、PDF、其他文件）：box 會畫出縮圖與「加入」按鈕；回傳的 st 在儲存時用 st.added、st.removed
 function mediaField(box, existing, ownerId) {
-  const st = { list: [...existing], added: [], removed: new Set(), busy: false };
+  const st = { list: byOrder([...existing]), added: [], removed: new Set(), busy: false, reordered: false };
   const draw = () => {
     box.innerHTML = `<span class="muted small">照片／影片／文件（選填）</span>
       <div class="photos media">${st.list.map(p => attThumb(p, true)).join('')}
@@ -946,7 +946,18 @@ function mediaField(box, existing, ownerId) {
     if (skipped && files.length > 1) toast(`有 ${skipped} 個檔案沒有加入`);
   });
   draw();
+  // v439 長按縮圖拖曳換位置（和檢查報告一樣）；按儲存才寫入順序
+  enableReorder(box, ids => { st.list = ids.map(i => st.list.find(p => p.id === i)).filter(Boolean); st.reordered = true; window._formDirty = true; });
   return st;
+}
+// 附件欄儲存時要寫入的附件：新加的，以及調整過順序時原本的附件（照片另做新 Blob，見 freshBlobs）
+async function mediaPuts(st, ownerId) {
+  if (!st) return [];
+  const added = new Set(st.added);
+  if (st.reordered) return Promise.all(st.list.map(async (p, i) => added.has(p) ? { ...p, reportId: ownerId, order: i } : freshBlobs({ ...p, order: i })));
+  const base = st.list.filter(p => !added.has(p));
+  let ord = base.reduce((m, p) => Math.max(m, Number.isFinite(p.order) ? p.order : -1), base.length - 1) + 1;
+  return st.added.map(p => ({ ...p, reportId: ownerId, order: ord++ }));
 }
 
 // 整個 app 不能縮放（見 app.js），看照片時用這個自己的縮放：雙指縮放、點兩下放大／還原、放大後單指拖曳
@@ -1348,6 +1359,7 @@ async function openImageEditor(blob) {
   }, { passive: true });
   document.addEventListener('touchmove', e => {
     if (!st) return;
+    if (!st.drag && e.target.closest?.('.reordering')) { st = null; return; }   // v439 正在長按拖曳附件時不關面板
     const t = e.touches[0], dy = t.clientY - st.y, dx = t.clientX - st.x;
     if (!st.drag) {
       if (Math.abs(dy) < 8 && Math.abs(dx) < 8) return;

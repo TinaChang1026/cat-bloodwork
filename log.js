@@ -729,6 +729,7 @@ async function viewLog(q, wrap = {}) {
   const catsById = Object.fromEntries(cats.map(c => [c.id, c]));
   const evIds = new Set(events.map(e => e.id)), mediaOf = {};
   allMedia.forEach(p => { if (evIds.has(p.reportId)) (mediaOf[p.reportId] ||= []).push(p); });
+  Object.keys(mediaOf).forEach(k => { mediaOf[k] = byOrder(mediaOf[k]); });   // v439 照調整過的順序
   const cat = 'cat' in wrap ? wrap.cat : q.get('cat') || '', type = q.get('type') || '', range = q.get('range') || 'all';
   // 日期：近 N 天、全部，或自訂區間（range=custom&from=&to=，沒填的那一邊不限）
   const custom = range === 'custom';
