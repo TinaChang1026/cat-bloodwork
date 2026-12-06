@@ -158,6 +158,10 @@ const SPLIT_TAG = { '刷牙': 'teeth', '剪指甲': 'nail', '梳毛': 'groom', '
 // 「新增日常紀錄」面板的全部格子（內建類型＋自己新增的），依排列順序
 const pickTypes = () => { const all = [...EVENT_TYPES.filter(t => ((t.g === 'daily' && !t.nopick) || t.g === 'pick') && !t.removed && !t.old), ...EV_EXTRA], p = k => { const i = EV_ORDER.indexOf(k); return i < 0 ? 2e4 + all.findIndex(t => t.k === k) : i; };
   return all.map((t, i) => [t, i]).sort((a, b) => (p(a[0].k) - p(b[0].k)) || (a[1] - b[1])).map(x => x[0]); };
+// v406 貓咪首頁「今日紀錄」的類型：和「新增日常紀錄」同一份清單（含上廁所、自己新增的格子）；舊設定的便便、尿尿併成上廁所
+const todayKeys = list => { const out = []; (list || []).forEach(k => { const x = k === 'stool' || k === 'urine' ? 'toilet' : k; if (!out.includes(x)) out.push(x); }); return out; };
+const todayTypeOf = k => EV_EXTRA.find(x => x.k === k) || EVENT_TYPES.find(t => t.k === k);
+const todayMatch = (k, e) => { const ex = EV_EXTRA.find(x => x.k === k); return ex ? e.type === 'custom' && String(e.title || '').trim() === ex.label : k === 'toilet' ? e.type === 'stool' || e.type === 'urine' : e.type === k; };
 // 新增紀錄時能選的類型（隱藏的不列，但正在編輯的那筆的類型照列）
 const shownEvTypes = cur => EVENT_TYPES.filter(t => (!t.hidden && !t.removed && t.g !== 'legacy' && t.g !== 'pick' && !t.old) || t.k === cur);
 const evType = k => EVENT_TYPES.find(t => t.k === k) || EVENT_TYPES.find(t => t.k === 'other');

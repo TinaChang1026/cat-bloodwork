@@ -343,8 +343,8 @@ async function tabOverview(ctx) {
   // ② 今日紀錄：點一下直接開快速記錄
   const todays = events.filter(e => e.date === t0);
   h += `<div class="sec row-between"><span>今日紀錄</span><a href="#/rec?sec=daily&cat=${cat.id}">歷史紀錄 ›</a></div>
-    <div class="todaygrid n${cfg.today.length}">${cfg.today.filter(k => EVENT_TYPES.some(t => t.k === k)).map(k => {
-      const t = evType(k), list = todays.filter(e => e.type === k).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+    <div class="todaygrid n${todayKeys(cfg.today).filter(todayTypeOf).length}">${todayKeys(cfg.today).filter(todayTypeOf).map(k => {
+      const t = todayTypeOf(k), list = todays.filter(e => todayMatch(k, e)).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
       const lt = list.length ? list[list.length - 1].time : '';
       return `<button type="button" class="tday ${list.length ? 'has' : ''}" data-logadd="${k}" data-cat="${cat.id}"><span class="evi">${icOf(t.icon)}</span>
         <b>${t.label}</b><small>${list.length ? `${list.length} 次${lt ? ' · ' + lt : ''}` : '尚未紀錄'}</small></button>`;

@@ -58,15 +58,15 @@ const prefPick = (attr, fn) => $$(`[${attr}]`).forEach(b => b.onclick = async ()
 // 貓咪首頁：區塊顯示、順序、筆數、今日紀錄的類型（所有貓咪共用）
 async function viewHomeSettings() {
   const h = PREFS.homeCfg;
-  // v403 和「新增日常紀錄」同樣的類型與順序（自己排的順序、隱藏、刪除都照設定；上廁所拆成便便、尿尿；自己新增的格子是自訂紀錄，不另外列）
-  const daily = [];
-  pickTypes().filter(t => !t.hidden && t.k !== 'visit' && EVENT_TYPES.some(x => x.k === t.k)).forEach(t => t.k === 'toilet' ? daily.push(evType('stool'), evType('urine')) : daily.push(evType(t.k)));
-  h.today.forEach(k => { if (!daily.some(t => t.k === k) && EVENT_TYPES.some(t => t.k === k)) daily.push(evType(k)); });   // 已選但現在沒列出的照樣顯示，才取消得掉
+  // v406 和「新增日常紀錄」完全同一份清單與順序（上廁所一格、自己新增的格子也在）
+  const today = todayKeys(h.today);
+  const daily = pickTypes().filter(t => !t.hidden && t.k !== 'visit');
+  today.forEach(k => { if (!daily.some(t => t.k === k) && todayTypeOf(k)) daily.push(todayTypeOf(k)); });   // 已選但現在隱藏的照樣列在最後，才取消得掉
   render(`<p class="muted small" style="margin:4px 4px 10px">所有貓咪的首頁共用這個設定。長按 ${ic('grip')} 拖曳調整順序。基本資料固定在最上面。</p>
     <div class="setlist" id="hsecs">${h.order.map(k => `<div class="setrow hsec" data-id="${k}"><span class="grip" aria-hidden="true">${ic('grip')}</span><span class="settx"><b>${HOME_SECS[k]}</b></span>
       <label class="switch"><input type="checkbox" data-hs="${k}" ${h.hidden.includes(k) ? '' : 'checked'} aria-label="${HOME_SECS[k]}"><span></span></label></div>`).join('')}</div>
     <div class="sethd">今日紀錄顯示的類型</div>
-    <div class="quickrow evgrid tdgrid">${daily.map(t => { const n = h.today.indexOf(t.k) + 1; return `<button type="button" class="${n ? 'on' : ''}" data-td="${t.k}"><span>${icOf(t.icon)}<i class="tdn">${n || ''}</i></span>${esc(t.label)}</button>`; }).join('')}</div>
+    <div class="quickrow evgrid tdgrid">${daily.map(t => { const n = today.indexOf(t.k) + 1; return `<button type="button" class="${n ? 'on' : ''}" data-td="${t.k}"><span>${icOf(t.icon)}<i class="tdn">${n || ''}</i></span>${esc(t.label)}</button>`; }).join('')}</div>
     <div class="muted small" style="margin:-6px 4px 0">最多 4 個，數字是在首頁的順序（依點選的先後）</div></div>
     <div class="sethd">顯示筆數</div>
     <div class="setlist">
@@ -77,7 +77,7 @@ async function viewHomeSettings() {
   enableReorder($('#hsecs'), async ids => { await savePref('homeCfg', { order: ids }); toast('已調整順序'); }, '.hsec');
   $$('[data-hs]').forEach(x => x.onchange = async () => { const k = x.dataset.hs, hid = PREFS.homeCfg.hidden.filter(y => y !== k); if (!x.checked) hid.push(k); await savePref('homeCfg', { hidden: hid }); });
   $$('[data-td]').forEach(b => b.onclick = async () => {
-    const k = b.dataset.td; let l = PREFS.homeCfg.today.slice();
+    const k = b.dataset.td; let l = todayKeys(PREFS.homeCfg.today);
     if (l.includes(k)) { if (l.length <= 1) return toast('至少要留一個'); l = l.filter(x => x !== k); } else { if (l.length >= 4) return toast('最多 4 個，先取消一個'); l.push(k); }
     await savePref('homeCfg', { today: l }); $$('[data-td]').forEach(x => { const n = l.indexOf(x.dataset.td) + 1; x.classList.toggle('on', n > 0); x.querySelector('.tdn').textContent = n || ''; });
   });

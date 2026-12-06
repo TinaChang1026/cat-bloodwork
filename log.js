@@ -704,7 +704,9 @@ document.addEventListener('click', async ev => {
   if (!ed && !ad) return;
   ev.preventDefault();
   if (ed) { const e = await dbGet('events', ed.dataset.logedit); if (e) openLogSheet({ existing: e }); }
-  else openLogSheet({ catId: ad.dataset.cat || undefined, type: ad.dataset.logadd || 'diet', date: ad.dataset.date || undefined });
+  else { const ex = EV_EXTRA.find(x => x.k === ad.dataset.logadd);   // v406 自己新增的格子＝自訂紀錄帶入名稱與圖案
+    if (ex) openLogSheet({ catId: ad.dataset.cat || undefined, type: 'custom', preset: { title: ex.label, icon: ex.icon } });
+    else openLogSheet({ catId: ad.dataset.cat || undefined, type: ad.dataset.logadd || 'diet', date: ad.dataset.date || undefined }); }
 });
 
 /* ---------- 歷史紀錄（時間軸） ---------- */
