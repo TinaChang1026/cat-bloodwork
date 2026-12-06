@@ -472,7 +472,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       <div class="card">
         <label class="field" id="datef" style="margin-top:0"><span>檢驗日期 *</span><input name="date" type="date" required value="${esc(r.date)}"><small class="dwarn" hidden>沒有讀到報告日期，請確認</small></label>
         <label class="field"><span>醫\u200b院／檢驗\u200b所<small class="opt">選填</small></span><input name="rep_lab" data-hist="clinic" value="${esc(r.clinic)}" placeholder="點一下可以選之前填過的"></label>
-        <label class="field" id="titlef"><span>報告名稱（選填）</span><input name="title" data-hist="repTitle" value="${esc(r.title || (id ? repTitle({ ...r, title: '' }) : ''))}" placeholder="例如：MVB 血液寄生蟲 PCR"></label>
+        <label class="field" id="titlef"><span>報告名稱（選填）</span><input name="title" data-hist="repTitle" value="${esc(id ? repName(r) : (r.title || ''))}" placeholder="例如：MVB 血液寄生蟲 PCR"></label>
         <label class="field"><span>備註（醫生說明、症狀、用藥）</span><textarea name="note" class="autogrow">${esc(r.note)}</textarea></label>
       </div>
       <div class="card"><h3>原始報告</h3><div class="photos" id="phs"></div><div class="muted small" id="phnone">沒有附件</div></div>
@@ -1042,7 +1042,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     if (busy) return alert('還在辨識中，請等辨識完成再儲存。');
     if (saving) return;
     const fd = new FormData(e.target);
-    const autoT0 = id ? repTitle({ ...(await dbGet('reports', id) || r), title: '' }) : '';
+    const autoT0 = id ? repName({ ...(await dbGet('reports', id) || r), title: '' }) : '';
     r.kind = fd.get('kind'); r.title = String(fd.get('title') || '').trim(); if (r.title && r.title === autoT0) r.title = '';   // v430 帶入的自動名稱沒改就不另外存
     r.date = fd.get('date'); r.clinic = String(fd.get('rep_lab') || '').trim(); r.note = String(fd.get('note') || '').trim();
     r.values = {}; r.ranges = {};

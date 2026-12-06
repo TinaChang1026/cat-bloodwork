@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v482';
+const APP_VER = 'v483';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -240,7 +240,16 @@ function repContent(r) {
   if (ns.length) return ns.slice(0, 3).join('、') + (ns.length > 3 ? '…' : '');
   return gs.length > 3 ? `${gs.slice(0, 2).join('、')}等 ${gs.length} 類` : gs.join('、');
 }
-const repTitle = r => r.title || (c => repKind(r).label + (c ? `（${c}）` : ''))(repContent(r));
+// v483 報告名稱只放內容（例如「CBC、生化」「胸腔X光」），畫面上一律顯示「類型（名稱）」（使用者要求）。
+// 舊資料存成「血液檢查（CBC、生化）」或只有類型的，讀的時候把類型去掉（資料不改，下次儲存才存成新的樣子）
+function repName(r) {
+  let t = String(r.title || '').trim();
+  const L = repKind(r).label;
+  if (t === L) t = '';
+  else if (t.startsWith(L + '（') && t.endsWith('）')) t = t.slice(L.length + 1, -1).trim();
+  return t || repContent(r);
+}
+const repTitle = r => (n => repKind(r).label + (n ? `（${n}）` : ''))(repName(r));
 // 依內容判斷報告類型（v224）：回傳 { k, why, strong }；看不出來回傳 null。strong＝很明顯，用在選錯提醒
 function guessKind(r) {
   const vals = Object.keys(r.values || {}).filter(k => k !== 'WEIGHT' && !dupBlank(r.values[k]));
@@ -357,7 +366,8 @@ function goReplace(url) {
 let _histD = 0;
 function navReplace(u) {
   // v463 編輯模式中換月份、篩選、分頁等（同一種頁面）保留編輯模式
-  if (!window._emExit && typeof emOn === 'function' && emOn() && emPage(u) && emPage(u) === emPage()) u = emAdd(u);
+  // v483 只在真的是編輯模式（畫面有 emode）時才保留：報告的編輯也用 edit=1，原本按取消、儲存、返回都被加回 edit=1，停在原地
+  if (!window._emExit && document.body.classList.contains('emode') && typeof emOn === 'function' && emOn() && emPage(u) && emPage(u) === emPage()) u = emAdd(u);
   if (location.hash !== u && !(u === "#/" && !location.hash)) window._repl = true;
   if (window._rendered !== (location.hash || '#/')) window._redirFrom = location.hash || '#/';   // v482 這頁還沒畫出來就轉走＝轉址頁
   location.replace(u); }

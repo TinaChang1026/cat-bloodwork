@@ -173,7 +173,7 @@ async function tabReports(ctx, q) {
       if (y !== year) { if (year) cards += '</div>'; year = y; cards += `<div class="yearhead logdate" data-year="${y}"><span>${y} 年</span></div><div class="card listgrp" data-year="${y}">`; }
       const nItems = Object.keys(r.values || {}).length + (r.extras || []).length;
       // 標題已經是類型名稱（血液檢查）時，下面不再重複類型
-      const meta = [fmtMD(r.date), (r.title ? repKind(r).label : '') + kindsTxt(r), nItems ? `${nItems} 項檢驗` : '', nPhotos[i] ? `${nPhotos[i]} 個附件` : ''].filter(Boolean).join(' · ');
+      const meta = [fmtMD(r.date), kindsTxt(r), nItems ? `${nItems} 項檢驗` : '', nPhotos[i] ? `${nPhotos[i]} 個附件` : ''].filter(Boolean).join(' · ');
       cards += `<div class="rswipe" data-id="${r.id}"><button type="button" class="rsdel" data-id="${r.id}" tabindex="-1">${ic('trash')}刪除</button>${lrowHTML({ cls: 'rcard', href: catURL(id, { tab: 'reports', view: 'paged', i }), data: `data-id="${r.id}" data-kind="${kindsOf(r).join(' ')}" data-year="${y}" data-abn="${abnormalKeys(r).length ? 1 : 0}" data-hay="${esc(hay(r))}"`,
         icon: icOf(repKind(r).icon), title: esc(repTitle(r)), sub: esc(meta) + (clinicOf(r) ? ' · ' + esc(clinicOf(r)) : ''), end: badgeHTML(r) })}</div>`;
     });
@@ -431,8 +431,8 @@ function wireRepPhotos(r, photos, refresh = route) {
 // v273 報告詳情的編輯模式（取代另開的編輯報告頁）：日期、類型、名稱、醫院、備註與每一項數值、參考範圍、其他項目直接在這頁改
 function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
   const st = window._repEditStash?.id === r.id ? window._repEditStash.data : null; window._repEditStash = null;
-  const autoTtl = repTitle({ ...r, title: '' });   // v430 名稱直接帶入目前的自動名稱；沒改的話存檔時不另外存，之後內容改了名稱跟著變
-  const d = st || { date: r.date, kind: r.kind || 'blood', xk: kindsOf(r).slice(1), title: r.title || '', clinic: r.clinic || '', note: r.note || '',
+  const autoTtl = repName({ ...r, title: '' });   // v430 名稱直接帶入目前的自動名稱；沒改的話存檔時不另外存，之後內容改了名稱跟著變
+  const d = st || { date: r.date, kind: r.kind || 'blood', xk: kindsOf(r).slice(1), title: r.title ? repName(r) : '', clinic: r.clinic || '', note: r.note || '',
     vals: Object.fromEntries(Object.entries(r.values || {}).filter(([, v]) => v != null && v !== '').map(([k, v]) => {
       const it = ctx.items.find(i => i.key === k), g = r.ranges?.[k];
       const rg = hasRng(g) ? g : it && !otherUnit(r, it) ? [it.lo, it.hi] : [null, null];
