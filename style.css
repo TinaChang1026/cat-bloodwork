@@ -2902,3 +2902,11 @@ small.opt { font-style: normal; font-size: 12px; color: var(--text-2); opacity: 
 
 /* v438 貓咪標籤全部統一成 A：淺灰底、深色字、頭像（使用者從 tag-preview 選定；紀錄、日曆、看診、檢查報告、文件、定期事項都用 .ctag） */
 .ctag { background: var(--surface-2); color: var(--text); }
+
+/* v440 日曆圖例排版（設定 → 日曆偏好 → 圖例排版）：卡片（預設）／四欄對齊／四欄置中，都沒有卡片 */
+.callegend.lg-grid4, .callegend.lg-center4 { background: none; border: 0; border-radius: 0; padding: 0 14px; margin: 14px 0 0; }
+.callegend.lg-grid4 .lg, .callegend.lg-center4 .lg { margin: 0; min-height: 0; font-size: 14px; gap: 7px; }
+.callegend.lg-grid4 .cd, .callegend.lg-center4 .cd { width: 9px; height: 9px; }
+.callegend.lg-grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 6px; }
+.callegend.lg-center4 { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 20px; padding: 0 6px; }
+.setbtn .callegend.lg-grid4, .setbtn .callegend.lg-center4 { padding: 4px 0; }
