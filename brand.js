@@ -6,7 +6,7 @@
 const BRAND_KEY = 'catlab-brand';
 const BRAND_ICONS = {
   cat: { touch: 'icons/touch-v275.png', i192: 'icons/icon-v275-192.png', i512: 'icons/icon-v275-512.png' },
-  dog: { touch: 'icons/touch-dog-v387.png', i192: 'icons/icon-dog-v387-192.png', i512: 'icons/icon-dog-v387-512.png' },
+  dog: { touch: 'icons/touch-dog-v390.png', i192: 'icons/icon-dog-v390-192.png', i512: 'icons/icon-dog-v390-512.png' },
 };
 const BRAND_NAMES = ['萌寵日記', '貓咪日記', '狗狗日記'];
 const BRAND_DEF_NAME = { cat: '貓咪日記', dog: '狗狗日記' };
