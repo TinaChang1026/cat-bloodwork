@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>定期事項排版預覽</title>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--line:#e2e1dd;--text:#1c1c1e;--text-2:#6E6E73;--accent:#257de0;--icbg:#e8f1fc;--tint:#e3eefb;--warn:#E8740C}
+@media (prefers-color-scheme:dark){:root{--bg:#121212;--card:#1C1C1E;--line:#303032;--text:#F2F2F7;--text-2:#A1A1AA;--accent:#3089E5;--icbg:#1d2a3a;--tint:#1d2a3a;--warn:#FF9F0A}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"PingFang TC",sans-serif;-webkit-text-size-adjust:100%}
+.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding:12px 14px 10px}
+.top h1{font-size:20px;font-weight:500;margin:0 14px 10px}
+.vs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.vs button{height:36px;border:0;border-radius:10px;background:var(--card);color:var(--text-2);font:inherit;font-size:15px}
+.vs button.on{background:var(--accent);color:#fff}
+.desc{font-size:13px;color:var(--text-2);margin:8px 14px 0;line-height:1.5;min-height:39px}
+main{padding:14px}
+.ic{width:26px;height:26px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.icb{width:48px;height:48px;border-radius:12px;background:var(--icbg);display:flex;align-items:center;justify-content:center;flex:none}
+.card{background:var(--card);border-radius:16px;margin-bottom:14px;overflow:hidden}
+.ghd{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
+.ghd b{font-size:18px;font-weight:500}.ghd span{font-size:14px;color:var(--text-2)}
+.sec{font-size:13px;color:var(--text-2);margin:4px 16px 8px}
+.row{padding:16px;position:relative}
+.row+.row::before{content:'';position:absolute;top:0;left:16px;right:16px;border-top:1px solid var(--line)}
+.r1{display:grid;grid-template-columns:48px minmax(0,1fr) 76px;column-gap:16px;align-items:center}
+.nm{font-size:17.6px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px;min-width:0}
+.nm .t{overflow:hidden;text-overflow:ellipsis}
+.sub{font-size:14px;color:var(--text-2);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub2{font-size:13px;color:var(--text-2);margin-top:3px}
+.tag{flex:none;font-size:12px;font-weight:400;padding:2px 8px;border-radius:99px;background:var(--line);color:var(--text-2)}
+.tag.cat{background:var(--tint);color:var(--accent);display:inline-flex;align-items:center;gap:4px;padding:2px 8px 2px 2px}
+.tag.cat i{width:16px;height:16px;border-radius:50%;background:#bbb;display:inline-block}
+.days{border-left:1px solid var(--line);text-align:center;align-self:stretch;display:flex;flex-direction:column;justify-content:center}
+.days small{font-size:12px;color:var(--text-2)}
+.days b{font-size:28px;font-weight:500;color:var(--accent);line-height:1.15}.days b em{font-style:normal;font-size:14px;color:var(--text-2);margin-left:2px}
+.days.warn b{color:var(--warn)}
+.bar{height:5px;border-radius:3px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
+.bar.warn i{background:#E8B10C}
+.btn{height:34px;padding:0 14px;border:0;border-radius:99px;background:var(--tint);color:var(--accent);font:inherit;font-size:15px;font-weight:500;flex:none}
+.btn.p{background:var(--accent);color:#fff}
+.acts{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+.fab{position:fixed;right:16px;bottom:24px;background:var(--accent);color:#fff;border-radius:99px;padding:13px 20px;font-size:17px;font-weight:500;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+/* C ring */
+.ring{width:56px;height:56px;position:relative;flex:none}
+.ring svg{width:56px;height:56px;transform:rotate(-90deg)}
+.ring .n{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.ring .n b{font-size:19px;font-weight:500;color:var(--accent)}.ring .n small{font-size:10px;color:var(--text-2);margin-top:2px}
+.ring.warn .n b{color:var(--warn)}
+.r3{display:grid;grid-template-columns:56px minmax(0,1fr) auto;column-gap:14px;align-items:center}
+/* D compact */
+.r4{display:grid;grid-template-columns:44px minmax(0,1fr) 92px;column-gap:14px;align-items:center}
+.r4 .icb{width:44px;height:44px}
+.r4 .rt{text-align:right}
+.r4 .rt b{font-size:17px;font-weight:500;color:var(--accent)}.r4 .rt.warn b{color:var(--warn)}
+.r4 .rt .btn{margin-top:6px;height:30px;padding:0 12px;font-size:14px}
+</style></head><body>
+<div class="top"><h1>定期事項（預覽）</h1>
+<div class="vs" id="vs"><button data-v="A" class="on">A</button><button data-v="B">B</button><button data-v="C">C</button><button data-v="D">D</button><button data-v="E">E</button></div>
+<div class="desc" id="desc"></div></div>
+<main id="m"></main>
+<div class="fab">＋ 新增事項</div>
+<script>
+const P={cycle:'<path d="M19.5 10A8 8 0 0 0 5.5 7M4.5 14a8 8 0 0 0 14 3"/><path d="M5 3v4h4M19 21v-4h-4"/>',dropper:'<g transform="rotate(45 12 11)"><path d="M8.5 2h7l-1.5 10h-4z"/><path d="M10 12v2.3h4V12M11 14.3l.5 2.7h1l.5-2.7"/></g><path d="M4.6 17.4c-.9 1.1-1.5 1.8-1.5 2.6a1.5 1.5 0 0 0 3 0c0-.8-.6-1.5-1.5-2.6z"/>'};
+const ic=n=>`<svg class="ic" viewBox="0 0 24 24">${P[n]}</svg>`;
+const D=[
+ {n:'全盆換砂（長）',i:'cycle',who:'共用',every:40,left:9,next:'2026/12/15',last:'2026/11/05',pct:78},
+ {n:'全盆換砂（方）',i:'cycle',who:'共用',every:40,left:26,next:'2027/01/01',last:'2026/11/22',pct:35},
+ {n:'點藥',i:'dropper',who:'摩卡',every:90,left:36,next:'2027/01/11',last:'2026/10/13',pct:60},
+ {n:'點藥',i:'dropper',who:'暖暖',every:90,left:36,next:'2027/01/11',last:'2026/10/13',pct:60},
+ {n:'飲水機濾心',i:'cycle',who:'共用',every:30,left:2,next:'2026/12/08',last:'2026/11/08',pct:93},
+];
+D.sort((a,b)=>a.left-b.left);
+const tag=d=>d.who==='共用'?'<span class="tag">共用</span>':`<span class="tag cat"><i></i>${d.who}</span>`;
+const w=d=>d.left<=3?' warn':'';
+const md=s=>s.slice(5);
+const ring=d=>{const r=24,c=2*Math.PI*r;return `<div class="ring${w(d)}"><svg viewBox="0 0 56 56"><circle cx="28" cy="28" r="${r}" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="28" cy="28" r="${r}" fill="none" stroke="${d.left<=3?'var(--warn)':'var(--accent)'}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${c*(100-d.pct)/100} ${c}"/></svg><div class="n"><b>${d.left}</b><small>天</small></div></div>`};
+const V={
+A:['一張大卡片＋分隔線（和物品庫存一樣）：每一項兩行（名稱＋貓咪、每 N 天 · 下次日期），右邊剩餘天數；細進度條與「標記完成」在下面。「上次」移到點進去的編輯頁。',
+ ()=>`<div class="card"><div class="ghd"><b>定期事項</b><span>共 ${D.length} 項</span></div>${D.map(d=>`<div class="row"><div class="r1"><div class="icb">${ic(d.i)}</div><div style="min-width:0"><div class="nm"><span class="t">${d.n}</span>${tag(d)}</div><div class="sub">每 ${d.every} 天 · 下次 ${d.next}</div></div><div class="days${w(d)}"><small>剩餘</small><b>${d.left}<em>天</em></b></div></div><div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;margin-top:12px"><div class="bar${w(d)}"><i style="width:${d.pct}%"></i></div><button class="btn${d.left<=3?' p':''}">標記完成</button></div></div>`).join('')}</div>`],
+B:['依時間分組的大卡片：「7 天內」「之後」兩張卡（像物品類別），越急越前面；每一項和 A 一樣，但不放進度條，最清爽。',
+ ()=>[['7 天內',D.filter(d=>d.left<=7)],['之後',D.filter(d=>d.left>7)]].filter(g=>g[1].length).map(([t,L])=>`<div class="card"><div class="ghd"><b>${t}</b><span>共 ${L.length} 項</span></div>${L.map(d=>`<div class="row"><div class="r1"><div class="icb">${ic(d.i)}</div><div style="min-width:0"><div class="nm"><span class="t">${d.n}</span>${tag(d)}</div><div class="sub">每 ${d.every} 天 · 下次 ${d.next}</div></div><div class="days${w(d)}"><small>剩餘</small><b>${d.left}<em>天</em></b></div></div><div class="acts"><button class="btn${d.left<=3?' p':''}">標記完成</button></div></div>`).join('')}</div>`).join('')],
+C:['圓環進度：左邊圓環同時表示進度與剩餘天數（取代圖示與進度條），中間名稱＋貓咪、每 N 天 · 下次，右邊「完成」按鈕。一項只佔一行，最省空間。',
+ ()=>`<div class="card"><div class="ghd"><b>定期事項</b><span>共 ${D.length} 項</span></div>${D.map(d=>`<div class="row"><div class="r3">${ring(d)}<div style="min-width:0"><div class="nm"><span class="t">${d.n}</span>${tag(d)}</div><div class="sub">每 ${d.every} 天 · 下次 ${md(d.next)}</div></div><button class="btn${d.left<=3?' p':''}">完成</button></div></div>`).join('')}</div>`],
+D:['精簡清單：小圖示、名稱＋貓咪一行、「每 N 天 · 下次」一行；右邊上面「剩 9 天」、下面小按鈕「完成」，上下對齊在同一欄。',
+ ()=>`<div class="card"><div class="ghd"><b>定期事項</b><span>共 ${D.length} 項</span></div>${D.map(d=>`<div class="row"><div class="r4"><div class="icb">${ic(d.i)}</div><div style="min-width:0"><div class="nm"><span class="t">${d.n}</span>${tag(d)}</div><div class="sub">每 ${d.every} 天 · 下次 ${md(d.next)}</div></div><div class="rt${w(d)}"><b>剩 ${d.left} 天</b><br><button class="btn${d.left<=3?' p':''}">完成</button></div></div></div>`).join('')}</div>`],
+E:['依貓咪分組的大卡片：「共用」「摩卡」「暖暖」各一張（像物品類別），名稱後面不用再加貓咪標籤；每一項和 A 一樣但沒有進度條。',
+ ()=>['共用','摩卡','暖暖'].map(k=>[k,D.filter(d=>d.who===k)]).filter(g=>g[1].length).map(([t,L])=>`<div class="card"><div class="ghd"><b>${t}</b><span>共 ${L.length} 項</span></div>${L.map(d=>`<div class="row"><div class="r1"><div class="icb">${ic(d.i)}</div><div style="min-width:0"><div class="nm"><span class="t">${d.n}</span></div><div class="sub">每 ${d.every} 天 · 下次 ${d.next}</div></div><div class="days${w(d)}"><small>剩餘</small><b>${d.left}<em>天</em></b></div></div><div class="acts"><button class="btn${d.left<=3?' p':''}">標記完成</button></div></div>`).join('')}</div>`).join('')],
+};
+function show(v){document.querySelectorAll('#vs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));document.getElementById('desc').textContent=V[v][0];document.getElementById('m').innerHTML=V[v][1]();}
+document.getElementById('vs').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)};show('A');
+</script></body></html>
