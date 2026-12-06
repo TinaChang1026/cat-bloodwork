@@ -1067,12 +1067,16 @@ function updSums(f) {
 }
 // 商品名稱的範例（依類別）
 // v144 規格（選填）：一包／一罐多重，只有這幾類有；預設單位排第一，其他單位也能點，或自己輸入
-// 第一個是該類別的預設單位；快選一律 lb、kg、g、顆 的順序（貓砂多 L，v163）
 // v183：每個類別都能填規格（原本零食、醫療用品、日用品、其他和自訂類別沒有）；第一個是預設單位，沒列的類別預設 g
 const SPEC_UNITS = { dry: ['kg', 'lb', 'g'], can: ['g'], wet: ['g'], snack: ['g', '顆'], litter: ['kg', 'L', 'lb', 'g'], supplement: ['顆', 'g', 'ml', '包'], medicine: ['ml', '顆', 'g'], goods: ['個', 'g'] };
 const specDef = k => (SPEC_UNITS[k] || ['g'])[0];
-const SPEC_CHIPS = { supplement: ['lb', 'kg', 'g', 'ml', '顆', '包'] };   // 快選順序（指定的類別）
-const specUnitsOf = k => SPEC_CHIPS[k] || ['lb', 'kg', 'g', '顆', ...(SPEC_UNITS[k] || []).filter(u => !['lb', 'kg', 'g', '顆'].includes(u))];
+// v357 快選：英文單位在前、中文單位在後（依 UNIT_ORDER 排）；飼料、罐頭、餐包、零食有 oz
+const UNIT_ORDER = ['kg', 'g', 'lb', 'oz', 'ml', 'L', '公斤', '克', '磅', '顆', '包', '罐', '個'];
+const FOOD_UNITS = ['kg', 'g', 'lb', 'oz', '公斤', '克', '磅', '顆', '包'];
+const SPEC_CHIPS = { dry: FOOD_UNITS, can: FOOD_UNITS, wet: FOOD_UNITS, snack: FOOD_UNITS,
+  litter: ['kg', 'g', 'lb', 'L', '公斤', '克', '磅', '包'], supplement: ['kg', 'g', 'lb', 'ml', '公斤', '克', '磅', '顆', '包'] };
+const unitRank = u => { const i = UNIT_ORDER.indexOf(u); return i < 0 ? 99 : i; };
+const specUnitsOf = k => [...new Set([...(SPEC_CHIPS[k] || ['kg', 'g', 'lb', '公斤', '克', '磅', '顆']), ...(SPEC_UNITS[k] || [])])].sort((x, y) => unitRank(x) - unitRank(y));
 const specTxt = s => numOf(s.spec) != null ? `${fmtNum(numOf(s.spec))} ${s.specUnit || specDef(s.cat)}` : '';
 // 範例不含容量（容量填在「規格」）
 const NAME_PH = { litter: '混合豆腐砂', dry: '室內成貓配方', can: '雞肉主食罐', wet: '鮪魚主食餐包', snack: '雞肉凍乾',
