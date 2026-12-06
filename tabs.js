@@ -219,8 +219,9 @@ async function tabCalendar(ctx, q) {
       <div class="card"><h3 style="margin:0">${fmtDate(sel)}</h3>
         ${dayList || '<div class="muted" style="margin-top:8px">這天沒有紀錄</div>'}</div>
       ${cc.month ? `<div class="card"><h3>本月事件（${monthEvents.length}）</h3>${monthEvents.length ? monthEvents.map(e => withChip(eventRowMini(e), e.catId, e)).join('') : '<div class="muted small">這個月沒有紀錄</div>'}</div>` : ''}
-      <div class="muted small callegend lg-${cc.lgStyle === 'center4' ? 'center4' : 'grid4'}" style="--lggap:${typeof lgGapOf === 'function' ? lgGapOf(cc) : 14}px">${legend}</div>`,
+      <div class="muted small callegend lg-${cc.lgStyle === 'center4' ? 'center4' : 'grid4'}" style="--lggap:${typeof lgGapOf === 'function' ? lgGapOf(cc) : 14}px;--lgcols:${cc.lgCols === 3 ? 3 : 4}">${legend}</div>`,
     after() {
+      lgCenter($('.callegend')); document.fonts?.ready?.then(() => lgCenter($('.callegend')));
       $('#calpick').onclick = () => openMonthPicker(ctx, y, m, mon => catURL(id, { tab: 'calendar', month: mon, day: sel }));
       $$('[data-caredone]').forEach(x => x.onclick = async () => { const s = await dbGet('supplies', x.dataset.caredone); if (s) openCareDone(s, () => route()); });
       // v217 日曆裡的體重直接開體重面板（改、刪都留在日曆），不跳到體重頁
@@ -268,3 +269,19 @@ function openMonthPicker(ctx, y0, m0, urlOf) {
     if (mb) { close(); goReplace(urlOf(mb.dataset.mon)); }
   });
 }
+
+// v452 日曆圖例「置中」：最後一排沒排滿時（每排 3 個剩 2 個、每排 4 個剩 1 個），把那一排移到中間；第一排位置不變
+function lgCenter(el) {
+  if (!el) return;
+  const items = [...el.querySelectorAll('.lg')];
+  items.forEach(x => { x.style.transform = ''; });
+  if (!el.classList.contains('lg-center4') || items.length < 2) return;
+  const top = items[items.length - 1].offsetTop, row = items.filter(x => x.offsetTop === top);
+  if (row.length === items.length) return;
+  const cs = getComputedStyle(el), r = el.getBoundingClientRect();
+  const mid = r.left + parseFloat(cs.paddingLeft) + (r.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) / 2;
+  const a = row[0].getBoundingClientRect().left, b = row[row.length - 1].getBoundingClientRect().right;
+  const dx = mid - (a + b) / 2;
+  row.forEach(x => { x.style.transform = `translateX(${dx}px)`; });
+}
+addEventListener('resize', () => $$('.callegend').forEach(lgCenter));

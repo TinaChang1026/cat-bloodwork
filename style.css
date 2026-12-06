@@ -2944,3 +2944,7 @@ small.opt { font-style: normal; font-size: 12px; color: var(--text-2); opacity: 
 
 /* v450 首頁貓咪卡片所有行距約縮成 0.8 倍（使用者「試試看」）：四行之間 2 → 0.2px（字面之間約 9／8.75／9 → 7.2／7／7.2px） */
 .cr-main { gap: 0.2px; }
+
+/* v452 日曆圖例每排 3 個或 4 個（--lgcols）；置中時最後一排由 lgCenter（tabs.js）移到中間，不再用 nth-child 規則 */
+.callegend.lg-grid4, .callegend.lg-center4 { grid-template-columns: repeat(var(--lgcols, 4), max-content); }
+.callegend.lg-center4 .lg:nth-child(4n+5):last-child { grid-column: auto; justify-self: auto; }
