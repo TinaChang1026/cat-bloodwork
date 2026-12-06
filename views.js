@@ -311,8 +311,8 @@ function miniCard(ctx, item, from) {
 function drawMinis(ctx, from) {
   $$('.mchart').forEach(el => { const it = itemByKey(ctx, el.dataset.key); drawChart(el, it, seriesOf(ctx, it.key, from), { compact: true }); });
 }
-// v415 總覽沒有內容時：和一般紀錄列一樣「圖示｜標題＋說明」靠左，不再是置中的一行字
-const ovEmpty = (icon, title, sub) => `<div class="card ovnone"><div class="evrow"><span class="evi" aria-hidden="true">${ic(icon)}</span><div><b>${title}</b><div class="muted">${sub}</div></div></div></div>`;
+// v423 總覽沒有內容的區塊一律一行靠左的灰字（使用者選預覽 C，最近異常 v419 先改）
+const ovLine = t => `<div class="card ovline">${t}</div>`;
 async function tabOverview(ctx) {
   const { cat, reports, events } = ctx, t0 = today(), wu = await weightUnit();
   const last = reports.filter(isBloodReport).pop() || reports[reports.length - 1];
@@ -340,8 +340,8 @@ async function tabOverview(ctx) {
       const f = flagOf(last.values[i.key], rngOf(last, i.key)), d = deltaTxt(deltaOf(ctx, i.key, last));
       return `<span class="chip flag-${f}" data-gloss="${esc(i.key)}">${esc(i.abbr)} ${esc(last.values[i.key])}${flagMark(f)}${d ? `<small>${d}</small>` : ''}</span>`;
     }).join('')}</div></div>`;
-    else h += ovEmpty('check', '需注意的項目', '最近一次檢驗沒有需注意的項目');   // v410 打開了就一定看得到這一區
-  } else h += ovEmpty('flask', '需注意的項目', '還沒有檢驗報告');
+    else h += ovLine('最近一次檢驗沒有需注意的項目');   // v410 打開了就一定看得到這一區
+  } else h += ovLine('還沒有檢驗報告');
   put('attn');
   // ② 今日紀錄：點一下直接開快速記錄
   const todays = events.filter(e => e.date === t0);
@@ -373,17 +373,17 @@ async function tabOverview(ctx) {
       <span class="tact"><span class="tdays">${n < 0 ? `已超過 ${-n} 天` : `剩餘 ${n} 天`}</span>${x.done(n <= 3 ? 'primary' : 'tint')}</span></div>`; };
   // v305 拿掉「＋ 疫苗／＋ 點藥」、「之後還有 N 項」、設定血檢間隔與加入行事曆的說明列；沒有事項時不顯示這一區
   h += `<div class="sec row-between"><span>近期事項</span><a href="#/supplies?tab=care">管理 ›</a></div>
-    ${soon.length ? `<div class="card todos">${soon.map(row).join('')}</div>` : ovEmpty('calendar', '目前沒有近期事項', '定期事項、疫苗、回診快到時會列在這裡')}`;   // v410 沒有事項也顯示標題與說明
+    ${soon.length ? `<div class="card todos">${soon.map(row).join('')}</div>` : ovLine('目前沒有近期事項')}`;   // v410 沒有事項也顯示標題與說明
   put('todo');
   // v330 最近異常（預設不顯示，設定 → 貓咪首頁 打開）：最近 30 天的異常紀錄
   const abnL = events.filter(e => e.date <= t0 && e.date >= addDays(t0, -30) && isAbnEvent(e)).slice(-3).reverse();
-  h += `<div class="sec row-between"><span>最近異常</span><a href="#/rec?sec=abn&cat=${cat.id}">異常紀錄 ›</a></div>${abnL.length ? `<div class="card">${abnL.map(eventRow).join('')}</div>` : `<div class="card ovline">最近 30 天沒有異常</div>`}`;
+  h += `<div class="sec row-between"><span>最近異常</span><a href="#/rec?sec=abn&cat=${cat.id}">異常紀錄 ›</a></div>${abnL.length ? `<div class="card">${abnL.map(eventRow).join('')}</div>` : ovLine('最近 30 天沒有異常')}`;
   put('abn');
   // ④ 重點項目趨勢：v304 移除（趨勢在「紀錄 → 分析」看）
   // ⑤ 最近紀錄（今天的飲食、飲水、尿尿、便便已經在上面）
   const recent = events.filter(e => e.date <= t0 && !(e.date === t0 && !cfg.hidden.includes('today') && todayKeys(cfg.today).some(k => todayMatch(k, e)))).slice(-(cfg.recentN || 3)).reverse();
   h += `<div class="sec row-between"><span>最近紀錄</span><a href="${catURL(cat.id, { tab: 'calendar' })}">日曆 ›</a></div>
-    ${recent.length ? `<div class="card">${recent.map(eventRow).join('')}</div>` : ovEmpty('notebook', '還沒有其他紀錄', '記錄後會列出最近 3 筆')}`;
+    ${recent.length ? `<div class="card">${recent.map(eventRow).join('')}</div>` : ovLine('還沒有其他紀錄')}`;
   put('recent');
   h = cfg.order.filter(k => !cfg.hidden.includes(k)).map(k => parts[k] || '').join('');
   return {
