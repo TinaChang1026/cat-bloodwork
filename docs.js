@@ -120,13 +120,11 @@ async function viewDocView(id, q) {
   const meta = [r.date ? fmtDate(r.date) : '', cat?.name || ''].filter(Boolean).join(' · ');
   render(`<div class="card evhead dochead"><span class="evi" aria-hidden="true">${ic('doc')}</span>
       <div><h2>${esc(r.title || '文件')}</h2>${meta ? `<div class="muted">${esc(meta)}</div>` : ''}</div></div>
-    <div class="card"><h3>附件</h3>
-      <div class="photos repph">${photos.map(p => attThumb(p)).join('')}<label class="ph addph">${ic('camera')}拍照<input type="file" accept="image/*" capture="environment" hidden id="addcam"></label><label class="ph addph">${ic('clip')}照片或檔案<input type="file" accept="image/*,application/pdf" multiple hidden id="addph"></label></div>
-      <div class="muted small" style="margin-top:8px">${photos.length ? `點一下放大查看${photos.length > 1 ? '，左右滑換張；長按拖曳可以調整順序' : ''}` : '還沒有附件，可以拍照或加入照片、PDF'}</div></div>
+    ${repPhotosView(photos, '附件')}
     <div class="card"><h3>備註</h3>${r.note ? `<div class="evnote">${esc(r.note)}</div>` : '<div class="muted">沒有備註，按右上角「編輯」可以補上。</div>'}</div>
     <button type="button" id="docdel" class="btn danger block delbtn">刪除這份文件</button>`,
     { title: '文件', back: listURL, action: { href: `#/doc/${encodeURIComponent(id)}/edit${from ? '?from=' + encodeURIComponent(from) : ''}`, label: '編輯', icon: 'pencil' } });
-  wireRepPhotos(r, photos);
+  wireRepPhotosView(photos);   // v397 檢視畫面只能放大看，改附件請按右上角「編輯」
   $('#docdel').onclick = async () => {
     const n = photos.length;
     if (!await askConfirm(`刪除「${r.title || '文件'}」？${n ? `\n${n} 個附件會一起刪除。` : ''}\n${TRASH_NOTE}`, { ok: '刪除', danger: true })) return;

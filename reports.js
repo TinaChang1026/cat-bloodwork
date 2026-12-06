@@ -325,12 +325,12 @@ async function tabReports(ctx, q) {
         ${r.note ? `<div style="margin-top:8px;white-space:pre-wrap">${esc(r.note)}</div>` : ''}
       </div>
       ${dayVisits.length ? `<div class="card linkcard"><h3>同一天的看診紀錄</h3>${dayVisits.map(e => evLinkRow(e, location.hash)).join('')}</div>` : ''}
-      ${repPhotosCard(photos)}
+      ${repPhotosView(photos, '原始報告')}
       ${cards.total ? `<div class="row-between" style="margin:4px 0 10px;gap:8px">
         <div class="unitseg"><a class="${style === 'table' ? 'on' : ''}" href="${pu({ style: '' })}">表格</a><a class="${style === 'card' ? 'on' : ''}" href="${pu({ style: 'card' })}">卡片</a></div>
         ${cards.abnTotal || onlyAbn ? `<div class="unitseg"><a class="${!onlyAbn ? 'on' : ''}" href="${pu({ only: '' })}">全部</a><a class="${onlyAbn ? 'on' : ''}" href="${pu({ only: '1' })}">需注意 ${cards.abnTotal}</a></div>` : ''}
       </div>
-      ${!r.rows?.length && !Object.entries(r.values || {}).some(([k, v]) => v !== '' && v != null && ctx.items.some(i => i.key === k && !i.qual && !i.snap)) ? '' : `<div class="tplbar">${r.rows?.length ? `<span>照醫院 PDF 的原始順序與名稱</span>` : `<span>報告格式：${esc(tplLabel(tplOf(r)) || '未指定')}</span><button type="button" class="linkbtn" id="tplch">更改</button>`}</div>`}` : ''}
+      ${!r.rows?.length && !Object.entries(r.values || {}).some(([k, v]) => v !== '' && v != null && ctx.items.some(i => i.key === k && !i.qual && !i.snap)) ? '' : `<div class="tplbar">${r.rows?.length ? `<span>照醫院 PDF 的原始順序與名稱</span>` : `<span>報告格式：${esc(tplLabel(tplOf(r)) || '未指定')}</span>`}</div>`}` : ''}
       ${style === 'table' ? reportTablesHTML(ctx, r, onlyAbn) : cards.html}
       ${cards.total ? `<p class="muted small" style="margin-top:14px">說明為一般衛教資訊，幫助看診前先了解，不能取代獸醫診斷；請以報告上的參考範圍與醫師判讀為準。${style === 'table' ? '點項目名稱' : '點任一張卡片'}可以看完整說明。</p>` : ''}
       <button type="button" id="repdel" class="btn danger block delbtn">刪除這份報告</button>
@@ -338,18 +338,12 @@ async function tabReports(ctx, q) {
     after() {
       // 進編輯模式不多一筆瀏覽紀錄：存完或取消回到檢視時，返回鍵照常回列表
       const ha = $('#hdact'); if (ha) ha.onclick = e => { e.preventDefault(); e.stopPropagation(); goReplace(pu({ edit: '1' })); };
-      if ($('#tplch')) $('#tplch').onclick = () => openTplPicker(tplOf(r), async (ids, def) => {
-        const cur = await dbGet('reports', r.id); if (!cur) return;
-        cur.tpl = ids; cur.updatedAt = Date.now(); await dbPut('reports', cur);
-        if (def) { await dbPut('kv', ids, 'repTpl'); TPL_NOW = ids.length ? ids : TPL_DEF; }
-        toast(def ? '已套用，之後的報告也會用這個格式' : '已套用'); goReplace(location.hash);
-      }, true);
       $('#repdel').onclick = async () => {
         if (!await delReportFlow(r)) return;
         toast('已刪除');
         goReplace(from && /^#\/(cal|cat\/|rec\?sec=(daily|visits|all|abn|vaccines|procs)|event\/)/.test(from) ? from : listURL);
       };
-      wireRepPhotos(r, photos);
+      wireRepPhotosView(photos);   // v397 檢視畫面只能放大看，新增、編輯、刪除、排序在編輯畫面
       // 左右滑換報告（v93）：畫面跟著手指移動，放開超過 1/4 寬或快速滑才換，換頁有滑入動畫；最舊／最新那端有阻力
       const pg = $('#page'), W = () => pg.offsetWidth || window.innerWidth;
       if (window._repSlide) { const d = window._repSlide; window._repSlide = null;
@@ -393,6 +387,9 @@ async function tabReports(ctx, q) {
 const repPhotosCard = photos => `<div class="card"><h3>原始報告</h3>
         <div class="photos repph">${photos.map(p => attThumb(p)).join('')}<label class="ph addph">${ic('camera')}拍照<input type="file" accept="image/*" capture="environment" hidden id="addcam"></label><label class="ph addph">${ic('clip')}照片或檔案<input type="file" accept="image/*,application/pdf" multiple hidden id="addph"></label></div>
         <div class="muted small" style="margin-top:8px">${photos.length ? `點照片可以放大查看、編輯（裁切、旋轉）或刪除${photos.length > 1 ? '，左右滑換張；長按拖曳可以調整順序' : ''}` : '還沒有附上原始報告，可以按「加入」補上照片或 PDF'}</div></div>`;
+// v397 檢視畫面用：只有縮圖，點了放大看（左右滑換張），沒有新增、編輯、刪除、排序；沒有附件就不顯示這張卡片
+const repPhotosView = (photos, title) => photos.length ? `<div class="card"><h3>${title}</h3><div class="photos repph">${photos.map(p => attThumb(p)).join('')}</div></div>` : '';
+function wireRepPhotosView(photos) { $$('.repph .ph[data-id]').forEach(el => el.onclick = () => openAttachment(photos.find(p => p.id === el.dataset.id), photos)); }
 function wireRepPhotos(r, photos, refresh = route) {
   // 檢視器裡可以編輯（裁切、旋轉、放大縮小）或刪除，改完直接存
   const edit = {
@@ -461,6 +458,7 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
         <label class="field"><span>名稱<small class="opt">選填</small></span><input id="etitle" data-hist="repTitle" value="${esc(d.title)}" placeholder="${esc(repTitle({ ...r, title: '' }))}" autocomplete="off"></label>
         <label class="field"><span>醫院<small class="opt">選填</small></span><input id="eclinic" data-hist="clinic" value="${esc(d.clinic)}" autocomplete="off" placeholder="點一下可以選之前填過的"></label>
         <label class="field"><span>備註<small class="opt">選填</small></span><textarea id="enote" class="autogrow">${esc(d.note)}</textarea></label>
+        ${!r.rows?.length && Object.entries(r.values || {}).some(([k, v]) => v !== '' && v != null && ctx.items.some(i => i.key === k && !i.qual && !i.snap)) ? `<div class="tplbar"><span>報告格式：${esc(tplLabel(tplOf(r)) || '未指定')}</span><button type="button" class="linkbtn" id="tplch">更改</button></div>` : ''}
       </div>
       ${repPhotosCard(photos)}
       <div class="card"><div class="row-between"><h3 style="margin:0">數值項目</h3><span class="muted small">結果｜參考範圍</span></div>
@@ -496,7 +494,15 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
         v.className = 'val' + (f ? ' flag-' + f : ''); });
       box.addEventListener('change', mark);
       // 附件的修改直接存；重新整理畫面前先把還沒存的欄位記下來
-      wireRepPhotos(r, photos, () => { window._repEditStash = { id: r.id, data: dirty ? read() : null }; if (!dirty) window._repEditStash = null; route(); });
+      const keep = () => { window._repEditStash = { id: r.id, data: dirty ? read() : null }; if (!dirty) window._repEditStash = null; route(); };
+      wireRepPhotos(r, photos, keep);
+      // v397 報告格式從檢視畫面移到編輯畫面（選了直接存，和附件一樣）
+      if ($('#tplch')) $('#tplch').onclick = () => openTplPicker(tplOf(r), async (ids, def) => {
+        const cur = await dbGet('reports', r.id); if (!cur) return;
+        cur.tpl = ids; cur.updatedAt = Date.now(); await dbPut('reports', cur);
+        if (def) { await dbPut('kv', ids, 'repTpl'); TPL_NOW = ids.length ? ids : TPL_DEF; }
+        toast(def ? '已套用，之後的報告也會用這個格式' : '已套用'); keep();
+      }, true);
       $('#erows').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (!b) return; b.closest('.erow').remove(); mark(); });
       $('#exrows').addEventListener('click', e => { const b = e.target.closest('[data-xdel]'); if (!b) return; b.closest('.exrow').remove(); mark(); });
       $('#exadd').onclick = () => { $('#exrows').insertAdjacentHTML('beforeend', xrow({ name: '', result: '', detail: '' }, Date.now())); $('#exrows .exrow:last-child .xn').focus(); mark(); };
