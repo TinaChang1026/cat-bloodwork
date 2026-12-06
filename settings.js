@@ -518,7 +518,7 @@ async function viewRangeSettings(q) {
   const items = await getItems();
   const rows = GROUPS.map(g => {
     const gi = items.filter(i => i.group === g);
-    return `<details class="group"><summary>${g}（${gi.length}）</summary><div class="items settings-items">
+    return `<details class="group"><summary>${g}（${gi.length}）</summary><div class="items settings-items${items.some(x => x.custom) ? ' hasdel' : ''}">
       ${gi.map(i => `<div class="irow" data-key="${esc(i.key)}">
         <div class="nm"><b>${esc(i.abbr)}</b><small>${esc(i.name)} · ${esc(i.unit)}</small></div>
         ${i.qual ? '<span class="muted small" style="grid-column:span 2;text-align:center">陰性／陽性</span>' : `<input class="lo" inputmode="decimal" value="${fmtNum(i.lo)}" aria-label="下限" placeholder="—">

@@ -3129,3 +3129,14 @@ form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄�
 
 /* v476 血統證明可以是影片：和照片同樣大小 */
 #pedph video { display: block; max-width: 100%; max-height: 220px; border-radius: 10px; margin-bottom: 8px; cursor: zoom-in; background: #000; }
+
+/* v478 報告表單的陰性／陽性下拉：沒有單位，佔「數值＋單位」兩欄，右邊和整列（分類標題的箭頭、數值列的單位欄）對齊；文字置中（iOS 要用 text-align-last） */
+.irow select.val { grid-column: 2 / 4; width: 100%; min-height: 44px; text-align: center; text-align-last: center; }
+.irow:has(select.val) .unit:empty { display: none; }
+/* v478 參考範圍：沒有自訂項目時不留刪除欄，下限、上限貼齊右邊（有自訂項目時整頁都留同一欄，上下對齊） */
+.settings-items:not(.hasdel) .irow { grid-template-columns: 1fr 74px 74px; }
+.settings-items:not(.hasdel) .irow > span:empty { display: none; }
+/* v478 編輯模式設定列裡單獨一個按鈕：和同一區的選項按鈕一樣撐滿整欄，左右邊緣對齊 */
+.lgrow > .btn { width: 100%; min-height: 44px; }
+/* v478 表單輸入框、下拉一律 44px 高（原本文字 45、日期 47、下拉 44 不一樣高） */
+.field input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), .field select { height: 44px; min-height: 44px; box-sizing: border-box; }

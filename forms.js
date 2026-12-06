@@ -405,7 +405,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
         const ou = otherUnit(r, i);
         return `<div class="irow ${v !== '' ? 'filled' : ''}" data-key="${esc(i.key)}" ${ou ? `data-unit="${esc(ou)}"` : ''}>
           <div class="nm"><b>${esc(i.abbr)}</b><small>${esc(i.name)}</small></div>
-          ${i.qual ? `<select class="val" aria-label="${esc(i.abbr)} 結果">${['', '陰性', '陽性'].map(o => `<option value="${o}" ${o === v ? 'selected' : ''}>${o || '—'}</option>`).join('')}${v && !['陰性', '陽性'].includes(v) ? `<option selected>${esc(v)}</option>` : ''}</select>`
+          ${i.qual ? `<select class="val" aria-label="${esc(i.abbr)} 結果">${['', '陰性', '陽性'].map(o => `<option value="${o}" ${o === v ? 'selected' : ''}>${o}</option>`).join('')}${v && !['陰性', '陽性'].includes(v) ? `<option selected>${esc(v)}</option>` : ''}</select>`
             : `<input class="val" type="text" ${i.snap ? 'list="snapopts"' : 'inputmode="decimal"'} autocomplete="off" value="${esc(v)}" aria-label="${esc(i.abbr)} 數值" ${i.snap ? 'placeholder="數值或 Normal"' : ''}>`}
           <span class="unit">${esc(ou || i.unit)}</span>
           <div class="rng">參考範圍 <input class="lo" type="text" inputmode="decimal" value="${fmtNum(rg[0])}" aria-label="下限"> – <input class="hi" type="text" inputmode="decimal" value="${fmtNum(rg[1])}" aria-label="上限"></div>

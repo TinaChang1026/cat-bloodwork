@@ -34,9 +34,6 @@
     ['2 比對還原', null, fakeRestore],
     ['3 設定 → 辨識測試', '#/settings/ocrtest', fakeOcr],
     ['4 日常紀錄面板：次數', '#/event/a2', () => { click('#hdact'); center('.sheet .lcount'); }],
-    ['5 報告表單：陰性／陽性', '#/report/new?cat=c1&kind=blood', () => { click('[data-other="manual"]');
-      // 陰性／陽性項目在收起來的分類裡（傳染病等）：打開那一類再捲到中間
-      setTimeout(() => { const sel = document.querySelector('select.val'); const d = sel?.closest('details'); if (d) d.open = true; center('select.val'); }, 600); }],
     ['6 庫存：新增物品（購買資訊）', '#/supply/new', () => { const d = document.querySelector('#unitp')?.closest('details'); if (d) d.open = true; center('input[name="qtyBought"]'); }],
     ['6 定期事項：新增（把天數清空）', '#/supply/new?t=care', () => { const i = document.querySelector('input[name="cycleDays"]'); if (i) { i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); } center('input[name="cycleDays"]'); }],
     ['7 設定 → 參考範圍', '#/settings/ranges', () => { const e = [...document.querySelectorAll('input.lo, input.hi')].find(i => !i.value); const d = e?.closest('details'); if (d) d.open = true; center(() => e); }],
@@ -56,8 +53,6 @@
     document.querySelectorAll('#otOut .small').forEach(x => { if (x.textContent.trim() === '用了：—') x.remove(); });
     // 4 面板的次數：沒填時空白，格子大小不變
     document.querySelectorAll('#lcnt').forEach(b => { if (b.textContent.trim() === '—') b.textContent = ''; if (!b.style.minWidth) { b.style.minWidth = '2em'; b.style.display = 'inline-block'; b.style.textAlign = 'center'; } });
-    // 5 陰性／陽性下拉的空選項改成「未填」
-    document.querySelectorAll('select.val option').forEach(o => { if (o.textContent === '—') o.textContent = '未填'; });
     // 6、7 輸入框裡的「—」改成空白；平均單價算不出來時那一列不顯示
     document.querySelectorAll('input[placeholder="—"]').forEach(i => { i.placeholder = ''; });
     const up = $('#unitp'); if (up) { const d = up.textContent.trim() === '—' ? 'none' : ''; if (up.closest('.frow').style.display !== d) up.closest('.frow').style.display = d; }
