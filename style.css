@@ -3105,3 +3105,10 @@ body.emode .catrow.editing, body.emode .catrow.editing * { pointer-events: auto;
 .evrows > div:nth-child(-n+2) { border-top: 0; }
 .evrows .evk { color: var(--text-2); font-size: 14px; }
 .evrows .evv { font-size: 16px; overflow-wrap: anywhere; }
+
+/* v469 白色底的文字顏色（使用者從預覽選 ③ #48484A）：v454 只換了 --text，但卡片裡大部分文字是從 body 繼承已算好的顏色，沒有變淡；
+   這裡讓同一批白色區塊自己用 --text（＝--text-soft），裡面繼承顏色的文字才會跟著變。深色模式 --text-soft＝--text，不受影響 */
+:root { --text-soft: #48484A; }
+@media (prefers-color-scheme: dark) { :root { --text-soft: var(--text); } }
+.card, .setlist, .sheet, .catrow, .logrow, .bkstat, .tday, .ipane, .olist, .scrow, .quickrow.evgrid, .fpill, .tagbtn, .evt, .kindrow,
+.addcat, .cathead.infolink, .seg button.on, .segc button.on, input, select, textarea, .ctag { color: var(--text); }
