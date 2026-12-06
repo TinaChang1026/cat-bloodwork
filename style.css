@@ -2918,3 +2918,7 @@ small.opt { font-style: normal; font-size: 12px; color: var(--text-2); opacity: 
 /* v442 圖例只剩「置中」「向左對齊」：向左對齊＝第一排位置和置中完全一樣，第二排靠左對齊第一欄 */
 .callegend.lg-grid4 { display: grid; grid-template-columns: repeat(4, max-content); justify-content: center; gap: 12px 20px; padding: 0 6px; margin-top: 24px; }
 .setbtn .callegend.lg-grid4 { margin-top: 0; padding: 4px 0; }
+
+/* v443 首頁貓咪卡片：名字 21 → 20px，卡片上下內距 16 → 13px */
+.cr-name { font-size: 20px; }
+.catrow { padding-top: 13px; padding-bottom: 13px; }
