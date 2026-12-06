@@ -3152,3 +3152,24 @@ form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄�
 .catinfo .kvic { display: grid; place-items: center; width: 20px; height: 20px; color: var(--accent-ink); font-style: normal; }
 .catinfo .kvic .ic-s { width: 16px; height: 16px; }
 .catinfo .setkv + .setkv { border-top: 1px solid var(--line); }
+
+/* v480 編輯用品：同一頁的「名稱｜控制項」列一律 名稱｜148px｜64px（像 A）：日期格、− N ＋、開封後效期、金額同寬同左右邊緣；
+   最右欄放 清除／單位／天・個月，上下對齊；清除沒顯示時保留位置。批次卡片（.bcard）有自己的格線，不套用 */
+.supf .card:not(.bcard) .frow { display: grid; grid-template-columns: minmax(0, 1fr) 148px 64px; column-gap: 8px; align-items: center; }
+.supf .card:not(.bcard) .frow > :first-child { grid-column: 1; min-width: 0; }
+.supf .card:not(.bcard) .frow > .fstep { grid-column: 2 / 4; display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px 72px; width: 100%; margin: 0; }
+.supf .card:not(.bcard) .frow > .fstep > input { width: 100%; }
+.supf .card:not(.bcard) .frow > .fstep > .u { width: auto; padding-left: 8px; text-align: center; }
+.supf .card:not(.bcard) .daterow > .dwrap { grid-column: 2 / 4; display: grid; grid-template-columns: 148px 64px; column-gap: 8px; width: 100%; max-width: none; }
+.supf .card:not(.bcard) .daterow > .dwrap .sdw { width: 148px; min-width: 0; max-width: 148px; margin: 0; }
+.supf .card:not(.bcard) .daterow > .dwrap input[type=date] { width: 148px; min-width: 0; max-width: 148px; height: 44px; box-sizing: border-box; }
+.supf .card:not(.bcard) .daterow > .dwrap .dclr { padding: 0; text-align: center; }
+.supf .card:not(.bcard) .daterow > .dwrap .dclr[hidden] { display: block; visibility: hidden; }
+.supf .card:not(.bcard) .frow > .odset { grid-column: 2 / 4; display: grid; grid-template-columns: 148px 64px; column-gap: 8px; width: 100%; }
+.supf .card:not(.bcard) .odset > .fstep { display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px; gap: 0; width: 148px; margin: 0; }
+.supf .card:not(.bcard) .odset > .fstep > input { width: 100%; }
+.supf .card:not(.bcard) .odset > .fstep > .u { display: none; }
+.supf .card:not(.bcard) .odset > .odunit { width: 100%; height: 44px; min-height: 44px; box-sizing: border-box; padding: 0 6px; text-align: center; text-align-last: center; }
+.supf .card:not(.bcard) .frow > input.short { grid-column: 2; width: 148px; height: 44px; box-sizing: border-box; }
+.supf .card:not(.bcard) .frow > #unitp { grid-column: 2; text-align: center; }
+.supf .card:not(.bcard) .frow > .pru { grid-column: 3; text-align: center; font-size: 16px; color: var(--text); }

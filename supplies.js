@@ -1206,7 +1206,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   curTags.forEach(t => { if (!tags.includes(t)) tags.push(t); });
   const tlVals = {}, tlTouched = new Set();   // 各標籤的門檻（同標籤共用）
   const stores = [...new Set(all.map(x => (x.store || '').trim()).filter(Boolean))];
-  render(`<form id="f" class="sform">
+  render(`<form id="f" class="sform supf">
     <div class="flabel flrow">類別<a class="linkbtn small" href="#/supplies/cats?from=${encodeURIComponent(location.hash)}">編輯類別</a></div>
     <div class="catgrid">${SUPPLY_CATS.map(c => `<label><input type="radio" name="cat" value="${c.k}" ${c.k === s.cat ? 'checked' : ''}><span>${icOf(c.icon)}${c.label}</span></label>`).join('')}</div>
     <div class="flabel">商品資訊</div>
@@ -1263,7 +1263,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     <details class="card opt"><summary><span class="sumt">${ic('cart')} 購買資訊</span><small id="sum-buy"></small></summary>
       ${dateRow('購買日期', 'date', s.date)}
       <div class="frow"><span>購買數量</span>${stepperHTML('qtyBought', s.qtyBought ?? (isNew ? 1 : ''), s.unit, { label: '購買數量' })}</div>
-      <div class="frow"><span>購買總金額</span><input name="price" inputmode="decimal" value="${s.price ?? ''}" placeholder="$" class="short"></div>
+      <div class="frow"><span>購買總金額</span><input name="price" inputmode="decimal" value="${s.price ?? ''}" class="short" aria-label="購買總金額"><span class="u pru">元</span></div>
       <div class="frow"><span>平均單價</span><span class="muted" id="unitp">無</span></div>
       <label class="field" style="margin:8px 0 0"><span>購買通路</span><input name="store" data-hist="store" value="${esc(s.store || '')}" placeholder="選擇或輸入購買通路"></label>
       ${(s.buys || []).length ? `<div class="buys"><div class="muted small">補貨紀錄</div>${s.buys.slice(-10).reverse().map(b =>
