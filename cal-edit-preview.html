@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>日曆圖例編輯預覽</title>
+<style>
+:root{--bg:#f6f5f2;--line:#e2e1dd;--t:#191919;--t2:#6E6E73;--acc:#1b64be;--chip:#ececee}
+@media (prefers-color-scheme:dark){:root{--bg:#121212;--line:#303032;--t:#F2F2F7;--t2:#A1A1AA;--acc:#3089E5;--chip:#2C2C2E}}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--t);font-family:-apple-system,BlinkMacSystemFont,"PingFang TC",sans-serif;-webkit-text-size-adjust:100%}
+body{display:flex;flex-direction:column}
+.top{padding:calc(env(safe-area-inset-top,0px) + 10px) 16px 8px;border-bottom:1px solid var(--line);flex:none}
+h1{font-size:18px;font-weight:500;margin:0 0 8px}
+.scr{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}.scr::-webkit-scrollbar{display:none}
+.top button{flex:none;border:0;background:var(--chip);color:var(--t);border-radius:16px;padding:7px 12px;font-size:14px;font-family:inherit}
+.top button.on{background:var(--acc);color:#fff}
+.desc{font-size:13px;color:var(--t2);line-height:1.5;margin:4px 0 0}
+.wrap{flex:1;min-height:0}iframe{border:0;width:100%;height:100%;display:block;background:var(--bg)}
+</style></head><body>
+<div class="top"><h1>在日曆頁直接調整圖例（示意，真的 app 畫面＋示範資料）</h1>
+<div class="scr" id="vs"></div><div class="scr" id="ts"></div>
+<p class="desc" id="d"></p></div>
+<div class="wrap"><iframe id="f" title="預覽"></iframe></div>
+<script>
+// 只是示意：在示範 app 的日曆頁上疊一層編輯介面，按鈕會真的改下方圖例的樣子，但不會存任何東西
+const V={
+ 'A':'A 底部面板：日曆最下面（圖例旁）有一個「調整」，點了從下方出現半高面板，上面就是真正的日曆圖例，調整時直接看到結果；面板最下方「取消｜儲存」。',
+ 'B':'B 編輯模式：日曆右上角「編輯」，進入後圖例外圍出現藍色虛線，選項卡片直接出現在圖例下面；最下方固定「取消｜儲存」，右上角變成「完成」。',
+ 'C':'C 長按圖例：在日曆上長按圖例，圖例變成可調整狀態，上方浮出一條小工具列（每排幾個、置中／向左、寬窄），點空白處或「完成」結束，按「取消」還原。'
+};
+let v='A',t='';
+const f=document.getElementById('f');
+const CSS=`
+.pvx{font-family:inherit}
+.pvsheet{position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--surface);border-radius:18px 18px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.18);padding:8px 16px calc(14px + env(safe-area-inset-bottom,0px))}
+.pvsheet .grab{width:38px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+.pvsheet h3{margin:0 0 12px;font-size:17px;font-weight:500;text-align:center}
+.pvrow{display:grid;grid-template-columns:88px 1fr;align-items:center;gap:10px;margin:0 0 10px}
+.pvrow > span{font-size:15px;color:var(--text-2)}
+.pvseg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--surface-2);border-radius:10px;padding:3px;height:40px}
+.pvseg button{border:0;background:none;border-radius:8px;font-size:15px;color:var(--text);font-family:inherit}
+.pvseg button.on{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.pvsl{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--text-2);height:40px}.pvsl input{flex:1;accent-color:var(--accent)}
+.pvbtns{display:grid;grid-template-columns:1fr 1.6fr;gap:12px;margin-top:6px}
+.pvbtns button{height:48px;border-radius:14px;border:0;font-size:17px;font-family:inherit;background:var(--surface-2);color:var(--text)}
+.pvbtns button.p{background:var(--accent);color:#fff}
+.pvadj{display:block;margin:10px auto 0;border:0;background:none;color:var(--accent-ink);font-size:14px;font-family:inherit}
+.callegend.pvedit{outline:2px dashed var(--accent);outline-offset:8px;border-radius:6px}
+.pvcard{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px 6px;margin:22px 0 0}
+.pvbar{position:fixed;left:0;right:0;bottom:0;z-index:60;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
+.pvtool{position:absolute;z-index:60;left:10px;right:10px;background:var(--surface);border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.22);padding:10px 12px;display:grid;gap:8px}
+.pvtool .pvseg{height:36px}
+.pvtool .tr{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pvtool .tb{display:flex;justify-content:space-between;align-items:center}
+.pvtool .tb button{border:0;background:none;font-size:15px;font-family:inherit;color:var(--accent-ink);padding:4px 2px}
+.pvdim{position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.25)}
+body.pvhide .bottomnav,body.pvhide .fab{display:none!important}
+`;
+function st(){return {cols:4,sty:'grid4',gap:14}}
+function build(){
+  const w=f.contentWindow,d=f.contentDocument;if(!d||!d.querySelector('.callegend'))return setTimeout(build,300);
+  d.querySelectorAll('.pvx').forEach(x=>x.remove());d.body.classList.remove('pvhide');
+  const ha=d.getElementById('hdact');if(ha)ha.hidden=true;const ap=d.getElementById('app');if(ap)ap.style.paddingBottom='';
+  let s=d.getElementById('pvcss');if(!s){s=d.createElement('style');s.id='pvcss';d.head.appendChild(s)}s.textContent=CSS;
+  const lg=d.querySelector('.callegend');lg.classList.remove('pvedit');
+  const S=st();
+  const apply=()=>{lg.className='muted small callegend lg-'+S.sty+(v!=='A'?' pvedit':'');lg.style.setProperty('--lgcols',S.cols);lg.style.setProperty('--lggap',S.gap+'px');w.lgCenter&&w.lgCenter(lg);d.querySelectorAll('[data-k]').forEach(b=>b.classList.toggle('on',String(S[b.dataset.k])===b.dataset.v))};
+  const seg=(k,list)=>`<div class="pvseg">${list.map(([val,l])=>`<button type="button" data-k="${k}" data-v="${val}">${l}</button>`).join('')}</div>`;
+  const ctl=`<div class="pvrow"><span>每排</span>${seg('cols',[[3,'3 個'],[4,'4 個']])}</div>
+    <div class="pvrow"><span>排法</span>${seg('sty',[['center4','置中'],['grid4','向左對齊']])}</div>
+    <div class="pvrow"><span>左右寬度</span><div class="pvsl">窄<input type="range" min="0" max="16" value="${30-S.gap}" data-sl>寬</div></div>`;
+  const btns=`<div class="pvbtns"><button type="button">取消</button><button type="button" class="p">儲存</button></div>`;
+  const wire=root=>{root.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{S[b.dataset.k]=b.dataset.k==='cols'?+b.dataset.v:b.dataset.v;apply()});const r=root.querySelector('[data-sl]');if(r)r.oninput=()=>{S.gap=30-r.value;apply()}};
+  if(v==='A'){
+    const a=d.createElement('button');a.className='pvx pvadj';a.textContent='調整圖例';lg.after(a);
+    const sh=d.createElement('div');sh.className='pvx pvsheet';sh.innerHTML=`<div class="grab"></div><h3>圖例排版</h3>${ctl}${btns}`;d.body.appendChild(sh);d.body.classList.add('pvhide');wire(sh);if(ap)ap.style.paddingBottom=(sh.offsetHeight+40)+'px';
+    apply();
+    requestAnimationFrame(()=>{const r=lg.getBoundingClientRect();w.scrollBy(0,r.bottom-(w.innerHeight-sh.offsetHeight)+40)});
+  } else if(v==='B'){
+    if(ha){ha.hidden=false;ha.textContent='完成';ha.removeAttribute('href')}
+    const card=d.createElement('div');card.className='pvx pvcard';card.innerHTML=ctl;lg.after(card);
+    const bar=d.createElement('div');bar.className='pvx pvbar';bar.innerHTML=btns;d.body.appendChild(bar);d.body.classList.add('pvhide');wire(card);if(ap)ap.style.paddingBottom=(bar.offsetHeight+20)+'px';
+    apply();
+    requestAnimationFrame(()=>{const r=card.getBoundingClientRect();w.scrollBy(0,r.bottom-(w.innerHeight-bar.offsetHeight)+16)});
+  } else {
+    const dim=d.createElement('div');dim.className='pvx pvdim';d.body.appendChild(dim);
+    lg.style.position='relative';lg.style.zIndex='58';lg.style.background='var(--bg)';lg.style.borderRadius='12px';lg.style.paddingTop='10px';lg.style.paddingBottom='10px';
+    const tool=d.createElement('div');tool.className='pvx pvtool';
+    tool.innerHTML=`<div class="tb"><button type="button">取消</button><b style="font-weight:500;font-size:15px">圖例排版</b><button type="button" style="font-weight:500">完成</button></div>
+      <div class="tr">${seg('cols',[[3,'3 個'],[4,'4 個']])}${seg('sty',[['center4','置中'],['grid4','向左']])}</div><div class="pvsl">窄<input type="range" min="0" max="16" value="${30-S.gap}" data-sl>寬</div>`;
+    if(ap)ap.style.paddingBottom='200px';d.body.appendChild(tool);d.body.classList.add('pvhide');wire(tool);apply();
+    requestAnimationFrame(()=>{const r0=lg.getBoundingClientRect();w.scrollBy(0,r0.top-w.innerHeight*0.62);requestAnimationFrame(()=>{const r=lg.getBoundingClientRect();tool.style.top=(r.top+w.scrollY-tool.offsetHeight-14)+'px'})});
+  }
+}
+function load(){f.src='demo.html?pv=0'+(t?'&theme='+t:'')+'#/cal';f.onload=()=>setTimeout(build,1800)}
+function bar(){
+  document.getElementById('vs').innerHTML=Object.keys(V).map(k=>`<button type="button" data-v="${k}" class="${k===v?'on':''}">${k}</button>`).join('');
+  document.getElementById('ts').innerHTML=[['','跟著系統'],['light','淺色'],['dark','深色']].map(([k,l])=>`<button type="button" data-t="${k}" class="${k===t?'on':''}">${l}</button>`).join('');
+  document.getElementById('d').textContent=V[v];
+}
+document.getElementById('vs').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;v=b.dataset.v;bar();try{f.contentWindow.location.hash='#/cal';setTimeout(build,1200)}catch{load()}};
+document.getElementById('ts').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;t=b.dataset.t;bar();load()};
+bar();load();
+</script></body></html>
