@@ -150,7 +150,7 @@ function emDecorate(opts) {
   const page = emPage(), ha = $('#hdact');
   if (!page || !opts.em || !ha) return;
   const on = emOn();
-  ha.hidden = false; ha.href = '#'; delete ha.dataset.lkh; ha.innerHTML = ic('tune', 'ic-s'); ha.classList.toggle('emon', on);
+  ha.hidden = false; ha.href = '#'; delete ha.dataset.lkh; ha.innerHTML = ic('tune', 'ic-s'); ha.classList.add('hdtune'); ha.classList.toggle('emon', on);
   ha.setAttribute('aria-label', on ? '結束編輯' : '設定');
   ha.onclick = e => { e.preventDefault(); on ? emLeave() : emEnter(); };
   if (!on) return;

@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v463';
+const APP_VER = 'v464';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -128,7 +128,7 @@ function render(html, opts = {}) {
   // 標題列右上角的文字按鈕（v169，例如貓咪頁的「編輯」）：action = { href, label, icon }
   let ha = $('#hdact');
   if (!ha) { ha = document.createElement('a'); ha.id = 'hdact'; ha.className = 'hdact'; $('#title').after(ha); }
-  ha.onclick = null;
+  ha.onclick = null; ha.classList.remove('hdtune', 'emon');
   if (action) { ha.hidden = false; delete ha.dataset.lkh; ha.href = action.href; ha.innerHTML = `${action.icon ? ic(action.icon, 'ic-s') : ''}${esc(action.label)}`; } else ha.hidden = true;
   $('#app').innerHTML = html;
   const h = location.hash;

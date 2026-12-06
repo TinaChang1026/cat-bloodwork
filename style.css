@@ -3065,11 +3065,9 @@ small.opt { font-style: normal; font-size: 12px; color: var(--text-2); opacity: 
 .cchip.on { border-color: var(--accent); color: var(--accent-ink); background: var(--icon-bg); }
 .cchip:not(.on) .cd { opacity: .35; }
 .ceReset { display: block; margin: 12px auto 0; padding: 8px 14px; border: 0; background: none; color: var(--accent-ink); font: inherit; font-size: 15px; }
-#hdact .ic { width: 22px; height: 22px; }
 
 /* v463 主選單右上角的設定按鈕＝編輯模式：按鈕打開時是淡藍圓底（像開關）；編輯中畫面只是預覽（清單裡的按鈕不動作）、新增按鈕隱藏 */
 #hdact.emon { background: var(--icon-bg); border-radius: 999px; }
-#hdact .ic { width: 22px; height: 22px; }
 body.emode .fab { display: none; }
 body.emode #app button:not(.cedit button):not(.savebar button):not(#calpick):not(.ceReset):not(.suptabs button) { pointer-events: none; }
 body.emode .catrow.editing, body.emode .catrow.editing * { pointer-events: auto; }
@@ -3088,3 +3086,9 @@ body.emode .catrow.editing, body.emode .catrow.editing * { pointer-events: auto;
 .ovsec.off .ovbody { opacity: .35; }
 /* 首頁編輯模式：左邊拖曳把手 */
 .catrow.editing > .grip { flex: none; color: var(--text-2); display: grid; place-items: center; width: 20px; margin-right: -4px; }
+
+/* v464 右上角設定按鈕（.hdtune）：44×44 觸控範圍、圖示 25px，圖示右緣離畫面邊緣 28px（和標題文字左邊、卡片的 › 同一條線），和標題上下置中 */
+#hdact.hdtune { width: 44px; height: 44px; padding: 0; gap: 0; display: inline-grid; place-items: center; align-self: center; flex-shrink: 0; margin: -3px 4px -3px 0; border-radius: 999px; }
+#hdact[hidden] { display: none; }
+#hdact .ic { width: 22px; height: 22px; }
+#hdact.hdtune .ic { width: 25px; height: 25px; }

@@ -47,12 +47,13 @@ async function viewRecords(q) {
   // 網址沒指定貓咪（從底部選單進來）時：全部＝All，其他＝第一隻貓；在頁面裡換分頁會帶著目前的貓（v437）
   const cur = curCatOf(cats, q.get('cat'), allowAll, sec === 'all' ? 'all' : '');
   const main = secMain(sec);
-  // v437 換貓時保留這頁的篩選（類型、日期、圖表項目與期間）；換主分頁時保留目前選的貓（使用者要求，取代 v260）
+  // v437 換貓時保留這頁的篩選（類型、日期、圖表項目與期間）
+  // v464 換主分頁：手動選了某一隻貓就一直帶著那隻貓；選 All（或沒選）就回到各分頁的預設（全部＝All、其他＝第一隻貓）。離開紀錄後從底部選單進來＝預設
   const keepQ = {}; ['type', 'range', 'from', 'to', 'mode', 'item', 'items', 'ev', 'abn'].forEach(k => { if (q.get(k)) keepQ[k] = q.get(k); });
   const head = catStripHTML(cats, cur, id => recURL({ sec, ...keepQ, cat: id }), allowAll)
-    + `<nav class="mtabs">${REC_MAIN.map(([k, l, s]) => `<a href="${recURL({ sec: s, cat: cur })}" class="${main === k ? 'on' : ''}">${l}</a>`).join('')}</nav>`
-    + (main === 'med' ? subTabs([['visits', '看診紀錄'], ['reports', '檢查報告']], sec, cur)
-      : main === 'ana' ? subTabs([['charts', '血檢'], ['weight', '體重']], sec, cur) : '');
+    + `<nav class="mtabs">${REC_MAIN.map(([k, l, s]) => `<a href="${recURL({ sec: s, cat: q.get('cat') && q.get('cat') !== 'all' && cur !== 'all' ? cur : '' })}" class="${main === k ? 'on' : ''}">${l}</a>`).join('')}</nav>`
+    + (main === 'med' ? subTabs([['visits', '看診紀錄'], ['reports', '檢查報告']], sec, q.get('cat') ? cur : '')
+      : main === 'ana' ? subTabs([['charts', '血檢'], ['weight', '體重']], sec, q.get('cat') ? cur : '') : '');
   if (sec === 'daily' || sec === 'all' || sec === 'abn') return viewLog(q, { head, cat: cur === 'all' ? '' : cur, base: { sec, cat: cur }, mode: sec });
   if (sec === 'visits' || sec === 'vaccines' || sec === 'procs') return viewVisits(cats, cur, head, 'visits');
   if (sec === 'docs') return viewDocs(cats, cur, head);   // v323 疫苗、處置併入看診
