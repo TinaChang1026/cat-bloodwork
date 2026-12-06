@@ -65,7 +65,7 @@ async function viewRecords(q) {
   const from = /^#\/(search|cal|cat\/|rec\?sec=(all|daily|visits|reports|abn|vaccines|procs|docs)|event\/)/.test(q.get('from') || '') ? q.get('from') : '';   // 從日曆、總覽等打開時可以返回
   // 報告詳情、歷次比較是次頁面：不顯示貓咪列與分頁，左上角返回
   if (body.sub) render(body.html + (body.fab ?? fab), { title: body.sub.title, back: from || body.sub.back, action: body.sub.action });
-  else render(await draftBannerHTML(cur) + head + body.html + (body.fab ?? fab), { title: '紀錄', ...(from ? { back: from } : {}) });
+  else render((emOn() ? '' : await draftBannerHTML(cur)) + head + body.html + (body.fab ?? fab), { title: '紀錄', em: !from, ...(from ? { back: from } : {}) });
   body.after?.();
 }
 
@@ -94,7 +94,7 @@ async function viewVisits(cats, cur, head, sec = 'visits') {
   }
   if (list.length) h += '</div>';
   h += `<a class="fab" href="#" id="addvisit">＋ 新增${M.name}</a>`;
-  render(h, { title: '紀錄' });
+  render(h, { title: '紀錄', em: true });
   $('#addvisit').onclick = async ev => {
     ev.preventDefault();
     let id = cur;
@@ -127,15 +127,7 @@ async function viewCalendarPage(q) {
   const body = await tabCalendar(ctx, q);
   const fab = `<a class="fab" href="#" data-logadd="diet" data-cat="${cur === 'all' ? '' : cur}" data-date="${q.get('day') || today()}">＋ 新增紀錄</a>`;
   // v460 右上角齒輪＝日曆的編輯模式（在日曆畫面插入設定，底部取消｜儲存）
-  if (body.edit) {
-    render(head + body.html + `<div class="savebar"><div class="sbbtns"><button type="button" class="btn" id="pdcancel">取消</button><button type="button" class="btn primary" id="pdsave" disabled>儲存</button></div></div>`,
-      { title: '編輯日曆', back: '#/cal' });
-  } else {
-    document.body.classList.remove('caledit');
-    render(head + body.html + (body.fab ?? fab), { title: '日曆', action: { href: '#', icon: 'tune', label: '' } });
-    $('#hdact').setAttribute('aria-label', '日曆設定');
-    $('#hdact').onclick = e => { e.preventDefault(); pdStart(location.hash); navReplace(location.hash + (location.hash.includes('?') ? '&' : '?') + 'edit=1'); };
-  }
+  render(head + body.html + (body.edit ? '' : body.fab ?? fab), { title: '日曆', em: true });   // v463 右上角設定按鈕＝編輯模式（共用 emDecorate）
   body.after?.();
 }
 
@@ -205,6 +197,6 @@ async function viewRecAll(cats, sec, q, head) {
       after = () => { prev?.(); $('#alladd').onclick = async ev => { ev.preventDefault(); const id = await pickCat('新增檢查報告'); if (id) location.hash = `#/report/new?cat=${id}`; }; };
     }
   }
-  render(h, { title: '紀錄' });
+  render(h, { title: '紀錄', em: true });
   after?.();
 }

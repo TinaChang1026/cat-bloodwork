@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v462';
+const APP_VER = 'v463';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -114,13 +114,14 @@ function toast(msg) {
 }
 let objectURLs = [];
 function blobURL(b) { const u = URL.createObjectURL(b); objectURLs.push(u); return u; }
-function render(html, { title = '貓咪', back = null, action = null } = {}) {
+function render(html, opts = {}) {
+  let { title = '貓咪', back = null, action = null } = opts;
   window._formDirty = false;
   if (back) back = backTo(back);
   const old = objectURLs; objectURLs = [];
   setTimeout(() => old.forEach(u => URL.revokeObjectURL(u)), 5000);  // 等舊圖片不再載入再釋放
   $('#title').textContent = title;
-  document.body.classList.remove('caledit');   // v460 日曆編輯模式由 wireCalEdit 再加上
+  document.body.classList.remove('emode');   // v463 編輯模式由 emDecorate 再加上
   const b = $('#back');
   b.onclick = null;   // v273 報告編輯模式會暫時接手返回鍵
   if (back) { b.hidden = false; delete b.dataset.lkh; b.href = back; } else b.hidden = true;
@@ -137,6 +138,7 @@ function render(html, { title = '貓咪', back = null, action = null } = {}) {
   const navOf = /^#\/suppl/.test(h) ? 'supplies' : /^#\/(rec|log|report|event|doc)/.test(h) ? 'log' : /^#\/cal/.test(h) ? 'cal'
     : /^#\/(settings|restore|dups|import)/.test(h) ? 'settings' : 'cats';
   $$('.bottomnav a').forEach(a => a.classList.toggle('on', a.dataset.nav === navOf));
+  if (typeof emDecorate === 'function') emDecorate(opts);   // v463 主選單右上角的設定按鈕＝編輯模式
   requestAnimationFrame(pinBottom);
 }
 // v347 頁面內容不夠高時，頁面最下面的刪除按鈕（.delbtn，面板裡的不算）貼在畫面底部（底部選單或儲存列上方），不停在中間
@@ -317,7 +319,10 @@ function goReplace(url) {
 /* v322 記住目前在瀏覽紀錄的第幾層（history.state.d，分頁的最上層＝0）：取代網址一律用 navReplace（不算新的一層），
    切換底部分頁時先退回最上層再取代，邊緣滑動返回就不會跨到別的分頁 */
 let _histD = 0;
-function navReplace(u) { if (location.hash !== u && !(u === "#/" && !location.hash)) window._repl = true; location.replace(u); }
+function navReplace(u) {
+  // v463 編輯模式中換月份、篩選、分頁等（同一種頁面）保留編輯模式
+  if (!window._emExit && typeof emOn === 'function' && emOn() && emPage(u) && emPage(u) === emPage()) u = emAdd(u);
+  if (location.hash !== u && !(u === "#/" && !location.hash)) window._repl = true; location.replace(u); }
 try { if (history.state && typeof history.state.d === 'number') _histD = history.state.d; else history.replaceState({ ...(history.state || {}), d: 0 }, ''); } catch {}
 // 舊的貓咪分頁網址轉到新位置（v86）：報告／圖表／體重 → 紀錄，日曆 → 日曆，總覽 → 貓咪頁
 function catURL(id, params = {}) {

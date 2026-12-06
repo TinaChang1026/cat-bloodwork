@@ -38,7 +38,7 @@ const PREF_DEF = {
 const HOME_SECS = { stats: '最新體重｜最近檢驗', attn: '需注意的項目', today: '今日紀錄', todo: '近期事項', abn: '最近異常', recent: '最近紀錄' };
 let PREFS = JSON.parse(JSON.stringify(PREF_DEF));
 async function loadPrefs() {
-  if (PD) { if (location.hash.split('?')[0] === PD.path) return; pdRevert(); }   // v451 草稿：同一頁重畫時保留，離開就放棄
+  if (PD) { if (location.hash.split('?')[0] === PD.path || (PD.em && emOn())) return; pdRevert(); }   // v451 草稿：同一頁重畫時保留，離開就放棄
   for (const k of Object.keys(PREF_DEF)) {
     const v = await dbGet('kv', k).catch(() => null);
     PREFS[k] = { ...JSON.parse(JSON.stringify(PREF_DEF[k])), ...(v && typeof v === 'object' && !Array.isArray(v) ? v : {}) };
@@ -81,16 +81,21 @@ function pdRevert() {
   window.applyTheme?.(); window.applyFs?.();
   window._formDirty = false;
 }
-async function pdSave() {
+async function pdCommit() {   // 草稿寫入資料庫（設定頁與 v463 編輯模式共用）
   if (!PD) return;
   const p = PD;
   for (const k of p.touched) {
     if (p.reset.has(k) && JSON.stringify(PREFS[k]) === JSON.stringify(PREF_DEF[k])) await dbDel('kv', k);
     else await dbPut('kv', PREFS[k], k);
   }
-  for (const [k, v] of Object.entries(p.kv)) await tx('kv', 'readwrite', t => t.objectStore('kv').put(v, k), { quiet: true });
+  // 小設定（圖示數字）不觸發自動備份；貓咪順序等會備份的照一般寫入
+  for (const [k, v] of Object.entries(p.kv)) { if (k === 'badgeOn') await tx('kv', 'readwrite', t => t.objectStore('kv').put(v, k), { quiet: true }); else await dbPut('kv', v, k); }
   if ('badgeOn' in p.kv) { if (p.kv.badgeOn) await updateBadge(); else navigator.clearAppBadge?.().catch?.(() => {}); }
   PD = null; window._formDirty = false;
+  return p;
+}
+async function pdSave() {
+  const p = await pdCommit(); if (!p) return;
   toast('已儲存');
   location.hash = backTo(p.back);
 }
@@ -111,12 +116,146 @@ function pdWire() {
 document.addEventListener('click', e => {
   if (!PD || !PD.dirty) return;
   const a = e.target.closest && e.target.closest('a[href^="#"], a[data-lkh]');
-  if (!a || a.id === 'back' || a.closest('.sheet-ov')) return;
-  if (document.body.classList.contains('caledit') && a.closest('#app')) return;   // v460 日曆編輯模式自己處理（換月份、日期保留編輯模式）
+  if (!a || a.id === 'back' || a.id === 'hdact' || a.closest('.sheet-ov')) return;   // v463 右上角設定按鈕自己處理
+  if (document.body.classList.contains('emode') && a.closest('#app') && !a.closest('.cedit')) return;   // v463 編輯模式的預覽連結另外處理
   const to = a.getAttribute('href') || a.dataset.lkh; if (!to || to === location.hash) return;
   e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
   pdLeave(to);
 }, true);
+/* v463 主選單右上角的設定按鈕（tune）＝編輯模式開關（使用者要求：貓咪、紀錄、管理、日曆都有，再點一次回到原本畫面）
+   網址加 edit=1；設定區塊（.cedit 藍色虛線框）插在畫面裡，改了馬上看到實際樣子；底部固定「取消｜儲存」，按儲存才寫入。
+   用設定頁同一套草稿（PD）：PD.em 時換月份、換分頁、換貓咪都保留草稿；離開、取消、再按一次設定按鈕在有修改時先問「放棄這次的修改？」。
+   各頁：render(..., { em: true }) 才顯示按鈕；紀錄、管理的設定區塊由 EM_BLOCKS 插在分頁下方，貓咪首頁、總覽、日曆在自己的畫面裡插入。 */
+const EM_PAGES = [[/^#\/?(\?|$)/, 'home'], [/^#\/cat\/[^/?]+(\?|$)/, 'ov'], [/^#\/rec(\?|$)/, 'rec'], [/^#\/supplies(\?|$)/, 'sup'], [/^#\/cal(\?|$)/, 'cal']];
+const emPage = (h = location.hash || '#/') => (EM_PAGES.find(([re]) => re.test(h)) || [])[1] || '';
+const emOn = () => /[?&]edit=1(&|$)/.test(location.hash);
+const emAdd = u => /[?&]edit=1(&|$)/.test(u) ? u : u + (u.includes('?') ? '&' : '?') + 'edit=1';
+const emExitURL = () => (location.hash || '#/').replace(/([?&])edit=1(&|$)/, (m, p1, p2) => p2 ? p1 : '').replace(/[?&]$/, '') || '#/';
+async function emRerender() { const y = scrollY; await route(); scrollTo(0, y); }
+function emEnter() { pdStart(location.hash); PD.em = true; navReplace(emAdd(location.hash || '#/')); }
+async function emLeave() {
+  if (PD && PD.dirty && !await askConfirm('放棄這次的修改？', { ok: '放棄', cancel: '繼續編輯', danger: true })) return;
+  pdRevert(); window._emExit = true; navReplace(emExitURL()); window._emExit = false;
+}
+async function emSave() {
+  await pdCommit();
+  toast('已儲存'); window._emExit = true; navReplace(emExitURL()); window._emExit = false;
+}
+// 編輯中要先離開這頁（例如點貓咪進資料表單）：有修改時先問
+async function emGo(url) {
+  if (PD && PD.dirty && !await askConfirm('放棄這次的修改？', { ok: '放棄', cancel: '繼續編輯', danger: true })) return;
+  pdRevert(); location.hash = url;
+}
+function emDecorate(opts) {
+  const page = emPage(), ha = $('#hdact');
+  if (!page || !opts.em || !ha) return;
+  const on = emOn();
+  ha.hidden = false; ha.href = '#'; delete ha.dataset.lkh; ha.innerHTML = ic('tune', 'ic-s'); ha.classList.toggle('emon', on);
+  ha.setAttribute('aria-label', on ? '結束編輯' : '設定');
+  ha.onclick = e => { e.preventDefault(); on ? emLeave() : emEnter(); };
+  if (!on) return;
+  if (!PD) pdStart(emExitURL());
+  PD.em = true;
+  document.body.classList.add('emode');
+  const blk = EM_BLOCKS[page]?.();
+  if (blk) {
+    const at = page === 'rec' ? $$('#app > .mtabs, #app > .subtabs').pop() : page === 'sup' ? $('#app > .suptabs') : null;
+    if (at) at.insertAdjacentHTML('afterend', blk.html); else $('#app').insertAdjacentHTML('afterbegin', blk.html);
+    blk.wire?.();
+  }
+  $('#app').insertAdjacentHTML('beforeend', `<div class="savebar"><div class="sbbtns"><button type="button" class="btn" id="pdcancel">取消</button><button type="button" class="btn primary" id="pdsave" ${PD.dirty ? '' : 'disabled'}>儲存</button></div></div>`);
+  $('#pdcancel').onclick = emLeave;
+  $('#pdsave').onclick = emSave;
+  if (PD.dirty) window._formDirty = true;
+}
+// 編輯中：畫面只是預覽。同一種頁面的連結（換月份、日期、分頁、貓咪）保留編輯模式；其他連結不動作（設定區塊裡的連結照常）
+document.addEventListener('click', e => {
+  if (!document.body.classList.contains('emode')) return;
+  const a = e.target.closest && e.target.closest('#app a[href], #app a[data-lkh]');
+  if (!a || a.closest('.cedit, .savebar')) return;
+  e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+  const h = a.getAttribute('href') || a.dataset.lkh || '';
+  if (h.startsWith('#') && h !== '#' && emPage(h) === emPage()) navReplace(emAdd(h));
+}, true);
+// 設定區塊的共用元件
+const emSeg = (attr, list, cur) => `<div class="seg segc themeseg">${list.map(([v, l]) => `<button type="button" ${attr}="${v}" class="${String(cur) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+const emSw = (id, on, label) => `<label class="switch"><input type="checkbox" id="${id}" ${on ? 'checked' : ''} aria-label="${label}"><span></span></label>`;
+const emBlk = (icon, title, rows, cls = '') => `<div class="cedit ${cls}"><div class="cehd">${ic(icon, 'ic-s')}${title}</div>${rows}</div>`;
+const emRow = (lbl, ctl, cls = '') => `<div class="lgrow ${cls}"><span>${lbl}</span>${ctl}</div>`;
+const emLink = (lbl, attrs) => `<a class="cerow" ${attrs}><span>${lbl}</span>${ic('chevr', 'ic-s chevr')}</a>`;
+const emPick = (attr, fn) => $$(`[${attr}]`).forEach(b => b.onclick = () => fn(b.getAttribute(attr)));
+
+const EM_BLOCKS = {
+  // 紀錄：列表顯示（時間、縮圖、醫院名稱）＋這一頁相關的類型與選項
+  rec() {
+    const q = new URLSearchParams(location.hash.split('?')[1] || ''), sec = q.get('sec') || 'all';
+    const here = encodeURIComponent(location.hash), ana = sec === 'charts' || sec === 'weight', med = sec === 'visits' || sec === 'reports';
+    let h = '';
+    if (!ana) h += emBlk('list', '列表顯示', emRow('紀錄時間', emSw('emTime', showTime(), '紀錄時間')) + emRow('附件縮圖', emSw('emThumb', showThumbs(), '附件縮圖'))
+      + emRow('醫院名稱', emSw('emClinic', lsGet(CLINIC_KEY) === '1', '醫院名稱')));
+    if (sec === 'all' || sec === 'daily') h += emBlk('compose', '日常紀錄', emLink('日常紀錄類型', `href="#/settings/evtypes?from=${here}"`) + emLink('標籤選項', 'href="#" data-emopt="daily"'));
+    if (sec === 'abn') h += emBlk('list', '異常紀錄', emLink('異常項目', 'href="#" data-emsym="1"') + emLink('其他標籤選項', 'href="#" data-emopt="abn"'));
+    if (med || ana || sec === 'all') h += emBlk('drop', '檢查報告', emLink('預設參考範圍', `href="#/settings/ranges?from=${here}"`) + emLink('報告項目順序', `href="#/settings/order?from=${here}"`));
+    return { html: h, wire() {
+      const sw = (id, key, v = '1', inv = false) => { const el = $('#' + id); if (el) el.onchange = async e => { pdLS(key, (inv ? !e.target.checked : e.target.checked) ? v : null); await emRerender(); }; };
+      sw('emTime', TIME_KEY); sw('emThumb', THUMB_KEY, '0', true); sw('emClinic', CLINIC_KEY);
+      $$('[data-emopt]').forEach(b => b.onclick = e => { e.preventDefault(); openOptGroups(b.dataset.emopt); });
+      $$('[data-emsym]').forEach(b => b.onclick = e => { e.preventDefault(); openSymEditor(() => emRerender()); });
+    } };
+  },
+  // 管理：物品庫存（快過期提前天數、排列順序、類別、名稱、規格單位）／定期事項（卡片顯示、常用項目）
+  sup() {
+    const q = new URLSearchParams(location.hash.split('?')[1] || ''), here = encodeURIComponent(location.hash);
+    if (q.get('tab') === 'care') {
+      const v = PREFS.careView;
+      return { html: emBlk('cycle', '定期事項', emRow('進度條', emSw('cvProg', v.prog, '進度條')) + emRow('剩餘天數', emSw('cvDays', v.days, '剩餘天數'))
+        + emRow('下次日期', emSw('cvNext', v.next, '下次日期')) + emRow('上次日期', emSw('cvLast', v.last, '上次日期')) + emLink('常用項目', `href="#/supplies/presets?from=${here}"`)),
+        wire() { [['cvProg', 'prog'], ['cvDays', 'days'], ['cvNext', 'next'], ['cvLast', 'last']].forEach(([id, k]) => { $('#' + id).onchange = async e => { await savePref('careView', { [k]: e.target.checked }); await emRerender(); }; }); } };
+    }
+    const p = PREFS.supPrefs;
+    return { html: emBlk('parcel', '物品庫存', emRow('快過期提醒', emSeg('data-emed', [[7, '7 天'], [14, '14 天'], [30, '30 天'], [60, '60 天']], p.expDays))
+      + emRow('排列順序', emSeg('data-emso', [['status', '狀態'], ['name', '名稱'], ['expiry', '效期'], ['stock', '庫存']], p.sort))
+      + emLink('物品類別', `href="#/supplies/cats?from=${here}"`) + emLink('品牌、商品與標籤', `href="#/supplies/names?from=${here}"`) + emLink('規格單位', 'href="#" id="emunits"')),
+      wire() {
+        emPick('data-emed', async v => { await savePref('supPrefs', { expDays: +v }); await emRerender(); });
+        emPick('data-emso', async v => { await savePref('supPrefs', { sort: v }); await emRerender(); });
+        $('#emunits').onclick = e => { e.preventDefault(); openUnitCats(); };
+      } };
+  },
+};
+// 紀錄的標籤選項：列出這一頁的各組標籤，點了開原本的編輯面板（面板裡有自己的取消｜儲存）
+function openOptGroups(which) {
+  const list = logOptGroups().filter(([g]) => which === 'abn' ? /^symptom\./.test(g) && g !== 'symptom.tags' : !/^symptom\./.test(g));
+  const ov = document.createElement('div');
+  ov.className = 'sheet-ov';
+  ov.innerHTML = `<div class="sheet" role="dialog" aria-label="標籤選項"><div class="grab"></div><h2 style="margin:0 0 12px">標籤選項</h2>
+    <div class="setlist">${list.map(([g, l, icn]) => `<button type="button" class="setrow" data-og="${g}" data-ol="${esc(l)}"><span class="seti">${icOf(icn)}</span><span class="settx"><b>${esc(l)}</b><small>${esc(optGet(g).opts.slice(0, 5).join('、'))}${optGet(g).opts.length > 5 ? '…' : ''}</small></span>${ic('chevr', 'ic-s chevr')}</button>`).join('')}</div>
+    <div class="btnrow cbar"><button type="button" class="btn block" data-a="cancel">關閉</button></div></div>`;
+  document.body.appendChild(ov);
+  requestAnimationFrame(() => ov.classList.add('on'));
+  const close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
+  ov.addEventListener('click', e => {
+    if (e.target === ov || e.target.closest('[data-a=cancel]')) return close();
+    const b = e.target.closest('[data-og]'); if (!b) return;
+    close(); openOptEditor(b.dataset.og, b.dataset.ol, () => emRerender());
+  });
+}
+// 規格單位：每個類別一列，點了開原本的單位選擇面板
+function openUnitCats() {
+  const ov = document.createElement('div');
+  ov.className = 'sheet-ov';
+  ov.innerHTML = `<div class="sheet" role="dialog" aria-label="規格單位"><div class="grab"></div><h2 style="margin:0 0 12px">規格單位</h2>
+    <div class="setlist">${SUPPLY_CATS.map(c => `<button type="button" class="setrow" data-uc="${c.k}"><span class="seti">${icOf(c.icon)}</span><span class="settx"><b>${esc(c.label)}</b><small>${esc(specUnitsOf(c.k).join(' '))}</small></span>${ic('chevr', 'ic-s chevr')}</button>`).join('')}</div>
+    <div class="btnrow cbar"><button type="button" class="btn block" data-a="cancel">關閉</button></div></div>`;
+  document.body.appendChild(ov);
+  requestAnimationFrame(() => ov.classList.add('on'));
+  const close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
+  ov.addEventListener('click', e => {
+    if (e.target === ov || e.target.closest('[data-a=cancel]')) return close();
+    const b = e.target.closest('[data-uc]'); if (!b) return;
+    close(); openUnitPicker(b.dataset.uc, () => emRerender());
+  });
+}
 const prefSwitch = (id, on, title, sub, icon) => `<div class="setrow"><span class="seti">${ic(icon)}</span><span class="settx"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span>
   <label class="switch"><input type="checkbox" id="${id}" ${on ? 'checked' : ''} aria-label="${title}"><span></span></label></div>`;
 const prefSeg = (attr, list, cur) => `<div class="seg segc themeseg">${list.map(([k, l]) => `<button type="button" ${attr}="${k}" class="${String(k) === String(cur) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
@@ -149,34 +288,6 @@ function openTodayPicker(list, cur, onSave) {
   });
 }
 // 貓咪首頁：區塊顯示、順序、筆數、今日紀錄的類型（所有貓咪共用）
-async function viewHomeSettings() {
-  pdStart('#/settings');
-  const h = PREFS.homeCfg;
-  // v406 和「新增日常紀錄」完全同一份清單與順序（上廁所一格、自己新增的格子也在）
-  const today = todayKeys(h.today);
-  const daily = pickTypes().filter(t => !t.hidden && t.k !== 'visit');
-  today.forEach(k => { if (!daily.some(t => t.k === k) && todayTypeOf(k)) daily.push(todayTypeOf(k)); });   // 已選但現在隱藏的照樣列在最後，才取消得掉
-  render(`<p class="muted small" style="margin:4px 4px 10px">所有貓咪的首頁共用這個設定。長按 ${ic('grip')} 拖曳調整順序。基本資料固定在最上面。</p>
-    <div class="setlist" id="hsecs">${h.order.map(k => `<div class="setrow hsec" data-id="${k}"><span class="grip" aria-hidden="true">${ic('grip')}</span><span class="settx"><b>${HOME_SECS[k]}</b></span>
-      <label class="switch"><input type="checkbox" data-hs="${k}" ${h.hidden.includes(k) ? '' : 'checked'} aria-label="${HOME_SECS[k]}"><span></span></label></div>`).join('')}</div>
-    <div class="sethd">今日紀錄顯示的類型</div>
-    <div class="setlist tdbox" id="tdbox" role="button" tabindex="0"><div class="tdprev" id="tdprev">${tdPreview(today)}</div>
-      <div class="setrow tdmore"><span class="settx"><b>更改顯示的類型</b><small>最多 4 個</small></span>${ic('chevr', 'ic-s chevr')}</div></div>
-    <div class="sethd">顯示筆數</div>
-    <div class="setlist">
-      <div class="setrow"><span class="settx"><b>近期事項</b></span></div><div class="setbtn" style="padding-top:0">${prefSeg('data-tn', [[3, '3 筆'], [5, '5 筆'], [10, '10 筆']], h.todoN)}</div>
-      <div class="setrow"><span class="settx"><b>最近紀錄</b></span></div><div class="setbtn" style="padding-top:0">${prefSeg('data-rn', [[3, '3 筆'], [5, '5 筆'], [10, '10 筆']], h.recentN)}</div>
-    </div>
-    <p style="text-align:center;margin-top:18px"><button type="button" class="linkbtn" id="hreset">恢復預設配置</button></p>${pdBar()}`, { title: '貓咪首頁', back: '#/settings' });
-  pdWire();
-  enableReorder($('#hsecs'), async ids => { await savePref('homeCfg', { order: ids }); }, '.hsec');
-  $$('[data-hs]').forEach(x => x.onchange = async () => { const k = x.dataset.hs, hid = PREFS.homeCfg.hidden.filter(y => y !== k); if (!x.checked) hid.push(k); await savePref('homeCfg', { hidden: hid }); });
-  $('#tdbox').onclick = () => openTodayPicker(daily, todayKeys(PREFS.homeCfg.today), async l => { await savePref('homeCfg', { today: l }); $('#tdprev').innerHTML = tdPreview(l); });
-  prefPick('data-tn', v => savePref('homeCfg', { todoN: +v }));
-  prefPick('data-rn', v => savePref('homeCfg', { recentN: +v }));
-  $('#hreset').onclick = async () => { await resetPref('homeCfg'); toast('已恢復預設，按「儲存」後生效'); goReplace(location.hash); };
-}
-
 // 紀錄偏好：類型、各組選項、列表顯示
 function logOptGroups() {
   const out = [];
@@ -189,83 +300,21 @@ function logOptGroups() {
   if (optGet('deworm.route')) out.push(['deworm.route', `${evType('deworm').label} · 方式`, evType('deworm').icon]);
   return out.filter((x, i, a) => a.findIndex(y => y[0] === x[0]) === i);
 }
-function viewRecSettings() {
-  pdStart('#/settings');
-  const F = '%23%2Fsettings%2Frec';
-  render(`<div class="setlist" style="margin-top:14px">
-      ${setRow({ href: '#/settings/evtypes?from=' + F, icon: 'compose', title: '日常紀錄類型', sub: '名稱、圖案、順序、隱藏、刪除、自己新增' })}
-    </div>
-    <div class="sethd">選項</div>
-    <p class="muted small" style="margin:-2px 6px 8px">紀錄面板裡的標籤：新增、改名、排序、標示異常；清潔項目可以標示「共用」（家裡共用環境的項目，每隻貓的紀錄都看得到）。已記錄的紀錄不會改變。</p>
-    <div class="setlist">${logOptGroups().map(([g, l, icn]) => `<button type="button" class="setrow" data-og="${g}" data-ol="${esc(l)}"><span class="seti">${icOf(icn)}</span><span class="settx"><b>${esc(l)}</b><small>${esc(optGet(g).opts.slice(0, 5).join('、'))}${optGet(g).opts.length > 5 ? '…' : ''}</small></span><span class="chev">${ic('chevr')}</span></button>`).join('')}</div>
-    <div class="sethd">列表顯示</div>
-    <div class="setlist">
-      ${prefSwitch('timeOn', showTime(), '顯示紀錄時間', '在紀錄列表的每一筆右上角顯示幾點幾分', 'clock')}
-      ${prefSwitch('thumbOn', showThumbs(), '顯示附件縮圖', '在紀錄列表顯示照片預覽', 'photo')}
-      ${prefSwitch('clinicOn', lsGet(CLINIC_KEY) === '1', '顯示醫院名稱', '在檢查報告列表、報告詳情與日曆顯示醫院名稱', 'hospital')}
-    </div>
-    <p class="muted small setfoot">列表顯示只存在這支手機。</p>${pdBar()}`, { title: '紀錄偏好', back: '#/settings' });
-  pdWire();
-  $$('[data-og]').forEach(b => b.onclick = () => openOptEditor(b.dataset.og, b.dataset.ol, () => goReplace(location.hash)));
-  const ls = (k, on, v = '1') => pdLS(k, on ? v : null);
-  $('#timeOn').onchange = e => ls(TIME_KEY, e.target.checked);
-  $('#thumbOn').onchange = e => ls(THUMB_KEY, !e.target.checked, '0');
-  $('#clinicOn').onchange = e => ls(CLINIC_KEY, e.target.checked);
-}
-
 // 日曆偏好
 const lgGapOf = c => { const g = +(c && c.lgGap); return Number.isFinite(g) && c.lgGap != null ? Math.min(30, Math.max(14, g)) : 14; };
 // 管理偏好：物品庫存、定期事項
-function viewSupSettings() {
-  pdStart('#/settings');
-  const p = PREFS.supPrefs, F = '%23%2Fsettings%2Fsup';
-  render(`<div class="setlist" style="margin-top:14px">
-      ${setRow({ href: '#/supplies/cats?from=' + F, icon: 'parcel', title: '物品類別', sub: '名稱、圖案、預設單位、順序' })}
-      ${setRow({ href: '#/supplies/names?from=' + F, icon: 'compose', title: '品牌、商品與標籤', sub: '改名、整理標籤' })}
-    </div>
-    <div class="sethd">規格單位</div>
-    <div class="setlist">${SUPPLY_CATS.map(c => setRow({ id: 'su-' + c.k, icon: c.icon, title: c.label, sub: esc(specUnitsOf(c.k).join(' ')) })).join('')}</div>
-    <div class="sethd">效期提醒</div>
-    <div class="setlist"><div class="setrow"><span class="seti">${ic('clock')}</span><span class="settx"><b>提前幾天提醒</b><small>有效期限剩這麼多天時標示快到期</small></span></div>
-      <div class="setbtn" style="padding-top:0">${prefSeg('data-ed', [[7, '7 天'], [14, '14 天'], [30, '30 天'], [60, '60 天']], p.expDays)}</div></div>
-    <div class="sethd">排列順序</div>
-    <div class="setlist"><div class="setbtn">${prefSeg('data-so', [['status', '需注意優先'], ['name', '名稱'], ['expiry', '效期'], ['stock', '庫存少的']], p.sort)}</div></div>
-    <p class="muted small setfoot">補貨門檻、規格、效期等個別設定在每個物品的編輯頁修改。</p>${pdBar()}`, { title: '物品庫存', back: '#/settings' });
-  pdWire();
-  SUPPLY_CATS.forEach(c => { const r = document.getElementById('su-' + c.k); if (r) r.onclick = () => openUnitPicker(c.k, () => goReplace(location.hash)); });
-  prefPick('data-ed', v => savePref('supPrefs', { expDays: +v }));
-  prefPick('data-so', v => savePref('supPrefs', { sort: v }));
-}
-function viewCareSettings() {
-  pdStart('#/settings');
-  const v = PREFS.careView, F = '%23%2Fsettings%2Fcare';
-  render(`<div class="setlist" style="margin-top:14px">
-      ${setRow({ href: '#/supplies/presets?from=' + F, icon: 'cycle', title: '常用項目', sub: '新增定期事項時的常用項目與預設天數' })}
-    </div>
-    <div class="sethd">卡片顯示</div>
-    <div class="setlist">
-      ${prefSwitch('cvProg', v.prog, '週期進度條', '', 'chart')}
-      ${prefSwitch('cvDays', v.days, '剩餘天數', '右上角的「剩餘 N 天」', 'clock')}
-      ${prefSwitch('cvNext', v.next, '下次日期', '', 'calendar')}
-      ${prefSwitch('cvLast', v.last, '上次日期', '', 'check')}
-    </div>
-    <p class="muted small setfoot">事項的名稱、圖案、週期、提醒方式在每個事項的編輯頁修改。</p>${pdBar()}`, { title: '定期事項', back: '#/settings' });
-  pdWire();
-  [['cvProg', 'prog'], ['cvDays', 'days'], ['cvNext', 'next'], ['cvLast', 'last']].forEach(([id, k]) => { $('#' + id).onchange = e => savePref('careView', { [k]: e.target.checked }); });
-}
-
 async function viewSettings(sub, q = new URLSearchParams()) {
-  if (sub === 'home') return viewHomeSettings();
-  if (sub === 'rec') return viewRecSettings();
+  // v463 貓咪首頁、紀錄偏好、物品庫存、定期事項、類型與常用項目搬到各主選單右上角設定按鈕的編輯模式；舊網址轉過去
+  if (sub === 'home') { const cs = sortCats(await dbAll('cats')); return goReplace(cs.length ? `#/cat/${cs[0].id}?edit=1` : '#/'); }
+  if (sub === 'rec' || sub === 'lists') return goReplace('#/rec?sec=daily&edit=1');
   if (sub === 'cal') return goReplace('#/cal?edit=1');   // v462 日曆偏好頁拿掉，設定在日曆右上角的編輯模式
-  if (sub === 'sup') return viewSupSettings();
-  if (sub === 'care') return viewCareSettings();
+  if (sub === 'sup') return goReplace('#/supplies?edit=1');
+  if (sub === 'care') return goReplace('#/supplies?tab=care&edit=1');
   if (sub === 'backup') return viewBackupSettings();
-  if (sub === 'ranges') return viewRangeSettings();
-  if (sub === 'order') return viewOrderSettings();
+  if (sub === 'ranges') return viewRangeSettings(q);
+  if (sub === 'order') return viewOrderSettings(q);
   if (sub === 'evtypes') return viewEvTypes(q);
   if (sub === 'display') return viewDisplaySettings();
-  if (sub === 'lists') return viewListSettings();
   if (sub === 'lab') return viewLabSettings();
   if (sub === 'data') return viewDataSettings();
   if (sub === 'ocrtest') return viewOcrTest();
@@ -297,14 +346,6 @@ async function viewSettings(sub, q = new URLSearchParams()) {
     <div class="setlist">
       ${setRow({ href: '#/settings/display', icon: 'contrast', title: '顯示與外觀', sub: '外觀、文字大小、開啟時的畫面、體重單位',
         right: `<span class="setval">${{ light: '淺色', dark: '深色' }[curTheme()] || '自動'}</span>` })}
-      ${setRow({ href: '#/settings/home', icon: 'cat', title: '貓咪首頁', sub: '顯示哪些區塊、排列順序' })}
-      ${setRow({ href: '#/settings/rec', icon: 'notebook', title: '紀錄偏好', sub: '紀錄類型、標籤選項、列表顯示' })}
-    </div>
-
-    <div class="sethd">管理</div>
-    <div class="setlist">
-      ${setRow({ href: '#/settings/sup', icon: 'parcel', title: '物品庫存', sub: '類別、效期提醒、排列順序' })}
-      ${setRow({ href: '#/settings/care', icon: 'cycle', title: '定期事項', sub: '常用項目、卡片顯示' })}
     </div>
 
     <div class="sethd">通知與提醒</div>
@@ -316,7 +357,7 @@ async function viewSettings(sub, q = new URLSearchParams()) {
     <div class="setlist">
       ${setRow({ href: '#/settings/backup', icon: 'cloud', title: '自動備份', sub: linked ? '資料有變動、開啟 app 時自動備份' : '尚未設定',
         right: `<span class="setval">${linked ? 'Dropbox' : '未連結'}</span>` })}
-      ${setRow({ href: '#/settings/lab', icon: 'list', title: '檢驗報告與辨識', sub: '參考範圍、項目順序、照片辨識引擎' })}
+      ${setRow({ href: '#/settings/lab', icon: 'viewfinder', title: '照片辨識', sub: '辨識引擎' })}
       ${setRow({ href: '#/settings/data', icon: 'folder', title: '資料管理', sub: '備份檔、最近刪除、儲存空間、整理', right: nTrash ? `<span class="setval">最近刪除 ${nTrash}</span>` : '' })}
     </div>
 
@@ -332,28 +373,13 @@ async function viewSettings(sub, q = new URLSearchParams()) {
   $('#wipe').onclick = wipeAllData;
   if (s.notice) setTimeout(() => dbxSave({ notice: null }), 1000);
 }
-// v282 設定第二層：類型與常用項目、檢驗報告、資料管理
-function viewListSettings() {
-  const F = '%23%2Fsettings%2Flists';
-  render(`<div class="setlist" style="margin-top:14px">
-      ${setRow({ href: '#/settings/evtypes?from=' + F, icon: 'compose', title: '日常紀錄類型', sub: '名稱、圖案、順序、隱藏不用的' })}
-      ${setRow({ href: '#/supplies/cats?from=' + F, icon: 'parcel', title: '物品類別', sub: '物品庫存的類別名稱、圖案、預設單位、順序' })}
-      ${setRow({ href: '#/supplies/presets?from=' + F, icon: 'cycle', title: '定期事項常用項目', sub: '新增定期事項時的常用項目與預設天數' })}
-    </div>
-    <p class="muted small setfoot">選擇圖案時的「常用」圖案，在選擇圖案面板裡按「編輯」調整。</p>`, { title: '類型與常用項目', back: '#/settings' });
-}
 async function viewLabSettings() {
   pdStart('#/settings');
   const eng = (PD && 'ocrEngine' in PD.kv ? PD.kv.ocrEngine : null) || (await dbGet('kv', 'ocrEngine').catch(() => null)) || 'p6s';
   render(`<div class="setlist" style="margin-top:14px">
-      ${setRow({ href: '#/settings/ranges', icon: 'list', title: '預設參考範圍', sub: '報告沒寫範圍時用的下限、上限與自訂項目' })}
-      ${setRow({ href: '#/settings/order', icon: 'list', title: '報告項目順序', sub: '報告詳情與歷次比較的分段與排列順序' })}
-    </div>
-    <div class="sethd">照片辨識</div>
-    <div class="setlist">
       <div class="setrow"><span class="seti">${ic('viewfinder')}</span><span class="settx"><b>辨識引擎</b><small id="ocrCached">在手機上辨識，照片不會上傳</small></span></div>
       <div class="setbtn" style="padding-top:0"><select id="ocrEng" class="kindsel" style="width:100%">${Object.entries(OCR_ENGINES).map(([k, l]) => `<option value="${k}" ${k === eng ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-    </div>${pdBar()}`, { title: '檢驗報告', back: '#/settings' });
+    </div>${pdBar()}`, { title: '照片辨識', back: '#/settings' });
   pdWire();
   const showCached = async k => { const el = $('#ocrCached'); if (!el) return; el.textContent = k === 'tess' ? '在手機上辨識，照片不會上傳' : (await modelCached(k)) ? '模型已存在手機裡，可以離線辨識' : '第一次辨識時會下載模型'; };
   showCached(eng);
@@ -466,7 +492,8 @@ async function viewBackupSettings() {
 }
 
 // v249 報告項目順序：長按拖曳調整（段落標題也能拖），存在 kv repOrder
-async function viewOrderSettings() {
+const labBack = q => /^#\/rec/.test(q?.get?.('from') || '') ? q.get('from') : '#/rec?sec=reports&edit=1';   // v463 從紀錄的編輯模式進來
+async function viewOrderSettings(q) {
   const items = await getItems(), order = REP_ORDER.slice();
   const lbl = x => { if (x.startsWith('x:')) { const c = x.slice(2); return [c, (ORDER_X[c] || '') + '（其他項目）']; }
     const it = items.find(i => i.key === x); return [/^(NEU|LYM|MONO|EOS|BASO)P$/.test(x) ? '%' + x.slice(0, -1) : it.abbr, it.name]; };
@@ -479,7 +506,7 @@ async function viewOrderSettings() {
       ? `<div class="ordrow ordhd" data-id="${esc(x)}">${esc(x.slice(1))}</div>`
       : (([a, b]) => `<div class="ordrow" data-id="${esc(x)}"><b>${esc(a)}</b><small class="muted">${esc(b)}</small><span class="ordgrip"></span></div>`)(lbl(x))).join('')}</div>
     <div class="btnrow" style="margin-bottom:16px"><button id="ordreset" class="btn tint">還原預設順序</button></div>
-  `, { title: '報告項目順序', back: '#/settings/lab' });
+  `, { title: '報告項目順序', back: labBack(q) });
   $('#tpldef').onclick = () => openTplPicker(TPL_NOW, async ids => { await dbPut('kv', ids, 'repTpl'); TPL_NOW = ids.length ? ids : TPL_DEF; toast('已更改預設格式'); viewOrderSettings(); });
   enableReorder($('#ordl'), async ids => { await dbPut('kv', ids, 'repOrder'); REP_ORDER = mergeOrder(ids, items); toast('已儲存順序'); }, '.ordrow');
   $('#ordreset').onclick = async () => {
@@ -488,7 +515,7 @@ async function viewOrderSettings() {
   };
 }
 // 預設參考範圍次頁面
-async function viewRangeSettings() {
+async function viewRangeSettings(q) {
   const items = await getItems();
   const rows = GROUPS.map(g => {
     const gi = items.filter(i => i.group === g);
@@ -516,7 +543,7 @@ async function viewRangeSettings() {
         <button class="btn block tint">新增項目</button>
       </form></div>
     <p class="muted small" style="text-align:center;margin-top:24px">預設範圍僅供參考，請以檢驗報告與獸醫判讀為準。</p>
-  `, { title: '預設參考範圍', back: '#/settings/lab' });
+  `, { title: '預設參考範圍', back: labBack(q) });
   const collect = () => items.map(i => {
     const row = $(`.irow[data-key="${CSS.escape(i.key)}"]`);
     return row && $('.lo', row) ? { ...i, lo: numOrNull($('.lo', row).value.trim()), hi: numOrNull($('.hi', row).value.trim()) } : i;

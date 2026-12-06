@@ -4,7 +4,7 @@
 /* ================= 首頁：貓咪列表 ================= */
 // 首頁：q 有 edit=1 時是「編輯資料」模式，點貓咪直接進資料表單
 async function viewHome(q = new URLSearchParams()) {
-  const editing = q.get('edit') === '1';
+  const editing = emOn();   // v463 右上角設定按鈕＝編輯模式（取代列表下方的「編輯資料／完成」）
   const cats = await dbAll('cats');
   sortCats(cats);
   const cards = [], wu = await weightUnit();
@@ -14,7 +14,7 @@ async function viewHome(q = new URLSearchParams()) {
     const sub = [c.breed, ageTxt(c.birthday)].filter(Boolean).join(' · ');
     // 首頁只放基本資料：照片、名字、性別、品種・年齡、最新體重（日期在貓咪頁的體重分頁）
     // 編輯模式不用連結：iPhone 長按連結會跳出網址預覽（會看到網站網址），改成一般區塊、點了再換頁
-    cards.push(`${editing ? `<div class="catrow editing" role="button" tabindex="0" data-id="${c.id}" data-href="#/cat/${c.id}/edit?from=home">` : `<a class="catrow" href="${catURL(c.id)}">`}${avatarHTML(c, 64, true)}<div class="cr-main">
+    cards.push(`${editing ? `<div class="catrow editing" role="button" tabindex="0" data-id="${c.id}" data-href="#/cat/${c.id}/edit?from=home">${cats.length > 1 ? `<span class="grip" aria-hidden="true">${ic('grip')}</span>` : ''}` : `<a class="catrow" href="${catURL(c.id)}">`}${avatarHTML(c, 64, true)}<div class="cr-main">
         <b class="cr-name">${esc(c.name)}</b>
         ${c.sex ? `<span>${esc(sexTxt(c.sex))}</span>` : ''}
         ${sub ? `<span>${esc(sub)}</span>` : ''}
@@ -36,14 +36,12 @@ async function viewHome(q = new URLSearchParams()) {
     </a>` : '';
   // 列表下方：編輯資料／完成；新增貓咪改成右下角的藍色浮動按鈕（和「新增報告」一樣）
   const srch = !editing && cats.length ? `<a class="srentry" href="#/search">${ic('search', 'ic-s')}<span>搜尋</span></a>` : '';   // v332 全 app 搜尋入口
-  const top = editing ? `<div class="muted small edithint">點選要編輯的貓咪${cats.length > 1 ? '，長按拖曳可以調整順序' : ''}</div>` : await draftBannerHTML() + dbxCard + alertCard;
+  const top = editing ? '' : await draftBannerHTML() + dbxCard + alertCard;
   render(srch + top + (cards.length ? `<div class="catlist${editing ? ' editlist' : ''}">${cards.join('')}</div>` : `<div class="empty"><div class="big">${ic('cat')}</div>還沒有貓咪資料<br>按右下角「新增貓咪」開始</div>`)
-    + (cards.length ? (editing ? `<a class="addcat" href="#/">完成</a>` : `<a class="addcat" href="#/?edit=1">${ic('pencil', 'ic-s')} 編輯資料</a>`) : '')
-    + `<a class="fab" href="#/cat/new">＋ 新增貓咪</a>`, { title: editing ? '編輯資料' : '貓咪' });
-  if (editing) $('.catlist')?.addEventListener('click', e => { const r = e.target.closest('.catrow[data-href]'); if (r) location.hash = r.dataset.href; });
-  if (editing && cats.length > 1) enableReorder($('.catlist'), async ids => {
-    await dbPut('kv', ids, 'catOrder'); CAT_ORDER = ids; toast('已調整順序');
-  }, '.catrow[data-id]');
+    + `<a class="fab" href="#/cat/new">＋ 新增貓咪</a>`, { title: '貓咪', em: cards.length > 0 });
+  // 編輯模式：點貓咪進資料表單（有未儲存的順序先問）、長按拖曳調整順序（按「儲存」才寫入）
+  if (editing) $('.catlist')?.addEventListener('click', e => { const r = e.target.closest('.catrow[data-href]'); if (r) emGo(r.dataset.href); });
+  if (editing && cats.length > 1) enableReorder($('.catlist'), async ids => { CAT_ORDER = ids; pdKV('catOrder', ids); }, '.catrow[data-id]');
 }
 
 /* ================= 貓咪資料表單 ================= */
@@ -222,7 +220,7 @@ async function viewCat(id, q) {
       <span class="infomore">基本資料 ›</span></a>
     `;
   const body = await tabOverview(ctx, q);
-  render(await draftBannerHTML(c.id) + head + body.html + (body.fab ?? ''), { title: c.name, back: '#/', action: { href: '#/settings/home', label: '編輯', icon: 'pencil' }   /* v413 編輯總覽畫面；貓咪資料在「基本資料 › 編輯」 */ });
+  render((emOn() ? '' : await draftBannerHTML(c.id)) + head + body.html + (body.fab ?? ''), { title: c.name, back: '#/', em: true   /* v463 右上角設定按鈕＝總覽的編輯模式（取代 v413 的「編輯」→ 設定 → 貓咪首頁） */   /* v413 編輯總覽畫面；貓咪資料在「基本資料 › 編輯」 */ });
   body.after?.();
 }
 
@@ -387,10 +385,19 @@ async function tabOverview(ctx) {
   h += `<div class="sec row-between"><span>最近紀錄</span><a href="${catURL(cat.id, { tab: 'calendar' })}">日曆 ›</a></div>
     ${recent.length ? `<div class="card ovlist">${recent.map(eventRow).join('')}</div>` : ovLine('還沒有其他紀錄')}`;
   put('recent');
-  h = cfg.order.filter(k => !cfg.hidden.includes(k)).map(k => parts[k] || '').join('');
+  const edit = emOn();
+  // v463 編輯模式：所有區塊都列出（隱藏的變淡），每一區上方一條設定列：拖曳把手、名稱、顯示開關；今日紀錄可改類型、近期事項與最近紀錄可改筆數
+  if (edit) {
+    const nSeg = (k, cur) => emSeg(`data-emn="${k}" data-v`, [[3, '3 筆'], [5, '5 筆'], [10, '10 筆']], cur);
+    const extra = { today: emRow('顯示類型', `<button type="button" class="btn tint sm" id="emToday">更改類型</button>`), todo: emRow('顯示筆數', nSeg('todoN', cfg.todoN || 3)), recent: emRow('顯示筆數', nSeg('recentN', cfg.recentN || 3)) };
+    h = `<div id="ovsecs">${cfg.order.map(k => `<div class="ovsec${cfg.hidden.includes(k) ? ' off' : ''}" data-id="${k}">
+      <div class="cedit ovbar"><div class="ovbarhd"><span class="grip" aria-hidden="true">${ic('grip')}</span><b>${HOME_SECS[k]}</b>${emSw('hs-' + k, !cfg.hidden.includes(k), HOME_SECS[k])}</div>${extra[k] || ''}</div>
+      <div class="ovbody">${parts[k] || ''}</div></div>`).join('')}</div><button type="button" class="ceReset" id="ovReset">恢復預設</button>`;
+  } else h = cfg.order.filter(k => !cfg.hidden.includes(k)).map(k => parts[k] || '').join('');
   return {
     html: h,
     after() {
+      if (edit) wireOvEdit();
       drawMinis(ctx);
       const b = $('#ics'); if (b) b.onclick = () => downloadICS(`${cat.name} 血檢`, due, brandName() + '提醒');
       $$('[data-caredone]').forEach(x => x.onclick = async () => { const s = await dbGet('supplies', x.dataset.caredone); if (s) openCareDone(s, () => route()); });
@@ -687,4 +694,23 @@ function openPedFill(found, f) {
     close();
     toast(`已填入 ${ks.length} 項，請核對後按「儲存」`);
   };
+}
+
+// v463 貓咪總覽的編輯模式（原本「設定 → 貓咪首頁」的內容）：區塊順序、顯示、今日紀錄類型、筆數；按底部「儲存」才寫入
+function wireOvEdit() {
+  enableReorder($('#ovsecs'), async ids => { await savePref('homeCfg', { order: ids }); }, '.ovsec');
+  $$('[id^="hs-"]').forEach(x => x.onchange = async () => {
+    const k = x.id.slice(3), hid = PREFS.homeCfg.hidden.filter(y => y !== k);
+    if (!x.checked) hid.push(k);
+    await savePref('homeCfg', { hidden: hid });
+    x.closest('.ovsec').classList.toggle('off', !x.checked);
+  });
+  $$('[data-emn]').forEach(b => b.onclick = async () => { await savePref('homeCfg', { [b.dataset.emn]: +b.dataset.v }); await emRerender(); });
+  const tb = $('#emToday');
+  if (tb) tb.onclick = () => {
+    const keys = todayKeys(PREFS.homeCfg.today), daily = pickTypes().filter(t => !t.hidden && t.k !== 'visit');
+    keys.forEach(k => { if (!daily.some(t => t.k === k) && todayTypeOf(k)) daily.push(todayTypeOf(k)); });
+    openTodayPicker(daily, keys, async l => { await savePref('homeCfg', { today: l }); await emRerender(); });
+  };
+  $('#ovReset').onclick = async () => { await resetPref('homeCfg'); await emRerender(); };
 }

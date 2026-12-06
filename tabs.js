@@ -306,26 +306,9 @@ function lgCenter(el) {
 }
 addEventListener('resize', () => $$('.callegend').forEach(lgCenter));
 
-// v460 日曆的編輯模式（使用者要求：右上角齒輪＝打開編輯開關，直接在日曆畫面插入設定，邊改邊看實際樣子）
-// 用設定頁同一套草稿（PD）：改的時候只改記憶體，按「儲存」才寫入；取消、返回、邊緣滑動返回在有修改時先問
-const calExitURL = () => location.hash.replace(/([?&])edit=1(&|$)/, (m, p1, p2) => p2 ? p1 : '').replace(/[?&]$/, '');
-async function calRerender() { const y = scrollY; await route(); scrollTo(0, y); }
-async function calEditLeave() {
-  if (PD && PD.dirty && !await askConfirm('放棄這次的修改？', { ok: '放棄', cancel: '繼續編輯', danger: true })) return;
-  pdRevert(); navReplace(calExitURL());
-}
-async function calEditSave() {
-  if (PD && PD.touched.has('calCfg')) {
-    if (PD.reset.has('calCfg') && JSON.stringify(PREFS.calCfg) === JSON.stringify(PREF_DEF.calCfg)) await dbDel('kv', 'calCfg');
-    else await dbPut('kv', PREFS.calCfg, 'calCfg');
-  }
-  PD = null; window._formDirty = false;
-  toast('已儲存'); navReplace(calExitURL());
-}
+// v460 日曆的編輯模式（v463 改用共用的編輯模式 emDecorate：右上角設定按鈕、取消｜儲存、草稿）：這裡只接設定區塊的控制
 function wireCalEdit() {
-  if (!PD) pdStart(calExitURL());
-  document.body.classList.add('caledit');
-  const set = async patch => { await savePref('calCfg', patch); await calRerender(); };
+  const set = async patch => { await savePref('calCfg', patch); await emRerender(); };
   $$('[data-ck]').forEach(b => b.onclick = () => set({ [b.dataset.ck]: /^\d+$/.test(b.dataset.v) ? +b.dataset.v : b.dataset.v }));
   $$('[data-cg]').forEach(b => b.onclick = () => {
     const k = b.dataset.cg, on = PREFS.calCfg.show.includes(k), l = PREFS.calCfg.show.filter(x => x !== k);
@@ -337,15 +320,5 @@ function wireCalEdit() {
   const gap = $('#ceGap'), lg = $('.callegend');
   gap.oninput = () => { if (lg) { lg.style.setProperty('--lggap', (30 - gap.value) + 'px'); lgCenter(lg); } };
   gap.onchange = () => savePref('calCfg', { lgGap: 30 - gap.value });
-  $('#ceReset').onclick = async () => { await resetPref('calCfg'); await calRerender(); };
-  $('#back').onclick = ev => { ev.preventDefault(); ev.stopPropagation(); calEditLeave(); };
-  $('#pdcancel').onclick = calEditLeave;
-  $('#pdsave').onclick = calEditSave;
-  if (PD && PD.dirty) { window._formDirty = true; $('#pdsave').disabled = false; }
-  // 編輯時日曆只是預覽：換月份、點日期照常（保留編輯模式），其他連結與按鈕不動作
-  $$('#app a[href]').forEach(a => {
-    if (a.closest('.cedit')) return;
-    const h = a.getAttribute('href') || '';
-    a.onclick = e => { e.preventDefault(); e.stopPropagation(); if (/^#\/cal\b/.test(h)) navReplace(h + (h.includes('?') ? '&' : '?') + 'edit=1'); };
-  });
+  $('#ceReset').onclick = async () => { await resetPref('calCfg'); await emRerender(); };
 }

@@ -33,7 +33,7 @@ async function viewDocs(cats, cur, head) {
   }
   if (list.length) h += '</div>';
   h += `<a class="fab" href="#" id="adddoc">＋ 新增文件</a>`;
-  render(h, { title: '紀錄' });
+  render(h, { title: '紀錄', em: true });
   $('#adddoc').onclick = async ev => {
     ev.preventDefault();
     let id = cur;

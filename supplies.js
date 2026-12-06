@@ -662,7 +662,7 @@ async function viewSupplies(q) {
     h += groups || `<div class="empty"><div class="big">${ic('box')}</div>${stockAll.length ? '沒有符合的品項' : '還沒有庫存紀錄<br>記下家裡有哪些貓砂、飼料、罐頭，<br>快用完時提醒補貨'}</div>`;
     if (nDone) h += `<label class="check showdone"><input type="checkbox" id="done" ${showDone ? 'checked' : ''}> 顯示已用完（${nDone}）</label>`;
     if (totalSpent) h += `<p class="muted small" style="text-align:center">${year} 年已記錄的花費：$${fmtNum(totalSpent)}</p>`;
-    h += `<p class="suplinks"><a class="linkbtn small" href="#/supplies/cats?from=${encodeURIComponent('#/supplies?tab=stock')}">編輯類別</a><a class="linkbtn small" href="#/supplies/names?from=${encodeURIComponent('#/supplies?tab=stock')}">編輯名稱</a></p>`;
+    // v463 編輯類別、編輯名稱搬到右上角設定按鈕的編輯模式
     h += `<a class="fab" href="#/supply/new">＋ 新增品項</a>`;
   } else {
     const all2 = careAll.filter(mine).sort((a, b) => (nextCycle(a) || (a.paused ? '9998' : '9999')).localeCompare(nextCycle(b) || (b.paused ? '9998' : '9999')) || a.name.localeCompare(b.name, 'zh-Hant'));
@@ -671,7 +671,7 @@ async function viewSupplies(q) {
     h += `<p class="muted small" style="text-align:center">疫苗及點藥請到各隻貓咪的總覽管理</p>`;
     h += `<a class="fab" href="#/supply/new?t=care">＋ 新增事項</a>`;
   }
-  render(h, { title: '管理' });
+  render(h, { title: '管理', em: true });
 
   $$('.suptabs [data-tab]').forEach(b => b.onclick = () => navReplace(url({ tab: b.dataset.tab, done: '' })));
   $('#done') && ($('#done').onchange = e => navReplace(url({ done: e.target.checked ? '1' : '' })));

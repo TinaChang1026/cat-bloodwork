@@ -803,7 +803,7 @@ async function viewLog(q, wrap = {}) {
   }
   if (lastDate) h += '</div>';
   if (!isAll) h += `<button type="button" class="fab" id="logfab">＋ 新增${isAbn ? '異常' : '日常'}紀錄</button>`;
-  render((wrap.head || '') + h, { title: '紀錄' });
+  render((wrap.head || '') + h, { title: '紀錄', em: !!wrap.head });
   if (!isAll) $('#logfab').onclick = () => isAbn ? openLogSheet({ catId: qcat || undefined, type: 'symptom' }) : openLogPicker(qcat, cats);
   $('#ft').onchange = ev => navReplace(url({ type: ev.target.value }));
   $('#fr').onchange = ev => navReplace(url(ev.target.value === 'custom' ? { range: 'custom', from: dFrom || addDays(today(), -29), to: dTo || today() } : { range: ev.target.value, from: '', to: '' }));
