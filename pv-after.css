@@ -1,0 +1,20 @@
+/* 預覽「修改後」（只在 demo.html?pv=1 載入） */
+/* 詳情頁標題卡：報告、看診、文件同一種大小，名稱一行 */
+.card.evhead h2, .card.rephd .evhead h2 { font-size: 18px; font-weight: 500; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card.rephd .evhead > div { min-width: 0; flex: 1; }
+.card.rephd .evhead h2 .xktag { font-size: 13px; }
+/* 同一天的紀錄列統一 */
+.linkcard .evrow { display: flex; align-items: center; gap: 12px; padding: 10px 0; color: inherit; text-decoration: none; }
+.linkcard .evrow b { font-size: 16px; font-weight: 500; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 日常紀錄整頁畫面：標題列和其他頁一樣，欄位放進白色卡片 */
+.sheet-ov.fullpg > form.sheet { padding-top: env(safe-area-inset-top, 0px); }
+.sheet-ov.fullpg .fphd { height: 61px; margin: 0 -16px 14px; padding: 0 16px 0 8px; border-bottom: 1px solid var(--line); gap: 8px; }
+.sheet-ov.fullpg .fphd .fpback { width: 40px; height: 40px; }
+.sheet-ov.fullpg .pvh { margin: 0; font-size: 20px; font-weight: 500; }
+.sheet-ov.fullpg .pvcard { padding: 16px; margin: 0 0 14px; }
+.sheet-ov.fullpg .pvcard > *:first-child { margin-top: 0; }
+.sheet-ov.fullpg .pvcard .field > span, .sheet-ov.fullpg .pvcard .lsec > span { color: var(--text-2); }
+.card.rephd .evhead h2 { white-space: normal; }
+.pvflag.bad { color: var(--critical); }
+.pvflag.good { color: var(--good, #2e9e57); }
+.sheet-ov.fullpg .pvcard small.opt { margin-left: 6px; margin-right: auto; }

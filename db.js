@@ -2,7 +2,7 @@
 /* 資料庫（IndexedDB）存取（原本都在 app.js；依 index.html 的順序載入，共用全域函式） */
 
 /* ================= 資料庫（IndexedDB，資料預設存在這支手機；開 Dropbox 備份後也會存一份到使用者的 Dropbox） ================= */
-const DB_NAME = 'catlab', DB_VER = 4;   // v226 版本 4：新增 trash（最近刪除）
+const DB_NAME = window.CATLAB_DB || 'catlab', DB_VER = 4;   // 預覽頁（demo.html）用另一個資料庫，不會碰到真的資料   // v226 版本 4：新增 trash（最近刪除）
 let dbPromise;
 function db() {
   if (!dbPromise) dbPromise = new Promise((res, rej) => {
