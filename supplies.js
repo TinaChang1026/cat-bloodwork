@@ -309,7 +309,7 @@ const careIsDrop = s => s.icon === 'dropper' || /點藥|驅蟲/.test(s.name || '
 const careFor = (s, catId) => !(s.catIds || []).length || s.catIds.includes(catId);
 /* v324 定期事項的排程（都是選填欄位，舊資料沒有就照原本「上次完成＋天數」）：
    perDay＋times：每天多次（例如 08:00、20:00 點藥），cycleDays 視為 1；
-   sched 'plan'＋anchor：依原定排程（起始日＋每 N 天），提早或晚做都不改之後的日期；
+   （v417 拿掉「照原定排程」：一律從實際完成日起算，舊資料的 sched／anchor 忽略）
    paused：暫停提醒；endDate：這天之後結束 */
 const careTimes = s => (+s.perDay > 1 && Array.isArray(s.times)) ? s.times.filter(Boolean).slice().sort() : null;
 const careDoneOn = (s, d) => (s.history || []).filter(x => x === d).length;
@@ -322,11 +322,7 @@ function nextCycle(s) {
   if (tm) n = careDoneOn(s, t) < tm.length ? t : addDays(t, 1);
   else if (s.cycleDays) {
     const cyc = +s.cycleDays, base = s.lastDone || s.date || t;
-    if (s.sched === 'plan' && s.anchor) {
-      // 做的那天最接近哪一個排定日，就算完成了那一次；下一次是再下一個排定日
-      if (!s.lastDone) n = s.anchor;
-      else { const k = Math.round(daysBetween(s.anchor, s.lastDone) / cyc); n = k + 1 <= 0 ? s.anchor : addDays(s.anchor, (k + 1) * cyc); }
-    } else n = addDays(base, cyc);
+    n = addDays(base, cyc);   // v417 一律從實際完成日起算（舊資料的 sched／anchor 不再使用）
   }
   if (n && s.endDate && n > s.endDate) return null;
   return n;
@@ -868,7 +864,7 @@ async function openCareDone(s, after) {
   ov.className = 'sheet-ov';
   ov.innerHTML = `<form class="sheet cdone" role="dialog" aria-label="${esc(s.name)}完成"><div class="grab"></div>
     <h2 style="margin:0 0 4px">${esc(s.name)} · 完成</h2>
-    <p class="muted small" style="margin:0 0 12px">${careTimes(s) ? `今天已完成 ${careDoneOn(s, today())} / ${careTimes(s).length} 次` : s.sched === 'plan' ? '記錄實際做的日期，下次照原定排程' : '記錄實際做的日期，下次會從這天開始算'}</p>
+    <p class="muted small" style="margin:0 0 12px">${careTimes(s) ? `今天已完成 ${careDoneOn(s, today())} / ${careTimes(s).length} 次` : '記錄實際做的日期，下次會從這天開始算'}</p>
     <div class="frow" style="border-top:0"><span>日期<br><small class="muted" id="cdnext"></small></span><input type="date" name="date" value="${today()}" max="${today()}" required></div>
     ${cats.length ? `<div class="flabel">記到紀錄</div>
       <div class="chips reccats">${cats.map(c => `<button type="button" class="chipbtn ${recSel.has(c.id) ? 'on' : ''}" data-rc="${c.id}">${esc(c.name)}</button>`).join('')}</div>
@@ -1587,8 +1583,6 @@ function careForm(s, isNew, cats, q) {
       <div id="fqdays">
         <div class="frow" style="margin-top:8px"><span>多久一次</span>${stepperHTML('cycleDays', careTimes(s) ? 30 : s.cycleDays ?? 30, '天', { label: '週期天數', fixed: 1 })}</div>
         <div class="chips" style="margin:2px 0 10px">${[7, 14, 30, 35, 60, 90].map(n => `<button type="button" class="chipbtn" data-days="${n}">${n} 天</button>`).join('')}</div>
-        <div class="frow"><span>下次日期怎麼算</span><select name="sched"><option value="done">從實際完成日起算</option><option value="plan" ${s.sched === 'plan' ? 'selected' : ''}>照原定排程</option></select></div>
-        <div class="frow" id="anchorw"><span>排程起始日<br><small class="muted">之後每 N 天一次，提早或晚做都不改</small></span><input type="date" name="anchor" value="${esc(s.anchor || s.lastDone || today())}"></div>
       </div>
       <div id="fqday" hidden>
         <div class="frow" style="margin-top:8px"><span>每天幾次</span>${stepperHTML('perDay', careTimes(s)?.length || 2, '次', { label: '每天次數', fixed: 1 })}</div>
@@ -1620,12 +1614,11 @@ function careForm(s, isNew, cats, q) {
     $$('#ctimes [data-ti]').forEach(inp => inp.onchange = () => { times[+inp.dataset.ti] = inp.value; sync(); });
   };
   const draft = () => ({ ...s, mode: 'cycle', cycleDays: fq === 'day' ? 1 : numOf(el('cycleDays').value), lastDone: el('lastDone').value, perDay: fq === 'day' ? times.length : null, times: fq === 'day' ? times : null,
-    sched: el('sched').value, anchor: el('anchor').value, paused: el('paused').checked, endDate: el('endDate').value });
+    paused: el('paused').checked, endDate: el('endDate').value });
   const sync = () => {
     const days = numOf(el('cycleDays').value), last = el('lastDone').value;
     $$('[data-fq]', f).forEach(b => b.classList.toggle('on', b.dataset.fq === fq));
     $('#fqdays').hidden = fq !== 'days'; $('#fqday').hidden = fq !== 'day';
-    $('#anchorw').hidden = el('sched').value !== 'plan';
     if (fq === 'day' && $$('#ctimes [data-ti]').length !== Math.min(6, Math.max(2, numOf(el('perDay').value) || 2))) drawTimes();
     const d = draft(), nx = nextCycle(d);
     $('#cycprev').textContent = d.paused ? '暫停中，不會提醒' : careEnded(d) ? '已過結束日期，不會提醒' : fq === 'day' ? `每天 ${times.slice().sort().join('、')}` : nx ? `下次：${sDate(nx)}（${dueTxt(nx)}）` : days > 0 && last ? '已到結束日期' : '';
@@ -1663,7 +1656,7 @@ function careForm(s, isNew, cats, q) {
       o.cycleDays = 1; o.perDay = times.length; o.times = times.slice().sort();
     } else { delete o.perDay; delete o.times; }
     if (!(o.cycleDays > 0)) return toast('請設定多久一次');
-    if (fq === 'days' && str('sched') === 'plan') { o.sched = 'plan'; o.anchor = str('anchor') || o.lastDone || today(); } else { delete o.sched; delete o.anchor; }
+    delete o.sched; delete o.anchor;   // v417 拿掉「下次日期怎麼算」，一律從實際完成日起算
     if (fd.get('paused')) o.paused = true; else delete o.paused;
     if (str('endDate')) o.endDate = str('endDate'); else delete o.endDate;
     o.mode = 'cycle'; o.catIds = catIdsOf(fd, s); o.photo = photo; o.icon = icon;
