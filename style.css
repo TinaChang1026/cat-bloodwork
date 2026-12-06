@@ -2687,3 +2687,6 @@ img.ic.icimg { object-fit: cover; border-radius: 22%; stroke: none; }
 .topbar h1 { font-size: 20px; line-height: 1.3; letter-spacing: .02em; }
 .topbar #back[hidden] + h1 { padding-left: 14px; }
 .topbar #back:not([hidden]) { margin-left: -6px; }
+
+/* v402 頁面最下方的刪除和底部「取消｜儲存」同樣大小（17px、高 48px）；面板裡的刪除和面板的取消／儲存同大小 */
+main .btn.delbtn { font-size: 17px; min-height: 48px; }
