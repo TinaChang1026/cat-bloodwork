@@ -31,7 +31,7 @@ async function badgeOn() {
 /* v330 偏好設定（只影響顯示，不改紀錄資料；存在 kv、會備份）：貓咪首頁、日曆、定期事項卡片、物品庫存 */
 const PREF_DEF = {
   homeCfg: { order: ['stats', 'attn', 'today', 'todo', 'abn', 'recent'], hidden: ['abn'], todoN: 3, recentN: 3, today: ['diet', 'water', 'urine', 'stool'] },
-  calCfg: { weekStart: 0, mark: 'dot', show: ['abn', 'med', 'plan', 'daily', 'item'], month: true, legend: true, lgStyle: 'card' },
+  calCfg: { weekStart: 0, mark: 'dot', show: ['abn', 'med', 'plan', 'daily', 'item'], month: true, legend: true, lgStyle: 'center4' },
   careView: { prog: true, last: false, next: true, days: true },
   supPrefs: { expDays: 30, sort: 'status' },
 };
