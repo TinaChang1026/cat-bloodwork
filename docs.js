@@ -121,7 +121,7 @@ async function viewDocView(id, q) {
   render(`<div class="card evhead dochead"><span class="evi" aria-hidden="true">${ic('doc')}</span>
       <div><h2>${esc(r.title || '文件')}</h2>${meta ? `<div class="muted">${esc(meta)}</div>` : ''}</div></div>
     ${repPhotosView(photos, '附件')}
-    <div class="card"><h3>備註</h3>${r.note ? `<div class="evnote">${esc(r.note)}</div>` : '<div class="muted">沒有備註，按右上角「編輯」可以補上。</div>'}</div>
+    <div class="card"><h3>備註</h3>${r.note ? `<div class="evnote">${esc(r.note)}</div>` : '<div class="muted">無</div>'}</div>
     <button type="button" id="docdel" class="btn danger block delbtn">刪除這份文件</button>`,
     { title: '文件', back: listURL, action: { href: `#/doc/${encodeURIComponent(id)}/edit${from ? '?from=' + encodeURIComponent(from) : ''}`, label: '編輯', icon: 'pencil' } });
   wireRepPhotosView(photos);   // v397 檢視畫面只能放大看，改附件請按右上角「編輯」

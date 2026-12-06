@@ -325,10 +325,10 @@ function visitDetailHTML(e, kids = []) {
   const v = visitParts(e);
   const hist = v.hist.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const hrow = h => `<div class="vhrow"><div class="vnd">${h.date ? fmtDate(h.date) : '未填日期'}</div><div class="vtext">${esc(h.text)}</div></div>`;
-  const none = '<div class="muted">未填</div>';
+  const none = '<div class="muted">無</div>';
   return `<div class="card"><h3>看診醫師</h3>${v.doctor ? `<div class="vtext">${esc(v.doctor)}</div>` : none}</div>
     <div class="card"><h3>本次看診</h3>
-      ${v.desc ? `<div class="vtext">${esc(v.desc)}</div>` : '<div class="muted">沒有填寫說明，按右上角「編輯」可以補上。</div>'}
+      ${v.desc ? `<div class="vtext">${esc(v.desc)}</div>` : '<div class="muted">無</div>'}
       ${e.cost != null || e.nextVisit ? `<div class="vmeta">${e.cost != null ? `<div><small>費用</small><b>${fmtNum(e.cost)} 元</b></div>` : ''}${e.nextVisit ? `<div><small>下次回診</small><b>${fmtDate(e.nextVisit)}</b></div>` : ''}</div>` : ''}</div>
     ${hist.length ? `<details class="card vhist"><summary><h3>疾病史<span class="muted small"> ${hist.length} 筆</span></h3>${ic('chev', 'ic-s vhchev')}</summary>
       <div class="vhbody">${hist.map(hrow).join('')}</div></details>`
@@ -363,7 +363,7 @@ async function viewEventDetail(id, q = new URLSearchParams()) {
       ${isVaxType(e.type) && e.nextDate ? `<div class="muted">下次 ${fmtDate(e.nextDate)}</div>` : ''}
       ${sm && sm !== e.title && e.type !== 'visit' ? `<div class="muted">${esc(sm)}</div>` : ''}</div></div>
     ${e.type === 'visit' ? visitDetailHTML(e, (await dbByIdx('events', 'catId', e.catId)).filter(x => x.visitId === e.id)) : `<div class="card"><h3>${esc(nl)}</h3>
-      ${e.note ? `<div class="evnote">${esc(e.note)}</div>` : `<div class="muted">沒有填寫${esc(nl)}，按右上角「編輯」可以補上。</div>`}</div>`}
+      ${e.note ? `<div class="evnote">${esc(e.note)}</div>` : '<div class="muted">無</div>'}</div>`}
     ${media.length ? `<div class="card"><h3>附件</h3><div class="photos repph">${media.map(p => attThumb(p)).join('')}</div>
       <div class="muted small" style="margin-top:8px">點縮圖可以放大查看${media.length > 1 ? '，左右滑換張' : ''}</div></div>` : ''}
     ${dayReps.length ? `<div class="card linkcard"><h3>同一天的檢查報告</h3>${dayReps.map(r => repLinkRow(r, self)).join('')}</div>` : ''}

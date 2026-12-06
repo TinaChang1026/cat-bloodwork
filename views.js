@@ -249,7 +249,7 @@ async function viewCatInfo(id) {
   const c = await dbGet('cats', id);
   if (!c) return (location.hash = '#/');
   const sx = c.sex || '', gender = sx.startsWith('公') ? '公' : sx.startsWith('母') ? '母' : '';
-  const kv = (k, v, extra = '') => `<div class="setkv"><span>${k}</span><b class="${v ? '' : 'muted'}">${v ? esc(v) : '未填'}</b>${extra}</div>`;
+  const kv = (k, v, extra = '') => `<div class="setkv"><span>${k}</span><b class="${v ? '' : 'muted'}">${v ? esc(v) : '無'}</b>${extra}</div>`;
   const rm = String(c.recheckMonths || '');
   // v213 這隻貓的疾病史總表：所有看診的疾病史＋本次看診說明，同日期同內容去重（只整理顯示，不改資料）
   const seen = new Set(), histAll = [];
@@ -274,7 +274,7 @@ async function viewCatInfo(id) {
     </div>
     <div class="sethd">身分</div>
     <div class="setlist">
-      <div class="setkv"><span>晶片號碼</span>${c.chip ? `<button type="button" class="chipcp" id="chipcopy"><b>${esc(c.chip)}</b>${ic('paste', 'ic-s')}</button>` : '<b class="muted">未填</b>'}</div>
+      <div class="setkv"><span>晶片號碼</span>${c.chip ? `<button type="button" class="chipcp" id="chipcopy"><b>${esc(c.chip)}</b>${ic('paste', 'ic-s')}</button>` : '<b class="muted">無</b>'}</div>
       ${kv('血統證明（綠單）', c.pedigree === 'yes' ? ['有', c.pedOrg].filter(Boolean).join(' · ') : c.pedigree === 'no' ? '沒有' : '')}
     </div>
     ${c.pedigree === 'yes' ? `<div class="sethd">血統證明</div><div class="setlist">
