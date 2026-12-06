@@ -665,7 +665,7 @@ function openSymEditor(done) {
   };
 }
 
-// 記了紀錄時，這隻貓（或共用）有對得上、快到期的定期事項，問要不要一起標記完成（v209；v324 所有類型都問）：
+// 記了紀錄時，這隻貓（或共用）有對得上、快到期的定期事項，問要不要一起已完成（v209；v324 所有類型都問）：
 // 點藥↔點藥事項、用藥↔名稱有藥的事項，其他看名稱：紀錄的標題或清潔項目和事項名稱相同或互相包含（例如清潔「全盆換砂」↔ 事項「全盆換砂」）
 function careMatch(s, e) {
   if (e.type === 'deworm') return careIsDrop(s);
@@ -686,8 +686,8 @@ async function askCareDone(e) {
   for (const s of list) {
     const ct = careToday(s);
     const msg = ct ? `定期事項的「${s.name}」今天已完成 ${ct.done} / ${ct.times.length} 次，要把這次算進去嗎？`
-      : `定期事項的「${s.name}」${vaxDueTxt(nextCycle(s)).replace('就是今天', '今天到期')}，要一起標記完成嗎？\n${s.sched === 'plan' ? '下次照原定排程。' : `下次會從 ${sDate(e.date)} 開始算。`}`;
-    if (!await askConfirm(msg, { ok: '標記完成', cancel: '不用' })) continue;
+      : `定期事項的「${s.name}」${vaxDueTxt(nextCycle(s)).replace('就是今天', '今天到期')}，要一起標記為已完成嗎？\n${s.sched === 'plan' ? '下次照原定排程。' : `下次會從 ${sDate(e.date)} 開始算。`}`;
+    if (!await askConfirm(msg, { ok: '已完成', cancel: '不用' })) continue;
     const cur = await dbGet('supplies', s.id);
     if (!cur) continue;
     if (!cur.lastDone || e.date >= cur.lastDone) cur.lastDone = e.date;
@@ -775,9 +775,9 @@ async function viewLog(q, wrap = {}) {
       h += `<div class="logdate">${x.date.slice(0, 4) === today().slice(0, 4) ? fmtMD(x.date) : fmtDate(x.date)}（${dow(x.date)}）</div>`;
     }
     const c = catsById[(x.e || x.r).catId];
-    const chip = x.e?.shared && cats.length > 1 ? `<span class="catchip shared">共用</span>`
+    const chip = x.e?.shared && cats.length > 1 ? `<span class="ctag sh">共用</span>`
       : !cat && cats.length > 1 ?   // v244 日常紀錄也可以選 All
-      `<span class="catchip">${avatarHTML(c, 22)}${esc(c.name)}</span>` : '';
+      `<span class="ctag">${avatarHTML(c, 18)}${esc(c.name)}</span>` : '';
     if (x.kind === 'r') {
       const r = x.r, n = Object.keys(r.values || {}).length + (r.extras || []).length, ab = abnormalKeys(r).length;
       h += `<a class="logrow" href="${r.kind === 'doc' ? '#/doc/' : '#/report/'}${r.id}?from=${encodeURIComponent(location.hash)}"><span class="evi">${icOf(repKind(r).icon)}</span><div class="lmain">

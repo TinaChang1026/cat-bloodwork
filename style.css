@@ -2883,3 +2883,10 @@ small.opt { font-style: normal; font-size: 12px; color: var(--text-2); opacity: 
 .caregrp .crdays small:only-child { margin: 0; }
 #exk details { width: 100%; }
 #exk details > summary > em { max-width: none; }
+/* v434 全部貓咪時：貓咪標籤一律接在名稱後面同一行（看診紀錄、紀錄列表、檢查報告、日曆），名稱太長以「…」截斷 */
+.vttl { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.vttl > b { flex: 0 1 auto; min-width: 2.5em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vttl > .ctag, .logrow .lhd > .ctag { flex: none; }
+.logrow .lhd { gap: 6px; }
+.rc-main .vttl > b { display: block; }
+.evrow > div:has(> .vttl) { min-width: 0; flex: 1; }

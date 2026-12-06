@@ -194,7 +194,7 @@ async function purgeTrash() {
   const old = all.filter(te => trashLeft(te) <= 0);
   if (old.length) await tx('trash', 'readwrite', t => old.forEach(te => t.objectStore('trash').delete(te.id)), { quiet: true });
 }
-// v213 刪掉定期事項「標記完成」產生的紀錄：那次完成的其他貓咪紀錄也都刪了，就把那次完成拿掉，上次完成日期退回前一次（扣掉的庫存不自動加回）
+// v213 刪掉定期事項「已完成」產生的紀錄：那次完成的其他貓咪紀錄也都刪了，就把那次完成拿掉，上次完成日期退回前一次（扣掉的庫存不自動加回）
 async function careUndo(ev) {
   const s = await dbGet('supplies', ev.care);
   if (!s || !Array.isArray(s.log)) return;

@@ -563,7 +563,7 @@ function careTitle(s) {
   return `<div class="ctitle">${nm}${tags}</div>`;
 }
 // v408 定期事項排版（使用者從預覽選 1）：一張大卡片＋細分隔線，和物品庫存同一個風格。
-// 每一項：第一列 圖示｜名稱＋貓咪、「每 N 天 · 下次 12/15」｜剩餘天數（左邊細線）；第二列 進度條（從文字下方開始）｜標記完成
+// 每一項：第一列 圖示｜名稱＋貓咪、「每 N 天 · 下次 12/15」｜剩餘天數（左邊細線）；第二列 進度條（從文字下方開始）｜已完成
 const careMD = d => d ? d.slice(5).replace('-', '/') : '';
 function careRow(s) {
   const cv = typeof PREFS !== 'undefined' ? PREFS.careView : { prog: true, last: false, next: true, days: true };
@@ -840,7 +840,7 @@ function openNextOpen(s, after) {
   };
 }
 
-/* ---------- 定期照護按「標記完成」：記日期，順便從庫存扣掉這次用的（例如換砂用了哪一款貓砂） ---------- */
+/* ---------- 定期照護按「已完成」：記日期，順便從庫存扣掉這次用的（例如換砂用了哪一款貓砂） ---------- */
 async function openCareDone(s, after) {
   const [all, catLow, cats0] = await Promise.all([dbAll('supplies'), getCatLow(), dbAll('cats')]);
   const cats = sortCats(cats0), recSel = new Set(cats.filter(c => careFor(s, c.id)).map(c => c.id));

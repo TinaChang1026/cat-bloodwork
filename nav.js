@@ -86,7 +86,7 @@ async function viewVisits(cats, cur, head, sec = 'visits') {
     if (y !== year) { if (year) h += '</div>'; year = y; h += `<div class="sec">${y}</div><div class="card vcard">`; }
     const c = byId[e.catId], first = e.type === 'visit' ? visitSummary(e) : e.type === 'vaccine' ? [e.vaxItem && e.title ? e.title : '', e.nextDate ? `下次 ${fmtDate(e.nextDate)}` : ''].filter(Boolean).join(' · ') : [e.title ? e.kind : '', e.note].filter(Boolean).join(' · ');
     h += `<a class="vrow" href="#/event/${e.id}"><div class="vdate"><b>${fmtMD(e.date)}</b><small>（${'日一二三四五六'[new Date(e.date + 'T00:00').getDay()]}）</small></div>
-      <div class="vmain"><b>${e.type !== 'visit' ? `<span class="vtype">${evType(e.type).label}</span>` : ''}${esc((e.type === 'visit' ? visitName(e) : isVaxType(e.type) && e.vaxItem ? vaxLabel(e) : e.title || e.kind) || evType(e.type).label)}</b>${cur === 'all' ? ` <span class="catchip">${avatarHTML(c, 20)}${esc(c.name)}</span>` : ''}
+      <div class="vmain"><div class="vttl"><b>${e.type !== 'visit' ? `<span class="vtype">${evType(e.type).label}</span>` : ''}${esc((e.type === 'visit' ? visitName(e) : isVaxType(e.type) && e.vaxItem ? vaxLabel(e) : e.title || e.kind) || evType(e.type).label)}</b>${cur === 'all' ? `<span class="ctag">${avatarHTML(c, 18)}${esc(c.name)}</span>` : ''}</div>
         ${first ? `<div class="muted small clamp1">${esc(first)}</div>` : ''}
         ${nMedia[e.id] ? `<div class="muted small">${ic('clip', 'ic-s')} ${nMedia[e.id]} 個附件</div>` : ''}</div>
       <span class="setchev">${ic('chev')}</span></a>`;
@@ -130,6 +130,8 @@ async function viewCalendarPage(q) {
 }
 
 /* ---------- v244 紀錄的「All」：檢查報告、血檢、體重 ---------- */
+// v434 名稱後面的貓咪標籤（和定期事項、文件一樣）
+const ctagOf = c => c ? `<span class="ctag">${avatarHTML(c, 18)}${esc(c.name)}</span>` : '';
 const catChipOf = c => c ? `<span class="catchip">${avatarHTML(c, 20)}${esc(c.name)}</span>` : '';
 async function viewRecAll(cats, sec, q, head) {
   const byId = Object.fromEntries(cats.map(c => [c.id, c]));
@@ -146,8 +148,8 @@ async function viewRecAll(cats, sec, q, head) {
         const y = r.date.slice(0, 4);
         if (y !== year) { year = y; h += `<div class="yearhead"><span>${y} 年</span></div>`; }
         const n = Object.keys(r.values || {}).length + (r.extras || []).length;
-        h += `<a class="rcard" href="#/report/${r.id}?from=${from}"><div class="rc-main"><b>${esc(repTitle(r))}</b>
-          <small>${catChipOf(byId[r.catId])} ${[fmtMD(r.date), n ? `${n} 項檢驗` : '', clinicOf(r)].filter(Boolean).map(esc).join(' · ')}</small></div>${badgeHTML(r)}</a>`;
+        h += `<a class="rcard" href="#/report/${r.id}?from=${from}"><div class="rc-main"><div class="vttl"><b>${esc(repTitle(r))}</b>${ctagOf(byId[r.catId])}</div>
+          <small>${[fmtMD(r.date), n ? `${n} 項檢驗` : '', clinicOf(r)].filter(Boolean).map(esc).join(' · ')}</small></div>${badgeHTML(r)}</a>`;
       });
     }
     h += `<a class="fab" href="#" id="alladd">＋ 新增檢查報告</a>`;

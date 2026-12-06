@@ -723,7 +723,7 @@ async function viewReminders() {
     vaxDue(events).forEach(x => { rows += row(evType(x.e.type).icon, x.label, `${evType(x.e.type).label} · 下次 ${fmtDate(x.date)} · ${left(x.date)}`, dateCtl(x.e.id, 'nextDate', x.date)); });
     visitDue(events).forEach(x => { rows += row('hospital', x.label, `${esc(visitName(x.e) || '看診')} · ${fmtDate(x.date)} · ${left(x.date)}`, dateCtl(x.e.id, 'nextVisit', x.date)); });
     remsOf(c).sort((a, b) => a.date.localeCompare(b.date)).forEach(r => { rows += row('bell', r.name, `${remEveryTxt(r)} · 下次 ${fmtDate(r.date)} · ${left(r.date)}`,
-      `<button type="button" class="btn sm tint" data-remedit="${esc(c.id)}|${esc(r.id)}">編輯</button><button type="button" class="btn sm primary" data-remdone="${esc(c.id)}|${esc(r.id)}">標記完成</button>`); });
+      `<button type="button" class="btn sm tint" data-remedit="${esc(c.id)}|${esc(r.id)}">編輯</button><button type="button" class="btn sm primary" data-remdone="${esc(c.id)}|${esc(r.id)}">已完成</button>`); });
     h += `<div class="sethd">${esc(c.name)}</div><div class="setlist">${rows}
       <button type="button" class="setrow" data-remadd="${esc(c.id)}"><span class="seti">${ic('plus')}</span><span class="settx"><b>新增提醒</b><small>自訂提醒、疫苗、點藥、回診、定期健康檢查</small></span></button></div>`;
   }
@@ -731,7 +731,7 @@ async function viewReminders() {
   const cn = s => (s.catIds || []).length ? s.catIds.map(id => (cats.find(c => c.id === id) || {}).name).filter(Boolean).join('、') : '共用';
   h += `<div class="sethd">定期事項</div><div class="setlist">${cares.map(s => { const d = nextCycle(s);
       return row(s.icon || 'cycle', supName(s), `每 ${s.cycleDays} 天 · ${esc(cn(s))} · 下次 ${fmtDate(d)} · ${left(d)}`,
-        `<a class="btn sm tint" href="#/supply/${esc(s.id)}/edit">編輯</a><button type="button" class="btn sm primary" data-cdone="${esc(s.id)}">標記完成</button>`); }).join('')}
+        `<a class="btn sm tint" href="#/supply/${esc(s.id)}/edit">編輯</a><button type="button" class="btn sm primary" data-cdone="${esc(s.id)}">已完成</button>`); }).join('')}
     <a class="setrow" href="#/supply/new?t=care"><span class="seti">${ic('plus')}</span><span class="settx"><b>新增定期事項</b><small>換砂、濾心、點藥…多久做一次</small></span></a></div>`;
   render(h, { title: '提醒', back: '#/settings' });
   const again = () => goReplace('#/settings/reminders');

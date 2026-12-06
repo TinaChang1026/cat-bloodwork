@@ -14,9 +14,9 @@ const VISIT_REASONS = ['門診', '回診', '健康檢查', '疫苗', '洗牙', '
 const evFields = ty => EV_FIELDS[ty] || ['標題', '例如：換新的貓砂', '備註', ''];
 async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchParams()) {
   const e = id ? await dbGet('events', id) : { id: uid(), catId, date: date || today(), type: evType(type).k === type ? type : 'visit', title: '', note: '', value: null, isRange: isRange === '1', endDate: '' };
-  // 從提醒按「標記完成」進來：帶入同一個項目，日期預設今天
+  // 從提醒按「已完成」進來：帶入同一個項目，日期預設今天
   const doneFlow = !id && q.get('done') === '1';
-  if (!id && e.type === 'visit') { if (q.get('reason')) e.title = q.get('reason'); if (q.get('clinic')) e.clinic = q.get('clinic'); }   // v323 從「下次○○」按標記完成：帶入同一個事由與醫院
+  if (!id && e.type === 'visit') { if (q.get('reason')) e.title = q.get('reason'); if (q.get('clinic')) e.clinic = q.get('clinic'); }   // v323 從「下次○○」按已完成：帶入同一個事由與醫院
   if (!id && vaxItem(q.get('item'))) { e.vaxItem = q.get('item'); if (q.get('title')) e.title = q.get('title'); }
   if (!e) return (location.hash = '#/');
   const c = await dbGet('cats', e.catId);
