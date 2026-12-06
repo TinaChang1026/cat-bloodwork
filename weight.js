@@ -40,29 +40,27 @@ async function tabWeight(ctx, q) {
   const all = weightSeries(ctx);
   const list = from ? all.filter(e => e.date >= from) : all;
   const last = all[all.length - 1], prev = all[all.length - 2];
-  // 約半年前最接近的一筆
-  // 最接近「半年前」的一筆（至少要相隔 2 個月才有比較意義）
-  let half = null;
-  if (last) {
-    const target = Date.parse(addMonths(last.date, -6)), limit = addMonths(last.date, -2);
-    for (const e of all) if (e.date <= limit && (!half || Math.abs(Date.parse(e.date) - target) < Math.abs(Date.parse(half.date) - target))) half = e;
-  }
+  // v467 近 30／90 天變化：和那段期間內最早的一筆比（期間內少於 2 筆時顯示「—」）
+  const since = days => { if (!last) return null; const lim = new Date(Date.parse(last.date) - days * 864e5).toISOString().slice(0, 10);
+    const f = all.find(e => e.date >= lim); return f && f !== last ? f : null; };
+  const w30 = since(30), w90 = since(90);
   const pct = (a, b) => ((a - b) / b) * 100;
   let summary;
   if (!last) {
     summary = `<div class="card wsum"><div class="empty" style="padding:16px 0"><div class="big">${ic('chart')}</div>還沒有體重紀錄<br>按「＋ 記錄體重」開始</div></div>`;
   } else {
-    const d1 = prev ? last.value - prev.value : null, p6 = half ? pct(last.value, half.value) : null;
+    const d1 = prev ? last.value - prev.value : null;
     const sign = n => (n > 0 ? '↑' : n < 0 ? '↓' : '＝');
+    const pc = f => { if (!f) return '<b>—</b>'; const v = pct(last.value, f.value);
+      return `<b class="${v <= -5 ? 'wdrop' : ''}">${sign(v)} ${Math.abs(v).toFixed(1)}%</b>`; };
     summary = `<div class="card wsum">
       <div class="muted small">${fmtDate(last.date)}${ageAt(ctx.cat.birthday, last.date) ? ` · ${ageAt(ctx.cat.birthday, last.date)}` : ''}</div>
       <div class="wbig">${wFmt(last.value, u)}<span>${U.label}</span></div>
       <div class="wstats">
         <div><span class="muted small">比上次</span><b>${d1 == null ? '—' : `${sign(d1)} ${W_UNITS[u].from(Math.abs(d1)).toFixed(U.dp)} ${U.label}`}</b></div>
-        <div><span class="muted small">${half ? `比 ${fmtDate(half.date.slice(0, 7))}` : '比半年前'}</span><b>${p6 == null ? '—' : `${sign(p6)} ${Math.abs(p6).toFixed(1)}%`}</b></div>
-        <div><span class="muted small">紀錄</span><b>${all.length} 筆</b></div>
+        <div><span class="muted small">近 30 天</span>${pc(w30)}</div>
+        <div><span class="muted small">近 90 天</span>${pc(w90)}</div>
       </div>
-      ${p6 != null && p6 <= -5 ? `<div class="note warnnote">從 ${fmtDate(half.date)} 到 ${fmtDate(last.date)}，體重下降 ${Math.abs(p6).toFixed(1)}%。貓咪體重持續下降值得留意，可以和獸醫討論。</div>` : ''}
     </div>`;
   }
   const unitSeg = `<div class="unitseg" role="group" aria-label="單位">${Object.entries(W_UNITS).map(([k, v]) =>

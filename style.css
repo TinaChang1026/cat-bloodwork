@@ -3095,3 +3095,6 @@ body.emode .catrow.editing, body.emode .catrow.editing * { pointer-events: auto;
 
 /* v465 右上角「編輯」文字按鈕：文字右緣和設定按鈕的圖示同一條線（離畫面邊緣 28px），和標題上下置中 */
 #hdact:not(.hdtune) { align-self: center; padding-right: 14px; }
+
+/* v467 體重頁「近 30／90 天」下降 5% 以上用紅字 */
+.wstats b.wdrop { color: var(--critical); }
