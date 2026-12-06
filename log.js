@@ -703,7 +703,9 @@ document.addEventListener('click', async ev => {
   const ed = ev.target.closest('[data-logedit]'), ad = ev.target.closest('[data-logadd]');
   if (!ed && !ad) return;
   ev.preventDefault();
-  if (ed) { const e = await dbGet('events', ed.dataset.logedit); if (e) openLogSheet({ existing: e }); }
+  if (ed) { const e = await dbGet('events', ed.dataset.logedit); if (!e) return;
+    if (e.type === 'weight') return openWeightSheet(e.catId, e, true);   // v426 體重在原頁打開面板，關掉／存完留在原頁（原本跳到分析 → 體重，返回停在分析）
+    openLogSheet({ existing: e }); }
   else { const ex = EV_EXTRA.find(x => x.k === ad.dataset.logadd);   // v406 自己新增的格子＝自訂紀錄帶入名稱與圖案
     if (ex) openLogSheet({ catId: ad.dataset.cat || undefined, type: 'custom', preset: { title: ex.label, icon: ex.icon } });
     else openLogSheet({ catId: ad.dataset.cat || undefined, type: ad.dataset.logadd || 'diet', date: ad.dataset.date || undefined }); }
@@ -782,7 +784,7 @@ async function viewLog(q, wrap = {}) {
         <div class="muted">${r.kind === 'doc' ? esc(r.note || '') : n ? `${n} 項指標` : '僅儲存原始檔案'}${ab ? ` · <span class="flag-H">${ab} 項異常</span>` : ''}</div></div></a>`;
     } else {
       const e = x.e, t = evType(e.type), abn = isAbnEvent(e);
-      const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : e.type === 'weight' ? `href="${catURL(e.catId, { tab: 'weight', edit: e.id })}"` : `href="#/event/${e.id}"`;
+      const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : e.type === 'weight' ? `href="#" data-logedit="${e.id}"` : `href="#/event/${e.id}"`;
       const hd = evHead(e), line2 = hd.rest || (abn && !isAbn && e.type !== 'symptom') || e.isRange || !hd.head;
       h += `<a class="logrow ${abn && !isAbn && e.type !== 'symptom' ? 'abn' : ''}" ${attrs}><span class="evi">${evIconHTML(e)}</span><div class="lmain">
         <div class="row-between"><b class="lhd"><span class="lht">${e.type === 'custom' && hd.head ? esc(hd.head) : `${t.label}紀錄${hd.head ? `：${esc(hd.head)}` : ''}`}</span>${chip ? ' ' + chip : ''}</b><span class="muted small">${showTime() ? e.time || '' : ''}</span></div>

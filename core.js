@@ -688,7 +688,7 @@ const noteLine = e => {
 };
 function eventRow(e) {
   const t = evType(e.type);
-  const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : `href="${e.type === 'weight' ? catURL(e.catId, { tab: 'weight', edit: e.id }) : `#/event/${e.id}`}"`;
+  const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : (e.type === 'weight' ? `href="#" data-logedit="${e.id}"` : `href="#/event/${e.id}"`);
   const sm = evSummary(e), abn = isAbnEvent(e);
   if (isVaxType(e.type) && e.vaxItem) return eventRowVax(e, t, attrs, sm);
   // v279 看診：標題「看診紀錄」，第二行日期與醫院／事由，不列看診內容（和紀錄列表一致）
@@ -710,7 +710,7 @@ const evLinkRow = (e, from) => `<a class="evrow" href="#/event/${e.id}?from=${en
 // v279 精簡的一列（日曆「本月事件」）：標題和紀錄列表一樣，第二行只有日期與重點
 function eventRowMini(e) {
   const t = evType(e.type), hd = evHead(e), abn = isAbnEvent(e);
-  const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : `href="${e.type === 'weight' ? catURL(e.catId, { tab: 'weight', edit: e.id }) : `#/event/${e.id}`}"`;
+  const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : (e.type === 'weight' ? `href="#" data-logedit="${e.id}"` : `href="#/event/${e.id}"`);
   const head = e.type === 'custom' && hd.head ? esc(hd.head) : `${t.label}紀錄${hd.head ? `：${esc(hd.head)}` : ''}`;
   return `<a class="evrow evmini" ${attrs}><span class="evi" aria-hidden="true">${evIconHTML(e)}</span>
     <div><b>${head}</b>${abn ? ' <span class="badge bad">異常</span>' : ''}<div class="muted">${fmtMD(e.date)}${e.isRange ? ` – ${e.endDate ? fmtMD(e.endDate) : '持續中'}` : ''}${hd.rest ? ` · ${esc(hd.rest)}` : ''}</div></div></a>`;
