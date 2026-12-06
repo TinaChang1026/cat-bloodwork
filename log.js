@@ -723,12 +723,22 @@ function mediaStrip(list) {
     return `<span class="lm">${img ? `<img src="${blobURL(img)}" alt="">` : ic(p.kind === 'video' ? 'video' : p.kind === 'image' ? 'photo' : 'doc')}${p.kind === 'video' ? `<i>${ic('play')}</i>` : ''}${more}</span>`;
   }).join('')}</div>`;
 }
+// v458 所有紀錄列表（全部、日常、異常、看診、檢查報告、文件、日曆以外）共用同一種列：圖示 40px｜標題一行＋貓咪標籤｜第二行 14px 灰色一行｜右邊徽章或附件縮圖
+function lrowHTML({ href = '', attrs = '', icon, title, chip = '', sub = '', end = '', cls = '', data = '' }) {
+  return `<a class="lrow ${cls}" ${attrs || `href="${href}"`} ${data}><span class="evi">${icon}</span><div class="lmain"><div class="lhd"><span class="lht">${title}</span>${chip}</div>${sub ? `<div class="lsub">${sub}</div>` : ''}</div>${end}</a>`;
+}
+// 附件縮圖：只顯示第一個（和圖示一樣 40px），右下角是附件數；設定 → 紀錄偏好關掉縮圖時不顯示
+function listThumb(list) {
+  if (!list?.length || !showThumbs()) return '';
+  const p = byOrder(list)[0], img = p.kind === 'video' || p.kind === 'pdf' ? p.previews?.[0] : p.kind === 'image' ? p.blob : null;
+  return `<span class="lthumb">${img ? `<img src="${blobURL(img)}" alt="">` : ic(p.kind === 'video' ? 'video' : p.kind === 'image' ? 'photo' : 'doc')}${list.length > 1 ? `<i>${list.length}</i>` : ''}</span>`;
+}
 async function viewLog(q, wrap = {}) {
   const [cats, events, reports, allMedia] = await Promise.all([dbAll('cats'), dbAll('events'), dbAll('reports'), dbAll('photos')]);
   sortCats(cats);
   const catsById = Object.fromEntries(cats.map(c => [c.id, c]));
-  const evIds = new Set(events.map(e => e.id)), mediaOf = {};
-  allMedia.forEach(p => { if (evIds.has(p.reportId)) (mediaOf[p.reportId] ||= []).push(p); });
+  const mediaOf = {};
+  allMedia.forEach(p => { (mediaOf[p.reportId] ||= []).push(p); });
   Object.keys(mediaOf).forEach(k => { mediaOf[k] = byOrder(mediaOf[k]); });   // v439 照調整過的順序
   const cat = 'cat' in wrap ? wrap.cat : q.get('cat') || '', type = q.get('type') || '', range = q.get('range') || 'all';
   // 日期：近 N 天、全部，或自訂區間（range=custom&from=&to=，沒填的那一邊不限）
@@ -750,50 +760,48 @@ async function viewLog(q, wrap = {}) {
   if (dTo) list = list.filter(x => x.date <= dTo);
   list.sort((a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time));
 
-  // 今天的小計
-  const todayEv = events.filter(e => e.date === today() && (!cat || e.catId === cat || e.shared));
-  const water = todayEv.filter(e => e.type === 'water').reduce((s, e) => s + (e.value || 0), 0);
-  const count = k => todayEv.filter(e => e.type === k).length;
-  const sum = [water ? `飲水 ${fmtNum(water)} ml` : '', count('diet') ? `飲食 ${count('diet')} 次` : '', count('stool') ? `便便 ${count('stool')} 次` : '',
-    count('urine') ? `尿尿 ${count('urine')} 次` : '', todayEv.some(isAbnEvent) ? '有異常紀錄' : ''].filter(Boolean);
-
   const dow = d => '日一二三四五六'[new Date(d + 'T00:00').getDay()];
   const qcat = cat || (cats.length === 1 ? cats[0].id : '');
   // v247 日常紀錄的類型格收進右下角「＋ 新增日常紀錄」的面板（和醫療紀錄一樣，頁面直接是篩選＋列表）
   const typeOpts = isAbn ? `<option value="" ${!type ? 'selected' : ''}>症狀與觀察</option><option value="lab" ${labMode ? 'selected' : ''}>異常檢驗結果</option>`
     : `<option value="">全部</option>${(isAll ? [...EVENT_TYPES.filter(t => t.g !== 'legacy'), { k: 'report', label: '檢查報告' }, { k: 'doc', label: '文件' }] : EVENT_TYPES.filter(t => t.g === 'daily')).map(t => `<option value="${t.k}" ${t.k === type ? 'selected' : ''}>${t.label}</option>`).join('')}`;
-  let h = `${!isAll && !isAbn && sum.length ? `<div class="card todaysum"><b>今天${cat ? ' · ' + esc(catsById[cat]?.name || '') : ''}</b><div>${sum.join('　')}</div></div>` : ''}
-    <div class="filt3">
+  // v458 拿掉日常紀錄上方的「今天 · 飲食 1 次…」小計卡（使用者不需要；今天的次數在貓咪總覽的今日紀錄）
+  let h = `<div class="filt3">
       <label><span>類型</span><select id="ft">${typeOpts}</select></label>
       <label><span>日期</span><select id="fr">${[['all', '全部'], ['7', '近 7 天'], ['30', '近 30 天'], ['90', '近 3 個月'], ['365', '近 1 年'], ['custom', '指定區間']].map(([v, l]) => `<option value="${v}" ${v === range ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     </div>
     ${custom ? `<div class="drange"><input type="date" id="fd1" value="${dFrom}" max="${dTo || ''}" aria-label="開始日期"><span>到</span><input type="date" id="fd2" value="${dTo}" min="${dFrom || ''}" aria-label="結束日期"></div>` : ''}`;
   if (!list.length) h += `<div class="empty"><div class="big">${ic('list')}</div>${latest ? `這段期間沒有符合的紀錄<br><small>最近一筆是 ${fmtDate(latest)}</small><br><a class="btn sm tint" style="margin-top:12px" href="${url({ range: 'all', from: '', to: '' })}">顯示全部日期</a>` : events.length || reports.length ? '這段期間沒有符合的紀錄' : isAbn ? (labMode ? '沒有異常的檢驗結果' : '沒有異常紀錄<br><small>按右下角「＋ 新增異常紀錄」記下嘔吐、精神不佳等狀況；日常紀錄選了水便、血尿這類狀況，也會自動出現在這裡</small>') : '還沒有紀錄<br>按右下角的按鈕，快速記下今天的飲食、喝水、便便…'}</div>`;
   let lastDate = '';
+  // v458 所有紀錄列表統一（lrowHTML）：日期標題在卡片外，同一天的紀錄放在同一張卡片、細線分隔
   for (const x of list) {
     if (x.date !== lastDate) {
+      if (lastDate) h += '</div>';
       lastDate = x.date;
-      h += `<div class="logdate">${x.date.slice(0, 4) === today().slice(0, 4) ? fmtMD(x.date) : fmtDate(x.date)}（${dow(x.date)}）</div>`;
+      h += `<div class="logdate">${x.date.slice(0, 4) === today().slice(0, 4) ? fmtMD(x.date) : fmtDate(x.date)}（${dow(x.date)}）</div><div class="card listgrp">`;
     }
     const c = catsById[(x.e || x.r).catId];
     const chip = x.e?.shared && cats.length > 1 ? `<span class="ctag sh">共用</span>`
       : !cat && cats.length > 1 ?   // v244 日常紀錄也可以選 All
       `<span class="ctag">${avatarHTML(c, 18)}${esc(c.name)}</span>` : '';
     if (x.kind === 'r') {
-      const r = x.r, n = Object.keys(r.values || {}).length + (r.extras || []).length, ab = abnormalKeys(r).length;
-      h += `<a class="logrow" href="${r.kind === 'doc' ? '#/doc/' : '#/report/'}${r.id}?from=${encodeURIComponent(location.hash)}"><span class="evi">${icOf(repKind(r).icon)}</span><div class="lmain">
-        <div class="row-between"><b class="lhd"><span class="lht">${esc(r.kind === 'doc' ? '文件：' + (r.title || '文件') : repTitle(r))}</span>${chip}</b><span class="muted small"></span></div>
-        <div class="muted">${r.kind === 'doc' ? esc(r.note || '') : n ? `${n} 項指標` : '僅儲存原始檔案'}${ab ? ` · <span class="flag-H">${ab} 項異常</span>` : ''}</div></div></a>`;
+      const r = x.r, n = Object.keys(r.values || {}).length + (r.extras || []).length, isDoc = r.kind === 'doc';
+      h += lrowHTML({ href: `${isDoc ? '#/doc/' : '#/report/'}${r.id}?from=${encodeURIComponent(location.hash)}`, icon: icOf(repKind(r).icon),
+        title: esc(isDoc ? '文件：' + (r.title || '文件') : repTitle(r)), chip,
+        sub: esc(isDoc ? (r.note || '').split('\n')[0] || (mediaOf[r.id] ? `附件 ${mediaOf[r.id].length} 個` : '') : n ? `${n} 項檢驗` : '僅儲存原始檔案'),
+        end: isDoc ? listThumb(mediaOf[r.id]) : badgeHTML(r) });
     } else {
       const e = x.e, t = evType(e.type), abn = isAbnEvent(e);
       const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : e.type === 'weight' ? `href="#" data-logedit="${e.id}"` : `href="#/event/${e.id}"`;
-      const hd = evHead(e), line2 = hd.rest || (abn && !isAbn && e.type !== 'symptom') || e.isRange || (!hd.head && mediaOf[e.id] && !showThumbs());   // v428 沒有內容時不再顯示「—」，只有一行標題（和自訂紀錄一樣）
-      h += `<a class="logrow ${abn && !isAbn && e.type !== 'symptom' ? 'abn' : ''}" ${attrs}><span class="evi">${evIconHTML(e)}</span><div class="lmain">
-        <div class="row-between"><b class="lhd"><span class="lht">${e.type === 'custom' && hd.head ? esc(hd.head) : `${t.label}紀錄${hd.head ? `：${esc(hd.head)}` : ''}`}</span>${chip ? ' ' + chip : ''}</b><span class="muted small">${showTime() ? e.time || '' : ''}</span></div>
-        ${line2 ? `<div${e.type === 'weight' ? ' class="lnum"' : e.type === 'visit' ? ' class="lsub"' : ''}>${esc(hd.rest) || (hd.head ? '' : `<span class="muted">${mediaOf[e.id] ? `附件 ${mediaOf[e.id].length} 個` : ''}</span>`)}${abn && !isAbn && e.type !== 'symptom' ? ' <span class="badge bad">異常</span>' : ''}${e.isRange ? `<span class="muted small"> · 到 ${e.endDate ? fmtDate(e.endDate) : '持續中'}</span>` : ''}</div>` : ''}
-        ${e.type === 'visit' ? '' : noteLine(e).replace('class="muted clamp"', 'class="muted small clamp"') + (showThumbs() ? mediaStrip(mediaOf[e.id]) : '')}</div></a>`;
+      const hd = evHead(e), md = mediaOf[e.id];
+      // 第二行只有一行：時間（設定打開時）· 內容（體重、狀況…），沒有內容時用備註第一行，再沒有就寫附件數；沒有任何東西時只有標題
+      const sub = [showTime() ? e.time || '' : '', hd.rest || (e.type === 'visit' ? '' : (e.note || '').split('\n')[0]) || (md && !showThumbs() ? `附件 ${md.length} 個` : ''),
+        e.isRange ? `到 ${e.endDate ? fmtDate(e.endDate) : '持續中'}` : ''].filter(Boolean).join(' · ');
+      h += lrowHTML({ attrs, icon: evIconHTML(e), title: e.type === 'custom' && hd.head ? esc(hd.head) : `${t.label}紀錄${hd.head ? `：${esc(hd.head)}` : ''}`, chip, sub: esc(sub),
+        end: (abn && !isAbn && e.type !== 'symptom' ? '<span class="badge bad">異常</span>' : '') + (e.type === 'visit' ? '' : listThumb(md)) });
     }
   }
+  if (lastDate) h += '</div>';
   if (!isAll) h += `<button type="button" class="fab" id="logfab">＋ 新增${isAbn ? '異常' : '日常'}紀錄</button>`;
   render((wrap.head || '') + h, { title: '紀錄' });
   if (!isAll) $('#logfab').onclick = () => isAbn ? openLogSheet({ catId: qcat || undefined, type: 'symptom' }) : openLogPicker(qcat, cats);

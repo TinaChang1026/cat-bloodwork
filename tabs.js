@@ -216,9 +216,9 @@ async function tabCalendar(ctx, q) {
         <div class="grid7">${cells}</div>
         ${month !== t.slice(0, 7) ? `<div style="text-align:center;margin-top:8px"><a href="${catURL(id, { tab: 'calendar' })}">回到今天</a></div>` : ''}
       </div>
-      <div class="card"><h3 style="margin:0">${fmtDate(sel)}</h3>
-        ${dayList || '<div class="muted" style="margin-top:8px">這天沒有紀錄</div>'}</div>
-      ${cc.month ? `<div class="card"><h3>本月事件（${monthEvents.length}）</h3>${monthEvents.length ? monthEvents.map(e => withChip(eventRowMini(e), e.catId, e)).join('') : '<div class="muted small">這個月沒有紀錄</div>'}</div>` : ''}
+      <div class="logdate">${fmtDate(sel)}</div>
+      ${dayList ? `<div class="card ovlist">${dayList}</div>` : '<div class="card ovline ovlist">這天沒有紀錄</div>'}
+      ${cc.month ? `<div class="logdate">本月事件（${monthEvents.length}）</div>${monthEvents.length ? `<div class="card ovlist">${monthEvents.map(e => withChip(eventRowMini(e), e.catId, e)).join('')}</div>` : '<div class="card ovline ovlist">這個月沒有紀錄</div>'}` : ''}
       <div class="muted small callegend lg-${cc.lgStyle === 'center4' ? 'center4' : 'grid4'}" style="--lggap:${typeof lgGapOf === 'function' ? lgGapOf(cc) : 14}px;--lgcols:${cc.lgCols === 3 ? 3 : 4}">${legend}</div>${legend ? '<button type="button" class="lgadj" id="lgadj">調整圖例</button>' : ''}`,
     after() {
       lgCenter($('.callegend'));

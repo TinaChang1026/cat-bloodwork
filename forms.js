@@ -366,8 +366,8 @@ async function viewEventDetail(id, q = new URLSearchParams()) {
       ${e.note ? `<div class="evnote">${esc(e.note)}</div>` : '<div class="muted">無</div>'}</div>`}
     ${media.length ? `<div class="card"><h3>附件</h3><div class="photos repph">${media.map(p => attThumb(p)).join('')}</div>
       <div class="muted small" style="margin-top:8px">點縮圖可以放大查看${media.length > 1 ? '，左右滑換張' : ''}</div></div>` : ''}
-    ${dayReps.length ? `<div class="card linkcard"><h3>同一天的檢查報告</h3>${dayReps.map(r => repLinkRow(r, self)).join('')}</div>` : ''}
-    ${sameDay.length ? `<div class="card"><h3>同一天的紀錄</h3>${sameDay.map(eventRow).join('')}</div>` : ''}`,
+    ${dayReps.length ? `<div class="card linkcard ovlist"><h3>同一天的檢查報告</h3>${dayReps.map(r => repLinkRow(r, self)).join('')}</div>` : ''}
+    ${sameDay.length ? `<div class="card ovlist"><h3>同一天的紀錄</h3>${sameDay.map(eventRow).join('')}</div>` : ''}`,
     { title: `${t.label}紀錄`, back: from || catURL(e.catId, { tab: 'calendar', day: e.date }), action: { href: `#/event/${e.id}/edit?from=view`, label: '編輯', icon: 'pencil' } });
   $('#app').querySelectorAll('.repph .ph').forEach(el => el.onclick = () => openAttachment(media.find(p => p.id === el.dataset.id), media));
 

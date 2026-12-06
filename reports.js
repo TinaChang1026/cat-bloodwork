@@ -170,13 +170,14 @@ async function tabReports(ctx, q) {
     let year = '', cards = '';
     desc.forEach((r, i) => {
       const y = r.date.slice(0, 4);
-      if (y !== year) { year = y; cards += `<div class="yearhead" data-year="${y}"><span>${y} 年</span></div>`; }
+      if (y !== year) { if (year) cards += '</div>'; year = y; cards += `<div class="yearhead logdate" data-year="${y}"><span>${y} 年</span></div><div class="card listgrp" data-year="${y}">`; }
       const nItems = Object.keys(r.values || {}).length + (r.extras || []).length;
       // 標題已經是類型名稱（血液檢查）時，下面不再重複類型
       const meta = [fmtMD(r.date), (r.title ? repKind(r).label : '') + kindsTxt(r), nItems ? `${nItems} 項檢驗` : '', nPhotos[i] ? `${nPhotos[i]} 個附件` : ''].filter(Boolean).join(' · ');
-      cards += `<div class="rswipe" data-id="${r.id}"><button type="button" class="rsdel" data-id="${r.id}" tabindex="-1">${ic('trash')}刪除</button><a class="rcard" href="${catURL(id, { tab: 'reports', view: 'paged', i })}" data-id="${r.id}" data-kind="${kindsOf(r).join(' ')}" data-year="${y}" data-abn="${abnormalKeys(r).length ? 1 : 0}" data-hay="${esc(hay(r))}">
-        <div class="rc-main"><b>${esc(repTitle(r))}</b><small>${meta}${clinicOf(r) ? ' · ' + esc(clinicOf(r)) : ''}</small></div>${badgeHTML(r)}</a></div>`;
+      cards += `<div class="rswipe" data-id="${r.id}"><button type="button" class="rsdel" data-id="${r.id}" tabindex="-1">${ic('trash')}刪除</button>${lrowHTML({ cls: 'rcard', href: catURL(id, { tab: 'reports', view: 'paged', i }), data: `data-id="${r.id}" data-kind="${kindsOf(r).join(' ')}" data-year="${y}" data-abn="${abnormalKeys(r).length ? 1 : 0}" data-hay="${esc(hay(r))}"`,
+        icon: icOf(repKind(r).icon), title: esc(repTitle(r)), sub: esc(meta) + (clinicOf(r) ? ' · ' + esc(clinicOf(r)) : ''), end: badgeHTML(r) })}</div>`;
     });
+    if (year) cards += '</div>';
     return {
       html: `${(() => {   // 主動提醒：可能重複、類型可能不對（v234；原本只有到設定 → 資料整理才看得到）
           const nd = dupGroups(desc, dupReportWhy).length, nk = desc.filter(r => kindMismatch(r)).length;
@@ -199,7 +200,7 @@ async function tabReports(ctx, q) {
             const ok = (!kind || c.dataset.kind.split(' ').includes(kind)) && (!abn || c.dataset.abn === '1') && (!qv || c.dataset.hay.includes(qv));
             c.closest('.rswipe').hidden = !ok; if (ok) shown.add(c.dataset.year);
           });
-          $$('.yearhead').forEach(h => h.hidden = !shown.has(h.dataset.year));
+          $$('.yearhead, .listgrp[data-year]').forEach(h => h.hidden = !shown.has(h.dataset.year));
           const cl = $('#cmplink'), fh = $$('.yearhead').find(h => !h.hidden);
           if (cl) { if (fh) fh.appendChild(cl); cl.hidden = !fh; }
           $('#rnone').hidden = shown.size > 0;
@@ -323,7 +324,7 @@ async function tabReports(ctx, q) {
       <div class="card rephd"><div class="evhead"><span class="evi" aria-hidden="true">${icOf(repKind(r).icon)}</span>
         <div><h2>${esc(repTitle(r))}</h2><div class="muted">${[fmtDate(r.date), clinicOf(r) ? esc(clinicOf(r)) : '', kindsTxt(r) ? `<span class="xktag">${esc(kindsTxt(r))}</span>` : '', flagHTML(r)].filter(Boolean).join(' · ')}</div></div></div>
       </div>
-      ${dayVisits.length ? `<div class="card linkcard"><h3>同一天的看診紀錄</h3>${dayVisits.map(e => evLinkRow(e, location.hash)).join('')}</div>` : ''}
+      ${dayVisits.length ? `<div class="card linkcard ovlist"><h3>同一天的看診紀錄</h3>${dayVisits.map(e => evLinkRow(e, location.hash)).join('')}</div>` : ''}
       ${r.note ? `<div class="card"><h3>備註</h3><div class="evnote">${esc(r.note)}</div></div>` : ''}
       ${repPhotosView(photos, '原始報告')}
       ${cards.total ? `<div class="row-between" style="margin:4px 0 10px;gap:8px">

@@ -2996,3 +2996,57 @@ small.opt { font-style: normal; font-size: 12px; color: var(--text-2); opacity: 
 .ovlist .todo .tact { gap: 2px; }
 .ovlist .todo .tdays { line-height: 16px; }
 .ovlist .todo .tact .btn { height: 30px; border-radius: 15px; }
+
+/* v458 所有紀錄列表統一（全部、日常、異常、看診紀錄、檢查報告、文件）：日期或年份標題在卡片外（14px 灰），
+   同一組放在一張卡片、細線分隔（從文字左邊 16px 到右邊 16px）；每列至少 72px、圖示 40px、標題 16px 中黑一行（貓咪標籤接在後面）、
+   第二行 14px 灰一行、右邊是徽章或附件縮圖（40px）。和貓咪總覽的清單（v457 .ovlist）同一個尺寸 */
+.logdate, .yearhead.logdate { font-size: 14px; font-weight: 500; -webkit-text-stroke-width: var(--fwb); color: var(--text-2); margin: 18px 4px 8px; line-height: 1.4; }
+.yearhead.logdate { display: flex; justify-content: space-between; align-items: center; }
+.card.listgrp { padding: 0; overflow: hidden; margin-bottom: 4px; }
+.card.listgrp[hidden] { display: none; }
+.listgrp > * { position: relative; }
+.listgrp > :not([hidden]) ~ :not([hidden])::before { content: ''; position: absolute; left: 16px; right: 16px; top: 0; border-top: 1px solid var(--line); z-index: 2; pointer-events: none; }
+.listgrp .lrow { display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 12px 16px; margin: 0; border: 0; border-radius: 0; background: var(--surface); color: var(--text); box-sizing: border-box; box-shadow: none; text-decoration: none; }
+.listgrp .lrow .evi { flex: none; width: 40px; height: 40px; border-radius: 10px; margin: 0; }
+.listgrp .lrow .evi .ic { width: 22px; height: 22px; }
+.listgrp .lrow .lmain { flex: 1; min-width: 0; }
+.listgrp .lrow .lhd { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 16px; font-weight: 500; -webkit-text-stroke-width: var(--fwb); line-height: 1.35; color: var(--text); margin: 0; }
+.listgrp .lrow .lht { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.listgrp .lrow .lhd .ctag { flex: none; }
+.listgrp .lrow .lsub { font-size: 14px; font-weight: 400; -webkit-text-stroke-width: 0; line-height: 1.4; margin-top: 2px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.listgrp .lrow > .badge { flex: none; margin: 0; }
+.listgrp .rswipe { margin: 0; border-radius: 0; }
+.listgrp .rsdel { border-radius: 0; }
+.listgrp .lrow.hlnew { box-shadow: inset 0 0 0 2px var(--accent); }
+.lthumb { flex: none; position: relative; width: 40px; height: 40px; border-radius: 8px; overflow: hidden; background: var(--surface-2); color: var(--text-2); border: 1px solid var(--line); box-sizing: border-box; display: grid; place-items: center; }
+.lthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lthumb .ic { width: 20px; height: 20px; }
+.lthumb i { position: absolute; right: 2px; bottom: 2px; font-style: normal; font-size: 11px; line-height: 15px; padding: 0 4px; border-radius: 8px; background: rgba(0, 0, 0, .55); color: #fff; }
+
+/* v458 .ovlist 也用在日曆（當天、本月事件）與詳情頁的「同一天的…」：標題列是一行（名稱＋貓咪標籤，名稱太長以「…」截斷），
+   第二行一行；異常徽章在列的最右邊；卡片裡有小標題（h3）時，標題下的第一列不加分隔線；日期與「本月事件」標題在卡片外（和紀錄列表一樣） */
+.ovlist .evrow > div { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; }
+.ovlist .evrow > div > b, .ovlist .evrow .vttl > b { flex: 0 1 auto; min-width: 0; }
+.ovlist .evrow > div > .muted { flex: 0 0 100%; }
+.ovlist .evrow .vttl { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 0 0 100%; margin: 0; }
+.ovlist .evrow > div > .ctag, .ovlist .evrow .vttl > .ctag, .ovlist .evrow .vttl > .badge { flex: none; }
+.ovlist .evrow > .badge { flex: none; margin: 0; }
+.ovlist .evrow > .btn { flex: none; width: 84px; height: 32px; padding: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; border-radius: 16px; }
+.ovlist button.evrow { width: 100%; background: none; border-left: 0; border-right: 0; border-bottom: 0; border-radius: 0; font: inherit; color: inherit; text-align: left; margin: 0; }
+.ovlist > button.evrow:first-child { border-top: 0; }
+.card.ovlist > h3 { margin: 0; padding: 14px 0 4px; }
+.ovlist > h3 + .evrow { border-top: 0; }
+.ovlist .evrow > div > .badge { display: inline-flex; flex: none; }
+/* v458 分隔線改用不佔空間的陰影線：原本 1px 上框讓第二列以後的文字比第一列低 0.5px */
+.ovlist .todo, .ovlist .evrow { border-top: 0 !important; box-shadow: inset 0 1px 0 var(--line); }
+.ovlist > .todo:first-child, .ovlist > .evrow:first-child, .ovlist > .tnone:first-child + .evrow, .ovlist > h3 + .evrow, .ovlist > button.evrow:first-child { box-shadow: none; }
+.ovlist > .tnone + .evrow { box-shadow: inset 0 1px 0 var(--line); }
+/* v458 搜尋結果和紀錄列表同一個尺寸：左右 16px、圖示 40px（圖案 22px）、標題 16px 一行、下面的說明 14px 灰色；分隔線從左右 16px 開始（不佔空間）、不顯示 › */
+.srrow { position: relative; min-height: 72px; padding: 12px 16px; border-top: 0; box-sizing: border-box; }
+.srrow + .srrow::before { content: ''; position: absolute; left: 16px; right: 16px; top: 0; border-top: 1px solid var(--line); pointer-events: none; }
+.sricon > .ic { width: 22px; height: 22px; padding: 9px; }
+.sricon .evi, .sricon .supic, .sricon .supimg, .sricon .evimg { border-radius: 10px; }
+.srmain b { line-height: 1.35; color: var(--text); }
+.srmain .small { font-size: 14px; line-height: 1.4; }
+.srmain .muted.small { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.srrow > .cr-chev { display: none; }

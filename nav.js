@@ -77,23 +77,22 @@ async function viewVisits(cats, cur, head, sec = 'visits') {
   const M = MED_LIST[sec], ty = M.t;
   const byId = Object.fromEntries(cats.map(c => [c.id, c]));
   const [events, media] = await Promise.all([dbAll('events'), dbAll('photos')]);
-  const nMedia = {}; media.forEach(p => { nMedia[p.reportId] = (nMedia[p.reportId] || 0) + 1; });
+  const mediaOf = {}; media.forEach(p => { (mediaOf[p.reportId] ||= []).push(p); });
   const list = events.filter(e => (e.type === ty || (ty === 'visit' && ['vaccine', 'proc'].includes(e.type))) && byId[e.catId] && (cur === 'all' || e.catId === cur))
     .sort((a, b) => b.date.localeCompare(a.date) || (b.time || '').localeCompare(a.time || ''));
   let h = head, year = '';
   if (!list.length) h += `<div class="empty"><div class="big">${icOf(evType(ty).icon)}</div>還沒有${M.name}<br><small>${M.empty}</small></div>`;
-  else h += '<div class="vlist">';
   for (const e of list) {
     const y = e.date.slice(0, 4);
-    if (y !== year) { if (year) h += '</div>'; year = y; h += `<div class="sec">${y}</div><div class="card vcard">`; }
+    if (y !== year) { if (year) h += '</div>'; year = y; h += `<div class="logdate">${y} 年</div><div class="card listgrp">`; }
     const c = byId[e.catId], first = e.type === 'visit' ? visitSummary(e) : e.type === 'vaccine' ? [e.vaxItem && e.title ? e.title : '', e.nextDate ? `下次 ${fmtDate(e.nextDate)}` : ''].filter(Boolean).join(' · ') : [e.title ? e.kind : '', e.note].filter(Boolean).join(' · ');
-    h += `<a class="vrow" href="#/event/${e.id}"><div class="vdate"><b>${fmtMD(e.date)}</b><small>（${'日一二三四五六'[new Date(e.date + 'T00:00').getDay()]}）</small></div>
-      <div class="vmain"><div class="vttl"><b>${e.type !== 'visit' ? `<span class="vtype">${evType(e.type).label}</span>` : ''}${esc((e.type === 'visit' ? visitName(e) : isVaxType(e.type) && e.vaxItem ? vaxLabel(e) : e.title || e.kind) || evType(e.type).label)}</b>${cur === 'all' ? `<span class="ctag">${avatarHTML(c, 18)}${esc(c.name)}</span>` : ''}</div>
-        ${first ? `<div class="muted small clamp1">${esc(first)}</div>` : ''}
-        ${nMedia[e.id] ? `<div class="muted small">${ic('clip', 'ic-s')} ${nMedia[e.id]} 個附件</div>` : ''}</div>
-      <span class="setchev">${ic('chev')}</span></a>`;
+    // v458 和其他紀錄列表同一種列：日期放在第二行開頭（12月2日（三）· 摘要），不再有左邊日期欄與 ›
+    const nm = (e.type === 'visit' ? visitName(e) : isVaxType(e.type) && e.vaxItem ? vaxLabel(e) : e.title || e.kind) || evType(e.type).label;
+    h += lrowHTML({ href: `#/event/${e.id}`, icon: evIconHTML(e), title: esc(e.type !== 'visit' ? `${evType(e.type).label}：${nm}` : nm),
+      chip: cur === 'all' ? ctagOf(c) : '', sub: esc([`${fmtMD(e.date)}（${'日一二三四五六'[new Date(e.date + 'T00:00').getDay()]}）`, first].filter(Boolean).join(' · ')),
+      end: listThumb(mediaOf[e.id]) });
   }
-  if (list.length) h += '</div></div>';
+  if (list.length) h += '</div>';
   h += `<a class="fab" href="#" id="addvisit">＋ 新增${M.name}</a>`;
   render(h, { title: '紀錄' });
   $('#addvisit').onclick = async ev => {
@@ -145,14 +144,15 @@ async function viewRecAll(cats, sec, q, head) {
     else {
       const from = encodeURIComponent(location.hash);
       let year = '';
-      h += `<div class="muted small" style="margin:4px 2px 2px">選一隻貓可以搜尋、篩選與看歷次比較</div>`;
+      h += `<div class="muted small" style="margin:4px 2px 2px">選一隻貓可以篩選與看歷次比較</div>`;
       reps.forEach(r => {
         const y = r.date.slice(0, 4);
-        if (y !== year) { year = y; h += `<div class="yearhead"><span>${y} 年</span></div>`; }
+        if (y !== year) { if (year) h += '</div>'; year = y; h += `<div class="logdate">${y} 年</div><div class="card listgrp">`; }
         const n = Object.keys(r.values || {}).length + (r.extras || []).length;
-        h += `<a class="rcard" href="#/report/${r.id}?from=${from}"><div class="rc-main"><div class="vttl"><b>${esc(repTitle(r))}</b>${ctagOf(byId[r.catId])}</div>
-          <small>${[fmtMD(r.date), n ? `${n} 項檢驗` : '', clinicOf(r)].filter(Boolean).map(esc).join(' · ')}</small></div>${badgeHTML(r)}</a>`;
+        h += lrowHTML({ href: `#/report/${r.id}?from=${from}`, icon: icOf(repKind(r).icon), title: esc(repTitle(r)), chip: ctagOf(byId[r.catId]),
+          sub: [fmtMD(r.date), n ? `${n} 項檢驗` : '', clinicOf(r)].filter(Boolean).map(esc).join(' · '), end: badgeHTML(r) });
       });
+      h += '</div>';
     }
     h += `<a class="fab" href="#" id="alladd">＋ 新增檢查報告</a>`;
     after = () => { $('#alladd').onclick = async ev => { ev.preventDefault(); const id = await pickCat('新增檢查報告'); if (id) location.hash = `#/report/new?cat=${id}`; }; };

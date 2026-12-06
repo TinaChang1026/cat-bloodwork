@@ -12,7 +12,7 @@ const looseDoc = r => r && r.kind === 'other' && !Object.values(r.values || {}).
 async function viewDocs(cats, cur, head) {
   const byId = Object.fromEntries(cats.map(c => [c.id, c]));
   const [reports, media] = await Promise.all([dbAll('reports'), dbAll('photos')]);
-  const nMedia = {}; media.forEach(p => { nMedia[p.reportId] = (nMedia[p.reportId] || 0) + 1; });
+  const mediaOf = {}; media.forEach(p => { (mediaOf[p.reportId] ||= []).push(p); });
   const mine = r => byId[r.catId] && (cur === 'all' || r.catId === cur);
   const list = reports.filter(r => isDocRep(r) && mine(r)).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
   const loose = reports.filter(r => looseDoc(r) && mine(r));
@@ -24,13 +24,12 @@ async function viewDocs(cats, cur, head) {
   let year = '';
   for (const r of list) {
     const y = (r.date || '').slice(0, 4);
-    if (y !== year) { if (year) h += '</div>'; year = y; h += `<div class="sec">${y || '沒有日期'}</div><div class="card vcard">`; }
-    const c = byId[r.catId];
-    h += `<a class="vrow" href="#/doc/${encodeURIComponent(r.id)}?from=${encodeURIComponent(here)}"><div class="vdate"><b>${r.date ? fmtMD(r.date) : '—'}</b></div>
-      <div class="vmain"><div class="vttl"><b>${esc(r.title || '文件')}</b>${cur === 'all' ? `<span class="ctag">${avatarHTML(c, 18)}${esc(c.name)}</span>` : ''}</div>
-        ${r.note ? `<div class="muted small clamp1">${esc(r.note)}</div>` : ''}
-        ${nMedia[r.id] ? `<div class="muted small">${ic('clip', 'ic-s')} ${nMedia[r.id]} 個附件</div>` : ''}</div>
-      <span class="setchev">${ic('chev')}</span></a>`;
+    if (y !== year) { if (year) h += '</div>'; year = y; h += `<div class="logdate">${y ? y + ' 年' : '沒有日期'}</div><div class="card listgrp">`; }
+    const c = byId[r.catId], md = mediaOf[r.id];
+    // v458 和其他紀錄列表同一種列：第二行「11月29日 · 備註第一行」，右邊第一個附件的縮圖
+    h += lrowHTML({ href: `#/doc/${encodeURIComponent(r.id)}?from=${encodeURIComponent(here)}`, icon: icOf(repKind(r).icon), title: esc(r.title || '文件'),
+      chip: cur === 'all' ? ctagOf(c) : '', sub: esc([r.date ? fmtMD(r.date) : '', (r.note || '').split('\n')[0] || (md && !showThumbs() ? `附件 ${md.length} 個` : '')].filter(Boolean).join(' · ')),
+      end: listThumb(md) });
   }
   if (list.length) h += '</div>';
   h += `<a class="fab" href="#" id="adddoc">＋ 新增文件</a>`;
