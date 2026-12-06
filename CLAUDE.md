@@ -95,7 +95,7 @@
 
 - 資料：把讀出來的 Blob 再寫回資料庫前一律先 `freshBlobs`（v65，iOS Safari 會弄壞照片）；讀參考範圍一律用 `rngOf`，不要直接讀 `r.ranges[k]`（v100）；新增欄位要容忍舊資料缺欄位，舊值的轉換放在 db.js `normEv`／`normRep`／`evTextFix`。
 - 確認視窗一律用 `askConfirm(msg, { ok, cancel, danger })`，不要用 `confirm()`；刪除類（紅色動作）會自動只跳一次「最後確認」（v415）。
-- 導向：儲存或刪除後一律用 `backTo(預設網址)`（v193）；取代網址一律用 `navReplace`／`goReplace`，不要直接 `location.replace`，`replaceState` 要傳 `history.state`（v322）。讀連結的 href 要容忍被暫時拿掉：`getAttribute('href') || dataset.lkh`（v214）。可長按拖曳的項目不要用 `<a href>`（v91）。
+- 導向：儲存或刪除後一律用 `backTo(預設網址)`（v193）；取代網址一律用 `navReplace`／`goReplace`，不要直接 `location.replace`，`replaceState` 要傳 `history.state`（v322）。讀連結的 href 要容忍被暫時拿掉：`getAttribute('href') || dataset.lkh`（v214）。**返回（v482）**：按左上角返回／左邊緣滑動／表單取消時記 `window._goBack`，hashchange 把離開的那頁從 `_nav` 拿掉（App 被系統關掉後直接停在子頁面時，原本會在兩頁之間來回）；還沒畫出畫面就 `goReplace` 轉走的頁面（例如 `#/settings/home`）由 `_redirFrom` 認出、不留在 `_nav`。改到導覽要跑兩種檢查：每一頁直接打開後一直按返回，不能重複出現同一頁、最後要到沒有返回鍵的主頁；一般點擊流程返回要回到來的那一頁。可長按拖曳的項目不要用 `<a href>`（v91）。
 - **觀看畫面（詳情頁、列表）沒填的欄位不要顯示「—」**（使用者說過兩次）：沒填的那一列直接不顯示；整段（例如備註）沒填時照 v400 只寫「無」。預覽也照這條做。**例外只有兩個**：體重頁上方的「比上次／近 30 天／近 90 天」算不出來時顯示「—」（2026/12/6）；設定 → 參考範圍的下限、上限輸入框沒填時顯示「—」（v472）。其他地方沒有值時寫「無」（v472：貓咪頁小卡、比對還原、辨識測試、平均單價），輸入框沒填就空白；新增時「次數」「購買數量」預設 1。
 - 日期顯示一律用 `fmtDate`／`fmtMD`；只有「管理」頁（`#/supplies`、`#/supply/…`、完成與補貨面板）顯示 2026/12/04（`sDate`）。
 - 按鈕：主要＝藍底 primary、次要＝淺藍 tint、取消＝灰、刪除＝灰底紅字放在頁面最下方卡片外（`.delbtn`）；表單底部「左：取消｜右：儲存」放進固定的 `.savebar`（v210）。設定類頁面改完按儲存才生效（v451 草稿 PD）；主選單右上角設定按鈕＝編輯模式（v463 `emDecorate`）；**v477 起底部選單是 貓咪｜紀錄｜庫存｜提醒｜日曆**（提醒＝`#/supplies?tab=care`，庫存／提醒沒有上方分頁切換），設定移到貓咪頁右上角（齒輪），貓咪頁的編輯模式改用清單下方「編輯資料」按鈕進入。

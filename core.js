@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v481';
+const APP_VER = 'v482';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -155,6 +155,7 @@ function render(html, opts = {}) {
   const old = objectURLs; objectURLs = [];
   setTimeout(() => old.forEach(u => URL.revokeObjectURL(u)), 5000);  // 等舊圖片不再載入再釋放
   $('#title').textContent = title;
+  window._rendered = location.hash || '#/';   // v482 這個網址已經畫出畫面（navReplace 用來分辨轉址頁）
   document.body.classList.remove('emode');   // v463 編輯模式由 emDecorate 再加上
   const b = $('#back');
   b.onclick = null;   // v273 報告編輯模式會暫時接手返回鍵
@@ -357,7 +358,9 @@ let _histD = 0;
 function navReplace(u) {
   // v463 編輯模式中換月份、篩選、分頁等（同一種頁面）保留編輯模式
   if (!window._emExit && typeof emOn === 'function' && emOn() && emPage(u) && emPage(u) === emPage()) u = emAdd(u);
-  if (location.hash !== u && !(u === "#/" && !location.hash)) window._repl = true; location.replace(u); }
+  if (location.hash !== u && !(u === "#/" && !location.hash)) window._repl = true;
+  if (window._rendered !== (location.hash || '#/')) window._redirFrom = location.hash || '#/';   // v482 這頁還沒畫出來就轉走＝轉址頁
+  location.replace(u); }
 try { if (history.state && typeof history.state.d === 'number') _histD = history.state.d; else history.replaceState({ ...(history.state || {}), d: 0 }, ''); } catch {}
 // 舊的貓咪分頁網址轉到新位置（v86）：報告／圖表／體重 → 紀錄，日曆 → 日曆，總覽 → 貓咪頁
 function catURL(id, params = {}) {
@@ -1094,9 +1097,23 @@ window.addEventListener('hashchange', async e => {
   window._repl = false;
   if (window._tabNav) { window._tabNav = false; _nav.length = 0; _nav.push({ key: pageKey(to), hash: to, y: 0 }); await route(); toY(0); return; }
   // v216：從只會轉址的舊網址（#/report/:id 等）轉過來的，取代那一筆，不算新的一頁（否則返回時會在兩頁之間打轉）
-  if (ALIAS_URL.test(from) && _nav.length && _nav[_nav.length - 1].hash === from) {
-    _nav[_nav.length - 1] = { key: pageKey(to), hash: to, y: 0 };
+  // v482 也包含「還沒畫出畫面就轉走」的頁面（例如 #/settings/home → 貓咪頁編輯模式）：不留在紀錄裡，否則返回會又轉回來
+  const redir = window._redirFrom === from; window._redirFrom = null;
+  if (ALIAS_URL.test(from) || redir) {
+    if (_nav.length && _nav[_nav.length - 1].hash === from) _nav[_nav.length - 1] = { key: pageKey(to), hash: to, y: 0 };
+    else _nav.push({ key: pageKey(to), hash: to, y: 0 });
     await route(); toY(0); return;
+  }
+  // v482 按返回（左上角、左邊緣滑動、表單的取消）：離開的這頁一定從紀錄拿掉，目標頁已在紀錄裡就回到那一筆。
+  // 原本只看「上一筆是不是目標頁」：App 重新打開（例如辨識時被系統關掉）直接停在子頁面時沒有上一筆，返回到上一層後，
+  // 上一層的返回又指回剛離開的子頁面，兩頁來回打轉。
+  const gb = window._goBack; window._goBack = null;
+  if (gb && gb === to && from !== to) {
+    if (_nav.length && _nav[_nav.length - 1].hash === from) _nav.pop();
+    const k = _nav.map(n => n.hash).lastIndexOf(to);
+    let y0 = 0;
+    if (k >= 0) { y0 = _nav[k].y || 0; _nav.length = k + 1; } else _nav.push({ key: pageKey(to), hash: to, y: 0 });
+    await route(); toY(y0); return;
   }
   if (_nav.length && _nav[_nav.length - 1].hash === from) _nav[_nav.length - 1].y = y; else _nav.push({ key: pageKey(from), hash: from, y });
   const same = pageKey(from) === pageKey(to);
@@ -1463,7 +1480,7 @@ async function openImageEditor(blob) {
       setTimeout(() => { s.app.style.transition = 'none'; s.app.style.transform = ''; s.app.style.opacity = ''; const bk = $('#back');
         // v451 返回鍵被頁面接手時（有未儲存修改的設定、日常紀錄類型、報告編輯）照返回鍵的處理，會先問要不要放棄
         if (bk.onclick) return bk.onclick({ preventDefault() {}, stopPropagation() {} });
-        location.hash = bk.getAttribute('href') || bk.dataset.lkh || '#/'; }, 180);
+        window._goBack = bk.getAttribute('href') || bk.dataset.lkh || '#/'; location.hash = window._goBack; }, 180);
     } else { s.app.style.transform = ''; s.app.style.opacity = ''; }
   };
   document.addEventListener('touchend', ebEnd);
@@ -1609,6 +1626,11 @@ function openDatePicker(inp) {
   document.addEventListener('keydown', e => { if (isDate(e.target) && !['Tab', 'Escape'].includes(e.key)) e.preventDefault(); }, true);
 })();
 
+// v482 左上角返回：記下要去的網址，換頁時當成「返回」處理（見 hashchange）
+document.addEventListener('click', ev => {
+  const b = ev.target.closest && ev.target.closest('#back');
+  if (b && !b.hidden) window._goBack = b.getAttribute('href') || b.dataset.lkh || null;
+}, true);
 // 表單底部的「取消」（v210）＝左上角返回
 document.addEventListener('click', ev => {
   if (!ev.target.closest('[data-cancel]')) return;
