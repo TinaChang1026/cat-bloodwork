@@ -3140,3 +3140,15 @@ form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄�
 .lgrow > .btn { width: 100%; min-height: 44px; }
 /* v478 表單輸入框、下拉一律 44px 高（原本文字 45、日期 47、下拉 44 不一樣高） */
 .field input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), .field select { height: 44px; min-height: 44px; box-sizing: border-box; }
+
+/* v479 基本資料：每列「名稱｜值靠右｜20px 圖示欄」對齊（預覽 pv=info 定案）；自訂提醒沒有時只留名稱＋箭頭 */
+.catinfo .setkv { display: grid; grid-template-columns: auto minmax(0, 1fr) 20px; gap: 8px; align-items: center; min-height: 44px; box-sizing: border-box; padding: 10px 12px 10px 16px; }
+.catinfo .setkv > span { white-space: nowrap; }
+.catinfo .setkv > b { display: block; text-align: right; word-break: break-word; }
+.catinfo .setkv > b:has(.pedthumb) { display: flex; justify-content: flex-end; }
+.catinfo a.setkv { color: var(--text); text-decoration: none; }
+.catinfo button.setkv { width: 100%; border: 0; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.catinfo button.setkv > b { letter-spacing: .5px; font-variant-numeric: tabular-nums; }
+.catinfo .kvic { display: grid; place-items: center; width: 20px; height: 20px; color: var(--accent-ink); font-style: normal; }
+.catinfo .kvic .ic-s { width: 16px; height: 16px; }
+.catinfo .setkv + .setkv { border-top: 1px solid var(--line); }

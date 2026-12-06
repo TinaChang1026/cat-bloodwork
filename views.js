@@ -261,7 +261,11 @@ async function viewCatInfo(id) {
   const c = await dbGet('cats', id);
   if (!c) return (location.hash = '#/');
   const sx = c.sex || '', gender = sx.startsWith('公') ? '公' : sx.startsWith('母') ? '母' : '';
-  const kv = (k, v, extra = '') => `<div class="setkv"><span>${k}</span><b class="${v ? '' : 'muted'}">${v ? esc(v) : '無'}</b>${extra}</div>`;
+  // v479 基本資料：每列「名稱｜值靠右｜20px 圖示欄」，沒填的列不顯示，整段沒有列時連標題也不顯示
+  const kvi = (k, v, icon = '') => `<span>${k}</span><b>${v}</b><i class="kvic">${icon}</i>`;
+  const kv = (k, v) => v ? `<div class="setkv">${kvi(k, esc(v))}</div>` : '';
+  const sec = (t, rows) => rows.trim() ? `<div class="sethd">${t}</div><div class="setlist">${rows}</div>` : '';
+  const chevR = ic('chevr', 'ic-s');
   const rm = String(c.recheckMonths || '');
   // v213 這隻貓的疾病史總表：所有看診的疾病史＋本次看診說明，同日期同內容去重（只整理顯示，不改資料）
   const seen = new Set(), histAll = [];
@@ -275,35 +279,19 @@ async function viewCatInfo(id) {
   }
   histAll.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const bd = c.birthday ? `${fmtDate(c.birthday)}${ageTxt(c.birthday) ? `（${ageTxt(c.birthday)}）` : ''}` : '';
-  render(`<div class="infohero">${avatarHTML(c, 96)}<b>${esc(c.name)}</b></div>
-    <div class="sethd">基本資料</div>
-    <div class="setlist">
-      ${kv('名字', c.name)}
-      ${kv('生日', bd)}
-      ${kv('性別', gender)}
-      ${kv('結紮', gender ? (sx.includes('已結紮') ? '已結紮' : '未結紮') : '')}
-      ${kv('品種', c.breed)}
-    </div>
-    <div class="sethd">身分</div>
-    <div class="setlist">
-      <div class="setkv"><span>晶片號碼</span>${c.chip ? `<button type="button" class="chipcp" id="chipcopy"><b>${esc(c.chip)}</b>${ic('paste', 'ic-s')}</button>` : '<b class="muted">無</b>'}</div>
-      ${kv('血統證明（綠單）', c.pedigree === 'yes' ? ['有', c.pedOrg].filter(Boolean).join(' · ') : c.pedigree === 'no' ? '沒有' : '')}
-    </div>
-    ${c.pedigree === 'yes' ? `<div class="sethd">血統證明</div><div class="setlist">
-      ${c.pedNo ? kv('證明號碼', c.pedNo) : ''}
-      ${PED_FIELDS.filter(([k]) => c[k]).map(([k, l]) => kv(l.replace(/（.*）/, ''), k === 'pedDate' ? fmtDate(c[k]) : c[k])).join('')}
-      ${c.pedPhoto instanceof Blob ? `<div class="setkv"><span>${isVideoFile(c.pedPhoto) ? '證明影片' : '證明照片'}</span>${isVideoFile(c.pedPhoto) ? '<video class="pedthumb" id="pedthumb" muted playsinline preload="metadata"></video>' : '<img class="pedthumb" id="pedthumb" alt="血統證明">'}</div>` : ''}
-    </div>` : ''}
-    <div class="sethd">定期檢查</div>
-    <div class="setlist">
-      ${kv('血檢間隔', rm === '12' ? '每年' : rm ? `每 ${rm} 個月` : '不提醒')}
-      ${kv('健康檢查間隔', checkupTxt(c.checkupMonths))}
-      <a class="setkv" href="#/cat/${c.id}/reminders"><span>自訂提醒</span><b class="${remsOf(c).length ? '' : 'muted'}">${remsOf(c).length ? esc(remsOf(c).map(r => r.name).join('、')) : '沒有'}</b>${ic('chevr', 'ic-s chevr')}</a>
-    </div>
+  const rems = remsOf(c);
+  render(`<div class="catinfo"><div class="infohero">${avatarHTML(c, 96)}<b>${esc(c.name)}</b></div>
+    ${sec('基本資料', kv('名字', c.name) + kv('生日', bd) + kv('性別', gender) + kv('結紮', gender ? (sx.includes('已結紮') ? '已結紮' : '未結紮') : '') + kv('品種', c.breed))}
+    ${sec('身分', (c.chip ? `<button type="button" class="setkv" id="chipcopy" aria-label="複製晶片號碼">${kvi('晶片號碼', esc(c.chip), ic('paste', 'ic-s'))}</button>` : '')
+      + kv('血統證明（綠單）', c.pedigree === 'yes' ? ['有', c.pedOrg].filter(Boolean).join(' · ') : c.pedigree === 'no' ? '沒有' : ''))}
+    ${c.pedigree === 'yes' ? sec('血統證明', (c.pedNo ? kv('證明號碼', c.pedNo) : '')
+      + PED_FIELDS.filter(([k]) => c[k]).map(([k, l]) => kv(l.replace(/（.*）/, ''), k === 'pedDate' ? fmtDate(c[k]) : c[k])).join('')
+      + (c.pedPhoto instanceof Blob ? `<div class="setkv">${kvi(isVideoFile(c.pedPhoto) ? '證明影片' : '證明照片', isVideoFile(c.pedPhoto) ? '<video class="pedthumb" id="pedthumb" muted playsinline preload="metadata"></video>' : '<img class="pedthumb" id="pedthumb" alt="血統證明">')}</div>` : '')) : ''}
+    ${sec('定期檢查', kv('血檢間隔', rm === '12' ? '每年' : rm ? `每 ${rm} 個月` : '不提醒')
+      + kv('健康檢查間隔', checkupTxt(c.checkupMonths))
+      + `<a class="setkv" href="#/cat/${c.id}/reminders">${kvi('自訂提醒', rems.length ? esc(rems.map(r => r.name).join('、')) : '', chevR)}</a>`)}
     ${c.note ? `<div class="sethd">備註</div><div class="setlist setpad infonote">${esc(c.note)}</div>` : ''}
-    ${histAll.length ? `<details class="card vhist cathist"><summary><h3>疾病史<span class="muted small"> ${histAll.length} 筆</span></h3>${ic('chev', 'ic-s vhchev')}</summary>
-      <div class="muted small">整理自所有看診紀錄</div>
-      <div class="vhbody">${histAll.map(h => `<a class="vhrow" href="#/event/${h.id}?from=${encodeURIComponent(location.hash)}"><div class="vnd">${h.date ? fmtDate(h.date) : '未填日期'}</div><div class="vtext">${esc(h.text)}</div></a>`).join('')}</div></details>` : ''}`,
+    ${sec('疾病史（整理自看診紀錄）', histAll.map(h => `<a class="setkv" href="#/event/${h.id}?from=${encodeURIComponent(location.hash)}">${kvi(h.date ? fmtDate(h.date) : '未填日期', esc(h.text), chevR)}</a>`).join(''))}</div>`,
     { title: '基本資料', back: catURL(c.id), action: { href: `#/cat/${c.id}/edit?from=info`, label: '編輯', icon: 'pencil' } });
   const cp = $('#chipcopy'); if (cp) cp.onclick = async () => {
     try { await navigator.clipboard.writeText(c.chip); toast('已複製晶片號碼'); } catch { prompt('長按複製晶片號碼', c.chip); }
