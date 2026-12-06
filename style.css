@@ -2702,3 +2702,6 @@ main .btn.delbtn { font-size: 17px; min-height: 48px; }
 .tdgrid .tdn { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; border-radius: 10px; background: var(--surface); color: var(--accent); border: 1.5px solid var(--accent); font: 500 12px/17px -apple-system, sans-serif; font-style: normal; text-align: center; visibility: hidden; }
 .tdgrid button.on .tdn { visibility: visible; }
 .tdgrid button.on { color: var(--accent-ink); }
+
+/* v407 頁面最下方的白色刪除按鈕加邊框，和上面卡片完全一樣（1px 分隔線色、圓角 14px），淺色深色都跟著卡片 */
+main .btn.danger.delbtn { border: 1px solid var(--line); border-radius: 14px; box-sizing: border-box; }
