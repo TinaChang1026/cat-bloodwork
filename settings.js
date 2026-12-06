@@ -143,7 +143,7 @@ function viewRecSettings() {
 }
 
 // 日曆偏好
-const lgGapOf = c => { const g = +(c && c.lgGap); return g >= 0 && g <= 30 ? g : 14; };
+const lgGapOf = c => { const g = +(c && c.lgGap); return Number.isFinite(g) && c.lgGap != null ? Math.min(30, Math.max(14, g)) : 14; };
 function viewCalSettings() {
   const c = PREFS.calCfg;
   render(`<div class="setlist" style="margin-top:14px">
@@ -164,7 +164,7 @@ function viewCalSettings() {
     <div class="setlist">
       <div class="setbtn">${prefSeg('data-lgs', [['center4', '置中'], ['grid4', '向左對齊']], c.lgStyle === 'center4' ? 'center4' : 'grid4')}</div>
       <div class="setbtn" style="padding-top:0"><div id="lgpv" class="muted small callegend lg-${c.lgStyle === 'center4' ? 'center4' : 'grid4'}" style="margin:0 -14px;--lggap:${lgGapOf(c)}px">${CAL_GROUPS.map(g => `<span class="lg"><i class="cd d-${g.k}"></i>${g.s}</span>`).join('')}</div></div>
-      <div class="setbtn lgslide"><span>窄</span><input type="range" id="lggap" min="0" max="30" step="1" value="${30 - lgGapOf(c)}" aria-label="圖例左右寬度"><span>寬</span></div>
+      <div class="setbtn lgslide"><span>窄</span><input type="range" id="lggap" min="0" max="16" step="1" value="${30 - lgGapOf(c)}" aria-label="圖例左右寬度"><span>寬</span></div>
     </div>
     <p style="text-align:center;margin-top:18px"><button type="button" class="linkbtn" id="creset">恢復預設</button></p>`, { title: '日曆偏好', back: '#/settings' });
   prefPick('data-ws', v => savePref('calCfg', { weekStart: +v }));
