@@ -31,11 +31,11 @@ async function viewHome(q = new URLSearchParams()) {
   const al = await supplyAlerts();
   const alertCard = al.bad.length || al.warn.length ? `<a class="card alertcard alertrow" href="#/supplies">
       <div class="alertmain"><b>${ic('box', 'ic-s')} 管理提醒</b>
-      <div class="muted">${[al.bad.length ? `${al.bad.length} 項過期或開封太久` : '', al.warn.length ? `${al.warn.length} 項快到期或該補貨` : ''].filter(Boolean).join('　')}</div></div>
+      <div class="muted">${[al.bad.length ? `${al.bad.length} 項過期或開封太久` : '', al.warn.length ? `${al.warn.length} 項快過期或該補貨` : ''].filter(Boolean).join('　')}</div></div>
       <span class="alertgo">查看 ›</span>
     </a>` : '';
   // 列表下方：編輯資料／完成；新增貓咪改成右下角的藍色浮動按鈕（和「新增報告」一樣）
-  const srch = !editing && cats.length ? `<a class="srentry" href="#/search">${ic('search', 'ic-s')}<span>搜尋全部資料</span></a>` : '';   // v332 全 app 搜尋入口
+  const srch = !editing && cats.length ? `<a class="srentry" href="#/search">${ic('search', 'ic-s')}<span>搜尋</span></a>` : '';   // v332 全 app 搜尋入口
   const top = editing ? `<div class="muted small edithint">點選要編輯的貓咪${cats.length > 1 ? '，長按拖曳可以調整順序' : ''}</div>` : await draftBannerHTML() + dbxCard + alertCard;
   render(srch + top + (cards.length ? `<div class="catlist${editing ? ' editlist' : ''}">${cards.join('')}</div>` : `<div class="empty"><div class="big">${ic('cat')}</div>還沒有貓咪資料<br>按右下角「新增貓咪」開始</div>`)
     + (cards.length ? (editing ? `<a class="addcat" href="#/">完成</a>` : `<a class="addcat" href="#/?edit=1">${ic('pencil', 'ic-s')} 編輯資料</a>`) : '')

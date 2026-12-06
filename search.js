@@ -106,7 +106,7 @@ async function viewSearch(q) {
   let st = { q: q.get('q') || '', f: q.get('f') || 'all', c: q.get('c') || '', d: q.get('d') || '' };
   const { cats, out } = await srIndex();
   const catName = id => cats.find(c => c.id === id)?.name || '';
-  render(`<div class="srbox">${ic('search', 'ic-s')}<input type="search" id="srq" placeholder="搜尋全部資料" autocomplete="off" enterkeyhint="search" value="${esc(st.q)}">
+  render(`<div class="srbox">${ic('search', 'ic-s')}<input type="search" id="srq" placeholder="搜尋" autocomplete="off" enterkeyhint="search" value="${esc(st.q)}">
       <button type="button" class="srx" id="srx" aria-label="清除" ${st.q ? '' : 'hidden'}>${ic('xmark', 'ic-s')}</button></div>
     <div class="chips-nav srchips" id="srf">${SRCH_GROUPS.map(([k, l]) => `<button type="button" class="chipbtn" data-f="${k}">${l}</button>`).join('')}</div>
     <div class="srfilt">${cats.length > 1 ? fpill('', `<select id="src"><option value="">全部貓咪</option>${cats.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}<option value="*">共用</option></select>`, false) : ''}
