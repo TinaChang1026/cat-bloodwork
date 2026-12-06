@@ -1081,7 +1081,6 @@ function updSums(f) {
     const ck = f.querySelector('input[name=cat]:checked')?.value, own = numOf(v('openDays')), cp = catOpenPeriod(ck);
     const p = own > 0 ? { n: own, u: v('openUnit') === 'm' ? 'm' : 'd' } : cp;
     const x = expCalc('', v('openedAt'), p);
-    if ($('#odhint')) $('#odhint').textContent = cp ? `空白＝類別預設 ${periodTxt(cp)}` : '依商品標示設定';
     put('sum-exp', x ? `開封後 ${sDate(x[0])} 前用完` : v('openedAt') ? `開封 ${sDate(v('openedAt'))}` : p ? `開封後 ${periodTxt(p)}` : '未設定');
     $('#expcalc').innerHTML = x ? `開封後要在 <b>${sDate(x[0])}</b> 前用完（${dueTxt(x[0])}）` : p ? `開封後 ${periodTxt(p)}內要用完；記下開封日期就會算出哪天前用完、快到時提醒` : '填開封日期和開封後效期，會算出要在哪天前用完';
   }
@@ -1187,6 +1186,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   const btots = brandTotals(all.filter(x => x.id !== s.id), brandLow), brandLowFor = k => k in brandLow ? brandLow[k] : (btots[k]?.low ?? numOrNull(s.lowAt));
   const curBK = () => { const b = el('sup_brand').value.trim(); return b ? brandKey(f.querySelector('input[name=cat]:checked').value, b) : ''; };
   let curTags = tagsOf(s), tagsTouched = false, odTouched = false, odTwin = false;
+  const odInit = openPeriod(s);   // v373 欄位直接填入效期：自己設的，沒有就是類別預設
   curTags.forEach(t => { if (!tags.includes(t)) tags.push(t); });
   const tlVals = {}, tlTouched = new Set();   // 各標籤的門檻（同標籤共用）
   const stores = [...new Set(all.map(x => (x.store || '').trim()).filter(Boolean))];
@@ -1239,8 +1239,8 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     <div class="flabel">選填</div>
     <details class="card opt" id="optopen" ${canOpenCat(s.cat) || s.openedAt || s.openDays ? '' : 'hidden'}><summary><span class="sumt">${ic('calendar')} 開封效期</span><small id="sum-exp"></small></summary>
       ${dateRow('開封日期', 'openedAt', s.openedAt)}
-      <div class="frow"><span>開封後效期<br><small class="muted" id="odhint">依商品標示設定</small></span><span class="odset">${stepperHTML('openDays', s.openDays, '', { label: '開封後效期', ph: '預設', fixed: 1 })}
-        <select name="openUnit" class="odunit" aria-label="單位"><option value="d">天</option><option value="m" ${s.openUnit === 'm' ? 'selected' : ''}>個月</option></select></span></div>
+      <div class="frow"><span>開封後效期</span><span class="odset">${stepperHTML('openDays', odInit ? fmtNum(odInit.n) : '', '', { label: '開封後效期', ph: '未設定', fixed: 1 })}
+        <select name="openUnit" class="odunit" aria-label="單位"><option value="d">天</option><option value="m" ${odInit && odInit.u === 'm' ? 'selected' : ''}>個月</option></select></span></div>
       <div class="preview" id="expcalc"></div>
     </details>
     <details class="card opt"><summary><span class="sumt">${ic('cart')} 購買資訊</span><small id="sum-buy"></small></summary>
@@ -1312,8 +1312,8 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     }
     // v371 同品牌同商品存過開封後效期：自己還沒填時帶入（例如牙膏 6 個月）
     const odTw = isNew && !odTouched && el('sup_item').value.trim() ? all.find(x => x.id !== s.id && !isCare(x) && numOf(x.openDays) > 0 && sameProduct(x, { brand: el('sup_brand').value, name: el('sup_item').value })) : null;
-    if (odTw && !el('openDays').value.trim()) { el('openDays').value = fmtNum(+odTw.openDays); el('openUnit').value = odTw.openUnit === 'm' ? 'm' : 'd'; odTwin = true; }
-    else if (!odTw && odTwin && !odTouched) { el('openDays').value = ''; el('openUnit').value = 'd'; odTwin = false; }
+    if (odTw && !odTwin) { el('openDays').value = fmtNum(+odTw.openDays); el('openUnit').value = odTw.openUnit === 'm' ? 'm' : 'd'; odTwin = true; }
+    else if (!odTw && odTwin && !odTouched) { setOdCat(); odTwin = false; }
     drawThr();
     if (by === 'tag' && !curTags.length) note = '請在上方「標籤」選一個或多個';
     else if (by === 'brand' && !bk) note = '請在上方填品牌';
@@ -1412,12 +1412,15 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   $$('input[name=lowBy]', f).forEach(r => r.addEventListener('change', () => { lowByTouched = true; }));
   prevBK = curBK();
   el('catLow').addEventListener('input', () => { catLowTouched = true; });
+  // v373 換類別：效期還沒自己改過就換成新類別的預設
+  function setOdCat() { const cp = catOpenPeriod(f.querySelector('input[name=cat]:checked')?.value); el('openDays').value = cp ? fmtNum(cp.n) : ''; el('openUnit').value = cp && cp.u === 'm' ? 'm' : 'd'; }
+  $$('input[name=cat]', f).forEach(r => r.addEventListener('change', () => { if (!odTouched && !odTwin && !(numOf(s.openDays) > 0)) { setOdCat(); updSums(f); } }));
   el('openDays').addEventListener('input', () => { odTouched = true; }); el('openUnit').addEventListener('change', () => { odTouched = true; });
   $$('#optopen .fstep button', f).forEach(b => b.addEventListener('click', () => { odTouched = true; }));
   $$('.fstep button', f).forEach(b => b.addEventListener('click', () => { const n = b.closest('.fstep').querySelector('input').name; if (n === 'catLow') catLowTouched = true; if (n === 'brandLow') brandLowTouched = true; }));
   $$('input[name=cat]', f).forEach(r => r.addEventListener('change', () => {
     const c = supplyCat(r.value), d = catDef(c.k), pd = catDef(prevCat.k);
-    $('#optopen').hidden = !canOpenCat(c.k) && !el('openedAt').value && !el('openDays').value;
+    $('#optopen').hidden = !canOpenCat(c.k) && !el('openedAt').value && !(numOf(s.openDays) > 0);
     if (!el('unit').value || el('unit').value === prevCat.unit || stockUnitsOf(prevCat.k).includes(el('unit').value)) el('unit').value = c.unit;   // 是上一類的選項就換成這一類的預設
     $('#ucust').hidden = true; setTimeout(unitChips);
     if (isNew) {
@@ -1477,6 +1480,8 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     o.name = str('sup_item'); o.brand = str('sup_brand');
     for (const k of ['lowAt', 'price', 'openDays', 'qtyBought']) o[k] = numOrNull(str(k));
     if (o.openDays > 0 && str('openUnit') === 'm') o.openUnit = 'm'; else Reflect.deleteProperty(o, 'openUnit');
+    // v373 和類別預設一樣就不另外存（之後改類別預設會跟著變）
+    { const cp = catOpenPeriod(o.cat); if (cp && o.openDays === cp.n && (o.openUnit === 'm' ? 'm' : 'd') === cp.u) { o.openDays = null; Reflect.deleteProperty(o, 'openUnit'); } }
     const rows = bRows().map(x => ({ qty: x.qty, expiry: x.expiry }));
     if (rows.some(x => x.qty != null)) setBatches(o, rows);
     else { o.stock = null; delete o.batches; o.expiry = rows[0]?.expiry || ''; }
