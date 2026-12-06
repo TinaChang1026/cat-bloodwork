@@ -2571,3 +2571,51 @@ img.ic.icimg { object-fit: cover; border-radius: 22%; stroke: none; }
 .rstock .daterow > .dwrap input[type=date] { height: 44px; width: 100%; min-width: 0; box-sizing: border-box; text-align: center; margin: 0; }
 .rstock .daterow > .dwrap .dclr { display: block; padding: 0; text-align: center; }
 .rstock .daterow > .dwrap .dclr[hidden] { display: block; visibility: hidden; }
+
+/* v392 第一次打開的兩個畫面（選圖示與名稱、加入主畫面）：同一條左右邊線、等寬格子、選取的勾勾保留位置 */
+.brandov .brpage { display: flex; flex-direction: column; min-height: 100%; }
+.brandov .brpage[hidden] { display: none; }
+.brandov .brstep { margin: 6px 0 0; text-align: center; font-size: 13px; color: var(--text-2); letter-spacing: .04em; }
+.brandov .brhd { font-size: 24px; margin: 10px 0 6px; }
+.brandov .brsub { margin: 0 0 22px; text-align: center; font-size: 14px; color: var(--text-2); line-height: 1.5; }
+.brandov .brgrid { gap: 10px; }
+.brandov .brgrid button { position: relative; gap: 10px; padding: 18px 6px 14px; border: 1.5px solid transparent; border-radius: 18px; background: var(--card); box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 14px rgba(0,0,0,.04); font-size: 15px; }
+.brandov .brgrid button.on { border-color: var(--accent); color: var(--accent); }
+.brandov .brpet img { width: 88px; height: 88px; border-radius: 20px; }
+.brandov .bricon button { padding: 14px 4px 12px; }
+.brandov .bricon img, .brandov .bricon .brcus, .brandov .bricon .brcus img { width: 60px; height: 60px; border-radius: 14px; }
+.brandov .brcus .ic { width: 26px; height: 26px; }
+.brandov .brtick { position: absolute; top: 8px; right: 8px; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; visibility: hidden; }
+.brandov .brtick .ic { width: 20px; height: 20px; stroke-width: 2.4; }
+.brandov .brtick .ic circle { display: none; }
+.brandov .brgrid button.on .brtick { visibility: visible; }
+.brandov .brlbl { margin: 26px 2px 10px; font-size: 13px; color: var(--text-2); }
+.brandov .brrest .sethd { margin-top: 0; }
+.brandov .brnames { gap: 10px; }
+.brandov .brnames button { border-radius: 12px; font-size: 15px; }
+.brandov input.brcustom { display: block; width: 100%; box-sizing: border-box; height: 44px; margin: 10px 0 0; text-align: center; border-radius: 12px; }
+.brandov input.brcustom[hidden] { display: none; }
+.brandov .brnote { margin: 16px 2px 0; font-size: 13px; color: var(--text-2); line-height: 1.6; }
+.brandov .brbar { margin-top: auto; padding-top: 20px; }
+.brandov .brbar .btn { border-radius: 14px; font-size: 17px; }
+/* 第二頁 */
+.brandov .brprev { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 14px 0 8px; }
+.brandov .brprev img { width: 88px; height: 88px; border-radius: 20px; box-shadow: 0 6px 20px rgba(0,0,0,.10); object-fit: cover; }
+.brandov .brprev span { font-size: 13px; color: var(--text); }
+.brandov .brsteps { list-style: none; margin: 0; padding: 0 16px; background: var(--card); border-radius: 18px; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 14px rgba(0,0,0,.04); }
+.brandov .brsteps li { display: grid; grid-template-columns: 28px minmax(0, 1fr) 36px; column-gap: 14px; align-items: center; min-height: 64px; padding: 10px 0; box-sizing: border-box; }
+.brandov .brsteps li + li { border-top: 1px solid var(--line); }
+.brandov .brn { width: 28px; height: 28px; border-radius: 50%; background: var(--icon-bg); color: var(--accent-ink); display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; }
+.brandov .brt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.brandov .brt b { font-size: 16px; font-weight: 500; color: var(--text); }
+.brandov .brt small { font-size: 13px; color: var(--text-2); line-height: 1.4; }
+.brandov .bri { width: 36px; height: 36px; border-radius: 10px; background: var(--surface-2, var(--bg)); color: var(--accent); display: flex; align-items: center; justify-content: center; }
+.brandov .bri .ic { width: 22px; height: 22px; }
+.brandov .brprev { margin: 10px 0 4px; }
+.brandov .brprev img { width: 76px; height: 76px; border-radius: 18px; }
+.brandov .brsteps li { min-height: 56px; padding: 8px 0; }
+.brandov [data-pg="2"] .brsub { margin-bottom: 16px; }
+.brandov [data-pg="2"] .brnote { margin-top: 12px; }
+.brandov .brpage { position: relative; }
+.brandov .brpage > .fphd { position: absolute; top: -12px; left: -6px; margin: 0; z-index: 1; }   /* 返回鍵不佔高度，兩頁的標題在同一個位置 */
+.brandov [data-pg="1"] > .fphd + .brhd { margin-top: 40px; }   /* 從設定進來時有返回鍵 */

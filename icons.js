@@ -21,6 +21,9 @@ const IC = {
   clip: '<path d="M20 11.5 12.5 19a5 5 0 0 1-7-7L13 4.5a3.5 3.5 0 0 1 5 5L10.5 17a2 2 0 0 1-3-3L14 7.5"/>',
   pencil: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  dots3: '<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3.2"/>',   // v392 Safari 的「⋯」
+  share: '<path d="M12 3.5v11M8 7.2 12 3.5l4 3.7"/><path d="M8.5 10.5H7a2 2 0 0 0-2 2V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5.5a2 2 0 0 0-2-2h-1.5"/>',   // v392 iOS 分享
+  addsq: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>',   // v392 加入主畫面
   check: '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/>',
   // 貓咪、紀錄、用品
   cat: '<path d="M5 4.5 8.5 8a9 9 0 0 1 7 0L19 4.5V12a7 7 0 0 1-14 0z"/><path d="M9.5 12.5h.01M14.5 12.5h.01" stroke-width="2.4"/><path d="M11 15.5h2l-1 1z"/>',
