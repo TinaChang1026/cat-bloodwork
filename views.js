@@ -116,7 +116,7 @@ async function viewCatForm(id, q = new URLSearchParams()) {
       im.onclick = () => openAttachment({ kind: 'image', blob: pedPhoto, name: '血統證明' });
       box.append(im);
     }
-    box.insertAdjacentHTML('beforeend', `<div class="pedbtns"><label class="btn sm tint">${ic('camera', 'ic-s')} 拍照<input type="file" accept="image/*" capture="environment" hidden class="pedf"></label><label class="btn sm tint">${ic('clip', 'ic-s')} 照片或檔案<input type="file" accept="image/*" hidden class="pedf"></label>${pedPhoto ? `<button type="button" class="btn sm tint" id="pedocr">${ic('viewfinder', 'ic-s')} 自動填入</button><button type="button" class="btn sm tint" id="pedx">移除照片</button>` : ''}</div>
+    box.insertAdjacentHTML('beforeend', `<div class="pedbtns"><label class="btn sm tint">${ic('clip', 'ic-s')} ${pedPhoto ? '更換照片' : '加入照片'}<input type="file" accept="image/*" hidden class="pedf"></label>${pedPhoto ? `<button type="button" class="btn sm tint" id="pedocr">${ic('viewfinder', 'ic-s')} 自動填入</button><button type="button" class="btn sm tint" id="pedx">移除照片</button>` : ''}</div>
       <div class="pedst" id="pedst" hidden></div>`);
     $$('.pedf').forEach(inp => inp.onchange = async e => {
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;

@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v413';
+const APP_VER = 'v414';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -912,8 +912,7 @@ function mediaField(box, existing, ownerId) {
   const draw = () => {
     box.innerHTML = `<span class="muted small">照片／影片／文件（選填）</span>
       <div class="photos media">${st.list.map(p => attThumb(p, true)).join('')}
-        ${st.busy ? '' : `<label class="ph addm">${ic('camera')}<small>拍照</small><input type="file" accept="image/*,video/*" capture="environment" hidden></label>`}
-        <label class="ph addm">${ic('clip')}<small>${st.busy ? '處理中…' : '照片或檔案'}</small>
+        <label class="ph addm">${ic('clip')}<small>${st.busy ? '處理中…' : '加入'}</small>
           <input type="file" multiple hidden ${st.busy ? 'disabled' : ''}></label></div>`;
   };
   box.addEventListener('click', async ev => {
@@ -1472,7 +1471,7 @@ async function openImageEditor(blob) {
    點上方「2026年10月 ⌄」切到年份月份，選了月份回到那個月的月曆，點日子才填入並關閉。
    欄位本身仍是 input[type=date]（值、min／max、input／change 事件都照舊），所以各頁的程式不用改。 */
 function openDatePicker(inp) {
-  if (!inp || inp.disabled || document.querySelector('.dpick')) return;
+  if (!inp || inp.disabled || document.querySelector('.sheet.dpick')) return;   // v414 只認日期面板（原本新增報告頁的按鈕也叫 dpick，日期欄打不開）
   const t = today(), cur = /^\d{4}-\d\d-\d\d$/.test(inp.value) ? inp.value : '';
   const min = inp.min || '', max = inp.max || '';
   let y = +(cur || (max && max < t ? max : t)).slice(0, 4), m = +(cur || (max && max < t ? max : t)).slice(5, 7), mode = 'day';

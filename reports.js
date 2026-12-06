@@ -385,7 +385,7 @@ async function tabReports(ctx, q) {
 
 // 原始報告卡片（檢視與編輯模式共用）：附件縮圖、加照片、長按排序；附件的修改直接存
 const repPhotosCard = photos => `<div class="card"><h3>原始報告</h3>
-        <div class="photos repph">${photos.map(p => attThumb(p)).join('')}<label class="ph addph">${ic('camera')}拍照<input type="file" accept="image/*" capture="environment" hidden id="addcam"></label><label class="ph addph">${ic('clip')}照片或檔案<input type="file" accept="image/*,application/pdf" multiple hidden id="addph"></label></div>
+        <div class="photos repph">${photos.map(p => attThumb(p)).join('')}<label class="ph addph">${ic('clip')}加入<input type="file" accept="image/*,application/pdf" multiple hidden id="addph"></label></div>
         <div class="muted small" style="margin-top:8px">${photos.length ? `點照片可以放大查看、編輯（裁切、旋轉）或刪除${photos.length > 1 ? '，左右滑換張；長按拖曳可以調整順序' : ''}` : '還沒有附上原始報告，可以按「加入」補上照片或 PDF'}</div></div>`;
 // v397 檢視畫面用：只有縮圖，點了放大看（左右滑換張），沒有新增、編輯、刪除、排序；沒有附件就不顯示這張卡片
 const repPhotosView = (photos, title) => photos.length ? `<div class="card"><h3>${title}</h3><div class="photos repph">${photos.map(p => attThumb(p)).join('')}</div></div>` : '';
@@ -414,7 +414,6 @@ function wireRepPhotos(r, photos, refresh = route) {
     }
     toast('已加入'); refresh();
   };
-  $('#addcam').onchange = $('#addph').onchange;
   const rb = $('.repph');
   if (rb) enableReorder(rb, async ids => {
     if (ids.join() === photos.map(p => p.id).join()) return;
