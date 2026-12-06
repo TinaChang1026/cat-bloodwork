@@ -222,7 +222,7 @@ async function viewCat(id, q) {
       <span class="infomore">基本資料 ›</span></a>
     `;
   const body = await tabOverview(ctx, q);
-  render(await draftBannerHTML(c.id) + head + body.html + (body.fab ?? ''), { title: c.name, back: '#/', action: { href: `#/cat/${c.id}/edit`, label: '編輯', icon: 'pencil' } });
+  render(await draftBannerHTML(c.id) + head + body.html + (body.fab ?? ''), { title: c.name, back: '#/', action: { href: '#/settings/home', label: '編輯', icon: 'pencil' }   /* v413 編輯總覽畫面；貓咪資料在「基本資料 › 編輯」 */ });
   body.after?.();
 }
 
