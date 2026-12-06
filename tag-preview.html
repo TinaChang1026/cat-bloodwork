@@ -21,14 +21,15 @@ button.on{background:var(--acc);color:#fff}
 <script>
 // 每個版本只換 .ctag（貓咪標籤）的樣式，其他畫面不變
 const V={
- '現在':{d:'目前 app：淡藍底、藍字、頭像（和定期事項一樣）。',c:''},
+ 'v434 以前':{d:'v434 以前紀錄列表的樣子：淺灰底、深色字 12px、左邊 22px 小頭像。',c:`.ctag{background:var(--surface-2)!important;color:var(--text)!important;font-size:12px!important;padding:2px 10px 2px 2px!important;gap:6px!important;line-height:normal!important}.ctag .avatar{width:22px!important;height:22px!important}`},
+ '現在':{d:'目前 app（v434 起）：淡藍底、藍字 13px、左邊 18px 小頭像（和定期事項一樣）。',c:''},
  'A':{d:'照你給的圖：淺灰底、深色字、頭像（v434 以前紀錄列表的樣子）。',c:`.ctag{background:var(--surface-2)!important;color:var(--text)!important}`},
  'B':{d:'淺灰底、灰色字、頭像：比 A 更低調，不會和標題搶。',c:`.ctag{background:var(--surface-2)!important;color:var(--text-2)!important}`},
  'C':{d:'沒有底色：頭像＋灰色字，最清爽。',c:`.ctag{background:none!important;color:var(--text-2)!important;padding-left:0!important}`},
  'D':{d:'細灰框、沒有底色、深色字、頭像。',c:`.ctag{background:none!important;color:var(--text)!important;box-shadow:inset 0 0 0 1px var(--line)}`},
  'E':{d:'淺灰底、深色字，不放頭像，只寫名字。',c:`.ctag{background:var(--surface-2)!important;color:var(--text)!important;padding:2px 8px!important}.ctag .avatar{display:none!important}`}};
 const P=[['全部紀錄','#/rec'],['日曆','#/cal'],['看診紀錄','#/rec?sec=visits&cat=all'],['檢查報告','#/rec?sec=reports&cat=all'],['定期事項','#/supplies?tab=care']];
-let v='A',p=0,t='';
+let v='v434 以前',p=0,t='';
 const f=document.getElementById('f');
 function inject(){try{const d=f.contentDocument;let s=d.getElementById('tagpv');if(!s){s=d.createElement('style');s.id='tagpv';d.head.appendChild(s)}s.textContent=V[v].c}catch(e){}}
 function load(){f.src=`demo.html?pv=0&theme=${t}&r=${Date.now()}${P[p][1]}`;draw()}
