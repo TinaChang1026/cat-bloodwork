@@ -265,8 +265,8 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     <div class="field" id="lmedia" style="margin-top:10px"></div>
     <div class="muted small" id="lmore"></div>
     </div>
-    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
     ${existing ? '<button type="button" class="btn danger block delbtn" data-a="del">刪除這筆紀錄</button>' : ''}
+    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
   </form>`;
   document.body.appendChild(ov);
   document.body.classList.add('noscroll');

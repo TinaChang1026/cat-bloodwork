@@ -161,8 +161,8 @@ function openNameIconSheet({ title, cur, days, del, show, onSave }) {
       ${days ? `<label class="scl" for="sc_days">預設天數</label><div class="scunit"><input id="sc_days" name="days" type="number" inputmode="numeric" min="1" value="${esc(o.days ?? 30)}"><span>天</span></div>` : ''}</div>
     ${show != null ? `<div class="setrow scshow"><span class="settx"><b>在「新增日常紀錄」顯示</b><small>關閉＝隱藏，已記錄的紀錄照常顯示</small></span><label class="switch"><input type="checkbox" name="show_x" ${show ? 'checked' : ''} aria-label="顯示"><span></span></label></div>` : ''}
     ${o.note ? `<p class="muted small" style="margin:8px 0 0">${esc(o.note)}</p>` : ''}
-    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
     ${del ? `<button type="button" class="btn danger block delbtn" id="scdel">${esc(del)}</button>` : ''}
+    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
   </form>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
@@ -715,8 +715,8 @@ function openMoveSheet(s, m, after) {
     <p style="margin:0 0 4px"><b>${esc(moveTxt(m, unit))}</b></p>
     <p class="muted small" style="margin:0 0 8px">${sDate(m.date)}${m.time ? ' ' + m.time : ''} · 目前 ${fmtNum(numOf(s.stock) || 0)} ${esc(unit)}</p>
     <p class="muted small" style="margin:0 0 10px">${undoTxt}</p>
-    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">關閉</button><a class="btn tint" href="#/supply/${s.id}/edit">編輯物品</a></div>
     <button type="button" class="btn danger block" data-a="del" style="margin-top:10px">刪除這筆紀錄</button>
+    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">關閉</button><a class="btn tint" href="#/supply/${s.id}/edit">編輯物品</a></div>
   </div>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
@@ -901,7 +901,7 @@ async function openCareDone(s, after) {
     const uc = ck ? supplyCat(ck) : null;
     box.innerHTML = uc ? `<div class="card slist usepick">${stockOf(ck).map(x => `<div class="srow" data-id="${x.id}">
         <div class="supmain">${supIcon(x)}<div class="supname"><b>${esc(supName(x))}</b><div class="muted small">庫存 ${fmtNum(x.stock)} ${esc(x.unit || uc.unit)}${batchesOf(x).length > 1 ? ` · 最早過期 ${sDate(x.expiry)}` : ''}</div></div></div>
-        <div class="stepper"><button type="button" data-d="-1" aria-label="減少">−</button><span><b>${fmtNum(qty[x.id] || 0)}</b><small>${esc(x.unit || uc.unit)}</small></span><button type="button" data-d="1" aria-label="增加">＋</button></div></div>`).join('')}</div>` : '';
+        <div class="stepper"><button type="button" data-d="-1" aria-label="減少">−</button><span><b>${fmtNum(qty[x.id] || 0)}</b></span><button type="button" data-d="1" aria-label="增加">＋</button><span class="u">${esc(x.unit || uc.unit)}</span></div></div>`).join('')}</div>` : '';
     $$('.usepick .srow', ov).forEach(r => r.querySelectorAll('button').forEach(b => b.onclick = () => {
       const x = all.find(p => p.id === r.dataset.id), v = Math.min(numOf(x.stock), Math.max(0, (qty[x.id] || 0) + +b.dataset.d));
       qty[x.id] = v; r.querySelector('.stepper b').textContent = fmtNum(v); sync();
@@ -1719,8 +1719,8 @@ function openSupCatSheet(c, cnt) {
     <div class="scopen"><label class="frow"><span>記錄開封</span><span class="switch"><input type="checkbox" name="open" ${cur.open !== false ? 'checked' : ''}><span></span></span></label>
       <div class="frow" id="scod" ${cur.open !== false ? '' : 'hidden'}><span>開封後效期</span><span class="odset"><input name="od" inputmode="decimal" value="${cur.od > 0 ? fmtNum(cur.od) : ''}" placeholder="不提醒" aria-label="開封後效期">
         <select name="ou" class="odunit" aria-label="單位"><option value="d">天</option><option value="m" ${cur.ou === 'm' ? 'selected' : ''}>個月</option></select></span></div></div>
-    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">${isNew ? '新增' : '儲存'}</button></div>
     ${isNew ? '' : `<button type="button" class="btn danger block delbtn" id="scdel" ${last ? 'disabled' : ''}>刪除這個類別</button>`}
+    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">${isNew ? '新增' : '儲存'}</button></div>
   </form>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
@@ -1866,7 +1866,7 @@ function nmSheet(title, body, onOk, extra = '') {
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
   ov.innerHTML = `<form class="sheet nmsheet" role="dialog" aria-label="${esc(title)}"><div class="grab"></div><h2 style="margin:0 0 12px">${esc(title)}</h2>${body}
-    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>${extra}</form>`;
+    ${extra}<div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div></form>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
   const f = ov.querySelector('form'), close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };

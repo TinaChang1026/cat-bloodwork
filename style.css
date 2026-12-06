@@ -3112,3 +3112,17 @@ body.emode .catrow.editing, body.emode .catrow.editing * { pointer-events: auto;
 @media (prefers-color-scheme: dark) { :root { --text-soft: var(--text); } }
 .card, .setlist, .sheet, .catrow, .logrow, .bkstat, .tday, .ipane, .olist, .scrow, .quickrow.evgrid, .fpill, .tagbtn, .evt, .kindrow,
 .addcat, .cathead.infolink, .seg button.on, .segc button.on, input, select, textarea, .ctag { color: var(--text); }
+
+/* v475 面板底部的取消／儲存固定在面板最下面（使用者要求「固定在最下方的按鈕都要鎖定，不能被拉上去」）：
+   原本面板下方留白 18px＋安全區、按鈕列用負的 bottom 貼底，捲到最下面時按鈕列會被往上拉；改成面板下方不留白、按鈕列 bottom: 0，
+   捲到哪裡位置都一樣。刪除按鈕改放在按鈕列上面（js），按鈕列一律是面板最後一個 */
+.sheet:not(.confirm):has(> .cbar), .sheet:not(.confirm):has(> form > .cbar) { padding-bottom: 0; }
+.sheet:not(.confirm) > .cbar, .sheet:not(.confirm) form > .cbar { bottom: 0; margin-bottom: 0; }
+form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄體重"] > .delbtn { margin-bottom: 12px; }
+.sheet > .btn.danger:has(+ .cbar), .sheet form > .btn.danger:has(+ .cbar) { margin-bottom: 12px; }
+/* v475 定期事項完成面板的數量：「− N ＋ 單位」，單位在＋右邊同一列、每列單位同一欄 */
+.usepick .stepper { gap: 2px; }
+.usepick .stepper button { width: 32px; height: 32px; font-size: 18px; }
+.usepick .stepper span { min-width: 30px; }
+.usepick .stepper .u { min-width: 22px; text-align: left; color: var(--text-2); font-size: 14px; padding-left: 4px; }
+.usepick .srow .supname { min-width: 0; }

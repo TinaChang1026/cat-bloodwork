@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v474';
+const APP_VER = 'v475';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -493,8 +493,8 @@ function openRemSheet(catId, rem, after) {
     <div class="field"><span>重複</span><div class="remrep"><select name="every">${['0', ...Array.from({ length: 12 }, (_, i) => String(i + 1))].map(v => `<option value="${v}" ${v === ev ? 'selected' : ''}>${v === '0' ? '不重複' : '每 ' + v}</option>`).join('')}</select>
       <select name="unit" ${ev === '0' ? 'disabled' : ''}>${REM_UNITS.map(([k, l]) => `<option value="${k}" ${k === (r.unit || 'm') ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
     <label class="field"><span>備註（選填）</span><textarea name="note" class="autogrow note1" rows="1">${esc(r.note || '')}</textarea></label>
-    <div class="btnrow cbar"><button type="button" class="btn" data-x="cancel">取消</button><button class="btn primary">儲存</button></div>
-    ${rem ? '<button type="button" class="btn danger block delbtn" data-x="del">刪除這個提醒</button>' : ''}`,
+    ${rem ? '<button type="button" class="btn danger block delbtn" data-x="del">刪除這個提醒</button>' : ''}
+    <div class="btnrow cbar"><button type="button" class="btn" data-x="cancel">取消</button><button class="btn primary">儲存</button></div>`,
   async (f, close) => {
     const g = k => f.elements.namedItem(k).value.trim();
     const n = { ...r, name: g('rem_nm'), date: g('date'), every: +g('every') || 0, unit: g('unit') || 'm', note: g('note') };
