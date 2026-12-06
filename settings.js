@@ -323,7 +323,6 @@ async function viewSettings(sub, q = new URLSearchParams()) {
   if (sub === 'trash') return viewTrash();
   const s = await dbxState();
   // v456 提醒頁只剩通知方式，不再顯示需要注意的項數
-  const nTrash = await tx('trash', 'readonly', t => t.objectStore('trash').count()).catch(() => 0);
   const linked = !!s.refresh;
   // 備份狀態：連結狀態和「資料是不是都備份了」分開看；只有成功備份、之後沒有變動才算「備份已完成」
   const changed = +localStorage.getItem('catlab-changed') || 0;
@@ -356,9 +355,9 @@ async function viewSettings(sub, q = new URLSearchParams()) {
     <div class="sethd">資料</div>
     <div class="setlist">
       ${setRow({ href: '#/settings/backup', icon: 'cloud', title: '自動備份', sub: linked ? '資料有變動、開啟 app 時自動備份' : '尚未設定',
-        right: `<span class="setval">${linked ? 'Dropbox' : '未連結'}</span>` })}
+        right: linked ? '' : '<span class="setval">未連結</span>' })}
       ${setRow({ href: '#/settings/lab', icon: 'viewfinder', title: '照片辨識', sub: '辨識引擎' })}
-      ${setRow({ href: '#/settings/data', icon: 'folder', title: '資料管理', sub: '備份檔、最近刪除、儲存空間、整理', right: nTrash ? `<span class="setval">最近刪除 ${nTrash}</span>` : '' })}
+      ${setRow({ href: '#/settings/data', icon: 'folder', title: '資料管理', sub: '備份檔、最近刪除、儲存空間、整理' })}
     </div>
 
     <div class="sethd">其他</div>
