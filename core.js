@@ -1,9 +1,12 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v464';
+const APP_VER = 'v465';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
+// v465 新增日常紀錄沒指定貓（All 頁面）時，預設上次記錄時選的貓（這支手機的 localStorage，不備份）
+function lastLogCat(cats) { let id = ''; try { id = localStorage.getItem('catlab-logcat') || ''; } catch {} return (cats.find(c => c.id === id) || cats[0] || {}).id; }
+function rememberLogCat(id) { try { if (id) localStorage.setItem('catlab-logcat', id); } catch {} }
 function logIssue(kind, msg, detail = '') {
   try {
     const l = diagAll(), m = String(msg || '').slice(0, 300), last = l[l.length - 1];

@@ -209,7 +209,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
   if (type === 'weight') return openWeightSheet(catId, null, false, { date, instant, tabX });
   const cats = sortCats(await dbAll('cats'));
   if (!cats.length) return alert('請先新增貓咪');
-  const e = existing ? { ...existing } : { id: uid(), catId: catId || cats[0].id, type, date: date || today(), time: nowTime(), title: '', tags: [], value: null, dose: '', note: '' };
+  const e = existing ? { ...existing } : { id: uid(), catId: catId || lastLogCat(cats), type, date: date || today(), time: nowTime(), title: '', tags: [], value: null, dose: '', note: '' };
   if (!existing && type === 'urine') e.count = 0;   // v319 尿塊數量預設 0
   if (!existing && preset) { e.title = preset.title || ''; if (preset.icon && /^data:image\//.test(preset.icon)) e.iconImg = preset.icon; else if (preset.icon) e.icon = preset.icon; if (preset.tags) e.tags = preset.tags.slice(); }
   // 輸入過的內容（名稱、劑量），點輸入框時列出、打字時篩選（v319）
@@ -490,6 +490,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     const dup = await checkDupEvent(e);
     if (!dup) return;
     await saveEventMedia(e, media);
+    if (!existing) rememberLogCat(e.catId);
     if (extraEv) await dbPut('events', extraEv);
     if (dup !== 'new') await replaceOldEvent(dup.id, e.id, !hasMedia);
     close(); toast(dup !== 'new' ? '已取代舊紀錄' : extraEv ? '已儲存（共用的清潔項目另記一筆）' : '已儲存');

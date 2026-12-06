@@ -110,7 +110,7 @@ async function tabWeight(ctx, q) {
 async function openWeightSheet(catId, existing, stay = false, { date, instant, tabX } = {}) {   // stay：存完留在原頁（日曆裡直接改）
   const cats = sortCats(await dbAll('cats'));
   let u = await weightUnit(), U = W_UNITS[u];
-  let cur = existing ? existing.catId : catId;
+  let cur = existing ? existing.catId : (catId || lastLogCat(cats));
   const ov = document.createElement('div');
   ov.className = 'sheet-ov fullpg';
   const types = existing ? [] : shownEvTypes('weight').filter(t => t.k !== 'visit');
@@ -195,6 +195,7 @@ async function openWeightSheet(catId, existing, stay = false, { date, instant, t
     const dup = await checkDupEvent(ev);
     if (!dup) return;
     await dbPut('events', ev);
+    if (!existing) rememberLogCat(ev.catId);
     if (dup !== 'new') await replaceOldEvent(dup.id, ev.id, true);
     close(); toast(dup !== 'new' ? '已取代舊紀錄' : '已儲存');
     const target = catURL(cur, { tab: 'weight' });

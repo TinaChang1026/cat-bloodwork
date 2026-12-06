@@ -3092,3 +3092,6 @@ body.emode .catrow.editing, body.emode .catrow.editing * { pointer-events: auto;
 #hdact[hidden] { display: none; }
 #hdact .ic { width: 22px; height: 22px; }
 #hdact.hdtune .ic { width: 25px; height: 25px; }
+
+/* v465 右上角「編輯」文字按鈕：文字右緣和設定按鈕的圖示同一條線（離畫面邊緣 28px），和標題上下置中 */
+#hdact:not(.hdtune) { align-self: center; padding-right: 14px; }
