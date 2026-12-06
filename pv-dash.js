@@ -34,7 +34,9 @@
     ['2 比對還原', null, fakeRestore],
     ['3 設定 → 辨識測試', '#/settings/ocrtest', fakeOcr],
     ['4 日常紀錄面板：次數', '#/event/a2', () => { click('#hdact'); center('.sheet .lcount'); }],
-    ['5 報告表單：陰性／陽性', '#/report/new?cat=c1', () => { click('[data-other="manual"]'); setTimeout(() => center('select.val'), 400); }],
+    ['5 報告表單：陰性／陽性', '#/report/new?cat=c1&kind=blood', () => { click('[data-other="manual"]');
+      // 陰性／陽性項目在收起來的分類裡（傳染病等）：打開那一類再捲到中間
+      setTimeout(() => { const sel = document.querySelector('select.val'); const d = sel?.closest('details'); if (d) d.open = true; center('select.val'); }, 600); }],
     ['6 庫存：新增物品（購買資訊）', '#/supply/new', () => { const d = document.querySelector('#unitp')?.closest('details'); if (d) d.open = true; center('input[name="qtyBought"]'); }],
     ['6 定期事項：新增（把天數清空）', '#/supply/new?t=care', () => { const i = document.querySelector('input[name="cycleDays"]'); if (i) { i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); } center('input[name="cycleDays"]'); }],
     ['7 設定 → 參考範圍', '#/settings/ranges', () => { const e = [...document.querySelectorAll('input.lo, input.hi')].find(i => !i.value); const d = e?.closest('details'); if (d) d.open = true; center(() => e); }],

@@ -30,7 +30,7 @@ async function viewHome(q = new URLSearchParams()) {
   const dbxCard = dbxMsg ? `<a class="card alertcard" href="#/settings/backup"><b>${ic('cloud', 'ic-s')} ${dbxMsg[0]}</b><div class="muted small">${esc(dbxMsg[1])}　點這裡處理 ›</div></a>` : '';
   const al = await supplyAlerts();
   const alertCard = al.bad.length || al.warn.length ? `<a class="card alertcard alertrow" href="#/supplies">
-      <div class="alertmain"><b>${ic('box', 'ic-s')} 管理提醒</b>
+      <div class="alertmain"><b>${ic('box', 'ic-s')} 庫存提醒</b>
       <div class="muted">${[al.bad.length ? `${al.bad.length} 項過期或開封太久` : '', al.warn.length ? `${al.warn.length} 項快過期或該補貨` : ''].filter(Boolean).join('　')}</div></div>
       <span class="alertgo">查看 ›</span>
     </a>` : '';
@@ -38,7 +38,15 @@ async function viewHome(q = new URLSearchParams()) {
   const srch = !editing && cats.length ? `<a class="srentry" href="#/search">${ic('search', 'ic-s')}<span>搜尋</span></a>` : '';   // v332 全 app 搜尋入口
   const top = editing ? '' : await draftBannerHTML() + dbxCard + alertCard;
   render(srch + top + (cards.length ? `<div class="catlist${editing ? ' editlist' : ''}">${cards.join('')}</div>` : `<div class="empty"><div class="big">${ic('cat')}</div>還沒有貓咪資料<br>按右下角「新增貓咪」開始</div>`)
+    + (cards.length && !editing ? `<a class="addcat" href="#" id="catedit">${ic('pencil', 'ic-s')} 編輯資料</a>` : '')
     + `<a class="fab" href="#/cat/new">＋ 新增貓咪</a>`, { title: '貓咪', em: cards.length > 0 });
+  // v477 右上角＝設定（設定不在底部選單了）；編輯模式中照原本，右上角按鈕結束編輯
+  if (!editing) {
+    const ha = $('#hdact');
+    ha.hidden = false; ha.href = '#/settings'; delete ha.dataset.lkh; ha.innerHTML = ic('gear', 'ic-s'); ha.classList.add('hdtune'); ha.classList.remove('emon');
+    ha.setAttribute('aria-label', '設定'); ha.onclick = null;
+    const ce = $('#catedit'); if (ce) ce.onclick = e => { e.preventDefault(); emEnter(); };
+  }
   // 編輯模式：點貓咪進資料表單（有未儲存的順序先問）、長按拖曳調整順序（按「儲存」才寫入）
   if (editing) $('.catlist')?.addEventListener('click', e => { const r = e.target.closest('.catrow[data-href]'); if (r) emGo(r.dataset.href); });
   if (editing && cats.length > 1) enableReorder($('.catlist'), async ids => { CAT_ORDER = ids; pdKV('catOrder', ids); }, '.catrow[data-id]');

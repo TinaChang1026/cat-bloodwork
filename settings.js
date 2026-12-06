@@ -366,7 +366,7 @@ async function viewSettings(sub, q = new URLSearchParams()) {
     </div>
     <div class="setlist wipebox"><button type="button" class="setrow danger" id="wipe"><span class="settx"><b>清除所有資料</b></span></button></div>   <!-- v389 放回設定頁最下方（使用者指定） -->
 
-  `, { title: '設定' });
+  `, { title: '設定', back: '#/' });
 
   bindDropboxCard();
   $('#wipe').onclick = wipeAllData;
@@ -402,7 +402,7 @@ async function viewDataSettings() {
   $('#files').onclick = () => openFilesSheet();
 }
 // v281 顯示與外觀（#/settings/display）：外觀、文字大小、開啟 app 時的畫面（都只存在這支手機）；v355 體重單位改在記錄體重時選
-const START_PAGES = [['', '貓咪'], ['#/rec', '紀錄'], ['#/supplies', '管理'], ['#/cal', '日曆']];
+const START_PAGES = [['', '貓咪'], ['#/rec', '紀錄'], ['#/supplies', '庫存'], ['#/supplies?tab=care', '提醒'], ['#/cal', '日曆']];
 async function viewDisplaySettings() {
   pdStart('#/settings');
   const st = lsGet(START_KEY);

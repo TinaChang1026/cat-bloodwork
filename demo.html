@@ -73,9 +73,9 @@ applyFs();
 <nav class="bottomnav">
   <a href="#/" data-nav="cats"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.06 18.74C3.53 20.62 4.24 21.5 5.76 21.5H17.18C17.82 21.5 18.12 21.09 18.12 20.5V10.79C18.12 10.09 17.53 9.68 16.59 9.21C17.41 8.79 18.59 8.5 19.41 8.15C20.24 7.79 20.94 7.09 20.94 6.26L19.65 4.97 18.12 4.38 17.41 2.5 16 3.91 14.59 2.5 14.18 3.56V8.44C11.65 9.21 7.65 11.09 6.47 13.91C5.65 16.26 5.65 18.15 5.94 19.44"/><path d="M13.82 16.26C14.53 17.09 14.41 18.5 13.94 19.44C13.65 20.03 13.88 20.91 14.47 21.44"/></svg>貓咪</a>
   <a href="#/rec" data-nav="log"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.09 4.19C17.86 3.37 17.39 3.02 16.64 3.02H3.69C2.99 3.02 2.64 3.43 2.64 4.19V19.81C2.64 20.57 3.05 20.98 3.81 20.98H16.64C17.34 20.98 17.8 20.57 17.8 19.81V15.27"/><path d="M6.14 7.28H13.31M6.14 10.95H9.64"/><path d="M19.73 6.29L21.36 7.92 13.43 15.85 11.27 16.61 12.03 14.45Z"/></svg>紀錄</a>
-  <a href="#/supplies" data-nav="supplies"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.71 20.28 7.35V16.65L12 21.29 3.72 16.65V7.35Z"/><path d="M3.72 7.35 12 12 20.28 7.35M12 12V21.29"/></svg>管理</a>
+  <a href="#/supplies" data-nav="supplies"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.71 20.28 7.35V16.65L12 21.29 3.72 16.65V7.35Z"/><path d="M3.72 7.35 12 12 20.28 7.35M12 12V21.29"/></svg>庫存</a>
+  <a href="#/supplies?tab=care" data-nav="rem"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg>提醒</a>
   <a href="#/cal" data-nav="cal"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5H20.5M8 3V6.5M16 3V6.5"/><path d="M7.5 13H9M11.25 13H12.75M15 13H16.5M7.5 16.5H9M11.25 16.5H12.75"/></svg>日曆</a>
-  <a href="#/settings" data-nav="settings"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M10.3 3.6a1.8 1.8 0 0 1 3.4 0l.3.9a1.8 1.8 0 0 0 2.5 1l.8-.4a1.8 1.8 0 0 1 2.4 2.4l-.4.8a1.8 1.8 0 0 0 1 2.5l.9.3a1.8 1.8 0 0 1 0 3.4l-.9.3a1.8 1.8 0 0 0-1 2.5l.4.8a1.8 1.8 0 0 1-2.4 2.4l-.8-.4a1.8 1.8 0 0 0-2.5 1l-.3.9a1.8 1.8 0 0 1-3.4 0l-.3-.9a1.8 1.8 0 0 0-2.5-1l-.8.4a1.8 1.8 0 0 1-2.4-2.4l.4-.8a1.8 1.8 0 0 0-1-2.5l-.9-.3a1.8 1.8 0 0 1 0-3.4l.9-.3a1.8 1.8 0 0 0 1-2.5l-.4-.8a1.8 1.8 0 0 1 2.4-2.4l.8.4a1.8 1.8 0 0 0 2.5-1z"/></svg>設定</a>
 </nav>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="icons.js"></script>
@@ -101,7 +101,7 @@ applyFs();
 <script src="search.js"></script>
 <script src="docs.js"></script>
 <script src="brand.js"></script>
-<script>if(window.CATLAB_PV==="1")document.write('<script src="pv-after.js?'+Date.now()+'"><\/script>');else if(/^(nav|att|dash|info)$/.test(window.CATLAB_PV))document.write('<script src="pv-'+window.CATLAB_PV+'.js?'+Date.now()+'"><\/script>')</script>
+<script>if(window.CATLAB_PV==="1")document.write('<script src="pv-after.js?'+Date.now()+'"><\/script>');else if(/^(att|dash|info)$/.test(window.CATLAB_PV))document.write('<script src="pv-'+window.CATLAB_PV+'.js?'+Date.now()+'"><\/script>')</script>
 <script src="demo-seed.js"></script>
 </body>
 </html>

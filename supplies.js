@@ -612,8 +612,8 @@ async function viewSupplies(q) {
   const totalSpent = all.filter(s => (s.date || '').startsWith(year)).reduce((t, s) => t + (numOf(s.price) || 0), 0)
     + all.flatMap(s => s.buys || []).filter(b => (b.date || b.at || '').startsWith(year)).reduce((t, b) => t + (numOf(b.price) || 0), 0);
 
-  let h = `<nav class="seg segc suptabs">${[['stock', '物品庫存', nStock], ['care', '定期事項', nCare]].map(([k, l, n]) =>
-    `<button type="button" data-tab="${k}" class="${k === tab ? 'on' : ''}">${l}${n ? `<span class="cnt">${n}</span>` : ''}</button>`).join('')}</nav>`;
+  // v477 庫存、提醒各是底部選單的一頁，不再有上方的「物品庫存｜定期事項」分頁切換
+  let h = '';
   // 物品庫存依類別篩選（v161，網址 k）；定期事項依貓咪篩選
   const kinds = SUPPLY_CATS.map(c => [c, stockAll.filter(s => catKeyOf(s) === c.k && (showDone || !isDone(s))).length]).filter(([, n]) => n);
   // 品牌（v162，網址 b＝品牌小寫，'-'＝沒填品牌）：選了類別時只列這一類有的品牌
@@ -672,7 +672,7 @@ async function viewSupplies(q) {
     h += list.length ? careGroup('定期事項', list) + (ended.length ? `<details class="cended"><summary class="muted small">已結束（${ended.length}）</summary>${careGroup('已結束', ended)}</details>` : '') : ended.length ? `<details class="cended" open><summary class="muted small">已結束（${ended.length}）</summary>${careGroup('已結束', ended)}</details>` : forCat && careAll.length ? `<div class="empty"><div class="big">${ic('cycle')}</div>${esc(cats.find(c => c.id === forCat)?.name || '')}沒有專屬的定期事項</div>` : `<div class="empty"><div class="big">${ic('cycle')}</div>還沒有定期事項<br>例如全盆換砂、換飲水機濾心，<br>時間到了會提醒</div>`;
     h += `<a class="fab" href="#/supply/new?t=care">＋ 新增事項</a>`;
   }
-  render(h, { title: '管理', em: true });
+  render(h, { title: tab === 'care' ? '提醒' : '庫存', em: true });
 
   $$('.suptabs [data-tab]').forEach(b => b.onclick = () => navReplace(url({ tab: b.dataset.tab, done: '' })));
   $('#done') && ($('#done').onchange = e => navReplace(url({ done: e.target.checked ? '1' : '' })));

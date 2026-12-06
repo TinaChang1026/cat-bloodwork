@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v476';
+const APP_VER = 'v477';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -138,8 +138,9 @@ function render(html, opts = {}) {
   document.body.classList.toggle('formmode', /\/(new|edit)\b/.test(h));
   document.body.classList.toggle('setmode', /^#\/settings\//.test(h));
   document.body.classList.toggle('cmpmode', /^#\/rec\?/.test(h) && /[?&]view=all\b/.test(h));   // 歷次比較：橫向時表格全螢幕
-  const navOf = /^#\/suppl/.test(h) ? 'supplies' : /^#\/(rec|log|report|event|doc)/.test(h) ? 'log' : /^#\/cal/.test(h) ? 'cal'
-    : /^#\/(settings|restore|dups|import)/.test(h) ? 'settings' : 'cats';
+  // v477 底部選單：貓咪｜紀錄｜庫存｜提醒｜日曆；提醒＝定期事項（#/supplies?tab=care 與定期事項的表單），設定移到貓咪頁右上角（不亮任何一個）
+  const navOf = /^#\/supplies\?(.*&)?tab=care\b/.test(h) || /^#\/supply\/new\?(.*&)?t=care\b/.test(h) ? 'rem' : /^#\/suppl/.test(h) ? 'supplies'
+    : /^#\/(rec|log|report|event|doc)/.test(h) ? 'log' : /^#\/cal/.test(h) ? 'cal' : /^#\/(settings|restore|dups|import)/.test(h) ? '' : 'cats';
   $$('.bottomnav a').forEach(a => a.classList.toggle('on', a.dataset.nav === navOf));
   if (typeof emDecorate === 'function') emDecorate(opts);   // v463 主選單右上角的設定按鈕＝編輯模式
   requestAnimationFrame(pinBottom);
