@@ -2490,3 +2490,14 @@ textarea.note1 { min-height: 0; }
 .sheet-ov.fullpg .fpic .ic, .sheet-ov.fullpg .fpic img { width: 28px; height: 28px; }
 .sheet-ov.fullpg .fptitle h2 { margin: 0; font-size: 24px; font-weight: 500; }
 .sheet-ov.fullpg .ltabs[hidden] { display: none; }
+
+/* v385 上廁所：便便／尿尿切換 */
+.sheet-ov.fullpg .toiseg { margin: 0 0 14px; }
+.sheet-ov.fullpg .toiseg button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.bprow .wentry.small input { width: 100%; }
+
+/* v385 看診的體重、體溫、血壓：三格並排 */
+.vvit { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+.vvit .field { margin: 0; }
+.vvit .field span { font-size: 13px; }
+.vvit input { width: 100%; min-width: 0; text-align: center; }

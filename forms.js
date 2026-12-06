@@ -57,6 +57,10 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
         <label class="field"><span>下次回診<small class="opt">選填</small></span><input name="vnext" type="date" value="${esc(e.nextVisit || '')}"></label></div></div>
       <div class="sethd">疾病史<small class="opt">選填</small></div><div class="card vsec"><div class="muted small">依日期記錄過往的疾病、檢查及診斷。</div>
         <div id="vhist"></div><button type="button" class="btn tint sm" id="vhadd">${ic('plus', 'ic-s')} 新增疾病史</button></div>
+      <div class="sethd">體重、體溫、血壓<small class="opt">選填</small></div><div class="card vsec"><div class="muted small">填了會一起記到體重、體溫、血壓的紀錄。</div>
+        <div class="vvit"><label class="field"><span>體重（kg）</span><input name="vw" inputmode="decimal" placeholder="4.5"></label>
+        <label class="field"><span>體溫（°C）</span><input name="vt" inputmode="decimal" placeholder="38.5"></label>
+        <label class="field"><span>血壓（mmHg）</span><input name="vbp" inputmode="numeric" placeholder="150/90"></label></div></div>
       <div class="sethd">其他內容<small class="opt">選填</small></div><div class="card vsec" id="vother"></div>
     </div>
     <div hidden><label class="field" id="nf"><span id="nlabel">備註</span><textarea name="note" class="autogrow">${esc(e.note)}</textarea></label>
@@ -69,6 +73,12 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   const syncVR = () => { const v = f0.elements.namedItem('title').value.trim(); $$('#vreason [data-vr]').forEach(b => b.classList.toggle('on', b.dataset.vr === v)); };
   f0.elements.namedItem('title').addEventListener('input', syncVR); syncVR();
   const media = mediaField($('#emedia'), id ? await dbByIdx('photos', 'reportId', e.id) : [], e.id);
+  // v385 看診的體重、體溫、血壓：存成各自的紀錄（visitId＝這筆看診），編輯時帶入
+  const vkids = id ? (await dbByIdx('events', 'catId', e.catId)).filter(x => x.visitId === e.id) : [];
+  { const k = t => vkids.find(x => x.type === t), w = k('weight'), t = k('temp'), b = k('bp'), f0 = $('#f');
+    if (w && w.value != null) f0.elements.namedItem('vw').value = fmtNum(w.value);
+    if (t && t.temp != null) f0.elements.namedItem('vt').value = fmtNum(t.temp);
+    if (b && b.sys != null) f0.elements.namedItem('vbp').value = fmtNum(b.sys) + (b.dia != null ? '/' + fmtNum(b.dia) : ''); }
   // 內容欄依文字自動變高，不用在小框框裡捲
   const fit = (n, min) => { n.style.height = 'auto'; n.style.height = Math.max(n.scrollHeight + 2, min) + 'px'; };
   const grow = () => { fit(f0.note, 120); $$('#vbox textarea').forEach(t => fit(t, 80)); };
@@ -150,6 +160,10 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
       if (cost != null && cost >= 0) e.cost = cost; else delete e.cost;
       if (nv && nv <= e.date) return alert('下次回診要晚於這次看診的日期');
       if (nv) e.nextVisit = nv; else delete e.nextVisit;
+      var vit = { w: numOf(String(fd.get('vw') || '').replace(/kg/i, '')), t: numOf(String(fd.get('vt') || '').replace(/°?c/i, '')), bp: String(fd.get('vbp') || '').replace(/\s|mmhg/gi, '') };
+      if (vit.w != null && !(vit.w > 0 && vit.w < 30)) return alert('體重請填公斤（kg），例如 4.5');
+      if (vit.t != null && !(vit.t >= 30 && vit.t <= 45)) return alert('體溫請填攝氏（°C），例如 38.5');
+      if (vit.bp) { const m = vit.bp.match(/^(\d{2,3})(?:[/／](\d{2,3}))?$/); if (!m) return alert('血壓請填收縮壓，例如 150，或 150/90'); vit.sys = +m[1]; vit.dia = m[2] ? +m[2] : null; }
     } else {
       // 從看診改成其他類型：格子的內容併回備註，不會不見
       const extra = [vdoc && `看診醫師：${vdoc}`, vdesc && `${fmtDate(e.date)}：${vdesc}`, ...vhist.map(h => `${h.date ? fmtDate(h.date) + '：' : ''}${h.text}`)].filter(Boolean);
@@ -173,6 +187,16 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     const dup = await checkDupEvent(e);
     if (!dup) return;
     await saveEventMedia(e, e.type === 'weight' ? null : media);
+    if (e.type === 'visit' && vit) {   // v385 體重、體溫、血壓寫成各自的紀錄；清空就刪掉那筆
+      const put = async (type, has, set) => {
+        const old = vkids.find(x => x.type === type);
+        if (has) { const o = old ? { ...old } : { id: uid(), type, tags: [], note: '', visitId: e.id }; o.catId = e.catId; o.date = e.date; o.time = o.time || e.time || ''; set(o); await dbPut('events', o); }
+        else if (old) await deleteEvent(old.id);
+      };
+      await put('weight', vit.w != null, o => { o.value = vit.w; });
+      await put('temp', vit.t != null, o => { o.temp = vit.t; });
+      await put('bp', vit.sys != null, o => { o.sys = vit.sys; if (vit.dia != null) o.dia = vit.dia; else Reflect.deleteProperty(o, 'dia'); });
+    }
     if (dup !== 'new') await replaceOldEvent(dup.id, e.id, !(e.type !== 'weight' && media.list.length));
     toast(dup !== 'new' ? '已取代舊紀錄' : '已儲存');
     if (!id && dup === 'new' && !e.care) await askCareDone(e);   // v219 記了點藥：定期事項的點藥快到期就問要不要一起標記已完成
@@ -297,7 +321,7 @@ function visitNoteHTML(note, date, raw = true) {
   return h + (raw ? `<details class="vnraw"><summary>顯示原始文字</summary><div class="evnote">${esc(note)}</div></details>` : '');
 }
 // 看診詳情的格子（v208）：本次看診、看診醫師、疾病史、其他內容
-function visitDetailHTML(e) {
+function visitDetailHTML(e, kids = []) {
   const v = visitParts(e);
   const hist = v.hist.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const hrow = h => `<div class="vhrow"><div class="vnd">${h.date ? fmtDate(h.date) : '未填日期'}</div><div class="vtext">${esc(h.text)}</div></div>`;
@@ -309,6 +333,9 @@ function visitDetailHTML(e) {
     ${hist.length ? `<details class="card vhist"><summary><h3>疾病史<span class="muted small"> ${hist.length} 筆</span></h3>${ic('chev', 'ic-s vhchev')}</summary>
       <div class="vhbody">${hist.map(hrow).join('')}</div></details>`
       : `<div class="card"><h3>疾病史</h3>${none}</div>`}
+    ${(() => { const k = t => kids.find(x => x.type === t), w = k('weight'), t = k('temp'), b = k('bp');   // v385
+      const it = [w && w.value != null ? ['體重', `${fmtNum(w.value)} kg`] : null, t && t.temp != null ? ['體溫', `${fmtNum(t.temp)} °C`] : null, b && b.sys != null ? ['血壓', `${fmtNum(b.sys)}${b.dia != null ? '/' + fmtNum(b.dia) : ''} mmHg`] : null].filter(Boolean);
+      return it.length ? `<div class="card"><h3>體重、體溫、血壓</h3><div class="vmeta">${it.map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join('')}</div></div>` : ''; })()}
     ${v.rest || !v.saved ? `<div class="card"><h3>其他內容</h3>${v.rest ? visitNoteHTML(v.rest, e.date, false) : none}
       ${!v.saved && e.note ? `<details class="vnraw"><summary>顯示原始文字</summary><div class="evnote">${esc(e.note)}</div></details>` : ''}</div>` : ''}`;
 }
@@ -335,7 +362,7 @@ async function viewEventDetail(id, q = new URLSearchParams()) {
       <div><h2>${esc(title)}</h2><div class="muted">${esc(when)} · ${t.label}${isAbnEvent(e) ? ' <span class="badge bad">異常</span>' : ''}</div>
       ${isVaxType(e.type) && e.nextDate ? `<div class="muted">下次 ${fmtDate(e.nextDate)}</div>` : ''}
       ${sm && sm !== e.title && e.type !== 'visit' ? `<div class="muted">${esc(sm)}</div>` : ''}</div></div>
-    ${e.type === 'visit' ? visitDetailHTML(e) : `<div class="card"><h3>${esc(nl)}</h3>
+    ${e.type === 'visit' ? visitDetailHTML(e, (await dbByIdx('events', 'catId', e.catId)).filter(x => x.visitId === e.id)) : `<div class="card"><h3>${esc(nl)}</h3>
       ${e.note ? `<div class="evnote">${esc(e.note)}</div>` : `<div class="muted">沒有填寫${esc(nl)}，按右上角「編輯」可以補上。</div>`}</div>`}
     ${media.length ? `<div class="card"><h3>附件</h3><div class="photos repph">${media.map(p => attThumb(p)).join('')}</div>
       <div class="muted small" style="margin-top:8px">點縮圖可以放大查看${media.length > 1 ? '，左右滑換張' : ''}</div></div>` : ''}

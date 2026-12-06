@@ -101,8 +101,9 @@ const EVENT_TYPES = [
   // v340 預設順序照使用者排好的：飲食、飲水、尿尿、便便／清潔、餵藥、刷牙、鏟屎／剪指甲、梳毛、洗澡、點藥／體重、其他、自訂
   { k: 'diet', label: '飲食', icon: 'fork', g: 'daily' },
   { k: 'water', label: '飲水', icon: 'glass', g: 'daily' },
-  { k: 'urine', label: '尿尿', icon: 'drops', g: 'daily' },
-  { k: 'stool', label: '便便', icon: 'stool', g: 'daily' },
+  { k: 'toilet', label: '上廁所', icon: 'stool', g: 'pick' },   // v385 便便、尿尿合併成一格「上廁所」（只在新增時用，記下來仍是便便或尿尿）
+  { k: 'urine', label: '尿尿', icon: 'drops', g: 'daily', nopick: true },
+  { k: 'stool', label: '便便', icon: 'stool', g: 'daily', nopick: true },
   { k: 'treatment', label: '清潔', icon: 'sparkles', g: 'daily' },
   { k: 'med', label: '餵藥', icon: 'capsule', g: 'daily' },   // v334 預設名稱改「餵藥」（使用者指定）
   { k: 'teeth', label: '刷牙', icon: 'toothbrush', g: 'daily' },
@@ -110,9 +111,12 @@ const EVENT_TYPES = [
   { k: 'nail', label: '剪指甲', icon: 'nailclip', g: 'daily' },
   { k: 'groom', label: '梳毛', icon: 'brush', g: 'daily' },
   { k: 'bath', label: '洗澡', icon: 'bath', g: 'daily' },
+  { k: 'shave', label: '剃腳毛', icon: 'clipper', g: 'daily' },   // v385
+  { k: 'train', label: '訓練', icon: 'target', g: 'daily' },   // v385
   { k: 'deworm', label: '點藥', icon: 'dropper', g: 'daily' },
   { k: 'weight', label: '體重', icon: 'chart', g: 'daily' },
   { k: 'temp', label: '體溫', icon: 'thermo', g: 'daily' },   // v383 體溫從體重面板獨立出來
+  { k: 'bp', label: '血壓', icon: 'bp', g: 'daily' },   // v385
   { k: 'supp', label: '保健品', icon: 'pills', g: 'daily', old: true },   // v334 預設不在「新增日常紀錄」裡，舊紀錄照常顯示
   { k: 'other', label: '其他', icon: 'shapes', g: 'daily' },
   { k: 'custom', label: '自訂', icon: 'compose', g: 'daily' },
@@ -131,6 +135,10 @@ function applyEvTypes(cfg) {
   let ord = Array.isArray(c.order) ? c.order.slice() : [];
   // v337 自己排過順序的：新加回的刷牙、剪指甲、梳毛、洗澡、鏟屎排在「清潔」後面（不是最後面）
   if (ord.includes('weight') && !ord.includes('temp')) ord.splice(ord.indexOf('weight') + 1, 0, 'temp');   // v383 自己排過順序的：體溫排在體重後面
+  // v385 自己排過順序的：血壓排在體溫後面、剃腳毛與訓練排在洗澡後面、上廁所放在原本便便／尿尿的位置
+  const ins = (after, ks) => { const i = ord.indexOf(after), miss = ks.filter(k => !ord.includes(k)); if (i >= 0 && miss.length) ord.splice(i + 1, 0, ...miss); };
+  if (ord.length) { ins('temp', ['bp']); ins('bath', ['shave', 'train']);
+    if (!ord.includes('toilet')) { const i = Math.min(...['urine', 'stool'].map(k => ord.indexOf(k)).filter(i => i >= 0)); if (isFinite(i)) ord.splice(i, 0, 'toilet'); } }
   if (ord.includes('treatment')) { const miss = SPLIT_TYPES.filter(k => !ord.includes(k)); if (miss.length) ord.splice(ord.indexOf('treatment') + 1, 0, ...miss); }
   const list = BASE_EVENT_TYPES.map(t => ({ ...t, label: (c.label && typeof c.label[t.k] === 'string' && c.label[t.k].trim()) || t.label,
     icon: (c.icon && typeof c.icon[t.k] === 'string' && c.icon[t.k]) || t.icon, hidden: Array.isArray(c.hidden) && c.hidden.includes(t.k),
@@ -148,10 +156,10 @@ const SPLIT_TYPES = ['teeth', 'nail', 'groom', 'bath', 'scoop'];
 // v337 原本是清潔項目、現在獨立的類型（清潔項目名稱 → 類型 key）
 const SPLIT_TAG = { '刷牙': 'teeth', '剪指甲': 'nail', '梳毛': 'groom', '洗澡': 'bath', '鏟屎': 'scoop' };
 // 「新增日常紀錄」面板的全部格子（內建類型＋自己新增的），依排列順序
-const pickTypes = () => { const all = [...EVENT_TYPES.filter(t => t.g === 'daily' && !t.removed && !t.old), ...EV_EXTRA], p = k => { const i = EV_ORDER.indexOf(k); return i < 0 ? 2e4 + all.findIndex(t => t.k === k) : i; };
+const pickTypes = () => { const all = [...EVENT_TYPES.filter(t => ((t.g === 'daily' && !t.nopick) || t.g === 'pick') && !t.removed && !t.old), ...EV_EXTRA], p = k => { const i = EV_ORDER.indexOf(k); return i < 0 ? 2e4 + all.findIndex(t => t.k === k) : i; };
   return all.map((t, i) => [t, i]).sort((a, b) => (p(a[0].k) - p(b[0].k)) || (a[1] - b[1])).map(x => x[0]); };
 // 新增紀錄時能選的類型（隱藏的不列，但正在編輯的那筆的類型照列）
-const shownEvTypes = cur => EVENT_TYPES.filter(t => (!t.hidden && !t.removed && t.g !== 'legacy' && !t.old) || t.k === cur);
+const shownEvTypes = cur => EVENT_TYPES.filter(t => (!t.hidden && !t.removed && t.g !== 'legacy' && t.g !== 'pick' && !t.old) || t.k === cur);
 const evType = k => EVENT_TYPES.find(t => t.k === k) || EVENT_TYPES.find(t => t.k === 'other');
 
 // v249 報告顯示順序（報告詳情、卡片、歷次比較）：預設照使用者的 IDEXX 報告（ProCyte＝CBC、Catalyst＝生化），

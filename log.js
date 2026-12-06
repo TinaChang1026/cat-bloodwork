@@ -75,6 +75,8 @@ LOG_CFG.proc = { title: '名稱', titlePh: '例如：洗牙、拔牙、住院 3 
   picks: [{ k: 'kind', label: '處置類型', opts: ['手術', '住院', '輸液', '洗牙', '其他'] }] };
 // v269「自訂」：自己取名稱、選圖案或照片；「其他」是固定的一般項目（圖示不能換）
 LOG_CFG.temp = {};   // v383 體溫（存在 temp，°C）
+LOG_CFG.bp = {};   // v385 血壓（sys 收縮壓、dia 舒張壓，mmHg）
+LOG_CFG.train = {}; LOG_CFG.shave = {};   // v385 訓練、剃腳毛：記下做了就好，備註與照片選填
 LOG_CFG.custom = { title: '名稱', titlePh: '例如：剪毛、量體溫、梳毛' };
 // v319 標籤可以自己編輯：kv logOpts { 'stool.tags': { opts, abn }, 'urine.size': {...}, 'deworm.route': {...} }，沒改過的組用內建的。
 // 已記錄的紀錄不改；不在目前選項裡的舊值照常顯示，異常判斷沿用內建的（例如已拿掉的「努責」）
@@ -147,6 +149,7 @@ const nowTime = () => { const d = new Date(); return `${String(d.getHours()).pad
 function evSummary(e) {
   switch (e.type) {
     case 'bath': return [e.place, e.cost != null ? `${fmtNum(e.cost)} 元` : '', e.title].filter(Boolean).join(' · ');
+    case 'bp': return e.sys != null ? `${fmtNum(e.sys)}${e.dia != null ? '/' + fmtNum(e.dia) : ''} mmHg` : '';
     case 'temp': return e.temp != null ? `${fmtNum(e.temp)} °C` : '';
     case 'weight': return [e.value != null ? `${fmtNum(e.value)} kg` : '', e.temp ? `體溫 ${e.temp} °C` : ''].filter(Boolean).join(' · ');
     case 'water': return e.value != null ? `${fmtNum(e.value)} ml` : '';
@@ -169,7 +172,7 @@ function symDetail(e) {
   return [e.count ? `${fmtNum(e.count)} 次` : '', e.vomit, e.appetite, e.side, e.part, e.bleed, e.temp ? `${e.temp} °C` : '', e.dur ? `持續${e.dur}` : '', e.recover, e.status].filter(Boolean).join(' · ');
 }
 // v233 列表標題「看診紀錄（成功動物醫院 門診）」：自己填的名稱放進標題括號，第二行只留其他資訊
-const OWN_SUM = ['temp', 'weight', 'water', 'diet', 'stool', 'urine', 'symptom'];
+const OWN_SUM = ['bp', 'temp', 'weight', 'water', 'diet', 'stool', 'urine', 'symptom'];
 function evHead(e) {
   if (e.type === 'med' && !isFluid(e) && e.title) return { head: e.title, rest: [e.route && e.route !== '口服' ? e.route : '', e.dose].filter(Boolean).join(' · ') };
   if ((e.type === 'deworm' || e.type === 'vaccine') && e.vaxItem) return { head: vaxLabel(e), rest: [e.type === 'deworm' && e.route ? e.route : '', e.nextDate ? `下次 ${fmtDate(e.nextDate)}` : ''].filter(Boolean).join(' · ') };
@@ -182,7 +185,8 @@ function evHead(e) {
   return { head: '', rest: evSummary(e) };
 }
 const isAbnEvent = e => { if (e.type === 'symptom') return true;   // v321 異常紀錄本身就是異常
-  if (e.type === 'temp') return e.temp != null && (e.temp >= 39.5 || e.temp < 37.5);   // v383 體溫：偏高或偏低算異常（貓正常約 38–39.2 °C）
+  if (e.type === 'temp') return e.temp != null && (e.temp >= 39.5 || e.temp < 37.5);
+  if (e.type === 'bp') return e.sys != null && e.sys >= 160;   // v385 收縮壓 160 以上算異常（常見參考，判讀以獸醫為準）   // v383 體溫：偏高或偏低算異常（貓正常約 38–39.2 °C）
   const c = LOG_CFG[e.type]; if (!c) return false;
   return (c.tags ? (e.tags || []).some(t => abnOpt(e.type + '.tags', t)) : false) || (c.picks || []).some(p => e[p.k] && abnOpt(e.type + '.' + p.k, e[p.k])); };
 // 「其他」類型可以自己選圖案（v120，選填欄位 icon）
@@ -197,10 +201,11 @@ async function iconImgOf(file) {
   return cv.toDataURL('image/jpeg', 0.82);
 }
 // 用面板編輯的類型（期間事件與看診等用完整表單）
-const usesSheet = e => !e.isRange && ['temp', 'diet', 'water', 'stool', 'urine', 'symptom', 'med', 'supp', 'treatment', 'proc', 'scoop', 'nail', 'teeth', 'bath', 'custom', 'other', 'vaccine', 'deworm'].includes(e.type);
+const usesSheet = e => !e.isRange && ['temp', 'bp', 'train', 'shave', 'diet', 'water', 'stool', 'urine', 'symptom', 'med', 'supp', 'treatment', 'proc', 'scoop', 'nail', 'teeth', 'bath', 'custom', 'other', 'vaccine', 'deworm'].includes(e.type);
 
 /* ---------- 快速記錄面板 ---------- */
-async function openLogSheet({ catId, type = 'diet', date, existing, preset, instant, tabX } = {}) {   // instant、tabX：從體重面板換過來時不播放滑入動畫、標籤列停在同一個位置（v316）
+async function openLogSheet({ catId, type = 'diet', date, existing, preset, instant, tabX } = {}) {
+  let toilet = false; if (type === 'toilet') { type = 'stool'; toilet = true; }   // v385 上廁所：上方切換便便／尿尿   // instant、tabX：從體重面板換過來時不播放滑入動畫、標籤列停在同一個位置（v316）
   if (type === 'weight') return openWeightSheet(catId, null, false, { date, instant, tabX });
   const cats = sortCats(await dbAll('cats'));
   if (!cats.length) return alert('請先新增貓咪');
@@ -216,8 +221,9 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
   const types = grp === 'abn' ? [] : shownEvTypes(e.type).filter(t => (t.k !== 'weight' || !existing) && t.k !== 'visit' && (t.g === grp || t.k === e.type));
   ov.innerHTML = `<form class="sheet" role="dialog" aria-label="新增紀錄">
     <div class="fphd"><button type="button" class="fpback" data-a="cancel" aria-label="返回">${ic('back')}</button></div>
-    <div class="fptitle"><span class="fpic">${e.type === 'custom' && preset && preset.icon ? icOf(preset.icon) : icOf(evType(e.type).icon)}</span><h2>${existing ? '編輯' : ''}${grp === 'abn' ? '異常紀錄' : esc(evType(e.type).label)}</h2></div>
+    <div class="fptitle"><span class="fpic">${e.type === 'custom' && preset && preset.icon ? icOf(preset.icon) : icOf(evType(toilet && !existing ? 'toilet' : e.type).icon)}</span><h2>${existing ? '編輯' : ''}${grp === 'abn' ? '異常紀錄' : esc(evType(toilet && !existing ? 'toilet' : e.type).label)}</h2></div>
     ${cats.length > 1 ? `<div class="sheetcats">${cats.map(c => `<button type="button" data-cat="${c.id}" class="${c.id === e.catId ? 'on' : ''}">${avatarHTML(c, 42)}<span>${esc(c.name)}</span></button>`).join('')}</div>` : ''}
+    ${toilet && !existing ? `<div class="seg segc toiseg">${['stool', 'urine'].map(k => `<button type="button" data-toi="${k}" class="${k === e.type ? 'on' : ''}">${icOf(evType(k).icon, 'ic-s')} ${esc(evType(k).label)}</button>`).join('')}</div>` : ''}
     <div class="ltabs scroll" hidden>${types.map(t => `<button type="button" data-t="${t.k}" class="${t.k === e.type ? 'on' : ''}">${icOf(t.icon, 'ic-s')}${t.label}</button>`).join('')}</div>
     <div class="grid2" style="margin-top:10px">
       <label class="field" style="margin:0"><span>日期</span><input type="date" name="date" required value="${e.date}"></label>
@@ -326,6 +332,10 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     if (e.type === 'bath') h += `<div class="grid2 bathrow" style="margin-top:10px">
       <label class="field" style="margin:0"><span>地點（選填）</span><input name="place" data-hist="bathPlace" value="${esc(e.place || '')}" placeholder="例如：家裡" maxlength="30"></label>
       <label class="field" style="margin:0"><span>價格（選填）</span><input name="cost" inputmode="decimal" value="${e.cost ?? ''}" placeholder="元"></label></div>`;   // v384 洗澡：地點、價格
+    if (e.type === 'bp') h += `<div class="grid2 bprow" style="margin-top:10px">
+      <div class="field" style="margin:0"><span class="muted small">收縮壓</span><div class="wentry small"><input name="sys" inputmode="numeric" value="${e.sys ?? ''}" placeholder="0"><span>mmHg</span></div></div>
+      <div class="field" style="margin:0"><span class="muted small">舒張壓（選填）</span><div class="wentry small"><input name="dia" inputmode="numeric" value="${e.dia ?? ''}" placeholder="0"><span>mmHg</span></div></div></div>
+      <div class="muted small" style="text-align:center">常見參考：收縮壓 140 以下正常、160 以上偏高，判讀以獸醫為準</div>`;
     if (e.type === 'temp') h += `<div class="field" style="margin-top:10px"><span class="muted small">體溫</span>
       <div class="wentry"><input name="temp" inputmode="decimal" value="${e.temp ?? ''}" placeholder="38.5"><span>°C</span></div>
       <div class="muted small" style="text-align:center">貓正常體溫約 38–39.2 °C，判讀以獸醫為準</div></div>`;
@@ -354,6 +364,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     if (el('durx')) { const v = el('durx').value.trim(); if (v) e.dur = v; else if (!$(`[data-pk="dur"].on`, ov)) e.dur = ''; }
     if (el('temp') && (e.type === 'symptom' || e.type === 'temp')) e.temp = numOf(el('temp').value);
     if (el('place')) e.place = el('place').value.trim();
+    if (el('sys')) { e.sys = numOf(el('sys').value); e.dia = numOf(el('dia').value); }
     if (el('cost')) e.cost = numOf(el('cost').value.replace(/[,，元\s]/g, ''));
   };
   let nextTouched = !!(existing && existing.nextDate);
@@ -388,6 +399,8 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
       });
     }
     if (a === 'del' && await askConfirm((media.list.length ? '刪除這筆紀錄和它的附件？' : '刪除這筆紀錄？') + '\n' + TRASH_NOTE, { ok: '刪除', danger: true })) { await deleteEvent(e.id); close(); toast(TRASH_TOAST); route(); return; }
+    const toi = ev.target.closest('[data-toi]');
+    if (toi && toi.dataset.toi !== e.type) { sync(); e.type = toi.dataset.toi; e.tags = []; Reflect.deleteProperty(e, 'color'); Reflect.deleteProperty(e, 'size'); if (e.type === 'urine' && e.count == null) e.count = 0; $$('[data-toi]', ov).forEach(b => b.classList.toggle('on', b === toi)); drawFields(); return; }
     if (cb) { e.catId = cb.dataset.cat; $$('.sheetcats button', ov).forEach(b => b.classList.toggle('on', b === cb)); fillLists(); }
     if (t) {
       sync();
@@ -442,6 +455,12 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
       if (e.temp >= 39.5) alert('體溫偏高（貓正常約 38–39.2 °C），若同時精神或食慾差，建議就醫。');
       else if (e.temp < 37.5) alert('體溫偏低（貓正常約 38–39.2 °C），若同時精神差、身體冰冷，建議盡快就醫。');
     } else if (e.type !== 'symptom') Reflect.deleteProperty(e, 'temp');
+    if (e.type === 'bp') {
+      if (e.sys == null) return toast('請輸入收縮壓');
+      if ((e.sys < 60 || e.sys > 300 || (e.dia != null && (e.dia < 30 || e.dia >= e.sys))) && !await askConfirm(`血壓 ${fmtNum(e.sys)}${e.dia != null ? '/' + fmtNum(e.dia) : ''} mmHg 可能有誤，請確認是否正確`, { ok: '數值正確' })) return;
+      if (e.sys >= 160) alert('收縮壓偏高（常見參考 160 mmHg 以上），請依獸醫建議追蹤或回診。');
+      if (e.dia == null) Reflect.deleteProperty(e, 'dia');
+    } else { Reflect.deleteProperty(e, 'sys'); Reflect.deleteProperty(e, 'dia'); }
     if (e.type !== 'bath') { Reflect.deleteProperty(e, 'place'); Reflect.deleteProperty(e, 'cost'); }
     else { if (!e.place) Reflect.deleteProperty(e, 'place'); if (e.cost == null) Reflect.deleteProperty(e, 'cost'); }
     if (isFluid(e)) { if (!(e.value > 0)) return toast('請輸入輸液量'); }
