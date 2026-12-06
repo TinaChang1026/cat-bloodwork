@@ -2951,3 +2951,10 @@ small.opt { font-style: normal; font-size: 12px; color: var(--text-2); opacity: 
 
 /* v453 首頁貓咪卡片的體重數字小一點：16 → 15px */
 .cr-main .cr-w { font-size: 15px; }
+
+/* v454 白色底的地方文字不用全黑，稍微淡一點讓畫面柔和（使用者要求；只影響淺色模式，深色模式維持原本）：
+   白色卡片、清單、面板、輸入框、按鈕裡把 --text 換成 --text-soft（#191919 → #29292B），用到 --text 混色的次要文字也跟著柔和一點 */
+:root { --text-soft: #29292B; }
+@media (prefers-color-scheme: dark) { :root { --text-soft: var(--text); } }
+.card, .setlist, .sheet, .catrow, .logrow, .bkstat, .tday, .ipane, .olist, .scrow, .quickrow.evgrid, .fpill, .tagbtn, .evt, .kindrow,
+.addcat, .cathead.infolink, .seg button.on, .segc button.on, input, select, textarea, .ctag { --text: var(--text-soft); }
