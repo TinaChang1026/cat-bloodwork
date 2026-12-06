@@ -627,8 +627,8 @@ async function viewSupplies(q) {
   if (tab === 'stock') {
     const nDone = forSt ? 0 : stockAll.filter(s => isDone(s) && (!forKind || catKeyOf(s) === forKind) && okBrand(s)).length;
     // v173：不再顯示最上方的「標籤合計」卡（使用者要求只顯示各類別）；標籤合計不足時，物品卡片上有警告（v171）
-    const groups = SUPPLY_CATS.filter(c => !forKind || c.k === forKind).map(c => {
-      const items = stockAll.filter(s => catKeyOf(s) === c.k && okBrand(s) && okSt(s) && (showDone || !isDone(s) || forSt === 'low'));
+    let groups = SUPPLY_CATS.filter(c => !forKind || c.k === forKind).map(c => {
+      const items = stockAll.filter(s => catKeyOf(s) === c.k && okBrand(s) && okSt(s) && !isDone(s));   // v372 已用完的另外放最下面「已用完」一組
       const t = totals[c.k];
       // 這一類依品牌提醒的合計（v152）
       const bl = Object.values(btot).filter(b => b.cat === c.k && (!forBrand || b.key === brandKey(c.k, forBrand))).sort((a, b) => (b.isLow - a.isLow) || a.name.localeCompare(b.name, 'zh-Hant'));
@@ -645,6 +645,11 @@ async function viewSupplies(q) {
       return `<div class="card slist sgcard sgrp"><div class="sghd"><span class="sgl"><span class="sgname">${esc(c.label)}</span>${t && t.isLow ? `<span class="sgwarn">${lowBadge(c.label, t)}</span>` : ''}${bHead}</span>${head ? `<span class="sgcnt">${head}</span>` : ''}</div>
         ${items.map(s => stockRow(s, catsById, ttot, btot)).join('') || `<div class="muted small" style="padding:12px 0">目前沒有庫存</div>`}</div>`;
     }).join('');
+    // v372 已用完的物品歸成另外一組（使用者要求），放在各類別後面；依類別順序、名稱排列
+    const doneList = stockAll.filter(s => isDone(s) && (!forKind || catKeyOf(s) === forKind) && okBrand(s) && okSt(s) && (showDone || forSt === 'low'))
+      .sort((a, b) => SUPPLY_CATS.findIndex(c => c.k === catKeyOf(a)) - SUPPLY_CATS.findIndex(c => c.k === catKeyOf(b)) || supName(a).localeCompare(supName(b), 'zh-Hant'));
+    if (doneList.length) groups += `<div class="card slist sgcard sgrp sgdone"><div class="sghd"><span class="sgl"><span class="sgname">已用完</span></span><span class="sgcnt">共 ${doneList.length} 項</span></div>
+        ${doneList.map(s => stockRow(s, catsById, ttot, btot)).join('')}</div>`;
     h += groups || `<div class="empty"><div class="big">${ic('box')}</div>${stockAll.length ? '沒有符合的品項' : '還沒有庫存紀錄<br>記下家裡有哪些貓砂、飼料、罐頭，<br>快用完時提醒補貨'}</div>`;
     if (nDone) h += `<label class="check showdone"><input type="checkbox" id="done" ${showDone ? 'checked' : ''}> 顯示已用完（${nDone}）</label>`;
     if (totalSpent) h += `<p class="muted small" style="text-align:center">${year} 年已記錄的花費：$${fmtNum(totalSpent)}</p>`;
