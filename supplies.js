@@ -1186,8 +1186,9 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
       <button type="button" class="linkbtn" id="badd">＋ 再加一批</button>
       <input type="hidden" name="expiry" value="${esc(s.expiry || '')}">
       <div class="frow" id="btotal"><span>合計</span><b id="btot"></b></div>
-      <div class="frow"><span>庫存單位</span><input name="unit" value="${esc(s.unit || '')}" class="short" maxlength="6"></div>
-      <div class="specchips unitchips" id="unitchips"></div>
+      <div class="frow"><span>庫存單位</span><input type="hidden" name="unit" value="${esc(s.unit || '')}">
+        <label class="fpill upill"><span id="uval"></span>${ic('chev', 'ic-s')}<select id="usel" aria-label="庫存單位"></select></label></div>
+      <div class="ucust" id="ucust" hidden><input id="ucin" maxlength="6" placeholder="輸入單位，例如：袋" autocomplete="off"></div>
     </div>
     <div class="flabel">補貨提醒</div>
     <div class="card lowpick">
@@ -1380,7 +1381,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     const c = supplyCat(r.value), d = catDef(c.k), pd = catDef(prevCat.k);
     $('#optopen').hidden = !canOpenCat(c.k) && !el('openedAt').value && !el('openDays').value;
     if (!el('unit').value || el('unit').value === prevCat.unit || stockUnitsOf(prevCat.k).includes(el('unit').value)) el('unit').value = c.unit;   // 是上一類的選項就換成這一類的預設
-    setTimeout(unitChips);
+    $('#ucust').hidden = true; setTimeout(unitChips);
     if (isNew) {
       if (numOrNull(el('lowAt').value) === pd.low) el('lowAt').value = d.low;
       const q0 = f.querySelector('input[name=bq]');
@@ -1407,14 +1408,21 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     const list = specUnitsOf(k); if (cur && !list.includes(cur)) list.push(cur);   // 目前填的單位不在清單裡也顯示
     $('#specchips').innerHTML = list.map(u => `<button type="button" data-u="${esc(u)}" class="${u === cur ? 'on' : ''}">${esc(u)}</button>`).join('');
   };
-  // v360 庫存單位快選
+  // v363 庫存單位：下拉選單（使用者從預覽選 D），最下面「其他…」自己輸入
   const unitChips = () => {
     const k = f.querySelector('input[name=cat]:checked').value, cur = el('unit').value.trim(), list = stockUnitsOf(k);
     if (cur && !list.includes(cur)) list.push(cur);
-    const box = $('#unitchips'); box.hidden = list.length < 2;
-    box.innerHTML = list.map(u => `<button type="button" data-u="${esc(u)}" class="${u === cur ? 'on' : ''}">${esc(u)}</button>`).join('');
+    const custom = !$('#ucust').hidden;
+    $('#uval').textContent = cur || '未填';
+    $('#usel').innerHTML = list.map(u => `<option value="${esc(u)}" ${u === cur && !custom ? 'selected' : ''}>${esc(u)}</option>`).join('') + `<option value="__other" ${custom ? 'selected' : ''}>其他…</option>`;
   };
-  $('#unitchips').addEventListener('click', e => { const b = e.target.closest('button[data-u]'); if (!b) return; el('unit').value = b.dataset.u; el('unit').dispatchEvent(new Event('input', { bubbles: true })); unitChips(); });
+  const setUnit = u => { el('unit').value = u; el('unit').dispatchEvent(new Event('input', { bubbles: true })); };
+  $('#usel').addEventListener('change', e => {
+    if (e.target.value === '__other') { $('#ucust').hidden = false; $('#ucin').value = ''; unitChips(); setTimeout(() => $('#ucin').focus(), 50); return; }
+    $('#ucust').hidden = true; setUnit(e.target.value);
+  });
+  $('#ucin').addEventListener('input', e => { e.stopPropagation(); setUnit(e.target.value.trim()); });
+  $('#ucin').addEventListener('blur', () => { if (!$('#ucin').value.trim()) { $('#ucust').hidden = true; if (!el('unit').value) setUnit(stockUnitsOf(f.querySelector('input[name=cat]:checked').value)[0] || ''); } unitChips(); });
   el('unit').addEventListener('input', unitChips);
   unitChips();
   $('#specedit').onclick = () => openUnitPicker(f.querySelector('input[name=cat]:checked').value, specChips);

@@ -2375,3 +2375,10 @@ textarea.note1 { min-height: 0; }
 .care.ccard .cdates { min-width: 0; flex: 1; }
 .care.ccard .cdue { width: 76px; min-width: 76px; padding-left: 12px; box-sizing: border-box; }
 .care.ccard .cdue.off { width: auto; }
+
+/* v363 庫存單位改成下拉選單（預覽 D） */
+.upill { height: 36px; min-width: 64px; justify-content: center; }
+.upill select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; padding: 0; border: 0; font-size: 16px; }
+.ucust { display: flex; justify-content: flex-end; margin: 2px 0 8px; }
+.ucust[hidden] { display: none; }
+.ucust input { width: 60%; text-align: right; }
