@@ -3050,3 +3050,20 @@ small.opt { font-style: normal; font-size: 12px; color: var(--text-2); opacity: 
 .srmain .small { font-size: 14px; line-height: 1.4; }
 .srmain .muted.small { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .srrow > .cr-chev { display: none; }
+
+/* v460 日曆編輯模式：設定區塊插在日曆畫面裡（藍色虛線框，和真正的內容分開），每列「標籤 88px｜控制」44px 高；日曆只是預覽 */
+.cedit { background: var(--surface); border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, transparent); border-radius: var(--radius); padding: 12px 16px 2px; margin: 0 0 12px; }
+.cehd { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; -webkit-text-stroke-width: var(--fwb); color: var(--accent-ink); margin: 0 0 8px; }
+.cehd .ic { width: 16px; height: 16px; }
+.cedit .lgrow { margin: 0 0 10px; }
+.cedit .lgrow.top { align-items: start; }
+.cedit .lgrow.top > span { line-height: 32px; }
+.cedit .switch { justify-self: end; }
+.cedit.dis .lgrow:not(.keep) { opacity: .35; pointer-events: none; }
+.cchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cchip { height: 32px; padding: 0 10px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--text-2); font: inherit; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.cchip.on { border-color: var(--accent); color: var(--accent-ink); background: var(--icon-bg); }
+.cchip:not(.on) .cd { opacity: .35; }
+.ceReset { display: block; margin: 12px auto 0; padding: 8px 14px; border: 0; background: none; color: var(--accent-ink); font: inherit; font-size: 15px; }
+body.caledit #app button:not(.cedit button):not(#calpick):not(.ceReset):not(.savebar button) { pointer-events: none; }
+#hdact .ic { width: 22px; height: 22px; }

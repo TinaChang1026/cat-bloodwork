@@ -126,7 +126,16 @@ async function viewCalendarPage(q) {
   if (!ctx) return goReplace('#/');
   const body = await tabCalendar(ctx, q);
   const fab = `<a class="fab" href="#" data-logadd="diet" data-cat="${cur === 'all' ? '' : cur}" data-date="${q.get('day') || today()}">＋ 新增紀錄</a>`;
-  render(head + body.html + (body.fab ?? fab), { title: '日曆' });
+  // v460 右上角齒輪＝日曆的編輯模式（在日曆畫面插入設定，底部取消｜儲存）
+  if (body.edit) {
+    render(head + body.html + `<div class="savebar"><div class="sbbtns"><button type="button" class="btn" id="pdcancel">取消</button><button type="button" class="btn primary" id="pdsave" disabled>儲存</button></div></div>`,
+      { title: '編輯日曆', back: '#/cal' });
+  } else {
+    document.body.classList.remove('caledit');
+    render(head + body.html + (body.fab ?? fab), { title: '日曆', action: { href: '#', icon: 'gear', label: '' } });
+    $('#hdact').setAttribute('aria-label', '日曆設定');
+    $('#hdact').onclick = e => { e.preventDefault(); pdStart(location.hash); navReplace(location.hash + (location.hash.includes('?') ? '&' : '?') + 'edit=1'); };
+  }
   body.after?.();
 }
 

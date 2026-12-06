@@ -205,8 +205,26 @@ async function tabCalendar(ctx, q) {
   const legend = !cc.legend || cc.mark === 'icon' ? '' : CAL_GROUPS.filter(c => showG(c.k) && (c.k !== 'item' || Object.keys(mvBy).some(d => d.startsWith(month))))
     .map(c => `<span class="lg"><i class="cd d-${c.k}"></i>${c.s}</span>`).join('')
     + (monthEvents.some(e => e.isRange) ? '<span class="lg">▁ 期間進行中</span>' : '');
+  // v460 編輯模式（右上角齒輪）：在日曆畫面本身插入設定區塊，改了馬上看到實際樣子；底部取消｜儲存
+  const edit = q.get('edit') === '1';
+  const seg = (k, list, cur) => `<div class="seg segc themeseg">${list.map(([v, l]) => `<button type="button" data-ck="${k}" data-v="${v}" class="${String(cur) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const sw = (id, on) => `<label class="switch"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><span></span></label>`;
+  const blk = (icon, title, rows, dis) => `<div class="cedit${dis ? ' dis' : ''}"><div class="cehd">${ic(icon, 'ic-s')}${title}</div>${rows}</div>`;
+  const row = (lbl, ctl, cls = '') => `<div class="lgrow ${cls}"><span>${lbl}</span>${ctl}</div>`;
+  const edGrid = !edit ? '' : blk('calendar', '日曆格子',
+    row('每週開始', seg('weekStart', [[0, '週日'], [1, '週一']], ws))
+    + row('格子標記', seg('mark', [['dot', '圓點'], ['icon', '圖示']], cc.mark === 'icon' ? 'icon' : 'dot'))
+    + row('顯示', `<div class="cchips">${CAL_GROUPS.map(g => `<button type="button" class="cchip ${showG(g.k) ? 'on' : ''}" data-cg="${g.k}"><i class="cd d-${g.k}"></i>${g.s}</button>`).join('')}</div>`, 'top'));
+  const edMonth = !edit ? '' : blk('list', '本月事件', row('顯示列表', sw('ceMonth', cc.month)));
+  const edLegend = !edit ? '' : blk('shapes', '圖例',
+    row('顯示圖例', sw('ceLegend', cc.legend), 'keep')
+    + row('每排', seg('lgCols', [[3, '3 個'], [4, '4 個']], cc.lgCols === 3 ? 3 : 4))
+    + row('排法', seg('lgStyle', [['center4', '置中'], ['grid4', '向左對齊']], cc.lgStyle === 'center4' ? 'center4' : 'grid4'))
+    + row('左右寬度', `<div class="lgslide"><span>窄</span><input type="range" id="ceGap" min="0" max="16" step="1" value="${30 - (typeof lgGapOf === 'function' ? lgGapOf(cc) : 14)}" aria-label="圖例左右寬度"><span>寬</span></div>`),
+    !cc.legend || cc.mark === 'icon');
   return {
-    html: `<div class="card cal">
+    edit,
+    html: `${edGrid}<div class="card cal">
         <div class="row-between calhead">
           <a class="btn" href="${catURL(id, { tab: 'calendar', month: prevM, day: sel })}" aria-label="上個月">‹</a>
           <button type="button" class="calpick" id="calpick" aria-label="選擇年份與月份">${y}年${m}月${ic('chev', 'ic-s')}</button>
@@ -218,12 +236,13 @@ async function tabCalendar(ctx, q) {
       </div>
       <div class="logdate">${fmtDate(sel)}</div>
       ${dayList ? `<div class="card ovlist">${dayList}</div>` : '<div class="card ovline ovlist">這天沒有紀錄</div>'}
-      ${cc.month ? `<div class="logdate">本月事件（${monthEvents.length}）</div>${monthEvents.length ? `<div class="card ovlist">${monthEvents.map(e => withChip(eventRowMini(e), e.catId, e)).join('')}</div>` : '<div class="card ovline ovlist">這個月沒有紀錄</div>'}` : ''}
-      <div class="muted small callegend lg-${cc.lgStyle === 'center4' ? 'center4' : 'grid4'}" style="--lggap:${typeof lgGapOf === 'function' ? lgGapOf(cc) : 14}px;--lgcols:${cc.lgCols === 3 ? 3 : 4}">${legend}</div>${legend ? '<button type="button" class="lgadj" id="lgadj">調整圖例</button>' : ''}`,
+      ${edMonth}${cc.month ? `<div class="logdate">本月事件（${monthEvents.length}）</div>${monthEvents.length ? `<div class="card ovlist">${monthEvents.map(e => withChip(eventRowMini(e), e.catId, e)).join('')}</div>` : '<div class="card ovline ovlist">這個月沒有紀錄</div>'}` : ''}
+      ${edLegend}<div class="muted small callegend lg-${cc.lgStyle === 'center4' ? 'center4' : 'grid4'}" style="--lggap:${typeof lgGapOf === 'function' ? lgGapOf(cc) : 14}px;--lgcols:${cc.lgCols === 3 ? 3 : 4}">${legend}</div>${edit ? '<button type="button" class="ceReset" id="ceReset">恢復預設</button>' : ''}`,
     after() {
       lgCenter($('.callegend'));
-      if ($('#lgadj')) $('#lgadj').onclick = openLegendSheet; document.fonts?.ready?.then(() => lgCenter($('.callegend')));
-      $('#calpick').onclick = () => openMonthPicker(ctx, y, m, mon => catURL(id, { tab: 'calendar', month: mon, day: sel }));
+      document.fonts?.ready?.then(() => lgCenter($('.callegend')));
+      $('#calpick').onclick = () => openMonthPicker(ctx, y, m, mon => catURL(id, { tab: 'calendar', month: mon, day: sel }) + (edit ? '&edit=1' : ''));
+      if (edit) wireCalEdit();
       $$('[data-caredone]').forEach(x => x.onclick = async () => { const s = await dbGet('supplies', x.dataset.caredone); if (s) openCareDone(s, () => route()); });
       // v217 日曆裡的體重直接開體重面板（改、刪都留在日曆），不跳到體重頁
       $$('#app a.evrow').forEach(a => {
@@ -287,36 +306,46 @@ function lgCenter(el) {
 }
 addEventListener('resize', () => $$('.callegend').forEach(lgCenter));
 
-// v455 在日曆頁直接調整圖例（使用者選 A）：從下方出現半高面板，面板上方就是真正的日曆圖例，調整時直接看到結果；取消＝還原、儲存才寫入
-function openLegendSheet() {
-  const lg = $('.callegend'); if (!lg || typeof PREFS === 'undefined') return;
-  const c0 = PREFS.calCfg, S0 = { cols: c0.lgCols === 3 ? 3 : 4, sty: c0.lgStyle === 'center4' ? 'center4' : 'grid4', gap: lgGapOf(c0) }, S = { ...S0 };
-  const seg = (k, list) => `<div class="seg segc themeseg">${list.map(([v, l]) => `<button type="button" data-lk="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
-  const ov = document.createElement('div');
-  ov.className = 'sheet-ov lgov';
-  ov.innerHTML = `<div class="sheet lgsheet" role="dialog" aria-label="圖例排版"><div class="grab"></div><h2>圖例排版</h2>
-    <div class="lgrow"><span>每排</span>${seg('cols', [[3, '3 個'], [4, '4 個']])}</div>
-    <div class="lgrow"><span>排法</span>${seg('sty', [['center4', '置中'], ['grid4', '向左對齊']])}</div>
-    <div class="lgrow"><span>左右寬度</span><div class="lgslide"><span>窄</span><input type="range" min="0" max="16" step="1" value="${30 - S.gap}" aria-label="圖例左右寬度"><span>寬</span></div></div>
-    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button type="button" class="btn primary" data-a="ok">儲存</button></div></div>`;
-  const apply = () => {
-    lg.className = 'muted small callegend lg-' + S.sty; lg.style.setProperty('--lgcols', S.cols); lg.style.setProperty('--lggap', S.gap + 'px'); lgCenter(lg);
-    $$('[data-lk]', ov).forEach(b => b.classList.toggle('on', String(S[b.dataset.lk]) === b.dataset.v));
-  };
-  document.body.appendChild(ov);
-  const sp = document.createElement('div'); sp.className = 'lgspacer'; $('#app').appendChild(sp);   // 讓圖例可以捲到面板上方
-  apply();
-  requestAnimationFrame(() => {
-    ov.classList.add('on');
-    const sh = $('.lgsheet', ov); sp.style.height = sh.offsetHeight + 'px';
-    const r = lg.getBoundingClientRect(); scrollBy({ top: r.bottom - (innerHeight - sh.offsetHeight) + 56, behavior: 'smooth' });
+// v460 日曆的編輯模式（使用者要求：右上角齒輪＝打開編輯開關，直接在日曆畫面插入設定，邊改邊看實際樣子）
+// 用設定頁同一套草稿（PD）：改的時候只改記憶體，按「儲存」才寫入；取消、返回、邊緣滑動返回在有修改時先問
+const calExitURL = () => location.hash.replace(/([?&])edit=1(&|$)/, (m, p1, p2) => p2 ? p1 : '').replace(/[?&]$/, '');
+async function calRerender() { const y = scrollY; await route(); scrollTo(0, y); }
+async function calEditLeave() {
+  if (PD && PD.dirty && !await askConfirm('放棄這次的修改？', { ok: '放棄', cancel: '繼續編輯', danger: true })) return;
+  pdRevert(); navReplace(calExitURL());
+}
+async function calEditSave() {
+  if (PD && PD.touched.has('calCfg')) {
+    if (PD.reset.has('calCfg') && JSON.stringify(PREFS.calCfg) === JSON.stringify(PREF_DEF.calCfg)) await dbDel('kv', 'calCfg');
+    else await dbPut('kv', PREFS.calCfg, 'calCfg');
+  }
+  PD = null; window._formDirty = false;
+  toast('已儲存'); navReplace(calExitURL());
+}
+function wireCalEdit() {
+  if (!PD) pdStart(calExitURL());
+  document.body.classList.add('caledit');
+  const set = async patch => { await savePref('calCfg', patch); await calRerender(); };
+  $$('[data-ck]').forEach(b => b.onclick = () => set({ [b.dataset.ck]: /^\d+$/.test(b.dataset.v) ? +b.dataset.v : b.dataset.v }));
+  $$('[data-cg]').forEach(b => b.onclick = () => {
+    const k = b.dataset.cg, on = PREFS.calCfg.show.includes(k), l = PREFS.calCfg.show.filter(x => x !== k);
+    if (on && !l.length) return toast('至少要顯示一個分類');
+    set({ show: on ? l : [...l, k] });
   });
-  const close = () => { ov.classList.remove('on'); setTimeout(() => { ov.remove(); sp.remove(); }, 220); };
-  $('input[type=range]', ov).oninput = e => { S.gap = 30 - e.target.value; apply(); };
-  ov.addEventListener('click', async e => {
-    if (e.target === ov || e.target.closest('[data-a=cancel]')) { Object.assign(S, S0); apply(); return close(); }
-    if (e.target.closest('[data-a=ok]')) { await savePref('calCfg', { lgCols: S.cols, lgStyle: S.sty, lgGap: S.gap }); close(); return toast('已儲存'); }
-    const b = e.target.closest('[data-lk]'); if (!b) return;
-    S[b.dataset.lk] = b.dataset.lk === 'cols' ? +b.dataset.v : b.dataset.v; apply();
+  $('#ceMonth').onchange = e => set({ month: e.target.checked });
+  $('#ceLegend').onchange = e => set({ legend: e.target.checked });
+  const gap = $('#ceGap'), lg = $('.callegend');
+  gap.oninput = () => { if (lg) { lg.style.setProperty('--lggap', (30 - gap.value) + 'px'); lgCenter(lg); } };
+  gap.onchange = () => savePref('calCfg', { lgGap: 30 - gap.value });
+  $('#ceReset').onclick = async () => { await resetPref('calCfg'); await calRerender(); };
+  $('#back').onclick = ev => { ev.preventDefault(); ev.stopPropagation(); calEditLeave(); };
+  $('#pdcancel').onclick = calEditLeave;
+  $('#pdsave').onclick = calEditSave;
+  if (PD && PD.dirty) { window._formDirty = true; $('#pdsave').disabled = false; }
+  // 編輯時日曆只是預覽：換月份、點日期照常（保留編輯模式），其他連結與按鈕不動作
+  $$('#app a[href]').forEach(a => {
+    if (a.closest('.cedit')) return;
+    const h = a.getAttribute('href') || '';
+    a.onclick = e => { e.preventDefault(); e.stopPropagation(); if (/^#\/cal\b/.test(h)) navReplace(h + (h.includes('?') ? '&' : '?') + 'edit=1'); };
   });
 }

@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v459';
+const APP_VER = 'v460';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -120,6 +120,7 @@ function render(html, { title = '貓咪', back = null, action = null } = {}) {
   const old = objectURLs; objectURLs = [];
   setTimeout(() => old.forEach(u => URL.revokeObjectURL(u)), 5000);  // 等舊圖片不再載入再釋放
   $('#title').textContent = title;
+  document.body.classList.remove('caledit');   // v460 日曆編輯模式由 wireCalEdit 再加上
   const b = $('#back');
   b.onclick = null;   // v273 報告編輯模式會暫時接手返回鍵
   if (back) { b.hidden = false; delete b.dataset.lkh; b.href = back; } else b.hidden = true;

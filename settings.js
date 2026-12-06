@@ -112,6 +112,7 @@ document.addEventListener('click', e => {
   if (!PD || !PD.dirty) return;
   const a = e.target.closest && e.target.closest('a[href^="#"], a[data-lkh]');
   if (!a || a.id === 'back' || a.closest('.sheet-ov')) return;
+  if (document.body.classList.contains('caledit') && a.closest('#app')) return;   // v460 日曆編輯模式自己處理（換月份、日期保留編輯模式）
   const to = a.getAttribute('href') || a.dataset.lkh; if (!to || to === location.hash) return;
   e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
   pdLeave(to);
