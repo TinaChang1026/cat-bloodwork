@@ -48,7 +48,7 @@ function rsVal(k, v) {
   if (k === 'logOpts' && v && typeof v === 'object') return `改過 ${Object.keys(v).length} 組`;
   if (k === 'evTypes' && v && typeof v === 'object') return (v.order || []).map(t => (v.hidden || []).includes(t) ? null : (v.label?.[t] || BASE_EVENT_TYPES.find(b => b.k === t)?.label || (Array.isArray(v.extra) && v.extra.find(x => x && x.k === t)?.label) || t)).filter(Boolean).join('、');
   if (k === 'supTags' && Array.isArray(v)) return v.join('、');
-  if (k === 'weightUnit') return ({ kg: '公斤', jin: '台斤', g: '公克' })[v] || v;
+  if (k === 'weightUnit') return validWCustom(v) ? `${v.label}（1＝${v.g} g）` : ({ kg: '公斤', g: '公克', lb: '磅' })[v] || '公斤';
   if (Array.isArray(v)) return v.length && typeof v[0] === 'object' ? `${v.length} 筆` : v.join('、');
   if (typeof v === 'object') return `${Object.keys(v).length} 項`;
   if (typeof v === 'boolean') return v ? '是' : '否';
@@ -138,7 +138,7 @@ async function rsBuild(sources, opt) {
       const st = src.raw.settings || {};
       const s = { items: Array.isArray(src.raw.items) ? src.raw.items : null,
         supCatLow: src.raw.supCatLow && typeof src.raw.supCatLow === 'object' && !Array.isArray(src.raw.supCatLow) ? src.raw.supCatLow : null,
-        weightUnit: ['kg', 'jin', 'g'].includes(st.weightUnit) ? st.weightUnit : null, ocrEngine: ['p6s', 'p6t', 'tess'].includes(st.ocrEngine) ? st.ocrEngine : null,
+        weightUnit: ['kg', 'g', 'lb'].includes(st.weightUnit) || validWCustom(st.weightUnit) ? st.weightUnit : null, ocrEngine: ['p6s', 'p6t', 'tess'].includes(st.ocrEngine) ? st.ocrEngine : null,
         catOrder: Array.isArray(st.catOrder) && st.catOrder.every(x => typeof x === 'string') ? st.catOrder : null,
         repOrder: Array.isArray(st.repOrder) && st.repOrder.every(x => typeof x === 'string') ? st.repOrder : null,
         repTpl: Array.isArray(st.repTpl) && st.repTpl.every(x => typeof x === 'string') ? st.repTpl : null,

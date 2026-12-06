@@ -297,10 +297,10 @@ async function viewDataSettings() {
   $('#wipe').onclick = wipeAllData;
   $('#files').onclick = () => openFilesSheet();
 }
-// v281 顯示與外觀（#/settings/display）：外觀、開啟 app 時的畫面、體重單位、列表顯示內容（體重單位存在資料庫、會備份；其他只存在這支手機）
+// v281 顯示與外觀（#/settings/display）：外觀、文字大小、開啟 app 時的畫面（都只存在這支手機）；v355 體重單位改在記錄體重時選
 const START_PAGES = [['', '貓咪'], ['#/rec', '紀錄'], ['#/supplies', '管理'], ['#/cal', '日曆']];
 async function viewDisplaySettings() {
-  const wu = await weightUnit(), st = lsGet(START_KEY);
+  const st = lsGet(START_KEY);
   const seg = (attr, list, cur) => `<div class="seg segc themeseg">${list.map(([k, l]) => `<button type="button" ${attr}="${k}" class="${k === cur ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   render(`
     <div class="setlist">
@@ -310,14 +310,11 @@ async function viewDisplaySettings() {
       <div class="setbtn" style="padding-top:0">${seg('data-fs', [['s', '較小'], ['', '標準'], ['l', '較大']], lsGet('catlab-fs') || '')}</div>
       <div class="setrow"><span class="seti">${ic('home')}</span><span class="settx"><b>開啟 app 時的畫面</b><small>從主畫面圖示打開時先顯示哪一頁</small></span></div>
       <div class="setbtn" style="padding-top:0">${seg('data-start', START_PAGES, START_PAGES.some(x => x[0] === st) ? st : '')}</div>
-      <div class="setrow"><span class="seti">${icOf(evType('weight').icon)}</span><span class="settx"><b>體重單位</b><small>體重頁、首頁與紀錄顯示的單位（台斤＝600 g）</small></span></div>
-      <div class="setbtn" style="padding-top:0">${seg('data-wu', Object.entries(W_UNITS).map(([k, u]) => [k, u.label]), wu)}</div>
     </div>
     <p class="muted small setfoot">外觀、文字大小、開啟時的畫面只存在這支手機。紀錄列表的顯示（時間、縮圖、醫院名稱）在「紀錄偏好」。</p>`, { title: '顯示與外觀', back: '#/settings' });
   const pick = (attr, fn) => document.querySelectorAll(`[${attr}]`).forEach(b => b.onclick = async () => { await fn(b.getAttribute(attr)); document.querySelectorAll(`[${attr}]`).forEach(o => o.classList.toggle('on', o === b)); });
   pick('data-theme-set', k => { try { if (k) localStorage.setItem('catlab-theme', k); else localStorage.removeItem('catlab-theme'); } catch {} window.applyTheme?.(); });
   pick('data-start', k => { try { if (k) localStorage.setItem(START_KEY, k); else localStorage.removeItem(START_KEY); } catch {} });
-  pick('data-wu', async k => { _wUnit = k; await dbPut('kv', k, 'weightUnit'); });
   pick('data-fs', k => { try { if (k) localStorage.setItem('catlab-fs', k); else localStorage.removeItem('catlab-fs'); } catch {} window.applyFs?.(); });
 }
 async function exportReminderICS() {
