@@ -2764,3 +2764,9 @@ main .btn.danger.delbtn { border: 1px solid var(--line); border-radius: 14px; bo
 .caregrp .crow.warn .crdays b, .caregrp .crow.warn .cprog2 i { color: #FF9500; background-color: transparent; }
 .caregrp .crow.warn .cprog2 i { background: #FF9500; }
 @media (prefers-color-scheme: dark) { .caregrp .crow.warn .crdays b { color: #FF9F0A; } .caregrp .crow.warn .cprog2 i { background: #FF9F0A; } }
+
+/* v412 總覽沒有內容的卡片和其他卡片一樣高（約一列紀錄的高度），文字置中 */
+.card.ovempty { min-height: 76px; padding: 18px 20px; box-sizing: border-box; }
+.card.ovempty > span:only-child { margin: 0 auto; text-align: center; font-size: 15px; }
+.card.ovempty > b { font-size: 16px; }
+.card.ovempty > b + span { font-size: 14px; }
