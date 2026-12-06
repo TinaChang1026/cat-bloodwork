@@ -574,7 +574,7 @@ function careRow(s) {
     sub = off ? (careEnded(s) ? `${sDate(s.endDate)} 結束` : '已暫停，不會提醒') : `每天 ${ct.times.length} 次 · ${ct.next ? '下一次 ' + ct.next : '今天都完成了'}`;
     right = off ? `<small>${careEnded(s) ? '已結束' : '已暫停'}</small>` : `<small>今天</small><b>${ct.done}<em>/${ct.times.length}</em></b>`;
     if (ct) pct = Math.min(1, ct.done / ct.times.length) * 100;
-    btn = careEnded(s) ? '' : off ? `<button type="button" class="cdbtn" data-act="resume">恢復提醒</button>` : `<button type="button" class="cdbtn ${lv ? 'due' : ''}" data-act="done">標記完成</button>`;
+    btn = careEnded(s) ? '' : off ? `<button type="button" class="cdbtn" data-act="resume">恢復提醒</button>` : `<button type="button" class="cdbtn ${lv ? 'due' : ''}" data-act="done">已完成</button>`;
   } else {
     const nx = nextCycle(s), d = nx ? daysBetween(today(), nx) : null, cyc = +s.cycleDays || 0;
     lv = d == null ? '' : d < 0 ? 'bad' : d <= 3 ? 'warn' : '';
@@ -582,15 +582,14 @@ function careRow(s) {
     if (d != null) right = d < 0 ? `<small>已超過</small><b>${-d}<em>天</em></b>` : `<small>剩餘</small><b>${d}<em>天</em></b>`;
     if (cyc) pct = Math.min(100, Math.max(0, daysBetween(s.lastDone || s.date || today(), today())) / cyc * 100);
     if (cv.last && s.lastDone) last = `上次 ${sDate(s.lastDone)}${s.lastUsed ? ` · 用了 ${esc(s.lastUsed.name)} ${fmtNum(s.lastUsed.qty)}${s.lastUsed.unit ? ' ' + esc(s.lastUsed.unit) : ''}` : ''}`;
-    btn = `<button type="button" class="cdbtn ${lv ? 'due' : ''}" data-act="done">標記完成</button>`;
+    btn = `<button type="button" class="cdbtn ${lv ? 'due' : ''}" data-act="done">已完成</button>`;
   }
   const other = st.filter(x => x.icon !== 'cycle' && !off);
   const showDays = right && (cv.days || off || ct);
   return `<div class="sup care crow ${lv} ${off ? 'off' : ''}" data-id="${s.id}">
-    <a class="crg ${showDays ? '' : 'nodays'}" href="#/supply/${s.id}/edit">${supIcon(s)}
-      <div class="crt">${careTitle(s)}<div class="crsub">${esc(sub)}</div>${last ? `<div class="crsub">${last}</div>` : ''}${other.length ? `<div class="sbad">${badgesHTML(other)}</div>` : ''}</div>
-      ${showDays ? `<span class="crdays">${right}</span>` : ''}</a>
-    ${btn || (pct != null && cv.prog) ? `<div class="crg2"><span></span>${pct != null && cv.prog ? `<div class="cprog2"><i style="width:${pct.toFixed(0)}%"></i></div>` : '<span></span>'}${btn || ''}</div>` : ''}
+    <a class="crg ${showDays || btn ? '' : 'nodays'}" href="#/supply/${s.id}/edit">${supIcon(s)}
+      <div class="crt">${careTitle(s)}<div class="crsub">${esc(sub)}</div>${last ? `<div class="crsub">${last}</div>` : ''}${other.length ? `<div class="sbad">${badgesHTML(other)}</div>` : ''}${pct != null && cv.prog ? `<div class="cprog2"><i style="width:${pct.toFixed(0)}%"></i></div>` : ''}</div>
+      ${showDays || btn ? `<span class="crdays">${showDays ? right : ''}${btn || ''}</span>` : ''}</a>
   </div>`;
 }
 const careGroup = (title, list) => `<div class="card caregrp"><div class="cghd"><b>${title}</b><span>共 ${list.length} 項</span></div>${list.map(careRow).join('')}</div>`;

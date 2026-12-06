@@ -67,7 +67,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     <div class="field" id="emedia"></div></div>
     ${id ? `<button type="button" id="del" class="btn danger block delbtn">刪除這筆紀錄</button>` : ''}
     <div class="savebar"><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary">儲存</button></div></div>
-  </form>`, { title: `${c.name} · ${id ? '編輯' : '新增'}${typeFixed ? evType(e.type).label + '紀錄' : '紀錄'}`, back });
+  </form>`, { title: `${id ? '編輯' : '新增'}${typeFixed ? evType(e.type).label + '紀錄' : '紀錄'}`, back });
   const f0 = $('#f');
   $('#vreason').onclick = ev => { const b = ev.target.closest('[data-vr]'); if (!b) return; const t = f0.elements.namedItem('title'); t.value = b.dataset.vr; window._formDirty = true; syncVR(); };
   const syncVR = () => { const v = f0.elements.namedItem('title').value.trim(); $$('#vreason [data-vr]').forEach(b => b.classList.toggle('on', b.dataset.vr === v)); };
@@ -359,7 +359,7 @@ async function viewEventDetail(id, q = new URLSearchParams()) {
   const title = isVaxType(e.type) && e.vaxItem ? vaxLabel(e) : (e.type === 'visit' ? visitName(e) : e.title) || t.label;
   const sm = evSummary(e);
   render(`<div class="card evhead"><span class="evi" aria-hidden="true">${evIconHTML(e)}</span>
-      <div><h2>${esc(title)}</h2><div class="muted">${esc(when)} · ${t.label}${isAbnEvent(e) ? ' <span class="badge bad">異常</span>' : ''}</div>
+      <div><h2>${esc(title)}</h2><div class="muted">${esc(when)}${isAbnEvent(e) ? ' <span class="badge bad">異常</span>' : ''}</div>
       ${isVaxType(e.type) && e.nextDate ? `<div class="muted">下次 ${fmtDate(e.nextDate)}</div>` : ''}
       ${sm && sm !== e.title && e.type !== 'visit' ? `<div class="muted">${esc(sm)}</div>` : ''}</div></div>
     ${e.type === 'visit' ? visitDetailHTML(e, (await dbByIdx('events', 'catId', e.catId)).filter(x => x.visitId === e.id)) : `<div class="card"><h3>${esc(nl)}</h3>
@@ -368,7 +368,7 @@ async function viewEventDetail(id, q = new URLSearchParams()) {
       <div class="muted small" style="margin-top:8px">點縮圖可以放大查看${media.length > 1 ? '，左右滑換張' : ''}</div></div>` : ''}
     ${dayReps.length ? `<div class="card linkcard"><h3>同一天的檢查報告</h3>${dayReps.map(r => repLinkRow(r, self)).join('')}</div>` : ''}
     ${sameDay.length ? `<div class="card"><h3>同一天的紀錄</h3>${sameDay.map(eventRow).join('')}</div>` : ''}`,
-    { title: `${c.name} · ${t.label}`, back: from || catURL(e.catId, { tab: 'calendar', day: e.date }), action: { href: `#/event/${e.id}/edit?from=view`, label: '編輯', icon: 'pencil' } });
+    { title: `${t.label}紀錄`, back: from || catURL(e.catId, { tab: 'calendar', day: e.date }), action: { href: `#/event/${e.id}/edit?from=view`, label: '編輯', icon: 'pencil' } });
   $('#app').querySelectorAll('.repph .ph').forEach(el => el.onclick = () => openAttachment(media.find(p => p.id === el.dataset.id), media));
 
 }
@@ -487,7 +487,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       ${id ? `<button type="button" id="del" class="btn danger block delbtn">刪除這份報告</button>` : ''}
       <div class="savebar"><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary" id="savebtn">儲存</button></div></div>
     </section>
-  </form>`, { title: `${ctx.cat.name} · ${id ? '編輯報告' : '新增報告'}`, back: id ? `#/report/${id}` : catURL(r.catId) });
+  </form>`, { title: id ? '編輯檢查報告' : '新增檢查報告', back: id ? `#/report/${id}` : catURL(r.catId) });
 
   // 血液檢查：數值項目在前、其他項目在後；其他類型：其他項目在前
   const placeExtras = () => {

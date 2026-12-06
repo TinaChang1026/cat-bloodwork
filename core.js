@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v432';
+const APP_VER = 'v433';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -307,6 +307,8 @@ function reportSummary(r) {
   return { cls: 'muted', txt: '未見異常' };   // v276 報告上沒寫範圍的項目（比例、計算值）照報告顯示，不再列「幾項未判定」
 }
 const badgeHTML = r => { const s = reportSummary(r); return `<span class="badge ${s.cls}">${s.txt}</span>`; };
+// v433 詳情頁與「同一天的…」列：判定接在日期後面的彩色文字（不用色塊）
+const flagHTML = r => { const s = reportSummary(r); return s.txt ? `<span class="rflag ${s.cls}">${s.txt}</span>` : ''; };
 // 換頁；網址和現在一樣時 hashchange 不會觸發，要自己重畫（否則畫面會卡在舊內容）
 function goReplace(url) {
   if (location.hash === url) route(); else navReplace(url);
@@ -702,10 +704,11 @@ function eventRow(e) {
 
 // 看診紀錄和報告互相連結（v116）：同一隻貓、同一天就算相關，不另外存連結
 const LINK_EV = ['visit'];   // v246 治療改成清潔，不再算就醫紀錄
-const repLinkRow = (r, from) => `<a class="rcard" href="#/report/${encodeURIComponent(r.id)}?from=${encodeURIComponent(from)}">
-  <div class="rc-main"><b>${esc(repTitle(r))}</b><small>${[r.title ? repKind(r).label : '', clinicOf(r) ? esc(clinicOf(r)) : ''].filter(Boolean).join(' · ') || fmtDate(r.date)}</small></div>${badgeHTML(r)}</a>`;
+// v433「同一天的檢查報告／看診紀錄」：統一成 圖示＋名稱＋日期 的列
+const repLinkRow = (r, from) => { const f = flagHTML(r); return `<a class="evrow" href="#/report/${encodeURIComponent(r.id)}?from=${encodeURIComponent(from)}"><span class="evi" aria-hidden="true">${icOf(repKind(r).icon)}</span>
+  <div><b>${esc(repTitle(r))}</b><div class="muted">${fmtDate(r.date)}${f ? ' · ' + f : ''}</div></div></a>`; };
 const evLinkRow = (e, from) => `<a class="evrow" href="#/event/${e.id}?from=${encodeURIComponent(from)}"><span class="evi" aria-hidden="true">${evIconHTML(e)}</span>
-  <div><b>${esc(e.title || evType(e.type).label)}</b><div class="muted">${fmtDate(e.date)}${e.time ? ' ' + e.time : ''} · ${evType(e.type).label}</div>${noteLine(e)}</div></a>`;
+  <div><b>${esc((e.type === 'visit' ? visitName(e) : e.title) || evType(e.type).label)}</b><div class="muted">${fmtDate(e.date)}${e.time ? ' ' + e.time : ''}</div>${noteLine(e)}</div></a>`;
 
 // v279 精簡的一列（日曆「本月事件」）：標題和紀錄列表一樣，第二行只有日期與重點
 function eventRowMini(e) {
@@ -1616,3 +1619,17 @@ async function keepAwake(on) {
   } catch (e) { _wakeL = null; }
 }
 document.addEventListener('visibilitychange', () => { if (_wakeN && !_wakeL && document.visibilityState === 'visible') { _wakeN--; keepAwake(true); } });
+
+/* v433「（選填）」統一成標題後面的灰色小字「選填」（日常紀錄、體重、附件欄等原本寫在括號裡的） */
+{
+  const SEL = 'label > span, .field > span, .frow > span, .lphd, small';
+  const fix = el => {
+    if (el.matches('small') && el.textContent === '（選填）') { el.className = 'opt'; el.textContent = '選填'; return; }
+    for (const n of [...el.childNodes]) if (n.nodeType === 3 && n.nodeValue.includes('（選填）')) {
+      n.nodeValue = n.nodeValue.replace('（選填）', '');
+      const s = document.createElement('small'); s.className = 'opt'; s.textContent = '選填'; n.after(s);
+    }
+  };
+  const scan = root => { if (root.nodeType !== 1) return; if (root.matches(SEL)) fix(root); root.querySelectorAll(SEL).forEach(fix); };
+  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(scan))).observe(document.body, { childList: true, subtree: true });
+}

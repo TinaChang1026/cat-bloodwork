@@ -220,8 +220,8 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
   const grp = evGroup(e.type) === 'legacy' ? 'daily' : evGroup(e.type);
   const types = grp === 'abn' ? [] : shownEvTypes(e.type).filter(t => (t.k !== 'weight' || !existing) && t.k !== 'visit' && (t.g === grp || t.k === e.type));
   ov.innerHTML = `<form class="sheet" role="dialog" aria-label="新增紀錄">
-    <div class="fphd"><button type="button" class="fpback" data-a="cancel" aria-label="返回">${ic('back')}</button></div>
-    <div class="fptitle"><span class="fpic">${e.type === 'custom' && preset && preset.icon ? icOf(preset.icon) : icOf(evType(toilet && !existing ? 'toilet' : e.type).icon)}</span><h2>${existing ? '編輯' : ''}${grp === 'abn' ? '異常紀錄' : esc(evType(toilet && !existing ? 'toilet' : e.type).label)}</h2></div>
+    <div class="fphd"><button type="button" class="fpback" data-a="cancel" aria-label="返回">${ic('back')}</button><h1 class="fph">${existing ? '編輯' : '新增'}${grp === 'abn' ? '異常' : esc(e.type === 'custom' && (preset?.title || e.title) ? (preset?.title || e.title) : evType(toilet && !existing ? 'toilet' : e.type).label)}紀錄</h1></div>
+    <div class="card fpcard">
     ${cats.length > 1 ? `<div class="sheetcats">${cats.map(c => `<button type="button" data-cat="${c.id}" class="${c.id === e.catId ? 'on' : ''}">${avatarHTML(c, 42)}<span>${esc(c.name)}</span></button>`).join('')}</div>` : ''}
     ${toilet && !existing ? `<div class="seg segc toiseg">${['stool', 'urine'].map(k => `<button type="button" data-toi="${k}" class="${k === e.type ? 'on' : ''}">${icOf(evType(k).icon, 'ic-s')} ${esc(evType(k).label)}</button>`).join('')}</div>` : ''}
     <div class="ltabs scroll" hidden>${types.map(t => `<button type="button" data-t="${t.k}" class="${t.k === e.type ? 'on' : ''}">${icOf(t.icon, 'ic-s')}${t.label}</button>`).join('')}</div>
@@ -233,6 +233,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     <label class="field" style="margin-top:10px"><span>備註</span><textarea name="note" class="autogrow note1" rows="1" placeholder="選填">${esc(e.note || '')}</textarea></label>
     <div class="field" id="lmedia" style="margin-top:10px"></div>
     <div class="muted small" id="lmore"></div>
+    </div>
     <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
     ${existing ? '<button type="button" class="btn danger block delbtn" data-a="del">刪除這筆紀錄</button>' : ''}
   </form>`;

@@ -318,13 +318,13 @@ async function tabReports(ctx, q) {
   // v273 同一頁切換編輯模式：右上角「編輯」→ 數值變成輸入框，底部「取消／儲存」，存完回到檢視（不再另開編輯報告頁）
   if (q.get('edit') === '1') return repEditPage(ctx, r, photos, { viewURL: pu({ edit: '' }), from, listURL });
   return {
-    sub: { title: '報告詳情', back: from || listURL, action: { href: pu({ edit: '1' }), label: '編輯', icon: 'pencil' } }, fab: '',
+    sub: { title: '檢查報告', back: from || listURL, action: { href: pu({ edit: '1' }), label: '編輯', icon: 'pencil' } }, fab: '',
     html: nav + `<div id="page">
       <div class="card rephd"><div class="evhead"><span class="evi" aria-hidden="true">${icOf(repKind(r).icon)}</span>
-        <div><h2>${esc(repTitle(r))}${kindsTxt(r) ? ` <span class="xktag">${esc(kindsTxt(r))}</span>` : ''}</h2><div class="muted">${fmtDate(r.date)} · 報告${clinicOf(r) ? ' · ' + esc(clinicOf(r)) : ''}</div></div>${badgeHTML(r)}</div>
-        ${r.note ? `<div class="rhnote">${esc(r.note)}</div>` : ''}
+        <div><h2>${esc(repTitle(r))}</h2><div class="muted">${[fmtDate(r.date), clinicOf(r) ? esc(clinicOf(r)) : '', kindsTxt(r) ? `<span class="xktag">${esc(kindsTxt(r))}</span>` : '', flagHTML(r)].filter(Boolean).join(' · ')}</div></div></div>
       </div>
       ${dayVisits.length ? `<div class="card linkcard"><h3>同一天的看診紀錄</h3>${dayVisits.map(e => evLinkRow(e, location.hash)).join('')}</div>` : ''}
+      ${r.note ? `<div class="card"><h3>備註</h3><div class="evnote">${esc(r.note)}</div></div>` : ''}
       ${repPhotosView(photos, '原始報告')}
       ${cards.total ? `<div class="row-between" style="margin:4px 0 10px;gap:8px">
         <div class="unitseg"><a class="${style === 'table' ? 'on' : ''}" href="${pu({ style: '' })}">表格</a><a class="${style === 'card' ? 'on' : ''}" href="${pu({ style: 'card' })}">卡片</a></div>
@@ -450,7 +450,7 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
       <input class="xr" value="${esc(x.result)}" placeholder="結果（陰性、陽性、數值）" autocomplete="off"><input class="xd" value="${esc(x.detail)}" placeholder="說明或參考範圍（選填）" autocomplete="off">
       <button type="button" class="ebdel" data-xdel="${n}" aria-label="移除">${ic('trash', 'ic-s')}</button></div>`;
   return {
-    sub: { title: '編輯報告', back: viewURL }, fab: '',
+    sub: { title: '編輯檢查報告', back: viewURL }, fab: '',
     html: `<div id="repedit">
       <div class="card repedhd">
         <label class="field"><span>報告日期</span><input type="date" id="edate" value="${esc(d.date)}" required></label>
@@ -485,7 +485,9 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
       // v345 附加類型
       const xk = new Set(d.xk || []);
       const drawXk = () => { const v = $('#ekind').value; xk.delete(v);
-        $('#exk').innerHTML = `<span>附加類型<small class="opt">選填</small></span><div class="chips">${LAB_KINDS().filter(k => k.k !== v).map(k => `<button type="button" class="chipbtn ${xk.has(k.k) ? 'on' : ''}" data-xk="${k.k}">${esc(k.label)}</button>`).join('')}</div>`; };
+        // v433 和新增報告一樣平常收起來：一格顯示已選的（沒有寫「無」），點了才展開類型標籤
+        const open = $('#exk details')?.open || false, sel = LAB_KINDS().filter(k => xk.has(k.k) && k.k !== v).map(k => k.label);
+        $('#exk').innerHTML = `<span>附加類型<small class="opt">選填</small></span><details ${open ? 'open' : ''}><summary><em>${sel.length ? esc(sel.join('、')) : '無'}</em>${ic('chev')}</summary><div class="chips">${LAB_KINDS().filter(k => k.k !== v).map(k => `<button type="button" class="chipbtn ${xk.has(k.k) ? 'on' : ''}" data-xk="${k.k}">${esc(k.label)}</button>`).join('')}</div></details>`; };
       drawXk();
       $('#exk').onclick = e => { const b = e.target.closest('[data-xk]'); if (!b) return; xk.has(b.dataset.xk) ? xk.delete(b.dataset.xk) : xk.add(b.dataset.xk); mark(); drawXk(); };
       $('#ekind').addEventListener('change', drawXk);
