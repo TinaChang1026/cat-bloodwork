@@ -404,8 +404,8 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       <div id="draftbar"></div>
       <div class="ipane autopane">
         <div class="ptitle">自動辨識<small>照片或 PDF 在手機上辨識，不會上傳</small></div>
-        <label class="btn primary block clipbtn">${ic('clip')}選擇照片或檔案<input type="file" accept="${ACCEPT}" multiple hidden class="pick" data-auto="1"></label>
-        <div class="hint">可以拍照、從相簿或檔案選。多頁報告一次選多張，結果會合併。</div>
+        <div class="btn3 btn2 pickrow"><label class="btn primary">${ic('camera')}拍照<input type="file" accept="image/*" capture="environment" hidden class="pick" data-auto="1"></label><label class="btn primary">${ic('clip')}照片或檔案<input type="file" accept="${ACCEPT}" multiple hidden class="pick" data-auto="1"></label></div>
+        <div class="hint">多頁報告可以一次選多張，結果會合併。</div>
       </div>
       <div id="prog" hidden></div>
       <div class="sethd">其他新增方式</div>
@@ -424,7 +424,10 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
           <button type="button" class="linkbtn" id="scset">${ic('gear')}捷徑設定</button>
         </div>
         ${orow('pencil', '手動輸入', '逐項輸入檢驗數值', 'data-other="manual"')}</button>
-        ${orow('folder', '僅儲存原始報告', '不辨識，只把照片或 PDF 附在報告裡', '', 'label')}<input type="file" accept="${ACCEPT}" multiple hidden class="pick" data-auto="0"></label>
+        ${orow('folder', '僅儲存原始報告', '不辨識，只把照片或 PDF 附在報告裡', 'data-other="arch"')}</button>
+        <div class="opane" data-pane="arch" hidden>
+          <div class="btn3 btn2 pickrow"><label class="btn tint">${ic('camera')}拍照<input type="file" accept="image/*" capture="environment" hidden class="pick" data-auto="0"></label><label class="btn tint">${ic('clip')}照片或檔案<input type="file" accept="${ACCEPT}" multiple hidden class="pick" data-auto="0"></label></div>
+        </div>
       </div>
       ${id ? '<div class="savebar nextbar"><button type="button" class="btn primary" id="tonext">回到報告內容 ›</button></div>' : ''}
     </section>

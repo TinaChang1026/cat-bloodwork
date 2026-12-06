@@ -116,13 +116,13 @@ async function viewCatForm(id, q = new URLSearchParams()) {
       im.onclick = () => openAttachment({ kind: 'image', blob: pedPhoto, name: '血統證明' });
       box.append(im);
     }
-    box.insertAdjacentHTML('beforeend', `<div class="pedbtns"><label class="btn sm tint">${ic('clip', 'ic-s')} ${pedPhoto ? '更換照片' : '加照片'}<input type="file" accept="image/*" hidden id="pedf"></label>${pedPhoto ? `<button type="button" class="btn sm tint" id="pedocr">${ic('viewfinder', 'ic-s')} 自動填入</button><button type="button" class="btn sm tint" id="pedx">移除照片</button>` : ''}</div>
+    box.insertAdjacentHTML('beforeend', `<div class="pedbtns"><label class="btn sm tint">${ic('camera', 'ic-s')} 拍照<input type="file" accept="image/*" capture="environment" hidden class="pedf"></label><label class="btn sm tint">${ic('clip', 'ic-s')} 照片或檔案<input type="file" accept="image/*" hidden class="pedf"></label>${pedPhoto ? `<button type="button" class="btn sm tint" id="pedocr">${ic('viewfinder', 'ic-s')} 自動填入</button><button type="button" class="btn sm tint" id="pedx">移除照片</button>` : ''}</div>
       <div class="pedst" id="pedst" hidden></div>`);
-    $('#pedf').onchange = async e => {
+    $$('.pedf').forEach(inp => inp.onchange = async e => {
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;
       pedPhoto = await compressImage(f, 2400, 0.85); drawPed();
       if (await askConfirm('要從這張證明自動填入資料嗎？\n讀到的資料會先列出來，勾選後才會填入。', { ok: '自動填入', cancel: '不用' })) readPed();
-    };
+    });
     const po = $('#pedocr'); if (po) po.onclick = readPed;
     const x = $('#pedx'); if (x) x.onclick = async () => { if (await askConfirm('移除血統證明照片？', { ok: '移除', danger: true })) { pedPhoto = null; drawPed(); } };
   };
