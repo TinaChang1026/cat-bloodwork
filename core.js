@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v383';
+const APP_VER = 'v384';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -1123,6 +1123,7 @@ async function histVals(k) {
   if (k === 'docTitle') return pick((await R()).filter(x => x.kind === 'doc').map(x => ({ v: x.title, d: x.date })));
   if (k === 'exName') return [...pick((await R()).flatMap(x => (x.extras || []).map(e => ({ v: e.name, d: x.date })))), ...(typeof PATHOGENS !== 'undefined' ? PATHOGENS.map(p => p.name) : [])];
   if (k === 'remName') return pick((await dbAll('cats')).flatMap(c => (c.reminders || []).map(r => ({ v: r.name, d: r.date }))));
+  if (k === 'bathPlace') return [...new Set(['家裡', ...pick((await E()).filter(x => x.type === 'bath').map(x => ({ v: x.place, d: x.date })))])];   // v384 洗澡地點
   if (k === 'store') return pick((await dbAll('supplies')).flatMap(s => [{ v: s.store, d: s.buyDate || s.updatedAt }, ...(s.buys || []).map(b => ({ v: b.store, d: b.date || b.at }))]));
   if (k === 'unit') return pick((await dbAll('supplies')).filter(s => !isCare(s)).map(s => ({ v: s.unit, d: s.updatedAt })));
   return [];

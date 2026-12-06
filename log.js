@@ -63,7 +63,7 @@ const durOpts = tags => (tags || []).some(t => ['癲癇發作', '抽搐', '顫�
 const SYM_KEYS = ['count', 'vomit', 'status', 'appetite', 'dur', 'recover', 'side', 'part', 'bleed', 'temp'];
 const symFieldsOf = tags => [...new Set((tags || []).flatMap(t => SYM_FIELDS[t] || SYM_FIELDS[SYM_ALIAS[t]] || []))];
 // v321 清潔：一次可以選好幾項（存在 tags）；v337 刷牙、剪指甲、梳毛、洗澡、鏟屎獨立成類型，拿掉點眼、全盆換砂、清洗飲水機（使用者指定）
-LOG_CFG.treatment = { tagLabel: '清潔項目（可複選）', tags: ['清潔眼睛', '清潔鼻子', '清潔嘴巴', '擦臉', '清潔耳朵', '點耳', '清潔下巴', '清潔腳掌', '其他'], abn: [],
+LOG_CFG.treatment = { tagLabel: '清潔項目（可複選）', tags: ['擦臉', '清潔眼睛', '清潔鼻子', '清潔嘴巴', '清潔下巴', '清潔耳朵', '清潔腳掌', '其他'], abn: [],
   title: '說明', titlePh: '選填，例如：用的清潔用品', opt: true };
 // v337 刷牙、剪指甲、梳毛、洗澡、鏟屎：記下「做了」就好，說明、備註、照片選填
 ['teeth', 'nail', 'groom', 'bath', 'scoop'].forEach(k => { LOG_CFG[k] = { title: '說明', titlePh: '選填', opt: true }; });
@@ -146,6 +146,7 @@ const nowTime = () => { const d = new Date(); return `${String(d.getHours()).pad
 
 function evSummary(e) {
   switch (e.type) {
+    case 'bath': return [e.place, e.cost != null ? `${fmtNum(e.cost)} 元` : '', e.title].filter(Boolean).join(' · ');
     case 'temp': return e.temp != null ? `${fmtNum(e.temp)} °C` : '';
     case 'weight': return [e.value != null ? `${fmtNum(e.value)} kg` : '', e.temp ? `體溫 ${e.temp} °C` : ''].filter(Boolean).join(' · ');
     case 'water': return e.value != null ? `${fmtNum(e.value)} ml` : '';
@@ -322,6 +323,9 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
       return;
     }
     if (e.type === 'med') h += pickHTML(picks[0], 'med.route');
+    if (e.type === 'bath') h += `<div class="grid2 bathrow" style="margin-top:10px">
+      <label class="field" style="margin:0"><span>地點（選填）</span><input name="place" data-hist="bathPlace" value="${esc(e.place || '')}" placeholder="例如：家裡" maxlength="30"></label>
+      <label class="field" style="margin:0"><span>價格（選填）</span><input name="cost" inputmode="decimal" value="${e.cost ?? ''}" placeholder="元"></label></div>`;   // v384 洗澡：地點、價格
     if (e.type === 'temp') h += `<div class="field" style="margin-top:10px"><span class="muted small">體溫</span>
       <div class="wentry"><input name="temp" inputmode="decimal" value="${e.temp ?? ''}" placeholder="38.5"><span>°C</span></div>
       <div class="muted small" style="text-align:center">貓正常體溫約 38–39.2 °C，判讀以獸醫為準</div></div>`;
@@ -349,6 +353,8 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     ['part'].forEach(k => { if (el(k)) e[k] = el(k).value.trim(); });
     if (el('durx')) { const v = el('durx').value.trim(); if (v) e.dur = v; else if (!$(`[data-pk="dur"].on`, ov)) e.dur = ''; }
     if (el('temp') && (e.type === 'symptom' || e.type === 'temp')) e.temp = numOf(el('temp').value);
+    if (el('place')) e.place = el('place').value.trim();
+    if (el('cost')) e.cost = numOf(el('cost').value.replace(/[,，元\s]/g, ''));
   };
   let nextTouched = !!(existing && existing.nextDate);
   const autoNext = () => { const it = vaxItem(e.vaxItem); if (!nextTouched) e.nextDate = it?.months && e.date ? addMonths(e.date, it.months) : ''; };
@@ -436,6 +442,8 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
       if (e.temp >= 39.5) alert('體溫偏高（貓正常約 38–39.2 °C），若同時精神或食慾差，建議就醫。');
       else if (e.temp < 37.5) alert('體溫偏低（貓正常約 38–39.2 °C），若同時精神差、身體冰冷，建議盡快就醫。');
     } else if (e.type !== 'symptom') Reflect.deleteProperty(e, 'temp');
+    if (e.type !== 'bath') { Reflect.deleteProperty(e, 'place'); Reflect.deleteProperty(e, 'cost'); }
+    else { if (!e.place) Reflect.deleteProperty(e, 'place'); if (e.cost == null) Reflect.deleteProperty(e, 'cost'); }
     if (isFluid(e)) { if (!(e.value > 0)) return toast('請輸入輸液量'); }
     else if (['diet', 'med', 'custom'].includes(e.type) && !e.title) return toast(`請填${c.title}`);
     if (isVaxType(e.type)) {
