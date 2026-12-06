@@ -429,6 +429,7 @@ function wireRepPhotos(r, photos, refresh = route) {
 // v273 報告詳情的編輯模式（取代另開的編輯報告頁）：日期、類型、名稱、醫院、備註與每一項數值、參考範圍、其他項目直接在這頁改
 function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
   const st = window._repEditStash?.id === r.id ? window._repEditStash.data : null; window._repEditStash = null;
+  const autoTtl = repTitle({ ...r, title: '' });   // v430 名稱直接帶入目前的自動名稱；沒改的話存檔時不另外存，之後內容改了名稱跟著變
   const d = st || { date: r.date, kind: r.kind || 'blood', xk: kindsOf(r).slice(1), title: r.title || '', clinic: r.clinic || '', note: r.note || '',
     vals: Object.fromEntries(Object.entries(r.values || {}).filter(([, v]) => v != null && v !== '').map(([k, v]) => {
       const it = ctx.items.find(i => i.key === k), g = r.ranges?.[k];
@@ -455,7 +456,7 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
         <label class="field"><span>報告日期</span><input type="date" id="edate" value="${esc(d.date)}" required></label>
         <label class="field"><span>報告類型</span><select id="ekind" class="kindsel">${LAB_KINDS().map(k => `<option value="${k.k}" ${k.k === d.kind ? 'selected' : ''}>${esc(k.label)}</option>`).join('')}</select></label>
         <div class="field xkinds" id="exk"></div>
-        <label class="field"><span>名稱<small class="opt">選填</small></span><input id="etitle" data-hist="repTitle" value="${esc(d.title)}" placeholder="${esc(repTitle({ ...r, title: '' }))}" autocomplete="off"></label>
+        <label class="field"><span>名稱<small class="opt">選填</small></span><input id="etitle" data-hist="repTitle" value="${esc(d.title || autoTtl)}" placeholder="${esc(autoTtl)}" autocomplete="off"></label>
         <label class="field"><span>醫院<small class="opt">選填</small></span><input id="eclinic" data-hist="clinic" value="${esc(d.clinic)}" autocomplete="off" placeholder="點一下可以選之前填過的"></label>
         <label class="field"><span>備註<small class="opt">選填</small></span><textarea id="enote" class="autogrow">${esc(d.note)}</textarea></label>
         ${!r.rows?.length && Object.entries(r.values || {}).some(([k, v]) => v !== '' && v != null && ctx.items.some(i => i.key === k && !i.qual && !i.snap)) ? `<div class="tplbar"><span>報告格式：${esc(tplLabel(tplOf(r)) || '未指定')}</span><button type="button" class="linkbtn" id="tplch">更改</button></div>` : ''}
@@ -548,7 +549,7 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
           if (!/^[<>≤≥]?\s*-?\d+(\.\d+)?$/.test(v) && !isQualText(v)) bad.push(itemOf(k)?.abbr || k);
           values[k] = v; ranges[k] = [numOrNull(o.lo), numOrNull(o.hi)];
         }
-        const nr = { ...cur, date: x.date, kind: x.kind, extraKinds: x.xk, title: x.title, clinic: x.clinic, note: x.note, values, ranges,
+        const nr = { ...cur, date: x.date, kind: x.kind, extraKinds: x.xk, title: x.title === autoTtl ? '' : x.title, clinic: x.clinic, note: x.note, values, ranges,
           extras: x.extras.map(e => ({ name: e.name.trim(), result: e.result.trim(), detail: e.detail.trim() })).filter(e => e.name) };
         if (nr.units) { const u = Object.fromEntries(Object.entries(nr.units).filter(([k]) => k in values)); if (Object.keys(u).length) nr.units = u; else delete nr.units; }
         if (bad.length && !await askConfirm(`這些項目不是單純的數字或陰性／陽性：${bad.join('、')}\n仍要儲存嗎？（不會畫進趨勢圖）`, { ok: '仍要儲存' })) return;
