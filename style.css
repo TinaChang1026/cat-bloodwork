@@ -2935,3 +2935,6 @@ small.opt { font-style: normal; font-size: 12px; color: var(--text-2); opacity: 
 .cr-name { font-size: 18px; }
 .catrow { padding-top: 12px; padding-bottom: 14px; }
 .srentry > svg.ic { position: relative; top: -1px; }
+
+/* v447 首頁貓咪名字和下一行（公 · 已結紮）的距離約縮成 0.9 倍：名字下方 2 → 1px（字面之間約 11.4 → 10.4px） */
+.cr-name { margin-bottom: 1px; }
