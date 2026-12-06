@@ -88,7 +88,7 @@
 
 ## 測試方式
 
-用 Python + Playwright（已安裝，`python -X utf8 -I`），`python -m http.server` 起本機伺服器，模擬 `iPhone 13` 跑完整流程並截圖檢查。測試腳本放在暫存資料夾，**不要放進專案**，跑完刪掉。Dropbox 用 `context.route` 模擬 API 測試。這個雲端環境連不到 cdn.jsdelivr.net，要實際跑 OCR 時：在暫存資料夾 `npm i tesseract.js@5.1.1 tesseract.js-core@5.1.1 @tesseract.js-data/eng @tesseract.js-data/chi_tra pdfjs-dist@4.10.38`，用 `context.route` 把 CDN 網址對應到 node_modules（並 `service_workers='block'`）。測試內容與結果要如實回報，尚未在真機驗證的要講清楚。
+用 Python + Playwright（已安裝，`python -X utf8 -I`），`python -m http.server` 起本機伺服器，模擬 `iPhone 13` 跑完整流程並截圖檢查。**固定的全 app 檢查程式放在 `tools/`（v484 使用者同意，說明見 `tools/README.md`）**：align、col、scan475、bkall、bkflow、btnaudit、hints；只用示範資料、不含個資、App 不載入。一次性的測試腳本照舊放暫存資料夾，**不要放進專案**，跑完刪掉。Dropbox 用 `context.route` 模擬 API 測試。這個雲端環境連不到 cdn.jsdelivr.net，要實際跑 OCR 時：在暫存資料夾 `npm i tesseract.js@5.1.1 tesseract.js-core@5.1.1 @tesseract.js-data/eng @tesseract.js-data/chi_tra pdfjs-dist@4.10.38`，用 `context.route` 把 CDN 網址對應到 node_modules（並 `service_workers='block'`）。測試內容與結果要如實回報，尚未在真機驗證的要講清楚。
 
 
 ## 寫程式的規則（從版本紀錄整理，以最新的為準）

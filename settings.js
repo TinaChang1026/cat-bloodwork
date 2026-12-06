@@ -230,7 +230,7 @@ function openOptGroups(which) {
   ov.className = 'sheet-ov';
   ov.innerHTML = `<div class="sheet" role="dialog" aria-label="標籤選項"><div class="grab"></div><h2 style="margin:0 0 12px">標籤選項</h2>
     <div class="setlist">${list.map(([g, l, icn]) => `<button type="button" class="setrow" data-og="${g}" data-ol="${esc(l)}"><span class="seti">${icOf(icn)}</span><span class="settx"><b>${esc(l)}</b><small>${esc(optGet(g).opts.slice(0, 5).join('、'))}${optGet(g).opts.length > 5 ? '…' : ''}</small></span>${ic('chevr', 'ic-s chevr')}</button>`).join('')}</div>
-    <div class="btnrow cbar"><button type="button" class="btn block" data-a="cancel">關閉</button></div></div>`;
+    ${cbarHTML(null, { cancel: '關閉' })}</div>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
   const close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
@@ -246,7 +246,7 @@ function openUnitCats() {
   ov.className = 'sheet-ov';
   ov.innerHTML = `<div class="sheet" role="dialog" aria-label="規格單位"><div class="grab"></div><h2 style="margin:0 0 12px">規格單位</h2>
     <div class="setlist">${SUPPLY_CATS.map(c => `<button type="button" class="setrow" data-uc="${c.k}"><span class="seti">${icOf(c.icon)}</span><span class="settx"><b>${esc(c.label)}</b><small>${esc(specUnitsOf(c.k).join(' '))}</small></span>${ic('chevr', 'ic-s chevr')}</button>`).join('')}</div>
-    <div class="btnrow cbar"><button type="button" class="btn block" data-a="cancel">關閉</button></div></div>`;
+    ${cbarHTML(null, { cancel: '關閉' })}</div>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
   const close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
@@ -272,7 +272,7 @@ function openTodayPicker(list, cur, onSave) {
     <h2 style="margin:0 0 4px">今日紀錄顯示的類型</h2><p class="muted small" style="margin:0 0 12px">最多 4 個</p>
     <div class="tdprev tdlive"></div>
     <div class="quickrow evgrid tdgrid">${list.map(t => `<button type="button" data-td="${t.k}"><span>${icOf(t.icon)}<i class="tdn"></i></span>${esc(t.label)}</button>`).join('')}</div>
-    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button type="button" class="btn primary" data-a="ok">儲存</button></div></div>`;
+    ${cbarHTML('儲存', { ox: 'type="button" data-a="ok"' })}</div>`;
   document.body.appendChild(ov);
   const draw = () => { $('.tdlive', ov).innerHTML = l.length ? tdPreview(l) : '<div class="muted small tdempty">至少選一個</div>'; $$('[data-td]', ov).forEach(x => { const n = l.indexOf(x.dataset.td) + 1; x.classList.toggle('on', n > 0); x.querySelector('.tdn').textContent = n || ''; }); $('[data-a=ok]', ov).disabled = !l.length; };
   draw();
@@ -410,11 +410,11 @@ async function viewDisplaySettings() {
   render(`
     <div class="setlist">
       <button type="button" class="setrow" id="brandrow"><span class="seti brandseti"><img src="${esc(brandIconSrc(brandGet() || {}, 'i192'))}" alt=""></span><span class="settx"><b>App 圖示與名稱</b><small>${esc(brandName())}</small></span><span class="chev">${ic('chevr')}</span></button>
-      <div class="setrow"><span class="seti">${ic('contrast')}</span><span class="settx"><b>外觀</b><small>自動＝跟著 iPhone 的淺色／深色設定切換</small></span></div>
+      <div class="setrow"><span class="seti">${ic('contrast')}</span><span class="settx"><b>外觀</b></span></div>
       <div class="setbtn" style="padding-top:0">${seg('data-theme-set', [['light', '淺色'], ['dark', '深色'], ['', '自動']], curTheme())}</div>
-      <div class="setrow"><span class="seti">${ic('note')}</span><span class="settx"><b>文字大小</b><small>整個 app 一起放大或縮小，大標、內文、小字的比例不變</small></span></div>
+      <div class="setrow"><span class="seti">${ic('note')}</span><span class="settx"><b>文字大小</b></span></div>
       <div class="setbtn" style="padding-top:0">${seg('data-fs', [['s', '較小'], ['', '標準'], ['l', '較大']], lsGet('catlab-fs') || '')}</div>
-      <div class="setrow"><span class="seti">${ic('home')}</span><span class="settx"><b>開啟 app 時的畫面</b><small>從主畫面圖示打開時先顯示哪一頁</small></span></div>
+      <div class="setrow"><span class="seti">${ic('home')}</span><span class="settx"><b>開啟 app 時的畫面</b></span></div>
       <div class="setbtn" style="padding-top:0">${seg('data-start', START_PAGES, START_PAGES.some(x => x[0] === st) ? st : '')}</div>
     </div>
     ${pdBar()}`, { title: '顯示與外觀', back: '#/settings' });
@@ -520,7 +520,7 @@ async function viewRangeSettings(q) {
     const gi = items.filter(i => i.group === g);
     return `<details class="group"><summary>${g}（${gi.length}）</summary><div class="items settings-items${items.some(x => x.custom) ? ' hasdel' : ''}">
       ${gi.map(i => `<div class="irow" data-key="${esc(i.key)}">
-        <div class="nm"><b>${esc(i.abbr)}</b><small>${esc(i.name)} · ${esc(i.unit)}</small></div>
+        <div class="nm"><b>${esc(i.abbr)}</b><small>${esc([i.name, i.unit].filter(Boolean).join(" · "))}</small></div>
         ${i.qual ? '<span class="muted small" style="grid-column:span 2;text-align:center">陰性／陽性</span>' : `<input class="lo" inputmode="decimal" value="${fmtNum(i.lo)}" aria-label="下限" placeholder="—">
         <input class="hi" inputmode="decimal" value="${fmtNum(i.hi)}" aria-label="上限" placeholder="—">`}
         ${i.custom ? `<button type="button" class="del" aria-label="刪除">✕</button>` : '<span></span>'}
@@ -783,7 +783,7 @@ async function viewReminders() {
         <label class="switch"><input type="checkbox" id="badge" ${bOn ? 'checked' : ''} ${badgeSupported() ? '' : 'disabled'} aria-label="App 圖示數字"><span></span></label></div>
       ${setRow({ id: 'remics', icon: 'calendar', title: '加入 iPhone 行事曆', sub: '把所有貓咪的下次日期與定期事項加入行事曆，前一天與當天提醒' })}
     </div>
-    <p class="muted small setfoot">各貓咪的提醒在貓咪頁「近期事項」設定；定期事項在「管理 → 定期事項」。</p>`;
+    <p class="muted small setfoot">各貓咪的提醒在貓咪頁的「提醒設定」；定期事項在下方選單的「提醒」。</p>`;
   render(h + pdBar(), { title: '提醒', back: '#/settings' });
   pdWire();
   $('#remics').onclick = exportReminderICS;
@@ -831,7 +831,7 @@ async function viewCatReminders(id) {
       `<button type="button" class="btn sm tint" data-rmedit="${esc(r.id)}">編輯</button><button type="button" class="btn sm primary" data-rmdone="${esc(r.id)}">已完成</button>`); });
     render(`
       <div class="setlist">${rows}
-        <button type="button" class="setrow" id="remadd"><span class="seti">${ic('plus')}</span><span class="settx"><b>新增提醒</b><small>自訂提醒、疫苗、點藥、回診、定期健康檢查</small></span></button></div>
+        <button type="button" class="setrow" id="remadd"><span class="seti">${ic('plus')}</span><span class="settx"><b>新增提醒</b></span></button></div>
       <div class="savebar"><span id="savehint">${dirty ? '' : ''}</span><div class="sbbtns"><button type="button" class="btn" id="remcancel">取消</button><button type="button" class="btn primary" id="remsave"${dirty ? '' : ' disabled'}>儲存</button></div></div>`,
       { title: `${c.name}的提醒`, back });
     scrollTo(0, y);

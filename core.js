@@ -538,8 +538,8 @@ function openRemSheet(catId, rem, after) {
     <div class="field"><span>重複</span><div class="remrep"><select name="every">${['0', ...Array.from({ length: 12 }, (_, i) => String(i + 1))].map(v => `<option value="${v}" ${v === ev ? 'selected' : ''}>${v === '0' ? '不重複' : '每 ' + v}</option>`).join('')}</select>
       <select name="unit" ${ev === '0' ? 'disabled' : ''}>${REM_UNITS.map(([k, l]) => `<option value="${k}" ${k === (r.unit || 'm') ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
     <label class="field"><span>備註（選填）</span><textarea name="note" class="autogrow note1" rows="1">${esc(r.note || '')}</textarea></label>
-    ${rem ? '<button type="button" class="btn danger block delbtn" data-x="del">刪除這個提醒</button>' : ''}
-    <div class="btnrow cbar"><button type="button" class="btn" data-x="cancel">取消</button><button class="btn primary">儲存</button></div>`,
+    ${rem ? delBtnHTML('刪除這個提醒', 'data-x="del"') : ''}
+    ${cbarHTML('儲存', { cx: 'data-x="cancel"' })}`,
   async (f, close) => {
     const g = k => f.elements.namedItem(k).value.trim();
     const n = { ...r, name: g('rem_nm'), date: g('date'), every: +g('every') || 0, unit: g('unit') || 'm', note: g('note') };
@@ -562,7 +562,7 @@ function openRemDone(catId, r, after) {
   const ov = remSheet(`<div class="grab"></div><h2 style="margin:0 0 6px">已完成</h2><p class="muted" style="margin:0 0 10px">${esc(r.name)}</p>
     <label class="field"><span>完成日期</span><input type="date" name="date" required value="${today()}" max="${today()}"></label>
     <div class="muted small" id="remnx"></div>
-    <div class="btnrow cbar"><button type="button" class="btn" data-x="cancel">取消</button><button class="btn primary">已完成</button></div>`,
+    ${cbarHTML('已完成', { cx: 'data-x="cancel"' })}`,
   async (f, close) => {
     const d = f.elements.namedItem('date').value || today(), nx = remNext(r, d);
     await saveRems(catId, l => nx ? l.map(x => x.id === r.id ? { ...x, date: nx, last: d } : x) : l.filter(x => x.id !== r.id));
@@ -577,7 +577,7 @@ function openRemAdd(catId, after) {
   const opt = (k, icon, t, s) => `<button type="button" class="setrow" data-k="${k}"><span class="seti">${icOf(icon)}</span><span class="settx"><b>${t}</b><small>${s}</small></span>${ic('chevr', 'ic-s chevr')}</button>`;
   remSheet(`<div class="grab"></div><h2 style="margin:0 0 10px">新增提醒</h2>
     <div class="setlist">${opt('rem', 'bell', '自訂提醒', '自己取名稱、選日期，可以重複')}${opt('vaccine', evType('vaccine').icon, '疫苗', '記一筆疫苗並填「下次日期」')}${opt('deworm', evType('deworm').icon, '點藥', '記一筆點藥並填「下次日期」')}${opt('visit', 'hospital', '回診', '記一筆看診並填「下次回診」')}${opt('checkup', 'stetho', '定期健康檢查', '設定健康檢查的間隔')}</div>
-    <div class="btnrow cbar"><button type="button" class="btn block" data-x="cancel">取消</button></div>`, () => {},
+    ${cbarHTML(null, { cx: 'data-x="cancel"' })}`, () => {},
   (ev, close) => {
     const k = ev.target.closest('[data-k]')?.dataset.k; if (!k) return;
     close();
@@ -591,7 +591,7 @@ async function openCheckupSheet(catId, after) {
   remSheet(`<div class="grab"></div><h2 style="margin:0 0 10px">定期健康檢查</h2>
     <label class="field"><span>間隔</span><select name="cm">${CHECKUP_OPTS.map(([v, l]) => `<option value="${v}" ${String(c.checkupMonths || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
     <small class="muted">依最近一次健康檢查的看診計算</small></label>
-    <div class="btnrow cbar"><button type="button" class="btn" data-x="cancel">取消</button><button class="btn primary">儲存</button></div>`,
+    ${cbarHTML('儲存', { cx: 'data-x="cancel"' })}`,
   async (f, close) => { const c2 = await dbGet('cats', catId); if (!c2) return; c2.checkupMonths = f.elements.namedItem('cm').value; await dbPut('cats', c2); updateBadge(); close(); toast('已儲存'); after && after(); });
 }
 // 自訂提醒的「已完成」「編輯」按鈕：總覽、日曆、提醒頁共用
@@ -640,7 +640,6 @@ async function vaxDailyPopup1(force) {
   ov.innerHTML = `<div class="sheet" role="dialog" aria-label="到期提醒">
     <div class="grab"></div>
     <h2 style="margin:0 0 4px">${ic('bell', 'ic-s')} 到期提醒</h2>
-    <p class="muted small" style="margin:0 0 10px">按「已完成」後就不再提醒。</p>
     <div class="vaxlist">${rows()}</div>
     <div class="btnrow"><button type="button" class="btn" data-a="later">今天先不要</button></div></div>`;
   document.body.appendChild(ov);
@@ -921,6 +920,24 @@ function ocrPickHTML({ cls = '', attrs = '', multiple = true, files = 'applicati
     + `<label class="${btn}">${ic('folder', icCls)}檔案${inp(files, multiple ? 'multiple' : '')}</label>`;
 }
 const camInput = (extra = '') => `<input type="file" accept="${CAM_ACCEPT}" capture="environment" hidden ${extra}>`;
+
+/* ---------- v484 共用按鈕（使用者同意統一寫法：改這裡就全部一起改） ---------- */
+// 面板底部按鈕列：左＝取消（灰）、右＝主要（藍）；ok 為 null 時只有一個全寬的取消／關閉。
+// 文字參數是 HTML（呼叫的地方自己 esc）；cx＝取消按鈕的屬性，ox＝主要按鈕的屬性（沒寫 type="button" 就是送出表單）；okEl＝右邊整顆自訂（例如連結）
+function cbarHTML(ok = '儲存', { cancel = '取消', cx = 'data-a="cancel"', ox = '', cls = 'primary', style = '', okEl = '' } = {}) {
+  const t = /type="button"/.test(ox), rest = ox.replace('type="button"', '').trim();
+  const right = okEl || (ok == null ? '' : `<button${t ? ' type="button"' : ''} class="btn ${cls}"${rest ? ' ' + rest : ''}>${ok}</button>`);
+  return `<div class="btnrow cbar"${style ? ` style="${style}"` : ''}><button type="button" class="btn${right ? '' : ' block'}" ${cx}>${cancel}</button>${right}</div>`;
+}
+// 刪除按鈕（灰底紅字、全寬；頁面裡的放在最下面卡片外，面板裡的放在按鈕列上面）
+const delBtnHTML = (label, attrs = '', style = '') => `<button type="button" class="btn danger block delbtn" ${attrs}${style ? ` style="${style}"` : ''}>${label}</button>`;
+// 加減格「− N ＋ 單位」：edit＝可以打字（.fstep，input），否則只顯示數字（.stepper，b）
+function stepHTML({ edit = true, name = '', val = '', unit = '', label = '', ph = '', attrs = 'data-step="1"', fixed = false, noUnit = false, d = 'data-d', bId = '', wrap = false } = {}) {
+  const btn = (n, t, l) => `<button type="button" ${d}="${n}" aria-label="${l}">${t}</button>`;
+  const u = noUnit ? '' : `<span class="u"${fixed ? ' data-fixed' : ''}>${esc(unit || '')}</span>`;
+  if (!edit) return `<div class="stepper">${btn(-1, '−', '減少')}${wrap ? '<span>' : ''}<b${bId ? ` id="${bId}"` : ''}>${val ?? ''}</b>${wrap ? '</span>' : ''}${btn(1, '＋', '增加')}${u}</div>`;
+  return `<div class="fstep"${attrs ? ' ' + attrs : ''}>${btn(-1, '−', '減少')}<input${name ? ` name="${name}"` : ''} inputmode="decimal" value="${esc(String(val ?? ''))}" placeholder="${esc(ph)}" aria-label="${esc(label || name)}">${u}${btn(1, '＋', '增加')}</div>`;
+}
 const isVideoFile = f => /^video\//.test(f.type || '') || /\.(mov|mp4|m4v|webm|3gp)$/i.test(f.name || '');
 // 影片封面：取 0.5 秒的畫面做縮圖；讀不到（格式不支援、逾時）就用影片圖示
 function videoPoster(file) {
@@ -1271,7 +1288,7 @@ function askConfirm1(msg, { title = '', ok = '確定', cancel = '取消', danger
     ov.className = 'sheet-ov confirm-ov';
     ov.innerHTML = `<div class="sheet confirm" role="alertdialog" aria-label="${esc(title || msg)}">
       ${title ? `<h2>${esc(title)}</h2>` : ''}<p class="cmsg">${esc(msg)}</p>
-      <div class="btnrow cbar"><button type="button" class="btn" data-k="0">${esc(cancel)}</button><button type="button" class="btn ${danger ? 'danger' : 'primary'}" data-k="1">${esc(ok)}</button></div></div>`;
+      ${cbarHTML(esc(ok), { cancel: esc(cancel), cx: 'data-k="0"', ox: 'type="button" data-k="1"', cls: danger ? 'danger' : 'primary' })}</div>`;
     document.body.appendChild(ov);
     requestAnimationFrame(() => ov.classList.add('on'));
     const done = v => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); res(v); };
@@ -1578,9 +1595,7 @@ function openDatePicker(inp) {
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
   ov.innerHTML = `<div class="sheet calsheet dpick" role="dialog" aria-label="選擇日期"><div class="grab"></div><div class="dpbody"></div>
-    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button>
-      ${!inp.required && cur ? '<button type="button" class="btn" data-a="clear">清除</button>' : ''}
-      ${ok(t) ? '<button type="button" class="btn tint" data-a="today">今天</button>' : ''}</div></div>`;
+    ${cbarHTML('', { okEl: (!inp.required && cur ? '<button type="button" class="btn" data-a="clear">清除</button>' : '') + (ok(t) ? '<button type="button" class="btn tint" data-a="today">今天</button>' : '') })}</div>`;
   const body = $('.dpbody', ov);
   const draw = () => {
     if (mode === 'day') {

@@ -65,8 +65,7 @@ async function viewDups() {
       ${mis.map(({ r, g }) => `<div class="kfrow"><span class="duptx"><b>${esc(catName(r.catId))} · ${fmtDate(r.date)}</b><small>目前：${esc(repTitle(r))}</small><small>建議：${esc(repKind({ kind: g.k }).label)}（${esc(g.why)}）</small></span>
         <span class="kfbtns"><a class="duplink" href="#/report/${esc(r.id)}">查看</a><button type="button" class="btn sm tint" data-fix="${esc(r.id)}" data-k="${g.k}">改成${esc(repKind({ kind: g.k }).label)}</button>
         <button type="button" class="btn sm tint" data-fix="${esc(r.id)}" data-k="${g.k}" data-m="add">加為附加類型</button><button type="button" class="btn sm" data-fix="${esc(r.id)}" data-k="${g.k}" data-m="keep">維持原本</button></span></div>`).join('')}</div>` : '';
-  render(misHTML + `<div class="card"><h2>${ic('search', 'ic-s')} 檢查重複</h2>
-      <div class="muted small">找出同一隻貓重複的報告、紀錄與體重。</div></div>
+  render(misHTML + `<div class="card"><h2>${ic('search', 'ic-s')} 檢查重複</h2></div>
     ${groups.length ? `<div class="muted small dupnote">找到 ${groups.length} 組，打勾的會刪除。</div>
       ${groups.map((g, gi) => `<div class="card dupgrp" data-g="${gi}">
         <div class="duphd"><b>${esc(catName(g.items[0].catId))} · ${g.store === 'reports' ? '檢驗報告' : evType(g.items[0].type).label}</b><span class="muted small">${esc(g.why)}</span></div>

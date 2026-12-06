@@ -66,7 +66,7 @@ async function viewDocForm(id, q) {
       <label class="field"><span>備註<em class="opt">選填</em></span><textarea name="note" class="autogrow" placeholder="金額、單位、號碼等">${esc(r.note || '')}</textarea></label>
       <div class="field" id="docmedia"></div>
     </form>
-    ${id ? '<button type="button" id="docdel" class="btn danger block delbtn">刪除這份文件</button>' : ''}
+    ${id ? delBtnHTML('刪除這份文件', 'id="docdel"') : ''}
     <div class="savebar"><div class="sbbtns"><button type="button" class="btn" id="doccancel">取消</button><button type="button" class="btn primary" id="docsave">儲存</button></div></div>`,
     { title: id ? '編輯文件' : '新增文件', back: viewURL || listURL });
   const f = $('#docf'), el = n => f.elements.namedItem(n);
@@ -120,7 +120,7 @@ async function viewDocView(id, q) {
       <div><h2>${esc(r.title || '文件')}</h2>${meta ? `<div class="muted">${esc(meta)}</div>` : ''}</div></div>
     ${repPhotosView(photos, '附件')}
     <div class="card"><h3>備註</h3>${r.note ? `<div class="evnote">${esc(r.note)}</div>` : '<div class="muted">無</div>'}</div>
-    <button type="button" id="docdel" class="btn danger block delbtn">刪除這份文件</button>`,
+    ${delBtnHTML('刪除這份文件', 'id="docdel"')}`,
     { title: '文件', back: listURL, action: { href: `#/doc/${encodeURIComponent(id)}/edit${from ? '?from=' + encodeURIComponent(from) : ''}`, label: '編輯', icon: 'pencil' } });
   wireRepPhotosView(photos);   // v397 檢視畫面只能放大看，改附件請按右上角「編輯」
   $('#docdel').onclick = async () => {

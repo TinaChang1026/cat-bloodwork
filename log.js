@@ -265,8 +265,8 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     <div class="field" id="lmedia" style="margin-top:10px"></div>
     <div class="muted small" id="lmore"></div>
     </div>
-    ${existing ? '<button type="button" class="btn danger block delbtn" data-a="del">刪除這筆紀錄</button>' : ''}
-    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
+    ${existing ? delBtnHTML('刪除這筆紀錄', 'data-a="del"') : ''}
+    ${cbarHTML()}
   </form>`;
   document.body.appendChild(ov);
   document.body.classList.add('noscroll');
@@ -347,7 +347,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
         const d = SYM_F[fk], k = d.k || fk;
         if (d.p) h += pickHTML({ k, label: d.p + '（選填）', opts: d.opts });
         else if (d.c) { if (!existing && e.count == null) e.count = 1;   // v472 新增時次數預設 1（使用者決定）；舊紀錄沒填的維持空白
-          h += `<div class="frow lcount"><span>${d.c}<small class="muted">（選填）</small></span><div class="stepper"><button type="button" data-cnt="-1" aria-label="減少">−</button><b id="lcnt">${e.count ?? ''}</b><button type="button" data-cnt="1" aria-label="增加">＋</button><span class="u">${d.unit}</span></div></div>`; }
+          h += `<div class="frow lcount"><span>${d.c}<small class="muted">（選填）</small></span>${stepHTML({ edit: false, d: 'data-cnt', bId: 'lcnt', val: e.count ?? '', unit: d.unit })}</div>`; }
         else if (d.d) { const os = durOpts(e.tags), cus = e.dur && !os.includes(e.dur) ? e.dur : '';
           h += `<div class="field lpick"><span class="muted small lphd">${d.d}（選填）</span><div class="chips">${os.map(o => `<button type="button" class="chipbtn ${e.dur === o ? 'on' : ''}" data-pk="dur" data-pv="${esc(o)}">${esc(o)}</button>`).join('')}</div>
             <input name="durx" class="durx" value="${esc(cus)}" placeholder="或自己輸入，例如：半天" autocomplete="off"></div>`; }
@@ -380,7 +380,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     if (amt) h += `<div class="field" style="margin-top:10px"><span class="muted small">${e.type === 'water' ? '喝水量' : fluid ? '輸液量' : '份量（選填）'}</span>
       <div class="wentry small"><input name="value" inputmode="decimal" value="${e.value ?? ''}" placeholder="0"><span>${amt}</span></div>
       ${quick ? `<div class="chips" style="justify-content:center">${quick.map(n => `<button type="button" class="chipbtn" data-q="${n}">+${n}</button>`).join('')}</div>` : ''}</div>`;
-    if (c.count) h += `<div class="frow lcount"><span>${c.count.label}<small class="muted">（選填）</small></span><div class="stepper"><button type="button" data-cnt="-1" aria-label="減少">−</button><b id="lcnt">${e.count ?? ''}</b><button type="button" data-cnt="1" aria-label="增加">＋</button><span class="u">${c.count.unit}</span></div></div>`;
+    if (c.count) h += `<div class="frow lcount"><span>${c.count.label}<small class="muted">（選填）</small></span>${stepHTML({ edit: false, d: 'data-cnt', bId: 'lcnt', val: e.count ?? '', unit: c.count.unit })}</div>`;
     picks.slice(e.type === 'med' ? 1 : 0).filter(p => !p.only || fluid).forEach(p => { h += pickHTML(p, e.type + '.' + p.k); });
     if (e.type === 'treatment' || e.type === 'scoop') h += `<div class="lshared" id="lshared" hidden></div>`;
     $('#lfields', ov).innerHTML = h;
@@ -581,7 +581,7 @@ function openOptEditor(g, label, done) {
     <div class="card optlist" id="ol"></div>
     <button type="button" class="btn tint" data-x="add" style="width:100%;margin-top:10px">＋ 新增選項</button>
     <p style="text-align:center;margin:10px 0 0"><button type="button" class="linkbtn" data-x="reset">還原預設</button></p>
-    <div class="btnrow cbar"><button type="button" class="btn" data-x="cancel">取消</button><button class="btn primary">儲存</button></div>
+    ${cbarHTML('儲存', { cx: 'data-x="cancel"' })}
   </form>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
@@ -638,7 +638,7 @@ function openSymEditor(done) {
     <div id="sel"></div>
     <button type="button" class="btn tint" data-x="addcat" style="width:100%;margin-top:4px">＋ 新增分類</button>
     <p style="text-align:center;margin:10px 0 0"><button type="button" class="linkbtn" data-x="reset">還原預設</button></p>
-    <div class="btnrow cbar"><button type="button" class="btn" data-x="cancel">取消</button><button class="btn primary">儲存</button></div>
+    ${cbarHTML('儲存', { cx: 'data-x="cancel"' })}
   </form>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
@@ -852,7 +852,7 @@ function openLogPicker(qcat, cats) {
   ov.innerHTML = `<div class="sheet lpicker" role="dialog" aria-label="新增日常紀錄"><div class="grab"></div>
     <div class="row-between" style="margin:0 0 12px"><h2 style="margin:0">新增日常紀錄</h2><a class="linkbtn" href="#/settings/evtypes?from=${encodeURIComponent(location.hash)}">${ic('pencil', 'ic-s')} 編輯</a></div>
     <div class="quickrow logpick">${pickTypes().filter(t => !t.hidden && t.k !== 'visit').map(t => `<button type="button" data-t="${t.k}"><span>${icOf(t.icon)}</span>${t.label}</button>`).join('')}</div>
-    <div class="btnrow cbar"><button type="button" class="btn block" data-a="cancel">取消</button></div></div>`;
+    ${cbarHTML(null)}</div>`;
   document.body.appendChild(ov);
   document.body.classList.add('noscroll');
   requestAnimationFrame(() => ov.classList.add('on'));

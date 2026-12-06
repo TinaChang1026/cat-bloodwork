@@ -324,8 +324,7 @@ function agoTxt(ts) {
 // 使用者自己的 Dropbox App（cat-backup-Tina）的 App key：只是公開的識別碼（PKCE 不用 App secret），預先填好，重新連結時不用再去開發者網站找
 const DBX_DEFAULT_KEY = 'pap2c5v0teyqzun';
 function dbxConnectHTML(s) {
-  return `<div class="muted small">連結後會自動備份。</div>
-    <label class="field" style="margin-top:12px"><span>App key</span><input id="dbxkey" value="${esc(s.appKey || DBX_DEFAULT_KEY)}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="在 Dropbox 開發者網站取得"></label>
+  return `<label class="field" style="margin-top:0"><span>App key</span><input id="dbxkey" value="${esc(s.appKey || DBX_DEFAULT_KEY)}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="在 Dropbox 開發者網站取得"></label>
     
     <a id="dbxgo" class="btn primary block" href="#" target="_blank" rel="noopener" style="text-decoration:none;box-sizing:border-box">① 前往 Dropbox 授權</a>
     <button type="button" class="btn block tint" id="dbxcopy" style="margin-top:8px">${ic('paste', 'ic-s')} 複製授權網址</button>

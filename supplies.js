@@ -161,8 +161,8 @@ function openNameIconSheet({ title, cur, days, del, show, onSave }) {
       ${days ? `<label class="scl" for="sc_days">預設天數</label><div class="scunit"><input id="sc_days" name="days" type="number" inputmode="numeric" min="1" value="${esc(o.days ?? 30)}"><span>天</span></div>` : ''}</div>
     ${show != null ? `<div class="setrow scshow"><span class="settx"><b>在「新增日常紀錄」顯示</b><small>關閉＝隱藏，已記錄的紀錄照常顯示</small></span><label class="switch"><input type="checkbox" name="show_x" ${show ? 'checked' : ''} aria-label="顯示"><span></span></label></div>` : ''}
     ${o.note ? `<p class="muted small" style="margin:8px 0 0">${esc(o.note)}</p>` : ''}
-    ${del ? `<button type="button" class="btn danger block delbtn" id="scdel">${esc(del)}</button>` : ''}
-    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
+    ${del ? delBtnHTML(esc(del), 'id="scdel"') : ''}
+    ${cbarHTML()}
   </form>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
@@ -715,8 +715,8 @@ function openMoveSheet(s, m, after) {
     <p style="margin:0 0 4px"><b>${esc(moveTxt(m, unit))}</b></p>
     <p class="muted small" style="margin:0 0 8px">${sDate(m.date)}${m.time ? ' ' + m.time : ''} · 目前 ${fmtNum(numOf(s.stock) || 0)} ${esc(unit)}</p>
     <p class="muted small" style="margin:0 0 10px">${undoTxt}</p>
-    <button type="button" class="btn danger block" data-a="del" style="margin-top:10px">刪除這筆紀錄</button>
-    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">關閉</button><a class="btn tint" href="#/supply/${s.id}/edit">編輯物品</a></div>
+    ${delBtnHTML('刪除這筆紀錄', 'data-a="del"', 'margin-top:10px')}
+    ${cbarHTML('', { cancel: '關閉', okEl: `<a class="btn tint" href="#/supply/${s.id}/edit">編輯物品</a>` })}
   </div>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
@@ -754,7 +754,7 @@ function openUseSheet(s, after, lows = {}) {
       <button type="button" data-a="open"><span class="usic">${ic('box')}</span><span class="ust"><b>${opened ? '開封新品' : '開封了'}</b><small>${opened ? '開封日期改成這一天' : '記錄開封日期'}</small></span><span class="usv">數量不變</span></button>
       <button type="button" data-a="use"><span class="usic">${ic('check')}</span><span class="ust"><b>已用完</b><small>${opened ? '開封的那一份用完' : '用掉 1 ' + esc(unit)}</small></span><span class="usv">${fmtNum(n0)} → <b>${fmtNum(n1)}</b> ${esc(unit)}</span></button>
     </div>
-    <div class="btnrow cbar"><button type="button" class="btn block" data-a="cancel">取消</button></div>
+    ${cbarHTML(null)}
   </form>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
@@ -818,7 +818,7 @@ function openNextOpen(s, after) {
     <h2 style="margin:0 0 4px">開封下一個？</h2>
     <p class="muted small" style="margin:0 0 8px">開封的那一份已用完，還剩 ${fmtNum(s.stock)} ${esc(unit)}</p>
     ${dateRow('開封日期', 'openedAt', today())}
-    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">還沒開</button><button class="btn primary">記錄開封</button></div>
+    ${cbarHTML('記錄開封', { cancel: '還沒開' })}
   </form>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
@@ -874,12 +874,12 @@ async function openCareDone(s, after) {
       <div id="usebox"></div><div class="muted small" id="usehint" style="margin-top:6px"></div>` : ''}
     ${own != null && own > 0 ? `<label class="check" style="margin-top:12px"><input type="checkbox" name="own" checked> 使用一份備品（目前 ${fmtNum(own)} ${esc(s.unit || '')}）</label>` : ''}
     <label class="field" style="margin-top:12px"><span>備註（選填）</span><textarea name="note" class="autogrow note1" rows="1" placeholder="${ck === 'litter' ? '例如：順便洗盆' : ''}"></textarea></label>
-    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
+    ${cbarHTML()}
   </form>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
   const f = ov.querySelector('form'), close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
-  const recHint = () => { const h = $('#rechint', ov); if (h) h.textContent = !recSel.size ? '不另外記到紀錄' : cats.length > 1 && !(s.catIds || []).length && recSel.size === cats.length && recType === 'custom' ? `日常紀錄和日曆會多一筆共用的「${s.name}」（每隻貓都看得到）` : `日常紀錄和日曆會多一筆「${recType === 'med' ? '用藥' : recType === 'deworm' ? '點藥' : ''}${recType === 'custom' ? '' : '：'}${s.name}」`; };
+  const recHint = () => { const h = $('#rechint', ov); if (h) h.textContent = !recSel.size ? '不另外記到紀錄' : cats.length > 1 && !(s.catIds || []).length && recSel.size === cats.length && recType === 'custom' ? `記成共用的「${s.name}」` : `日常紀錄和日曆會多一筆「${recType === 'med' ? '用藥' : recType === 'deworm' ? '點藥' : ''}${recType === 'custom' ? '' : '：'}${s.name}」`; };
   $$('[data-rc]', ov).forEach(b => b.onclick = () => { const k = b.dataset.rc; recSel.has(k) ? recSel.delete(k) : recSel.add(k); b.classList.toggle('on', recSel.has(k)); recHint(); });
   recHint();
   const sync = () => {
@@ -901,7 +901,7 @@ async function openCareDone(s, after) {
     const uc = ck ? supplyCat(ck) : null;
     box.innerHTML = uc ? `<div class="card slist usepick">${stockOf(ck).map(x => `<div class="srow" data-id="${x.id}">
         <div class="supmain">${supIcon(x)}<div class="supname"><b>${esc(supName(x))}</b><div class="muted small">庫存 ${fmtNum(x.stock)} ${esc(x.unit || uc.unit)}${batchesOf(x).length > 1 ? ` · 最早過期 ${sDate(x.expiry)}` : ''}</div></div></div>
-        <div class="stepper"><button type="button" data-d="-1" aria-label="減少">−</button><span><b>${fmtNum(qty[x.id] || 0)}</b></span><button type="button" data-d="1" aria-label="增加">＋</button><span class="u">${esc(x.unit || uc.unit)}</span></div></div>`).join('')}</div>` : '';
+        ${stepHTML({ edit: false, val: fmtNum(qty[x.id] || 0), unit: x.unit || uc.unit, wrap: true })}</div>`).join('')}</div>` : '';
     $$('.usepick .srow', ov).forEach(r => r.querySelectorAll('button').forEach(b => b.onclick = () => {
       const x = all.find(p => p.id === r.dataset.id), v = Math.min(numOf(x.stock), Math.max(0, (qty[x.id] || 0) + +b.dataset.d));
       qty[x.id] = v; r.querySelector('.stepper b').textContent = fmtNum(v); sync();
@@ -964,9 +964,9 @@ async function openRestock(s, after) {
     <h2 style="margin:0 0 4px">補貨 · ${esc(supName(s))}</h2>
     <p class="muted small" style="margin:0 0 8px">目前 ${fmtNum(numOf(s.stock) || 0)} ${esc(unit)}${bl.length > 1 ? `，分 ${bl.length} 批` : ''}</p>
     <div class="frow" style="border-top:0"><span>數量</span>${stepperHTML('qty', 1, unit, { label: '補貨數量' })}</div>
-    ${dateRow('有效期限', 'expiry', defExp, '依包裝標示，可不填')}
+    ${dateRow('有效期限', 'expiry', defExp)}
     <div class="muted small" id="rshint" style="margin:4px 0 8px"></div>
-    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">補貨</button></div>
+    ${cbarHTML('補貨')}
   </form>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
@@ -1003,12 +1003,8 @@ async function openRestock(s, after) {
 }
 
 /* ---------- 表單 ---------- */
-function stepperHTML(name, val, unit, opts = {}) {
-  return `<div class="fstep" data-step="${opts.step || 1}">
-    <button type="button" data-d="-1" aria-label="減少">−</button>
-    <input name="${name}" inputmode="decimal" value="${val ?? ''}" placeholder="${esc(opts.ph || '')}" aria-label="${opts.label || name}">
-    <span class="u" ${opts.fixed ? 'data-fixed' : ''}>${esc(unit || '')}</span>
-    <button type="button" data-d="1" aria-label="增加">＋</button></div>`;
+function stepperHTML(name, val, unit, opts = {}) {   // v484 改用共用的 stepHTML（core.js）
+  return stepHTML({ name, val, unit, label: opts.label, ph: opts.ph, attrs: `data-step="${opts.step || 1}"`, fixed: opts.fixed });
 }
 
 async function viewSupplyForm(id, q) {
@@ -1098,7 +1094,7 @@ function updSums(f) {
     const p = own > 0 ? { n: own, u: v('openUnit') === 'm' ? 'm' : 'd' } : cp;
     const x = expCalc('', v('openedAt'), p);
     put('sum-exp', x ? `開封後 ${sDate(x[0])} 前用完` : v('openedAt') ? `開封 ${sDate(v('openedAt'))}` : p ? `開封後 ${periodTxt(p)}` : '未設定');
-    $('#expcalc').innerHTML = x ? `開封後要在 <b>${sDate(x[0])}</b> 前用完（${dueTxt(x[0])}）` : p ? `開封後 ${periodTxt(p)}內要用完；記下開封日期就會算出哪天前用完、快到時提醒` : '填開封日期和開封後效期，會算出要在哪天前用完';
+    $('#expcalc').innerHTML = x ? `開封後要在 <b>${sDate(x[0])}</b> 前用完（${dueTxt(x[0])}）` : '';
   }
   if ($('#sum-buy')) {
     const price = numOf(v('price')), qty = numOf(v('qtyBought')), u = v('unit');
@@ -1155,7 +1151,7 @@ function openUnitPicker(k, onDone) {
     <div class="specchips upk" id="upk"></div>
     <div class="upadd"><input name="nu_x" maxlength="6" placeholder="其他單位，例如：袋" autocomplete="off"><button type="button" class="btn sm tint" id="upadd">加入</button></div>
     <button type="button" class="linkbtn small" id="updef" style="margin-top:10px">恢復預設單位</button>
-    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
+    ${cbarHTML()}
   </form>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
@@ -1220,12 +1216,12 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
         <div class="specchips" id="specchips"></div>
       </div>
       <div class="tagrow">
-        <div class="spechd tghd"><span>標籤<small>（選填，可多選；同品牌同商品會一起套用）</small></span><a class="linkbtn small" href="#/supplies/names?from=${encodeURIComponent(location.hash)}">管理</a></div>
+        <div class="spechd tghd"><span>標籤<small>同品牌同商品會一起套用</small></span><a class="linkbtn small" href="#/supplies/names?from=${encodeURIComponent(location.hash)}">管理</a></div>
         <div class="tagpick" id="tagpick"></div>
         <div class="tagadd" id="tagadd" hidden><input id="tagnew" maxlength="12" placeholder="新標籤名稱" autocomplete="off"><button type="button" class="btn sm" id="tagcancel">取消</button><button type="button" class="btn sm primary" id="tagok">加入</button></div>
       </div>
     </div>
-    <div class="flabel">庫存<small>（優先扣除最早到期的批次）</small></div>
+    <div class="flabel">庫存</div>
     <div class="card bcard">
       <div class="frow bunitrow"><span>庫存單位</span><span id="uhome"></span></div>
       <div id="blist"></div>
@@ -1262,7 +1258,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     </details>
     <details class="card opt"><summary><span class="sumt">${ic('cart')} 購買資訊</span><small id="sum-buy"></small></summary>
       ${dateRow('購買日期', 'date', s.date)}
-      <div class="frow"><span>購買數量</span>${stepperHTML('qtyBought', s.qtyBought ?? (isNew ? 1 : ''), s.unit, { label: '購買數量' })}</div>
+      <div class="frow"><span>購買數量</span>${stepperHTML('qtyBought', s.qtyBought ?? 1, s.unit, { label: '購買數量' })}</div>
       <div class="frow"><span>購買總金額</span><input name="price" inputmode="decimal" value="${s.price ?? ''}" class="short" aria-label="購買總金額"><span class="u pru">元</span></div>
       <div class="frow"><span>平均單價</span><span class="muted" id="unitp">無</span></div>
       <label class="field" style="margin:8px 0 0"><span>購買通路</span><input name="store" data-hist="store" value="${esc(s.store || '')}" placeholder="選擇或輸入購買通路"></label>
@@ -1272,7 +1268,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     ${catsNoteHTML(s, cats)}
 
     ${isNew ? '' : `${s.expiry ? `<div class="btnrow"><button type="button" class="btn tint" id="ics">${ic('calendar')} 最早到期日加入行事曆</button></div>` : ''}
-      <button type="button" id="del" class="btn danger block delbtn">刪除這個品項</button>`}
+      ${delBtnHTML('刪除這個品項', 'id="del"')}`}
     <div class="savebar"><span id="savehint"></span><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary" id="savebtn">儲存</button></div></div>
   </form>`, { title: isNew ? '新增用品' : '編輯用品', back: '#/supplies' });
 
@@ -1281,9 +1277,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   let prevCat = supplyCat(s.cat), catLowTouched = false, brandLowTouched = false, prevBK = '';
   // 分批列：數量＋有效期限；沒填數量的列不算（全部沒填＝不記庫存）
   // v367 每一批兩列：「數量　− N ＋　單位」、「有效期限」；單位選單在第一批，其他批顯示單位文字（同寬，加減按鈕對齊）
-  const bRow = b => `<div class="brow"><div class="bln"><span class="bk">數量</span><div class="bqr"><div class="fstep" data-b><button type="button" data-d="-1" aria-label="減少">−</button>
-      <input name="bq" inputmode="decimal" value="${b.qty ?? ''}" placeholder="不記" aria-label="數量">
-      <button type="button" data-d="1" aria-label="增加">＋</button></div><span class="uslot"></span></div></div>
+  const bRow = b => `<div class="brow"><div class="bln"><span class="bk">數量</span><div class="bqr">${stepHTML({ name: 'bq', val: b.qty, ph: '不記', label: '數量', attrs: 'data-b', noUnit: true })}<span class="uslot"></span></div></div>
     <div class="bln"><span class="bk">有效期限</span><div class="bexp"><input type="date" name="be" value="${esc(b.expiry || '')}" aria-label="有效期限"><button type="button" class="bdel" aria-label="刪除這批">${ic('trash')}</button></div></div>
     <div class="bnote"></div></div>`;
   const bl0 = numOf(s.stock) == null ? [{ qty: '', expiry: s.expiry || '' }] : batchesOf(s).length ? batchesOf(s) : [{ qty: 0, expiry: '' }];
@@ -1380,7 +1374,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     if (box.dataset.k === key) return;
     box.dataset.k = key;
     box.innerHTML = curTags.length ? curTags.map(t => `<div class="frow"><span>${esc(t)}<small class="muted">合計門檻</small></span>
-      <div class="fstep" data-b data-tl="${esc(t)}"><button type="button" data-d="-1" aria-label="減少">−</button><input inputmode="decimal" value="${esc(String(tlVals[t] ?? ''))}" placeholder="不提醒" aria-label="${esc(t)}提醒門檻"><span class="u">${esc(unit)}</span><button type="button" data-d="1" aria-label="增加">＋</button></div></div>`).join('')
+      ${stepHTML({ val: tlVals[t], unit, ph: '不提醒', label: t + '提醒門檻', attrs: `data-b data-tl="${esc(t)}"` })}</div>`).join('')
       : '<div class="muted small" style="padding:8px 0 2px">請先在上方「標籤」選一個或多個</div>';
   }
   $('#tagthr').addEventListener('click', e => {
@@ -1593,13 +1587,13 @@ function careForm(s, isNew, cats, q) {
     </div>
     <div class="card" style="margin-top:12px">
       <label class="check"><input type="checkbox" name="paused" ${s.paused ? 'checked' : ''}> 暫停提醒</label>
-      ${dateRow('結束日期（選填）', 'endDate', s.endDate || '', '例如點藥療程到哪天，之後不再提醒')}
+      ${dateRow('結束日期（選填）', 'endDate', s.endDate || '')}
     </div>
     
     ${catsNoteHTML(s, cats)}
     ${isNew ? '' : `${hist.length ? `<div class="card" style="margin-top:12px"><div class="flabel" style="margin-top:0">完成紀錄</div>${hist.map(x => `<div class="hrow"><b>${sDate(x.date)}</b>
         <span class="muted small">${[(x.used || []).map(u => `${esc(u.name)} ${fmtNum(u.qty)}`).join('、'), esc(x.note || '')].filter(Boolean).join(' · ')}</span></div>`).join('')}</div>` : ''}
-      <button type="button" id="del" class="btn danger block delbtn">刪除這個事項</button>`}
+      ${delBtnHTML('刪除這個事項', 'id="del"')}`}
     <div class="savebar"><span id="savehint"></span><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary">儲存</button></div></div>
   </form>`, { title: isNew ? '新增定期事項' : '編輯定期事項', back: '#/supplies?tab=care' });
 
@@ -1719,8 +1713,8 @@ function openSupCatSheet(c, cnt) {
     <div class="scopen"><label class="frow"><span>記錄開封</span><span class="switch"><input type="checkbox" name="open" ${cur.open !== false ? 'checked' : ''}><span></span></span></label>
       <div class="frow" id="scod" ${cur.open !== false ? '' : 'hidden'}><span>開封後效期</span><span class="odset"><input name="od" inputmode="decimal" value="${cur.od > 0 ? fmtNum(cur.od) : ''}" placeholder="不提醒" aria-label="開封後效期">
         <select name="ou" class="odunit" aria-label="單位"><option value="d">天</option><option value="m" ${cur.ou === 'm' ? 'selected' : ''}>個月</option></select></span></div></div>
-    ${isNew ? '' : `<button type="button" class="btn danger block delbtn" id="scdel" ${last ? 'disabled' : ''}>刪除這個類別</button>`}
-    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">${isNew ? '新增' : '儲存'}</button></div>
+    ${isNew ? '' : delBtnHTML('刪除這個類別', `id="scdel" ${last ? 'disabled' : ''}`)}
+    ${cbarHTML(isNew ? '新增' : '儲存')}
   </form>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
@@ -1866,7 +1860,7 @@ function nmSheet(title, body, onOk, extra = '') {
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
   ov.innerHTML = `<form class="sheet nmsheet" role="dialog" aria-label="${esc(title)}"><div class="grab"></div><h2 style="margin:0 0 12px">${esc(title)}</h2>${body}
-    ${extra}<div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div></form>`;
+    ${extra}${cbarHTML()}</form>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
   const f = ov.querySelector('form'), close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
@@ -1931,7 +1925,7 @@ function nmTagSheet(tag, tags, all, after) {
     if (tag in tl) { const nx = { ...tl }; if (!(v in nx)) nx[v] = tl[tag]; delete nx[tag]; await dbPut('kv', nx, 'supTagLow'); }
     for (const s of used) { const y = { ...s }; delete y.tag; y.tags = [...new Set(tagsOf(s).map(t => t === tag ? v : t))]; await dbPut('supplies', y); }
     toast(`已改成「${v}」`); after();
-  }, tag ? `<button type="button" class="btn danger block delbtn" id="nmdel">刪除這個標籤</button>` : '');
+  }, tag ? delBtnHTML('刪除這個標籤', 'id="nmdel"') : '');
   const del = $('#nmdel', ov);
   if (del) del.onclick = async () => {
     if (!await askConfirm(`刪除標籤「${tag}」？${used.length ? `\n${used.length} 筆物品會移除這個標籤，物品本身不會刪除。` : ''}`, { ok: '刪除', danger: true })) return;

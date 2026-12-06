@@ -107,7 +107,7 @@ function openTplPicker(cur, onSave, perReport) {
       <div class="pkgrp"><div class="pkhd"><span>其他（可複選）</span></div>${opt('extra').map(([k, t]) => `<label class="tplit"><input type="checkbox" name="extra" value="${k}" ${ids.has(k) ? 'checked' : ''}><span>${esc(t.label)}</span></label>`).join('')}</div>
     </div>
     ${perReport ? '<label class="tplit tpldef"><input type="checkbox" id="tpldef"><span>之後的報告也預設用這個格式</span></label>' : ''}
-    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button type="button" class="btn primary" data-a="ok">套用</button></div></div>`;
+    ${cbarHTML('套用', { ox: 'type="button" data-a="ok"' })}</div>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
   const close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
@@ -136,7 +136,7 @@ function openItemPicker(ctx, cols, picked, onApply) {
     
     <div class="pklist">${groups.map(([g, list]) => `<div class="pkgrp"><div class="pkhd"><span>${esc(g)}</span><button type="button" class="linkbtn" data-g="${esc(g)}">全選</button></div>
       <div class="pkitems">${list.map(([k, a, n]) => `<label class="pkit"><input type="checkbox" value="${esc(k)}" data-g="${esc(g)}" ${sel.has(k) ? 'checked' : ''}><span><b>${esc(a)}</b>${n ? `<small>${esc(n)}</small>` : ''}</span></label>`).join('')}</div></div>`).join('')}</div>
-    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button type="button" class="btn primary" data-a="ok"></button></div></div>`;
+    ${cbarHTML('', { ox: 'type="button" data-a="ok"' })}</div>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
   const close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
@@ -334,7 +334,7 @@ async function tabReports(ctx, q) {
       ${!r.rows?.length && !Object.entries(r.values || {}).some(([k, v]) => v !== '' && v != null && ctx.items.some(i => i.key === k && !i.qual && !i.snap)) ? '' : `<div class="tplbar">${r.rows?.length ? `<span>照醫院 PDF 的原始順序與名稱</span>` : `<span>報告格式：${esc(tplLabel(tplOf(r)) || '未指定')}</span>`}</div>`}` : ''}
       ${style === 'table' ? reportTablesHTML(ctx, r, onlyAbn) : cards.html}
       ${cards.total ? `<p class="muted small" style="margin-top:14px">一般衛教資訊，請以報告參考範圍與獸醫判讀為準。</p>` : ''}
-      <button type="button" id="repdel" class="btn danger block delbtn">刪除這份報告</button>
+      ${delBtnHTML('刪除這份報告', 'id="repdel"')}
       </div>`,
     after() {
       // 進編輯模式不多一筆瀏覽紀錄：存完或取消回到檢視時，返回鍵照常回列表
@@ -471,7 +471,7 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
         <div id="exrows">${d.extras.map(xrow).join('')}</div>
         <button type="button" class="btn tint block" id="exadd" style="margin-top:10px">${ic('plus', 'ic-s')} 新增其他項目</button></div>
       <a class="linkrow" href="#/report/${encodeURIComponent(r.id)}/edit">${ic('viewfinder', 'ic-s')}<span>用照片辨識或貼上報告文字補上數值</span>›</a>
-      <button type="button" id="repdel" class="btn danger block delbtn">刪除這份報告</button>
+      ${delBtnHTML('刪除這份報告', 'id="repdel"')}
       <div class="savebar"><div class="sbbtns"><button type="button" class="btn" id="ecancel">取消</button><button type="button" class="btn primary" id="esave">儲存</button></div></div>
       </div>`,
     after() {
@@ -518,7 +518,7 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
         ov.innerHTML = `<div class="sheet" role="dialog" aria-label="新增項目"><div class="grab"></div><h2 style="margin:0 0 10px">新增項目</h2>
           <label class="field"><span>項目</span><select id="nk">${groups.map(([g, list]) => `<optgroup label="${esc(g)}">${list.map(it => `<option value="${esc(it.key)}">${esc(it.abbr)}　${esc(it.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>
           <label class="field"><span>結果</span><input id="nv" inputmode="decimal" autocomplete="off"></label>
-          <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button type="button" class="btn primary" data-a="ok">加入</button></div></div>`;
+          ${cbarHTML('加入', { ox: 'type="button" data-a="ok"' })}</div>`;
         document.body.appendChild(ov); requestAnimationFrame(() => ov.classList.add('on'));
         const close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
         ov.addEventListener('click', e => {

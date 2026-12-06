@@ -277,7 +277,7 @@ function openMonthPicker(ctx, y0, m0, urlOf) {
     <div class="yrs">${yrs()}</div>
     <div class="mgrid">${months()}</div>
     
-    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button type="button" class="btn primary" data-mon="${t.slice(0, 7)}">回到本月</button></div></div>`;
+    ${cbarHTML('回到本月', { ox: `type="button" data-mon="${t.slice(0, 7)}"` })}</div>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => { ov.classList.add('on'); $('.yrs .on', ov)?.scrollIntoView({ inline: 'center', block: 'nearest' }); });
   const close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };

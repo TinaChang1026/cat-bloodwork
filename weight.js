@@ -84,7 +84,7 @@ async function tabWeight(ctx, q) {
     html: summary + (all.length ? `
       <div class="wctrl">${rangeH}${unitSeg}</div>
       <div class="card"><div class="chart-wrap" id="wchart"></div>
-        ${!ctx.cat.birthday ? `<div class="muted small" style="margin-top:6px"><a href="#/cat/${ctx.cat.id}/edit">填生日</a>可顯示當時年齡</div>` : ''}</div>
+</div>
       <div class="card wlist">${rows || '<div class="muted">這段期間沒有紀錄</div>'}</div>` : ''),
     fab: `<button type="button" class="fab" id="wadd">＋ 記錄體重</button>`,
     after() {
@@ -128,8 +128,8 @@ async function openWeightSheet(catId, existing, stay = false, { date, instant, t
     ${existing?.temp != null ? `<label class="field" style="margin-top:10px"><span>體溫（選填）</span><input name="temp" inputmode="decimal" value="${existing.temp}" placeholder="例如：38.5（°C）"></label>` : ''}
     <label class="field" style="margin-top:10px"><span>備註</span><textarea name="note" class="autogrow note1" rows="1" placeholder="選填，例如：飯前量">${esc(existing?.note || '')}</textarea></label>
     </div>
-    ${existing ? '<button type="button" class="btn danger block delbtn" data-a="del">刪除這筆紀錄</button>' : ''}
-    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
+    ${existing ? delBtnHTML('刪除這筆紀錄', 'data-a="del"') : ''}
+    ${cbarHTML()}
   </form>`;
   document.body.appendChild(ov);
   document.body.classList.add('noscroll');

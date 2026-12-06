@@ -65,7 +65,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     </div>
     <div hidden><label class="field" id="nf"><span id="nlabel">備註</span><textarea name="note" class="autogrow">${esc(e.note)}</textarea></label>
     <div class="field" id="emedia"></div></div>
-    ${id ? `<button type="button" id="del" class="btn danger block delbtn">刪除這筆紀錄</button>` : ''}
+    ${id ? delBtnHTML('刪除這筆紀錄', 'id="del"') : ''}
     <div class="savebar"><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary">儲存</button></div></div>
   </form>`, { title: `${id ? '編輯' : '新增'}${typeFixed ? evType(e.type).label + '紀錄' : '紀錄'}`, back });
   const f0 = $('#f');
@@ -434,7 +434,6 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       <div class="ipane autopane">
         <div class="ptitle">自動辨識<small>照片或 PDF 在手機上辨識，不會上傳</small></div>
         <div class="btn3 pickrow">${ocrPickHTML({ cls: 'pick', attrs: 'data-auto="1"', files: 'application/pdf,.pdf,.txt,.csv,text/plain,text/csv' })}</div>
-        <div class="hint">可一次選多張。</div>
       </div>
       <div id="prog" hidden></div>
       <div class="sethd">其他新增方式</div>
@@ -486,7 +485,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
         <datalist id="snapopts"><option value="Normal"><option value="Abnormal"></datalist>
       </div>
       <div id="exBottom">${extrasCard}</div>
-      ${id ? `<button type="button" id="del" class="btn danger block delbtn">刪除這份報告</button>` : ''}
+      ${id ? delBtnHTML('刪除這份報告', 'id="del"') : ''}
       <div class="savebar"><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary" id="savebtn">儲存</button></div></div>
     </section>
   </form>`, { title: id ? '編輯檢查報告' : '新增檢查報告', back: id ? `#/report/${id}` : catURL(r.catId) });

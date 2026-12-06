@@ -94,7 +94,7 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     </select></label>
     <label class="field"><span>備註<em class="opt">選填</em></span><textarea name="note" class="autogrow" placeholder="病史、用藥等">${esc(c.note)}</textarea></label>
     </div>
-    ${id ? `<button type="button" id="del" class="btn danger block delbtn">刪除這隻貓和所有資料</button>` : ''}
+    ${id ? delBtnHTML('刪除這隻貓和所有資料', 'id="del"') : ''}
     <div class="savebar"><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary">儲存</button></div></div>
   </form>`, { title: id ? '編輯貓咪' : '新增貓咪', back: fromHome ? '#/?edit=1' : fromInfo ? `#/cat/${id}/info` : id ? catURL(id) : '#/' });
   const drawAv = () => {
@@ -376,7 +376,7 @@ async function tabOverview(ctx) {
       <span class="tact"><span class="tdays">${n < 0 ? `已超過 ${-n} 天` : `剩餘 ${n} 天`}</span>${x.done(n <= 3 ? 'primary' : 'tint')}</span></div>`; };
   // v305 拿掉「＋ 疫苗／＋ 點藥」、「之後還有 N 項」、設定血檢間隔與加入行事曆的說明列；沒有事項時不顯示這一區
   // v457 每隻貓的提醒設定（血檢、健康檢查、疫苗、點藥、回診、自訂提醒）：近期事項卡片最下面固定一列，標題右邊也是同一個入口
-  const remRow = `<a class="evrow remset" href="#/cat/${cat.id}/reminders"><span class="evi" aria-hidden="true">${ic('bell')}</span><div><b>提醒設定</b><div class="muted">定期血檢、健康檢查、疫苗、點藥、回診、自訂提醒</div></div>${ic('chevr', 'ic-s chevr')}</a>`;
+  const remRow = `<a class="evrow remset" href="#/cat/${cat.id}/reminders"><span class="evi" aria-hidden="true">${ic('bell')}</span><div><b>提醒設定</b></div>${ic('chevr', 'ic-s chevr')}</a>`;
   h += `<div class="sec row-between"><span>近期事項</span><a href="#/cat/${cat.id}/reminders">提醒設定 ›</a></div>
     <div class="card todos ovlist">${soon.length ? soon.map(row).join('') : '<div class="tnone">目前沒有近期事項</div>'}${remRow}</div>`;   // v410 沒有事項也顯示標題與說明
   put('todo');
@@ -461,7 +461,7 @@ async function openPhotoCropper(file, crop = null, note = '') {
       <div class="crop-wrap" style="height:${WH}px"><div class="crop-stage" style="width:${S}px;height:${S}px;top:${(WH - S) / 2}px"><img alt="" draggable="false"><div class="crop-ring"></div></div></div>
       <div class="crop-zoom"><span>－</span><input type="range" min="1" max="${MAXZ}" step="0.01" value="1" aria-label="縮放"><span>＋</span></div>
       <div class="crop-prev"><canvas width="112" height="112"></canvas><span class="muted small">列表上看起來的樣子</span></div>
-      <div class="btnrow cbar" style="margin-top:12px"><button type="button" class="btn" data-a="cancel">取消</button><button type="button" class="btn primary" data-a="ok">使用這張</button></div>
+      ${cbarHTML('使用這張', { ox: 'type="button" data-a="ok"', style: 'margin-top:12px' })}
     </div>`;
     document.body.appendChild(ov);
     document.body.classList.add('noscroll');
@@ -672,7 +672,7 @@ function openPedFill(found, f) {
     <div class="pflist">${rows.map(([k, l]) => { const c0 = cur(k), same = c0 === found[k], on = !c0 || same;
       return `<label class="pfrow"><input type="checkbox" data-k="${k}" ${on ? 'checked' : ''}><span class="pfl">${l}</span>
         <span class="pfv"><b>${esc(show(k, found[k]))}</b>${c0 && !same ? `<small>目前：${esc(show(k, c0))}</small>` : same ? '<small>和目前相同</small>' : ''}</span></label>`; }).join('')}</div>
-    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary" id="pfok"></button></div></form>`;
+    ${cbarHTML('', { ox: 'id="pfok"' })}</form>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
   const form = ov.querySelector('form'), close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
