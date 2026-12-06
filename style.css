@@ -2922,3 +2922,8 @@ small.opt { font-style: normal; font-size: 12px; color: var(--text-2); opacity: 
 /* v443 首頁貓咪卡片：名字 21 → 20px，卡片上下內距 16 → 13px */
 .cr-name { font-size: 20px; }
 .catrow { padding-top: 13px; padding-bottom: 13px; }
+
+/* v444 日曆圖例：第一排四個平均分散到左右兩邊（左右留白相同，不受字型寬度影響）；置中的第二排橫跨四欄置中 */
+.callegend.lg-grid4, .callegend.lg-center4 { display: grid; grid-template-columns: repeat(4, max-content); justify-content: space-between; gap: 12px 0; padding: 0 8px; }
+.callegend.lg-center4 .lg:nth-child(4n+5):last-child { grid-column: 1 / -1; justify-self: center; }
+.setbtn .callegend.lg-grid4, .setbtn .callegend.lg-center4 { padding: 4px 0; }
