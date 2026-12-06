@@ -600,7 +600,7 @@ async function viewSupplies(q) {
   CARE_CATS = sortCats(cats);
   const tab = q.get('tab') === 'care' ? 'care' : 'stock', showDone = q.get('done') === '1', forCat = q.get('cat') || '', forKind = q.get('k') || '', forBrand = q.get('b') || '', forSt = ['low', 'exp', 'open'].includes(q.get('f')) ? q.get('f') : '';
   const url = ch => '#/supplies?' + new URLSearchParams(Object.entries({ tab, done: showDone ? '1' : '', cat: forCat, k: forKind, b: forBrand, f: forSt, ...ch }).filter(([, v]) => v && v !== 'stock')).toString();
-  const mine = s => !forCat || !(s.catIds || []).length || (s.catIds || []).includes(forCat);
+  const mine = s => !forCat || (s.catIds || []).includes(forCat);   // v470 選了某隻貓時只列那隻貓的事項，不列共用的（使用者選 1）
   const stockAll = all.filter(s => !isCare(s)), careAll = all.filter(isCare);
   const totals = catTotals(all, catLow);
   const ttot = tagTotals(all, tagLow), btot = brandTotals(all, brandLow);
@@ -667,7 +667,7 @@ async function viewSupplies(q) {
   } else {
     const all2 = careAll.filter(mine).sort((a, b) => (nextCycle(a) || (a.paused ? '9998' : '9999')).localeCompare(nextCycle(b) || (b.paused ? '9998' : '9999')) || a.name.localeCompare(b.name, 'zh-Hant'));
     const list = all2.filter(x => !careEnded(x)), ended = all2.filter(careEnded);
-    h += list.length ? careGroup('定期事項', list) + (ended.length ? `<details class="cended"><summary class="muted small">已結束（${ended.length}）</summary>${careGroup('已結束', ended)}</details>` : '') : ended.length ? `<details class="cended" open><summary class="muted small">已結束（${ended.length}）</summary>${careGroup('已結束', ended)}</details>` : `<div class="empty"><div class="big">${ic('cycle')}</div>還沒有定期事項<br>例如全盆換砂、換飲水機濾心，<br>時間到了會提醒</div>`;
+    h += list.length ? careGroup('定期事項', list) + (ended.length ? `<details class="cended"><summary class="muted small">已結束（${ended.length}）</summary>${careGroup('已結束', ended)}</details>` : '') : ended.length ? `<details class="cended" open><summary class="muted small">已結束（${ended.length}）</summary>${careGroup('已結束', ended)}</details>` : forCat && careAll.length ? `<div class="empty"><div class="big">${ic('cycle')}</div>${esc(cats.find(c => c.id === forCat)?.name || '')}沒有專屬的定期事項</div>` : `<div class="empty"><div class="big">${ic('cycle')}</div>還沒有定期事項<br>例如全盆換砂、換飲水機濾心，<br>時間到了會提醒</div>`;
     h += `<a class="fab" href="#/supply/new?t=care">＋ 新增事項</a>`;
   }
   render(h, { title: '管理', em: true });
