@@ -1157,7 +1157,7 @@ a.orow { text-decoration: none; }
 #dupdel { margin-bottom: 6px; }
 
 /* ===== v84 事件詳情 ===== */
-.evhead { display: flex; gap: 12px; align-items: flex-start; }
+.evhead { display: flex; gap: 12px; align-items: center; }   /* v424 圖示塊和右邊文字上下置中（原本靠上） */
 .evhead h2 { margin: 0 0 4px; }
 .evhead .muted { margin-top: 2px; }
 .evnote { white-space: pre-wrap; line-height: 1.65; font-size: 16px; word-break: break-word; }
@@ -2804,3 +2804,20 @@ main .btn.danger.delbtn { border: 1px solid var(--line); border-radius: 14px; bo
 .rephd .evhead > .badge { flex: none; }
 .rephd .rhnote { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--text-2); font-size: 15px; white-space: pre-wrap; }
 .rephd .evhead h2 { font-size: 19px; line-height: 1.35; margin: 0 0 3px; }
+
+/* v424 排版對齊全面檢查：圖示塊一律和右邊文字上下置中（原本靠上，一行字的卡片圖示會往下凸出）；紀錄卡片有附件縮圖時才靠上 */
+.evhead, .evrow, .logrow { align-items: center; }
+.logrow:has(.lmedia) { align-items: flex-start; }
+.logrow .evi { margin-top: 0; }
+/* v424 所有「− 數字 ＋」一律照庫存那一列的排法（v380 標準）：加減按鈕整組 148px、單位放在 ＋ 右邊同一欄（28px），
+   原本提醒門檻、多久一次、購買數量是「− 1 包 ＋」，單位夾在中間、和上面的數量列對不齊 */
+.frow > .fstep { display: grid; grid-template-columns: 36px 76px 36px 28px; column-gap: 0; align-items: center; width: 186px; }
+.frow > .fstep > button[data-d="-1"] { order: 1; width: 36px; height: 36px; }
+.frow > .fstep > input { order: 2; width: 76px; height: 44px; padding: 0; text-align: center; font-size: 17px; font-weight: 400; -webkit-text-stroke-width: 0; }
+.frow > .fstep > button[data-d="1"] { order: 3; width: 36px; height: 36px; }
+.frow > .fstep > .u { order: 4; width: 28px; margin-left: 0; padding-left: 0; text-align: center; font-size: 16px; color: var(--text); }
+/* v424 管理頁單獨一列的日期格（例如上次執行的日期）和加減按鈕整組同寬 148px、左右邊緣對齊，右邊保留單位欄的位置 */
+.frow > .sdw { width: 148px; max-width: 148px; flex: none; margin-right: 38px; }
+.frow > .sdw input[type=date] { width: 148px; height: 44px; min-height: 44px; box-sizing: border-box; }
+.frow > .sdw .sdv { justify-content: center; padding: 0; }
+.frow > .sdw input[type=date]::-webkit-calendar-picker-indicator { display: none; }
