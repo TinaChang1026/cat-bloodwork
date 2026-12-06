@@ -2826,3 +2826,7 @@ main .btn.danger.delbtn { border: 1px solid var(--line); border-radius: 14px; bo
 .kindrow { min-height: 60px; padding: 8px 8px 8px 18px; align-items: center; }
 .kindrow > span { font-size: 16px; color: var(--text); white-space: nowrap; }
 .kindrow .kindsel select { height: 44px; }
+
+/* v427 日曆圖例：一行一個、放在卡片裡（使用者選 H） */
+.callegend { grid-template-columns: 1fr; gap: 0; margin: 12px 0 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 6px 16px; }
+.callegend .lg { min-height: 34px; font-size: 14px; gap: 12px; }
