@@ -2793,3 +2793,7 @@ main .btn.danger.delbtn { border: 1px solid var(--line); border-radius: 14px; bo
 
 /* v419 總覽「最近異常」沒有異常時：一張白卡片、一行靠左的灰字，沒有圖示（使用者從預覽選 C），和預覽 C 一樣的高度 */
 .card.ovline { display: flex; align-items: center; min-height: 0; padding: 16px 18px; line-height: 1.4; font-size: 15px; color: var(--text-2); }
+
+/* v420 總覽畫面的紅色一律用抽血報告異常的紅色 var(--critical)（淺色 #dc3c3d、深色 #eb6263，使用者指定），近期事項已超過也是 */
+.todo.bad .tdays { color: var(--critical); }
+@media (prefers-color-scheme: dark) { .todo.bad .tdays { color: var(--critical); } }
