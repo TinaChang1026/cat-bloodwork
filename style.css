@@ -2449,3 +2449,10 @@ textarea.note1 { min-height: 0; }
 .usesheet .cbar { margin-top: 18px; }
 .usesheet .usdate input[type=date]::-webkit-calendar-picker-indicator { display: none; }
 .usesheet .usdate .sdw .sdv { padding-right: 10px; }
+
+/* v377 編輯用品的庫存（使用者從預覽選 A）：最上面「庫存單位」一列，每一批「數量 − N ＋ 單位」「有效期限 日期 🗑」，批次之間粗分隔 */
+.bcard .bunitrow { min-height: 56px; border-bottom: 0; }
+.bcard #blist .brow, .bcard #blist .brow:first-child { border-top: 6px solid var(--bg); margin: 0 -16px; padding: 0 16px; }
+.bcard #blist .brow + .brow { padding-top: 0; }
+.bcard .uslot { width: 30px; justify-content: flex-start; font-size: 16px; color: var(--text); }
+.bcard #badd { border-top: 1px solid var(--line); }

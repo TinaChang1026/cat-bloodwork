@@ -1216,7 +1216,8 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
       </div>
     </div>
     <div class="flabel">庫存<small>（優先扣除最早到期的批次）</small></div>
-    <div class="card">
+    <div class="card bcard">
+      <div class="frow bunitrow"><span>庫存單位</span><span id="uhome"></span></div>
       <div id="blist"></div>
       <button type="button" class="linkbtn" id="badd">＋ 再加一批</button>
       <input type="hidden" name="expiry" value="${esc(s.expiry || '')}">
@@ -1286,7 +1287,9 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
       n.className = 'bnote' + (t ? ' ' + (t.cls || t.lv) : ''); n.textContent = t ? t.text : '';
       x.r.querySelector('.bdel').hidden = rows.length < 2;
     });
-    rows.forEach((x, i) => { const u = x.r.querySelector('.uslot'); if (i === 0) { if (!u.contains($('#uwrap'))) { u.textContent = ''; u.appendChild($('#uwrap')); } } else u.textContent = unit; });
+    // v377 單位選單固定在最上面一列（使用者從預覽選 A），每一批數量後面都顯示單位文字
+    if (!$('#uhome').contains($('#uwrap'))) $('#uhome').appendChild($('#uwrap'));
+    rows.forEach(x => { x.r.querySelector('.uslot').textContent = unit; });
     $('#badd').textContent = rows.length < 2 ? '＋ 再加一批（不同效期）' : '＋ 再加一批';
     $('#btotal').hidden = rows.length < 2;
     $('#btot').textContent = `${fmtNum(rows.reduce((n, x) => n + (x.qty > 0 ? x.qty : 0), 0))} ${unit}`;
@@ -1296,7 +1299,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     if (!b) return;
     const row = b.closest('.brow');
     if (b.dataset.d) { const i = row.querySelector('[name=bq]'); i.value = fmtNum(Math.max(0, (numOf(i.value) ?? 0) + +b.dataset.d)); }
-    if (b.classList.contains('bdel')) { if (row.contains($('#uwrap'))) $('#upark').appendChild($('#uwrap')); row.parentNode.removeChild(row); }
+    if (b.classList.contains('bdel')) row.parentNode.removeChild(row);
     sync();
   });
   $('#badd').onclick = () => { $('#blist').insertAdjacentHTML('beforeend', bRow({ qty: 1, expiry: '' })); sync(); };
