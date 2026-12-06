@@ -2365,3 +2365,13 @@ textarea.note1 { min-height: 0; }
 /* v360 庫存單位快選 */
 .unitchips { justify-content: flex-end; margin: 2px 0 6px; }
 .unitchips[hidden] { display: none; }
+
+/* v362 定期事項卡片：名稱、副標、上次都限一行，放不下用「…」；右邊天數欄固定寬，分隔線對齊 */
+.care.ccard .supname { flex: 1; min-width: 0; }
+.care.ccard .ctitle { flex-wrap: nowrap; min-width: 0; overflow: hidden; }
+.care.ccard .ctitle b, .care.ccard .supname > b { display: block; flex: 0 1 auto; min-width: 2.5em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.care.ccard .ctitle .ctag { flex: none; }
+.care.ccard .supname > .muted, .care.ccard .cdates > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.care.ccard .cdates { min-width: 0; flex: 1; }
+.care.ccard .cdue { width: 76px; min-width: 76px; padding-left: 12px; box-sizing: border-box; }
+.care.ccard .cdue.off { width: auto; }
