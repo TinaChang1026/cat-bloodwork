@@ -58,7 +58,10 @@ const prefPick = (attr, fn) => $$(`[${attr}]`).forEach(b => b.onclick = async ()
 // 貓咪首頁：區塊顯示、順序、筆數、今日紀錄的類型（所有貓咪共用）
 async function viewHomeSettings() {
   const h = PREFS.homeCfg;
-  const daily = EVENT_TYPES.filter(t => t.g === 'daily' && !t.removed);
+  // v403 和「新增日常紀錄」同樣的類型與順序（自己排的順序、隱藏、刪除都照設定；上廁所拆成便便、尿尿；自己新增的格子是自訂紀錄，不另外列）
+  const daily = [];
+  pickTypes().filter(t => !t.hidden && t.k !== 'visit' && EVENT_TYPES.some(x => x.k === t.k)).forEach(t => t.k === 'toilet' ? daily.push(evType('stool'), evType('urine')) : daily.push(evType(t.k)));
+  h.today.forEach(k => { if (!daily.some(t => t.k === k) && EVENT_TYPES.some(t => t.k === k)) daily.push(evType(k)); });   // 已選但現在沒列出的照樣顯示，才取消得掉
   render(`<p class="muted small" style="margin:4px 4px 10px">所有貓咪的首頁共用這個設定。長按 ${ic('grip')} 拖曳調整順序。基本資料固定在最上面。</p>
     <div class="setlist" id="hsecs">${h.order.map(k => `<div class="setrow hsec" data-id="${k}"><span class="grip" aria-hidden="true">${ic('grip')}</span><span class="settx"><b>${HOME_SECS[k]}</b></span>
       <label class="switch"><input type="checkbox" data-hs="${k}" ${h.hidden.includes(k) ? '' : 'checked'} aria-label="${HOME_SECS[k]}"><span></span></label></div>`).join('')}</div>

@@ -2690,3 +2690,7 @@ img.ic.icimg { object-fit: cover; border-radius: 22%; stroke: none; }
 
 /* v402 頁面最下方的刪除和底部「取消｜儲存」同樣大小（17px、高 48px）；面板裡的刪除和面板的取消／儲存同大小 */
 main .btn.delbtn { font-size: 17px; min-height: 48px; }
+
+/* v403 日曆圖例：固定三欄等寬格線、名稱一樣長，上下左右對齊 */
+.callegend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; line-height: 1.4; margin: 6px 4px 0; }
+.callegend .lg { white-space: nowrap; min-width: 0; }
