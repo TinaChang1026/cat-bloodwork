@@ -127,7 +127,7 @@ async function openWeightSheet(catId, existing, stay = false, { date, instant, t
       <div class="wentry small"><input name="v" inputmode="decimal" autocomplete="off" placeholder="0${U.dp ? '.' + '0'.repeat(U.dp) : ''}" value="${existing ? wFmt(existing.value, u) : ''}" aria-label="體重"><span id="wul">${U.label}</span></div>
       <div class="wunits" id="wunits"></div>
       <div class="muted small" id="whint" style="text-align:center;min-height:1.4em"></div></div>
-    <label class="field" style="margin-top:10px"><span>體溫（選填）</span><input name="temp" inputmode="decimal" value="${existing?.temp ?? ''}" placeholder="例如：38.5（°C）"></label>
+    ${existing?.temp != null ? `<label class="field" style="margin-top:10px"><span>體溫（選填）</span><input name="temp" inputmode="decimal" value="${existing.temp}" placeholder="例如：38.5（°C）"></label>` : ''}
     <label class="field" style="margin-top:10px"><span>備註</span><textarea name="note" class="autogrow note1" rows="1" placeholder="選填，例如：飯前量">${esc(existing?.note || '')}</textarea></label>
     <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
     ${existing ? '<button type="button" class="btn danger block delbtn" data-a="del">刪除這筆紀錄</button>' : ''}
@@ -188,7 +188,7 @@ async function openWeightSheet(catId, existing, stay = false, { date, instant, t
     await saveWeightUnit(u);   // 這次選的單位，之後顯示與記錄都用它
     const ev = existing ? { ...existing } : { id: uid(), type: 'weight', title: '', catId: cur };
     ev.catId = cur; ev.date = f.elements.date.value; ev.time = f.elements.time.value; ev.value = kg; ev.note = f.elements.note.value.trim();
-    ev.temp = numOf(f.elements.temp.value);
+    ev.temp = f.elements.temp ? numOf(f.elements.temp.value) : null;   // v383 體溫獨立成類型；舊的體重紀錄有體溫才顯示這一欄
     if (ev.temp != null && (ev.temp < 35 || ev.temp > 42) && !await askConfirm(`體溫 ${ev.temp} °C 可能有誤，請確認是否正確`, { ok: '數值正確' })) return;
     if (ev.temp >= 39.5) alert('體溫偏高（貓正常約 38–39.2 °C），若同時精神或食慾差，建議就醫。');
     const dup = await checkDupEvent(ev);

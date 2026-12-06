@@ -112,6 +112,7 @@ const EVENT_TYPES = [
   { k: 'bath', label: '洗澡', icon: 'bath', g: 'daily' },
   { k: 'deworm', label: '點藥', icon: 'dropper', g: 'daily' },
   { k: 'weight', label: '體重', icon: 'chart', g: 'daily' },
+  { k: 'temp', label: '體溫', icon: 'thermo', g: 'daily' },   // v383 體溫從體重面板獨立出來
   { k: 'supp', label: '保健品', icon: 'pills', g: 'daily', old: true },   // v334 預設不在「新增日常紀錄」裡，舊紀錄照常顯示
   { k: 'other', label: '其他', icon: 'shapes', g: 'daily' },
   { k: 'custom', label: '自訂', icon: 'compose', g: 'daily' },
@@ -129,6 +130,7 @@ function applyEvTypes(cfg) {
   const c = cfg && typeof cfg === 'object' ? cfg : {};
   let ord = Array.isArray(c.order) ? c.order.slice() : [];
   // v337 自己排過順序的：新加回的刷牙、剪指甲、梳毛、洗澡、鏟屎排在「清潔」後面（不是最後面）
+  if (ord.includes('weight') && !ord.includes('temp')) ord.splice(ord.indexOf('weight') + 1, 0, 'temp');   // v383 自己排過順序的：體溫排在體重後面
   if (ord.includes('treatment')) { const miss = SPLIT_TYPES.filter(k => !ord.includes(k)); if (miss.length) ord.splice(ord.indexOf('treatment') + 1, 0, ...miss); }
   const list = BASE_EVENT_TYPES.map(t => ({ ...t, label: (c.label && typeof c.label[t.k] === 'string' && c.label[t.k].trim()) || t.label,
     icon: (c.icon && typeof c.icon[t.k] === 'string' && c.icon[t.k]) || t.icon, hidden: Array.isArray(c.hidden) && c.hidden.includes(t.k),

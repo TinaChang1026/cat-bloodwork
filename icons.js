@@ -37,7 +37,7 @@ const IC = {
   scale: '<path d="M6.5 8h11l2.5 12H4z"/><path d="M9.5 8a2.5 2.5 0 0 1 5 0"/>',
   chart: '<rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="m6.5 15.5 3.5-4 3 2.5 4.5-5.5"/>',
   pills: '<path d="M4.6 12.1a3.6 3.6 0 0 1 0-5.1l2.4-2.4a3.6 3.6 0 0 1 5.1 5.1l-2.4 2.4a3.6 3.6 0 0 1-5.1 0z"/><path d="m6 6 4.5 4.5"/><circle cx="16.5" cy="16.5" r="4"/><path d="M13.7 19.3l5.6-5.6"/>',
-  thermo: '<path d="M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0z"/><path d="M12 11v6"/>',
+  thermo: '<path d="M6.8 14.4V5.5a2.5 2.5 0 0 1 5 0v8.9a4.2 4.2 0 1 1-5 0z"/><path d="M9.3 9v7"/><circle cx="9.3" cy="17.4" r="1.7" fill="currentColor" stroke="none"/><path d="M14.8 5.5h3M14.8 8.2h2M14.8 10.9h3M14.8 13.6h2"/>',
   pill: '<path d="M10.2 4.9a5 5 0 0 1 7.1 7.1l-5.3 5.3a5 5 0 0 1-7.1-7.1z"/><path d="m7.5 7.5 7 7"/>',
   hospital: '<path d="M2.8 11.5 12 3.8l9.2 7.7M5.5 9.3V20M18.5 9.3V20M3.5 20h17"/><path d="M12 10.5v6M9 13.5h6"/>',
   bug: '<path d="M9 7.5a3 3 0 0 1 6 0"/><rect x="7" y="8" width="10" height="12" rx="5"/><path d="M12 12v8M7 13H3M17 13h4M7 17l-3 2M17 17l3 2M7.5 9.5 4.5 7M16.5 9.5l3-2.5M10 5 8.5 3M14 5l1.5-2"/>',

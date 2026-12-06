@@ -74,6 +74,7 @@ LOG_CFG.supp = { title: '名稱', titlePh: '例如：益生菌、魚油', dose: 
 LOG_CFG.proc = { title: '名稱', titlePh: '例如：洗牙、拔牙、住院 3 天', opt: true,
   picks: [{ k: 'kind', label: '處置類型', opts: ['手術', '住院', '輸液', '洗牙', '其他'] }] };
 // v269「自訂」：自己取名稱、選圖案或照片；「其他」是固定的一般項目（圖示不能換）
+LOG_CFG.temp = {};   // v383 體溫（存在 temp，°C）
 LOG_CFG.custom = { title: '名稱', titlePh: '例如：剪毛、量體溫、梳毛' };
 // v319 標籤可以自己編輯：kv logOpts { 'stool.tags': { opts, abn }, 'urine.size': {...}, 'deworm.route': {...} }，沒改過的組用內建的。
 // 已記錄的紀錄不改；不在目前選項裡的舊值照常顯示，異常判斷沿用內建的（例如已拿掉的「努責」）
@@ -145,6 +146,7 @@ const nowTime = () => { const d = new Date(); return `${String(d.getHours()).pad
 
 function evSummary(e) {
   switch (e.type) {
+    case 'temp': return e.temp != null ? `${fmtNum(e.temp)} °C` : '';
     case 'weight': return [e.value != null ? `${fmtNum(e.value)} kg` : '', e.temp ? `體溫 ${e.temp} °C` : ''].filter(Boolean).join(' · ');
     case 'water': return e.value != null ? `${fmtNum(e.value)} ml` : '';
     case 'diet': return [e.title, e.value != null ? `${fmtNum(e.value)} g` : ''].filter(Boolean).join(' · ');
@@ -166,7 +168,7 @@ function symDetail(e) {
   return [e.count ? `${fmtNum(e.count)} 次` : '', e.vomit, e.appetite, e.side, e.part, e.bleed, e.temp ? `${e.temp} °C` : '', e.dur ? `持續${e.dur}` : '', e.recover, e.status].filter(Boolean).join(' · ');
 }
 // v233 列表標題「看診紀錄（成功動物醫院 門診）」：自己填的名稱放進標題括號，第二行只留其他資訊
-const OWN_SUM = ['weight', 'water', 'diet', 'stool', 'urine', 'symptom'];
+const OWN_SUM = ['temp', 'weight', 'water', 'diet', 'stool', 'urine', 'symptom'];
 function evHead(e) {
   if (e.type === 'med' && !isFluid(e) && e.title) return { head: e.title, rest: [e.route && e.route !== '口服' ? e.route : '', e.dose].filter(Boolean).join(' · ') };
   if ((e.type === 'deworm' || e.type === 'vaccine') && e.vaxItem) return { head: vaxLabel(e), rest: [e.type === 'deworm' && e.route ? e.route : '', e.nextDate ? `下次 ${fmtDate(e.nextDate)}` : ''].filter(Boolean).join(' · ') };
@@ -179,6 +181,7 @@ function evHead(e) {
   return { head: '', rest: evSummary(e) };
 }
 const isAbnEvent = e => { if (e.type === 'symptom') return true;   // v321 異常紀錄本身就是異常
+  if (e.type === 'temp') return e.temp != null && (e.temp >= 39.5 || e.temp < 37.5);   // v383 體溫：偏高或偏低算異常（貓正常約 38–39.2 °C）
   const c = LOG_CFG[e.type]; if (!c) return false;
   return (c.tags ? (e.tags || []).some(t => abnOpt(e.type + '.tags', t)) : false) || (c.picks || []).some(p => e[p.k] && abnOpt(e.type + '.' + p.k, e[p.k])); };
 // 「其他」類型可以自己選圖案（v120，選填欄位 icon）
@@ -193,7 +196,7 @@ async function iconImgOf(file) {
   return cv.toDataURL('image/jpeg', 0.82);
 }
 // 用面板編輯的類型（期間事件與看診等用完整表單）
-const usesSheet = e => !e.isRange && ['diet', 'water', 'stool', 'urine', 'symptom', 'med', 'supp', 'treatment', 'proc', 'scoop', 'nail', 'teeth', 'bath', 'custom', 'other', 'vaccine', 'deworm'].includes(e.type);
+const usesSheet = e => !e.isRange && ['temp', 'diet', 'water', 'stool', 'urine', 'symptom', 'med', 'supp', 'treatment', 'proc', 'scoop', 'nail', 'teeth', 'bath', 'custom', 'other', 'vaccine', 'deworm'].includes(e.type);
 
 /* ---------- 快速記錄面板 ---------- */
 async function openLogSheet({ catId, type = 'diet', date, existing, preset, instant, tabX } = {}) {   // instant、tabX：從體重面板換過來時不播放滑入動畫、標籤列停在同一個位置（v316）
@@ -319,6 +322,9 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
       return;
     }
     if (e.type === 'med') h += pickHTML(picks[0], 'med.route');
+    if (e.type === 'temp') h += `<div class="field" style="margin-top:10px"><span class="muted small">體溫</span>
+      <div class="wentry"><input name="temp" inputmode="decimal" value="${e.temp ?? ''}" placeholder="38.5"><span>°C</span></div>
+      <div class="muted small" style="text-align:center">貓正常體溫約 38–39.2 °C，判讀以獸醫為準</div></div>`;
     if (c.tags) h += `<div class="field lpick"><span class="muted small lphd">${c.tagLabel || '狀況（可複選）'}${optEditBtn(e.type + '.tags')}</span><div class="chips">${optsWith(c.tags, e.tags).map(t =>
       `<button type="button" class="chipbtn tag ${(e.tags || []).includes(t) ? 'on' : ''} ${abnOpt(e.type + '.tags', t) ? 'abn' : ''}" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`;
     if (c.title && !(c.title === '說明' && !e.title)) h += `<label class="field" style="margin-top:10px"><span>${fluid ? '輸液名稱（選填）' : c.title + (c.opt ? '（選填）' : '')}</span><input name="title" value="${esc(e.title || '')}" placeholder="${fluid ? '例如：乳酸林格氏液' : c.titlePh || ''}" autocomplete="off"></label>`;
@@ -342,7 +348,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     if (el('nextDate')) e.nextDate = el('nextDate').value;
     ['part'].forEach(k => { if (el(k)) e[k] = el(k).value.trim(); });
     if (el('durx')) { const v = el('durx').value.trim(); if (v) e.dur = v; else if (!$(`[data-pk="dur"].on`, ov)) e.dur = ''; }
-    if (el('temp') && e.type === 'symptom') e.temp = numOf(el('temp').value);
+    if (el('temp') && (e.type === 'symptom' || e.type === 'temp')) e.temp = numOf(el('temp').value);
   };
   let nextTouched = !!(existing && existing.nextDate);
   const autoNext = () => { const it = vaxItem(e.vaxItem); if (!nextTouched) e.nextDate = it?.months && e.date ? addMonths(e.date, it.months) : ''; };
@@ -424,6 +430,12 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     else if (c?.tags && !e.tags.length && !e.note && !hasMedia && !(c.picks || []).some(p => e[p.k]) && !e.count) return toast('請選擇狀況');
     if ((e.type === 'supp' || e.type === 'proc') && !e.title && !e.kind) return toast(e.type === 'supp' ? '請填名稱或選種類' : '請填名稱或選處置類型');
     if (e.type === 'water' && !(e.value > 0)) return toast('請輸入喝水量');
+    if (e.type === 'temp') {
+      if (e.temp == null) return toast('請輸入體溫');
+      if ((e.temp < 35 || e.temp > 42) && !await askConfirm(`體溫 ${fmtNum(e.temp)} °C 可能有誤，請確認是否正確`, { ok: '數值正確' })) return;
+      if (e.temp >= 39.5) alert('體溫偏高（貓正常約 38–39.2 °C），若同時精神或食慾差，建議就醫。');
+      else if (e.temp < 37.5) alert('體溫偏低（貓正常約 38–39.2 °C），若同時精神差、身體冰冷，建議盡快就醫。');
+    } else if (e.type !== 'symptom') Reflect.deleteProperty(e, 'temp');
     if (isFluid(e)) { if (!(e.value > 0)) return toast('請輸入輸液量'); }
     else if (['diet', 'med', 'custom'].includes(e.type) && !e.title) return toast(`請填${c.title}`);
     if (isVaxType(e.type)) {
