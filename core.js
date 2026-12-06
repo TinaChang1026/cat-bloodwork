@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v414';
+const APP_VER = 'v415';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -1167,8 +1167,8 @@ function askChoice(title, msg, choices) {
 // v404 所有刪除都問兩次（使用者指定）：紅色動作是刪除、移除、清除、清理、捨棄時，按下後再跳「最後確認」；已經自己寫第二次確認的傳 twice: false
 async function askConfirm(msg, opts = {}) {
   const ok = opts.ok || '確定', twice = opts.twice ?? (!!opts.danger && /刪除|移除|清除|清理|捨棄/.test(ok));
-  if (!await askConfirm1(msg, opts)) return false;
-  if (!twice) return true;
+  if (!twice) return askConfirm1(msg, opts);
+  // v415 刪除類只問一次「最後確認」（使用者：不需要前面那個說明，只要最後確認）
   const verb = (ok.match(/永久刪除|刪除|移除|清除|清理|捨棄/) || ['刪除'])[0];
   return askConfirm1(`確定要${verb}嗎？${/永久|清除/.test(ok) || /無法復原/.test(msg) ? '這個動作無法復原。' : ''}`, { title: '最後確認', ok: '確定' + verb, cancel: '不要' + verb, danger: true });
 }

@@ -2776,3 +2776,7 @@ main .btn.danger.delbtn { border: 1px solid var(--line); border-radius: 14px; bo
 /* v414 總覽近期事項、舊的定期事項卡片快到期的字也改成 Apple 系統橘（和 v411 一致） */
 .todo.warn .tdays, .care .cdue.warn, .care.warn .cnext { color: #FF9500; }
 @media (prefers-color-scheme: dark) { .todo.warn .tdays, .care .cdue.warn, .care.warn .cnext { color: #FF9F0A; } }
+
+/* v415 總覽沒有內容的區塊：和紀錄列同樣的圖示＋兩行字，圖示塊淡灰（表示目前沒有東西） */
+.card.ovnone .evi { color: var(--text-2); background: var(--surface-2); }
+.card.ovnone .evrow b { color: var(--text-2); }
