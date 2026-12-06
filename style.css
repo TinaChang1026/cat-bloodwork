@@ -2970,3 +2970,29 @@ small.opt { font-style: normal; font-size: 12px; color: var(--text-2); opacity: 
 .lgrow .lgslide { display: flex; align-items: center; gap: 12px; height: 44px; font-size: 14px; color: var(--text-2); }
 .lgrow .lgslide input { flex: 1; min-width: 0; accent-color: var(--accent); }
 .lgsheet .cbar { margin-top: 8px; }
+
+/* v457 貓咪總覽的清單統一（近期事項、最近異常、最近紀錄、沒有內容的一行）：卡片左右 16px、每列上下 12px、至少 64px 高、圖示 40px、
+   標題 16px 中黑一行、第二行 14px 灰色一行、右邊天數＋按鈕固定 84px 一欄（每列對齊）、列之間細線；沒有內容的卡片和一列一樣高 */
+.card.ovlist { padding: 0 16px; }
+.ovlist .todo, .ovlist .evrow { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 0; border-top: 1px solid var(--line); box-sizing: border-box; }
+.ovlist > .todo:first-child, .ovlist > .evrow:first-child, .ovlist > .tnone:first-child + .evrow { border-top: 0; }
+.ovlist > .tnone + .evrow { border-top: 1px solid var(--line); }
+.ovlist .evi { width: 40px; height: 40px; border-radius: 10px; }
+.ovlist .evi .ic { width: 22px; height: 22px; }
+.ovlist .tmain, .ovlist .evrow > div { flex: 1; min-width: 0; }
+.ovlist .tmain b, .ovlist .evrow b { display: block; font-size: 16px; font-weight: 500; line-height: 1.35; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ovlist .tmain .muted, .ovlist .evrow .muted { font-size: 14px; line-height: 1.4; margin-top: 2px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ovlist .evrow .muted + .muted, .ovlist .evrow .evnote { display: none; }
+.ovlist .todo .tact { flex: none; width: 84px; display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.ovlist .todo .tdays { font-size: 13px; text-align: right; line-height: 1.3; }
+.ovlist .todo .tact .btn { height: 32px; padding: 0; width: 100%; display: flex; align-items: center; justify-content: center; font-size: 14px; border-radius: 16px; }
+.ovlist .tnone { display: flex; align-items: center; min-height: 64px; font-size: 15px; color: var(--text-2); }
+.card.ovline.ovlist { display: flex; align-items: center; min-height: 64px; padding: 0 16px; font-size: 15px; color: var(--text-2); }
+.ovlist .remset .evi { background: var(--surface-2); color: var(--text-2); }
+.ovlist .remset .chevr { flex: none; color: var(--text-2); width: 18px; height: 18px; }
+.ovlist .evrow > div > .badge { display: none; }
+/* v457 每一列（含沒有內容的一行）一律 72px 高：右邊「剩餘 N 天」13px＋按鈕 30px */
+.ovlist .todo, .ovlist .evrow, .ovlist .tnone, .card.ovline.ovlist { min-height: 72px; }
+.ovlist .todo .tact { gap: 2px; }
+.ovlist .todo .tdays { line-height: 16px; }
+.ovlist .todo .tact .btn { height: 30px; border-radius: 15px; }

@@ -312,7 +312,7 @@ function drawMinis(ctx, from) {
   $$('.mchart').forEach(el => { const it = itemByKey(ctx, el.dataset.key); drawChart(el, it, seriesOf(ctx, it.key, from), { compact: true }); });
 }
 // v423 總覽沒有內容的區塊一律一行靠左的灰字（使用者選預覽 C，最近異常 v419 先改）
-const ovLine = t => `<div class="card ovline">${t}</div>`;
+const ovLine = t => `<div class="card ovline ovlist">${t}</div>`;
 async function tabOverview(ctx) {
   const { cat, reports, events } = ctx, t0 = today(), wu = await weightUnit();
   const last = reports.filter(isBloodReport).pop() || reports[reports.length - 1];
@@ -369,21 +369,23 @@ async function tabOverview(ctx) {
   const soon = todo.slice(0, cfg.todoN || 3);   // v305 只列最近幾項（v330 筆數可在設定改）
   const row = x => { const n = daysBetween(t0, x.date);
     return `<div class="todo ${n < 0 ? 'bad' : n <= 3 ? 'warn' : ''}"><span class="evi">${icOf(x.icon)}</span>
-      <div class="tmain"><b>${esc(x.title)}</b><div class="muted small">${fmtDate(x.date)} · ${esc(x.sub)}</div></div>
+      <div class="tmain"><b>${esc(x.title)}</b><div class="muted">${fmtDate(x.date)} · ${esc(x.sub)}</div></div>
       <span class="tact"><span class="tdays">${n < 0 ? `已超過 ${-n} 天` : `剩餘 ${n} 天`}</span>${x.done(n <= 3 ? 'primary' : 'tint')}</span></div>`; };
   // v305 拿掉「＋ 疫苗／＋ 點藥」、「之後還有 N 項」、設定血檢間隔與加入行事曆的說明列；沒有事項時不顯示這一區
-  h += `<div class="sec row-between"><span>近期事項</span><a href="#/cat/${cat.id}/reminders">全部 ›</a></div>
-    ${soon.length ? `<div class="card todos">${soon.map(row).join('')}</div>` : ovLine('目前沒有近期事項')}`;   // v410 沒有事項也顯示標題與說明
+  // v457 每隻貓的提醒設定（血檢、健康檢查、疫苗、點藥、回診、自訂提醒）：近期事項卡片最下面固定一列，標題右邊也是同一個入口
+  const remRow = `<a class="evrow remset" href="#/cat/${cat.id}/reminders"><span class="evi" aria-hidden="true">${ic('bell')}</span><div><b>提醒設定</b><div class="muted">定期血檢、健康檢查、疫苗、點藥、回診、自訂提醒</div></div>${ic('chevr', 'ic-s chevr')}</a>`;
+  h += `<div class="sec row-between"><span>近期事項</span><a href="#/cat/${cat.id}/reminders">提醒設定 ›</a></div>
+    <div class="card todos ovlist">${soon.length ? soon.map(row).join('') : '<div class="tnone">目前沒有近期事項</div>'}${remRow}</div>`;   // v410 沒有事項也顯示標題與說明
   put('todo');
   // v330 最近異常（預設不顯示，設定 → 貓咪首頁 打開）：最近 30 天的異常紀錄
   const abnL = events.filter(e => e.date <= t0 && e.date >= addDays(t0, -30) && isAbnEvent(e)).slice(-3).reverse();
-  h += `<div class="sec row-between"><span>最近異常</span><a href="#/rec?sec=abn&cat=${cat.id}">異常紀錄 ›</a></div>${abnL.length ? `<div class="card">${abnL.map(eventRow).join('')}</div>` : ovLine('最近 30 天沒有異常')}`;
+  h += `<div class="sec row-between"><span>最近異常</span><a href="#/rec?sec=abn&cat=${cat.id}">異常紀錄 ›</a></div>${abnL.length ? `<div class="card ovlist">${abnL.map(eventRow).join('')}</div>` : ovLine('最近 30 天沒有異常')}`;
   put('abn');
   // ④ 重點項目趨勢：v304 移除（趨勢在「紀錄 → 分析」看）
   // ⑤ 最近紀錄（今天的飲食、飲水、尿尿、便便已經在上面）
   const recent = events.filter(e => e.date <= t0 && !(e.date === t0 && !cfg.hidden.includes('today') && todayKeys(cfg.today).some(k => todayMatch(k, e)))).slice(-(cfg.recentN || 3)).reverse();
   h += `<div class="sec row-between"><span>最近紀錄</span><a href="${catURL(cat.id, { tab: 'calendar' })}">日曆 ›</a></div>
-    ${recent.length ? `<div class="card">${recent.map(eventRow).join('')}</div>` : ovLine('還沒有其他紀錄')}`;
+    ${recent.length ? `<div class="card ovlist">${recent.map(eventRow).join('')}</div>` : ovLine('還沒有其他紀錄')}`;
   put('recent');
   h = cfg.order.filter(k => !cfg.hidden.includes(k)).map(k => parts[k] || '').join('');
   return {
