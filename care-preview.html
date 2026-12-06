@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>定期事項排版預覽</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { padding: 16px 16px 60px; max-width: 520px; margin: 0 auto; }
+  h1 { font-size: 20px; font-weight: 500; margin: 8px 0 4px; }
+  .pvnote { color: var(--text-2); font-size: 14px; margin: 0 0 18px; }
+  .pvhd { font-size: 18px; font-weight: 500; margin: 30px 0 4px; }
+  .pvsub { color: var(--text-2); font-size: 13px; margin: 0 0 12px; }
+  .cav { display: inline-grid; place-items: center; border-radius: 50%; color: #fff; font-weight: 500; flex: none; }
+  /* A：標題後面的貓咪標籤 */
+  .ctag { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 2px 8px 2px 2px; border-radius: 999px; background: var(--icon-bg); color: var(--accent-ink); font-size: 13px; font-weight: 400; vertical-align: 2px; }
+  .ctag.sh { padding: 2px 8px; background: color-mix(in srgb, var(--text-2) 14%, transparent); color: var(--text-2); }
+  /* B：圖示右下角小頭像 */
+  .icwrap { position: relative; flex: none; }
+  .icwrap .cav { position: absolute; right: -5px; bottom: -5px; box-shadow: 0 0 0 2px var(--card); }
+  /* C：副標開頭 */
+  .subcat { display: inline-flex; align-items: center; gap: 5px; }
+  /* D：分組標題 */
+  .grp { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 500; margin: 14px 2px 8px; }
+  .grp small { color: var(--text-2); font-size: 13px; font-weight: 400; }
+  /* E：卡片最上面一條 */
+  .ctop { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); margin: -4px 0 10px; }
+</style>
+</head>
+<body>
+<h1>定期事項：顯示是哪隻貓</h1>
+<p class="pvnote">同樣三張卡片：摩卡的點藥、暖暖的點藥、兩隻共用的全盆換砂。往下滑比較 A–E，告訴我選哪一個（也可以混搭，例如「A，但共用不要寫」）。</p>
+<div id="out"></div>
+<script src="icons.js"></script>
+<script>
+const CATS = { m: { n: '摩卡', c: '#f47230' }, w: { n: '暖暖', c: '#257de0' } };
+const av = (k, s) => `<span class="cav" style="width:${s}px;height:${s}px;font-size:${Math.round(s * .5)}px;background:${CATS[k].c}">${CATS[k].n[0]}</span>`;
+const items = [
+  { name: '點藥', ic: 'dropper', cat: 'm', cyc: 30, d: 2, lv: 'warn', next: '2026/12/08', last: '2026/11/08' },
+  { name: '點藥', ic: 'dropper', cat: 'w', cyc: 30, d: 16, lv: '', next: '2026/12/22', last: '2026/11/22' },
+  { name: '全盆換砂', ic: 'scoop', cat: '', cyc: 35, d: 9, lv: '', next: '2026/12/15', last: '2026/11/10' },
+];
+function card(it, v) {
+  const pct = Math.round((it.cyc - it.d) / it.cyc * 100);
+  let icon = `<span class="supic">${ic(it.ic)}</span>`, title = `<b>${it.name}</b>`, sub = `每 ${it.cyc} 天一次`, top = '';
+  if (v === 'A') title = `<div><b style="display:inline">${it.name}</b>` + (it.cat ? `<span class="ctag">${av(it.cat, 18)}${CATS[it.cat].n}</span>` : `<span class="ctag sh">共用</span>`) + '</div>'; if (0) title += it.cat ? `<span class="ctag">${av(it.cat, 18)}${CATS[it.cat].n}</span>` : `<span class="ctag sh">共用</span>`;
+  if (v === 'B') icon = `<span class="icwrap">${icon}${it.cat ? av(it.cat, 22) : ''}</span>`;
+  if (v === 'C') sub = it.cat ? `<span class="subcat">${av(it.cat, 16)}${CATS[it.cat].n}</span> · ${sub}` : `共用 · ${sub}`;
+  if (v === 'E') top = `<div class="ctop">${it.cat ? av(it.cat, 18) + CATS[it.cat].n : '共用（所有貓咪）'}</div>`;
+  return `<div class="card sup care ccard ${it.lv}">${top}
+    <div class="supmain">${icon}<div class="supname">${title}<div class="muted small">${sub}</div></div>
+      <span class="cdue ${it.lv}"><small>剩餘</small><span class="cdv"><b>${it.d}</b><span>天</span></span></span></div>
+    <div class="cprog ${it.lv}"><i style="width:${pct}%"></i></div>
+    <div class="cfoot"><div class="cdates"><div class="cnext">下次 ${it.next}</div><div class="muted small">上次 ${it.last}</div></div>
+      <button type="button" class="cdbtn ${it.lv ? 'due' : ''}">標記完成</button></div></div>`;
+}
+const V = [
+  ['A', '標題後面加貓咪標籤', '頭像＋名字的小標籤接在名稱後面，共用的寫灰色「共用」。'],
+  ['B', '圖示右下角疊小頭像', '最省空間；看頭像顏色與字辨認，共用的不加。'],
+  ['C', '寫在「每 N 天一次」前面', '副標變成「摩卡 · 每 30 天一次」，共用的寫「共用 · …」。'],
+  ['D', '依貓咪分組', '卡片本身不變，上面用貓咪名字分段：摩卡、暖暖、共用。'],
+  ['E', '卡片最上面一行', '卡片頂端一行小字標出貓咪或「共用（所有貓咪）」。'],
+];
+let h = '';
+for (const [v, t, d] of V) {
+  h += `<div class="pvhd">${v}　${t}</div><p class="pvsub">${d}</p>`;
+  if (v === 'D') {
+    for (const k of ['m', 'w', '']) {
+      h += `<div class="grp">${k ? av(k, 24) + CATS[k].n : '共用 <small>所有貓咪</small>'}</div>`;
+      h += items.filter(i => i.cat === k).map(i => card(i, v)).join('');
+    }
+  } else h += items.map(i => card(i, v)).join('');
+}
+document.getElementById('out').innerHTML = h;
+</script>
+</body>
+</html>
