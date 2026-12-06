@@ -433,7 +433,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       <div id="draftbar"></div>
       <div class="ipane autopane">
         <div class="ptitle">自動辨識<small>照片或 PDF 在手機上辨識，不會上傳</small></div>
-        <div class="btn3 btn2 pickrow"><label class="btn dpk">${ic('camera')}${CAM_LABEL}${camInput('class="pick" data-auto="1"')}</label><label class="btn dpk">${ic('clip')}照片或檔案<input type="file" accept="${ACCEPT}" multiple hidden class="pick" data-auto="1"></label></div>
+        <div class="btn3 pickrow">${ocrPickHTML({ cls: 'pick', attrs: 'data-auto="1"', files: 'application/pdf,.pdf,.txt,.csv,text/plain,text/csv' })}</div>
         <div class="hint">可一次選多張。</div>
       </div>
       <div id="prog" hidden></div>

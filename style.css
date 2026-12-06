@@ -3197,3 +3197,6 @@ form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄�
 #toast.busy .pbar i { background: var(--surface); }
 @media (prefers-reduced-motion: reduce) { .spin, .prog .pbar.ind i { animation-duration: 3s; } }
 .prog[hidden], .rsload.prog[hidden] { display: none !important; }
+.otpick { margin-top: 12px; }
+.pedpick { margin-bottom: 8px; }
+.pedpick .btn { min-height: 44px; }

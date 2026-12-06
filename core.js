@@ -913,6 +913,13 @@ function enableReorder(box, onDone, sel = '.ph[data-id]') {
 const VIDEO_MAX_MB = 50, FILE_MAX_MB = 30;
 // v476 所有「拍照」按鈕共用：可以拍照或錄影（使用者要求每個拍照都能自由選），改這裡就全部一起改
 const CAM_ACCEPT = 'image/*,video/*', CAM_LABEL = '拍照或錄影';
+// v484 要辨識（OCR）的地方：拍照｜相簿｜檔案 三個按鈕，不能錄影（使用者要求）；一般附件才用「拍照或錄影」
+function ocrPickHTML({ cls = '', attrs = '', multiple = true, files = 'application/pdf,.pdf', btn = 'btn dpk', icCls = '' } = {}) {
+  const inp = (acc, extra = '') => `<input type="file" accept="${acc}" hidden${cls ? ` class="${cls}"` : ''} ${attrs} ${extra}>`;
+  return `<label class="${btn}">${ic('camera', icCls)}拍照${inp('image/*', 'capture="environment"')}</label>`
+    + `<label class="${btn}">${ic('photo', icCls)}相簿${inp('image/*', multiple ? 'multiple' : '')}</label>`
+    + `<label class="${btn}">${ic('folder', icCls)}檔案${inp(files, multiple ? 'multiple' : '')}</label>`;
+}
 const camInput = (extra = '') => `<input type="file" accept="${CAM_ACCEPT}" capture="environment" hidden ${extra}>`;
 const isVideoFile = f => /^video\//.test(f.type || '') || /\.(mov|mp4|m4v|webm|3gp)$/i.test(f.name || '');
 // 影片封面：取 0.5 秒的畫面做縮圖；讀不到（格式不支援、逾時）就用影片圖示

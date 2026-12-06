@@ -124,7 +124,7 @@ async function viewCatForm(id, q = new URLSearchParams()) {
       im.onclick = () => openAttachment({ kind: vid ? 'video' : 'image', blob: pedPhoto, name: '血統證明' });
       box.append(im);
     }
-    box.insertAdjacentHTML('beforeend', `<div class="pedbtns"><label class="btn sm tint">${ic('camera', 'ic-s')} ${CAM_LABEL}${camInput('class="pedf"')}</label><label class="btn sm tint">${ic('clip', 'ic-s')} 照片或檔案<input type="file" accept="image/*,video/*" hidden class="pedf"></label>${pedPhoto ? `${vid ? '' : `<button type="button" class="btn sm tint" id="pedocr">${ic('viewfinder', 'ic-s')} 自動填入</button>`}<button type="button" class="btn sm tint" id="pedx">${vid ? '移除影片' : '移除照片'}</button>` : ''}</div>
+    box.insertAdjacentHTML('beforeend', `<div class="btn3 pickrow pedpick">${ocrPickHTML({ cls: 'pedf', multiple: false })}</div>${pedPhoto ? `<div class="pedbtns">${vid ? '' : `<button type="button" class="btn sm tint" id="pedocr">${ic('viewfinder', 'ic-s')} 自動填入</button>`}<button type="button" class="btn sm tint" id="pedx">${vid ? '移除影片' : '移除照片'}</button></div>` : ''}
       <div class="pedst" id="pedst" hidden></div>`);
     $$('.pedf').forEach(inp => inp.onchange = async e => {
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -132,7 +132,10 @@ async function viewCatForm(id, q = new URLSearchParams()) {
         if (f.size > VIDEO_MAX_MB * 1048576) return alert(`影片太大（${(f.size / 1048576).toFixed(0)} MB），上限 ${VIDEO_MAX_MB} MB。\n請先在「照片」App 裡剪短，或用較低的錄影畫質。`);
         pedPhoto = new Blob([f], { type: f.type || 'video/quicktime' }); drawPed(); return toast('影片無法辨識，已存成附件');
       }
-      pedPhoto = await compressImage(f, 2400, 0.85); drawPed();
+      // v484 檔案可以選 PDF：第一頁轉成圖片
+      if (isPdf(f)) { progToast('讀取 PDF…'); try { pedPhoto = await pdfPageImage(f); progToast(''); } catch (err) { progToast(''); return alert('PDF 讀取失敗：' + (err.message || err) + '\n第一次使用需要網路下載 PDF 讀取元件。'); } }
+      else pedPhoto = await compressImage(f, 2400, 0.85);
+      drawPed();
       if (await askConfirm('要從這張證明自動填入資料嗎？\n讀到的資料會先列出來，勾選後才會填入。', { ok: '自動填入', cancel: '不用' })) readPed();
     });
     const po = $('#pedocr'); if (po) po.onclick = readPed;

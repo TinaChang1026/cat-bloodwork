@@ -687,21 +687,22 @@ async function viewOcrTest() {
         <option value="auto">和新增報告一樣（設定的引擎，失敗時改用備援）</option>
         ${Object.entries(OCR_ENGINES).map(([k, l]) => `<option value="${k}">只用：${l}</option>`).join('')}</select></label>
       <label class="check"><input type="checkbox" id="otLow"> 省記憶體模式</label>
-      <label class="btn primary block" style="margin-top:12px">${ic('clip', 'ic-s')} 選擇照片或 PDF<input type="file" id="otFile" accept="image/*,application/pdf" hidden></label>
+      <div class="btn3 pickrow otpick">${ocrPickHTML({ attrs: 'data-ot', multiple: false })}</div>
       <div class="otprog" id="otProg" hidden></div>
     </div>
     <div id="otOut"></div>`, { title: '辨識測試', back: '#/settings/diag' });
-  $('#otFile').onchange = async ev => {
+  const otIns = () => $$('#app input[data-ot]');
+  const otRun = async ev => {
     const f = ev.target.files[0]; ev.target.value = '';
     if (!f) return;
     const eng = $('#otEng').value, low = $('#otLow').checked, t0 = Date.now(), steps = [];
     let last = '';
     const prog = (m, p) => { const now = Date.now(), k = String(m).replace(/[\d.]+/g, '#'); if (k !== last) steps.push(`${((now - t0) / 1000).toFixed(1)} 秒　${m}`); last = k; setProgress($('#otProg'), m, p); };
-    $('#otOut').innerHTML = ''; $('#otFile').disabled = true; window.reportBusy = true; setProgress($('#otProg'), '準備中…');
+    $('#otOut').innerHTML = ''; otIns().forEach(x => { x.disabled = true; }); window.reportBusy = true; setProgress($('#otProg'), '準備中…');
     let res = null, err = '';
     try { res = await processFile(f, true, prog, 'blood', low && eng === 'auto' ? 'tess' : eng, low); }
     catch (e) { err = e.message || String(e); }
-    finally { $('#otFile').disabled = false; window.reportBusy = false; setProgress($('#otProg'), ''); }
+    finally { otIns().forEach(x => { x.disabled = false; }); window.reportBusy = false; setProgress($('#otProg'), ''); }
     const sec = ((Date.now() - t0) / 1000).toFixed(1);
     const pr = res?.text ? parseOcrText(res.text, await getItems()) : null;
     const nv = pr ? Object.keys(pr.values).length : 0, nx = res?.text ? parseExtras(res.text).length : 0;
@@ -724,6 +725,7 @@ async function viewOcrTest() {
         <button type="button" class="btn tint block" id="otCopy" style="margin-top:12px">複製結果（不含原始文字）</button></div>`;
     $('#otCopy').onclick = async () => { try { await navigator.clipboard.writeText(report); toast('已複製'); } catch { prompt('長按複製', report); } };
   };
+  otIns().forEach(inp => { inp.onchange = otRun; });
 }
 
 

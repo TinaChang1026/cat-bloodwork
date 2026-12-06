@@ -282,6 +282,17 @@ async function pedOcrText(blob, onProgress) {
   g.drawImage(img, 0, 0, w0, hSrc, 0, 0, c.width, c.height);
   try { const t = await ocrCanvas(c, 'blood', 'tess'); _usedEngine = 'tess'; return t; } finally { c.width = c.height = 0; }
 }
+// v484 PDF 第一頁轉成圖片（血統證明選 PDF 檔時用）
+async function pdfPageImage(file, max = 2400) {
+  const pdfjs = await loadPdfjs();
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const page = await doc.getPage(1), vp1 = page.getViewport({ scale: 1 });
+  const vp = page.getViewport({ scale: Math.min(4, max / Math.max(vp1.width, vp1.height)) });
+  const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  await page.render({ canvasContext: g, viewport: vp }).promise;
+  try { return await canvasToBlob(c, 0.85); } finally { c.width = c.height = 0; doc.destroy && doc.destroy(); }
+}
 const canvasToBlob = (c, q = 0.82) => new Promise(res => c.toBlob(res, 'image/jpeg', q));
 async function compressImage(file, max = 1600, q = 0.82) {
   try { return await canvasToBlob(await imageToCanvas(file, max), q); } catch { return file; }
