@@ -2705,3 +2705,36 @@ main .btn.delbtn { font-size: 17px; min-height: 48px; }
 
 /* v407 頁面最下方的白色刪除按鈕加邊框，和上面卡片完全一樣（1px 分隔線色、圓角 14px），淺色深色都跟著卡片 */
 main .btn.danger.delbtn { border: 1px solid var(--line); border-radius: 14px; box-sizing: border-box; }
+
+/* v408 定期事項：一張大卡片＋細分隔線（使用者選預覽 1），和物品庫存同風格；每項上下 20px 留白 */
+.card.caregrp { padding: 0; overflow: hidden; border-radius: 18px; }
+.caregrp .cghd { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px 14px; border-bottom: 1px solid var(--line); }
+.caregrp .cghd b { font-size: 18px; font-weight: 500; }
+.caregrp .cghd span { font-size: 14px; color: var(--text-2); }
+.caregrp .crow { padding: 20px; position: relative; margin: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+.caregrp .crow + .crow::before { content: ''; position: absolute; top: 0; left: 20px; right: 20px; border-top: 1px solid var(--line); }
+.caregrp .crg { display: grid; grid-template-columns: 48px minmax(0, 1fr) 72px; column-gap: 16px; align-items: center; color: inherit; text-decoration: none; }
+.caregrp .crg.nodays { grid-template-columns: 48px minmax(0, 1fr); }
+.caregrp .crg .supic, .caregrp .crg .supimg { width: 48px; height: 48px; border-radius: 13px; margin: 0; }
+.caregrp .crt { min-width: 0; }
+.caregrp .ctitle, .caregrp .crt > b { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+.caregrp .crt b { font-size: 17px; font-weight: 500; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; display: block; }
+.caregrp .ctitle b { flex: 0 1 auto; }
+.caregrp .ctitle .ctag { flex: none; }
+.caregrp .crsub { font-size: 14px; color: var(--text-2); line-height: 1.4; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.caregrp .crt .sbad { margin-top: 6px; }
+.caregrp .crdays { align-self: stretch; border-left: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; padding-left: 4px; }
+.caregrp .crdays small { font-size: 12px; color: var(--text-2); margin-bottom: 6px; }
+.caregrp .crdays b { font-size: 28px; font-weight: 500; color: var(--accent); -webkit-text-stroke-width: 0; }
+.caregrp .crdays b em { font-style: normal; font-size: 14px; font-weight: 400; color: var(--text-2); margin-left: 3px; }
+.caregrp .crow.warn .crdays b { color: #E8740C; }
+.caregrp .crow.bad .crdays b { color: var(--danger, #d83b3b); }
+.caregrp .crg2 { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; column-gap: 16px; align-items: center; margin-top: 16px; }
+.caregrp .cprog2 { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.caregrp .cprog2 i { display: block; height: 100%; border-radius: 2px; background: var(--accent); }
+.caregrp .crow.warn .cprog2 i { background: #E8B10C; }
+.caregrp .crow.bad .cprog2 i { background: var(--danger, #d83b3b); }
+.caregrp .crow.off { opacity: .6; }
+.caregrp .cdbtn { margin: 0; }
+@media (prefers-color-scheme: dark) { .caregrp .crow.warn .crdays b { color: #FF9F0A; } .caregrp .crow.warn .cprog2 i { background: #FFB340; } }
+.cended .caregrp { margin-top: 8px; }

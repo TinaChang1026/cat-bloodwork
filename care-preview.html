@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>定期事項排版預覽</title>
+<title>快到期顏色預覽</title>
 <style>
 :root{--bg:#f6f5f2;--card:#fff;--line:#e8e7e3;--text:#1c1c1e;--text-2:#6E6E73;--accent:#257de0;--icbg:#e8f1fc;--tint:#e3eefb;--warn:#E8740C;--warnbar:#E8B10C;--track:#ecebe7}
 :root[data-theme=dark]{--bg:#121212;--card:#1C1C1E;--line:#2c2c2e;--text:#F2F2F7;--text-2:#A1A1AA;--accent:#3089E5;--icbg:#1d2a3a;--tint:#1d2a3a;--warn:#FF9F0A;--warnbar:#FFB340;--track:#2c2c2e}
@@ -64,9 +64,19 @@ main{padding:16px 14px}
 .warn .gd .rt b{color:var(--warn)}
 /* 5：A＋C */
 .ge{display:grid;grid-template-columns:48px minmax(0,1fr) 60px;column-gap:16px;align-items:center}
+
+/* 顏色方案（只改快到期＝3 天內） */
+.cA{--warn:#FF9500;--warnbar:#FF9500}:root[data-theme=dark] .cA{--warn:#FF9F0A;--warnbar:#FF9F0A}
+.cB{--warn:var(--accent);--warnbar:var(--accent)}
+.cB .warn .days small,.cD .warn .days small{color:var(--wtag)}
+.cC{--warn:#D9822B;--warnbar:#E9A55C}:root[data-theme=dark] .cC{--warn:#F0A55A;--warnbar:#C98A45}
+.cD{--warn:var(--accent);--warnbar:var(--accent)}
+.wtag{display:inline-block;font-size:11px;line-height:18px;padding:0 7px;border-radius:99px;background:#FFF1E0;color:#C25E00;margin-bottom:5px}
+:root[data-theme=dark] .wtag{background:#3a2a17;color:#FFB060}
+.cB .warn .btn{background:var(--accent);color:#fff}
 </style></head><body>
-<div class="top"><h1><span>定期事項（預覽）</span><span class="th" id="th"><button data-t="light">淺色</button><button data-t="dark">深色</button></span></h1>
-<div class="vs" id="vs"><button data-v="1" class="on">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button></div>
+<div class="top"><h1><span>快到期的顏色</span><span class="th" id="th"><button data-t="light">淺色</button><button data-t="dark">深色</button></span></h1>
+<div class="vs" id="vs"><button data-v="1" class="on">現在</button><button data-v="2">A</button><button data-v="3">B</button><button data-v="4">C</button><button data-v="5">D</button></div>
 <div class="desc" id="desc"></div></div>
 <main id="m"></main>
 <div class="fab">＋ 新增事項</div>
@@ -86,17 +96,13 @@ const md=s=>s.slice(5);
 const ring=(d,size,inner)=>{const sw=size>=60?5:4.5,r=size/2-sw/2-1,c=2*Math.PI*r,col=d.left<=3?'var(--warnbar)':'var(--accent)';return `<div class="ring" style="width:${size}px;height:${size}px"><svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--track)" stroke-width="${sw}"/><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${c*(100-d.pct)/100} ${c}"/></svg><div class="n">${inner}</div></div>`};
 const head=`<div class="ghd"><b>定期事項</b><span>共 ${D.length} 項</span></div>`;
 const txt=(d,short)=>`<div style="min-width:0"><div class="nm"><span class="t">${d.n}</span>${tag(d)}</div><div class="sub">每 ${d.every} 天 · 下次 ${md(d.next)}</div></div>`;
+const R=(cls,tagged)=>`<div class="${cls}"><div class="card">${head}${D.map(d=>`<div class="row${W(d)}"><div class="ga"><div class="icb">${ic(d.i)}</div>${txt(d)}<div class="days">${tagged&&d.left<=3?'<span class="wtag">快到了</span>':'<small>剩餘</small>'}<b>${d.left}<em>天</em></b></div></div><div class="ga2"><span></span><div class="bar"><i style="width:${d.pct}%"></i></div><button class="btn">標記完成</button></div></div>`).join('')}</div></div>`;
 const V={
-'1':['A 寬鬆版：一張大卡片，每項上下多留白（20px）。第一列圖示｜名稱＋每 N 天 · 下次｜剩餘天數（左邊細線），第二列進度條從文字下方開始、和「標記完成」同一行。',
- ()=>`<div class="card">${head}${D.map(d=>`<div class="row${W(d)}"><div class="ga"><div class="icb">${ic(d.i)}</div>${txt(d)}<div class="days"><small>剩餘</small><b>${d.left}<em>天</em></b></div></div><div class="ga2"><span></span><div class="bar"><i style="width:${d.pct}%"></i></div><button class="btn">標記完成</button></div></div>`).join('')}</div>`],
-'2':['A 極簡版：不放進度條，第二列只有右邊的「標記完成」；剩餘天數右邊沒有分隔線，整體最乾淨，留白最多。',
- ()=>`<div class="card">${head}${D.map(d=>`<div class="row${W(d)}"><div class="ga" style="grid-template-columns:48px minmax(0,1fr) 64px"><div class="icb">${ic(d.i)}</div>${txt(d)}<div class="days" style="border:0"><small>剩餘</small><b>${d.left}<em>天</em></b></div></div><div class="ga3"><span class="nx">${d.left<=3?'快到期了':''}</span><button class="btn">標記完成</button></div></div>`).join('')}</div>`],
-'3':['C 寬鬆版：左邊圓環（進度＋剩餘天數，60px），中間名稱＋每 N 天 · 下次，右邊「標記完成」。一項一列、上下多留白，最省空間。',
- ()=>`<div class="card">${head}${D.map(d=>`<div class="row${W(d)}"><div class="gc">${ring(d,60,`<b>${d.left}</b><small>天</small>`)}${txt(d,1)}<button class="btn">標記完成</button></div></div>`).join('')}</div>`],
-'4':['C＋圖示：圓環裡面放事項圖示（看得出是什麼事），右邊大字剩餘天數；「標記完成」在下一列靠右。',
- ()=>`<div class="card">${head}${D.map(d=>`<div class="row${W(d)}"><div class="gd">${ring(d,56,ic(d.i))}${txt(d)}<div class="rt"><small>剩餘</small><b>${d.left}</b><em>天</em></div></div><div class="ga3" style="padding-left:72px"><span></span><button class="btn">標記完成</button></div></div>`).join('')}</div>`],
-'5':['A＋C 混合：左邊圖示（同物品庫存），右邊小圓環顯示剩餘天數與進度，取代進度條；「標記完成」在下一列靠右。',
- ()=>`<div class="card">${head}${D.map(d=>`<div class="row${W(d)}"><div class="ge"><div class="icb">${ic(d.i)}</div>${txt(d)}${ring(d,56,`<b>${d.left}</b><small>天</small>`)}</div><div class="ga3"><span></span><button class="btn">標記完成</button></div></div>`).join('')}</div>`],
+'1':['現在：快到期（3 天內）數字暗橘、進度條芥末黃。',()=>R('',0)],
+'2':['A Apple 橘：數字和進度條都用 iOS 系統的橘色（同一個顏色），比較鮮明一致，深色模式用 iOS 深色版的橘。',()=>R('cA',0)],
+'3':['B 不用黃色：數字和進度條維持藍色，只把「標記完成」變成藍底白字、上方「剩餘」變橘字提醒；整頁只有藍色系，最乾淨。',()=>R('cB',0)],
+'4':['C 柔和琥珀：數字用溫暖的琥珀橘、進度條淡一點的同色系，和米色底比較搭，不刺眼。',()=>R('cC',0)],
+'5':['D 小標籤：數字與進度條維持藍色，「剩餘」換成淡橘底的「快到了」小標籤；只在需要注意的地方點一下顏色。',()=>R('cD',1)],
 };
 let cur='1';
 function show(v){cur=v;document.querySelectorAll('#vs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));document.getElementById('desc').textContent=V[v][0];document.getElementById('m').innerHTML=V[v][1]();}

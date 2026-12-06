@@ -32,7 +32,7 @@ async function badgeOn() {
 const PREF_DEF = {
   homeCfg: { order: ['stats', 'attn', 'today', 'todo', 'abn', 'recent'], hidden: ['abn'], todoN: 3, recentN: 3, today: ['diet', 'water', 'urine', 'stool'] },
   calCfg: { weekStart: 0, mark: 'dot', show: ['abn', 'med', 'plan', 'daily', 'item'], month: true, legend: true },
-  careView: { prog: true, last: true, next: true, days: true },
+  careView: { prog: true, last: false, next: true, days: true },
   supPrefs: { expDays: 30, sort: 'status' },
 };
 const HOME_SECS = { stats: '最新體重｜最近檢驗', attn: '需注意的項目', today: '今日紀錄', todo: '近期事項', abn: '最近異常', recent: '最近紀錄' };

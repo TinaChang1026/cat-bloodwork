@@ -566,52 +566,38 @@ function careTitle(s) {
     : ids.map(id => { const c = CARE_CATS.find(x => x.id === id); return `<span class="ctag">${avatarHTML(c, 18)}${esc(c.name)}</span>`; }).join('');
   return `<div class="ctitle">${nm}${tags}</div>`;
 }
-function careCard(s) {
-  if (careOff(s) || careTimes(s)) return careCard2(s);
-  const nx = nextCycle(s), st = supplyStatus(s), d = nx ? daysBetween(today(), nx) : null;
-  const cv = typeof PREFS !== 'undefined' ? PREFS.careView : { prog: true, last: true, next: true, days: true };   // v330 卡片顯示偏好
-  const passed = Math.max(0, daysBetween(s.lastDone || s.date || today(), today())), cyc = +s.cycleDays || 0;
-  const pct = cyc ? Math.min(100, passed / cyc * 100) : 0;
-  const lv = d == null ? '' : d < 0 ? 'bad' : d <= 3 ? 'warn' : '';
-  const stock = numOf(s.stock);
-  // 剩餘天數：還有幾天（藍）、3 天內含今天＝剩餘 0 天（橘）、已超過（紅）
-  const [dl, dv] = d == null ? ['', ''] : d < 0 ? ['已超過', `<b>${-d}</b><span>天</span>`] : ['剩餘', `<b>${d}</b><span>天</span>`];
-  const info = [
-    stock != null ? `備品剩 ${fmtNum(stock)} ${esc(s.unit || '')}` : '',
-  ].filter(Boolean).join(' · ');
-  const other = st.filter(x => x.icon !== 'cycle');
-  return `<div class="card sup care ccard ${lv}" data-id="${s.id}">
-    <a class="supmain" href="#/supply/${s.id}/edit">${supIcon(s)}
-      <div class="supname">${careTitle(s)}<div class="muted small">每 ${fmtNum(s.cycleDays)} 天一次${s.sched === 'plan' ? ' · 照原定排程' : ''}${s.endDate ? ` · 到 ${sDate(s.endDate)}` : ''}</div></div>
-      ${dv && cv.days ? `<span class="cdue ${lv}"><small>${dl}</small><span class="cdv">${dv}</span></span>` : ''}</a>
-    ${cv.prog ? `<div class="cprog ${lv}"><i style="width:${pct.toFixed(0)}%"></i></div>` : ''}
-    <div class="cfoot"><div class="cdates">
-        ${nx && cv.next ? `<div class="cnext">下次 ${sDate(nx)}${cv.days ? '' : ` · ${dueTxt(nx)}`}</div>` : ''}
-        ${s.lastDone && cv.last ? `<div class="muted small">上次 ${sDate(s.lastDone)}${s.lastUsed ? ` · 用了 ${esc(s.lastUsed.name)} ${fmtNum(s.lastUsed.qty)}${s.lastUsed.unit ? ' ' + esc(s.lastUsed.unit) : ''}` : ''}</div>` : ''}
-        ${info ? `<div class="muted small">${info}</div>` : ''}
-        ${other.length ? `<div class="sbad">${badgesHTML(other)}</div>` : ''}</div>
-      <button type="button" class="cdbtn ${lv ? 'due' : ''}" data-act="done">標記完成</button></div>
+// v408 定期事項排版（使用者從預覽選 1）：一張大卡片＋細分隔線，和物品庫存同一個風格。
+// 每一項：第一列 圖示｜名稱＋貓咪、「每 N 天 · 下次 12/15」｜剩餘天數（左邊細線）；第二列 進度條（從文字下方開始）｜標記完成
+const careMD = d => d ? d.slice(5).replace('-', '/') : '';
+function careRow(s) {
+  const cv = typeof PREFS !== 'undefined' ? PREFS.careView : { prog: true, last: false, next: true, days: true };
+  const st = supplyStatus(s), off = careOff(s), ct = careTimes(s) && !off ? careToday(s) : null;
+  let lv = '', sub, right = '', pct = null, last = '', btn;
+  if (off || ct) {
+    lv = off ? '' : st.some(x => x.lv === 'bad') ? 'bad' : st.some(x => x.lv === 'warn') ? 'warn' : '';
+    sub = off ? (careEnded(s) ? `${sDate(s.endDate)} 結束` : '已暫停，不會提醒') : `每天 ${ct.times.length} 次 · ${ct.next ? '下一次 ' + ct.next : '今天都完成了'}`;
+    right = off ? `<small>${careEnded(s) ? '已結束' : '已暫停'}</small>` : `<small>今天</small><b>${ct.done}<em>/${ct.times.length}</em></b>`;
+    if (ct) pct = Math.min(1, ct.done / ct.times.length) * 100;
+    btn = careEnded(s) ? '' : off ? `<button type="button" class="cdbtn" data-act="resume">恢復提醒</button>` : `<button type="button" class="cdbtn ${lv ? 'due' : ''}" data-act="done">標記完成</button>`;
+  } else {
+    const nx = nextCycle(s), d = nx ? daysBetween(today(), nx) : null, cyc = +s.cycleDays || 0;
+    lv = d == null ? '' : d < 0 ? 'bad' : d <= 3 ? 'warn' : '';
+    sub = [`每 ${fmtNum(s.cycleDays)} 天`, nx && cv.next ? `下次 ${careMD(nx)}` : '', s.endDate ? `到 ${careMD(s.endDate)}` : ''].filter(Boolean).join(' · ');
+    if (d != null) right = d < 0 ? `<small>已超過</small><b>${-d}<em>天</em></b>` : `<small>剩餘</small><b>${d}<em>天</em></b>`;
+    if (cyc) pct = Math.min(100, Math.max(0, daysBetween(s.lastDone || s.date || today(), today())) / cyc * 100);
+    if (cv.last && s.lastDone) last = `上次 ${sDate(s.lastDone)}${s.lastUsed ? ` · 用了 ${esc(s.lastUsed.name)} ${fmtNum(s.lastUsed.qty)}${s.lastUsed.unit ? ' ' + esc(s.lastUsed.unit) : ''}` : ''}`;
+    btn = `<button type="button" class="cdbtn ${lv ? 'due' : ''}" data-act="done">標記完成</button>`;
+  }
+  const other = st.filter(x => x.icon !== 'cycle' && !off);
+  const showDays = right && (cv.days || off || ct);
+  return `<div class="sup care crow ${lv} ${off ? 'off' : ''}" data-id="${s.id}">
+    <a class="crg ${showDays ? '' : 'nodays'}" href="#/supply/${s.id}/edit">${supIcon(s)}
+      <div class="crt">${careTitle(s)}<div class="crsub">${esc(sub)}</div>${last ? `<div class="crsub">${last}</div>` : ''}${other.length ? `<div class="sbad">${badgesHTML(other)}</div>` : ''}</div>
+      ${showDays ? `<span class="crdays">${right}</span>` : ''}</a>
+    ${btn || (pct != null && cv.prog) ? `<div class="crg2"><span></span>${pct != null && cv.prog ? `<div class="cprog2"><i style="width:${pct.toFixed(0)}%"></i></div>` : '<span></span>'}${btn || ''}</div>` : ''}
   </div>`;
 }
-
-// v324 每天多次、暫停、已結束的卡片
-function careCard2(s) {
-  const ct = careToday(s), off = careOff(s), st = supplyStatus(s);
-  const lv = off ? '' : st.some(x => x.lv === 'bad') ? 'bad' : st.some(x => x.lv === 'warn') ? 'warn' : '';
-  const freq = ct ? `每天 ${ct.times.length} 次 · ${ct.times.join('、')}` : `每 ${fmtNum(s.cycleDays)} 天一次`;
-  const right = off ? `<span class="cdue off"><small>${careEnded(s) ? '已結束' : '已暫停'}</small></span>`
-    : `<span class="cdue ${lv}"><small>今天</small><span class="cdv"><b>${ct.done}</b><span>/${ct.times.length} 次</span></span></span>`;
-  const line = off ? (careEnded(s) ? `${sDate(s.endDate)} 結束` : '暫停中，不會提醒')
-    : ct.next ? `下一次 ${ct.next}` : `今天都完成了 · 明天 ${ct.times[0]}`;
-  return `<div class="card sup care ccard ${lv} ${off ? 'off' : ''}" data-id="${s.id}">
-    <a class="supmain" href="#/supply/${s.id}/edit">${supIcon(s)}
-      <div class="supname">${careTitle(s)}<div class="muted small">${freq}</div></div>${right}</a>
-    ${off ? '' : `<div class="cprog ${lv}"><i style="width:${(Math.min(1, ct.done / ct.times.length) * 100).toFixed(0)}%"></i></div>`}
-    <div class="cfoot"><div class="cdates"><div class="cnext">${line}</div>
-        ${s.lastDone ? `<div class="muted small">上次 ${sDate(s.lastDone)}</div>` : ''}</div>
-      ${careEnded(s) ? '' : off ? `<button type="button" class="cdbtn" data-act="resume">恢復提醒</button>` : `<button type="button" class="cdbtn ${lv ? 'due' : ''}" data-act="done">標記完成</button>`}</div>
-  </div>`;
-}
+const careGroup = (title, list) => `<div class="card caregrp"><div class="cghd"><b>${title}</b><span>共 ${list.length} 項</span></div>${list.map(careRow).join('')}</div>`;
 
 async function viewSupplies(q) {
   const [all, cats, catLow, tagLow, brandLow] = await Promise.all([dbAll('supplies'), dbAll('cats'), getCatLow(), getTagLow(), getBrandLow()]);
@@ -686,7 +672,7 @@ async function viewSupplies(q) {
   } else {
     const all2 = careAll.filter(mine).sort((a, b) => (nextCycle(a) || (a.paused ? '9998' : '9999')).localeCompare(nextCycle(b) || (b.paused ? '9998' : '9999')) || a.name.localeCompare(b.name, 'zh-Hant'));
     const list = all2.filter(x => !careEnded(x)), ended = all2.filter(careEnded);
-    h += list.length ? list.map(careCard).join('') + (ended.length ? `<details class="cended"><summary class="muted small">已結束（${ended.length}）</summary>${ended.map(careCard).join('')}</details>` : '') : ended.length ? `<details class="cended" open><summary class="muted small">已結束（${ended.length}）</summary>${ended.map(careCard).join('')}</details>` : `<div class="empty"><div class="big">${ic('cycle')}</div>還沒有定期事項<br>例如全盆換砂、換飲水機濾心，<br>時間到了會提醒</div>`;
+    h += list.length ? careGroup('定期事項', list) + (ended.length ? `<details class="cended"><summary class="muted small">已結束（${ended.length}）</summary>${careGroup('已結束', ended)}</details>` : '') : ended.length ? `<details class="cended" open><summary class="muted small">已結束（${ended.length}）</summary>${careGroup('已結束', ended)}</details>` : `<div class="empty"><div class="big">${ic('cycle')}</div>還沒有定期事項<br>例如全盆換砂、換飲水機濾心，<br>時間到了會提醒</div>`;
     h += `<p class="muted small" style="text-align:center">疫苗及點藥請到各隻貓咪的總覽管理</p>`;
     h += `<a class="fab" href="#/supply/new?t=care">＋ 新增事項</a>`;
   }
