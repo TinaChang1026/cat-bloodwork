@@ -512,6 +512,16 @@ function stockRow(s, catsById, ttot = {}, btot = {}) {
   </div>`;
 }
 
+// v352 定期事項卡片標出是哪隻貓（使用者從預覽選 A：名稱後面頭像＋名字小標籤；共用寫灰色「共用」；只有一隻貓時不顯示）
+let CARE_CATS = [];
+function careTitle(s) {
+  const nm = `<b>${esc(s.name)}</b>`;
+  if (CARE_CATS.length < 2) return nm;
+  const ids = (s.catIds || []).filter(id => CARE_CATS.some(c => c.id === id));
+  const tags = !ids.length || ids.length >= CARE_CATS.length ? `<span class="ctag sh">共用</span>`
+    : ids.map(id => { const c = CARE_CATS.find(x => x.id === id); return `<span class="ctag">${avatarHTML(c, 18)}${esc(c.name)}</span>`; }).join('');
+  return `<div class="ctitle">${nm}${tags}</div>`;
+}
 function careCard(s) {
   if (careOff(s) || careTimes(s)) return careCard2(s);
   const nx = nextCycle(s), st = supplyStatus(s), d = nx ? daysBetween(today(), nx) : null;
@@ -528,7 +538,7 @@ function careCard(s) {
   const other = st.filter(x => x.icon !== 'cycle');
   return `<div class="card sup care ccard ${lv}" data-id="${s.id}">
     <a class="supmain" href="#/supply/${s.id}/edit">${supIcon(s)}
-      <div class="supname"><b>${esc(s.name)}</b><div class="muted small">每 ${fmtNum(s.cycleDays)} 天一次${s.sched === 'plan' ? ' · 照原定排程' : ''}${s.endDate ? ` · 到 ${sDate(s.endDate)}` : ''}</div></div>
+      <div class="supname">${careTitle(s)}<div class="muted small">每 ${fmtNum(s.cycleDays)} 天一次${s.sched === 'plan' ? ' · 照原定排程' : ''}${s.endDate ? ` · 到 ${sDate(s.endDate)}` : ''}</div></div>
       ${dv && cv.days ? `<span class="cdue ${lv}"><small>${dl}</small><span class="cdv">${dv}</span></span>` : ''}</a>
     ${cv.prog ? `<div class="cprog ${lv}"><i style="width:${pct.toFixed(0)}%"></i></div>` : ''}
     <div class="cfoot"><div class="cdates">
@@ -551,7 +561,7 @@ function careCard2(s) {
     : ct.next ? `下一次 ${ct.next}` : `今天都完成了 · 明天 ${ct.times[0]}`;
   return `<div class="card sup care ccard ${lv} ${off ? 'off' : ''}" data-id="${s.id}">
     <a class="supmain" href="#/supply/${s.id}/edit">${supIcon(s)}
-      <div class="supname"><b>${esc(s.name)}</b><div class="muted small">${freq}</div></div>${right}</a>
+      <div class="supname">${careTitle(s)}<div class="muted small">${freq}</div></div>${right}</a>
     ${off ? '' : `<div class="cprog ${lv}"><i style="width:${(Math.min(1, ct.done / ct.times.length) * 100).toFixed(0)}%"></i></div>`}
     <div class="cfoot"><div class="cdates"><div class="cnext">${line}</div>
         ${s.lastDone ? `<div class="muted small">上次 ${sDate(s.lastDone)}</div>` : ''}</div>
@@ -562,6 +572,7 @@ function careCard2(s) {
 async function viewSupplies(q) {
   const [all, cats, catLow, tagLow, brandLow] = await Promise.all([dbAll('supplies'), dbAll('cats'), getCatLow(), getTagLow(), getBrandLow()]);
   const catsById = Object.fromEntries(cats.map(c => [c.id, c]));
+  CARE_CATS = sortCats(cats);
   const tab = q.get('tab') === 'care' ? 'care' : 'stock', showDone = q.get('done') === '1', forCat = q.get('cat') || '', forKind = q.get('k') || '', forBrand = q.get('b') || '';
   const url = ch => '#/supplies?' + new URLSearchParams(Object.entries({ tab, done: showDone ? '1' : '', cat: forCat, k: forKind, b: forBrand, ...ch }).filter(([, v]) => v && v !== 'stock')).toString();
   const mine = s => !forCat || !(s.catIds || []).length || (s.catIds || []).includes(forCat);
