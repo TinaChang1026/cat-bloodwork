@@ -370,7 +370,7 @@ async function tabOverview(ctx) {
   const row = x => { const n = daysBetween(t0, x.date);
     return `<div class="todo ${n < 0 ? 'bad' : n <= 3 ? 'warn' : ''}"><span class="evi">${icOf(x.icon)}</span>
       <div class="tmain"><b>${esc(x.title)}</b><div class="muted small">${fmtDate(x.date)} · ${esc(x.sub)}</div></div>
-      <span class="tact"><span class="tdays">${n < 0 ? `已超過 ${-n} 天` : n === 0 ? '今天' : `${n} 天後`}</span>${x.done(n <= 3 ? 'primary' : 'tint')}</span></div>`; };
+      <span class="tact"><span class="tdays">${n < 0 ? `已超過 ${-n} 天` : `剩餘 ${n} 天`}</span>${x.done(n <= 3 ? 'primary' : 'tint')}</span></div>`; };
   // v305 拿掉「＋ 疫苗／＋ 點藥」、「之後還有 N 項」、設定血檢間隔與加入行事曆的說明列；沒有事項時不顯示這一區
   h += `<div class="sec row-between"><span>近期事項</span><a href="#/supplies?tab=care">管理 ›</a></div>
     ${soon.length ? `<div class="card todos">${soon.map(row).join('')}</div>` : ovEmpty('calendar', '目前沒有近期事項', '定期事項、疫苗、回診快到時會列在這裡')}`;   // v410 沒有事項也顯示標題與說明
