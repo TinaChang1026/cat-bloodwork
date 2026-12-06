@@ -2930,3 +2930,8 @@ small.opt { font-style: normal; font-size: 12px; color: var(--text-2); opacity: 
 .callegend.lg-grid4, .callegend.lg-center4 { justify-content: space-between; column-gap: 0; padding: 0 var(--lggap, 14px); }
 .lgslide { display: flex; align-items: center; gap: 12px; padding-top: 4px; font-size: 14px; color: var(--text-2); }
 .lgslide input { flex: 1; min-width: 0; accent-color: var(--accent); }
+
+/* v446 首頁貓咪卡片：名字 18px，上方留白 12px、下方 14px；搜尋框放大鏡往上 1px */
+.cr-name { font-size: 18px; }
+.catrow { padding-top: 12px; padding-bottom: 14px; }
+.srentry > svg.ic { position: relative; top: -1px; }
