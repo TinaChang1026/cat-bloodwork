@@ -2841,3 +2841,8 @@ main .btn.danger.delbtn { border: 1px solid var(--line); border-radius: 14px; bo
 .xkinds summary > svg { width: 16px; height: 16px; color: var(--text-2); flex: none; transition: transform .2s; }
 .xkinds details[open] > summary > svg { transform: rotate(180deg); }
 .xkinds details .chips { padding: 2px 0 14px; }
+
+/* v432 列表名稱一行：貓咪標籤接在名稱後面（和定期事項一樣），名稱太長以「…」截斷 */
+.vmain .vttl { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.vmain .vttl > b { flex: 0 1 auto; min-width: 2.5em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vmain .vttl > .ctag { flex: none; }

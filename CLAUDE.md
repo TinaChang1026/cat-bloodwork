@@ -960,6 +960,8 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
 
 → v431 預覽工具（app 畫面沒有改變）：新增 preview.html（排版統一預覽，切換「現在／修改後」、淺色／深色）、demo.html（用真的 app 程式＋示範資料畫出畫面；由 index.html 產生，主要差別是 localStorage 換成記憶體、資料庫用 `catlab-preview-0/1`、不註冊 Service Worker、不跑啟動提醒）、demo-seed.js（示範資料；開始前檢查資料庫名稱一定是 catlab-preview- 開頭、localStorage 已換掉，否則停止，**絕不會清到真的資料**）、pv-after.css／pv-after.js（「修改後」的樣式，只在 demo.html?pv=1 載入）。db.js 的 `DB_NAME` 改成可由 `window.CATLAB_DB` 指定（只有 demo.html 會設）。**之後改 index.html 的載入順序時，demo.html 要重新產生。** 使用者選定後把修改正式寫進 app，預覽檔案可以留著給之後的預覽用。測試：本機 Chromium 模擬 iPhone：預覽頁 8 個畫面 × 現在／修改後都畫得出來、面板自動打開、正式 index.html 不受影響，無 JS 錯誤。
 
+→ v432 文件列表（貓咪選「全部」時）：貓咪標籤接在文件名稱後面同一行，樣式和定期事項一樣（淡藍底頭像＋名字 `.ctag`），名稱太長以「…」截斷、標籤固定顯示；選一隻貓時名稱也只顯示一行（使用者要求，docs.js `.vttl`，style.css 最下方）。測試：本機 Chromium 模擬 iPhone（demo.html 示範資料），All 模式的長名稱文件一行、標籤在名稱後面，無 JS 錯誤。尚未在真機確認。
+
 ## 目前待辦／已知限制
 
 - 設計重新規劃（v86 起，使用者選定）：①導覽五個選單（v86 完成）→ 按鈕規則統一（v87 完成）→ ②就醫精簡版（費用、下次回診、同一天的報告）→ ③日曆所有貓咪一起看、提醒、匯入 iPhone 日曆。

@@ -27,7 +27,7 @@ async function viewDocs(cats, cur, head) {
     if (y !== year) { if (year) h += '</div>'; year = y; h += `<div class="sec">${y || '沒有日期'}</div><div class="card vcard">`; }
     const c = byId[r.catId];
     h += `<a class="vrow" href="#/doc/${encodeURIComponent(r.id)}?from=${encodeURIComponent(here)}"><div class="vdate"><b>${r.date ? fmtMD(r.date) : '—'}</b></div>
-      <div class="vmain"><b>${esc(r.title || '文件')}</b>${cur === 'all' ? ` <span class="catchip">${avatarHTML(c, 20)}${esc(c.name)}</span>` : ''}
+      <div class="vmain"><div class="vttl"><b>${esc(r.title || '文件')}</b>${cur === 'all' ? `<span class="ctag">${avatarHTML(c, 18)}${esc(c.name)}</span>` : ''}</div>
         ${r.note ? `<div class="muted small clamp1">${esc(r.note)}</div>` : ''}
         ${nMedia[r.id] ? `<div class="muted small">${ic('clip', 'ic-s')} ${nMedia[r.id]} 個附件</div>` : ''}</div>
       <span class="setchev">${ic('chev')}</span></a>`;
