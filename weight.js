@@ -1,30 +1,18 @@
 'use strict';
 /* ================= 體重 ================= */
-// v355 體重單位：預設 kg，記錄體重時選（kg／g／lb／自訂），選的單位記在 kv weightUnit（字串，或自訂 { label, g }＝1 單位幾公克）
-// 舊的 'jin'（台斤）已拿掉，讀到時當成 kg；體重一律存 kg
+// v356 體重單位只有 kg／g（預設 kg），記錄體重時選，選的單位記在 kv weightUnit；舊的 jin、lb、自訂單位讀到時當成 kg；體重一律存 kg
 const W_UNITS = {
   kg: { label: 'kg', from: kg => kg, to: v => v, dp: 2 },
   g: { label: 'g', from: kg => kg * 1000, to: v => v / 1000, dp: 0 },
-  lb: { label: 'lb', from: kg => kg / 0.45359237, to: v => v * 0.45359237, dp: 2 },
 };
-const validWCustom = v => v && typeof v === 'object' && typeof v.label === 'string' && v.label.trim() && +v.g > 0 && +v.g < 1e6;
-function setWCustom(v) {
-  if (!validWCustom(v)) { delete W_UNITS.c; return; }
-  const g = +v.g;
-  W_UNITS.c = { label: v.label.trim(), from: kg => kg * 1000 / g, to: x => x * g / 1000, dp: g >= 100 ? 2 : g >= 1 ? 1 : 0, raw: { label: v.label.trim(), g } };
-}
 let _wUnit = null;
 async function weightUnit() {
-  if (!_wUnit) {
-    const v = await dbGet('kv', 'weightUnit').catch(() => null);
-    if (validWCustom(v)) { setWCustom(v); _wUnit = 'c'; }
-    else _wUnit = typeof v === 'string' && W_UNITS[v] && v !== 'c' ? v : 'kg';
-  }
+  if (!_wUnit) { const v = await dbGet('kv', 'weightUnit').catch(() => null); _wUnit = v === 'g' ? 'g' : 'kg'; }
   return W_UNITS[_wUnit] ? _wUnit : 'kg';
 }
 async function saveWeightUnit(u) {
   _wUnit = u;
-  await dbPut('kv', u === 'c' ? W_UNITS.c.raw : u, 'weightUnit');
+  await dbPut('kv', u, 'weightUnit');
 }
 const wFmt = (kg, u) => W_UNITS[u].from(+kg).toFixed(W_UNITS[u].dp);
 
@@ -138,11 +126,6 @@ async function openWeightSheet(catId, existing, stay = false, { date, instant, t
     <div class="field" style="margin-top:10px"><span class="muted small">體重</span>
       <div class="wentry small"><input name="v" inputmode="decimal" autocomplete="off" placeholder="0${U.dp ? '.' + '0'.repeat(U.dp) : ''}" value="${existing ? wFmt(existing.value, u) : ''}" aria-label="體重"><span id="wul">${U.label}</span></div>
       <div class="wunits" id="wunits"></div>
-      <div class="wcust" id="wcust" hidden>
-        <div class="grid2"><label class="field" style="margin:0"><span>單位名稱</span><input name="cul" autocomplete="off" maxlength="8" placeholder="例如：oz"></label>
-          <label class="field" style="margin:0"><span>1 單位＝幾公克</span><input name="cug" inputmode="decimal" autocomplete="off" placeholder="例如：28.35"></label></div>
-        <div class="btnrow" style="margin-top:8px"><button type="button" class="btn sm" data-a="cucancel">取消</button><button type="button" class="btn sm tint" data-a="cuok">使用這個單位</button></div>
-      </div>
       <div class="muted small" id="whint" style="text-align:center;min-height:1.4em"></div></div>
     <label class="field" style="margin-top:10px"><span>體溫（選填）</span><input name="temp" inputmode="decimal" value="${existing?.temp ?? ''}" placeholder="例如：38.5（°C）"></label>
     <label class="field" style="margin-top:10px"><span>備註</span><textarea name="note" class="autogrow note1" rows="1" placeholder="選填，例如：飯前量">${esc(existing?.note || '')}</textarea></label>
@@ -155,11 +138,9 @@ async function openWeightSheet(catId, existing, stay = false, { date, instant, t
   else requestAnimationFrame(() => ov.classList.add('on'));
   const f = $('form', ov), vin = f.elements.v;
   wireTimeField(f);
-  // v355 單位：kg｜g｜lb｜自訂，換單位時已輸入的數字跟著換算
+  // 單位：kg｜g，換單位時已輸入的數字跟著換算
   const drawUnits = () => {
-    $('#wunits', ov).innerHTML = ['kg', 'g', 'lb'].map(k => `<button type="button" data-wu="${k}" class="${k === u ? 'on' : ''}">${W_UNITS[k].label}</button>`).join('')
-      + (W_UNITS.c ? `<button type="button" data-wu="c" class="${u === 'c' ? 'on' : ''}">${esc(W_UNITS.c.label)}</button>` : '')
-      + `<button type="button" data-wu="new" class="wuadd">${ic('compose', 'ic-s')}自訂</button>`;
+    $('#wunits', ov).innerHTML = ['kg', 'g'].map(k => `<button type="button" data-wu="${k}" class="${k === u ? 'on' : ''}">${W_UNITS[k].label}</button>`).join('');
   };
   const useUnit = nu => {
     const n = numOf(vin.value.replace(/，/g, '.'));
@@ -194,29 +175,7 @@ async function openWeightSheet(catId, existing, stay = false, { date, instant, t
       return openLogSheet(ex ? { catId: cur, date: d, type: 'custom', preset: { title: ex.label, icon: ex.icon }, instant: true, tabX: x } : { catId: cur, date: d, type: ty, instant: true, tabX: x });
     }
     const wb = e.target.closest('[data-wu]');
-    if (wb) {
-      if (wb.dataset.wu === 'new') {
-        const box = $('#wcust', ov); box.hidden = false;
-        if (W_UNITS.c) { f.elements.cul.value = W_UNITS.c.label; f.elements.cug.value = W_UNITS.c.raw.g; }
-        f.elements.cul.focus();
-      } else { $('#wcust', ov).hidden = true; useUnit(wb.dataset.wu); }
-      return;
-    }
-    if (a === 'cucancel') { $('#wcust', ov).hidden = true; return; }
-    if (a === 'cuok') {
-      const label = f.elements.cul.value.trim(), g = numOf(f.elements.cug.value.replace(/，/g, '.'));
-      if (!label) { f.elements.cul.focus(); return toast('請輸入單位名稱'); }
-      if (W_UNITS[label] && label !== 'c' || ['kg', 'g', 'lb'].includes(label.toLowerCase())) { f.elements.cul.focus(); return toast('這個單位已經有了，直接點選就好'); }
-      if (g == null || g <= 0) { f.elements.cug.focus(); return toast('請輸入 1 單位是幾公克'); }
-      // 換掉自訂單位前，先把輸入框的數字換成 kg，避免用新的比例重算
-      const n = numOf(vin.value.replace(/，/g, '.')), kg = n != null && n > 0 ? U.to(n) : null;
-      setWCustom({ label, g });
-      u = 'c'; U = W_UNITS.c;
-      if (kg != null) vin.value = wFmt(kg, u);
-      vin.placeholder = '0' + (U.dp ? '.' + '0'.repeat(U.dp) : '');
-      $('#wul', ov).textContent = U.label; $('#wcust', ov).hidden = true; drawUnits(); hint();
-      return;
-    }
+    if (wb) { useUnit(wb.dataset.wu); return; }
     if (cb) { cur = cb.dataset.cat; $$('.sheetcats button', ov).forEach(b => b.classList.toggle('on', b === cb)); hint(); }
     if (a === 'del' && await askConfirm('刪除這筆體重紀錄？\n' + TRASH_NOTE, { ok: '刪除', danger: true })) { await deleteEvent(existing.id); close(); toast(TRASH_TOAST); route(); }
   });
