@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>貓咪標籤預覽</title>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--line:#e2e1dd;--t:#191919;--t2:#6E6E73;--acc:#1b64be;--chip:#ececee}
+@media (prefers-color-scheme:dark){:root{--bg:#121212;--card:#1C1C1E;--line:#303032;--t:#F2F2F7;--t2:#A1A1AA;--acc:#3089E5;--chip:#2C2C2E}}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--t);font-family:-apple-system,BlinkMacSystemFont,"PingFang TC",sans-serif;-webkit-text-size-adjust:100%}
+body{display:flex;flex-direction:column}
+.top{padding:calc(env(safe-area-inset-top,0px) + 10px) 16px 8px;border-bottom:1px solid var(--line);flex:none}
+h1{font-size:18px;font-weight:500;margin:0 0 8px}
+.scr{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}.scr::-webkit-scrollbar{display:none}
+button{flex:none;border:0;background:var(--chip);color:var(--t);border-radius:16px;padding:7px 12px;font-size:14px;font-family:inherit}
+button.on{background:var(--acc);color:#fff}
+.desc{font-size:13px;color:var(--t2);line-height:1.5;margin:4px 0 0}
+.wrap{flex:1;min-height:0}iframe{border:0;width:100%;height:100%;display:block;background:var(--bg)}
+</style></head><body>
+<div class="top"><h1>貓咪標籤預覽（真的 app 畫面＋示範資料）</h1>
+<div class="scr" id="vs"></div><div class="scr" id="ps"></div><div class="scr" id="ts"></div>
+<p class="desc" id="d"></p></div>
+<div class="wrap"><iframe id="f" title="預覽"></iframe></div>
+<script>
+// 每個版本只換 .ctag（貓咪標籤）的樣式，其他畫面不變
+const V={
+ '現在':{d:'目前 app：淡藍底、藍字、頭像（和定期事項一樣）。',c:''},
+ 'A':{d:'照你給的圖：淺灰底、深色字、頭像（v434 以前紀錄列表的樣子）。',c:`.ctag{background:var(--surface-2)!important;color:var(--text)!important}`},
+ 'B':{d:'淺灰底、灰色字、頭像：比 A 更低調，不會和標題搶。',c:`.ctag{background:var(--surface-2)!important;color:var(--text-2)!important}`},
+ 'C':{d:'沒有底色：頭像＋灰色字，最清爽。',c:`.ctag{background:none!important;color:var(--text-2)!important;padding-left:0!important}`},
+ 'D':{d:'細灰框、沒有底色、深色字、頭像。',c:`.ctag{background:none!important;color:var(--text)!important;box-shadow:inset 0 0 0 1px var(--line)}`},
+ 'E':{d:'淺灰底、深色字，不放頭像，只寫名字。',c:`.ctag{background:var(--surface-2)!important;color:var(--text)!important;padding:2px 8px!important}.ctag .avatar{display:none!important}`}};
+const P=[['全部紀錄','#/rec'],['日曆','#/cal'],['看診紀錄','#/rec?sec=visits&cat=all'],['檢查報告','#/rec?sec=reports&cat=all'],['定期事項','#/supplies?tab=care']];
+let v='A',p=0,t='';
+const f=document.getElementById('f');
+function inject(){try{const d=f.contentDocument;let s=d.getElementById('tagpv');if(!s){s=d.createElement('style');s.id='tagpv';d.head.appendChild(s)}s.textContent=V[v].c}catch(e){}}
+function load(){f.src=`demo.html?pv=0&theme=${t}&r=${Date.now()}${P[p][1]}`;draw()}
+function draw(){document.getElementById('vs').innerHTML=Object.keys(V).map(k=>`<button data-v="${k}" class="${k===v?'on':''}">${k}</button>`).join('');
+ document.getElementById('ps').innerHTML=P.map((x,k)=>`<button data-p="${k}" class="${k===p?'on':''}">${x[0]}</button>`).join('');
+ document.getElementById('ts').innerHTML=[['','自動'],['light','淺色'],['dark','深色']].map(x=>`<button data-t="${x[0]}" class="${x[0]===t?'on':''}">${x[1]}</button>`).join('');
+ document.getElementById('d').textContent=V[v].d;inject()}
+f.addEventListener('load',()=>{inject();setTimeout(inject,800)});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.v){v=b.dataset.v;draw()}else if(b.dataset.p){p=+b.dataset.p;load()}else if(b.dataset.t!=null){t=b.dataset.t;load()}});
+load();
+</script></body></html>
