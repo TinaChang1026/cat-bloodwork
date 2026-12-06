@@ -157,7 +157,7 @@ function viewCalSettings() {
     <div class="sethd">其他</div>
     <div class="setlist">
       ${prefSwitch('calMonth', c.month, '本月事件列表', '日曆下方列出這個月的所有紀錄', 'list')}
-      ${prefSwitch('calLegend', c.legend, '圖例', '日曆最下方說明色點代表什麼', 'note')}
+      ${prefSwitch('calLegend', c.legend, '圖例', '日曆最下方說明色點代表什麼（格子標記選「圖示」時不需要，不顯示）', 'note')}
     </div>
     <p style="text-align:center;margin-top:18px"><button type="button" class="linkbtn" id="creset">恢復預設</button></p>`, { title: '日曆偏好', back: '#/settings' });
   prefPick('data-ws', v => savePref('calCfg', { weekStart: +v }));

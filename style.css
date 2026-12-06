@@ -2755,3 +2755,7 @@ main .btn.danger.delbtn { border: 1px solid var(--line); border-radius: 14px; bo
 .tdsheet .quickrow.tdgrid { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 10px 2px 8px; margin: 0 -2px; border-top: 1px solid var(--line); }
 .tdsheet .cbar { flex: none; position: static; }
 .tdsheet .quickrow.tdgrid { border-radius: 0; background: none; }
+
+/* v410 總覽區塊沒有內容時也顯示標題與一行說明（設定打開了卻看不到會以為沒作用） */
+.card.ovempty { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; }
+.card.ovempty > span:only-child { margin: 0 auto 0 0; }
