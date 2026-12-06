@@ -2678,3 +2678,4 @@ img.ic.icimg { object-fit: cover; border-radius: 22%; stroke: none; }
 .brandov .brbar { padding-top: 28px; }
 .bisub .sheet { padding-left: 24px; padding-right: 24px; }
 .brandov .brpage > * { flex-shrink: 0; }   /* 內容比畫面長時不要把清單壓扁，改成捲動 */
+.brandov .biic.biemo { font-size: 26px; line-height: 1; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }   /* v396 寵物類型用 🐱 🐶（使用者指定） */
