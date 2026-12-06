@@ -2785,3 +2785,8 @@ main .btn.danger.delbtn { border: 1px solid var(--line); border-radius: 14px; bo
 .caregrp .crow.bad .crdays b, .todo.bad .tdays { color: #FF3B30; }
 .caregrp .crow.bad .cprog2 i { background: #FF3B30; }
 @media (prefers-color-scheme: dark) { .caregrp .crow.bad .crdays b, .todo.bad .tdays { color: #FF453A; } .caregrp .crow.bad .cprog2 i { background: #FF453A; } }
+
+/* v418 淺色模式定期事項已超過：改成原本 #d83b3b 與 Apple 紅 #FF3B30 中間的 #EC3B36（使用者指定）；深色不變 */
+.caregrp .crow.bad .crdays b { color: #EC3B36; }
+.caregrp .crow.bad .cprog2 i { background: #EC3B36; }
+@media (prefers-color-scheme: dark) { .caregrp .crow.bad .crdays b { color: #FF453A; } .caregrp .crow.bad .cprog2 i { background: #FF453A; } }
