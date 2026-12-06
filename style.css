@@ -2619,3 +2619,54 @@ img.ic.icimg { object-fit: cover; border-radius: 22%; stroke: none; }
 .brandov .brpage { position: relative; }
 .brandov .brpage > .fphd { position: absolute; top: -12px; left: -6px; margin: 0; z-index: 1; }   /* 返回鍵不佔高度，兩頁的標題在同一個位置 */
 .brandov [data-pg="1"] > .fphd + .brhd { margin-top: 40px; }   /* 從設定進來時有返回鍵 */
+
+/* v393 App 圖示與名稱：iOS 設定風格（大圖示預覽、分組清單、右邊單選圈與 ›），每列 52px、左右邊緣對齊 */
+.brandov.sheet-ov, .brandov > .sheet { background: var(--bg); }
+.brandov .bihero { display: flex; flex-direction: column; align-items: center; margin: 18px 0 6px; }
+.brandov .bihero img { width: 112px; height: 112px; border-radius: 25px; object-fit: cover; box-shadow: 0 10px 28px rgba(0,0,0,.12), 0 2px 6px rgba(0,0,0,.06); }
+.brandov .bihero h2 { margin: 18px 0 4px; font-size: 26px; font-weight: 600; letter-spacing: .02em; }
+.brandov .bihero p { margin: 0; font-size: 15px; color: var(--text-2); text-align: center; line-height: 1.5; }
+.brandov .bihd, .bisub .bihd { margin: 26px 16px 7px; font-size: 13px; color: var(--text-2); }
+.brandov .bilist, .bisub .bilist { background: var(--card); border-radius: 14px; overflow: hidden; margin: 0; padding: 0; list-style: none; }
+.brandov .birow, .bisub .birow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; column-gap: 12px; width: 100%; min-height: 52px; padding: 6px 16px; border: 0; background: none; font: inherit; color: var(--text); text-align: left; position: relative; box-sizing: border-box; }
+.brandov .birow + .birow::before, .bisub .birow + .birow::before { content: ''; position: absolute; top: 0; left: 16px; right: 0; height: 1px; background: var(--line); }
+.brandov .birow:has(.biic) + .birow::before, .bisub .birow:has(.lead) + .birow::before { left: 68px; }
+.brandov .birow > :first-child:not(.biic):not(.lead) { grid-column: 1 / 3; }
+.brandov .bitx, .bisub .bitx { font-size: 17px; display: flex; flex-direction: column; }
+.bisub .bitx small { font-size: 13px; color: var(--text-2); }
+.brandov .biic { width: 40px; height: 40px; border-radius: 10px; background: #F8EBDD; color: #6B4A38; display: flex; align-items: center; justify-content: center; }
+.brandov .biic .ic { width: 26px; height: 26px; }
+.brandov .bithumb, .bisub .bithumb { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; }
+.bisub .biclip { background: var(--icon-bg); color: var(--accent); display: flex; align-items: center; justify-content: center; }
+.bisub .biclip .ic { width: 22px; height: 22px; }
+.brandov .bival { font-size: 17px; color: var(--text-2); }
+.brandov .bichev { color: var(--text-3, var(--text-2)); opacity: .6; display: flex; }
+.brandov .bichev .ic { width: 18px; height: 18px; }
+.brandov .birad, .bisub .birad { width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--text-2) 55%, transparent); box-sizing: border-box; display: flex; align-items: center; justify-content: center; grid-column: 4; }
+.brandov .birad.on, .bisub .birad.on { border: 0; color: var(--accent); }
+.brandov .birad .ic, .bisub .birad .ic { width: 26px; height: 26px; stroke-width: 1.8; }
+.brandov .bifoot { margin: 10px 16px 0; font-size: 13px; color: var(--text-2); line-height: 1.55; }
+.brandov .bifoot.center { text-align: center; margin: 12px 0 calc(env(safe-area-inset-bottom, 0px) + 6px); }
+.brandov .brpage:has(.bifoot.center) .brbar { padding-bottom: 0; position: static; }
+.brandov .brbar .btn { height: 52px; border-radius: 14px; font-size: 17px; font-weight: 500; }
+.brandov .brsteps li { padding: 8px 16px; grid-template-columns: 28px minmax(0, 1fr) 36px; }
+.brandov .brsteps li + li { border-top: 0; position: relative; }
+.brandov .brsteps li + li::before { content: ''; position: absolute; top: 0; left: 58px; right: 0; height: 1px; background: var(--line); }
+.brandov .brsteps { box-shadow: none; border-radius: 14px; }
+.brandov [data-pg="2"] .bihero h2 { font-size: 24px; }
+/* 子面板 */
+.bisub .sheet { background: var(--bg); padding-bottom: calc(24px + var(--safe-b)); }
+.bisub .bisubhd { display: grid; grid-template-columns: 60px 1fr 60px; align-items: center; margin: 0 0 14px; }
+.bisub .bisubhd b { text-align: center; font-size: 17px; font-weight: 500; }
+.bisub .bidone { border: 0; background: none; color: var(--accent); font: inherit; font-size: 17px; font-weight: 500; text-align: right; padding: 8px 0; }
+.bisub .bicus { cursor: text; }
+.bisub .bicus input { grid-column: 2 / 4; border: 0; background: none; font-size: 17px; padding: 0; height: 40px; min-width: 0; color: var(--text); text-align: right; }
+.bisub .bicus input:focus { outline: none; }
+.bisub .bicus .bitx { grid-column: 1; }
+/* iOS 分組清單的底色：頁面灰、卡片白（深色：黑底、#1C1C1E 卡片） */
+.brandov, .bisub { --bigbg: #F2F2F7; --bicard: #FFFFFF; --biline: #E3E3E8; }
+@media (prefers-color-scheme: dark) { .brandov, .bisub { --bigbg: #000000; --bicard: #1C1C1E; --biline: #38383A; } }
+.brandov.sheet-ov, .brandov > .sheet, .brandov .brbar, .bisub .sheet { background: var(--bigbg); }
+.brandov .bilist, .bisub .bilist { background: var(--bicard); }
+.brandov .birow + .birow::before, .bisub .birow + .birow::before, .brandov .brsteps li + li::before { background: var(--biline); }
+.sheet-ov.brandov > .sheet.brandsheet { background: var(--bigbg); }
