@@ -261,7 +261,7 @@ async function viewEvTypes(q) {
     <div class="quickrow logpick evgrid" id="evg">${list.map(t => `<button type="button" class="evt${t.hidden ? ' off' : ''}" data-id="${esc(t.k)}"><span>${icOf(t.icon)}</span>${esc(t.label)}${t.hidden ? '<small>已隱藏</small>' : ''}</button>`).join('')}
       <button type="button" class="evadd" id="evadd"><span>${ic('plus')}</span>新增</button></div>
     ${(custom && !resetAll) || (dirty && !resetAll) ? `<p style="text-align:center;margin-top:18px"><button type="button" class="linkbtn" id="screset">還原預設類型</button></p>` : ''}
-    <div class="savebar"><span id="savehint">${dirty ? '有尚未儲存的修改' : ''}</span><div class="sbbtns"><button type="button" class="btn" id="evcancel">取消</button><button type="button" class="btn primary" id="evsave"${dirty ? '' : ' disabled'}>儲存</button></div></div>`,
+    <div class="savebar"><span id="savehint">${dirty ? '' : ''}</span><div class="sbbtns"><button type="button" class="btn" id="evcancel">取消</button><button type="button" class="btn primary" id="evsave"${dirty ? '' : ' disabled'}>儲存</button></div></div>`,
       { title: '日常紀錄類型', back });
     scrollTo(0, y);
     $('#back').onclick = ev => { ev.preventDefault(); ev.stopPropagation(); leave(); };

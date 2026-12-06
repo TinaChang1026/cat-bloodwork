@@ -71,7 +71,7 @@ function pdKV(key, val) { if (!PD) return dbPut('kv', val, key); PD.kv[key] = va
 function pdDirty() {
   if (!PD) return;
   PD.dirty = true; window._formDirty = true;
-  const h = $('#savehint'), b = $('#pdsave'); if (h) h.textContent = '有尚未儲存的修改'; if (b) b.disabled = false;
+  const h = $('#savehint'), b = $('#pdsave'); if (h) h.textContent = ''; if (b) b.disabled = false;
 }
 function pdRevert() {
   if (!PD) return;
@@ -100,7 +100,7 @@ async function pdLeave(to) {
   pdRevert();
   location.hash = to || backTo(back);
 }
-const pdBar = () => `<div class="savebar"><span id="savehint">${PD && PD.dirty ? '有尚未儲存的修改' : ''}</span><div class="sbbtns"><button type="button" class="btn" id="pdcancel">取消</button><button type="button" class="btn primary" id="pdsave"${PD && PD.dirty ? '' : ' disabled'}>儲存</button></div></div>`;
+const pdBar = () => `<div class="savebar"><span id="savehint">${PD && PD.dirty ? '' : ''}</span><div class="sbbtns"><button type="button" class="btn" id="pdcancel">取消</button><button type="button" class="btn primary" id="pdsave"${PD && PD.dirty ? '' : ' disabled'}>儲存</button></div></div>`;
 function pdWire() {
   $('#back').onclick = ev => { ev.preventDefault(); ev.stopPropagation(); pdLeave(); };
   $('#pdcancel').onclick = () => pdLeave();
@@ -796,7 +796,7 @@ async function viewCatReminders(id) {
   const cat0 = await dbGet('cats', id); if (!cat0) { location.hash = '#/'; return; }
   const ch = { rm: null, cm: null, ev: {} };   // 尚未儲存的修改：血檢間隔、健康檢查間隔、紀錄的下次日期（'' ＝停止）
   let dirty = false;
-  const mark = () => { dirty = true; window._formDirty = true; const h = $('#savehint'), b = $('#remsave'); if (h) h.textContent = '有尚未儲存的修改'; if (b) b.disabled = false; };
+  const mark = () => { dirty = true; window._formDirty = true; const h = $('#savehint'), b = $('#remsave'); if (h) h.textContent = ''; if (b) b.disabled = false; };
   const persist = async () => {
     const c = await dbGet('cats', id);
     if (c && (ch.rm != null || ch.cm != null)) { if (ch.rm != null) c.recheckMonths = ch.rm; if (ch.cm != null) c.checkupMonths = ch.cm; await dbPut('cats', c); }
@@ -830,7 +830,7 @@ async function viewCatReminders(id) {
     render(`<p class="muted small" style="margin:4px 4px 10px">日期請依獸醫建議。定期事項（換砂、濾心…）在「管理 → 定期事項」。</p>
       <div class="setlist">${rows}
         <button type="button" class="setrow" id="remadd"><span class="seti">${ic('plus')}</span><span class="settx"><b>新增提醒</b><small>自訂提醒、疫苗、點藥、回診、定期健康檢查</small></span></button></div>
-      <div class="savebar"><span id="savehint">${dirty ? '有尚未儲存的修改' : ''}</span><div class="sbbtns"><button type="button" class="btn" id="remcancel">取消</button><button type="button" class="btn primary" id="remsave"${dirty ? '' : ' disabled'}>儲存</button></div></div>`,
+      <div class="savebar"><span id="savehint">${dirty ? '' : ''}</span><div class="sbbtns"><button type="button" class="btn" id="remcancel">取消</button><button type="button" class="btn primary" id="remsave"${dirty ? '' : ' disabled'}>儲存</button></div></div>`,
       { title: `${c.name}的提醒`, back });
     scrollTo(0, y);
     if (dirty) window._formDirty = true;
