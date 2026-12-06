@@ -2670,3 +2670,11 @@ img.ic.icimg { object-fit: cover; border-radius: 22%; stroke: none; }
 .brandov .bilist, .bisub .bilist { background: var(--bicard); }
 .brandov .birow + .birow::before, .bisub .birow + .birow::before, .brandov .brsteps li + li::before { background: var(--biline); }
 .sheet-ov.brandov > .sheet.brandsheet { background: var(--bigbg); }
+/* v394 左右多留空間（24px），區塊之間拉開一點 */
+.sheet-ov.brandov > .sheet.brandsheet { padding-left: 24px; padding-right: 24px; }
+.brandov .bihero { margin: 26px 0 8px; }
+.brandov .bihd { margin-top: 30px; }
+.brandov .bifoot { margin-left: 16px; margin-right: 16px; }
+.brandov .brbar { padding-top: 28px; }
+.bisub .sheet { padding-left: 24px; padding-right: 24px; }
+.brandov .brpage > * { flex-shrink: 0; }   /* 內容比畫面長時不要把清單壓扁，改成捲動 */
