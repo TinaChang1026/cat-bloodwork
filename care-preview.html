@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>定期事項排版預覽</title>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--line:#e2e1dd;--t:#1c1c1e;--t2:#6E6E73;--acc:#2f7de1;--tint:#E8F0FC;--warn:#FF9500;--bad:#EC3B36;--chip:#ececee}
+:root[data-t=dark]{--bg:#121212;--card:#1C1C1E;--line:#303032;--t:#F2F2F7;--t2:#A1A1AA;--acc:#3089E5;--tint:#1B2A3F;--warn:#FF9F0A;--bad:#FF453A;--chip:#2C2C2E}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font-family:-apple-system,BlinkMacSystemFont,"PingFang TC",sans-serif;-webkit-text-size-adjust:100%}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 16px 8px;border-bottom:1px solid var(--line)}
+.top h1{font-size:18px;font-weight:500;margin:0 0 8px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.seg button{border:0;background:var(--chip);color:var(--t);border-radius:16px;padding:7px 13px;font-size:14px}
+.seg button.on{background:var(--acc);color:#fff}
+.desc{font-size:13px;color:var(--t2);line-height:1.5;margin:4px 0 0}
+main{padding:14px 14px 40px;max-width:520px;margin:0 auto}
+.grp{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.hd{display:flex;justify-content:space-between;align-items:center;padding:16px 20px 14px;border-bottom:1px solid var(--line)}
+.hd b{font-size:18px;font-weight:500}.hd span{font-size:14px;color:var(--t2)}
+.row{position:relative;padding:20px}
+.row+.row::before{content:'';position:absolute;top:0;left:20px;right:20px;border-top:1px solid var(--line)}
+.ic{width:48px;height:48px;border-radius:13px;background:var(--tint);color:var(--acc);display:flex;align-items:center;justify-content:center}
+.ic svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tt{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}
+.tt b{font-size:17px;font-weight:500;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tag{flex:none;font-size:12px;padding:2px 8px;border-radius:10px;background:var(--chip);color:var(--t2)}
+.tag.cat{background:var(--tint);color:var(--acc)}
+.sub{font-size:13px;color:var(--t2);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px}
+.sub .tag{font-size:11px;padding:1px 6px}.sub{gap:5px}
+.bar{height:4px;border-radius:2px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:2px}
+.warn .bar i{background:var(--warn)}.bad .bar i{background:var(--bad)}
+.days{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.days small{font-size:12px;color:var(--t2);margin-bottom:6px}
+.days b{font-size:28px;font-weight:500;color:var(--acc)}.days b em{font-style:normal;font-size:14px;font-weight:400;color:var(--t2);margin-left:3px}
+.warn .days b{color:var(--warn)}.bad .days b{color:var(--bad)}
+.btn{border:0;border-radius:15px;height:30px;padding:0 11px;font-size:14px;background:var(--tint);color:var(--acc);white-space:nowrap}
+.due .btn{background:var(--acc);color:#fff}
+.lnk{border:0;background:none;color:var(--acc);font-size:14px;padding:0;height:auto}
+.due .lnk{font-weight:500}
+/* 方案共用 */
+.g{display:grid;column-gap:14px;align-items:center}
+.vd{border-left:1px solid var(--line);align-self:stretch;padding-left:12px}
+.vl{border-left:1px solid var(--line);align-self:stretch}
+</style></head>
+<body>
+<div class="top"><h1>定期事項排版預覽</h1>
+<div class="seg" id="vs"></div>
+<div class="seg"><button data-txt="標記完成" class="on">按鈕：標記完成</button><button data-txt="已完成">按鈕：已完成</button><button id="dk">深色</button></div>
+<p class="desc" id="vd"></p></div>
+<main><div class="grp" id="list"></div></main>
+<script>
+const IC={drop:'<path d="M12 3.5c3.2 4 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c0-3 2.3-6 5.5-10z"/><path d="M9 14.5c.8.9 1.8 1.3 3 1.3s2.2-.4 3-1.3"/>',
+cyc:'<path d="M4.5 12a7.5 7.5 0 0 1 13-5.1L19.5 9"/><path d="M19.5 4.5V9H15"/><path d="M19.5 12a7.5 7.5 0 0 1-13 5.1L4.5 15"/><path d="M4.5 19.5V15H9"/>',
+med:'<path d="M14.5 4.5l5 5-8.5 8.5-5-5z"/><path d="M6 13l-2 2a2 2 0 0 0 0 2.8 2 2 0 0 0 2.8 0l2-2"/><circle cx="5" cy="21" r=".6"/>'};
+const D=[{n:'飲水機濾心（客廳）',ic:'drop',tag:'共用',sub:'每 30 天 · 下次 12/02',lv:'bad',lab:'已超過',d:4,p:100},
+{n:'飲水機濾心（臥室）',ic:'drop',tag:'共用',sub:'每 30 天 · 下次 12/06',lv:'warn',lab:'剩餘',d:0,p:100},
+{n:'全盆換砂（長）',ic:'cyc',tag:'共用',sub:'每 40 天 · 下次 12/15',lv:'',lab:'剩餘',d:9,p:77},
+{n:'全盆換砂（方）',ic:'cyc',tag:'共用',sub:'每 40 天 · 下次 01/01',lv:'',lab:'剩餘',d:26,p:35},
+{n:'點藥',ic:'med',tag:'摩卡',cat:1,sub:'每 30 天 · 下次 01/04',lv:'',lab:'剩餘',d:29,p:3}];
+let txt='標記完成',V='A';
+const ic=x=>`<span class="ic"><svg viewBox="0 0 24 24">${IC[x.ic]}</svg></span>`;
+const tag=x=>`<span class="tag ${x.cat?'cat':''}">${x.tag}</span>`;
+const days=x=>`<small>${x.lab}</small><b>${x.d}<em>天</em></b>`;
+const btn=(x,c='btn')=>`<button class="${c}">${txt}</button>`;
+const bar=x=>`<div class="bar"><i style="width:${x.p}%"></i></div>`;
+const VAR={
+A:{d:'新排版＋「共用」移到第二行：進度條在文字下方，「'+'標記完成」在右邊天數下方。名稱可以顯示完整。',
+ r:x=>`<div class="g" style="grid-template-columns:48px minmax(0,1fr) 84px">${ic(x)}<div style="min-width:0"><div class="tt"><b>${x.n}</b></div><div class="sub">${tag(x)}${x.sub}</div><div style="margin-top:14px">${bar(x)}</div></div><div class="days vd">${days(x)}<div style="margin-top:10px">${btn(x)}</div></div></div>`},
+B:{d:'上次預覽的新排版：「共用」接在名稱後面，名稱太長會被截掉。',
+ r:x=>`<div class="g" style="grid-template-columns:48px minmax(0,1fr) 84px">${ic(x)}<div style="min-width:0"><div class="tt"><b>${x.n}</b>${tag(x)}</div><div class="sub">${x.sub}</div><div style="margin-top:14px">${bar(x)}</div></div><div class="days vd">${days(x)}<div style="margin-top:10px">${btn(x)}</div></div></div>`},
+C:{d:'綜合：上面和 A 一樣（共用在第二行、右邊天數），進度條和按鈕放在下面同一行，進度條從文字下方開始、按鈕在天數正下方。',
+ r:x=>`<div class="g" style="grid-template-columns:48px minmax(0,1fr) 84px">${ic(x)}<div style="min-width:0"><div class="tt"><b>${x.n}</b></div><div class="sub">${tag(x)}${x.sub}</div></div><div class="days vd">${days(x)}</div></div>
+ <div class="g" style="grid-template-columns:48px minmax(0,1fr) 84px;margin-top:12px"><span></span>${bar(x)}<div style="text-align:center">${btn(x)}</div></div>`},
+D:{d:'綜合：天數改成名稱右邊一行字（不用大數字），進度條全寬，按鈕在進度條右邊。最矮。',
+ r:x=>`<div class="g" style="grid-template-columns:48px minmax(0,1fr) auto">${ic(x)}<div style="min-width:0"><div class="tt"><b>${x.n}</b></div><div class="sub">${tag(x)}${x.sub}</div></div><div class="days" style="align-items:flex-end"><b style="font-size:22px">${x.d}<em>天</em></b><small style="margin:4px 0 0">${x.lab}</small></div></div>
+ <div class="g" style="grid-template-columns:48px minmax(0,1fr) auto;margin-top:12px"><span></span>${bar(x)}${btn(x)}</div>`},
+E:{d:'和 A 一樣，但按鈕改成藍色文字（沒有底色），快到期與已超過時字變粗。最清爽。',
+ r:x=>`<div class="g" style="grid-template-columns:48px minmax(0,1fr) 84px">${ic(x)}<div style="min-width:0"><div class="tt"><b>${x.n}</b></div><div class="sub">${tag(x)}${x.sub}</div><div style="margin-top:14px">${bar(x)}</div></div><div class="days vd">${days(x)}<div style="margin-top:10px">${btn(x,'btn lnk')}</div></div></div>`},
+現在:{d:'目前 app 的樣子（v408）：天數在右邊，進度條與按鈕在下一行。',
+ r:x=>`<div class="g" style="grid-template-columns:48px minmax(0,1fr) 1px 72px">${ic(x)}<div style="min-width:0"><div class="tt"><b>${x.n}</b>${tag(x)}</div><div class="sub">${x.sub}</div></div><div class="days vd">${days(x)}</div></div>
+ <div class="g" style="grid-template-columns:48px minmax(0,1fr) auto;margin-top:16px"><span></span>${bar(x)}${btn(x)}</div>`}};
+function draw(){document.getElementById('vs').innerHTML=Object.keys(VAR).map(k=>`<button data-v="${k}" class="${k===V?'on':''}">${k}</button>`).join('');
+document.getElementById('vd').textContent=VAR[V].d.replace('標記完成',txt);
+document.getElementById('list').innerHTML=`<div class="hd"><b>定期事項</b><span>共 ${D.length} 項</span></div>`+D.map(x=>`<div class="row ${x.lv} ${x.lv?'due':''}">${VAR[V].r(x)}</div>`).join('')}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+if(b.dataset.v){V=b.dataset.v;draw()}
+else if(b.dataset.txt){txt=b.dataset.txt;document.querySelectorAll('[data-txt]').forEach(x=>x.classList.toggle('on',x===b));draw()}
+else if(b.id==='dk'){const d=document.documentElement.dataset.t!=='dark';document.documentElement.dataset.t=d?'dark':'';b.classList.toggle('on',d)}});
+if(matchMedia('(prefers-color-scheme: dark)').matches){document.documentElement.dataset.t='dark';document.getElementById('dk').classList.add('on')}
+draw();
+</script></body></html>
