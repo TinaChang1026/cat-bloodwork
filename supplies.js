@@ -985,7 +985,9 @@ async function viewSupplyForm(id, q) {
         lastDone: today(), stock: p?.stock ?? null, lowAt: p?.lowAt ?? null, useCat: p?.useCat || '', useQty: p?.useQty ?? null,
         preset: p?.id || (q.get('p') === 'blank' || q.get('t') !== 'care' ? 'blank' : ''), catIds: cats.length === 1 ? [cats[0].id] : [], note: '', photo: null, date: today() };
     } else {
-      const k = SUPPLY_CATS.some(c => c.k === q.get('c')) ? q.get('c') : SUPPLY_CATS[0].k, d = catDef(k);
+      // v368 沒指定類別時，3 分鐘內新增過用品就預設上次的類別，否則預設第一個（飼料）
+      let lk = null; try { const v = JSON.parse(localStorage.getItem('catlab-lastsupcat') || 'null'); if (v && Date.now() - v.at < 3 * 60 * 1000) lk = v.k; } catch (e) {}
+      const k = SUPPLY_CATS.some(c => c.k === q.get('c')) ? q.get('c') : SUPPLY_CATS.some(c => c.k === lk) ? lk : SUPPLY_CATS[0].k, d = catDef(k);
       s = { id: uid(), mode: 'stock', icon: null, name: '', brand: '', cat: k, unit: supplyCat(k).unit, stock: d.stock, lowAt: d.low, lowBy: k === 'litter' ? 'cat' : 'item',
         openDays: null, date: '', price: null, store: '', expiry: '', openedAt: '', catIds: cats.length === 1 ? [cats[0].id] : [], note: '', photo: null };
       applyLowDef(s, lowDef[k]);
@@ -1491,6 +1493,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     if (o.openedAt && o.openedAt !== (s.openedAt || '')) { addMove(o, { kind: 'open', date: o.openedAt, qty: 0, prevOpen: s.openedAt || '', prevExp: s.openedExp }); o.openedExp = batchesOf(o)[0]?.expiry || ''; }
     if (!o.openedAt) delete o.openedExp;
     await dbPut('supplies', o); await saveCatLow(o); await saveTagLow(o); await saveBrandLow(o); await syncTwins(o);
+    if (isNew) { try { localStorage.setItem('catlab-lastsupcat', JSON.stringify({ k: o.cat, at: Date.now() })); } catch (e) {} }
     const ld = await getLowDef(), nd = { lowBy: o.lowBy, lowAt: o.lowAt ?? null };
     if (JSON.stringify(ld[o.cat]) !== JSON.stringify(nd)) await dbPut('kv', { ...ld, [o.cat]: nd }, 'supLowDef');
     toast('已儲存');
