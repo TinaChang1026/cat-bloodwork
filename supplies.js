@@ -1070,13 +1070,60 @@ function updSums(f) {
 // v183：每個類別都能填規格（原本零食、醫療用品、日用品、其他和自訂類別沒有）；第一個是預設單位，沒列的類別預設 g
 const SPEC_UNITS = { dry: ['kg', 'lb', 'g'], can: ['g'], wet: ['g'], snack: ['g', '顆'], litter: ['kg', 'L', 'lb', 'g'], supplement: ['顆', 'g', 'ml', '包'], medicine: ['ml', '顆', 'g'], goods: ['個', 'g'] };
 const specDef = k => (SPEC_UNITS[k] || ['g'])[0];
-// v357 快選：英文單位在前、中文單位在後（依 UNIT_ORDER 排）；飼料、罐頭、餐包、零食有 oz
-const UNIT_ORDER = ['kg', 'g', 'lb', 'oz', 'ml', 'L', '公斤', '克', '磅', '顆', '包', '罐', '個'];
+// v358 快選：英文單位在前、中文單位在後（依 UNIT_ORDER 排）；每個類別顯示哪些單位可以自己選（PREFS.supPrefs.units { 類別: [單位…] }，沒選過用 SPEC_CHIPS）
+const UNIT_ORDER = ['kg', 'g', 'lb', 'ml', 'oz', 'L', '公斤', '克', '毫升', '磅', '公升', '顆', '包', '罐', '瓶', '盒', '個', '片', '條'];
 const FOOD_UNITS = ['kg', 'g', 'lb', 'oz', '公斤', '克', '磅', '顆', '包'];
 const SPEC_CHIPS = { dry: FOOD_UNITS, can: FOOD_UNITS, wet: FOOD_UNITS, snack: FOOD_UNITS,
-  litter: ['kg', 'g', 'lb', 'L', '公斤', '克', '磅', '包'], supplement: ['kg', 'g', 'lb', 'ml', '公斤', '克', '磅', '顆', '包'] };
+  litter: ['kg', 'g', 'lb', 'L', '公斤', '克', '磅', '公升', '包'], supplement: ['kg', 'g', 'lb', 'ml', '公斤', '克', '毫升', '磅', '顆', '包'],
+  medicine: ['g', 'ml', '克', '毫升', '顆', '包', '瓶'] };
 const unitRank = u => { const i = UNIT_ORDER.indexOf(u); return i < 0 ? 99 : i; };
-const specUnitsOf = k => [...new Set([...(SPEC_CHIPS[k] || ['kg', 'g', 'lb', '公斤', '克', '磅', '顆']), ...(SPEC_UNITS[k] || [])])].sort((x, y) => unitRank(x) - unitRank(y));
+const sortUnits = l => [...new Set(l)].sort((x, y) => unitRank(x) - unitRank(y));
+const specDefUnits = k => sortUnits([...(SPEC_CHIPS[k] || ['kg', 'g', 'lb', '公斤', '克', '磅', '顆']), ...(SPEC_UNITS[k] || [])]);
+const specUnitsOf = k => {
+  const mine = typeof PREFS !== 'undefined' && PREFS.supPrefs?.units?.[k];
+  return Array.isArray(mine) && mine.length ? sortUnits(mine.filter(u => typeof u === 'string' && u.trim())) : specDefUnits(k);
+};
+// 選擇這一類顯示哪些單位（編輯用品的規格「編輯」、設定 → 物品庫存 → 規格單位）
+function openUnitPicker(k, onDone) {
+  const cat = supplyCat(k);
+  let sel = specUnitsOf(k).slice();
+  const ov = document.createElement('div');
+  ov.className = 'sheet-ov';
+  const draw = () => {
+    const all = sortUnits([...UNIT_ORDER, ...sel]);
+    $('#upk', ov).innerHTML = all.map(u => `<button type="button" data-u="${esc(u)}" class="${sel.includes(u) ? 'on' : ''}">${esc(u)}</button>`).join('');
+  };
+  ov.innerHTML = `<form class="sheet upsheet" role="dialog" aria-label="規格單位"><div class="grab"></div>
+    <h2 style="margin:0 0 4px">${esc(cat.label)}的規格單位</h2>
+    <p class="muted small" style="margin:0 0 12px">點選要顯示的單位，英文單位排在前面、中文單位在後面。</p>
+    <div class="specchips upk" id="upk"></div>
+    <div class="upadd"><input name="nu_x" maxlength="6" placeholder="其他單位，例如：袋" autocomplete="off"><button type="button" class="btn sm tint" id="upadd">加入</button></div>
+    <button type="button" class="linkbtn small" id="updef" style="margin-top:10px">恢復預設單位</button>
+    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
+  </form>`;
+  document.body.appendChild(ov);
+  requestAnimationFrame(() => ov.classList.add('on'));
+  draw();
+  const f = ov.querySelector('form'), close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
+  ov.addEventListener('click', e => {
+    if (e.target === ov || e.target.closest('[data-a=cancel]')) return close();
+    const b = e.target.closest('#upk button[data-u]');
+    if (b) { const u = b.dataset.u; sel = sel.includes(u) ? sel.filter(x => x !== u) : [...sel, u]; draw(); }
+  });
+  const add = () => { const inp = f.elements.namedItem('nu_x'), u = inp.value.trim(); if (!u) return inp.focus(); if (!sel.includes(u)) sel.push(u); inp.value = ''; draw(); };
+  $('#upadd', ov).onclick = add;
+  f.elements.namedItem('nu_x').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+  $('#updef', ov).onclick = () => { sel = specDefUnits(k); draw(); };
+  f.onsubmit = async e => {
+    e.preventDefault();
+    if (!sel.length) return toast('至少選一個單位');
+    const units = { ...(PREFS.supPrefs.units || {}) };
+    const same = sortUnits(sel).join('|') === specDefUnits(k).join('|');
+    if (same) delete units[k]; else units[k] = sortUnits(sel);
+    await savePref('supPrefs', { units });
+    close(); toast('已更新單位'); onDone && onDone();
+  };
+}
 const specTxt = s => numOf(s.spec) != null ? `${fmtNum(numOf(s.spec))} ${s.specUnit || specDef(s.cat)}` : '';
 // 範例不含容量（容量填在「規格」）
 const NAME_PH = { litter: '混合豆腐砂', dry: '室內成貓配方', can: '雞肉主食罐', wet: '鮪魚主食餐包', snack: '雞肉凍乾',
@@ -1110,7 +1157,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
       ${photoPick(photo, s.icon || supplyCat(s.cat).icon, `<div class="sgwrap"><input type="search" name="sup_brand" value="${esc(s.brand || '')}" placeholder="品牌（選填）" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="next"><div class="sugg" id="sg-brand" hidden></div></div>
         <div class="sgwrap" style="margin-top:6px"><input type="search" name="sup_item" required value="${esc(s.name)}" placeholder="${namePH(s.cat)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"><div class="sugg" id="sg-name" hidden></div></div>`)}
       <div id="specrow" class="specrow">
-        <div class="spechd">規格<small>（選填）</small></div>
+        <div class="spechd">規格<small>（選填）</small><button type="button" class="linkbtn small" id="specedit" style="margin-left:auto">編輯單位</button></div>
         <div class="specin"><div class="sgwrap"><input name="spec" inputmode="decimal" autocomplete="off" value="${numOf(s.spec) != null ? esc(String(s.spec)) : ''}" placeholder="例如 1.8" aria-label="規格"><div class="sugg" id="sg-spec" hidden></div></div>
           <input name="specUnit" value="${esc(s.specUnit || specDef(catKeyOf(s)))}" aria-label="規格單位" maxlength="8"></div>
         <div class="specchips" id="specchips"></div>
@@ -1343,8 +1390,10 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   }));
   const specChips = () => {
     const k = f.querySelector('input[name=cat]:checked').value, cur = el('specUnit').value.trim();
-    $('#specchips').innerHTML = specUnitsOf(k).map(u => `<button type="button" data-u="${esc(u)}" class="${u === cur ? 'on' : ''}">${esc(u)}</button>`).join('');
+    const list = specUnitsOf(k); if (cur && !list.includes(cur)) list.push(cur);   // 目前填的單位不在清單裡也顯示
+    $('#specchips').innerHTML = list.map(u => `<button type="button" data-u="${esc(u)}" class="${u === cur ? 'on' : ''}">${esc(u)}</button>`).join('');
   };
+  $('#specedit').onclick = () => openUnitPicker(f.querySelector('input[name=cat]:checked').value, specChips);
   $('#specchips').addEventListener('click', e => { const b = e.target.closest('button[data-u]'); if (!b) return; el('specUnit').value = b.dataset.u; specChips(); });
   el('specUnit').addEventListener('input', specChips);
   specChips();

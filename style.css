@@ -2355,3 +2355,9 @@ textarea.note1 { min-height: 0; }
 .wunits button.on { border-color: var(--accent); color: var(--accent); background: var(--icon-bg); font-weight: 500; }
 .wunits .ic-s { width: 15px; height: 15px; }
 .wcust { margin: 6px 0 4px; }
+
+/* v358 規格單位：編輯單位 */
+.spechd { display: flex; align-items: center; gap: 4px; }
+.upsheet .upk { margin: 0 0 12px; }
+.upadd { display: flex; gap: 8px; align-items: center; }
+.upadd input { flex: 1; min-width: 0; }

@@ -150,12 +150,15 @@ function viewSupSettings() {
       ${setRow({ href: '#/supplies/cats?from=' + F, icon: 'parcel', title: '物品類別', sub: '名稱、圖案、預設單位、順序' })}
       ${setRow({ href: '#/supplies/names?from=' + F, icon: 'compose', title: '品牌、商品與標籤', sub: '改名、整理標籤' })}
     </div>
+    <div class="sethd">規格單位</div>
+    <div class="setlist">${SUPPLY_CATS.map(c => setRow({ id: 'su-' + c.k, icon: c.icon, title: c.label, sub: esc(specUnitsOf(c.k).join(' ')) })).join('')}</div>
     <div class="sethd">效期提醒</div>
     <div class="setlist"><div class="setrow"><span class="seti">${ic('clock')}</span><span class="settx"><b>提前幾天提醒</b><small>有效期限剩這麼多天時標示快到期</small></span></div>
       <div class="setbtn" style="padding-top:0">${prefSeg('data-ed', [[7, '7 天'], [14, '14 天'], [30, '30 天'], [60, '60 天']], p.expDays)}</div></div>
     <div class="sethd">排列順序</div>
     <div class="setlist"><div class="setbtn">${prefSeg('data-so', [['status', '需注意優先'], ['name', '名稱'], ['expiry', '效期'], ['stock', '庫存少的']], p.sort)}</div></div>
     <p class="muted small setfoot">補貨門檻、規格、效期等個別設定在每個物品的編輯頁修改。</p>`, { title: '物品庫存', back: '#/settings' });
+  SUPPLY_CATS.forEach(c => { const r = document.getElementById('su-' + c.k); if (r) r.onclick = () => openUnitPicker(c.k, () => goReplace(location.hash)); });
   prefPick('data-ed', v => savePref('supPrefs', { expDays: +v }));
   prefPick('data-so', v => savePref('supPrefs', { sort: v }));
 }
