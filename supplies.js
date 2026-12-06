@@ -1187,8 +1187,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
       <input type="hidden" name="expiry" value="${esc(s.expiry || '')}">
       <div class="frow" id="btotal"><span>合計</span><b id="btot"></b></div>
       <div class="frow"><span>庫存單位</span><input type="hidden" name="unit" value="${esc(s.unit || '')}">
-        <label class="fpill upill"><span id="uval"></span>${ic('chev', 'ic-s')}<select id="usel" aria-label="庫存單位"></select></label></div>
-      <div class="ucust" id="ucust" hidden><input id="ucin" maxlength="6" placeholder="輸入單位，例如：袋" autocomplete="off"></div>
+        <span class="uwrap"><span class="ucust" id="ucust" hidden><input id="ucin" maxlength="6" autocomplete="off" aria-label="自訂單位"></span><label class="fpill upill"><span id="uval"></span>${ic('chev', 'ic-s')}<select id="usel" aria-label="庫存單位"></select></label></span></div>
     </div>
     <div class="flabel">補貨提醒</div>
     <div class="card lowpick">
@@ -1413,7 +1412,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     const k = f.querySelector('input[name=cat]:checked').value, cur = el('unit').value.trim(), list = stockUnitsOf(k);
     if (cur && !list.includes(cur)) list.push(cur);
     const custom = !$('#ucust').hidden;
-    $('#uval').textContent = cur || '未填';
+    $('#uval').textContent = cur || '未填'; $('#uval').hidden = custom; $('.upill').classList.toggle('uonly', custom);
     $('#usel').innerHTML = list.map(u => `<option value="${esc(u)}" ${u === cur && !custom ? 'selected' : ''}>${esc(u)}</option>`).join('') + `<option value="__other" ${custom ? 'selected' : ''}>其他…</option>`;
   };
   const setUnit = u => { el('unit').value = u; el('unit').dispatchEvent(new Event('input', { bubbles: true })); };
@@ -1422,7 +1421,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     $('#ucust').hidden = true; setUnit(e.target.value);
   });
   $('#ucin').addEventListener('input', e => { e.stopPropagation(); setUnit(e.target.value.trim()); });
-  $('#ucin').addEventListener('blur', () => { if (!$('#ucin').value.trim()) { $('#ucust').hidden = true; if (!el('unit').value) setUnit(stockUnitsOf(f.querySelector('input[name=cat]:checked').value)[0] || ''); } unitChips(); });
+  $('#ucin').addEventListener('blur', () => { $('#ucust').hidden = true; if (!$('#ucin').value.trim() && !el('unit').value) setUnit(stockUnitsOf(f.querySelector('input[name=cat]:checked').value)[0] || ''); unitChips(); });   // v365 打完（或點別處）就回到膠囊顯示新單位
   el('unit').addEventListener('input', unitChips);
   unitChips();
   $('#specedit').onclick = () => openUnitPicker(f.querySelector('input[name=cat]:checked').value, specChips);
