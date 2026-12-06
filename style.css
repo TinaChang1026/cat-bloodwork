@@ -2738,3 +2738,20 @@ main .btn.danger.delbtn { border: 1px solid var(--line); border-radius: 14px; bo
 .caregrp .cdbtn { margin: 0; }
 @media (prefers-color-scheme: dark) { .caregrp .crow.warn .crdays b { color: #FF9F0A; } .caregrp .crow.warn .cprog2 i { background: #FFB340; } }
 .cended .caregrp { margin-top: 8px; }
+
+/* v409 設定 → 貓咪首頁：今日紀錄類型平常只顯示預覽（和總覽一樣的格子），點了才開選擇面板（上方即時預覽） */
+.tdbox { cursor: pointer; }
+.tdprev { padding: 14px 14px 2px; pointer-events: none; }
+.tdprev .todaygrid { margin-bottom: 12px; }
+.tdbox .tdmore { border-top: 1px solid var(--line); }
+.tdbox .tdmore small { display: block; font-size: 13px; color: var(--text-2); margin-top: 2px; }
+.tdsheet .tdlive { padding: 0; position: sticky; top: -1px; z-index: 2; background: var(--surface); padding-top: 4px; }
+.tdsheet .tdlive .todaygrid { margin-bottom: 14px; }
+.tdsheet .tdempty { text-align: center; padding: 26px 0; }
+.tdsheet .quickrow.tdgrid { margin-top: 0; padding: 8px 0 4px; background: none; }
+/* v409 面板固定：上方預覽不動，只有下方格子捲動 */
+.sheet.tdsheet { display: flex; flex-direction: column; overflow: hidden; max-height: 92vh; }
+.tdsheet .tdlive { position: static; flex: none; }
+.tdsheet .quickrow.tdgrid { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 10px 2px 8px; margin: 0 -2px; border-top: 1px solid var(--line); }
+.tdsheet .cbar { flex: none; position: static; }
+.tdsheet .quickrow.tdgrid { border-radius: 0; background: none; }

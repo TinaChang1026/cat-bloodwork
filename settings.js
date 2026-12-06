@@ -55,6 +55,32 @@ const prefSwitch = (id, on, title, sub, icon) => `<div class="setrow"><span clas
 const prefSeg = (attr, list, cur) => `<div class="seg segc themeseg">${list.map(([k, l]) => `<button type="button" ${attr}="${k}" class="${String(k) === String(cur) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
 const prefPick = (attr, fn) => $$(`[${attr}]`).forEach(b => b.onclick = async () => { await fn(b.getAttribute(attr)); $$(`[${attr}]`).forEach(o => o.classList.toggle('on', o === b)); });
 
+// v409 今日紀錄的預覽（和貓咪總覽一樣的格子，只是示意）
+const tdPreview = keys => { const l = keys.filter(todayTypeOf); return `<div class="todaygrid n${l.length}">${l.map(k => { const t = todayTypeOf(k); return `<div class="tday"><span class="evi">${icOf(t.icon)}</span><b>${esc(t.label)}</b><small>尚未紀錄</small></div>`; }).join('')}</div>`; };
+// v409 選今日紀錄的類型：面板上方即時預覽，下方四欄格子點選（最多 4 個，依點選順序），按儲存才生效
+function openTodayPicker(list, cur, onSave) {
+  let l = cur.slice();
+  const ov = document.createElement('div');
+  ov.className = 'sheet-ov';
+  ov.innerHTML = `<div class="sheet tdsheet" role="dialog" aria-label="今日紀錄顯示的類型"><div class="grab"></div>
+    <h2 style="margin:0 0 4px">今日紀錄顯示的類型</h2><p class="muted small" style="margin:0 0 12px">點選要顯示的類型，最多 4 個，依點選的先後排列</p>
+    <div class="tdprev tdlive"></div>
+    <div class="quickrow evgrid tdgrid">${list.map(t => `<button type="button" data-td="${t.k}"><span>${icOf(t.icon)}<i class="tdn"></i></span>${esc(t.label)}</button>`).join('')}</div>
+    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button type="button" class="btn primary" data-a="ok">儲存</button></div></div>`;
+  document.body.appendChild(ov);
+  const draw = () => { $('.tdlive', ov).innerHTML = l.length ? tdPreview(l) : '<div class="muted small tdempty">至少選一個</div>'; $$('[data-td]', ov).forEach(x => { const n = l.indexOf(x.dataset.td) + 1; x.classList.toggle('on', n > 0); x.querySelector('.tdn').textContent = n || ''; }); $('[data-a=ok]', ov).disabled = !l.length; };
+  draw();
+  requestAnimationFrame(() => ov.classList.add('on'));
+  const close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
+  ov.addEventListener('click', async e => {
+    if (e.target === ov || e.target.closest('[data-a=cancel]')) return close();
+    if (e.target.closest('[data-a=ok]')) { close(); return onSave(l); }
+    const b = e.target.closest('[data-td]'); if (!b) return;
+    const k = b.dataset.td;
+    if (l.includes(k)) l = l.filter(x => x !== k); else { if (l.length >= 4) return toast('最多 4 個，先取消一個'); l.push(k); }
+    draw();
+  });
+}
 // 貓咪首頁：區塊顯示、順序、筆數、今日紀錄的類型（所有貓咪共用）
 async function viewHomeSettings() {
   const h = PREFS.homeCfg;
@@ -66,8 +92,8 @@ async function viewHomeSettings() {
     <div class="setlist" id="hsecs">${h.order.map(k => `<div class="setrow hsec" data-id="${k}"><span class="grip" aria-hidden="true">${ic('grip')}</span><span class="settx"><b>${HOME_SECS[k]}</b></span>
       <label class="switch"><input type="checkbox" data-hs="${k}" ${h.hidden.includes(k) ? '' : 'checked'} aria-label="${HOME_SECS[k]}"><span></span></label></div>`).join('')}</div>
     <div class="sethd">今日紀錄顯示的類型</div>
-    <div class="quickrow evgrid tdgrid">${daily.map(t => { const n = today.indexOf(t.k) + 1; return `<button type="button" class="${n ? 'on' : ''}" data-td="${t.k}"><span>${icOf(t.icon)}<i class="tdn">${n || ''}</i></span>${esc(t.label)}</button>`; }).join('')}</div>
-    <div class="muted small" style="margin:-6px 4px 0">最多 4 個，數字是在首頁的順序（依點選的先後）</div></div>
+    <div class="setlist tdbox" id="tdbox" role="button" tabindex="0"><div class="tdprev" id="tdprev">${tdPreview(today)}</div>
+      <div class="setrow tdmore"><span class="settx"><b>更改顯示的類型</b><small>最多 4 個</small></span>${ic('chevr', 'ic-s chevr')}</div></div>
     <div class="sethd">顯示筆數</div>
     <div class="setlist">
       <div class="setrow"><span class="settx"><b>近期事項</b></span></div><div class="setbtn" style="padding-top:0">${prefSeg('data-tn', [[3, '3 筆'], [5, '5 筆'], [10, '10 筆']], h.todoN)}</div>
@@ -76,11 +102,7 @@ async function viewHomeSettings() {
     <p style="text-align:center;margin-top:18px"><button type="button" class="linkbtn" id="hreset">恢復預設配置</button></p>`, { title: '貓咪首頁', back: '#/settings' });
   enableReorder($('#hsecs'), async ids => { await savePref('homeCfg', { order: ids }); toast('已調整順序'); }, '.hsec');
   $$('[data-hs]').forEach(x => x.onchange = async () => { const k = x.dataset.hs, hid = PREFS.homeCfg.hidden.filter(y => y !== k); if (!x.checked) hid.push(k); await savePref('homeCfg', { hidden: hid }); });
-  $$('[data-td]').forEach(b => b.onclick = async () => {
-    const k = b.dataset.td; let l = todayKeys(PREFS.homeCfg.today);
-    if (l.includes(k)) { if (l.length <= 1) return toast('至少要留一個'); l = l.filter(x => x !== k); } else { if (l.length >= 4) return toast('最多 4 個，先取消一個'); l.push(k); }
-    await savePref('homeCfg', { today: l }); $$('[data-td]').forEach(x => { const n = l.indexOf(x.dataset.td) + 1; x.classList.toggle('on', n > 0); x.querySelector('.tdn').textContent = n || ''; });
-  });
+  $('#tdbox').onclick = () => openTodayPicker(daily, todayKeys(PREFS.homeCfg.today), async l => { await savePref('homeCfg', { today: l }); $('#tdprev').innerHTML = tdPreview(l); toast('已儲存'); });
   prefPick('data-tn', v => savePref('homeCfg', { todoN: +v }));
   prefPick('data-rn', v => savePref('homeCfg', { recentN: +v }));
   $('#hreset').onclick = async () => { await resetPref('homeCfg'); await loadPrefs(); toast('已恢復預設'); goReplace(location.hash); };
