@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>最近異常預覽</title>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--line:#e2e1dd;--text:#1c1c1e;--text-2:#6E6E73;--accent:#257de0;--ink:#1a5fb4;--icbg:#e8f0fb;--s2:#efefef;--ok:#248A3D;--okbg:#e6f4ea}
+:root[data-theme=dark]{--bg:#121212;--card:#1C1C1E;--line:#303032;--text:#F2F2F7;--text-2:#A1A1AA;--accent:#3089E5;--ink:#64AAF0;--icbg:#1d2a3a;--s2:#2C2C2E;--ok:#30D158;--okbg:#1b2e21}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"PingFang TC",sans-serif;-webkit-text-size-adjust:100%;padding-bottom:60px}
+.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding:12px 16px 10px}
+.top h1{font-size:20px;font-weight:500;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
+.seg{display:flex;gap:4px}.seg button{height:30px;padding:0 12px;border:0;border-radius:99px;background:var(--card);color:var(--text-2);font:inherit;font-size:13px}.seg button.on{background:var(--text);color:var(--bg)}
+.vs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.vs button{height:36px;border:0;border-radius:10px;background:var(--card);color:var(--text-2);font:inherit;font-size:15px}
+.vs button.on{background:var(--accent);color:#fff}
+.desc{font-size:13px;color:var(--text-2);margin:8px 2px 0;line-height:1.55;min-height:40px}
+main{padding:0 14px}
+.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.sec{display:flex;justify-content:space-between;align-items:baseline;font-size:16px;color:var(--text-2);margin:24px 6px 10px}
+.sec a{color:var(--ink);text-decoration:none;font-size:16px}
+.card{background:var(--card);border-radius:16px;border:1px solid var(--line);padding:4px 16px}
+.row{display:grid;grid-template-columns:40px 1fr auto;gap:12px;align-items:center;padding:12px 0;min-height:64px}
+.row+.row{border-top:1px solid var(--line)}
+.evi{width:40px;height:40px;border-radius:10px;background:var(--icbg);color:var(--ink);display:grid;place-items:center}
+.evi .ic{width:22px;height:22px}
+.row b{display:block;font-size:16px;font-weight:500}
+.row small{display:block;font-size:14px;color:var(--text-2);margin-top:2px}
+.right{text-align:right;font-size:13px;color:var(--text-2)}
+.btnp{display:inline-block;margin-top:4px;padding:6px 12px;border-radius:99px;background:var(--icbg);color:var(--ink);font-size:14px;font-weight:500}
+/* 各版本 */
+.vA .evi{background:var(--s2);color:var(--text-2)} .vA b{color:var(--text-2)}
+.oneline{padding:16px;font-size:15px;color:var(--text-2)}
+.inlinehd{display:flex;justify-content:space-between;align-items:center;margin:24px 6px 10px;font-size:16px;color:var(--text-2)}
+.inlinehd .st{display:inline-flex;align-items:center;gap:6px;font-size:15px;color:var(--ok)}
+.inlinehd .st .ic{width:18px;height:18px}
+.okcard{display:flex;align-items:center;gap:10px;padding:14px 16px;border-radius:16px;background:var(--okbg);color:var(--ok);font-size:15px}
+.okcard .ic{width:20px;height:20px}
+.okcard span{flex:1}.okcard a{color:var(--ok);text-decoration:none;font-size:14px;opacity:.85}
+.vE .evi{background:var(--okbg);color:var(--ok)}
+.sumcard .row{min-height:56px}
+.cnt{font-size:22px;font-weight:500;color:var(--text)} .cnt small{font-size:13px;color:var(--text-2);font-weight:400;margin-left:2px;display:inline}
+.tag{font-size:12px;color:var(--text-2)}
+</style></head><body>
+<div class="top"><h1><span>最近異常預覽</span><span class="seg" id="th"><button data-t="light">淺色</button><button data-t="dark">深色</button></span></h1>
+<div class="vs" id="vs"></div>
+<div class="desc" id="desc"></div></div>
+<main id="m"></main>
+<script>
+const P={drop:'<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/><path d="M9 14.5c1.5 1 4.5 1 6 0"/>',cycle:'<path d="M20 11a8 8 0 0 0-14.5-4.5M4 13a8 8 0 0 0 14.5 4.5"/><path d="M5 3v4h4M19 21v-4h-4"/>',check:'<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/>',hosp:'<path d="M4 11 12 4l8 7v9H4z"/><path d="M12 10v6M9 13h6"/>',chart:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m7.5 15 3-3.5 2.5 2 3.5-4.5"/>',shield:'<path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z"/><path d="m9 12 2 2 4-4"/>'};
+const ic=n=>`<svg class="ic" viewBox="0 0 24 24">${P[n]}</svg>`;
+const row=(i,t,s,r='')=>`<div class="row"><span class="evi">${ic(i)}</span><div><b>${t}</b><small>${s}</small></div><div class="right">${r}</div></div>`;
+const hd=(t,a)=>`<div class="sec"><span>${t}</span><a href="#">${a} ›</a></div>`;
+const before=hd('近期事項','管理')+`<div class="card">${row('drop','飲水機濾心','2026年12月2日 · 定期事項 · 共用','<span style="color:#EC3B36">過了 4 天</span><br><span class="btnp">標記完成</span>')}${row('cycle','全盆換砂（長）','2026年12月15日 · 定期事項 · 共用','9 天後<br><span class="btnp">標記完成</span>')}</div>`;
+const after=hd('最近紀錄','日曆')+`<div class="card">${row('hosp','看診紀錄','2026年12月2日 · 成功動物醫院 門診')}${row('chart','體重紀錄','2026年12月2日 · 4.55 kg')}</div>`;
+const V={
+ '現在':['目前上線的樣子：灰色圖示＋兩行字，卡片比其他列高、灰色看起來像壞掉。',
+   hd('最近異常','異常紀錄')+`<div class="card vA" style="padding:12px 16px">${row('check','最近 30 天沒有異常','有狀況時記下來，看診時可以給獸醫參考')}</div>`],
+ A:['A 標題列直接寫狀態：沒有異常時不放卡片，標題右邊綠色「✓ 30 天內沒有異常」，點了到異常紀錄。最省空間。',
+   `<div class="inlinehd"><span>最近異常</span><span class="st">${ic('check')}30 天內沒有異常 ›</span></div>`],
+ B:['B 綠色狀態條：一條淡綠色的細長卡片「✓ 最近 30 天沒有異常」，右邊「異常紀錄 ›」。一眼看出是好消息。',
+   `<div class="sec"><span>最近異常</span></div><div class="okcard">${ic('check')}<span>最近 30 天沒有異常</span><a href="#">異常紀錄 ›</a></div>`],
+ C:['C 一行灰字：保留卡片但只有一行靠左的灰字，高度和一般列相同，沒有圖示。最低調。',
+   hd('最近異常','異常紀錄')+`<div class="card"><div class="oneline">最近 30 天沒有異常</div></div>`],
+ D:['D 綠色圖示列：和其他列一樣的版型，圖示改成綠色勾勾、標題正常黑字，只有一行，不再是灰色。',
+   hd('最近異常','異常紀錄')+`<div class="card vE">${row('shield','最近 30 天沒有異常','')}</div>`.replace('<small></small>','')],
+ E:['E 統計列：顯示「30 天內 0 筆異常」與最後一次異常的日期，有資訊量、和其他區塊一樣是一般列。',
+   hd('最近異常','異常紀錄')+`<div class="card sumcard vE">${row('check','30 天內沒有異常','上一次：2026年10月3日 嘔吐','<span class="cnt">0<small>筆</small></span>')}</div>`],
+ F:['F 沒有異常時整區不顯示（最乾淨）。設定裡「最近異常」開著也一樣，只有 30 天內有異常才出現。',
+   ''],
+ G:['G 併進「最近紀錄」標題：沒有異常時不另外一區，在「最近紀錄」標題下方一行綠色小字「✓ 最近 30 天沒有異常」。',
+   'G'],
+};
+function show(v){
+  document.querySelectorAll('#vs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  document.getElementById('desc').textContent=V[v][0];
+  let mid=V[v][1], aft=after;
+  if(mid==='G'){mid='';aft=`<div class="sec" style="margin-bottom:2px"><span>最近紀錄</span><a href="#">日曆 ›</a></div><div style="margin:0 6px 10px;font-size:14px;color:var(--ok);display:flex;align-items:center;gap:5px">${ic('check').replace('class="ic"','class="ic" style="width:16px;height:16px"')}最近 30 天沒有異常</div><div class="card">${row('hosp','看診紀錄','2026年12月2日 · 成功動物醫院 門診')}${row('chart','體重紀錄','2026年12月2日 · 4.55 kg')}</div>`;}
+  document.getElementById('m').innerHTML=before+mid+aft;
+}
+document.getElementById('vs').innerHTML=Object.keys(V).map(k=>`<button data-v="${k}">${k}</button>`).join('');
+function theme(t){document.documentElement.dataset.theme=t;document.querySelectorAll('#th button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));}
+document.getElementById('vs').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)};
+document.getElementById('th').onclick=e=>{const b=e.target.closest('button');if(b)theme(b.dataset.t)};
+theme(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');show('現在');
+</script></body></html>
