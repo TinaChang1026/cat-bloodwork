@@ -2679,3 +2679,5 @@ img.ic.icimg { object-fit: cover; border-radius: 22%; stroke: none; }
 .bisub .sheet { padding-left: 24px; padding-right: 24px; }
 .brandov .brpage > * { flex-shrink: 0; }   /* 內容比畫面長時不要把清單壓扁，改成捲動 */
 .brandov .biic.biemo { font-size: 26px; line-height: 1; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }   /* v396 寵物類型用 🐱 🐶（使用者指定） */
+.brandov .bitx .biemo { display: inline-block; width: 30px; font-size: 20px; line-height: 1; vertical-align: -1px; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }   /* v399 🐱 貓貓、🐶 狗狗（沒有底色） */
+.brandov #bipets .bitx { flex-direction: row; align-items: center; }
