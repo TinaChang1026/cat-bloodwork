@@ -2772,7 +2772,6 @@ main .btn.danger.delbtn { border: 1px solid var(--line); border-radius: 14px; bo
 .card.ovempty > b + span { font-size: 14px; }
 
 /* v414 加入檔案統一成一顆迴紋針，按了直接跳 iPhone 原生選單（照片圖庫／拍照／選擇檔案）；新增報告的按鈕整列寬 */
-.pickrow .btn.dpk { width: 100%; min-height: 56px; flex-direction: row; gap: 8px; }
 /* v414 總覽近期事項、舊的定期事項卡片快到期的字也改成 Apple 系統橘（和 v411 一致） */
 .todo.warn .tdays, .care .cdue.warn, .care.warn .cnext { color: #FF9500; }
 @media (prefers-color-scheme: dark) { .todo.warn .tdays, .care .cdue.warn, .care.warn .cnext { color: #FF9F0A; } }

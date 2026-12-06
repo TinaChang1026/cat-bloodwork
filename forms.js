@@ -431,7 +431,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       <div id="draftbar"></div>
       <div class="ipane autopane">
         <div class="ptitle">自動辨識<small>照片或 PDF 在手機上辨識，不會上傳</small></div>
-        <div class="pickrow"><label class="btn dpk">${ic('clip')}加入照片或檔案<input type="file" accept="${ACCEPT}" multiple hidden class="pick" data-auto="1"></label></div>
+        <div class="btn3 btn2 pickrow"><label class="btn dpk">${ic('camera')}拍照<input type="file" accept="image/*" capture="environment" hidden class="pick" data-auto="1"></label><label class="btn dpk">${ic('clip')}照片或檔案<input type="file" accept="${ACCEPT}" multiple hidden class="pick" data-auto="1"></label></div>
         <div class="hint">多頁報告可以一次選多張，結果會合併。</div>
       </div>
       <div id="prog" hidden></div>
@@ -453,7 +453,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
         ${orow('pencil', '手動輸入', '逐項輸入檢驗數值', 'data-other="manual"')}</button>
         ${orow('folder', '僅儲存原始報告', '不辨識，只把照片或 PDF 附在報告裡', 'data-other="arch"')}</button>
         <div class="opane" data-pane="arch" hidden>
-          <div class="pickrow"><label class="btn dpk">${ic('clip')}加入照片或檔案<input type="file" accept="${ACCEPT}" multiple hidden class="pick" data-auto="0"></label></div>
+          <div class="btn3 btn2 pickrow"><label class="btn dpk">${ic('camera')}拍照<input type="file" accept="image/*" capture="environment" hidden class="pick" data-auto="0"></label><label class="btn dpk">${ic('clip')}照片或檔案<input type="file" accept="${ACCEPT}" multiple hidden class="pick" data-auto="0"></label></div>
         </div>
       </div>
       ${id ? '<div class="savebar nextbar"><button type="button" class="btn primary" id="tonext">回到報告內容 ›</button></div>' : ''}
