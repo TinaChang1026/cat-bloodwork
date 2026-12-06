@@ -2456,3 +2456,11 @@ textarea.note1 { min-height: 0; }
 .bcard #blist .brow + .brow { padding-top: 0; }
 .bcard .uslot { width: 30px; justify-content: flex-start; font-size: 16px; color: var(--text); }
 .bcard #badd { border-top: 1px solid var(--line); }
+
+/* v378 庫存：加減按鈕往左、有效期限格子短一點、日期置中 */
+.bcard .bqr { gap: 8px; }
+.bcard .uslot { width: 44px; justify-content: flex-end; padding-right: 6px; }
+.bcard .bexp .sdw { flex: none; width: 140px; max-width: 140px; }
+.bcard .bexp .sdw .sdv { justify-content: center; padding: 0; }
+.bcard .bexp input[type=date] { text-align: center; }
+.bcard .bexp input[type=date]::-webkit-calendar-picker-indicator { display: none; }
