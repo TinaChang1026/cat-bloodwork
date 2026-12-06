@@ -781,7 +781,7 @@ async function viewLog(q, wrap = {}) {
     if (x.kind === 'r') {
       const r = x.r, n = Object.keys(r.values || {}).length + (r.extras || []).length, ab = abnormalKeys(r).length;
       h += `<a class="logrow" href="${r.kind === 'doc' ? '#/doc/' : '#/report/'}${r.id}?from=${encodeURIComponent(location.hash)}"><span class="evi">${icOf(repKind(r).icon)}</span><div class="lmain">
-        <div class="row-between"><b>${esc(r.kind === 'doc' ? '文件：' + (r.title || '文件') : repTitle(r))} ${chip}</b><span class="muted small"></span></div>
+        <div class="row-between"><b class="lhd"><span class="lht">${esc(r.kind === 'doc' ? '文件：' + (r.title || '文件') : repTitle(r))}</span>${chip}</b><span class="muted small"></span></div>
         <div class="muted">${r.kind === 'doc' ? esc(r.note || '') : n ? `${n} 項指標` : '僅儲存原始檔案'}${ab ? ` · <span class="flag-H">${ab} 項異常</span>` : ''}</div></div></a>`;
     } else {
       const e = x.e, t = evType(e.type), abn = isAbnEvent(e);
