@@ -110,13 +110,13 @@ const EVENT_TYPES = [
   { k: 'scoop', label: '鏟屎', icon: 'scoop', g: 'daily' },
   { k: 'nail', label: '剪指甲', icon: 'nailclip', g: 'daily' },
   { k: 'groom', label: '梳毛', icon: 'brush', g: 'daily' },
-  { k: 'bath', label: '洗澡', icon: 'bath', g: 'daily' },
   { k: 'shave', label: '剃腳毛', icon: 'clipper', g: 'daily' },   // v385
+  { k: 'bath', label: '洗澡', icon: 'bath', g: 'daily' },
   { k: 'train', label: '訓練', icon: 'target', g: 'daily' },   // v385
-  { k: 'deworm', label: '點藥', icon: 'dropper', g: 'daily' },
   { k: 'weight', label: '體重', icon: 'chart', g: 'daily' },
   { k: 'temp', label: '體溫', icon: 'thermo', g: 'daily' },   // v383 體溫從體重面板獨立出來
   { k: 'bp', label: '血壓', icon: 'bp', g: 'daily' },   // v385
+  { k: 'deworm', label: '點藥', icon: 'dropper', g: 'daily' },
   { k: 'supp', label: '保健品', icon: 'pills', g: 'daily', old: true },   // v334 預設不在「新增日常紀錄」裡，舊紀錄照常顯示
   { k: 'other', label: '其他', icon: 'shapes', g: 'daily' },
   { k: 'custom', label: '自訂', icon: 'compose', g: 'daily' },

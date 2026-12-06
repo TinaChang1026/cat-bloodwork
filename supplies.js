@@ -221,10 +221,11 @@ async function restoreSetting(d) {
 async function viewEvTypes(q) {
   const from = q.get('from') || '', back = /^#\/(rec|cal|cat\/|settings)/.test(from) ? from : '#/settings';
   const cfg0 = await dbGet('kv', 'evTypes').catch(() => null), custom = !!(cfg0 && typeof cfg0 === 'object');
-  // v290 和「新增日常紀錄」面板一樣的格子：長按拖曳排序、點一格改名稱／圖案／隱藏、最後一格新增（自己新增的可以刪除）
+  // v290 和「新增日常紀錄」面板一樣的格子；v386 改成先在畫面上改，按底部「儲存」才寫入，「取消」放棄這次的修改
   let list = pickTypes().filter(t => t.k !== 'visit').map(t => ({ ...t }));   // v318 看診不在「新增日常紀錄」裡
   const baseOf = k => BASE_EVENT_TYPES.find(x => x.k === k);
   let removed = EVENT_TYPES.filter(t => t.removed && t.g === 'daily').map(t => ({ ...t }));
+  let dirty = false, resetAll = false, trashQ = [];
   const cfgOf = () => {
     const bi = list.filter(t => !t.extra);
     return { order: list.map(t => t.k), hidden: list.filter(t => t.hidden).map(t => t.k), removed: removed.map(t => t.k),
@@ -232,22 +233,45 @@ async function viewEvTypes(q) {
       icon: Object.fromEntries([...bi, ...removed].filter(t => t.icon !== baseOf(t.k).icon).map(t => [t.k, t.icon])),
       extra: list.filter(t => t.extra).map(t => ({ k: t.k, label: t.label, icon: t.icon })) };
   };
-  const cfgOf0 = cfgOf;   // 看診不在格子裡，原本對看診的名稱、圖案、隱藏設定照留
-  const cfgKeepVisit = () => { const c = cfgOf0(), o = cfg0 || {};
+  const cfgKeepVisit = () => { const c = cfgOf(), o = resetAll ? {} : (cfg0 || {});   // 看診不在格子裡，原本對看診的設定照留
     if (o.label?.visit) c.label.visit = o.label.visit; if (o.icon?.visit) c.icon.visit = o.icon.visit;
     if ((o.hidden || []).includes('visit')) c.hidden.push('visit'); return c; };
-  const save = async (redraw = true) => { const c = cfgKeepVisit(); await dbPut('kv', c, 'evTypes'); applyEvTypes(c); if (redraw) goReplace(location.hash); };
-  render(`<p class="muted small" style="margin:4px 2px 12px">和「新增日常紀錄」看到的一樣。長按拖曳調整順序；點選一格可修改名稱、圖案、隱藏或刪除；最後一格可新增自訂項目。</p>
+  const changed = () => { dirty = true; window._formDirty = true; };
+  const leave = async () => { if (dirty && !await askConfirm('放棄這次的修改？', { ok: '放棄', cancel: '繼續編輯', danger: true })) return; dirty = false; window._formDirty = false; location.hash = backTo(back); };
+  const persist = async () => {
+    const c = cfgKeepVisit(), isDef = resetAll && JSON.stringify(c) === JSON.stringify({ order: c.order, hidden: [], removed: [], label: {}, icon: {}, extra: [] }) && c.order.join() === defOrder().join();
+    if (isDef) await dbDel('kv', 'evTypes'); else await dbPut('kv', c, 'evTypes');
+    applyEvTypes(isDef ? null : c);
+    for (const t of trashQ) await trashSetting(t.extra ? 'extra' : 'evtype', { k: t.k, label: t.label, icon: t.icon }, t.label, t.icon);
+    dirty = false; window._formDirty = false;
+    toast(trashQ.length ? `已儲存（刪除的項目可在「最近刪除」還原）` : '已儲存'); location.hash = backTo(back);
+  };
+  const defList = () => BASE_EVENT_TYPES.filter(t => ((t.g === 'daily' && !t.nopick) || t.g === 'pick') && !t.old && t.k !== 'visit').map(t => ({ ...t, hidden: false, removed: false }));
+  const defOrder = () => defList().map(t => t.k);
+  const shownN = () => list.filter(t => !t.hidden).length;
+  const draw = () => {
+    const y = scrollY;
+    render(`<p class="muted small" style="margin:4px 2px 12px">和「新增日常紀錄」看到的一樣。長按拖曳調整順序；點選一格可修改名稱、圖案、隱藏或刪除；最後一格可新增自訂項目。改完按下方「儲存」。</p>
     <div class="quickrow logpick evgrid" id="evg">${list.map(t => `<button type="button" class="evt${t.hidden ? ' off' : ''}" data-id="${esc(t.k)}"><span>${icOf(t.icon)}</span>${esc(t.label)}${t.hidden ? '<small>已隱藏</small>' : ''}</button>`).join('')}
       <button type="button" class="evadd" id="evadd"><span>${ic('plus')}</span>新增</button></div>
-    ${custom ? `<p style="text-align:center;margin-top:18px"><button type="button" class="linkbtn" id="screset">還原預設類型</button></p>` : ''}`,
-    { title: '日常紀錄類型', back });
-  enableReorder($('#evg'), async ids => { list.sort((a, b) => ids.indexOf(a.k) - ids.indexOf(b.k)); await save(false); toast('已調整順序'); }, '.evt[data-id]');
-  const shownN = () => list.filter(t => !t.hidden).length;
-  $('#evg').addEventListener('click', async e => {
+    ${(custom && !resetAll) || (dirty && !resetAll) ? `<p style="text-align:center;margin-top:18px"><button type="button" class="linkbtn" id="screset">還原預設類型</button></p>` : ''}
+    <div class="savebar"><span id="savehint">${dirty ? '有尚未儲存的修改' : ''}</span><div class="sbbtns"><button type="button" class="btn" id="evcancel">取消</button><button type="button" class="btn primary" id="evsave"${dirty ? '' : ' disabled'}>儲存</button></div></div>`,
+      { title: '日常紀錄類型', back });
+    scrollTo(0, y);
+    $('#back').onclick = ev => { ev.preventDefault(); ev.stopPropagation(); leave(); };
+    $('#evcancel').onclick = leave;
+    $('#evsave').onclick = persist;
+    enableReorder($('#evg'), ids => { list.sort((a, b) => ids.indexOf(a.k) - ids.indexOf(b.k)); changed(); draw(); }, '.evt[data-id]');
+    $('#evg').addEventListener('click', onGrid);
+    if ($('#screset')) $('#screset').onclick = async () => {
+      if (!await askConfirm('類型的名稱、圖案、順序都回到預設，隱藏與刪除的類型會重新顯示，自己新增的格子會移除（已記錄的紀錄不會刪除）。按「儲存」後才會生效。', { ok: '還原預設' })) return;
+      list = defList(); removed = []; trashQ = []; resetAll = true; changed(); draw();
+    };
+  };
+  const onGrid = async e => {
     if (e.target.closest('#evadd')) return openNameIconSheet({ title: '新增項目', cur: { label: '', icon: 'compose', note: '點了會開「自訂」紀錄並帶入這個名稱與圖案，例如剪毛、量體溫、梳毛。' },
       onSave: async o => { if (list.some(x => x.label === o.label)) { toast('已經有同名的項目'); return false; }
-        list.push({ k: 'u' + uid(), label: o.label, icon: o.icon, extra: true, hidden: false }); await save(); toast('已新增'); } });
+        list.push({ k: 'u' + uid(), label: o.label, icon: o.icon, extra: true, hidden: false }); changed(); draw(); } });
     const r = e.target.closest('.evt'); if (!r) return;
     const t = list.find(x => x.k === r.dataset.id); if (!t) return;
     openNameIconSheet({ title: t.extra ? '編輯項目' : '編輯類型', show: !t.hidden, del: t.extra ? '刪除這個項目' : '刪除這個類型',
@@ -258,15 +282,13 @@ async function viewEvTypes(q) {
           if (!await askConfirm(t.extra ? `刪除「${t.label}」這一格？\n已經記的紀錄不會刪除。\n${TRASH_NOTE}` : `刪除「${t.label}」這個類型？\n「新增日常紀錄」不再出現，已記錄的${t.label}紀錄照常保留。\n${TRASH_NOTE}`, { ok: '刪除', danger: true })) return false;
           list = list.filter(x => x !== t);
           if (!t.extra) removed.push({ ...t, hidden: false });
-          await save(); await trashSetting(t.extra ? 'extra' : 'evtype', { k: t.k, label: t.label, icon: t.icon }, t.label, t.icon); toast(TRASH_TOAST); return; }
+          trashQ.push(t); changed(); draw(); return; }
         if (list.some(x => x !== t && x.label === o.label)) { toast('已經有同名的類型'); return false; }
         if (!o.show && !t.hidden && shownN() <= 1) { toast('至少要留一個類型'); return false; }
-        t.label = o.label; t.icon = o.icon; t.hidden = !o.show; await save(); toast('已儲存'); } });
-  });
-  if ($('#screset')) $('#screset').onclick = async () => {
-    if (!await askConfirm('類型的名稱、圖案、順序都回到預設，隱藏與刪除的類型會重新顯示，自己新增的格子會移除（已記錄的紀錄不會刪除）。', { ok: '還原預設' })) return;
-    await dbDel('kv', 'evTypes'); applyEvTypes(null); toast('已還原'); goReplace(location.hash);
+        t.label = o.label; t.icon = o.icon; t.hidden = !o.show; changed(); draw(); } });
   };
+  window._formDirty = false;
+  draw();
 }
 
 const expDaysPref = () => (typeof PREFS !== 'undefined' && +PREFS.supPrefs?.expDays) || 30;   // v330 效期提前幾天提醒
