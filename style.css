@@ -2909,7 +2909,6 @@ small.opt { font-style: normal; font-size: 12px; color: var(--text-2); opacity: 
 .callegend.lg-grid4 .cd, .callegend.lg-center4 .cd { width: 9px; height: 9px; }
 .callegend.lg-grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 6px; }
 .callegend.lg-center4 { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 20px; padding: 0 6px; }
-.setbtn .callegend.lg-grid4, .setbtn .callegend.lg-center4 { padding: 4px 0; }
 
 /* v441 四欄置中（預設）：和上方卡片多留一點空間 */
 .callegend.lg-center4 { margin-top: 24px; }
@@ -2917,7 +2916,7 @@ small.opt { font-style: normal; font-size: 12px; color: var(--text-2); opacity: 
 
 /* v442 圖例只剩「置中」「向左對齊」：向左對齊＝第一排位置和置中完全一樣，第二排靠左對齊第一欄 */
 .callegend.lg-grid4 { display: grid; grid-template-columns: repeat(4, max-content); justify-content: center; gap: 12px 20px; padding: 0 6px; margin-top: 24px; }
-.setbtn .callegend.lg-grid4 { margin-top: 0; padding: 4px 0; }
+.setbtn .callegend.lg-grid4 { margin-top: 0; padding: 4px var(--lggap, 14px); }
 
 /* v443 首頁貓咪卡片：名字 21 → 20px，卡片上下內距 16 → 13px */
 .cr-name { font-size: 20px; }
@@ -2926,4 +2925,8 @@ small.opt { font-style: normal; font-size: 12px; color: var(--text-2); opacity: 
 /* v444 日曆圖例：第一排四個平均分散到左右兩邊（左右留白相同，不受字型寬度影響）；置中的第二排橫跨四欄置中 */
 .callegend.lg-grid4, .callegend.lg-center4 { display: grid; grid-template-columns: repeat(4, max-content); justify-content: space-between; gap: 12px 0; padding: 0 8px; }
 .callegend.lg-center4 .lg:nth-child(4n+5):last-child { grid-column: 1 / -1; justify-self: center; }
-.setbtn .callegend.lg-grid4, .setbtn .callegend.lg-center4 { padding: 4px 0; }
+
+/* v445 日曆圖例：四欄整組置中，四欄平均分散，左右各內縮 --lggap（「左右寬度」拉桿，0–30px，預設 14px＝和上方卡片的內容同寬），左右留白永遠一樣；置中的第二排橫跨四欄置中 */
+.callegend.lg-grid4, .callegend.lg-center4 { justify-content: space-between; column-gap: 0; padding: 0 var(--lggap, 14px); }
+.lgslide { display: flex; align-items: center; gap: 12px; padding-top: 4px; font-size: 14px; color: var(--text-2); }
+.lgslide input { flex: 1; min-width: 0; accent-color: var(--accent); }

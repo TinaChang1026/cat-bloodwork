@@ -31,7 +31,7 @@ async function badgeOn() {
 /* v330 偏好設定（只影響顯示，不改紀錄資料；存在 kv、會備份）：貓咪首頁、日曆、定期事項卡片、物品庫存 */
 const PREF_DEF = {
   homeCfg: { order: ['stats', 'attn', 'today', 'todo', 'abn', 'recent'], hidden: ['abn'], todoN: 3, recentN: 3, today: ['diet', 'water', 'urine', 'stool'] },
-  calCfg: { weekStart: 0, mark: 'dot', show: ['abn', 'med', 'plan', 'daily', 'item'], month: true, legend: true, lgStyle: 'grid4' },
+  calCfg: { weekStart: 0, mark: 'dot', show: ['abn', 'med', 'plan', 'daily', 'item'], month: true, legend: true, lgStyle: 'grid4', lgGap: 14 },
   careView: { prog: true, last: false, next: true, days: true },
   supPrefs: { expDays: 30, sort: 'status' },
 };
@@ -143,6 +143,7 @@ function viewRecSettings() {
 }
 
 // 日曆偏好
+const lgGapOf = c => { const g = +(c && c.lgGap); return g >= 0 && g <= 30 ? g : 14; };
 function viewCalSettings() {
   const c = PREFS.calCfg;
   render(`<div class="setlist" style="margin-top:14px">
@@ -162,7 +163,8 @@ function viewCalSettings() {
     <div class="sethd">圖例排版</div>
     <div class="setlist">
       <div class="setbtn">${prefSeg('data-lgs', [['center4', '置中'], ['grid4', '向左對齊']], c.lgStyle === 'center4' ? 'center4' : 'grid4')}</div>
-      <div class="setbtn" style="padding-top:0"><div id="lgpv" class="muted small callegend lg-${c.lgStyle === 'center4' ? 'center4' : 'grid4'}" style="margin:0">${CAL_GROUPS.map(g => `<span class="lg"><i class="cd d-${g.k}"></i>${g.s}</span>`).join('')}</div></div>
+      <div class="setbtn" style="padding-top:0"><div id="lgpv" class="muted small callegend lg-${c.lgStyle === 'center4' ? 'center4' : 'grid4'}" style="margin:0 -14px;--lggap:${lgGapOf(c)}px">${CAL_GROUPS.map(g => `<span class="lg"><i class="cd d-${g.k}"></i>${g.s}</span>`).join('')}</div></div>
+      <div class="setbtn lgslide"><span>窄</span><input type="range" id="lggap" min="0" max="30" step="1" value="${30 - lgGapOf(c)}" aria-label="圖例左右寬度"><span>寬</span></div>
     </div>
     <p style="text-align:center;margin-top:18px"><button type="button" class="linkbtn" id="creset">恢復預設</button></p>`, { title: '日曆偏好', back: '#/settings' });
   prefPick('data-ws', v => savePref('calCfg', { weekStart: +v }));
@@ -170,6 +172,7 @@ function viewCalSettings() {
   $$('[data-cs]').forEach(x => x.onchange = async () => { const k = x.dataset.cs, l = PREFS.calCfg.show.filter(y => y !== k); if (x.checked) l.push(k); await savePref('calCfg', { show: l }); });
   $('#calMonth').onchange = e => savePref('calCfg', { month: e.target.checked });
   $('#calLegend').onchange = e => savePref('calCfg', { legend: e.target.checked });
+  { const r = $('#lggap'); if (r) { r.oninput = () => { const l = $('#lgpv'); if (l) l.style.setProperty('--lggap', (30 - r.value) + 'px'); }; r.onchange = () => savePref('calCfg', { lgGap: 30 - r.value }); } }
   prefPick('data-lgs', async v => { await savePref('calCfg', { lgStyle: v }); const l = $('#lgpv'); if (l) l.className = 'muted small callegend lg-' + v; });
   $('#creset').onclick = async () => { await resetPref('calCfg'); toast('已恢復預設'); goReplace(location.hash); };
 }
