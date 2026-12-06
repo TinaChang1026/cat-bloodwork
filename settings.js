@@ -568,8 +568,8 @@ async function wipeAllData() {
     : s.lastBackupAt && changed <= s.lastBackupAt ? `Dropbox 已備份到最新（${whenTxt(s.lastBackupAt)}），清除後可以用「還原資料」找回。`
     : '有資料還沒備份到 Dropbox，建議先到「Dropbox 自動備份」按「立即備份」。';
   const n = [[cats, '隻貓咪'], [reps, '份報告'], [evs, '筆紀錄與體重'], [ph, '個照片與附件'], [sup, '項用品']].filter(x => x[0].length).map(x => x[0].length + ' ' + x[1]).join('、');
-  if (!await askConfirm(`會刪除這支手機上的所有資料${n ? '：' + n : ''}，以及所有設定與 Dropbox 連結。\n\n${bk}\n\nDropbox 雲端裡的備份不會被刪除。`, { title: '清除所有資料？', ok: '繼續', danger: true })) return;
-  if (!await askConfirm('清除後無法復原。確定要永久刪除這支手機上的所有資料嗎？', { title: '最後確認', ok: '永久清除', cancel: '不要清除', danger: true })) return;
+  if (!await askConfirm(`會刪除這支手機上的所有資料${n ? '：' + n : ''}，以及所有設定與 Dropbox 連結。\n\n${bk}\n\nDropbox 雲端裡的備份不會被刪除。`, { title: '清除所有資料？', ok: '繼續', danger: true, twice: false })) return;
+  if (!await askConfirm('清除後無法復原。確定要永久刪除這支手機上的所有資料嗎？', { title: '最後確認', ok: '永久清除', cancel: '不要清除', danger: true, twice: false })) return;
   clearTimeout(_dbxTimer);
   try {
     const stores = ['cats', 'reports', 'photos', 'events', 'supplies', 'kv', 'trash'];
