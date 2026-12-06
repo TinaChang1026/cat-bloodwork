@@ -14,7 +14,7 @@
   rem.innerHTML = ic('bell') + '提醒';
   sup.after(rem);
   const st = document.createElement('style');
-  st.textContent = `.pvedit{display:flex;justify-content:center;margin:16px 0 8px}.pvedit .btn{min-width:120px}`;
+  st.textContent = '';
   document.head.append(st);
 
   const fix = () => {
@@ -36,9 +36,10 @@
       }
       const ab = $('#app .alertmain b'); if (ab) ab.lastChild.textContent = ' 庫存提醒';
       if (!emOn() && !$('#app .pvedit')) {   // 編輯模式中用下方原本的「取消｜儲存」結束
-        const d = document.createElement('div'); d.className = 'pvedit';
-        d.innerHTML = '<button type="button" class="btn tint">編輯</button>';
-        d.firstChild.onclick = () => emEnter();
+        // v463 以前首頁清單下方的「編輯資料」按鈕（.addcat：整排寬、48px 高的白色長方形）
+        const d = document.createElement('a'); d.className = 'addcat pvedit'; d.href = '#';
+        d.innerHTML = ic('pencil', 'ic-s') + ' 編輯資料';
+        d.onclick = e => { e.preventDefault(); emEnter(); };
         const fab = $('#app .fab'); fab ? fab.before(d) : $('#app').append(d);
       }
     }
