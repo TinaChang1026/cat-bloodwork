@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v386';
+const APP_VER = 'v387';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -345,7 +345,7 @@ function downloadICSList(items, filename = 'reminders.ics') {
   const ev = items.map(x => {
     const d = x.date.replace(/-/g, ''), end = addDays(x.date, 1).replace(/-/g, '');
     return ['BEGIN:VEVENT', `UID:${x.uid}@catlab`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${end}`,
-      `SUMMARY:${icsEsc(x.title)}`, `DESCRIPTION:${icsEsc(x.desc || '貓咪日記提醒')}`,
+      `SUMMARY:${icsEsc(x.title)}`, `DESCRIPTION:${icsEsc(x.desc || brandName() + '提醒')}`,
       ...(x.alarms || [`-P${x.alarmDays ?? 1}D`]).flatMap(tr => ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEsc(x.title)}`, `TRIGGER:${tr}`, 'END:VALARM']),
       'END:VEVENT'].join('\r\n');
   });

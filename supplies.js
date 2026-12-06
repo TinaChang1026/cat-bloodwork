@@ -1576,7 +1576,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
       await deleteSupply(s.id); toast(TRASH_TOAST); location.hash = backTo('#/supplies');
     };
     const ics = $('#ics');
-    if (ics) ics.onclick = () => downloadICS(`${supName(s)} 到期`, s.expiry, `${supplyCat(s.cat).label}｜貓咪日記提醒`);
+    if (ics) ics.onclick = () => downloadICS(`${supName(s)} 到期`, s.expiry, `${supplyCat(s.cat).label}｜${brandName()}提醒`);
   }
 }
 

@@ -73,6 +73,7 @@ setTimeout(async () => {
 }, 1500);   // v296 尿尿選項舊名稱改成新名稱   // v226 超過 30 天的最近刪除自動永久刪除
 // 疫苗／驅蟲到期：每天第一次打開（或切回前景）時提醒一次
 setTimeout(() => vaxDailyPopup().catch(() => {}), 1200);
+setTimeout(() => brandFirstRun().catch(() => {}), 700);   // v387 第一次打開：選貓貓／狗狗、app 圖示與名稱
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') setTimeout(() => vaxDailyPopup().catch(() => {}), 800);
 });

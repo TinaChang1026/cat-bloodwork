@@ -307,6 +307,7 @@ async function viewDisplaySettings() {
   const seg = (attr, list, cur) => `<div class="seg segc themeseg">${list.map(([k, l]) => `<button type="button" ${attr}="${k}" class="${k === cur ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   render(`
     <div class="setlist">
+      <button type="button" class="setrow" id="brandrow"><span class="seti brandseti"><img src="${esc(brandIconSrc(brandGet() || {}, 'i192'))}" alt=""></span><span class="settx"><b>App 圖示與名稱</b><small>${esc(brandName())}</small></span><span class="chev">${ic('chevr')}</span></button>
       <div class="setrow"><span class="seti">${ic('contrast')}</span><span class="settx"><b>外觀</b><small>自動＝跟著 iPhone 的淺色／深色設定切換</small></span></div>
       <div class="setbtn" style="padding-top:0">${seg('data-theme-set', [['light', '淺色'], ['dark', '深色'], ['', '自動']], curTheme())}</div>
       <div class="setrow"><span class="seti">${ic('note')}</span><span class="settx"><b>文字大小</b><small>整個 app 一起放大或縮小，大標、內文、小字的比例不變</small></span></div>
@@ -315,6 +316,7 @@ async function viewDisplaySettings() {
       <div class="setbtn" style="padding-top:0">${seg('data-start', START_PAGES, START_PAGES.some(x => x[0] === st) ? st : '')}</div>
     </div>
     <p class="muted small setfoot">外觀、文字大小、開啟時的畫面只存在這支手機。紀錄列表的顯示（時間、縮圖、醫院名稱）在「紀錄偏好」。</p>`, { title: '顯示與外觀', back: '#/settings' });
+  $('#brandrow').onclick = e => { e.preventDefault(); openBrandSheet(); };
   const pick = (attr, fn) => document.querySelectorAll(`[${attr}]`).forEach(b => b.onclick = async () => { await fn(b.getAttribute(attr)); document.querySelectorAll(`[${attr}]`).forEach(o => o.classList.toggle('on', o === b)); });
   pick('data-theme-set', k => { try { if (k) localStorage.setItem('catlab-theme', k); else localStorage.removeItem('catlab-theme'); } catch {} window.applyTheme?.(); });
   pick('data-start', k => { try { if (k) localStorage.setItem(START_KEY, k); else localStorage.removeItem(START_KEY); } catch {} });
@@ -515,7 +517,7 @@ async function exportBackup() {
   toast('準備備份檔…');
   const blob = await buildBackupBlob((i, n) => toast(`準備備份檔… 報告檔案 ${i}/${n}`));
   const stamp = new Date().toTimeString().slice(0, 5).replace(':', '');
-  await shareOrDownload(new File([blob], `貓咪日記備份-${today()}-${stamp}.json`, { type: 'application/json' }));
+  await shareOrDownload(new File([blob], `${brandName()}備份-${today()}-${stamp}.json`, { type: 'application/json' }));
   await tx('kv', 'readwrite', t => t.objectStore('kv').put(Date.now(), 'lastExport'), { quiet: true }).catch(() => {});
 }
 // 檢查備份檔：格式、版本、每筆資料的必要欄位、報告和附件是否對得上。回傳 { fatal, notes, data }
@@ -657,7 +659,7 @@ async function viewDiag() {
       ${list.length ? `<button type="button" class="setrow" id="dgclear"><span class="seti">${ic('trash')}</span><span class="settx"><b>清除問題紀錄</b><small>只清這裡的紀錄，不影響貓咪資料</small></span></button>` : ''}
     </div>`, { title: '問題回報與診斷', back: '#/settings' });
   $('#dgcopy').onclick = async () => {
-    const txt = ['【貓咪日記 問題回報】', ...info.map(([k, v]) => `${k}：${v}`), '', `問題紀錄（最近 ${Math.min(20, list.length)} 筆）：`,
+    const txt = [`【${brandName()} 問題回報】`, ...info.map(([k, v]) => `${k}：${v}`), '', `問題紀錄（最近 ${Math.min(20, list.length)} 筆）：`,
       ...(list.length ? list.slice(0, 20).map(x => `- ${when(x.at)} [${DIAG_KINDS[x.kind] || x.kind}] ${x.msg}${x.n > 1 ? `（${x.n} 次）` : ''}　${x.page} ${x.ver || ''}${x.detail ? '\n    ' + x.detail.split('\n').slice(0, 4).join('\n    ') : ''}`) : ['沒有']),
       '', '問題描述：（請寫下當時在做什麼、看到什麼）'].join('\n');
     try { await navigator.clipboard.writeText(txt); toast('已複製，可以貼到訊息裡'); }

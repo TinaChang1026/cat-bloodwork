@@ -2501,3 +2501,35 @@ textarea.note1 { min-height: 0; }
 .vvit .field { margin: 0; }
 .vvit .field span { font-size: 13px; }
 .vvit input { width: 100%; min-width: 0; text-align: center; }
+
+/* v387 App 圖示與名稱：第一次打開的選擇畫面（整頁）、設定列的小圖示 */
+.sheet-ov.brandov { background: var(--bg); }
+.sheet-ov.brandov > .sheet { height: 100vh; height: 100dvh; max-height: none; width: 100%; max-width: 760px; margin: 0 auto; border-radius: 0; background: var(--bg); box-shadow: none;
+  padding: calc(env(safe-area-inset-top, 0px) + 18px) 16px 0; display: flex; flex-direction: column; overflow-y: auto; }
+.brandov .fphd { display: flex; align-items: center; height: 44px; margin: -12px -6px 0; }
+.brandov .fpback { width: 44px; height: 44px; border: 0; background: none; color: var(--accent); display: flex; align-items: center; justify-content: center; padding: 0; }
+.brandov .fpback .ic { width: 24px; height: 24px; }
+.brandov .brhd { font-size: 24px; font-weight: 500; margin: 18px 0 16px; text-align: center; }
+.brandov .brgrid { display: grid; gap: 12px; }
+.brandov .brpet { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.brandov .bricon { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.brandov .brgrid button { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 6px 12px; border: 2px solid transparent; border-radius: 16px; background: var(--card); color: var(--text); font-size: 16px; }
+.brandov .brgrid button.on { border-color: var(--accent); color: var(--accent); }
+.brandov .brgrid img, .brandov .brcus { width: 72px; height: 72px; border-radius: 17px; object-fit: cover; display: flex; align-items: center; justify-content: center; }
+.brandov .brpet img { width: 96px; height: 96px; border-radius: 22px; }
+.brandov .brcus { background: var(--icon-bg); color: var(--accent); }
+.brandov .brcus .ic { width: 30px; height: 30px; }
+.brandov .brcus img { width: 72px; height: 72px; border-radius: 17px; }
+.brandov .brrest .sethd { margin-top: 22px; }
+.brandov .brnames { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.brandov .brnames button { height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--text); font-size: 15px; padding: 0 4px; white-space: nowrap; }
+.brandov .brnames button.on { border-color: var(--accent); color: var(--accent); background: var(--icon-bg); }
+.brandov .brcustom { margin-top: 10px; }
+.brandov .brcustom input { height: 44px; text-align: center; }
+.brandov .brnote { margin: 14px 2px 0; line-height: 1.6; }
+.brandov .brbar { position: sticky; bottom: 0; margin-top: auto; display: flex; gap: 10px; padding: 14px 0 calc(env(safe-area-inset-bottom, 0px) + 14px); background: var(--bg); }
+.brandov .brbar .btn { height: 48px; flex: 1; }
+.brandov .brbar .btn.primary { flex: 2; }
+.brandov .brbar .btn:only-child { flex: 1; }
+.seti.brandseti { background: none; padding: 0; overflow: hidden; border: 0; box-shadow: none; }
+.seti.brandseti img { width: 100%; height: 100%; object-fit: cover; border-radius: 7px; }
