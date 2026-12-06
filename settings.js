@@ -250,10 +250,12 @@ async function viewSettings(sub, q = new URLSearchParams()) {
     <div class="setlist">
       ${setRow({ href: '#/settings/diag', icon: 'alert', title: '問題回報與診斷', sub: (n => n ? `最近 7 天有 ${n} 筆問題紀錄` : '版本、錯誤紀錄、辨識測試')(diagAll().filter(x => Date.now() - x.at < 7 * 864e5).length), right: `<span class="setval">${APP_VER}</span>` })}
     </div>
+    <div class="setlist wipebox"><button type="button" class="setrow danger" id="wipe"><span class="settx"><b>清除所有資料</b></span></button></div>   <!-- v389 放回設定頁最下方（使用者指定） -->
 
   `, { title: '設定' });
 
   bindDropboxCard();
+  $('#wipe').onclick = wipeAllData;
   if (s.notice) setTimeout(() => dbxSave({ notice: null }), 1000);
 }
 // v282 設定第二層：類型與常用項目、檢驗報告、資料管理
@@ -294,10 +296,8 @@ async function viewDataSettings() {
       ${setRow({ href: '#/settings/trash', icon: 'trash', title: '最近刪除', sub: '刪除的資料保留 30 天，可以還原', right: nTrash ? `<span class="setval">${nTrash}</span>` : '' })}
       ${setRow({ id: 'files', icon: 'folder', title: '儲存空間', sub: '照片、影片與文件佔用的空間' + (linked ? ' · 清理 Dropbox' : '') })}
       ${setRow({ href: '#/dups', icon: 'search', title: '資料整理', sub: '找出重複的報告、紀錄與體重' })}
-    </div>
-    <div class="setlist wipebox"><button type="button" class="setrow danger" id="wipe"><span class="settx"><b>清除所有資料</b></span></button></div>`, { title: '資料管理', back: '#/settings' });
+    </div>`, { title: '資料管理', back: '#/settings' });
   $('#exp').onclick = exportBackup;
-  $('#wipe').onclick = wipeAllData;
   $('#files').onclick = () => openFilesSheet();
 }
 // v281 顯示與外觀（#/settings/display）：外觀、文字大小、開啟 app 時的畫面（都只存在這支手機）；v355 體重單位改在記錄體重時選

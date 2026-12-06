@@ -13,7 +13,7 @@ const SRCH_SYN = [
 const SRCH_GROUPS = [['all', '全部'], ['cat', '貓咪'], ['daily', '日常'], ['abn', '異常'], ['med', '醫療'], ['doc', '文件'], ['sup', '物品'], ['care', '事項']];
 const SRCH_SECT = { cat: '貓咪', med: '醫療紀錄與檢查報告', doc: '文件', abn: '異常紀錄', daily: '日常紀錄', sup: '物品庫存', care: '定期事項', set: '設定' };
 const SRCH_SET = [
-  ['自動備份', '#/settings/backup', 'dropbox 備份 雲端'], ['還原資料', '#/restore', '備份 還原'], ['資料管理', '#/settings/data', '下載備份檔 匯出 清除所有資料'],
+  ['自動備份', '#/settings/backup', 'dropbox 備份 雲端'], ['還原資料', '#/restore', '備份 還原'], ['資料管理', '#/settings/data', '下載備份檔 匯出'], ['清除所有資料', '#/settings', '清除 刪除全部 重置'],
   ['提醒', '#/settings/reminders', '通知 行事曆 圖示數字'], ['顯示與外觀', '#/settings/display', '深色 淺色 文字大小'],
   ['貓咪首頁', '#/settings/home', '首頁 區塊'], ['紀錄偏好', '#/settings/rec', '標籤 時間 縮圖 醫院名稱'], ['日曆偏好', '#/settings/cal', '日曆 週一'],
   ['物品庫存設定', '#/settings/sup', '類別 排序 到期'], ['定期事項設定', '#/settings/care', '常用項目'], ['日常紀錄類型', '#/settings/evtypes', '類型 圖案'],
