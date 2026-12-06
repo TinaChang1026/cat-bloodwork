@@ -534,7 +534,9 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     xk.delete(v);
     box.hidden = v === 'auto';
     if (v === 'auto') return;
-    box.innerHTML = `<span>附加類型<small>選填，同一份報告還有其他檢查時</small></span><div class="chips">${LAB_KINDS().filter(k => k.k !== v).map(k => `<button type="button" class="chipbtn ${xk.has(k.k) ? 'on' : ''}" data-xk="${k.k}">${k.label}</button>`).join('')}</div>`;
+    // v429 平常收起來，點「附加類型」才展開；收起時右邊列出已選的
+    const open = box.querySelector('details')?.open || false, sel = LAB_KINDS().filter(k => xk.has(k.k)).map(k => k.label);
+    box.innerHTML = `<details ${open ? 'open' : ''}><summary><span>附加類型<small>選填</small></span><em>${sel.length ? esc(sel.join('、')) : '無'}</em>${ic('chev')}</summary><div class="chips">${LAB_KINDS().filter(k => k.k !== v).map(k => `<button type="button" class="chipbtn ${xk.has(k.k) ? 'on' : ''}" data-xk="${k.k}">${k.label}</button>`).join('')}</div></details>`;
   };
   $('#xkinds').onclick = ev => { const b = ev.target.closest('[data-xk]'); if (!b) return; const k = b.dataset.xk; xk.has(k) ? xk.delete(k) : xk.add(k); window._formDirty = true; drawXk(); updGuess(); };
   drawXk();
@@ -558,7 +560,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     kindTouched = true; onKind();
     if (!id) {   // 新增報告：類型放進網址（不觸發換頁），App 被系統關掉、重新載入後仍是這個類型
       const [path, qs] = location.hash.split('?'), u = new URLSearchParams(qs || '');
-      u.set('kind', $('select[name=kind]').value); u.delete('draft');
+      u.set('kind', $('select[name=kind]').value); u.set('km', '1'); u.delete('draft');   // km：自己選的（辨識完不會被換掉）
       try { history.replaceState(history.state, '', path + '?' + u); } catch {}
     }
     saveDraft();
@@ -755,6 +757,11 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const finishImport = (src, n) => {
     pages++; srcName = src;
     if (n) { const of = $('#onlyFilled'); of.checked = true; of.onchange({ target: of }); }
+    // v429 沒有自己選過類型時，辨識完直接把類型選單切到判斷出的類型（附加類型一起帶入）
+    if (!id && !kindTouched && !q.get('km')) {
+      const g = autoKinds(formRep());
+      if (g && LAB_KINDS().some(k => k.k === g.main)) { $('select[name=kind]').value = g.main; xk.clear(); g.extra.forEach(k => xk.add(k)); onKind(); }
+    }
     drawReview(); goStep(2); saveDraft(); updGuess();
   };
 

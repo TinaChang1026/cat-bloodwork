@@ -2830,3 +2830,14 @@ main .btn.danger.delbtn { border: 1px solid var(--line); border-radius: 14px; bo
 /* v427 日曆圖例：一行一個、放在卡片裡（使用者選 H） */
 .callegend { grid-template-columns: 1fr; gap: 0; margin: 12px 0 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 6px 16px; }
 .callegend .lg { min-height: 34px; font-size: 14px; gap: 12px; }
+
+/* v429 附加類型平常收起來 */
+.xkinds { padding: 0 16px; }
+.xkinds details > summary { list-style: none; display: flex; align-items: center; gap: 10px; min-height: 52px; cursor: pointer; }
+.xkinds details > summary::-webkit-details-marker { display: none; }
+.xkinds summary > span { flex: 1; font-size: 16px; color: var(--text); margin: 0; }
+.xkinds summary > span small { margin-left: 6px; font-size: 13px; color: var(--text-2); }
+.xkinds summary > em { font-style: normal; font-size: 15px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
+.xkinds summary > svg { width: 16px; height: 16px; color: var(--text-2); flex: none; transition: transform .2s; }
+.xkinds details[open] > summary > svg { transform: rotate(180deg); }
+.xkinds details .chips { padding: 2px 0 14px; }
