@@ -1068,20 +1068,28 @@ function updSums(f) {
 // 商品名稱的範例（依類別）
 // v144 規格（選填）：一包／一罐多重，只有這幾類有；預設單位排第一，其他單位也能點，或自己輸入
 // v183：每個類別都能填規格（原本零食、醫療用品、日用品、其他和自訂類別沒有）；第一個是預設單位，沒列的類別預設 g
-const SPEC_UNITS = { dry: ['kg', 'lb', 'g'], can: ['g'], wet: ['g'], snack: ['g', '顆'], litter: ['kg', 'L', 'lb', 'g'], supplement: ['顆', 'g', 'ml', '包'], medicine: ['ml', '顆', 'g'], goods: ['個', 'g'] };
-const specDef = k => (SPEC_UNITS[k] || ['g'])[0];
-// v358 快選：英文單位在前、中文單位在後（依 UNIT_ORDER 排）；每個類別顯示哪些單位可以自己選（PREFS.supPrefs.units { 類別: [單位…] }，沒選過用 SPEC_CHIPS）
-const UNIT_ORDER = ['kg', 'g', 'lb', 'ml', 'oz', 'L', '公斤', '克', '毫升', '磅', '公升', '顆', '包', '罐', '瓶', '盒', '個', '片', '條'];
-const FOOD_UNITS = ['kg', 'g', 'lb', 'oz', '公斤', '克', '磅', '顆', '包'];
-const SPEC_CHIPS = { dry: FOOD_UNITS, can: FOOD_UNITS, wet: FOOD_UNITS, snack: FOOD_UNITS,
-  litter: ['kg', 'g', 'lb', 'L', '公斤', '克', '磅', '公升', '包'], supplement: ['kg', 'g', 'lb', 'ml', '公斤', '克', '毫升', '磅', '顆', '包'],
-  medicine: ['g', 'ml', '克', '毫升', '顆', '包', '瓶'] };
-const unitRank = u => { const i = UNIT_ORDER.indexOf(u); return i < 0 ? 99 : i; };
-const sortUnits = l => [...new Set(l)].sort((x, y) => unitRank(x) - unitRank(y));
-const specDefUnits = k => sortUnits([...(SPEC_CHIPS[k] || ['kg', 'g', 'lb', '公斤', '克', '磅', '顆']), ...(SPEC_UNITS[k] || [])]);
+// v359 各類別的預設單位（新增物品時帶入）；沒列的類別預設「個」
+const SPEC_UNITS = { dry: ['kg'], can: ['g'], wet: ['g'], snack: ['g'], litter: ['kg'], supplement: ['顆'], medicine: ['ml'], goods: ['個'] };
+const specDef = k => (SPEC_UNITS[k] || ['個'])[0];
+// v358／v359 快選：英文單位在前、中文單位在後；每個類別顯示哪些單位可以自己選（PREFS.supPrefs.units { 類別: [單位…] }，沒選過用 SPEC_CHIPS）
+// 排序：英文在前、中文在後；同一邊先照這一類預設清單的順序，其他的照 UNIT_ORDER，自己加的排最後
+const UNIT_ORDER = ['kg', 'g', 'mg', 'lb', 'ml', 'cc', 'oz', 'L', '公斤', '克', '毫克', '毫升', '磅', '公升', '錠', '顆', '條', '包', '片', '罐', '瓶', '盒', '個', '支', '張', '捲'];
+const FOOD_UNITS = ['kg', 'g', 'lb', 'oz', '公斤', '克', '磅'];
+const SPEC_CHIPS = { dry: FOOD_UNITS, can: FOOD_UNITS, wet: FOOD_UNITS,
+  snack: ['g', 'ml', 'oz', '克', '毫升', '顆', '條', '包', '片'],
+  litter: ['kg', 'lb', 'L', '公斤', '磅', '公升'],
+  supplement: ['g', 'mg', 'ml', 'cc', '克', '毫克', '毫升', '錠', '顆', '包'],
+  medicine: ['g', 'mg', 'ml', 'cc', '克', '毫克', '毫升', '錠', '顆', '包', '個', '支', '片', '捲'],
+  goods: ['ml', '毫升', '個', '支', '包', '片', '張', '捲'] };
+const specDefUnits = k => (SPEC_CHIPS[k] || ['個']).slice();
+const isEnUnit = u => /^[A-Za-z]/.test(u);
+const sortUnitsFor = (k, l) => {
+  const d = specDefUnits(k), key = u => [isEnUnit(u) ? 0 : 1, d.includes(u) ? d.indexOf(u) : 100 + (UNIT_ORDER.includes(u) ? UNIT_ORDER.indexOf(u) : 100)];
+  return [...new Set(l)].sort((x, y) => { const a = key(x), b = key(y); return a[0] - b[0] || a[1] - b[1]; });
+};
 const specUnitsOf = k => {
   const mine = typeof PREFS !== 'undefined' && PREFS.supPrefs?.units?.[k];
-  return Array.isArray(mine) && mine.length ? sortUnits(mine.filter(u => typeof u === 'string' && u.trim())) : specDefUnits(k);
+  return Array.isArray(mine) && mine.length ? sortUnitsFor(k, mine.filter(u => typeof u === 'string' && u.trim())) : specDefUnits(k);
 };
 // 選擇這一類顯示哪些單位（編輯用品的規格「編輯」、設定 → 物品庫存 → 規格單位）
 function openUnitPicker(k, onDone) {
@@ -1090,7 +1098,7 @@ function openUnitPicker(k, onDone) {
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
   const draw = () => {
-    const all = sortUnits([...UNIT_ORDER, ...sel]);
+    const all = sortUnitsFor(k, [...UNIT_ORDER, ...sel]);
     $('#upk', ov).innerHTML = all.map(u => `<button type="button" data-u="${esc(u)}" class="${sel.includes(u) ? 'on' : ''}">${esc(u)}</button>`).join('');
   };
   ov.innerHTML = `<form class="sheet upsheet" role="dialog" aria-label="規格單位"><div class="grab"></div>
@@ -1118,8 +1126,8 @@ function openUnitPicker(k, onDone) {
     e.preventDefault();
     if (!sel.length) return toast('至少選一個單位');
     const units = { ...(PREFS.supPrefs.units || {}) };
-    const same = sortUnits(sel).join('|') === specDefUnits(k).join('|');
-    if (same) delete units[k]; else units[k] = sortUnits(sel);
+    const same = sortUnitsFor(k, sel).join('|') === specDefUnits(k).join('|');
+    if (same) delete units[k]; else units[k] = sortUnitsFor(k, sel);
     await savePref('supPrefs', { units });
     close(); toast('已更新單位'); onDone && onDone();
   };
