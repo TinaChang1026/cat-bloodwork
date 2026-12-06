@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>報告上方預覽</title>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--line:#e2e1dd;--text:#1c1c1e;--text-2:#6E6E73;--accent:#257de0;--ink:#1a5fb4;--icbg:#e8f0fb;--crit:#dc3c3d;--critbg:#fdecec;--s2:#efeeeb}
+:root[data-theme=dark]{--bg:#121212;--card:#1C1C1E;--line:#303032;--text:#F2F2F7;--text-2:#A1A1AA;--accent:#3089E5;--ink:#64AAF0;--icbg:#1d2a3a;--crit:#eb6263;--critbg:#3a1c1c;--s2:#2C2C2E}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"PingFang TC",sans-serif;-webkit-text-size-adjust:100%;padding-bottom:60px}
+.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding:12px 16px 10px}
+.top h1{font-size:20px;font-weight:500;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
+.seg{display:flex;gap:4px}.seg button{height:30px;padding:0 12px;border:0;border-radius:99px;background:var(--card);color:var(--text-2);font:inherit;font-size:13px}.seg button.on{background:var(--text);color:var(--bg)}
+.vs{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.vs button{height:36px;border:0;border-radius:10px;background:var(--card);color:var(--text-2);font:inherit;font-size:15px}
+.vs button.on{background:var(--accent);color:#fff}
+.desc{font-size:13px;color:var(--text-2);margin:8px 2px 0;line-height:1.55;min-height:40px}
+main{padding:14px}
+.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.card{background:var(--card);border-radius:16px;border:1px solid var(--line);padding:16px 18px;margin-bottom:12px}
+.pager{display:grid;grid-template-columns:90px 1fr 90px;align-items:center;margin-bottom:12px;text-align:center;font-size:16px;color:var(--text-2)}
+.pager span:first-child{background:var(--s2);border-radius:12px;height:40px;display:grid;place-items:center;color:var(--text)}
+.pager span:last-child{color:color-mix(in srgb,var(--text-2) 50%,transparent)}
+.hd{display:grid;grid-template-columns:48px 1fr auto;gap:14px;align-items:center}
+.evi{width:48px;height:48px;border-radius:12px;background:var(--icbg);color:var(--ink);display:grid;place-items:center}
+.hd b{display:block;font-size:19px;font-weight:500;line-height:1.35}
+.hd small{display:block;font-size:15px;color:var(--text-2);margin-top:3px;line-height:1.4}
+.badge{display:inline-block;padding:4px 10px;border-radius:99px;background:var(--critbg);color:var(--crit);font-size:14px;font-weight:500;white-space:nowrap}
+.lbl{font-size:15px;color:var(--text-2);margin-bottom:8px}
+.val{font-size:17px;line-height:1.5}
+.kv{display:grid;grid-template-columns:72px 1fr;row-gap:8px;font-size:16px}
+.kv span:nth-child(odd){color:var(--text-2)}
+.ref .hd b{font-size:19px}
+.tag{font-size:12px;color:var(--text-2);margin:0 4px 6px}
+.under{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:15px;color:var(--text-2)}
+.ghost{height:120px;border-radius:16px;border:1px dashed var(--line);display:grid;place-items:center;color:var(--text-2);font-size:14px}
+</style></head><body>
+<div class="top"><h1><span>報告上方預覽</span><span class="seg" id="th"><button data-t="light">淺色</button><button data-t="dark">深色</button></span></h1>
+<div class="vs" id="vs"></div>
+<div class="desc" id="desc"></div></div>
+<main id="m"></main>
+<script>
+const P={drop:'<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',hosp:'<path d="M4 11 12 4l8 7v9H4z"/><path d="M12 10v6M9 13h6"/>'};
+const ic=n=>`<svg class="ic" viewBox="0 0 24 24">${P[n]}</svg>`;
+const B='<span class="badge">2 項異常</span>';
+const pager='<div class="pager"><span>‹ 上一份</span><span>1 / 21</span><span>下一份 ›</span></div>';
+const hd=(t,s,r='')=>`<div class="hd"><span class="evi">${ic('drop')}</span><div><b>${t}</b><small>${s}</small></div><div>${r}</div></div>`;
+const rest='<div class="ghost">（下面接 同一天的看診紀錄、原始報告、表格…）</div>';
+const V={
+ '現在':['目前的樣子：大日期、小類型、粗體備註，三行字大小粗細都不一樣，徽章在右上。',
+  `<div class="card"><div style="display:flex;justify-content:space-between;align-items:flex-start"><div><div style="font-size:22px;font-weight:500">2026年12月2日</div><div style="font-size:16px;color:var(--text-2);margin-top:6px;display:flex;gap:6px;align-items:center">${ic('drop').replace('class="ic"','class="ic" style="width:18px;height:18px"')}血液檢查（CBC）</div></div>${B}</div><div style="font-size:17px;font-weight:500;margin-top:10px">從醫院 PDF 匯入（ProCyte Dx 20:22）</div></div>`],
+ A:['A 照看診紀錄：圖示塊＋標題「血液檢查（CBC）」＋灰字「2026年12月2日 · 報告」，徽章在右邊；備註另一張卡片「備註」。',
+  `<div class="card">${hd('血液檢查（CBC）','2026年12月2日 · 報告',B)}</div><div class="card"><div class="lbl">備註</div><div class="val">從醫院 PDF 匯入（ProCyte Dx 20:22）</div></div>`],
+ B:['B 日期當標題：圖示塊＋標題「2026年12月2日」＋灰字「血液檢查（CBC）」，徽章在右邊；備註另一張卡片。',
+  `<div class="card">${hd('2026年12月2日','血液檢查（CBC）',B)}</div><div class="card"><div class="lbl">備註</div><div class="val">從醫院 PDF 匯入（ProCyte Dx 20:22）</div></div>`],
+ C:['C 徽章放第二行：和 A 一樣，但徽章接在日期下面靠左，標題整行不會被擠；備註另一張卡片。',
+  `<div class="card"><div class="hd" style="grid-template-columns:48px 1fr"><span class="evi">${ic('drop')}</span><div><b>血液檢查（CBC）</b><small>2026年12月2日 · 報告</small><div style="margin-top:8px">${B}</div></div></div></div><div class="card"><div class="lbl">備註</div><div class="val">從醫院 PDF 匯入（ProCyte Dx 20:22）</div></div>`],
+ D:['D 備註收在同一張卡片：和 A 一樣的上方，細線下面一行灰字備註，不另外一張卡片。',
+  `<div class="card">${hd('血液檢查（CBC）','2026年12月2日 · 報告',B)}<div class="under">從醫院 PDF 匯入（ProCyte Dx 20:22）</div></div>`],
+ E:['E 加資訊卡：上方和 A 一樣；下面「檢驗資訊」卡分欄列出 醫院、來源、儀器時間（像看診的「看診醫師」卡）。',
+  `<div class="card">${hd('血液檢查（CBC）','2026年12月2日 · 報告',B)}</div><div class="card"><div class="lbl">檢驗資訊</div><div class="kv"><span>醫院</span><span>成功動物醫院</span><span>來源</span><span>醫院 PDF 匯入</span><span>儀器</span><span>ProCyte Dx · 20:22</span></div></div>`],
+};
+const ref=`<div class="tag">參考：看診紀錄</div><div class="card ref"><div class="hd" style="grid-template-columns:48px 1fr"><span class="evi">${ic('hosp')}</span><div><b>成功動物醫院 門診</b><small>2026年12月2日 20:06 · 看診</small></div></div></div><div class="tag" style="margin-top:18px">報告詳情</div>`;
+function show(v){
+  document.querySelectorAll('#vs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  document.getElementById('desc').textContent=V[v][0];
+  document.getElementById('m').innerHTML=ref+pager+V[v][1]+rest;
+}
+document.getElementById('vs').innerHTML=Object.keys(V).map(k=>`<button data-v="${k}">${k}</button>`).join('');
+function theme(t){document.documentElement.dataset.theme=t;document.querySelectorAll('#th button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));}
+document.getElementById('vs').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)};
+document.getElementById('th').onclick=e=>{const b=e.target.closest('button');if(b)theme(b.dataset.t)};
+theme(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');show('現在');
+</script></body></html>
