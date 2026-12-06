@@ -219,9 +219,10 @@ async function tabCalendar(ctx, q) {
       <div class="card"><h3 style="margin:0">${fmtDate(sel)}</h3>
         ${dayList || '<div class="muted" style="margin-top:8px">這天沒有紀錄</div>'}</div>
       ${cc.month ? `<div class="card"><h3>本月事件（${monthEvents.length}）</h3>${monthEvents.length ? monthEvents.map(e => withChip(eventRowMini(e), e.catId, e)).join('') : '<div class="muted small">這個月沒有紀錄</div>'}</div>` : ''}
-      <div class="muted small callegend lg-${cc.lgStyle === 'center4' ? 'center4' : 'grid4'}" style="--lggap:${typeof lgGapOf === 'function' ? lgGapOf(cc) : 14}px;--lgcols:${cc.lgCols === 3 ? 3 : 4}">${legend}</div>`,
+      <div class="muted small callegend lg-${cc.lgStyle === 'center4' ? 'center4' : 'grid4'}" style="--lggap:${typeof lgGapOf === 'function' ? lgGapOf(cc) : 14}px;--lgcols:${cc.lgCols === 3 ? 3 : 4}">${legend}</div>${legend ? '<button type="button" class="lgadj" id="lgadj">調整圖例</button>' : ''}`,
     after() {
-      lgCenter($('.callegend')); document.fonts?.ready?.then(() => lgCenter($('.callegend')));
+      lgCenter($('.callegend'));
+      if ($('#lgadj')) $('#lgadj').onclick = openLegendSheet; document.fonts?.ready?.then(() => lgCenter($('.callegend')));
       $('#calpick').onclick = () => openMonthPicker(ctx, y, m, mon => catURL(id, { tab: 'calendar', month: mon, day: sel }));
       $$('[data-caredone]').forEach(x => x.onclick = async () => { const s = await dbGet('supplies', x.dataset.caredone); if (s) openCareDone(s, () => route()); });
       // v217 日曆裡的體重直接開體重面板（改、刪都留在日曆），不跳到體重頁
@@ -285,3 +286,37 @@ function lgCenter(el) {
   row.forEach(x => { x.style.transform = `translateX(${dx}px)`; });
 }
 addEventListener('resize', () => $$('.callegend').forEach(lgCenter));
+
+// v455 在日曆頁直接調整圖例（使用者選 A）：從下方出現半高面板，面板上方就是真正的日曆圖例，調整時直接看到結果；取消＝還原、儲存才寫入
+function openLegendSheet() {
+  const lg = $('.callegend'); if (!lg || typeof PREFS === 'undefined') return;
+  const c0 = PREFS.calCfg, S0 = { cols: c0.lgCols === 3 ? 3 : 4, sty: c0.lgStyle === 'center4' ? 'center4' : 'grid4', gap: lgGapOf(c0) }, S = { ...S0 };
+  const seg = (k, list) => `<div class="seg segc themeseg">${list.map(([v, l]) => `<button type="button" data-lk="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
+  const ov = document.createElement('div');
+  ov.className = 'sheet-ov lgov';
+  ov.innerHTML = `<div class="sheet lgsheet" role="dialog" aria-label="圖例排版"><div class="grab"></div><h2>圖例排版</h2>
+    <div class="lgrow"><span>每排</span>${seg('cols', [[3, '3 個'], [4, '4 個']])}</div>
+    <div class="lgrow"><span>排法</span>${seg('sty', [['center4', '置中'], ['grid4', '向左對齊']])}</div>
+    <div class="lgrow"><span>左右寬度</span><div class="lgslide"><span>窄</span><input type="range" min="0" max="16" step="1" value="${30 - S.gap}" aria-label="圖例左右寬度"><span>寬</span></div></div>
+    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button type="button" class="btn primary" data-a="ok">儲存</button></div></div>`;
+  const apply = () => {
+    lg.className = 'muted small callegend lg-' + S.sty; lg.style.setProperty('--lgcols', S.cols); lg.style.setProperty('--lggap', S.gap + 'px'); lgCenter(lg);
+    $$('[data-lk]', ov).forEach(b => b.classList.toggle('on', String(S[b.dataset.lk]) === b.dataset.v));
+  };
+  document.body.appendChild(ov);
+  const sp = document.createElement('div'); sp.className = 'lgspacer'; $('#app').appendChild(sp);   // 讓圖例可以捲到面板上方
+  apply();
+  requestAnimationFrame(() => {
+    ov.classList.add('on');
+    const sh = $('.lgsheet', ov); sp.style.height = sh.offsetHeight + 'px';
+    const r = lg.getBoundingClientRect(); scrollBy({ top: r.bottom - (innerHeight - sh.offsetHeight) + 56, behavior: 'smooth' });
+  });
+  const close = () => { ov.classList.remove('on'); setTimeout(() => { ov.remove(); sp.remove(); }, 220); };
+  $('input[type=range]', ov).oninput = e => { S.gap = 30 - e.target.value; apply(); };
+  ov.addEventListener('click', async e => {
+    if (e.target === ov || e.target.closest('[data-a=cancel]')) { Object.assign(S, S0); apply(); return close(); }
+    if (e.target.closest('[data-a=ok]')) { await savePref('calCfg', { lgCols: S.cols, lgStyle: S.sty, lgGap: S.gap }); close(); return toast('已儲存'); }
+    const b = e.target.closest('[data-lk]'); if (!b) return;
+    S[b.dataset.lk] = b.dataset.lk === 'cols' ? +b.dataset.v : b.dataset.v; apply();
+  });
+}

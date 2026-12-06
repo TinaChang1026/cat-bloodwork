@@ -2958,3 +2958,15 @@ small.opt { font-style: normal; font-size: 12px; color: var(--text-2); opacity: 
 @media (prefers-color-scheme: dark) { :root { --text-soft: var(--text); } }
 .card, .setlist, .sheet, .catrow, .logrow, .bkstat, .tday, .ipane, .olist, .scrow, .quickrow.evgrid, .fpill, .tagbtn, .evt, .kindrow,
 .addcat, .cathead.infolink, .seg button.on, .segc button.on, input, select, textarea, .ctag { --text: var(--text-soft); }
+
+/* v455 日曆「調整圖例」：圖例下方一行小字，點了開半高面板（不變暗，圖例在面板上方看得到）；面板每列「標籤 88px｜控制」、44px 高、左右對齊 */
+.lgadj { display: block; margin: 10px auto 0; padding: 6px 12px; border: 0; background: none; color: var(--accent-ink); font-size: 14px; font-family: inherit; }
+.sheet-ov.lgov { background: transparent; }
+.lgsheet { box-shadow: 0 -6px 24px rgba(0,0,0,.16); }
+.lgsheet h2 { margin: 0 0 14px; font-size: 17px; text-align: center; }
+.lgrow { display: grid; grid-template-columns: 88px 1fr; align-items: center; gap: 10px; min-height: 44px; margin: 0 0 10px; }
+.lgrow > span { font-size: 15px; color: var(--text-2); }
+.lgrow .seg { margin: 0; }
+.lgrow .lgslide { display: flex; align-items: center; gap: 12px; height: 44px; font-size: 14px; color: var(--text-2); }
+.lgrow .lgslide input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.lgsheet .cbar { margin-top: 8px; }

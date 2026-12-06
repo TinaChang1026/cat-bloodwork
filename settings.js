@@ -231,13 +231,6 @@ function viewCalSettings() {
       ${prefSwitch('calMonth', c.month, '本月事件列表', '日曆下方列出這個月的所有紀錄', 'list')}
       ${prefSwitch('calLegend', c.legend, '圖例', '日曆最下方說明色點代表什麼（格子標記選「圖示」時不需要，不顯示）', 'note')}
     </div>
-    <div class="sethd">圖例排版</div>
-    <div class="setlist">
-      <div class="setbtn">${prefSeg('data-lgc', [[3, '每排 3 個'], [4, '每排 4 個']], c.lgCols === 3 ? 3 : 4)}</div>
-      <div class="setbtn" style="padding-top:0">${prefSeg('data-lgs', [['center4', '置中'], ['grid4', '向左對齊']], c.lgStyle === 'center4' ? 'center4' : 'grid4')}</div>
-      <div class="setbtn" style="padding-top:0"><div id="lgpv" class="muted small callegend lg-${c.lgStyle === 'center4' ? 'center4' : 'grid4'}" style="margin:0 -14px;--lggap:${lgGapOf(c)}px;--lgcols:${c.lgCols === 3 ? 3 : 4}">${CAL_GROUPS.map(g => `<span class="lg"><i class="cd d-${g.k}"></i>${g.s}</span>`).join('')}</div></div>
-      <div class="setbtn lgslide"><span>窄</span><input type="range" id="lggap" min="0" max="16" step="1" value="${30 - lgGapOf(c)}" aria-label="圖例左右寬度"><span>寬</span></div>
-    </div>
     <p style="text-align:center;margin-top:18px"><button type="button" class="linkbtn" id="creset">恢復預設</button></p>${pdBar()}`, { title: '日曆偏好', back: '#/settings' });
   pdWire();
   prefPick('data-ws', v => savePref('calCfg', { weekStart: +v }));
@@ -245,10 +238,6 @@ function viewCalSettings() {
   $$('[data-cs]').forEach(x => x.onchange = async () => { const k = x.dataset.cs, l = PREFS.calCfg.show.filter(y => y !== k); if (x.checked) l.push(k); await savePref('calCfg', { show: l }); });
   $('#calMonth').onchange = e => savePref('calCfg', { month: e.target.checked });
   $('#calLegend').onchange = e => savePref('calCfg', { legend: e.target.checked });
-  { const r = $('#lggap'); if (r) { r.oninput = () => { const l = $('#lgpv'); if (l) { l.style.setProperty('--lggap', (30 - r.value) + 'px'); lgCenter(l); } }; r.onchange = () => savePref('calCfg', { lgGap: 30 - r.value }); } }
-  prefPick('data-lgs', async v => { await savePref('calCfg', { lgStyle: v }); const l = $('#lgpv'); if (l) { l.className = 'muted small callegend lg-' + v; lgCenter(l); } });
-  prefPick('data-lgc', async v => { await savePref('calCfg', { lgCols: +v }); const l = $('#lgpv'); if (l) { l.style.setProperty('--lgcols', v); lgCenter(l); } });
-  lgCenter($('#lgpv'));
   $('#creset').onclick = async () => { await resetPref('calCfg'); toast('已恢復預設，按「儲存」後生效'); goReplace(location.hash); };
 }
 
