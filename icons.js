@@ -138,6 +138,7 @@ const EMOJI_IC = {
 function icOf(v, cls = '') {
   if (!v) return '';
   if (IC[v]) return ic(v, cls);
+  if (/^data:image\//.test(v)) return `<img class="ic icimg ${cls}" src="${v.replace(/"/g, '')}" alt="">`;   // v388 自己選的照片當圖案
   if (EMOJI_IC[v]) return ic(EMOJI_IC[v], cls);
   return `<span class="ic-txt">${String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))}</span>`;
 }

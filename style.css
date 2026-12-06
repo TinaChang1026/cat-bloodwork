@@ -2533,3 +2533,41 @@ textarea.note1 { min-height: 0; }
 .brandov .brbar .btn:only-child { flex: 1; }
 .seti.brandseti { background: none; padding: 0; overflow: hidden; border: 0; box-shadow: none; }
 .seti.brandseti img { width: 100%; height: 100%; object-fit: cover; border-radius: 7px; }
+
+/* v388 圖案＋名稱的面板（新增項目、編輯類型、編輯類別、常用項目）：固定兩欄「標籤 88px｜內容」，每列 44px、上下對齊 */
+.scsheet .scg { display: grid; grid-template-columns: 88px minmax(0, 1fr); column-gap: 12px; row-gap: 10px; align-items: center; margin: 4px 0 2px; }
+.scsheet .scl { font-size: 15px; color: var(--text-2); }
+.scsheet .scg > input, .scsheet .scunit input { height: 44px; width: 100%; min-width: 0; box-sizing: border-box; margin: 0; }
+.scsheet .scicrow { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.scsheet .scic { width: 44px; height: 44px; margin: 0; border-radius: 12px; gap: 0; flex: none; position: relative; }
+.scsheet .scic .ic { width: 26px; height: 26px; }
+.scsheet .scic::after { content: ''; position: absolute; right: -3px; bottom: -3px; width: 14px; height: 14px; border-radius: 50%; background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M5 19l3-1 9-9-2-2-9 9-1 3z'/%3E%3C/svg%3E") center/9px no-repeat; border: 2px solid var(--card); }
+.scsheet .scunit { display: grid; grid-template-columns: minmax(0, 1fr) 28px; align-items: center; gap: 8px; }
+.scsheet .scunit span { color: var(--text-2); text-align: center; }
+.scsheet .scshow { margin-top: 10px; }
+/* 自己選的照片當圖案 */
+img.ic.icimg { object-fit: cover; border-radius: 22%; stroke: none; }
+/* 圖案選擇最下方：虛線框的迴紋針（照片或檔案），和圖案格同寬 */
+.icpicker .icupload { width: 100%; height: 64px; margin: 2px 0 6px; border: 1.5px dashed var(--accent); border-radius: 14px; background: transparent; color: var(--accent); display: flex; align-items: center; justify-content: center; gap: 8px; font: inherit; font-size: 15px; }
+.icpicker .icupload .ic { width: 24px; height: 24px; }
+.scsheet #scod:not([hidden]) { display: grid; grid-template-columns: 88px minmax(0, 1fr); column-gap: 12px; align-items: center; }
+.scsheet #scod > span:first-child { font-size: 15px; color: var(--text-2); }
+.scsheet #scod > span:first-child small { display: block; font-size: 12px; line-height: 1.35; margin-top: 2px; }
+.scsheet #scod .odset { display: grid; grid-template-columns: minmax(0, 1fr) 88px; gap: 8px; width: 100%; }
+.scsheet #scod .odset input, .scsheet #scod .odset select { height: 44px; width: 100%; min-width: 0; box-sizing: border-box; margin: 0; text-align: center; }
+/* v388 自訂圖片：和圖案格同樣大小的方塊，虛線框＋迴紋針 */
+.icpicker .icgrid button.icupload { width: auto; height: auto; margin: 0; flex-direction: column; gap: 3px; border: 1.5px dashed var(--accent); background: transparent; color: var(--accent); font-size: inherit; }
+.icpicker .icgrid button.icupload .ic { width: 24px; height: 24px; }
+.icpicker .icgrid button.icupload small { font-size: 10.5px; color: var(--accent); white-space: nowrap; }
+/* v388 補貨面板照「像 A 一樣」：三欄「名稱｜148px｜44px」，數量的 − N ＋ 與日期格同寬、單位與「清除」在同一欄 */
+.rstock .frow { display: grid; grid-template-columns: minmax(0, 1fr) 148px 44px; column-gap: 8px; align-items: center; }
+.rstock .frow > .fstep { grid-column: 2 / 4; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px 52px; align-items: center; gap: 0; width: 100%; margin: 0; padding: 0; background: none; }
+.rstock .frow > .fstep > button[data-d="-1"] { order: 1; }
+.rstock .frow > .fstep > input { order: 2; height: 44px; width: 100%; min-width: 0; text-align: center; }
+.rstock .frow > .fstep > button[data-d="1"] { order: 3; }
+.rstock .frow > .fstep > .u { order: 4; text-align: center; padding-left: 8px; }
+.rstock .frow > .fstep > button { width: 44px; height: 44px; }
+.rstock .daterow > .dwrap { grid-column: 2 / 4; display: grid; grid-template-columns: 148px 44px; column-gap: 8px; align-items: center; width: 100%; }
+.rstock .daterow > .dwrap input[type=date] { height: 44px; width: 100%; min-width: 0; box-sizing: border-box; text-align: center; margin: 0; }
+.rstock .daterow > .dwrap .dclr { display: block; padding: 0; text-align: center; }
+.rstock .daterow > .dwrap .dclr[hidden] { display: block; visibility: hidden; }

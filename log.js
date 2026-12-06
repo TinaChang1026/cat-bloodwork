@@ -211,7 +211,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
   if (!cats.length) return alert('請先新增貓咪');
   const e = existing ? { ...existing } : { id: uid(), catId: catId || cats[0].id, type, date: date || today(), time: nowTime(), title: '', tags: [], value: null, dose: '', note: '' };
   if (!existing && type === 'urine') e.count = 0;   // v319 尿塊數量預設 0
-  if (!existing && preset) { e.title = preset.title || ''; if (preset.icon) e.icon = preset.icon; if (preset.tags) e.tags = preset.tags.slice(); }
+  if (!existing && preset) { e.title = preset.title || ''; if (preset.icon && /^data:image\//.test(preset.icon)) e.iconImg = preset.icon; else if (preset.icon) e.icon = preset.icon; if (preset.tags) e.tags = preset.tags.slice(); }
   // 輸入過的內容（名稱、劑量），點輸入框時列出、打字時篩選（v319）
   const recent = (await dbAll('events')).sort((a, b) => b.date.localeCompare(a.date) || (b.time || '').localeCompare(a.time || ''));
   const ov = document.createElement('div');

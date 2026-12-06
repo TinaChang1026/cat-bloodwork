@@ -109,7 +109,7 @@ function openIconPicker(cur, pick, extra, onPhoto) {   // v266 onPhoto：列表�
       ${IC_FAV ? '<p style="text-align:center;margin:10px 0 0"><button type="button" class="linkbtn" data-a="ereset">還原預設常用</button></p>' : ''}`
     : `<h2 style="margin:0 0 8px">選擇圖案</h2>
     ${groups().map(([t, list]) => `<div class="flabel${t === '常用' ? ' row-between' : ''}">${t === '常用' ? `<span>常用</span><button type="button" class="linkbtn" data-a="edit">${ic('pencil', 'ic-s')} 編輯</button>` : t}</div><div class="icgrid">${list.map(n => `<button type="button" class="${n === cur ? 'on' : ''}" data-ic="${n}" aria-label="${n}">${ic(n)}</button>`).join('')}</div>`).join('')}
-    ${onPhoto ? `<div class="flabel">自定義</div><div class="icgrid"><button type="button" class="icphoto" data-photo aria-label="使用照片">${ic('compose')}<small>照片</small></button></div>` : ''}
+    <div class="flabel">自訂圖片</div><div class="icgrid"><button type="button" class="icupload" data-photo aria-label="照片或檔案">${ic('clip')}<small>照片或檔案</small></button></div>
     <div class="cbar"><button type="button" class="btn" data-a="cancel">取消</button></div>`}</div>`;
     if (editing && $('#icfav', ov) && fav.length > 1) enableReorder($('#icfav', ov), ids => { fav = ids; }, '[data-fav]');
   };
@@ -128,7 +128,13 @@ function openIconPicker(cur, pick, extra, onPhoto) {   // v266 onPhoto：列表�
     }
     if (e.target === ov || a === 'cancel') return close();
     if (a === 'edit') { editing = true; return draw(); }
-    if (e.target.closest('[data-photo]')) { onPhoto(); return close(); }   // 在點擊當下開選檔（iOS 要使用者直接觸發）
+    if (e.target.closest('[data-photo]')) {   // 在點擊當下開選檔（iOS 要使用者直接觸發）
+      if (onPhoto) { onPhoto(); return close(); }
+      // v388 沒有自己處理照片的：選的照片裁成正方形 120×120，存成圖案（dataURL，icOf 會顯示成圖片）
+      const fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'image/*'; fi.hidden = true; document.body.appendChild(fi);
+      fi.onchange = async () => { const fl = fi.files[0]; fi.remove(); if (!fl) return; try { pick(await iconImgOf(fl)); } catch { toast('無法讀取圖片，請更換一張'); } };
+      fi.click(); return close();
+    }
     const b = e.target.closest('[data-ic]'); if (b) { pick(b.dataset.ic); close(); }
   });
 }
@@ -150,9 +156,9 @@ function openNameIconSheet({ title, cur, days, del, show, onSave }) {
   ov.className = 'sheet-ov';
   ov.innerHTML = `<form class="sheet scsheet" role="dialog" aria-label="${esc(title)}"><div class="grab"></div>
     <h2 style="margin:0 0 12px">${esc(title)}</h2>
-    <div class="scedit"><button type="button" class="scic" id="scic" aria-label="更換圖案">${icOf(o.icon)}<small>更換</small></button>
-      <div style="flex:1;min-width:0"><label class="field" style="margin:0 0 8px"><span>名&#8203;稱</span><input name="lbl_x" value="${esc(o.label)}" maxlength="12" required autocomplete="off"></label>
-        ${days ? `<label class="field" style="margin:0"><span>預設多久一次（天）</span><input name="days" type="number" inputmode="numeric" min="1" value="${esc(o.days ?? 30)}"></label>` : ''}</div></div>
+    <div class="scg"><span class="scl">圖案</span><div class="scicrow"><button type="button" class="scic" id="scic" aria-label="更換圖案">${icOf(o.icon)}</button><span class="muted small">點一下可更換圖案，或用照片、檔案</span></div>
+      <label class="scl" for="sc_lbl">名&#8203;稱</label><input id="sc_lbl" name="lbl_x" value="${esc(o.label)}" maxlength="12" required autocomplete="off" placeholder="例如：剪毛">
+      ${days ? `<label class="scl" for="sc_days">預設天數</label><div class="scunit"><input id="sc_days" name="days" type="number" inputmode="numeric" min="1" value="${esc(o.days ?? 30)}"><span>天</span></div>` : ''}</div>
     ${show != null ? `<div class="setrow scshow"><span class="settx"><b>在「新增日常紀錄」顯示</b><small>關閉＝隱藏，已記錄的紀錄照常顯示</small></span><label class="switch"><input type="checkbox" name="show_x" ${show ? 'checked' : ''} aria-label="顯示"><span></span></label></div>` : ''}
     ${o.note ? `<p class="muted small" style="margin:8px 0 0">${esc(o.note)}</p>` : ''}
     <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">儲存</button></div>
@@ -162,7 +168,7 @@ function openNameIconSheet({ title, cur, days, del, show, onSave }) {
   requestAnimationFrame(() => ov.classList.add('on'));
   const f = ov.querySelector('form'), el = k => f.elements.namedItem(k), close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
   ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-a=cancel]')) close(); });
-  $('#scic', ov).onclick = () => openIconPicker(o.icon, i => { o.icon = i; $('#scic', ov).innerHTML = `${icOf(i)}<small>更換</small>`; });
+  $('#scic', ov).onclick = () => openIconPicker(o.icon, i => { o.icon = i; $('#scic', ov).innerHTML = icOf(i); });
   f.onsubmit = async e => {
     e.preventDefault();
     const label = el('lbl_x').value.trim(); if (!label) return toast('請輸入名稱');
@@ -1727,9 +1733,9 @@ function openSupCatSheet(c, cnt) {
   ov.className = 'sheet-ov';
   ov.innerHTML = `<form class="sheet scsheet" role="dialog" aria-label="${isNew ? '新增類別' : '編輯類別'}"><div class="grab"></div>
     <h2 style="margin:0 0 12px">${isNew ? '新增類別' : '編輯類別'}</h2>
-    <div class="scedit"><button type="button" class="scic" id="scic" aria-label="更換圖案">${icOf(cur.icon)}<small>更換</small></button>
-      <div style="flex:1;min-width:0"><label class="field" style="margin:0 0 8px"><span>名稱</span><input name="label" value="${esc(cur.label)}" maxlength="12" placeholder="例如：玩具" required></label>
-        <label class="field" style="margin:0"><span>預設單位</span><input name="unit" value="${esc(cur.unit)}" maxlength="6" placeholder="個"></label></div></div>
+    <div class="scg"><span class="scl">圖案</span><div class="scicrow"><button type="button" class="scic" id="scic" aria-label="更換圖案">${icOf(cur.icon)}</button><span class="muted small">點一下可更換圖案，或用照片、檔案</span></div>
+      <label class="scl" for="sc_lbl">名&#8203;稱</label><input id="sc_lbl" name="label" value="${esc(cur.label)}" maxlength="12" placeholder="例如：玩具" required autocomplete="off">
+      <label class="scl" for="sc_unit">預設單位</label><input id="sc_unit" name="unit" value="${esc(cur.unit)}" maxlength="6" placeholder="個" autocomplete="off"></div>
     <p class="muted small" style="margin:8px 0 0">預設單位只影響之後新增的用品，已存的用品單位不變。</p>
     <div class="scopen"><label class="frow"><span>記錄開封<br><small class="muted">開啟後按「使用 1」會先問開封了或已用完</small></span><span class="switch"><input type="checkbox" name="open" ${cur.open !== false ? 'checked' : ''}><span></span></span></label>
       <div class="frow" id="scod" ${cur.open !== false ? '' : 'hidden'}><span>開封後效期<br><small class="muted">物品沒自己設定時用這個提醒</small></span><span class="odset"><input name="od" inputmode="decimal" value="${cur.od > 0 ? fmtNum(cur.od) : ''}" placeholder="不提醒" aria-label="開封後效期">
@@ -1742,7 +1748,7 @@ function openSupCatSheet(c, cnt) {
   const f = ov.querySelector('form'), el = k => f.elements.namedItem(k), close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
   ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-a=cancel]')) close(); });
   el('open').onchange = () => { $('#scod', ov).hidden = !el('open').checked; };
-  $('#scic', ov).onclick = () => openIconPicker(cur.icon, i => { cur.icon = i; $('#scic', ov).innerHTML = `${icOf(i)}<small>更換</small>`; }, [['類別', SUPCAT_ICONS]]);
+  $('#scic', ov).onclick = () => openIconPicker(cur.icon, i => { cur.icon = i; $('#scic', ov).innerHTML = icOf(i); }, [['類別', SUPCAT_ICONS]]);
   f.onsubmit = async e => {
     e.preventDefault();
     const label = el('label').value.trim(), unit = el('unit').value.trim() || '個';
