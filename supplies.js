@@ -730,15 +730,21 @@ function openUseSheet(s, after, lows = {}) {
   const unit = s.unit || supplyCat(s.cat).unit, opened = !!s.openedAt;
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
-  ov.innerHTML = `<form class="sheet rstock" role="dialog" aria-label="使用 1"><div class="grab"></div>
-    <h2 style="margin:0 0 4px">${esc(supName(s))}</h2>
-    <p class="muted small" style="margin:0 0 8px">目前 ${fmtNum(numOf(s.stock) || 0)} ${esc(unit)}${opened ? `，${sDate(s.openedAt)} 開封的那一份還在用` : ''}</p>
-    ${dateRow('日期', 'd', today())}
-    <div class="usechoice">
-      <button type="button" class="btn tint block" data-a="open"><b>${opened ? '開封新品' : '開封了'}</b><small>${opened ? '開封日期改成上面的日期，數量不變' : '記錄開封日期，數量不變'}</small></button>
-      <button type="button" class="btn primary block" data-a="use"><b>已用完（−1）</b><small>${opened ? '開封的那一份用完：數量 −1、清除開封日期' : `數量 −1，剩 ${fmtNum(Math.max(0, (numOf(s.stock) || 0) - 1))} ${esc(unit)}`}</small></button>
+  const n0 = numOf(s.stock) || 0, n1 = Math.max(0, n0 - 1), brand = (s.brand || '').trim();
+  const meta = [specTxt(s), opened ? `${sDate(s.openedAt)} 開封` : ''].filter(Boolean).join(' · ');
+  // v376 重新設計：上方物品資訊＋目前數量，日期一列，兩個選項像 iPhone 清單（圖示、說明、數量變化）
+  ov.innerHTML = `<form class="sheet rstock usesheet" role="dialog" aria-label="使用 1"><div class="grab"></div>
+    <div class="ushd">${supIcon(s)}
+      <div class="usnm">${brand ? `<div class="sbrand">${esc(brand)}</div>` : ''}<b>${esc(brand ? (s.name || '') : supName(s))}</b>${meta ? `<div class="muted small">${esc(meta)}</div>` : ''}</div>
+      <div class="sqty"><b>${fmtNum(n0)}</b><span>${esc(unit)}</span></div>
     </div>
-    <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button></div>
+    <div class="uslist"><label class="usdate"><span>日期</span><input type="date" name="d" value="${today()}" required></label></div>
+    <div class="ushint">這次是</div>
+    <div class="uslist usechoice">
+      <button type="button" data-a="open"><span class="usic">${ic('box')}</span><span class="ust"><b>${opened ? '開封新品' : '開封了'}</b><small>${opened ? '開封日期改成這一天' : '記錄開封日期'}</small></span><span class="usv">數量不變</span></button>
+      <button type="button" data-a="use"><span class="usic">${ic('check')}</span><span class="ust"><b>已用完</b><small>${opened ? '開封的那一份用完' : '用掉 1 ' + esc(unit)}</small></span><span class="usv">${fmtNum(n0)} → <b>${fmtNum(n1)}</b> ${esc(unit)}</span></button>
+    </div>
+    <div class="btnrow cbar"><button type="button" class="btn block" data-a="cancel">取消</button></div>
   </form>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));

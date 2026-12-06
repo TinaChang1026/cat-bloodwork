@@ -2415,3 +2415,37 @@ textarea.note1 { min-height: 0; }
 .scopen .frow { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; }
 .scopen .frow + .frow { border-top: 1px solid var(--line); }
 .scopen input[name=od] { width: 64px; text-align: center; font-size: 16px; }
+
+/* v376 使用 1 面板重新設計 */
+.usesheet .ushd { display: flex; align-items: center; gap: 14px; padding: 4px 0 16px; }
+.usesheet .ushd .supic, .usesheet .ushd .supimg { width: 52px; height: 52px; flex: none; }
+.usesheet .usnm { flex: 1; min-width: 0; line-height: 1.35; }
+.usesheet .usnm .sbrand { font-size: 17px; font-weight: 500; color: var(--text); }
+.usesheet .usnm b { display: block; font-size: 15px; font-weight: 400; color: var(--text-2); }
+.usesheet .usnm .sbrand + b { margin-top: 1px; }
+.usesheet .usnm .sbrand ~ .small, .usesheet .usnm .small { margin-top: 2px; font-size: 13px; }
+.usesheet .usnm > b:first-child { font-size: 17px; font-weight: 500; color: var(--text); }
+.usesheet .sqty { flex: none; display: flex; align-items: baseline; gap: 3px; padding-left: 14px; border-left: 1px solid var(--line); }
+.usesheet .sqty b { font-size: 28px; font-weight: 500; color: var(--accent); line-height: 1; }
+.usesheet .sqty span { font-size: 14px; color: var(--text-2); }
+.usesheet .uslist { background: var(--s2, rgba(120,120,128,.08)); border-radius: 14px; overflow: hidden; }
+.usesheet .usdate { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 0 6px 0 16px; font-size: 16px; }
+.usesheet .usdate .sdw { width: 150px; flex: none; }
+.usesheet .usdate .sdw .sdv { justify-content: flex-end; color: var(--accent); }
+.usesheet .usdate input[type=date] { border: 0; background: none; height: 44px; }
+.usesheet .ushint { font-size: 13px; color: var(--text-2); margin: 18px 4px 6px; }
+.usesheet .usechoice { display: block; margin: 0; }
+.usesheet .usechoice button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 16px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; }
+.usesheet .usechoice button + button { border-top: 1px solid var(--line); }
+.usesheet .usechoice button:active { background: rgba(120,120,128,.12); }
+.usesheet .usechoice button:disabled { opacity: .45; }
+.usesheet .usic { width: 36px; height: 36px; border-radius: 10px; background: var(--icon-bg); color: var(--accent); display: flex; align-items: center; justify-content: center; flex: none; }
+.usesheet .usic .ic { width: 20px; height: 20px; }
+.usesheet .ust { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.usesheet .ust b { font-size: 16px; font-weight: 500; }
+.usesheet .ust small { font-size: 13px; color: var(--text-2); }
+.usesheet .usv { flex: none; font-size: 14px; color: var(--text-2); white-space: nowrap; }
+.usesheet .usv b { font-weight: 500; color: var(--accent); font-size: 16px; }
+.usesheet .cbar { margin-top: 18px; }
+.usesheet .usdate input[type=date]::-webkit-calendar-picker-indicator { display: none; }
+.usesheet .usdate .sdw .sdv { padding-right: 10px; }
