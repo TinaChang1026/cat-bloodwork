@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v394';
+const APP_VER = 'v395';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -133,7 +133,7 @@ function render(html, { title = '貓咪', back = null, action = null } = {}) {
   document.body.classList.toggle('formmode', /\/(new|edit)\b/.test(h));
   document.body.classList.toggle('setmode', /^#\/settings\//.test(h));
   document.body.classList.toggle('cmpmode', /^#\/rec\?/.test(h) && /[?&]view=all\b/.test(h));   // 歷次比較：橫向時表格全螢幕
-  const navOf = /^#\/suppl/.test(h) ? 'supplies' : /^#\/(rec|log|report|event)/.test(h) ? 'log' : /^#\/cal/.test(h) ? 'cal'
+  const navOf = /^#\/suppl/.test(h) ? 'supplies' : /^#\/(rec|log|report|event|doc)/.test(h) ? 'log' : /^#\/cal/.test(h) ? 'cal'
     : /^#\/(settings|restore|dups|import)/.test(h) ? 'settings' : 'cats';
   $$('.bottomnav a').forEach(a => a.classList.toggle('on', a.dataset.nav === navOf));
   requestAnimationFrame(pinBottom);
@@ -1073,7 +1073,8 @@ async function route() {
     if (p[0] === 'cat' && p[2] === 'info') return await viewCatInfo(p[1]);
     if (p[0] === 'cat') return await viewCat(p[1], q);
     if (p[0] === 'doc' && p[1] === 'new') return await viewDocForm(null, q);
-    if (p[0] === 'doc' && p[1]) return await viewDocForm(p[1], q);
+    if (p[0] === 'doc' && p[1] && p[2] === 'edit') return await viewDocForm(p[1], q);   // v395 編輯
+    if (p[0] === 'doc' && p[1]) return await viewDocView(p[1], q);   // v395 文件詳情
     if (p[0] === 'report' && p[1] === 'new') return await viewReportForm(null, q.get('cat'), q);
     if (p[0] === 'report' && p[2] === 'edit') return await viewReportForm(p[1]);
     if (p[0] === 'report') return await gotoReport(p[1], q);

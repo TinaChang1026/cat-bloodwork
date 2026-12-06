@@ -2,7 +2,7 @@
 /* 文件（v344）：收據、晶片登記、疫苗證明、保險、合約等貓咪的相關文件。
    存成報告 kind 'doc'（reports 物件庫，附件照樣放 photos、reportId＝這份文件），所以備份、還原、最近刪除、搜尋都照常；
    loadCat 的 ctx.reports 不含文件（檢查報告、圖表、歷次比較、總覽都不會出現），文件另外在 ctx.docs。
-   紀錄 → 文件 #/rec?sec=docs&cat=；新增 #/doc/new?cat=；查看與編輯 #/doc/:id（同一頁） */
+   紀錄 → 文件 #/rec?sec=docs&cat=；新增 #/doc/new?cat=；v395 詳情 #/doc/:id（標題、附件、備註，右上編輯、最下方刪除）、編輯 #/doc/:id/edit */
 
 const DOC_NAMES = ['收據', '晶片登記', '疫苗證明', '健康證明', '保險', '領養合約', '血統證明', '其他'];
 const isDocRep = r => r && r.kind === 'doc';
@@ -57,6 +57,7 @@ async function viewDocForm(id, q) {
   const r = old || { id: uid(), catId: cats.some(c => c.id === q.get('cat')) ? q.get('cat') : cats[0].id, kind: 'doc', title: '', date: today(), clinic: '', note: '', values: {}, ranges: {}, extras: [], createdAt: new Date().toISOString() };
   const from = /^#\/(rec\?|search|cal|cat\/)/.test(q.get('from') || '') ? q.get('from') : '';
   const listURL = from || `#/rec?sec=docs&cat=${encodeURIComponent(r.catId)}`;
+  const viewURL = id ? `#/doc/${encodeURIComponent(id)}${from ? '?from=' + encodeURIComponent(from) : ''}` : '';
   const photos = id ? byOrder(await dbByIdx('photos', 'reportId', id)) : [];
   render(`<form id="docf" class="card" autocomplete="off">
       ${cats.length > 1 ? `<label class="field"><span>貓咪</span><select name="catId">${cats.map(c => `<option value="${esc(c.id)}" ${c.id === r.catId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>` : ''}
@@ -68,7 +69,7 @@ async function viewDocForm(id, q) {
     </form>
     ${id ? '<button type="button" id="docdel" class="btn danger block delbtn">刪除這份文件</button>' : ''}
     <div class="savebar"><div class="sbbtns"><button type="button" class="btn" id="doccancel">取消</button><button type="button" class="btn primary" id="docsave">儲存</button></div></div>`,
-    { title: id ? '文件' : '新增文件', back: listURL });
+    { title: id ? '編輯文件' : '新增文件', back: viewURL || listURL });
   const f = $('#docf'), el = n => f.elements.namedItem(n);
   const media = mediaField($('#docmedia'), photos, r.id);
   let dirty = false; const mark = () => { dirty = true; window._formDirty = true; };
@@ -76,7 +77,8 @@ async function viewDocForm(id, q) {
   const syncNm = () => { const v = el('doc_ttl').value.trim(); $$('#docnm [data-dn]').forEach(b => b.classList.toggle('on', b.dataset.dn === v)); };
   syncNm(); el('doc_ttl').addEventListener('input', syncNm);
   $('#docnm').onclick = ev => { const b = ev.target.closest('[data-dn]'); if (!b) return; el('doc_ttl').value = b.dataset.dn; mark(); syncNm(); };
-  const leave = () => { window._formDirty = false; location.hash = backTo(listURL, id ? `/doc/${id}` : ''); };
+  const leave = () => { window._formDirty = false; location.hash = viewURL ? backTo(viewURL) : backTo(listURL); };
+  const gone = () => { window._formDirty = false; location.hash = backTo(listURL, `/doc/${id}`); };
   $('#doccancel').onclick = async () => {
     if ((dirty || media.added.length || media.removed.size) && !await askConfirm('放棄這次的修改？', { ok: '放棄', cancel: '繼續編輯', danger: true })) return;
     leave();
@@ -102,6 +104,34 @@ async function viewDocForm(id, q) {
     const n = photos.length;
     if (!await askConfirm(`刪除「${r.title || '文件'}」？${n ? `\n${n} 個附件會一起刪除。` : ''}\n${TRASH_NOTE}`, { ok: '刪除', danger: true })) return;
     await deleteReport(r.id);
-    toast(`已刪除（${TRASH_DAYS} 天內可在「最近刪除」還原）`); leave();
+    toast(`已刪除（${TRASH_DAYS} 天內可在「最近刪除」還原）`); gone();
+  };
+}
+
+/* v395 文件詳情：和讀報告一樣——上方標題（文件名稱、日期、貓咪），接著附件（圖片或 PDF，點了放大、左右滑換張，可以加入、長按排序），
+   再來備註；右上角「編輯」，最下方「刪除這份文件」 */
+async function viewDocView(id, q) {
+  const r = await dbGet('reports', id);
+  if (!r || r.kind !== 'doc') return goReplace('#/rec?sec=docs');
+  const cat = await dbGet('cats', r.catId);
+  const from = /^#\/(rec\?|search|cal|cat\/)/.test(q.get('from') || '') ? q.get('from') : '';
+  const listURL = from || `#/rec?sec=docs&cat=${encodeURIComponent(r.catId)}`;
+  const photos = byOrder(await dbByIdx('photos', 'reportId', id));
+  const meta = [r.date ? fmtDate(r.date) : '', cat?.name || ''].filter(Boolean).join(' · ');
+  render(`<div class="card evhead dochead"><span class="evi" aria-hidden="true">${ic('doc')}</span>
+      <div><h2>${esc(r.title || '文件')}</h2>${meta ? `<div class="muted">${esc(meta)}</div>` : ''}</div></div>
+    <div class="card"><h3>附件</h3>
+      <div class="photos repph">${photos.map(p => attThumb(p)).join('')}<label class="ph addph">${ic('camera')}拍照<input type="file" accept="image/*" capture="environment" hidden id="addcam"></label><label class="ph addph">${ic('clip')}照片或檔案<input type="file" accept="image/*,application/pdf" multiple hidden id="addph"></label></div>
+      <div class="muted small" style="margin-top:8px">${photos.length ? `點一下放大查看${photos.length > 1 ? '，左右滑換張；長按拖曳可以調整順序' : ''}` : '還沒有附件，可以拍照或加入照片、PDF'}</div></div>
+    <div class="card"><h3>備註</h3>${r.note ? `<div class="evnote">${esc(r.note)}</div>` : '<div class="muted">沒有備註，按右上角「編輯」可以補上。</div>'}</div>
+    <button type="button" id="docdel" class="btn danger block delbtn">刪除這份文件</button>`,
+    { title: '文件', back: listURL, action: { href: `#/doc/${encodeURIComponent(id)}/edit${from ? '?from=' + encodeURIComponent(from) : ''}`, label: '編輯', icon: 'pencil' } });
+  wireRepPhotos(r, photos);
+  $('#docdel').onclick = async () => {
+    const n = photos.length;
+    if (!await askConfirm(`刪除「${r.title || '文件'}」？${n ? `\n${n} 個附件會一起刪除。` : ''}\n${TRASH_NOTE}`, { ok: '刪除', danger: true })) return;
+    await deleteReport(r.id);
+    toast(`已刪除（${TRASH_DAYS} 天內可在「最近刪除」還原）`);
+    location.hash = backTo(listURL, `/doc/${id}`);
   };
 }
