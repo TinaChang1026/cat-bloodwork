@@ -36,6 +36,10 @@ const BASE_CATS = [
   { k: 'other', label: '其他', icon: 'shapes', unit: '個' },
 ];
 let SUPPLY_CATS = BASE_CATS.map(c => ({ ...c }));
+// v360 庫存單位：第一個是預設（＝類別的預設單位），其他的在編輯用品時可以點選；在「編輯類別」改過預設單位的排第一，自己新增的類別只有自己填的那個
+const STOCK_UNITS = { dry: ['包'], can: ['罐'], wet: ['包'], snack: ['包', '條', '盒', '罐', '瓶'], supplement: ['盒', '罐', '瓶'],
+  medicine: ['盒', '瓶', '支'], litter: ['包'], goods: ['個'], other: ['個'] };
+const stockUnitsOf = k => { const c = supplyCat(k), l = STOCK_UNITS[k] || []; return [...new Set([c.unit, ...l].filter(Boolean))]; };
 const validSupCats = v => Array.isArray(v) && v.length && v.every(c => c && typeof c.k === 'string' && c.k && typeof c.label === 'string' && c.label.trim())
   && new Set(v.map(c => c.k)).size === v.length ? v.map(c => ({ k: c.k, label: c.label.trim(), icon: typeof c.icon === 'string' && c.icon ? c.icon : 'shapes', unit: typeof c.unit === 'string' && c.unit.trim() ? c.unit.trim() : '個' })) : null;
 async function loadSupCats() {
@@ -1182,7 +1186,8 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
       <button type="button" class="linkbtn" id="badd">＋ 再加一批</button>
       <input type="hidden" name="expiry" value="${esc(s.expiry || '')}">
       <div class="frow" id="btotal"><span>合計</span><b id="btot"></b></div>
-      <div class="frow"><span>庫存單位</span><input name="unit" data-hist="unit" value="${esc(s.unit || '')}" class="short"></div>
+      <div class="frow"><span>庫存單位</span><input name="unit" value="${esc(s.unit || '')}" class="short" maxlength="6"></div>
+      <div class="specchips unitchips" id="unitchips"></div>
     </div>
     <div class="flabel">補貨提醒</div>
     <div class="card lowpick">
@@ -1374,7 +1379,8 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   $$('input[name=cat]', f).forEach(r => r.addEventListener('change', () => {
     const c = supplyCat(r.value), d = catDef(c.k), pd = catDef(prevCat.k);
     $('#optopen').hidden = !canOpenCat(c.k) && !el('openedAt').value && !el('openDays').value;
-    if (!el('unit').value || el('unit').value === prevCat.unit) el('unit').value = c.unit;
+    if (!el('unit').value || el('unit').value === prevCat.unit || stockUnitsOf(prevCat.k).includes(el('unit').value)) el('unit').value = c.unit;   // 是上一類的選項就換成這一類的預設
+    setTimeout(unitChips);
     if (isNew) {
       if (numOrNull(el('lowAt').value) === pd.low) el('lowAt').value = d.low;
       const q0 = f.querySelector('input[name=bq]');
@@ -1401,6 +1407,16 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     const list = specUnitsOf(k); if (cur && !list.includes(cur)) list.push(cur);   // 目前填的單位不在清單裡也顯示
     $('#specchips').innerHTML = list.map(u => `<button type="button" data-u="${esc(u)}" class="${u === cur ? 'on' : ''}">${esc(u)}</button>`).join('');
   };
+  // v360 庫存單位快選
+  const unitChips = () => {
+    const k = f.querySelector('input[name=cat]:checked').value, cur = el('unit').value.trim(), list = stockUnitsOf(k);
+    if (cur && !list.includes(cur)) list.push(cur);
+    const box = $('#unitchips'); box.hidden = list.length < 2;
+    box.innerHTML = list.map(u => `<button type="button" data-u="${esc(u)}" class="${u === cur ? 'on' : ''}">${esc(u)}</button>`).join('');
+  };
+  $('#unitchips').addEventListener('click', e => { const b = e.target.closest('button[data-u]'); if (!b) return; el('unit').value = b.dataset.u; el('unit').dispatchEvent(new Event('input', { bubbles: true })); unitChips(); });
+  el('unit').addEventListener('input', unitChips);
+  unitChips();
   $('#specedit').onclick = () => openUnitPicker(f.querySelector('input[name=cat]:checked').value, specChips);
   $('#specchips').addEventListener('click', e => { const b = e.target.closest('button[data-u]'); if (!b) return; el('specUnit').value = b.dataset.u; specChips(); });
   el('specUnit').addEventListener('input', specChips);

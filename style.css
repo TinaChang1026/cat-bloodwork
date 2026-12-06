@@ -2361,3 +2361,7 @@ textarea.note1 { min-height: 0; }
 .upsheet .upk { margin: 0 0 12px; }
 .upadd { display: flex; gap: 8px; align-items: center; }
 .upadd input { flex: 1; min-width: 0; }
+
+/* v360 庫存單位快選 */
+.unitchips { justify-content: flex-end; margin: 2px 0 6px; }
+.unitchips[hidden] { display: none; }
