@@ -112,13 +112,13 @@ async function openWeightSheet(catId, existing, stay = false, { date, instant, t
   let u = await weightUnit(), U = W_UNITS[u];
   let cur = existing ? existing.catId : catId;
   const ov = document.createElement('div');
-  ov.className = 'sheet-ov';
+  ov.className = 'sheet-ov fullpg';
   const types = existing ? [] : shownEvTypes('weight').filter(t => t.k !== 'visit');
   ov.innerHTML = `<form class="sheet" role="dialog" aria-label="記錄體重">
-    <div class="grab"></div>
-    <div class="row-between"><h2 style="margin:0">${existing ? '編輯紀錄' : '新增紀錄'}</h2></div>
+    <div class="fphd"><button type="button" class="fpback" data-a="cancel" aria-label="返回">${ic('back')}</button></div>
+    <div class="fptitle"><span class="fpic">${icOf(evType('weight').icon)}</span><h2>${existing ? '編輯' : ''}${esc(evType('weight').label)}</h2></div>
     ${!existing && cats.length > 1 ? `<div class="sheetcats">${cats.map(c => `<button type="button" data-cat="${c.id}" class="${c.id === cur ? 'on' : ''}">${avatarHTML(c, 42)}<span>${esc(c.name)}</span></button>`).join('')}</div>` : ''}
-    ${types.length ? `<div class="ltabs scroll">${types.map(t => `<button type="button" data-t="${t.k}" class="${t.k === 'weight' ? 'on' : ''}">${icOf(t.icon, 'ic-s')}${t.label}</button>`).join('')}</div>` : ''}
+    ${types.length ? `<div class="ltabs scroll" hidden>${types.map(t => `<button type="button" data-t="${t.k}" class="${t.k === 'weight' ? 'on' : ''}">${icOf(t.icon, 'ic-s')}${t.label}</button>`).join('')}</div>` : ''}
     <div class="grid2" style="margin-top:10px">
       <label class="field" style="margin:0"><span>日期</span><input type="date" name="date" required value="${existing ? existing.date : date || today()}"></label>
       ${timeFieldHTML(existing ? existing.time || '' : nowTime())}

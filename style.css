@@ -2477,3 +2477,16 @@ textarea.note1 { min-height: 0; }
 .bcard .bexp .sdw .sdv { justify-content: center; padding: 0; }
 .bcard .bdel { width: 28px; height: 28px; }
 .bcard .bdel[hidden] { display: flex; visibility: hidden; }
+
+/* v382 新增／編輯紀錄改成整頁：上方返回＋類型圖示與名稱，不再顯示其他類型的標籤 */
+.sheet-ov.fullpg { background: var(--bg); }
+.sheet-ov.fullpg > form.sheet { height: 100vh; height: 100dvh; max-height: none; width: 100%; max-width: 760px; margin: 0 auto; border-radius: 0; background: var(--bg); padding-top: calc(env(safe-area-inset-top, 0px) + 6px); box-shadow: none; }
+.sheet-ov.fullpg .grab { display: none; }
+.sheet-ov.fullpg .fphd { display: flex; align-items: center; height: 44px; margin: 0 -6px; }
+.sheet-ov.fullpg .fpback { width: 44px; height: 44px; border: 0; background: none; color: var(--accent); display: flex; align-items: center; justify-content: center; padding: 0; }
+.sheet-ov.fullpg .fpback .ic { width: 24px; height: 24px; }
+.sheet-ov.fullpg .fptitle { display: flex; align-items: center; gap: 12px; margin: 4px 0 14px; }
+.sheet-ov.fullpg .fpic { width: 48px; height: 48px; border-radius: 12px; background: var(--icon-bg); color: var(--accent); display: flex; align-items: center; justify-content: center; flex: none; }
+.sheet-ov.fullpg .fpic .ic, .sheet-ov.fullpg .fpic img { width: 28px; height: 28px; }
+.sheet-ov.fullpg .fptitle h2 { margin: 0; font-size: 24px; font-weight: 500; }
+.sheet-ov.fullpg .ltabs[hidden] { display: none; }

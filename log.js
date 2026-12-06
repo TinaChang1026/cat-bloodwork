@@ -206,15 +206,15 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
   // 輸入過的內容（名稱、劑量），點輸入框時列出、打字時篩選（v319）
   const recent = (await dbAll('events')).sort((a, b) => b.date.localeCompare(a.date) || (b.time || '').localeCompare(a.time || ''));
   const ov = document.createElement('div');
-  ov.className = 'sheet-ov';
+  ov.className = 'sheet-ov fullpg';
   // v321 上方類型標籤只列同一組（日常／醫療）；異常只有一種，不顯示標籤；看診用完整表單
   const grp = evGroup(e.type) === 'legacy' ? 'daily' : evGroup(e.type);
   const types = grp === 'abn' ? [] : shownEvTypes(e.type).filter(t => (t.k !== 'weight' || !existing) && t.k !== 'visit' && (t.g === grp || t.k === e.type));
   ov.innerHTML = `<form class="sheet" role="dialog" aria-label="新增紀錄">
-    <div class="grab"></div>
-    <div class="row-between"><h2 style="margin:0">${existing ? '編輯' : '新增'}${grp === 'abn' ? '異常紀錄' : '紀錄'}</h2></div>
+    <div class="fphd"><button type="button" class="fpback" data-a="cancel" aria-label="返回">${ic('back')}</button></div>
+    <div class="fptitle"><span class="fpic">${e.type === 'custom' && preset && preset.icon ? icOf(preset.icon) : icOf(evType(e.type).icon)}</span><h2>${existing ? '編輯' : ''}${grp === 'abn' ? '異常紀錄' : esc(evType(e.type).label)}</h2></div>
     ${cats.length > 1 ? `<div class="sheetcats">${cats.map(c => `<button type="button" data-cat="${c.id}" class="${c.id === e.catId ? 'on' : ''}">${avatarHTML(c, 42)}<span>${esc(c.name)}</span></button>`).join('')}</div>` : ''}
-    <div class="ltabs scroll" ${types.length ? '' : 'hidden'}>${types.map(t => `<button type="button" data-t="${t.k}" class="${t.k === e.type ? 'on' : ''}">${icOf(t.icon, 'ic-s')}${t.label}</button>`).join('')}</div>
+    <div class="ltabs scroll" hidden>${types.map(t => `<button type="button" data-t="${t.k}" class="${t.k === e.type ? 'on' : ''}">${icOf(t.icon, 'ic-s')}${t.label}</button>`).join('')}</div>
     <div class="grid2" style="margin-top:10px">
       <label class="field" style="margin:0"><span>日期</span><input type="date" name="date" required value="${e.date}"></label>
       ${timeFieldHTML(e.time || '')}
@@ -321,7 +321,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     if (e.type === 'med') h += pickHTML(picks[0], 'med.route');
     if (c.tags) h += `<div class="field lpick"><span class="muted small lphd">${c.tagLabel || '狀況（可複選）'}${optEditBtn(e.type + '.tags')}</span><div class="chips">${optsWith(c.tags, e.tags).map(t =>
       `<button type="button" class="chipbtn tag ${(e.tags || []).includes(t) ? 'on' : ''} ${abnOpt(e.type + '.tags', t) ? 'abn' : ''}" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`;
-    if (c.title) h += `<label class="field" style="margin-top:10px"><span>${fluid ? '輸液名稱（選填）' : c.title + (c.opt ? '（選填）' : '')}</span><input name="title" value="${esc(e.title || '')}" placeholder="${fluid ? '例如：乳酸林格氏液' : c.titlePh || ''}" autocomplete="off"></label>`;
+    if (c.title && !(c.title === '說明' && !e.title)) h += `<label class="field" style="margin-top:10px"><span>${fluid ? '輸液名稱（選填）' : c.title + (c.opt ? '（選填）' : '')}</span><input name="title" value="${esc(e.title || '')}" placeholder="${fluid ? '例如：乳酸林格氏液' : c.titlePh || ''}" autocomplete="off"></label>`;
     if (c.dose && !fluid) h += `<label class="field"><span>劑量／用法</span><input name="dose" value="${esc(e.dose || '')}" placeholder="例如：1/4 顆，一天兩次" autocomplete="off"></label>`;
     const amt = fluid ? 'ml' : c.amount, quick = fluid ? [50, 100, 150] : c.quick;
     if (amt) h += `<div class="field" style="margin-top:10px"><span class="muted small">${e.type === 'water' ? '喝水量' : fluid ? '輸液量' : '份量（選填）'}</span>
