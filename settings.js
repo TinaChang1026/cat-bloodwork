@@ -269,7 +269,7 @@ function openTodayPicker(list, cur, onSave) {
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
   ov.innerHTML = `<div class="sheet tdsheet" role="dialog" aria-label="今日紀錄顯示的類型"><div class="grab"></div>
-    <h2 style="margin:0 0 4px">今日紀錄顯示的類型</h2><p class="muted small" style="margin:0 0 12px">點選要顯示的類型，最多 4 個，依點選的先後排列</p>
+    <h2 style="margin:0 0 4px">今日紀錄顯示的類型</h2><p class="muted small" style="margin:0 0 12px">最多 4 個</p>
     <div class="tdprev tdlive"></div>
     <div class="quickrow evgrid tdgrid">${list.map(t => `<button type="button" data-td="${t.k}"><span>${icOf(t.icon)}<i class="tdn"></i></span>${esc(t.label)}</button>`).join('')}</div>
     <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button type="button" class="btn primary" data-a="ok">儲存</button></div></div>`;
@@ -418,7 +418,7 @@ async function viewDisplaySettings() {
       <div class="setrow"><span class="seti">${ic('home')}</span><span class="settx"><b>開啟 app 時的畫面</b><small>從主畫面圖示打開時先顯示哪一頁</small></span></div>
       <div class="setbtn" style="padding-top:0">${seg('data-start', START_PAGES, START_PAGES.some(x => x[0] === st) ? st : '')}</div>
     </div>
-    <p class="muted small setfoot">外觀、文字大小、開啟時的畫面只存在這支手機。紀錄列表的顯示（時間、縮圖、醫院名稱）在「紀錄偏好」。</p>${pdBar()}`, { title: '顯示與外觀', back: '#/settings' });
+    ${pdBar()}`, { title: '顯示與外觀', back: '#/settings' });
   pdWire();
   $('#brandrow').onclick = e => { e.preventDefault(); openBrandSheet(); };
   const pick = (attr, fn) => document.querySelectorAll(`[${attr}]`).forEach(b => b.onclick = async () => { await fn(b.getAttribute(attr)); document.querySelectorAll(`[${attr}]`).forEach(o => o.classList.toggle('on', o === b)); });
@@ -450,7 +450,7 @@ async function viewBackupSettings() {
   if (!s.refresh) {
     render(`<div class="sethd">連結 Dropbox</div>
       <div class="setlist setpad">${dbxConnectHTML(s)}</div>
-      <p class="muted small setfoot">資料只會上傳到 Dropbox 裡本 app 專用的資料夾。需要先在 Dropbox 開發者網站建立 App（App folder），把 App key 貼在上面。</p>`,
+      <p class="muted small setfoot">只會上傳到 Dropbox 裡本 app 的資料夾。</p>`,
       { title: 'Dropbox 自動備份', back: '#/settings' });
     return bindDropboxCard();
   }
@@ -462,18 +462,18 @@ async function viewBackupSettings() {
       ${s.notice ? `<div class="setnote">${esc(s.notice)}</div>` : ''}
       <div class="setbtn"><button id="dbxnow" class="btn primary block">${ic('cloud', 'ic-s')} 立即備份</button></div>
     </div>
-    <p class="muted small setfoot" style="margin-top:8px">資料有變動、開啟 app 時會自動備份，平常不需手動操作。</p>
+    
 
     <div class="sethd">Dropbox 裡的備份</div>
     <div class="setlist" id="bklist"><div class="setkv"><span class="muted">讀取中…</span></div></div>
-    <p class="muted small setfoot" style="margin-top:8px">自動保留：每天一份（30 天）、每月一份（12 個月）；資料突然變少或還原前，會先多存一份。照片只上傳一次。</p>
+    <p class="muted small setfoot" style="margin-top:8px">保留每天 30 份、每月 12 份。</p>
 
     <div class="setlist" style="margin-top:18px">
       ${setRow({ href: '#/restore', icon: 'cycle', title: '還原資料', sub: '選一份備份，勾選要還原的資料' })}
     </div>
 
     <div class="setlist" style="margin-top:22px"><button type="button" class="setrow danger" id="dbxoff"><span class="settx"><b>解除連結</b></span></button></div>
-    <p class="muted small setfoot">解除連結後不再自動備份，已備份的檔案仍留在 Dropbox。</p>`,
+    `,
     { title: 'Dropbox 自動備份', back: '#/settings' });
   bindDropboxCard();
   if (s.notice) setTimeout(() => dbxSave({ notice: null }), 1000);
@@ -499,9 +499,9 @@ async function viewOrderSettings(q) {
     const it = items.find(i => i.key === x); return [/^(NEU|LYM|MONO|EOS|BASO)P$/.test(x) ? '%' + x.slice(0, -1) : it.abbr, it.name]; };
   render(`
     <div class="card"><div class="row-between"><div><b>預設報告格式</b><div class="muted small">${esc(tplLabel(TPL_NOW))}</div></div><button type="button" class="btn tint" id="tpldef">更改</button></div>
-      <div class="muted small" style="margin-top:8px">新報告與沒有指定格式的報告，照這幾台儀器報告上的順序、代碼與名稱顯示；每份報告也可以在報告詳情另外選。醫院 PDF 匯入的報告一律照 PDF 原本的樣子。</div></div>
+      <div class="muted small" style="margin-top:8px">新報告照這幾台儀器的順序與名稱顯示。</div></div>
     <h3 class="sethd">IDEXX 格式的項目順序</h3>
-    <p class="muted" style="margin:4px 2px 12px">預設格式是 IDEXX ProCyte＋Catalyst 時用這個順序（與 IDEXX 報告相同）。長按一列（約半秒）拖曳調整，可以拖到別的段落；段落標題也能拖。</p>
+    <p class="muted" style="margin:4px 2px 12px">長按拖曳調整順序</p>
     <div class="card ordlist" id="ordl">${order.map(x => x[0] === '#'
       ? `<div class="ordrow ordhd" data-id="${esc(x)}">${esc(x.slice(1))}</div>`
       : (([a, b]) => `<div class="ordrow" data-id="${esc(x)}"><b>${esc(a)}</b><small class="muted">${esc(b)}</small><span class="ordgrip"></span></div>`)(lbl(x))).join('')}</div>
@@ -528,7 +528,7 @@ async function viewRangeSettings(q) {
       </div>`).join('')}</div></details>`;
   }).join('');
   render(`
-    <p class="muted" style="margin:4px 2px 12px">新報告會帶入這裡的範圍（下限／上限），已存的報告不受影響。留空的項目各儀器差異大，以報告上的範圍為準（自動辨識時會一併讀入）。</p>
+    <p class="muted" style="margin:4px 2px 12px">只影響新報告；留空的以報告上的範圍為準。</p>
     ${rows}
     <div class="btnrow" style="margin-bottom:16px"><button id="reset" class="btn tint">還原預設範圍</button></div>
     <div class="savebar"><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button id="saveR" class="btn primary">儲存</button></div></div>
@@ -681,7 +681,7 @@ async function wipeAllData() {
 
 /* ---------- v213 辨識測試：用 app 本身的辨識程式跑一張照片，看引擎、時間、錯誤與讀到的文字；不存任何資料、照片不上傳 ---------- */
 async function viewOcrTest() {
-  render(`<div class="note">在手機上辨識，照片不會上傳，也不會存成報告。辨識失敗時，把結果截圖或按「複製結果」傳給我，比較容易查出原因。</div>
+  render(`<div class="note">照片只在手機上辨識，不會上傳或存檔。</div>
     <div class="card">
       <label class="field" style="margin-top:0"><span>引擎</span><select id="otEng" class="kindsel" style="width:100%">
         <option value="auto">和新增報告一樣（設定的引擎，失敗時改用備援）</option>
@@ -746,7 +746,7 @@ async function viewDiag() {
     ['照片辨識引擎', OCR_ENGINES[(await dbGet('kv', 'ocrEngine').catch(() => null)) || 'p6s'] || ''],
   ];
   const when = t => { const d = new Date(t), p2 = n => String(n).padStart(2, '0'); return `${fmtDate(`${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
-  render(`<div class="note">這裡記下這支手機遇到的問題，只存在手機裡，不會自動上傳。遇到問題時按「複製回報內容」貼給我，比較容易查出原因。</div>
+  render(`<div class="note">只存在這支手機，不會自動上傳。</div>
     <div class="sethd">這支手機</div>
     <div class="setlist">${info.map(([k, v]) => `<div class="setkv"><span>${k}</span><b class="selectable">${esc(v)}</b></div>`).join('')}</div>
     <div class="sethd">問題紀錄（${list.length}）</div>
@@ -781,7 +781,7 @@ async function viewReminders() {
         <label class="switch"><input type="checkbox" id="badge" ${bOn ? 'checked' : ''} ${badgeSupported() ? '' : 'disabled'} aria-label="App 圖示數字"><span></span></label></div>
       ${setRow({ id: 'remics', icon: 'calendar', title: '加入 iPhone 行事曆', sub: '把所有貓咪的下次日期與定期事項加入行事曆，前一天與當天提醒' })}
     </div>
-    <p class="muted small setfoot">每隻貓的提醒（定期血檢、健康檢查、疫苗、點藥、回診、自訂提醒）在貓咪頁「近期事項」右邊的「全部」設定；定期事項在「管理 → 定期事項」。</p>`;
+    <p class="muted small setfoot">各貓咪的提醒在貓咪頁「近期事項」設定；定期事項在「管理 → 定期事項」。</p>`;
   render(h + pdBar(), { title: '提醒', back: '#/settings' });
   pdWire();
   $('#remics').onclick = exportReminderICS;
@@ -827,7 +827,7 @@ async function viewCatReminders(id) {
     visitDue(evs).forEach(x => { rows += row('hospital', x.label, `${esc(visitName(x.e) || '看診')} · ${fmtDate(x.date)} · ${left(x.date)}`, dateCtl(x.e.id, 'nextVisit', x.date)); });
     remsOf(c).sort((a, b) => a.date.localeCompare(b.date)).forEach(r => { rows += row('bell', r.name, `${remEveryTxt(r)} · 下次 ${fmtDate(r.date)} · ${left(r.date)}`,
       `<button type="button" class="btn sm tint" data-rmedit="${esc(r.id)}">編輯</button><button type="button" class="btn sm primary" data-rmdone="${esc(r.id)}">已完成</button>`); });
-    render(`<p class="muted small" style="margin:4px 4px 10px">日期請依獸醫建議。定期事項（換砂、濾心…）在「管理 → 定期事項」。</p>
+    render(`
       <div class="setlist">${rows}
         <button type="button" class="setrow" id="remadd"><span class="seti">${ic('plus')}</span><span class="settx"><b>新增提醒</b><small>自訂提醒、疫苗、點藥、回診、定期健康檢查</small></span></button></div>
       <div class="savebar"><span id="savehint">${dirty ? '' : ''}</span><div class="sbbtns"><button type="button" class="btn" id="remcancel">取消</button><button type="button" class="btn primary" id="remsave"${dirty ? '' : ' disabled'}>儲存</button></div></div>`,
@@ -862,7 +862,7 @@ async function viewTrash() {
     if (te.kind === 'cat') { const x = te.extra || {}; return { icon: 'cat', t: d.name || '貓咪', k: `貓咪 · ${(x.reports || []).length} 份報告、${(x.events || []).length} 筆紀錄`, n }; }
     return { icon: isCare(d) ? (d.icon || 'cycle') : 'parcel', t: supName(d) || d.name || '用品', k: isCare(d) ? '定期事項' : '物品', n };
   };
-  render(`<p class="muted small setfoot" style="margin-top:14px">刪除的報告、紀錄、貓咪、用品，以及設定裡的類型、類別與常用項目會先放在這裡 ${TRASH_DAYS} 天，之後自動永久刪除。這裡的資料只在這支手機，不會備份。</p>
+  render(`<p class="muted small setfoot" style="margin-top:14px">保留 ${TRASH_DAYS} 天後自動永久刪除，不會備份。</p>
     ${list.length ? `<div class="setlist">${list.map(te => { const x = info(te), cn = te.kind !== 'cat' && te.kind !== 'supply' ? catName(te.catId) : '';
       return `<div class="remrow"><span class="seti">${icOf(x.icon)}</span><span class="settx"><b>${esc(x.t)}</b><small>${esc([cn, x.k, x.n && x.n + ' 個附件'].filter(Boolean).join(' · '))}</small><small>刪除於 ${esc(whenTxt(te.at))} · 剩 ${trashLeft(te)} 天</small></span>
         <span class="remctl"><button type="button" class="btn sm danger" data-purge="${esc(te.id)}">永久刪除</button><button type="button" class="btn sm tint" data-back="${esc(te.id)}">還原</button></span></div>`; }).join('')}</div>

@@ -100,7 +100,7 @@ function openTplPicker(cur, onSave, perReport) {
   ov.className = 'sheet-ov';
   ov.innerHTML = `<div class="sheet pksheet" role="dialog" aria-label="報告格式"><div class="grab"></div>
     <h2 style="margin:0 0 4px">報告格式</h2>
-    <div class="muted small" style="margin:0 2px 10px">選這份報告是哪幾台儀器印的，項目會照那台儀器報告上的順序、代碼與名稱排列。參考範圍一律用報告上寫的。</div>
+    <div class="muted small" style="margin:0 2px 10px">項目會照儀器報告的順序與名稱排列。</div>
     <div class="pklist">
       <div class="pkgrp"><div class="pkhd"><span>血球（CBC）</span></div>${radio('cbc', '沒有血球')}</div>
       <div class="pkgrp"><div class="pkhd"><span>生化</span></div>${radio('chem', '沒有生化')}</div>
@@ -133,7 +133,7 @@ function openItemPicker(ctx, cols, picked, onApply) {
   ov.className = 'sheet-ov';
   ov.innerHTML = `<div class="sheet pksheet" role="dialog" aria-label="指定比較項目"><div class="grab"></div>
     <div class="row-between"><h2 style="margin:0">指定比較項目</h2><button type="button" class="linkbtn" data-a="clear">全部清除</button></div>
-    <div class="muted small" style="margin:4px 2px 10px">勾選想一起比較的項目，例如腎臟追蹤：BUN、CREA、SDMA、PHOS</div>
+    
     <div class="pklist">${groups.map(([g, list]) => `<div class="pkgrp"><div class="pkhd"><span>${esc(g)}</span><button type="button" class="linkbtn" data-g="${esc(g)}">全選</button></div>
       <div class="pkitems">${list.map(([k, a, n]) => `<label class="pkit"><input type="checkbox" value="${esc(k)}" data-g="${esc(g)}" ${sel.has(k) ? 'checked' : ''}><span><b>${esc(a)}</b>${n ? `<small>${esc(n)}</small>` : ''}</span></label>`).join('')}</div></div>`).join('')}</div>
     <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button type="button" class="btn primary" data-a="ok"></button></div></div>`;
@@ -266,7 +266,7 @@ async function tabReports(ctx, q) {
     return {
       sub: { title: '歷次比較', back: listURL }, fab: '',
       html: `<div class="cmptop">
-          <div class="row-between"><span class="muted small">${span}<span class="landnote"> · 轉回直向可改期間與項目</span></span><button type="button" class="linkbtn" id="csv">${ic('download', 'ic-s')} 匯出</button></div>
+          <div class="row-between"><span class="muted small">${span}</span><button type="button" class="linkbtn" id="csv">${ic('download', 'ic-s')} 匯出</button></div>
           <div class="chips-nav scroll cmprng"><span class="lbl">期間</span>${[['all', '全部'], ['1m', '近 1 個月'], ['6m', '近半年'], ['1y', '近 1 年'], ['3y', '近 3 年']].map(([k, l]) => `<a class="chipbtn ${k === rng ? 'on' : ''}" href="${cu({ rng: k === 'all' ? '' : k, rf: '', rt: '' })}">${l}</a>`).join('')}</div>
           ${rng === 'custom' ? `<div class="cmpdates"><input type="date" id="rf" value="${esc(rf)}" aria-label="開始日期"><span>到</span><input type="date" id="rt" value="${esc(rt)}" aria-label="結束日期"></div>` : ''}
           <div class="unitseg cmpabn"><a class="${show === 'all' ? 'on' : ''}" href="${cu({ show: '', grp: '' })}">全部項目</a><a class="${show === 'abn' ? 'on' : ''}" href="${cu({ show: 'abn' })}">曾經異常</a><a class="${show === 'pick' ? 'on' : ''}" href="${cu({ show: 'pick', grp: '' })}" id="pickseg">指定項目</a></div>
@@ -276,7 +276,7 @@ async function tabReports(ctx, q) {
         <div class="cmpwrap" id="mw"><table class="matrix cmpmx">
           <thead><tr><th class="sticky corner">項目</th>${cols.map((r, k) => `<th class="${k === cols.length - 1 ? 'last' : ''}"><a href="#/report/${encodeURIComponent(r.id)}?from=${encodeURIComponent(location.hash)}"><small>${r.date.slice(0, 4)}</small>${fmtMD(r.date)}</a></th>`).join('')}</tr></thead>
           <tbody>${rows || `<tr><td class="muted" style="text-align:left">沒有符合的項目</td></tr>`}</tbody></table></div>
-        <div class="muted small cmphint">點選項目名稱查看說明，點選日期開啟該份報告；左右滑動查看更早的報告</div>`,
+        `,
       after() {
         const mw = $('#mw'); mw.scrollLeft = mw.scrollWidth; noBounce(mw);
         // 表格填滿到底部選單上方：上下捲動時日期列固定、左右捲動時項目欄固定
@@ -333,7 +333,7 @@ async function tabReports(ctx, q) {
       </div>
       ${!r.rows?.length && !Object.entries(r.values || {}).some(([k, v]) => v !== '' && v != null && ctx.items.some(i => i.key === k && !i.qual && !i.snap)) ? '' : `<div class="tplbar">${r.rows?.length ? `<span>照醫院 PDF 的原始順序與名稱</span>` : `<span>報告格式：${esc(tplLabel(tplOf(r)) || '未指定')}</span>`}</div>`}` : ''}
       ${style === 'table' ? reportTablesHTML(ctx, r, onlyAbn) : cards.html}
-      ${cards.total ? `<p class="muted small" style="margin-top:14px">說明為一般衛教資訊，幫助看診前先了解，不能取代獸醫診斷；請以報告上的參考範圍與醫師判讀為準。${style === 'table' ? '點項目名稱' : '點任一張卡片'}可以看完整說明。</p>` : ''}
+      ${cards.total ? `<p class="muted small" style="margin-top:14px">一般衛教資訊，請以報告參考範圍與獸醫判讀為準。</p>` : ''}
       <button type="button" id="repdel" class="btn danger block delbtn">刪除這份報告</button>
       </div>`,
     after() {
@@ -387,7 +387,7 @@ async function tabReports(ctx, q) {
 // 原始報告卡片（檢視與編輯模式共用）：附件縮圖、加照片、長按排序；附件的修改直接存
 const repPhotosCard = photos => `<div class="card"><h3>原始報告</h3>
         <div class="photos repph">${photos.map(p => attThumb(p)).join('')}<label class="ph addph">${ic('camera')}拍照<input type="file" accept="image/*" capture="environment" hidden id="addcam"></label><label class="ph addph">${ic('clip')}照片或檔案<input type="file" accept="image/*,application/pdf" multiple hidden id="addph"></label></div>
-        <div class="muted small" style="margin-top:8px">${photos.length ? `點照片可以放大查看、編輯（裁切、旋轉）或刪除${photos.length > 1 ? '，左右滑換張；長按拖曳可以調整順序' : ''}` : '還沒有附上原始報告，可以按「加入」補上照片或 PDF'}</div></div>`;
+        ${photos.length ? '' : '<div class="muted small" style="margin-top:8px">還沒有原始報告</div>'}</div>`;
 // v397 檢視畫面用：只有縮圖，點了放大看（左右滑換張），沒有新增、編輯、刪除、排序；沒有附件就不顯示這張卡片
 const repPhotosView = (photos, title) => photos.length ? `<div class="card"><h3>${title}</h3><div class="photos repph">${photos.map(p => attThumb(p)).join('')}</div></div>` : '';
 function wireRepPhotosView(photos) { $$('.repph .ph[data-id]').forEach(el => el.onclick = () => openAttachment(photos.find(p => p.id === el.dataset.id), photos)); }
@@ -466,7 +466,7 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
       <div class="card"><div class="row-between"><h3 style="margin:0">數值項目</h3><span class="muted small">結果｜參考範圍</span></div>
         <div id="erows">${keys.map(vrow).join('') || '<div class="muted small" style="padding:10px 0">還沒有數值項目</div>'}</div>
         <button type="button" class="btn tint block" id="eadd" style="margin-top:12px">${ic('plus', 'ic-s')} 新增項目</button></div>
-      <div class="card"><h3>其他項目</h3><div class="muted small" style="margin:-4px 0 8px">PCR、快篩這類陰性／陽性結果，或上面沒有的項目</div>
+      <div class="card"><h3>其他項目</h3><div class="muted small" style="margin:-4px 0 8px">陰性／陽性結果或上面沒有的項目</div>
         <div id="exrows">${d.extras.map(xrow).join('')}</div>
         <button type="button" class="btn tint block" id="exadd" style="margin-top:10px">${ic('plus', 'ic-s')} 新增其他項目</button></div>
       <a class="linkrow" href="#/report/${encodeURIComponent(r.id)}/edit">${ic('viewfinder', 'ic-s')}<span>用照片辨識或貼上報告文字補上數值</span>›</a>

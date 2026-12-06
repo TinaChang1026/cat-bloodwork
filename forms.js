@@ -25,7 +25,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   const back = fromView ? `#/event/${id}` : catURL(e.catId, { tab: 'calendar', day: e.date });
   // v213 編輯舊紀錄、或從特定入口（看診紀錄、日常紀錄的看診／疫苗／驅蟲）新增時，類型只顯示一行，要改再按「更改」
   const typeFixed = !!id || (evType(q.get('type')).k === q.get('type') && !['other', 'custom'].includes(q.get('type')));
-  render(`${doneFlow ? `<div class="note">${ic('check', 'ic-s')} 記錄「${esc(vaxLabel(e))}」實際完成的日期，細節可以自由填寫。儲存後提醒就會停止，並依新的日期算出下次提醒。</div>` : ''}<form id="f"><div class="card">
+  render(`${doneFlow ? `` : ''}<form id="f"><div class="card">
     <div class="field" ${typeFixed ? 'hidden' : ''}><span class="muted small">類型</span><div class="typegrid">
       ${shownEvTypes(e.type).map(t => `<label class="typebtn"><input type="radio" name="type" value="${t.k}" ${t.k === e.type ? 'checked' : ''}><span>${icOf(t.icon)}<br>${t.label}</span></label>`).join('')}
     </div></div>
@@ -34,7 +34,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
       <label class="field"><span>項目</span><select name="vaxItem"><option value="">未指定（不提醒）</option>
         </select></label>
       <div class="field" id="routef"><span>方式<em class="opt">選填</em></span>${pillsHTML('dwroute', DW_ROUTES.map(x => [x, x]), e.type === 'deworm' ? e.route || '' : '')}</div>
-      <div class="field" id="nextf"><span class="muted small">下次日期（到期後每天開啟 app 時會提醒，直到記錄完成）</span>
+      <div class="field" id="nextf"><span class="muted small">下次日期</span>
         <input type="date" name="nextDate" value="${esc(e.nextDate || '')}">
         <label class="check" style="margin:6px 0 0"><input type="checkbox" name="noRemind" ${id && e.vaxItem && !e.nextDate ? 'checked' : ''}> 不需要提醒</label>
         <div class="muted small" id="nexthint"></div></div>
@@ -55,9 +55,9 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
         <label class="field"><span>說明<small class="opt">選填</small></span><textarea name="vdesc" class="autogrow" placeholder="看診原因、診斷結果、醫師說明等"></textarea></label>
         <div class="grid2"><label class="field"><span>費用（元）<small class="opt">選填</small></span><input name="vcost" inputmode="numeric" value="${e.cost ?? ''}"></label>
         <label class="field"><span>下次回診<small class="opt">選填</small></span><input name="vnext" type="date" value="${esc(e.nextVisit || '')}"></label></div></div>
-      <div class="sethd">疾病史<small class="opt">選填</small></div><div class="card vsec"><div class="muted small">依日期記錄過往的疾病、檢查及診斷。</div>
+      <div class="sethd">疾病史<small class="opt">選填</small></div><div class="card vsec">
         <div id="vhist"></div><button type="button" class="btn tint sm" id="vhadd">${ic('plus', 'ic-s')} 新增疾病史</button></div>
-      <div class="sethd">體重、體溫、血壓<small class="opt">選填</small></div><div class="card vsec"><div class="muted small">填了會一起記到體重、體溫、血壓的紀錄。</div>
+      <div class="sethd">體重、體溫、血壓<small class="opt">選填</small></div><div class="card vsec"><div class="muted small">會同步記到體重、體溫、血壓。</div>
         <div class="vvit"><label class="field"><span>體重（kg）</span><input name="vw" inputmode="decimal" placeholder="4.5"></label>
         <label class="field"><span>體溫（°C）</span><input name="vt" inputmode="decimal" placeholder="38.5"></label>
         <label class="field"><span>血壓（mmHg）</span><input name="vbp" inputmode="numeric" placeholder="150/90"></label></div></div>
@@ -365,7 +365,7 @@ async function viewEventDetail(id, q = new URLSearchParams()) {
     ${e.type === 'visit' ? visitDetailHTML(e, (await dbByIdx('events', 'catId', e.catId)).filter(x => x.visitId === e.id)) : `<div class="card"><h3>${esc(nl)}</h3>
       ${e.note ? `<div class="evnote">${esc(e.note)}</div>` : '<div class="muted">無</div>'}</div>`}
     ${media.length ? `<div class="card"><h3>附件</h3><div class="photos repph">${media.map(p => attThumb(p)).join('')}</div>
-      <div class="muted small" style="margin-top:8px">點縮圖可以放大查看${media.length > 1 ? '，左右滑換張' : ''}</div></div>` : ''}
+      </div>` : ''}
     ${dayReps.length ? `<div class="card linkcard ovlist"><h3>同一天的檢查報告</h3>${dayReps.map(r => repLinkRow(r, self)).join('')}</div>` : ''}
     ${sameDay.length ? `<div class="card ovlist"><h3>同一天的紀錄</h3>${sameDay.map(eventRow).join('')}</div>` : ''}`,
     { title: `${t.label}紀錄`, back: from || catURL(e.catId, { tab: 'calendar', day: e.date }), action: { href: `#/event/${e.id}/edit?from=view`, label: '編輯', icon: 'pencil' } });
@@ -413,7 +413,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   }).join('');
 
   const extrasCard = `<div class="card" id="excard">
-      <h3>其他項目 <span class="muted small" style="font-weight:400;-webkit-text-stroke-width:0">— 清單裡沒有的，例如 PCR、快篩、尿檢</span></h3>
+      <h3>其他項目 <span class="muted small" style="font-weight:400;-webkit-text-stroke-width:0">例如 PCR、快篩、尿檢</span></h3>
       <div id="exlist"></div>
       <div class="btnrow" style="margin-top:8px"><button type="button" class="btn sm tint" id="exadd">＋ 新增一項</button></div>
       <details class="expick"><summary class="muted small">常見 PCR／快篩項目（點選加入）</summary>
@@ -432,7 +432,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       <div class="ipane autopane">
         <div class="ptitle">自動辨識<small>照片或 PDF 在手機上辨識，不會上傳</small></div>
         <div class="btn3 btn2 pickrow"><label class="btn dpk">${ic('camera')}拍照<input type="file" accept="image/*" capture="environment" hidden class="pick" data-auto="1"></label><label class="btn dpk">${ic('clip')}照片或檔案<input type="file" accept="${ACCEPT}" multiple hidden class="pick" data-auto="1"></label></div>
-        <div class="hint">多頁報告可以一次選多張，結果會合併。</div>
+        <div class="hint">可一次選多張。</div>
       </div>
       <div id="prog" hidden></div>
       <div class="sethd">其他新增方式</div>
@@ -440,14 +440,14 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
         ${orow('hospital', '匯入醫院 PDF', '醫院提供的檢驗報告、門診病歷，可一次匯入多份', `href="#/import?cat=${encodeURIComponent(r.catId)}"`, 'a')}</a>
         ${orow('paste', '貼上報告文字', '照片的「原況文字」拷貝後貼上', 'data-other="paste"')}</button>
         <div class="opane" data-pane="paste" hidden>
-          <div class="hint">在「照片」打開報告 → 點「原況文字」→ 全選、拷貝，再貼到下面。可以一頁一頁貼，結果會合併。</div>
+          <div class="hint">照片 →「原況文字」→ 拷貝後貼上。</div>
           <textarea id="pastetxt" placeholder="在這裡貼上報告文字" autocomplete="off"></textarea>
           <div class="two"><button type="button" class="btn" id="pasteclip">從剪貼簿貼上</button><button type="button" class="btn primary" id="pastego">辨識文字</button></div>
         </div>
         ${orow('wand', 'iPhone 捷徑', '用 iPhone 內建的文字辨識，再匯入結果', 'data-other="sc"')}</button>
         <div class="opane" data-pane="sc" hidden>
           <div class="two"><a class="btn" id="runsc" href="shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}">${ic('photo')}① 選擇照片</a><button type="button" class="btn primary" id="pastenow">${ic('download')}② 匯入結果</button></div>
-          <div class="hint">捷徑跑完後返回這裡，按「匯入結果」。</div>
+          <div class="hint">捷徑跑完後按「匯入結果」。</div>
           <button type="button" class="linkbtn" id="scset">${ic('gear')}捷徑設定</button>
         </div>
         ${orow('pencil', '手動輸入', '逐項輸入檢驗數值', 'data-other="manual"')}</button>
@@ -478,7 +478,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       <div id="numsec">
         <label class="check"><input type="checkbox" id="onlyFilled"> 只顯示已填的項目</label>
         <label class="check"><input type="checkbox" id="showR"> 顯示／修改這份報告的參考範圍</label>
-        <div class="muted small" style="margin-bottom:10px">藍色是自動填入、黃色是待核對。只填報告上有的項目，其他留空。可輸入「&lt;0.1」；快篩可填 Normal／Abnormal。</div>
+        <div class="muted small" style="margin-bottom:10px">藍色＝自動填入，黃色＝待核對。</div>
         <button type="button" class="btn block tint" id="shownum">顯示血檢數值項目</button>
         <div id="groups">${groupsHTML}</div>
         <datalist id="snapopts"><option value="Normal"><option value="Abnormal"></datalist>
@@ -852,7 +852,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     if (toPcr && $('select[name=kind]').value !== 'auto') { $('select[name=kind]').value = 'pcr'; onKind(); msg += '<div>內容像 PCR／傳染病檢驗，類型已改成「PCR／傳染病」，如有錯誤，可於上方修改。</div>'; }
     const fellBack = srcEngine === 'tess' && ocrEngine !== 'tess';
     if (failed.length || errs.length) logIssue('ocr', failed.length ? `辨識失敗：${failed.join('、')}` : '快速辨識引擎沒有成功，改用舊版', [...new Set(errs)].join('\n'));
-    if (errs.length && fellBack) msg += `<details class="ocrerr"><summary>快速辨識引擎沒有成功，已改用舊版（點開看詳細）</summary><div class="muted small">${[...new Set(errs)].map(esc).join('<br>')}</div><div class="muted small">回報問題時可以截圖這段給我。</div></details>`;
+    if (errs.length && fellBack) msg += `<details class="ocrerr"><summary>快速辨識引擎沒有成功，已改用舊版（點開看詳細）</summary><div class="muted small">${[...new Set(errs)].map(esc).join('<br>')}</div><div class="muted small">回報問題時請截圖這段。</div></details>`;
     if (fellBack || srcEngine === 'tess') { partialOcr = true; found.forEach(k => addReview(k, { type: 'check' })); }
     setStatus(msg);
     finishImport((srcEngine === 'tess' && ocrEngine !== 'tess' ? 'Tesseract（改用舊版）' : { p6s: 'PaddleOCR', p6t: 'PaddleOCR（快速）', tess: 'Tesseract' }[srcEngine] || 'OCR') + (low ? ' · 省記憶體模式' : ''), found.length);
@@ -1005,7 +1005,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
           ${crashed ? '' : '<button type="button" class="btn primary" id="resGo">繼續辨識</button>'}
           <button type="button" class="btn tint" id="resAtt">不辨識，只附上檔案</button>
         </div>
-        <small class="muted">省記憶體模式用較小的辨識模型，準確度稍低，結果請逐項核對。也可以自己對照報告輸入。</small>`);
+        <small class="muted">準確度較低，請逐項核對。</small>`);
       const go = (auto, low) => { setStatus(''); pending = null; runImport(files, auto, 1, low); };
       $('#resLow').onclick = () => go(d.pending.auto, true);
       $('#resGo')?.addEventListener('click', () => go(d.pending.auto, false));

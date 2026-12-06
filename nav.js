@@ -146,7 +146,7 @@ async function viewRecAll(cats, sec, q, head) {
     else {
       const from = encodeURIComponent(location.hash);
       let year = '';
-      h += `<div class="muted small" style="margin:4px 2px 2px">選一隻貓可以篩選與看歷次比較</div>`;
+      h += ``;
       reps.forEach(r => {
         const y = r.date.slice(0, 4);
         if (y !== year) { if (year) h += '</div>'; year = y; h += `<div class="logdate">${y} 年</div><div class="card listgrp">`; }

@@ -261,13 +261,13 @@ async function viewHospImport(q) {
   const fromQ = q && q.get ? q.get('from') || '' : '';
   const back = /^#\/rec\?/.test(fromQ) ? fromQ : catId0 ? `#/report/new?cat=${encodeURIComponent(catId0)}` : '#/rec?sec=reports';
   render(`<div class="card"><h2>${ic('doc', 'ic-s')} 匯入醫院 PDF</h2>
-      <div class="muted">醫院系統匯出的<b>檢驗報告</b>與<b>門診病歷</b> PDF，可以一次選多個檔案：</div>
+      <div class="muted">可一次選多個檔案：</div>
       <ul class="hosp-how muted small"><li>檢驗報告會依日期拆成一份一份（同一天的血球與生化合成一份），附上原始頁面</li>
         <li>門診病歷變成「看診」紀錄（主訴、症狀、用藥清單，附原始 PDF），有量體重的另存一筆體重與體溫</li>
         <li>之前匯入過的會自動略過，醫院之後給的新檔案可以直接再匯入一次</li>
         <li>手機上已經有同一天的報告（例如自己拍照建的）時，將文件加入原報告，不另外新增報告</li></ul>
       <label class="btn primary block hosp-pick">${ic('clip', 'ic-s')} 選擇 PDF 檔案<input type="file" accept="application/pdf,.pdf" multiple hidden></label>
-      <div class="muted small" style="margin-top:8px">只支援有文字的 PDF（醫院系統直接匯出的）。拍照或掃描的報告請用「新增報告」的照片辨識。</div>
+      <div class="muted small" style="margin-top:8px">只支援醫院系統匯出的 PDF。</div>
     </div>
     <div id="hprog" class="note" hidden></div>
     <div id="hres"></div>`, { title: '匯入醫院 PDF', back });

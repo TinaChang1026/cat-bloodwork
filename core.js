@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v465';
+const APP_VER = 'v466';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -491,8 +491,7 @@ function openRemSheet(catId, rem, after) {
     <label class="field"><span>名​稱</span><input name="rem_nm" data-hist="remName" required maxlength="30" value="${esc(r.name)}" placeholder="例如：心臟超音波追蹤、換項圈" autocomplete="off"></label>
     <label class="field"><span>日期</span><input type="date" name="date" required value="${esc(r.date)}"></label>
     <div class="field"><span>重複</span><div class="remrep"><select name="every">${['0', ...Array.from({ length: 12 }, (_, i) => String(i + 1))].map(v => `<option value="${v}" ${v === ev ? 'selected' : ''}>${v === '0' ? '不重複' : '每 ' + v}</option>`).join('')}</select>
-      <select name="unit" ${ev === '0' ? 'disabled' : ''}>${REM_UNITS.map(([k, l]) => `<option value="${k}" ${k === (r.unit || 'm') ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-      <small class="muted">有重複時，按已完成後從完成那天算下次；不重複的完成後移除</small></div>
+      <select name="unit" ${ev === '0' ? 'disabled' : ''}>${REM_UNITS.map(([k, l]) => `<option value="${k}" ${k === (r.unit || 'm') ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
     <label class="field"><span>備註（選填）</span><textarea name="note" class="autogrow note1" rows="1">${esc(r.note || '')}</textarea></label>
     <div class="btnrow cbar"><button type="button" class="btn" data-x="cancel">取消</button><button class="btn primary">儲存</button></div>
     ${rem ? '<button type="button" class="btn danger block delbtn" data-x="del">刪除這個提醒</button>' : ''}`,
@@ -546,7 +545,7 @@ async function openCheckupSheet(catId, after) {
   const c = await dbGet('cats', catId); if (!c) return;
   remSheet(`<div class="grab"></div><h2 style="margin:0 0 10px">定期健康檢查</h2>
     <label class="field"><span>間隔</span><select name="cm">${CHECKUP_OPTS.map(([v, l]) => `<option value="${v}" ${String(c.checkupMonths || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
-    <small class="muted">從最近一筆事由是「健康檢查」的看診算下次日期，請依獸醫建議</small></label>
+    <small class="muted">依最近一次健康檢查的看診計算</small></label>
     <div class="btnrow cbar"><button type="button" class="btn" data-x="cancel">取消</button><button class="btn primary">儲存</button></div>`,
   async (f, close) => { const c2 = await dbGet('cats', catId); if (!c2) return; c2.checkupMonths = f.elements.namedItem('cm').value; await dbPut('cats', c2); updateBadge(); close(); toast('已儲存'); after && after(); });
 }
@@ -596,7 +595,7 @@ async function vaxDailyPopup1(force) {
   ov.innerHTML = `<div class="sheet" role="dialog" aria-label="到期提醒">
     <div class="grab"></div>
     <h2 style="margin:0 0 4px">${ic('bell', 'ic-s')} 到期提醒</h2>
-    <p class="muted small" style="margin:0 0 10px">按「已完成」記錄實際完成的日期，就不會再提醒。還沒完成的話，明天開啟 app 時會再提醒一次。</p>
+    <p class="muted small" style="margin:0 0 10px">按「已完成」後就不再提醒。</p>
     <div class="vaxlist">${rows()}</div>
     <div class="btnrow"><button type="button" class="btn" data-a="later">今天先不要</button></div></div>`;
   document.body.appendChild(ov);
@@ -1264,7 +1263,7 @@ async function openImageEditor(blob) {
       <div class="ie-stage"><canvas></canvas><div class="ie-crop"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div>
       <div class="ie-tools"><button type="button" class="btn" data-a="rot">${ic('rotate', 'ic-s')} 旋轉</button>
         <input type="range" min="1" max="5" step="0.01" value="1" aria-label="放大縮小"><button type="button" class="btn" data-a="reset">還原</button></div>
-      <p class="ie-hint">拖曳四個角調整裁切範圍；兩指或滑桿放大縮小，拖曳移動照片</p>`;
+      <p class="ie-hint">拖曳四角裁切，兩指縮放</p>`;
     document.body.appendChild(ov);
     document.body.classList.add('noscroll');
     const stage = $('.ie-stage', ov), cv = $('canvas', ov), cropEl = $('.ie-crop', ov), range = $('input[type=range]', ov);

@@ -45,7 +45,7 @@ function tabCharts(ctx, q) {
         <div class="chips-nav wrap">${all.map(i => `<button type="button" class="chipbtn ${keys.includes(i.key) ? 'on' : ''}" data-k="${esc(i.key)}">${esc(i.abbr)}</button>`).join('')}</div>`
         + rangeH + `<div class="card">
           <div class="chart-wrap" id="cmp"></div>
-          <div class="muted small" style="margin-top:6px">所有圖共用同一條時間軸。淺藍是參考範圍、紅點超出範圍；${evs.some(e => e.isRange) ? '彩色色帶是期間事件，' : ''}◆是看診等紀錄。</div>
+          <div class="muted small" style="margin-top:6px">淺藍＝參考範圍，紅點＝超出</div>
           ${evToggle}</div>${noRangeHint}`,
       after() {
         drawCompare($('#cmp'), panels, evs, { from });
@@ -90,7 +90,7 @@ function tabCharts(ctx, q) {
           ${rangeTxt(lastRange) ? `<br><span class="small" style="font-weight:400;-webkit-text-stroke-width:0">參考範圍 ${rangeTxt(lastRange)}</span>` : ''}</h3>
           <button type="button" class="btn sm nowrap tint" data-gloss="${esc(sel.key)}">ⓘ 說明</button></div>
         <div class="chart-wrap" id="chart"></div>
-        <div class="muted small" style="margin-top:6px">淺色區塊是參考範圍，紅點表示超出範圍；${evs.some(e => e.isRange) ? '彩色色帶是期間事件，' : ''}◆是看診等紀錄。</div>
+        <div class="muted small" style="margin-top:6px">淺藍＝參考範圍，紅點＝超出</div>
         ${evToggle}
       </div>
       ${pts.length ? `<div class="stats">
@@ -276,7 +276,7 @@ function openMonthPicker(ctx, y0, m0, urlOf) {
     <h2>選擇年份與月份</h2>
     <div class="yrs">${yrs()}</div>
     <div class="mgrid">${months()}</div>
-    <div class="muted small" style="margin:10px 2px 0">有圓點的月份有紀錄</div>
+    
     <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button type="button" class="btn primary" data-mon="${t.slice(0, 7)}">回到本月</button></div></div>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => { ov.classList.add('on'); $('.yrs .on', ov)?.scrollIntoView({ inline: 'center', block: 'nearest' }); });

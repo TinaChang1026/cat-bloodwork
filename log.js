@@ -283,7 +283,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     if (!env.length) return;
     const cn = cats.find(c => c.id === e.catId)?.name || '';
     box.innerHTML = `<label class="check"><input type="checkbox" data-a="shared" ${sharedOn ? 'checked' : ''}> 記成共用（所有貓咪）</label>
-      <div class="muted small">${sharedOn ? (mine.length && !existing ? `${env.join('、')} 記成共用一筆，${mine.join('、')} 記在${esc(cn)}` : `${env.join('、')} 是家裡共用的，每隻貓的紀錄都看得到，不會重複記`) : `只記在${esc(cn)}`}</div>`;
+      <div class="muted small">${sharedOn ? (mine.length && !existing ? `${env.join('、')} 共用，${mine.join('、')} 記在${esc(cn)}` : '記成共用（所有貓咪）') : `只記在${esc(cn)}`}</div>`;
   };
   const histOf = k => recent.filter(x => x.catId === e.catId && x.id !== e.id && x.type === e.type && (e.type !== 'med' || isFluid(x) === isFluid(e))).map(x => String(x[k] || '').trim()).filter(Boolean);
   const fillLists = () => { ['title', 'dose'].forEach(k => { const inp = el(k); if (inp) wireHist(inp, () => histOf(k)); }); };
@@ -296,7 +296,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
       h += `<div class="field lpick"><span class="muted small">項目</span><div class="chips">${items.map(v => `<button type="button" class="chipbtn ${e.vaxItem === v.k ? 'on' : ''}" data-pk="vaxItem" data-pv="${v.k}">${esc(v.label)}</button>`).join('')}</div>${it?.desc ? `<div class="muted small" style="margin-top:4px">${esc(it.desc)}</div>` : ''}</div>`;
       if (e.type === 'deworm') h += pickHTML({ k: 'route', label: '方式（選填）', opts: dwRoutes() }, 'deworm.route');
       h += `<label class="field" style="margin-top:10px"><span>名稱${e.vaxItem === 'other' ? '' : '（選填）'}</span><input name="title" value="${esc(e.title || '')}" placeholder="${e.type === 'deworm' ? '例如：產品名稱' : '例如：貓白血病疫苗'}" autocomplete="off"></label>`;
-      if (e.vaxItem) h += `<label class="field" style="margin-top:10px"><span>下次日期（選填）</span><input type="date" name="nextDate" value="${esc(e.nextDate || '')}"></label><div class="muted small">依常見間隔自動帶入，請以獸醫建議為準；清除＝不提醒。</div>`;
+      if (e.vaxItem) h += `<label class="field" style="margin-top:10px"><span>下次日期（選填）</span><input type="date" name="nextDate" value="${esc(e.nextDate || '')}"></label><div class="muted small">依常見間隔帶入，請依獸醫建議。</div>`;
       $('#lfields', ov).innerHTML = h; fillLists(); $('#lmore', ov).innerHTML = '';
       return;
     }
@@ -545,7 +545,7 @@ function openOptEditor(g, label, done) {
   ov.className = 'sheet-ov';
   ov.innerHTML = `<form class="sheet optsheet" role="dialog" aria-label="編輯選項"><div class="grab"></div>
     <h2 style="margin:0 0 6px">編輯「${esc(label)}」</h2>
-    <p class="muted small" style="margin:0 0 10px">長按 ${ic('grip')} 拖曳調整順序${abnOk ? '；「異常」會在紀錄上標示異常' : envOk ? '；「共用」＝家裡共用環境的項目，有好幾隻貓時記成共用一筆' : ''}。已記錄的紀錄不會改變。</p>
+    <p class="muted small" style="margin:0 0 10px">長按拖曳排序</p>
     <div class="card optlist" id="ol"></div>
     <button type="button" class="btn tint" data-x="add" style="width:100%;margin-top:10px">＋ 新增選項</button>
     <p style="text-align:center;margin:10px 0 0"><button type="button" class="linkbtn" data-x="reset">還原預設</button></p>
@@ -602,7 +602,7 @@ function openSymEditor(done) {
   ov.className = 'sheet-ov';
   ov.innerHTML = `<form class="sheet optsheet symed" role="dialog" aria-label="編輯異常項目"><div class="grab"></div>
     <h2 style="margin:0 0 6px">編輯異常項目</h2>
-    <p class="muted small" style="margin:0 0 10px">長按 ${ic('grip')} 拖曳調整順序。改名或刪除不會改變已記錄的紀錄。</p>
+    <p class="muted small" style="margin:0 0 10px">長按拖曳排序</p>
     <div id="sel"></div>
     <button type="button" class="btn tint" data-x="addcat" style="width:100%;margin-top:4px">＋ 新增分類</button>
     <p style="text-align:center;margin:10px 0 0"><button type="button" class="linkbtn" data-x="reset">還原預設</button></p>

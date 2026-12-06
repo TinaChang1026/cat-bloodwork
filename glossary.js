@@ -115,7 +115,7 @@ async function openGlossary(key, catId) {
       ${g.tip ? `<div class="note">${ic('bulb', 'ic-s')} ${esc(g.tip)}</div>` : ''}`
     : `<p class="muted">這是自訂項目，沒有內建說明。</p>`}
     ${recent}
-    <p class="muted small" style="margin-top:14px">以上為一般衛教資訊，幫助看診前先了解；實際原因需要獸醫綜合症狀、病史和其他檢查判斷。</p>
+    <p class="muted small" style="margin-top:14px">一般衛教資訊，請以獸醫判斷為準。</p>
   </div>`;
   document.body.appendChild(ov);
   document.body.classList.add('noscroll');

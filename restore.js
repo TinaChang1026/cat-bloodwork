@@ -313,14 +313,14 @@ function rsViewDiff() {
       <div class="setkv"><span class="muted small">${m.opt.source === 'file' ? '從檔案匯入' : 'Dropbox'}${m.size ? ' · ' + rsSize(m.size) : ''}${m.opt.all ? ` · ${m.opt.all} 份備份` : ''}</span>
       ${m.opt.source === 'file' ? '' : '<a href="#/restore" class="small">更換</a>'}</div></div>
     <div class="rsum"><span><b>${cnt('missing')}</b>可還原</span><span><b>${cnt('diff')}</b>內容不同</span><span><b>${nOnly}</b>僅在本機</span><span><b>${nSame}</b>完全相同</span></div>
-    ${nHist ? `<div class="muted small rsnote">另有 ${nHist} 筆在較早的備份裡有舊版本，預設保留目前，可在「內容不同」裡點開選擇。</div>` : ''}
+    ${nHist ? `<div class="muted small rsnote">另有 ${nHist} 筆有較舊版本。</div>` : ''}
     ${m.notes.map(n => `<div class="note">${esc(n)}</div>`).join('')}
     ${!m.items.length ? '<div class="note ok">備份裡的資料手機上都有，而且內容相同，不需要還原。</div>' : `
     <div class="rsfilter">${cats.length > 1 ? `<select id="rscat" class="kindsel"><option value="">全部貓咪</option>${cats.map(([id, n]) => `<option value="${esc(id)}" ${m.filterCat === id ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : ''}
       <nav class="seg segc"><button type="button" data-show="diff" class="${m.show === 'diff' ? 'on' : ''}">全部差異</button><button type="button" data-show="missing" class="${m.show === 'missing' ? 'on' : ''}">可還原</button><button type="button" data-show="changed" class="${m.show === 'changed' ? 'on' : ''}">內容不同</button></nav></div>
     <div class="rshd"><b>選擇還原項目</b>${m.items.length ? '<span id="rsinfo" class="muted small"></span>' : ''}</div>
     <div id="rscats"></div>
-    <p class="muted small rsfoot">未選取的資料保持目前版本；僅在本機的 ${nOnly} 筆不會變動。內容不同的每一筆都要選「保留目前」或「使用備份」。</p>`}
+    <p class="muted small rsfoot">內容不同的每一筆都要選「保留目前」或「使用備份」。</p>`}
     ${m.items.length ? `<div class="rsbar">${cnt('missing') ? '<button type="button" class="btn tint" id="rsallm">全選</button>' : '<span></span>'}<button type="button" class="btn primary" id="rsnext">下一步 ›</button></div>`
       : `<div class="rsbar"><a class="btn primary" href="#/restore">選其他備份</a></div>`}`,
     { title: '還原資料', back: '#/restore' });
@@ -456,7 +456,7 @@ async function rsViewConfirm() {
     <div class="setlist rscnt">${byCat.map(([l, list]) => `<div class="setkv"><span>${l}</span><b>${[list.filter(it => it.st === 'missing').length ? `新增 ${list.filter(it => it.st === 'missing').length}` : '', list.filter(it => it.st === 'diff').length ? `覆蓋 ${list.filter(it => it.st === 'diff').length}` : ''].filter(Boolean).join(' · ')}</b></div>`).join('')}</div>
     ${p.gone.length ? `<div class="note warnnote">${p.gone.length} 個附件已不在備份裡（可能在「儲存空間」清理過），無法還原；其他資料照常還原。</div>` : ''}
     ${p.over ? `<div class="note">${p.over} 筆會用備份的內容覆蓋目前的資料。</div>` : ''}
-    <div class="muted small rsfoot">${linked ? '還原前會先把手機目前的資料另存一份到 Dropbox（「還原前另存」；手機資料和最新的備份一樣時不重複另存）。' : m.phoneCats.size ? '還沒連結 Dropbox，無法自動另存；如果擔心，可以先到設定「下載備份檔」。' : ''}還原只會新增或覆蓋上面這些資料，不會刪除任何東西；中途失敗的話手機上的資料不會改變。</div>
+    <div class="muted small rsfoot">${linked ? '還原前會先另存手機目前的資料到 Dropbox。' : m.phoneCats.size ? '尚未連結 Dropbox，建議先下載備份檔。' : ''}只會新增或覆蓋，不會刪除任何資料。</div>
     <div id="rsload" class="rsload" hidden><div class="ocrspin"></div><span></span></div>
     <div class="rsbar"><span></span><button type="button" class="btn primary" id="rsgo">確認還原 ${p.chosen.length} 筆</button></div>`,
     { title: '還原資料', back: '#/restore/diff' });

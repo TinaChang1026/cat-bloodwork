@@ -86,7 +86,7 @@ async function tabWeight(ctx, q) {
     html: summary + (all.length ? `
       <div class="wctrl">${rangeH}${unitSeg}</div>
       <div class="card"><div class="chart-wrap" id="wchart"></div>
-        ${!ctx.cat.birthday ? `<div class="muted small" style="margin-top:6px"><a href="#/cat/${ctx.cat.id}/edit">填寫生日</a>，就會顯示每次紀錄時的年齡。</div>` : ''}</div>
+        ${!ctx.cat.birthday ? `<div class="muted small" style="margin-top:6px"><a href="#/cat/${ctx.cat.id}/edit">填生日</a>可顯示當時年齡</div>` : ''}</div>
       <div class="card wlist">${rows || '<div class="muted">這段期間沒有紀錄</div>'}</div>` : ''),
     fab: `<button type="button" class="fab" id="wadd">＋ 記錄體重</button>`,
     after() {

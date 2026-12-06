@@ -133,7 +133,7 @@ async function viewSearch(q) {
       res.innerHTML = (rec.length ? `<div class="row-between srhd"><span>最近搜尋</span><button type="button" class="linkbtn" id="srclr">清除</button></div>
         <div class="chips">${rec.map(x => `<button type="button" class="chipbtn" data-q="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : '')
         + `<div class="srhd">搜尋建議</div><div class="chips">${sug.map(x => `<button type="button" class="chipbtn" data-q="${esc(x)}">${esc(x)}</button>`).join('')}</div>
-        <p class="muted small" style="margin:14px 4px">可以搜尋貓咪、日常與異常紀錄、看診、檢查報告（例如 HCT、血球容積比）、物品、定期事項與設定。只搜尋這支手機裡的資料，不會上傳。</p>`;
+        `;
       return;
     }
     const from = d => d === '1m' ? addMonths(today(), -1) : d === '3m' ? addMonths(today(), -3) : d === '1y' ? addMonths(today(), -12) : '';

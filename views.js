@@ -80,10 +80,10 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     <label class="field"><span>血檢間隔<em class="opt">選填</em></span><select name="recheckMonths">
       ${[['', '不提醒'], ['1', '每 1 個月'], ['2', '每 2 個月'], ['3', '每 3 個月'], ['6', '每 6 個月'], ['12', '每年']]
         .map(([v, l]) => `<option value="${v}" ${String(c.recheckMonths || '') === v ? 'selected' : ''}>${l}</option>`).join('')}
-    </select><small class="muted">選了才會算下次血檢日並提醒，請依獸醫建議</small></label>
+    </select><small class="muted">請依獸醫建議</small></label>
     <label class="field"><span>健康檢查間隔<em class="opt">選填</em></span><select name="checkupMonths">
       ${CHECKUP_OPTS.map(([v, l]) => `<option value="${v}" ${String(c.checkupMonths || '') === v ? 'selected' : ''}>${l}</option>`).join('')}
-    </select><small class="muted">從最近一筆事由是「健康檢查」的看診算下次日期並提醒</small></label>
+    </select></label>
     <label class="field"><span>備註<em class="opt">選填</em></span><textarea name="note" class="autogrow" placeholder="病史、用藥等">${esc(c.note)}</textarea></label>
     </div>
     ${id ? `<button type="button" id="del" class="btn danger block delbtn">刪除這隻貓和所有資料</button>` : ''}
@@ -288,7 +288,7 @@ async function viewCatInfo(id) {
     </div>
     ${c.note ? `<div class="sethd">備註</div><div class="setlist setpad infonote">${esc(c.note)}</div>` : ''}
     ${histAll.length ? `<details class="card vhist cathist"><summary><h3>疾病史<span class="muted small"> ${histAll.length} 筆</span></h3>${ic('chev', 'ic-s vhchev')}</summary>
-      <div class="muted small">整理自所有看診紀錄的疾病史與本次看診說明，相同內容只列一次。點一筆可以看那次看診。</div>
+      <div class="muted small">整理自所有看診紀錄</div>
       <div class="vhbody">${histAll.map(h => `<a class="vhrow" href="#/event/${h.id}?from=${encodeURIComponent(location.hash)}"><div class="vnd">${h.date ? fmtDate(h.date) : '未填日期'}</div><div class="vtext">${esc(h.text)}</div></a>`).join('')}</div></details>` : ''}`,
     { title: '基本資料', back: catURL(c.id), action: { href: `#/cat/${c.id}/edit?from=info`, label: '編輯', icon: 'pencil' } });
   const cp = $('#chipcopy'); if (cp) cp.onclick = async () => {
@@ -334,7 +334,7 @@ async function tabOverview(ctx) {
   // 最近檢驗需要注意的項目（小字是和上一次相比的變化）
   if (last) {
     const abn = ctx.items.filter(i => flagOf(last.values?.[i.key], rngOf(last, i.key)));
-    if (abn.length) h += `<div class="card"><div class="row-between"><b>需注意的項目</b><span class="muted small">小字＝和上次比</span></div><div class="chips" style="margin-bottom:0">${abn.map(i => {
+    if (abn.length) h += `<div class="card"><div class="row-between"><b>需注意的項目</b></div><div class="chips" style="margin-bottom:0">${abn.map(i => {
       const f = flagOf(last.values[i.key], rngOf(last, i.key)), d = deltaTxt(deltaOf(ctx, i.key, last));
       return `<span class="chip flag-${f}" data-gloss="${esc(i.key)}">${esc(i.abbr)} ${esc(last.values[i.key])}${flagMark(f)}${d ? `<small>${d}</small>` : ''}</span>`;
     }).join('')}</div></div>`;
@@ -451,7 +451,7 @@ async function openPhotoCropper(file, crop = null, note = '') {
     ov.innerHTML = `<div class="sheet" role="dialog" aria-label="調整大頭照">
       <div class="grab"></div>
       <h2 style="margin:0 0 2px">調整大頭照</h2>
-      <p class="muted small" style="margin:0 0 12px">拖曳移動位置，用兩指或下方滑桿放大縮小。圓圈內就是大頭照，圓圈外變暗的部分是照片的其他範圍。</p>
+      <p class="muted small" style="margin:0 0 12px">拖曳移動，兩指縮放</p>
       ${note ? `<div class="note" style="margin-top:0">${esc(note)}</div>` : ''}
       <div class="crop-wrap" style="height:${WH}px"><div class="crop-stage" style="width:${S}px;height:${S}px;top:${(WH - S) / 2}px"><img alt="" draggable="false"><div class="crop-ring"></div></div></div>
       <div class="crop-zoom"><span>－</span><input type="range" min="1" max="${MAXZ}" step="0.01" value="1" aria-label="縮放"><span>＋</span></div>
@@ -542,7 +542,7 @@ function openShortcutHelp() {
   ov.innerHTML = `<div class="sheet" role="dialog" aria-label="捷徑設定">
     <div class="grab"></div>
     <h2 style="margin:0 0 4px">捷徑設定</h2>
-    <p class="muted small" style="margin:0 0 10px">只要設定一次，約 3 分鐘。</p>
+    
     <ol class="steps">
       <li>打開「捷徑」app，點右上角「＋」。</li>
       <li>把捷徑名稱改成「${SHORTCUT_NAME}」（要一字不差）。</li>
@@ -552,7 +552,7 @@ function openShortcutHelp() {
       <li>在「結束重複」下面加入「合併文字」，輸入選「重複結果」，以「新行」合併。</li>
       <li>最後加入「拷貝到剪貼板」，點「完成」。</li>
     </ol>
-    <p class="muted small">使用方式：按「選擇照片」→ 選報告照片（可多張）→ 跑完點左上角「◀ 返回」→ 按「匯入結果」，再點跳出的「貼上」。iPhone 不允許捷徑直接把資料送回主畫面上的網頁 app，所以需要這一步。</p>
+    <p class="muted small">選照片 → 跑完返回 → 按「匯入結果」</p>
     <button type="button" class="btn block" data-a="cancel" style="margin-top:6px">完成</button>
   </div>`;
   document.body.appendChild(ov);
@@ -663,7 +663,7 @@ function openPedFill(found, f) {
   ov.className = 'sheet-ov';
   ov.innerHTML = `<form class="sheet" role="dialog" aria-label="從證明讀到的資料"><div class="grab"></div>
     <h2 style="margin:0 0 4px">從證明讀到的資料</h2>
-    <p class="muted small" style="margin:0 0 10px">辨識可能有錯字，請對照證明確認。勾選的項目會填進表單，再按「儲存」才會存起來。</p>
+    <p class="muted small" style="margin:0 0 10px">請對照證明確認，按「儲存」才會存</p>
     <div class="pflist">${rows.map(([k, l]) => { const c0 = cur(k), same = c0 === found[k], on = !c0 || same;
       return `<label class="pfrow"><input type="checkbox" data-k="${k}" ${on ? 'checked' : ''}><span class="pfl">${l}</span>
         <span class="pfv"><b>${esc(show(k, found[k]))}</b>${c0 && !same ? `<small>目前：${esc(show(k, c0))}</small>` : same ? '<small>和目前相同</small>' : ''}</span></label>`; }).join('')}</div>

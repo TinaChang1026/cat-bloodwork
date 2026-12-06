@@ -102,7 +102,7 @@ function openIconPicker(cur, pick, extra, onPhoto) {   // v266 onPhoto：列表�
   const allIcons = () => [...new Set([...CARE_ICONS.flatMap(g => g[1]), ...fav])];
   const draw = () => {
     ov.innerHTML = `<div class="sheet icpicker" role="dialog" aria-label="選擇圖案"><div class="grab"></div>
-    ${editing ? `<h2 style="margin:0 0 4px">編輯常用圖案</h2><div class="muted small" style="margin:0 2px 8px">點圖案加入或移出「常用」，常用裡長按拖曳可以調整順序</div>
+    ${editing ? `<h2 style="margin:0 0 4px">編輯常用圖案</h2><div class="muted small" style="margin:0 2px 8px">點圖案加入或移出常用</div>
       <div class="flabel">常用（${fav.length}）</div><div class="icgrid" id="icfav">${fav.map(n => `<button type="button" class="on" data-fav="${n}" data-id="${n}" aria-label="${n}">${ic(n)}</button>`).join('') || '<span class="muted small">還沒有常用圖案</span>'}</div>
       <div class="flabel">全部圖案</div><div class="icgrid">${allIcons().map(n => `<button type="button" class="${fav.includes(n) ? 'sel' : ''}" data-fav="${n}" aria-label="${n}">${ic(n)}</button>`).join('')}</div>
       <div class="cbar btnrow"><button type="button" class="btn" data-a="ecancel">取消</button><button type="button" class="btn primary" data-a="esave">完成</button></div>
@@ -257,7 +257,7 @@ async function viewEvTypes(q) {
   const shownN = () => list.filter(t => !t.hidden).length;
   const draw = () => {
     const y = scrollY;
-    render(`<p class="muted small" style="margin:4px 2px 12px">和「新增日常紀錄」看到的一樣。長按拖曳調整順序；點選一格可修改名稱、圖案、隱藏或刪除；最後一格可新增自訂項目。改完按下方「儲存」。</p>
+    render(`<p class="muted small" style="margin:4px 2px 12px">長按拖曳排序，點一格可修改</p>
     <div class="quickrow logpick evgrid" id="evg">${list.map(t => `<button type="button" class="evt${t.hidden ? ' off' : ''}" data-id="${esc(t.k)}"><span>${icOf(t.icon)}</span>${esc(t.label)}${t.hidden ? '<small>已隱藏</small>' : ''}</button>`).join('')}
       <button type="button" class="evadd" id="evadd"><span>${ic('plus')}</span>新增</button></div>
     ${(custom && !resetAll) || (dirty && !resetAll) ? `<p style="text-align:center;margin-top:18px"><button type="button" class="linkbtn" id="screset">還原預設類型</button></p>` : ''}
@@ -668,7 +668,6 @@ async function viewSupplies(q) {
     const all2 = careAll.filter(mine).sort((a, b) => (nextCycle(a) || (a.paused ? '9998' : '9999')).localeCompare(nextCycle(b) || (b.paused ? '9998' : '9999')) || a.name.localeCompare(b.name, 'zh-Hant'));
     const list = all2.filter(x => !careEnded(x)), ended = all2.filter(careEnded);
     h += list.length ? careGroup('定期事項', list) + (ended.length ? `<details class="cended"><summary class="muted small">已結束（${ended.length}）</summary>${careGroup('已結束', ended)}</details>` : '') : ended.length ? `<details class="cended" open><summary class="muted small">已結束（${ended.length}）</summary>${careGroup('已結束', ended)}</details>` : `<div class="empty"><div class="big">${ic('cycle')}</div>還沒有定期事項<br>例如全盆換砂、換飲水機濾心，<br>時間到了會提醒</div>`;
-    h += `<p class="muted small" style="text-align:center">疫苗及點藥請到各隻貓咪的總覽管理</p>`;
     h += `<a class="fab" href="#/supply/new?t=care">＋ 新增事項</a>`;
   }
   render(h, { title: '管理', em: true });
@@ -713,7 +712,7 @@ function openMoveSheet(s, m, after) {
     <h2 style="margin:0 0 4px">${esc(supName(s))}</h2>
     <p style="margin:0 0 4px"><b>${esc(moveTxt(m, unit))}</b></p>
     <p class="muted small" style="margin:0 0 8px">${sDate(m.date)}${m.time ? ' ' + m.time : ''} · 目前 ${fmtNum(numOf(s.stock) || 0)} ${esc(unit)}</p>
-    <p class="muted small" style="margin:0 0 10px">記錯了可以刪除這筆，${undoTxt}</p>
+    <p class="muted small" style="margin:0 0 10px">${undoTxt}</p>
     <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">關閉</button><a class="btn tint" href="#/supply/${s.id}/edit">編輯物品</a></div>
     <button type="button" class="btn danger block" data-a="del" style="margin-top:10px">刪除這筆紀錄</button>
   </div>`;
@@ -815,7 +814,7 @@ function openNextOpen(s, after) {
   ov.className = 'sheet-ov';
   ov.innerHTML = `<form class="sheet rstock" role="dialog" aria-label="開封下一個"><div class="grab"></div>
     <h2 style="margin:0 0 4px">開封下一個？</h2>
-    <p class="muted small" style="margin:0 0 8px">${esc(supName(s))} 開封的那一份已用完，已清除開封日期（還剩 ${fmtNum(s.stock)} ${esc(unit)}）。如已開封新品，請記錄開封日期。</p>
+    <p class="muted small" style="margin:0 0 8px">開封的那一份已用完，還剩 ${fmtNum(s.stock)} ${esc(unit)}</p>
     ${dateRow('開封日期', 'openedAt', today())}
     <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">還沒開</button><button class="btn primary">記錄開封</button></div>
   </form>`;
@@ -863,7 +862,7 @@ async function openCareDone(s, after) {
   ov.className = 'sheet-ov';
   ov.innerHTML = `<form class="sheet cdone" role="dialog" aria-label="${esc(s.name)}完成"><div class="grab"></div>
     <h2 style="margin:0 0 4px">${esc(s.name)} · 完成</h2>
-    <p class="muted small" style="margin:0 0 12px">${careTimes(s) ? `今天已完成 ${careDoneOn(s, today())} / ${careTimes(s).length} 次` : '記錄實際做的日期，下次會從這天開始算'}</p>
+    ${careTimes(s) ? `<p class="muted small" style="margin:0 0 12px">今天已完成 ${careDoneOn(s, today())} / ${careTimes(s).length} 次</p>` : ''}
     <div class="frow" style="border-top:0"><span>日期<br><small class="muted" id="cdnext"></small></span><input type="date" name="date" value="${today()}" max="${today()}" required></div>
     ${cats.length ? `<div class="flabel">記到紀錄</div>
       <div class="chips reccats">${cats.map(c => `<button type="button" class="chipbtn ${recSel.has(c.id) ? 'on' : ''}" data-rc="${c.id}">${esc(c.name)}</button>`).join('')}</div>
@@ -1150,7 +1149,7 @@ function openUnitPicker(k, onDone) {
   };
   ov.innerHTML = `<form class="sheet upsheet" role="dialog" aria-label="規格單位"><div class="grab"></div>
     <h2 style="margin:0 0 4px">${esc(cat.label)}的規格單位</h2>
-    <p class="muted small" style="margin:0 0 12px">點選要顯示的單位，英文單位排在前面、中文單位在後面。</p>
+    
     <div class="specchips upk" id="upk"></div>
     <div class="upadd"><input name="nu_x" maxlength="6" placeholder="其他單位，例如：袋" autocomplete="off"><button type="button" class="btn sm tint" id="upadd">加入</button></div>
     <button type="button" class="linkbtn small" id="updef" style="margin-top:10px">恢復預設單位</button>
@@ -1246,7 +1245,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
         <div class="muted small">只算這一款</div>
         <div class="frow lowset" data-for="item"><span>提醒門檻</span>${stepperHTML('lowAt', s.lowAt, s.unit, { label: '提醒門檻', ph: '不提醒' })}</div></div></label>
       <label class="lopt"><input type="radio" name="lowBy" value="tag" ${lowBy === 'tag' ? 'checked' : ''}><div><b>依標籤提醒</b>
-        <div class="muted small">同標籤不分品牌加起來算，例如豆腐砂、台罐</div>
+        <div class="muted small">同標籤不分品牌加總</div>
         <div class="lowset" data-for="tag"><div id="tagthr"></div></div></div></label>
       <label class="lopt"><input type="radio" name="lowBy" value="none" ${lowBy === 'none' ? 'checked' : ''}><div><b>不提醒</b><div class="muted small">僅記錄庫存</div></div></label>
       <div class="muted small" id="lownote" style="padding-top:8px"></div>
@@ -1577,7 +1576,7 @@ function careForm(s, isNew, cats, q) {
       <div class="chips-nav scroll" style="margin:0 0 12px">${CARE_PRESETS.map(p => `<button type="button" class="chipbtn ${s.preset === p.id ? 'on' : ''}" data-p="${p.id}">${icOf(p.icon, 'ic-s')} ${p.name}</button>`).join('')}
         <button type="button" class="chipbtn ${s.preset === 'blank' ? 'on' : ''}" data-p="blank">${icOf('shapes', 'ic-s')} 自訂</button></div>` : ''}
     <div class="card">
-      ${photoPick(photo, tileIcon(), `<input name="care_nm" required value="${esc(s.name)}" placeholder="名\u200b稱，例如：全盆換砂" class="bigname" autocomplete="off" autocorrect="off" spellcheck="false"><small class="muted small">點擊圖示更換圖案或照片</small>`)}
+      ${photoPick(photo, tileIcon(), `<input name="care_nm" required value="${esc(s.name)}" placeholder="名\u200b稱，例如：全盆換砂" class="bigname" autocomplete="off" autocorrect="off" spellcheck="false">`)}
       <nav class="seg segc cfreq" style="margin-top:10px"><button type="button" data-fq="days">每隔幾天</button><button type="button" data-fq="day">每天多次</button></nav>
       <div id="fqdays">
         <div class="frow" style="margin-top:8px"><span>多久一次</span>${stepperHTML('cycleDays', careTimes(s) ? 30 : s.cycleDays ?? 30, '天', { label: '週期天數', fixed: 1 })}</div>
@@ -1591,10 +1590,10 @@ function careForm(s, isNew, cats, q) {
       <div class="preview" id="cycprev"></div>
     </div>
     <div class="card" style="margin-top:12px">
-      <label class="check"><input type="checkbox" name="paused" ${s.paused ? 'checked' : ''}> 暫停提醒<small class="muted" style="margin-left:6px">例如療程中斷、外出寄宿</small></label>
+      <label class="check"><input type="checkbox" name="paused" ${s.paused ? 'checked' : ''}> 暫停提醒</label>
       ${dateRow('結束日期（選填）', 'endDate', s.endDate || '', '例如點藥療程到哪天，之後不再提醒')}
     </div>
-    <p class="muted small" style="margin:4px 4px 12px">完成事項時，可選擇本次使用的用品（例如哪一款貓砂、幾包），系統將同步扣除庫存。</p>
+    
     ${catsNoteHTML(s, cats)}
     ${isNew ? '' : `${hist.length ? `<div class="card" style="margin-top:12px"><div class="flabel" style="margin-top:0">完成紀錄</div>${hist.map(x => `<div class="hrow"><b>${sDate(x.date)}</b>
         <span class="muted small">${[(x.used || []).map(u => `${esc(u.name)} ${fmtNum(u.qty)}`).join('、'), esc(x.note || '')].filter(Boolean).join(' · ')}</span></div>`).join('')}</div>` : ''}
@@ -1680,7 +1679,7 @@ async function viewSupCats(q) {
   const all = (await dbAll('supplies')).filter(s => !isCare(s));
   const cnt = k => all.filter(s => catKeyOf(s) === k).length;
   const custom = !!validSupCats(await dbGet('kv', 'supCats').catch(() => null));
-  render(`<p class="muted small" style="margin:4px 2px 10px">點類別修改名稱、圖案、預設單位與開封效期；長按拖曳調整順序。</p>
+  render(`<p class="muted small" style="margin:4px 2px 10px">長按拖曳排序</p>
     <div class="card scatlist" id="scl">${SUPPLY_CATS.map(c => `<div class="scrow" role="button" tabindex="0" data-id="${esc(c.k)}">
       <span class="supic" aria-hidden="true">${icOf(c.icon)}</span>
       <span class="scname"><b>${esc(c.label)}</b><small class="muted">預設單位 ${esc(c.unit)} · ${c.open === false ? '不記開封' : c.od > 0 ? `開封 ${periodTxt({ n: c.od, u: c.ou })}` : '記開封'}${cnt(c.k) ? ` · ${cnt(c.k)} 個用品` : ''}</small></span>
@@ -1714,9 +1713,9 @@ function openSupCatSheet(c, cnt) {
     <div class="scg"><span class="scl">圖案</span><div class="scicrow"><button type="button" class="scic" id="scic" aria-label="更換圖案">${icOf(cur.icon)}</button><span class="muted small">點一下可更換圖案，或用照片、檔案</span></div>
       <label class="scl" for="sc_lbl">名&#8203;稱</label><input id="sc_lbl" name="label" value="${esc(cur.label)}" maxlength="12" placeholder="例如：玩具" required autocomplete="off">
       <label class="scl" for="sc_unit">預設單位</label><input id="sc_unit" name="unit" value="${esc(cur.unit)}" maxlength="6" placeholder="個" autocomplete="off"></div>
-    <p class="muted small" style="margin:8px 0 0">預設單位只影響之後新增的用品，已存的用品單位不變。</p>
-    <div class="scopen"><label class="frow"><span>記錄開封<br><small class="muted">開啟後按「使用 1」會先問開封了或已用完</small></span><span class="switch"><input type="checkbox" name="open" ${cur.open !== false ? 'checked' : ''}><span></span></span></label>
-      <div class="frow" id="scod" ${cur.open !== false ? '' : 'hidden'}><span>開封後效期<br><small class="muted">物品沒自己設定時用這個提醒</small></span><span class="odset"><input name="od" inputmode="decimal" value="${cur.od > 0 ? fmtNum(cur.od) : ''}" placeholder="不提醒" aria-label="開封後效期">
+    <p class="muted small" style="margin:8px 0 0">只影響之後新增的用品</p>
+    <div class="scopen"><label class="frow"><span>記錄開封</span><span class="switch"><input type="checkbox" name="open" ${cur.open !== false ? 'checked' : ''}><span></span></span></label>
+      <div class="frow" id="scod" ${cur.open !== false ? '' : 'hidden'}><span>開封後效期</span><span class="odset"><input name="od" inputmode="decimal" value="${cur.od > 0 ? fmtNum(cur.od) : ''}" placeholder="不提醒" aria-label="開封後效期">
         <select name="ou" class="odunit" aria-label="單位"><option value="d">天</option><option value="m" ${cur.ou === 'm' ? 'selected' : ''}>個月</option></select></span></div></div>
     <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">${isNew ? '新增' : '儲存'}</button></div>
     ${isNew ? '' : `<button type="button" class="btn danger block delbtn" id="scdel" ${last ? 'disabled' : ''}>刪除這個類別</button>`}
@@ -1832,7 +1831,7 @@ async function viewSupNames(q) {
   const list = [...groups.values()].sort((a, b) => (a.key === '') - (b.key === '') || spellOf(a).localeCompare(spellOf(b), 'zh-Hant'));
   const open = new Set((q.get('open') || '').split('\u0001').filter(Boolean));
   const tagCnt = t => all.filter(s => tagsOf(s).includes(t)).length;
-  render(`<p class="muted small" style="margin:4px 2px 10px">改這裡的名稱或標籤，同名的物品會全部一起改。</p>
+  render(`<p class="muted small" style="margin:4px 2px 10px">同名的物品會一起改</p>
     <div class="sethd">品牌與商品</div>
     ${list.length ? `<div class="setlist" id="nmb">${list.map(g => {
       const b = spellOf(g), ns = [...g.names.values()].sort((x, y) => x.items[0].name.localeCompare(y.items[0].name, 'zh-Hant')), on = open.has(g.key) || list.length === 1;
