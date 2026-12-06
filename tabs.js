@@ -219,7 +219,7 @@ async function tabCalendar(ctx, q) {
       <div class="card"><h3 style="margin:0">${fmtDate(sel)}</h3>
         ${dayList || '<div class="muted" style="margin-top:8px">這天沒有紀錄</div>'}</div>
       ${cc.month ? `<div class="card"><h3>本月事件（${monthEvents.length}）</h3>${monthEvents.length ? monthEvents.map(e => withChip(eventRowMini(e), e.catId, e)).join('') : '<div class="muted small">這個月沒有紀錄</div>'}</div>` : ''}
-      <div class="muted small callegend${cc.lgStyle === 'grid4' || cc.lgStyle === 'center4' ? ' lg-' + cc.lgStyle : ''}">${legend}</div>`,
+      <div class="muted small callegend lg-${cc.lgStyle === 'center4' ? 'center4' : 'grid4'}">${legend}</div>`,
     after() {
       $('#calpick').onclick = () => openMonthPicker(ctx, y, m, mon => catURL(id, { tab: 'calendar', month: mon, day: sel }));
       $$('[data-caredone]').forEach(x => x.onclick = async () => { const s = await dbGet('supplies', x.dataset.caredone); if (s) openCareDone(s, () => route()); });
