@@ -44,11 +44,13 @@ async function viewRecords(q) {
   if (!cats.length) return render(`<div class="empty"><div class="big">${ic('cat')}</div>還沒有貓咪<br><a class="btn primary" style="margin-top:12px" href="#/cat/new">＋ 新增貓咪</a></div>`, { title: '紀錄' });
   const sec0 = ['all', 'daily', 'abn', ...MED_SECS, 'docs', 'charts', 'weight'].includes(q.get('sec')) ? q.get('sec') : 'all', sec = sec0 === 'vaccines' || sec0 === 'procs' ? 'visits' : sec0;
   const allowAll = true;   // v244 每一頁上方都是 All＋各隻貓
-  // v260 切換主分頁（全部紀錄｜日常｜醫療｜分析）時不帶目前的貓，一律用那一頁的預設：全部紀錄＝All，其他＝第一隻貓（使用者指定）；子分頁（檢查報告｜看診、血檢｜體重）保留目前的貓
+  // 網址沒指定貓咪（從底部選單進來）時：全部＝All，其他＝第一隻貓；在頁面裡換分頁會帶著目前的貓（v437）
   const cur = curCatOf(cats, q.get('cat'), allowAll, sec === 'all' ? 'all' : '');
   const main = secMain(sec);
-  const head = catStripHTML(cats, cur, id => recURL({ sec, cat: id }), allowAll)
-    + `<nav class="mtabs">${REC_MAIN.map(([k, l, s]) => `<a href="${recURL({ sec: s })}" class="${main === k ? 'on' : ''}">${l}</a>`).join('')}</nav>`
+  // v437 換貓時保留這頁的篩選（類型、日期、圖表項目與期間）；換主分頁時保留目前選的貓（使用者要求，取代 v260）
+  const keepQ = {}; ['type', 'range', 'from', 'to', 'mode', 'item', 'items', 'ev', 'abn'].forEach(k => { if (q.get(k)) keepQ[k] = q.get(k); });
+  const head = catStripHTML(cats, cur, id => recURL({ sec, ...keepQ, cat: id }), allowAll)
+    + `<nav class="mtabs">${REC_MAIN.map(([k, l, s]) => `<a href="${recURL({ sec: s, cat: cur })}" class="${main === k ? 'on' : ''}">${l}</a>`).join('')}</nav>`
     + (main === 'med' ? subTabs([['visits', '看診紀錄'], ['reports', '檢查報告']], sec, cur)
       : main === 'ana' ? subTabs([['charts', '血檢'], ['weight', '體重']], sec, cur) : '');
   if (sec === 'daily' || sec === 'all' || sec === 'abn') return viewLog(q, { head, cat: cur === 'all' ? '' : cur, base: { sec, cat: cur }, mode: sec });
