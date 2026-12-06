@@ -112,7 +112,7 @@ function openBrandSheet({ first = false } = {}) {
     const src = iconSrc(st.icon) || BRAND_ICONS[st.pet || 'cat'].i192;
     $('#bipic', ov).src = src; $('#bithumb', ov).src = src;
     $('#binm', ov).textContent = nameNow(); $('#bival', ov).textContent = nameNow();
-    $('#bipets', ov).innerHTML = ['cat', 'dog'].map(k => `<button type="button" class="birow" data-pet="${k}"><span class="biic biemo">${k === 'cat' ? '🐱' : '🐶'}</span><span class="bitx">${k === 'cat' ? '貓貓' : '狗狗'}</span>${radio(st.pet === k)}</button>`).join('');
+    $('#bipets', ov).innerHTML = ['cat', 'dog'].map(k => `<button type="button" class="birow" data-pet="${k}"><span class="bitx">${k === 'cat' ? '貓貓' : '狗狗'}</span>${radio(st.pet === k)}</button>`).join('');
     const okb = $('[data-a=ok]', ov); if (okb) okb.disabled = !st.pet || (st.icon === 'custom' && !st.img);
   };
   // 子面板：iOS 風格的單選清單（圖示：貓貓／狗狗／自訂照片；名稱：三個預設＋自訂）
