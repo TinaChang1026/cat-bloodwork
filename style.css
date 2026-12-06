@@ -3098,3 +3098,10 @@ body.emode .catrow.editing, body.emode .catrow.editing * { pointer-events: auto;
 
 /* v467 體重頁「近 30／90 天」下降 5% 以上用紅字 */
 .wstats b.wdrop { color: var(--critical); }
+
+/* v468 日常／異常／體重紀錄詳情頁的「內容」：名稱 96px｜內容，每列至少 44px、上下置中，列之間細線 */
+.evrows { display: grid; grid-template-columns: 96px 1fr; margin-top: 4px; }
+.evrows > div { min-height: 44px; display: flex; align-items: center; border-top: 1px solid var(--line); padding: 6px 0; }
+.evrows > div:nth-child(-n+2) { border-top: 0; }
+.evrows .evk { color: var(--text-2); font-size: 14px; }
+.evrows .evv { font-size: 16px; overflow-wrap: anywhere; }

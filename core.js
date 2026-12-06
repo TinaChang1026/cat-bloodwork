@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v467';
+const APP_VER = 'v468';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -698,7 +698,7 @@ const noteLine = e => {
 };
 function eventRow(e) {
   const t = evType(e.type);
-  const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : (e.type === 'weight' ? `href="#" data-logedit="${e.id}"` : `href="#/event/${e.id}"`);
+  const attrs = `href="#/event/${e.id}"`;
   const sm = evSummary(e), abn = isAbnEvent(e);
   if (isVaxType(e.type) && e.vaxItem) return eventRowVax(e, t, attrs, sm);
   // v279 看診：標題「看診紀錄」，第二行日期與醫院／事由，不列看診內容（和紀錄列表一致）
@@ -721,7 +721,7 @@ const evLinkRow = (e, from) => `<a class="evrow" href="#/event/${e.id}?from=${en
 // v279 精簡的一列（日曆「本月事件」）：標題和紀錄列表一樣，第二行只有日期與重點
 function eventRowMini(e) {
   const t = evType(e.type), hd = evHead(e), abn = isAbnEvent(e);
-  const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : (e.type === 'weight' ? `href="#" data-logedit="${e.id}"` : `href="#/event/${e.id}"`);
+  const attrs = `href="#/event/${e.id}"`;
   const head = e.type === 'custom' && hd.head ? esc(hd.head) : `${t.label}紀錄${hd.head ? `：${esc(hd.head)}` : ''}`;
   return `<a class="evrow evmini" ${attrs}><span class="evi" aria-hidden="true">${evIconHTML(e)}</span>
     <div><b>${head}</b><div class="muted">${fmtMD(e.date)}${e.isRange ? ` – ${e.endDate ? fmtMD(e.endDate) : '持續中'}` : ''}${hd.rest ? ` · ${esc(hd.rest)}` : ''}</div></div>${abn && e.type !== 'symptom' ? '<span class="badge bad">異常</span>' : ''}</a>`;

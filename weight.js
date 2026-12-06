@@ -92,7 +92,7 @@ async function tabWeight(ctx, q) {
       $$('.unitseg button').forEach(b => b.onclick = async () => {
         await saveWeightUnit(b.dataset.u); route();
       });
-      $$('.wrow').forEach(b => b.onclick = () => openWeightSheet(id, all.find(e => e.id === b.dataset.id)));
+      $$('.wrow').forEach(b => b.onclick = () => { location.hash = `#/event/${b.dataset.id}`; });   // v468 先看詳情，按「編輯」才改
       $('#wadd').onclick = () => openWeightSheet(id);
       if (q.get('add') === '1') { history.replaceState(history.state, '', catURL(id, { tab: 'weight', range })); openWeightSheet(id); }
       if (q.get('edit')) {

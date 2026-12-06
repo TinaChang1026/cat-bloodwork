@@ -167,6 +167,37 @@ function evSummary(e) {
     default: return e.title || '';
   }
 }
+// v468 紀錄詳情頁的「內容」：只列有填的欄位，沒填的整列不顯示（不寫「—」）
+const SYM_LBL = { count: '次數', vomit: '內容物', status: '目前狀況', appetite: '食量', dur: '持續時間', recover: '恢復狀況', side: '部位', part: '部位', bleed: '出血狀況', temp: '體溫' };
+function evRows(e) {
+  const r = [], add = (k, v) => { if (v != null && String(v).trim() !== '') r.push([k, String(v)]); };
+  const num = (v, u) => v != null && v !== '' && numOf(v) != null ? `${fmtNum(numOf(v))} ${u}` : '';
+  const tags = (e.tags || []).join('、');
+  switch (e.type) {
+    case 'diet': add('食物', e.title); add('份量', num(e.value, 'g')); break;
+    case 'water': add('飲水量', num(e.value, 'ml')); break;
+    case 'stool': add('型態', tags); add('顏色', e.color); break;
+    case 'urine': add('狀況', tags); add('尿塊數量', num(e.count, '塊')); add('尿塊大小', e.size); add('尿液顏色', e.color); break;
+    case 'symptom': add('異常項目', [...(e.tags || []), e.title].filter(Boolean).join('、'));
+      for (const k of SYM_KEYS) add(SYM_LBL[k], k === 'count' ? num(e.count, '次') : k === 'temp' ? num(e.temp, '°C') : e[k]);
+      add('嚴重程度', e.severity); break;
+    case 'med': add('藥名', e.title); add('劑量', e.dose); add('給藥方式', e.route);
+      if (isFluid(e)) { add('輸液量', num(e.value, 'ml')); add('輸液部位', e.site); }
+      add('貓咪反應', e.reaction); break;
+    case 'supp': add('名稱', e.title); add('種類', e.kind); add('劑量', e.dose); break;
+    case 'proc': add('名稱', e.title); add('處置類型', e.kind); break;
+    case 'treatment': add('清潔項目', tags); add('說明', e.title); break;
+    case 'temp': add('體溫', num(e.temp, '°C')); break;
+    case 'bp': add('血壓', e.sys != null ? `${fmtNum(e.sys)}${e.dia != null ? '/' + fmtNum(e.dia) : ''} mmHg` : ''); break;
+    case 'weight': add('體重', num(e.value, 'kg')); add('體溫', num(e.temp, '°C')); break;
+    case 'bath': add('地點', e.place); add('費用', num(e.cost, '元')); add('說明', e.title); break;
+    case 'vaccine': case 'deworm': add('項目', e.vaxItem ? vaxLabel(e) : e.title); if (e.type === 'deworm') add('方式', e.route);
+      add('下次日期', e.nextDate ? fmtDate(e.nextDate) : ''); break;
+    case 'custom': add('項目', tags); break;
+    default: add('項目', tags); add('說明', e.title);
+  }
+  return r;
+}
 // 異常的專屬欄位摘要（嘔吐 2 次・白色泡沫…）
 function symDetail(e) {
   return [e.count ? `${fmtNum(e.count)} 次` : '', e.vomit, e.appetite, e.side, e.part, e.bleed, e.temp ? `${e.temp} °C` : '', e.dur ? `持續${e.dur}` : '', e.recover, e.status].filter(Boolean).join(' · ');
@@ -793,7 +824,7 @@ async function viewLog(q, wrap = {}) {
         end: isDoc ? listThumb(mediaOf[r.id]) : badgeHTML(r) });
     } else {
       const e = x.e, t = evType(e.type), abn = isAbnEvent(e);
-      const attrs = usesSheet(e) ? `href="#" data-logedit="${e.id}"` : e.type === 'weight' ? `href="#" data-logedit="${e.id}"` : `href="#/event/${e.id}"`;
+      const attrs = `href="#/event/${e.id}"`;
       const hd = evHead(e), md = mediaOf[e.id];
       // 第二行只有一行：時間（設定打開時）· 內容（體重、狀況…），沒有內容時用備註第一行，再沒有就寫附件數；沒有任何東西時只有標題
       const sub = [showTime() ? e.time || '' : '', hd.rest || (e.type === 'visit' ? '' : (e.note || '').split('\n')[0]) || (md && !showThumbs() ? `附件 ${md.length} 個` : ''),

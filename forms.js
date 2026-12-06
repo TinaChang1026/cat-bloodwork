@@ -343,8 +343,8 @@ function visitDetailHTML(e, kids = []) {
 /* ================= 事件詳情（看診、治療等，像報告一樣先看內容，按編輯才改） ================= */
 async function viewEventDetail(id, q = new URLSearchParams()) {
   const e = await dbGet('events', id);
-  if (!e) return goReplace('#/');
-  if (e.type === 'weight') return goReplace(catURL(e.catId, { tab: 'weight', edit: e.id }));
+  if (!e) return goReplace(backTo('#/rec'));   // v468 在詳情頁用面板刪除後回到上一頁
+  const sheet = usesSheet(e) || e.type === 'weight';   // v468 日常、異常、體重：先看詳情，按「編輯」才打開面板
   const c = await dbGet('cats', e.catId);
   if (!c) return goReplace('#/');
   const t = evType(e.type), [, , nl] = evFields(e.type);
@@ -361,14 +361,16 @@ async function viewEventDetail(id, q = new URLSearchParams()) {
   render(`<div class="card evhead"><span class="evi" aria-hidden="true">${evIconHTML(e)}</span>
       <div><h2>${esc(title)}</h2><div class="muted">${esc(when)}${isAbnEvent(e) ? ' <span class="badge bad">異常</span>' : ''}</div>
       ${isVaxType(e.type) && e.nextDate ? `<div class="muted">下次 ${fmtDate(e.nextDate)}</div>` : ''}
-      ${sm && sm !== e.title && e.type !== 'visit' ? `<div class="muted">${esc(sm)}</div>` : ''}</div></div>
-    ${e.type === 'visit' ? visitDetailHTML(e, (await dbByIdx('events', 'catId', e.catId)).filter(x => x.visitId === e.id)) : `<div class="card"><h3>${esc(nl)}</h3>
+      ${sm && sm !== e.title && e.type !== 'visit' && !sheet ? `<div class="muted">${esc(sm)}</div>` : ''}</div></div>
+    ${sheet && evRows(e).length ? `<div class="card"><h3>內容</h3><div class="evrows">${evRows(e).map(([k, v]) => `<div class="evk">${esc(k)}</div><div class="evv">${esc(v)}</div>`).join('')}</div></div>` : ''}
+    ${e.type === 'visit' ? visitDetailHTML(e, (await dbByIdx('events', 'catId', e.catId)).filter(x => x.visitId === e.id)) : `<div class="card"><h3>${sheet ? '備註' : esc(nl)}</h3>
       ${e.note ? `<div class="evnote">${esc(e.note)}</div>` : '<div class="muted">無</div>'}</div>`}
     ${media.length ? `<div class="card"><h3>附件</h3><div class="photos repph">${media.map(p => attThumb(p)).join('')}</div>
       </div>` : ''}
     ${dayReps.length ? `<div class="card linkcard ovlist"><h3>同一天的檢查報告</h3>${dayReps.map(r => repLinkRow(r, self)).join('')}</div>` : ''}
     ${sameDay.length ? `<div class="card ovlist"><h3>同一天的紀錄</h3>${sameDay.map(eventRow).join('')}</div>` : ''}`,
-    { title: `${t.label}紀錄`, back: from || catURL(e.catId, { tab: 'calendar', day: e.date }), action: { href: `#/event/${e.id}/edit?from=view`, label: '編輯', icon: 'pencil' } });
+    { title: `${t.label}紀錄`, back: from || catURL(e.catId, { tab: 'calendar', day: e.date }), action: { href: sheet ? '#' : `#/event/${e.id}/edit?from=view`, label: '編輯', icon: 'pencil' } });
+  if (sheet) $('#hdact').onclick = ev => { ev.preventDefault(); if (e.type === 'weight') openWeightSheet(e.catId, e, true); else openLogSheet({ existing: e }); };
   $('#app').querySelectorAll('.repph .ph').forEach(el => el.onclick = () => openAttachment(media.find(p => p.id === el.dataset.id), media));
 
 }
