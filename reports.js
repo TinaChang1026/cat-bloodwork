@@ -320,9 +320,9 @@ async function tabReports(ctx, q) {
   return {
     sub: { title: '報告詳情', back: from || listURL, action: { href: pu({ edit: '1' }), label: '編輯', icon: 'pencil' } }, fab: '',
     html: nav + `<div id="page">
-      <div class="card"><div class="row-between">
-        <div><h2>${fmtDate(r.date)}</h2><div class="muted">${icOf(repKind(r).icon, 'ic-s')} ${esc(repTitle(r))}${kindsTxt(r) ? ` <span class="xktag">${esc(kindsTxt(r))}</span>` : ''}${clinicOf(r) ? ' · ' + esc(clinicOf(r)) : ''}</div></div>${badgeHTML(r)}</div>
-        ${r.note ? `<div style="margin-top:8px;white-space:pre-wrap">${esc(r.note)}</div>` : ''}
+      <div class="card rephd"><div class="evhead"><span class="evi" aria-hidden="true">${icOf(repKind(r).icon)}</span>
+        <div><h2>${esc(repTitle(r))}${kindsTxt(r) ? ` <span class="xktag">${esc(kindsTxt(r))}</span>` : ''}</h2><div class="muted">${fmtDate(r.date)} · 報告${clinicOf(r) ? ' · ' + esc(clinicOf(r)) : ''}</div></div>${badgeHTML(r)}</div>
+        ${r.note ? `<div class="rhnote">${esc(r.note)}</div>` : ''}
       </div>
       ${dayVisits.length ? `<div class="card linkcard"><h3>同一天的看診紀錄</h3>${dayVisits.map(e => evLinkRow(e, location.hash)).join('')}</div>` : ''}
       ${repPhotosView(photos, '原始報告')}

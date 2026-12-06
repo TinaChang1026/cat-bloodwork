@@ -2797,3 +2797,10 @@ main .btn.danger.delbtn { border: 1px solid var(--line); border-radius: 14px; bo
 /* v420 總覽畫面的紅色一律用抽血報告異常的紅色 var(--critical)（淺色 #dc3c3d、深色 #eb6263，使用者指定），近期事項已超過也是 */
 .todo.bad .tdays { color: var(--critical); }
 @media (prefers-color-scheme: dark) { .todo.bad .tdays { color: var(--critical); } }
+
+/* v421 報告詳情最上方照看診紀錄的排法（使用者從預覽選 D）：圖示塊｜標題＋「日期 · 報告」灰字｜徽章；備註在同一張卡片細線下方一行灰字 */
+.rephd .evhead { align-items: center; }
+.rephd .evhead > div { flex: 1; min-width: 0; }
+.rephd .evhead > .badge { flex: none; }
+.rephd .rhnote { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--text-2); font-size: 15px; white-space: pre-wrap; }
+.rephd .evhead h2 { font-size: 19px; line-height: 1.35; margin: 0 0 3px; }
