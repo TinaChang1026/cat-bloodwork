@@ -1446,7 +1446,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   }));
   const specChips = () => {
     const k = f.querySelector('input[name=cat]:checked').value, cur = el('specUnit').value.trim();
-    const list = specUnitsOf(k); if (cur && !list.includes(cur)) list.push(cur);   // 目前填的單位不在清單裡也顯示
+    const list = cur && !specUnitsOf(k).includes(cur) ? sortUnitsFor(k, [...specUnitsOf(k), cur]) : specUnitsOf(k);   // 目前填的單位不在清單裡也顯示（v374 照英文在前、中文在後的順序插入，不再接在最後）
     $('#specchips').innerHTML = list.map(u => `<button type="button" data-u="${esc(u)}" class="${u === cur ? 'on' : ''}">${esc(u)}</button>`).join('');
   };
   // v363 庫存單位：下拉選單（使用者從預覽選 D），最下面「其他…」自己輸入
