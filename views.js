@@ -377,7 +377,7 @@ async function tabOverview(ctx) {
   put('todo');
   // v330 最近異常（預設不顯示，設定 → 貓咪首頁 打開）：最近 30 天的異常紀錄
   const abnL = events.filter(e => e.date <= t0 && e.date >= addDays(t0, -30) && isAbnEvent(e)).slice(-3).reverse();
-  h += `<div class="sec row-between"><span>最近異常</span><a href="#/rec?sec=abn&cat=${cat.id}">異常紀錄 ›</a></div>${abnL.length ? `<div class="card">${abnL.map(eventRow).join('')}</div>` : ovEmpty('check', '最近 30 天沒有異常', '有狀況時記下來，看診時可以給獸醫參考')}`;
+  h += `<div class="sec row-between"><span>最近異常</span><a href="#/rec?sec=abn&cat=${cat.id}">異常紀錄 ›</a></div>${abnL.length ? `<div class="card">${abnL.map(eventRow).join('')}</div>` : `<div class="card ovline">最近 30 天沒有異常</div>`}`;
   put('abn');
   // ④ 重點項目趨勢：v304 移除（趨勢在「紀錄 → 分析」看）
   // ⑤ 最近紀錄（今天的飲食、飲水、尿尿、便便已經在上面）
