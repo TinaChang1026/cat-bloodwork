@@ -707,7 +707,7 @@ async function viewOcrTest() {
     const nv = pr ? Object.keys(pr.values).length : 0, nx = res?.text ? parseExtras(res.text).length : 0;
     const info = [
       `結果：${err ? '失敗' : res?.text ? '有讀到文字' : '沒有讀到文字'}`,
-      `用了：${{ p6s: 'PaddleOCR', p6t: 'PaddleOCR（快速）', tess: 'Tesseract' }[res?.engine] || res?.engine || '—'}`,
+      `用了：${{ p6s: 'PaddleOCR', p6t: 'PaddleOCR（快速）', tess: 'Tesseract' }[res?.engine] || res?.engine || '無'}`,
       `選的引擎：${eng}${low ? '（省記憶體）' : ''}`,
       `總時間：${sec} 秒`,
       `檔案：${f.type || '未知類型'}，${(f.size / 1024 / 1024).toFixed(1)} MB`,

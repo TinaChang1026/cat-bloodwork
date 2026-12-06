@@ -1004,7 +1004,7 @@ async function openRestock(s, after) {
 function stepperHTML(name, val, unit, opts = {}) {
   return `<div class="fstep" data-step="${opts.step || 1}">
     <button type="button" data-d="-1" aria-label="減少">−</button>
-    <input name="${name}" inputmode="decimal" value="${val ?? ''}" placeholder="${opts.ph || '—'}" aria-label="${opts.label || name}">
+    <input name="${name}" inputmode="decimal" value="${val ?? ''}" placeholder="${esc(opts.ph || '')}" aria-label="${opts.label || name}">
     <span class="u" ${opts.fixed ? 'data-fixed' : ''}>${esc(unit || '')}</span>
     <button type="button" data-d="1" aria-label="增加">＋</button></div>`;
 }
@@ -1101,7 +1101,7 @@ function updSums(f) {
   if ($('#sum-buy')) {
     const price = numOf(v('price')), qty = numOf(v('qtyBought')), u = v('unit');
     put('sum-buy', [v('date') ? sDate(v('date')) : '', price != null ? `$${fmtNum(price)}` : '', v('store')].filter(Boolean).join(' · ') || '未填寫');
-    $('#unitp').textContent = price != null && qty > 0 ? `$${fmtNum(Math.round(price / qty * 10) / 10)} / ${u || '個'}` : '—';
+    $('#unitp').textContent = price != null && qty > 0 ? `$${fmtNum(Math.round(price / qty * 10) / 10)} / ${u || '個'}` : '無';   // v472 算不出來寫「無」
   }
   if ($('#sum-who')) {
     const some = f.querySelector('input[name=catScope]:checked')?.value === 'some';
@@ -1260,9 +1260,9 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     </details>
     <details class="card opt"><summary><span class="sumt">${ic('cart')} 購買資訊</span><small id="sum-buy"></small></summary>
       ${dateRow('購買日期', 'date', s.date)}
-      <div class="frow"><span>購買數量</span>${stepperHTML('qtyBought', s.qtyBought ?? '', s.unit, { label: '購買數量', ph: '—' })}</div>
+      <div class="frow"><span>購買數量</span>${stepperHTML('qtyBought', s.qtyBought ?? (isNew ? 1 : ''), s.unit, { label: '購買數量' })}</div>
       <div class="frow"><span>購買總金額</span><input name="price" inputmode="decimal" value="${s.price ?? ''}" placeholder="$" class="short"></div>
-      <div class="frow"><span>平均單價</span><span class="muted" id="unitp">—</span></div>
+      <div class="frow"><span>平均單價</span><span class="muted" id="unitp">無</span></div>
       <label class="field" style="margin:8px 0 0"><span>購買通路</span><input name="store" data-hist="store" value="${esc(s.store || '')}" placeholder="選擇或輸入購買通路"></label>
       ${(s.buys || []).length ? `<div class="buys"><div class="muted small">補貨紀錄</div>${s.buys.slice(-10).reverse().map(b =>
         `<div class="buy"><span>${sDate(b.date || b.at || '')}</span><span>${fmtNum(b.qty)} ${esc(s.unit || '')}${b.expiry ? ` · 效期 ${sDate(b.expiry)}` : ''}</span><span>${[b.price != null ? '$' + fmtNum(b.price) : '', esc(b.store || '')].filter(Boolean).join(' · ')}</span></div>`).join('')}</div>` : ''}
@@ -1653,7 +1653,7 @@ function careForm(s, isNew, cats, q) {
       if (new Set(times).size < times.length) return toast('有重複的時間');
       o.cycleDays = 1; o.perDay = times.length; o.times = times.slice().sort();
     } else { delete o.perDay; delete o.times; }
-    if (!(o.cycleDays > 0)) return toast('請設定多久一次');
+    if (!(o.cycleDays > 0)) return toast('請填天數');   // v472 天數空白時提醒（使用者決定）
     delete o.sched; delete o.anchor;   // v417 拿掉「下次日期怎麼算」，一律從實際完成日起算
     if (fd.get('paused')) o.paused = true; else delete o.paused;
     if (str('endDate')) o.endDate = str('endDate'); else delete o.endDate;

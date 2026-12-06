@@ -35,7 +35,7 @@ function rsStable(o) {
 const rsSize = n => !n ? '' : n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 // 欄位值顯示成文字
 function rsVal(k, v) {
-  if (rsEmpty(v)) return '—';
+  if (rsEmpty(v)) return '無';   // v472 沒有值寫「無」（使用者決定，不用「—」）
   if (v instanceof Blob) return `照片 ${rsSize(v.size)}`;
   if (typeof v === 'string' && v.startsWith('data:')) return `照片 ${rsSize(durlSize(v))}`;
   if (k === 'catOrder' && Array.isArray(v)) return `${v.length} 隻`;

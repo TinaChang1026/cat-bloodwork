@@ -324,12 +324,12 @@ async function tabOverview(ctx) {
       <div class="sv">${wFmt(lw.num, wu)}<small> ${W_UNITS[wu].label}</small></div>
       <div class="muted small">${dw != null ? `較上次 ${dw > 0 ? '+' : dw < 0 ? '−' : '±'}${wFmt(Math.abs(dw), wu)} ${W_UNITS[wu].label}` : ''}</div>
       <div class="muted small">${fmtDate(lw.date)}</div></a>`
-    : `<a class="card stat" href="${catURL(cat.id, { tab: 'weight', add: 1 })}"><div class="muted small">最新體重</div><div class="sv muted">—</div><div class="small acc">＋ 記錄體重</div></a>`;
+    : `<a class="card stat" href="${catURL(cat.id, { tab: 'weight', add: 1 })}"><div class="muted small">最新體重</div><div class="sv muted">無</div><div class="small acc">＋ 記錄體重</div></a>`;
   const rCard = last ? `<a class="card stat" href="#/report/${encodeURIComponent(last.id)}?from=${encodeURIComponent(catURL(cat.id))}"><div class="muted small">最近檢驗</div>
       <div class="sv">${fmtMD(last.date)}<small> ${last.date.slice(0, 4)}</small></div>
       <div class="muted small ell">${esc(repTitle(last))}${clinicOf(last) ? ' · ' + esc(clinicOf(last)) : ''}</div>
       <div>${badgeHTML(last)}</div></a>`
-    : `<a class="card stat" href="#/report/new?cat=${cat.id}"><div class="muted small">最近檢驗</div><div class="sv muted">—</div><div class="small acc">＋ 新增報告</div></a>`;
+    : `<a class="card stat" href="#/report/new?cat=${cat.id}"><div class="muted small">最近檢驗</div><div class="sv muted">無</div><div class="small acc">＋ 新增報告</div></a>`;
   h += `<div class="ovstats">${wCard}${rCard}</div>`; put('stats');
   // 最近檢驗需要注意的項目（小字是和上一次相比的變化）
   if (last) {
