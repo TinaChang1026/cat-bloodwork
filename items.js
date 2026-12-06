@@ -130,9 +130,15 @@ const evGroup = k => (EVENT_TYPES.find(t => t.k === k) || {}).g || 'daily';
 const typesOf = g => EVENT_TYPES.filter(t => t.g === g);
 // v277 類型可以自己改名稱、圖案、順序、隱藏（kv evTypes { order, hidden, label, icon }）；key 與功能不變，舊紀錄照常
 const BASE_EVENT_TYPES = EVENT_TYPES.map(t => ({ ...t }));
+// v473 預設多一格「換貓砂」（使用者指定的預設，排在點藥後面）：和自己新增的格子一樣，點了記一筆名稱「換貓砂」的自訂紀錄。
+// 只在還沒改過類型設定（kv evTypes 沒有存）時套用；改過的人照自己的設定
+const DEF_EV_EXTRA = [{ k: 'ulitter', label: '換貓砂', icon: 'cycle' }];
+const DEF_EV_AFTER = 'deworm';
 function applyEvTypes(cfg) {
-  const c = cfg && typeof cfg === 'object' ? cfg : {};
+  const isDefCfg = !(cfg && typeof cfg === 'object');
+  const c = isDefCfg ? { extra: DEF_EV_EXTRA } : cfg;
   let ord = Array.isArray(c.order) ? c.order.slice() : [];
+  if (isDefCfg) { ord = BASE_EVENT_TYPES.map(t => t.k); ord.splice(ord.indexOf(DEF_EV_AFTER) + 1, 0, ...DEF_EV_EXTRA.map(x => x.k)); }
   // v337 自己排過順序的：新加回的刷牙、剪指甲、梳毛、洗澡、鏟屎排在「清潔」後面（不是最後面）
   if (ord.includes('weight') && !ord.includes('temp')) ord.splice(ord.indexOf('weight') + 1, 0, 'temp');   // v383 自己排過順序的：體溫排在體重後面
   // v385 自己排過順序的：血壓排在體溫後面、剃腳毛與訓練排在洗澡後面、上廁所放在原本便便／尿尿的位置

@@ -208,7 +208,7 @@ async function viewCarePresets(q) {
 async function restoreSetting(d) {
   const it = d.item || {};
   if (d.what === 'evtype' || d.what === 'extra') {
-    const c = (await dbGet('kv', 'evTypes').catch(() => null)) || {};
+    const c = (await dbGet('kv', 'evTypes').catch(() => null)) || { extra: DEF_EV_EXTRA.map(x => ({ ...x })) };   // v473 沒改過設定時保留預設的「換貓砂」
     c.order = Array.isArray(c.order) && c.order.length ? c.order : pickTypes().map(t => t.k);
     if (d.what === 'evtype') c.removed = (c.removed || []).filter(k => k !== it.k);
     else { c.extra = Array.isArray(c.extra) ? c.extra : []; if (!c.extra.some(x => x.k === it.k)) c.extra.push({ k: it.k, label: it.label, icon: it.icon }); }
@@ -245,14 +245,16 @@ async function viewEvTypes(q) {
   const changed = () => { dirty = true; window._formDirty = true; };
   const leave = async () => { if (dirty && !await askConfirm('放棄這次的修改？', { ok: '放棄', cancel: '繼續編輯', danger: true })) return; dirty = false; window._formDirty = false; location.hash = backTo(back); };
   const persist = async () => {
-    const c = cfgKeepVisit(), isDef = resetAll && JSON.stringify(c) === JSON.stringify({ order: c.order, hidden: [], removed: [], label: {}, icon: {}, extra: [] }) && c.order.join() === defOrder().join();
+    const c = cfgKeepVisit(), isDef = resetAll && JSON.stringify(c) === JSON.stringify({ order: c.order, hidden: [], removed: [], label: {}, icon: {}, extra: DEF_EV_EXTRA }) && c.order.join() === defOrder().join();
     if (isDef) await dbDel('kv', 'evTypes'); else await dbPut('kv', c, 'evTypes');
     applyEvTypes(isDef ? null : c);
     for (const t of trashQ) await trashSetting(t.extra ? 'extra' : 'evtype', { k: t.k, label: t.label, icon: t.icon }, t.label, t.icon);
     dirty = false; window._formDirty = false;
     toast(trashQ.length ? `已儲存（刪除的項目可在「最近刪除」還原）` : '已儲存'); location.hash = backTo(back);
   };
-  const defList = () => BASE_EVENT_TYPES.filter(t => ((t.g === 'daily' && !t.nopick) || t.g === 'pick') && !t.old && t.k !== 'visit').map(t => ({ ...t, hidden: false, removed: false }));
+  const defList = () => { const l = BASE_EVENT_TYPES.filter(t => ((t.g === 'daily' && !t.nopick) || t.g === 'pick') && !t.old && t.k !== 'visit').map(t => ({ ...t, hidden: false, removed: false }));
+    l.splice(l.findIndex(t => t.k === DEF_EV_AFTER) + 1, 0, ...DEF_EV_EXTRA.map(x => ({ ...x, extra: true, hidden: false })));   // v473 預設的「換貓砂」
+    return l; };
   const defOrder = () => defList().map(t => t.k);
   const shownN = () => list.filter(t => !t.hidden).length;
   const draw = () => {
