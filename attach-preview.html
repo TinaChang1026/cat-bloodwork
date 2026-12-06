@@ -1,91 +1,107 @@
 <!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>附件按鈕預覽</title>
+<title>附件按鈕規劃預覽</title>
 <style>
-:root{--bg:#f6f5f2;--card:#fff;--line:#e2e1dd;--text:#1c1c1e;--text-2:#6E6E73;--accent:#257de0;--tint:#e3eefb;--menu:#fff;--menuline:#e5e5ea;--shadow:0 10px 40px rgba(0,0,0,.18)}
-:root[data-theme=dark]{--bg:#121212;--card:#1C1C1E;--line:#303032;--text:#F2F2F7;--text-2:#A1A1AA;--accent:#3089E5;--tint:#1d2a3a;--menu:#2C2C2E;--menuline:#3a3a3c;--shadow:0 10px 40px rgba(0,0,0,.6)}
+:root{--bg:#f6f5f2;--card:#fff;--line:#e2e1dd;--text:#1c1c1e;--text-2:#6E6E73;--accent:#257de0;--tint:#e3eefb}
+:root[data-theme=dark]{--bg:#121212;--card:#1C1C1E;--line:#303032;--text:#F2F2F7;--text-2:#A1A1AA;--accent:#3089E5;--tint:#1d2a3a}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"PingFang TC",sans-serif;-webkit-text-size-adjust:100%;padding-bottom:60px}
-.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding:12px 14px 10px}
-.top h1{font-size:20px;font-weight:500;margin:0 14px 10px;display:flex;justify-content:space-between;align-items:center}
-.th{display:flex;gap:4px}.th button{height:30px;padding:0 12px;border:0;border-radius:99px;background:var(--card);color:var(--text-2);font:inherit;font-size:13px}.th button.on{background:var(--text);color:var(--bg)}
-.vs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.vs button{height:36px;border:0;border-radius:10px;background:var(--card);color:var(--text-2);font:inherit;font-size:15px}
+.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding:12px 16px 10px}
+.top h1{font-size:20px;font-weight:500;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
+.seg{display:flex;gap:4px}.seg button{height:30px;padding:0 12px;border:0;border-radius:99px;background:var(--card);color:var(--text-2);font:inherit;font-size:13px}.seg button.on{background:var(--text);color:var(--bg)}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.vs button{height:36px;border:0;border-radius:10px;background:var(--card);color:var(--text-2);font:inherit;font-size:14px}
 .vs button.on{background:var(--accent);color:#fff}
-.desc{font-size:13px;color:var(--text-2);margin:8px 14px 0;line-height:1.55}
-main{padding:16px 14px}
-.sec{font-size:13px;color:var(--text-2);margin:18px 6px 8px}
+main{padding:8px 16px}
+.sec{font-size:13px;color:var(--text-2);margin:22px 6px 8px}
 .card{background:var(--card);border-radius:16px;padding:16px;border:1px solid var(--line)}
-.card h3{margin:0 0 12px;font-size:16px;font-weight:500}
+.card h3{margin:0 0 4px;font-size:16px;font-weight:500}
+.why{font-size:13px;color:var(--text-2);line-height:1.55;margin:0 0 12px}
 .ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .tiles{display:grid;gap:10px}
-.t2{grid-template-columns:repeat(2,1fr)}.t3{grid-template-columns:repeat(3,1fr)}.t1{grid-template-columns:1fr}
-.tile{height:74px;border:1.5px dashed color-mix(in srgb,var(--accent) 55%,transparent);border-radius:14px;background:transparent;color:var(--accent);font:inherit;font-size:15px;font-weight:500;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;cursor:pointer;position:relative}
+.t1{grid-template-columns:1fr}.t2{grid-template-columns:repeat(2,1fr)}.t3{grid-template-columns:repeat(3,1fr)}
+.tile{height:74px;border:1.5px dashed color-mix(in srgb,var(--accent) 55%,transparent);border-radius:14px;color:var(--accent);font-size:14px;font-weight:500;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;position:relative;text-align:center;line-height:1.2}
 .tile input{position:absolute;inset:0;opacity:0;width:100%;height:100%}
-.res{font-size:13px;color:var(--text-2);margin-top:10px;min-height:18px;word-break:break-all}
-.note{font-size:13px;color:var(--text-2);line-height:1.55;margin:10px 4px 0}
-/* C：Apple 風格選單 */
-.mask{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.08)}
-.menu{position:fixed;z-index:21;width:250px;background:var(--menu);border-radius:16px;box-shadow:var(--shadow);overflow:hidden;transform-origin:top left;animation:pop .16s ease-out}
-@keyframes pop{from{transform:scale(.92);opacity:0}to{transform:none;opacity:1}}
-.menu label,.menu button{display:grid;grid-template-columns:28px 1fr;column-gap:14px;align-items:center;width:100%;min-height:50px;padding:0 18px;border:0;background:none;color:var(--text);font:inherit;font-size:17px;text-align:left;position:relative;cursor:pointer}
-.menu label+label::before,.menu label+button::before{content:'';position:absolute;top:0;left:60px;right:0;border-top:.5px solid var(--menuline)}
-.menu .gap{height:8px;background:color-mix(in srgb,var(--menuline) 60%,transparent)}
-.menu input{display:none}
-.menu .ic{color:var(--text)}
+.row1{display:grid;grid-template-columns:56px 1fr;gap:14px;align-items:center}
+.ava{width:56px;height:56px;border-radius:50%;background:var(--tint);color:var(--accent);display:grid;place-items:center}
+.pbtn{height:44px;border-radius:12px;background:var(--tint);color:var(--accent);font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;position:relative}
+.pbtn input{position:absolute;inset:0;opacity:0;width:100%}
+.pbtn .ic{width:20px;height:20px}
+.res{font-size:13px;color:var(--text-2);margin-top:8px;min-height:18px;word-break:break-all}
+table{width:100%;border-collapse:collapse;font-size:13px;background:var(--card);border-radius:16px;overflow:hidden;border:1px solid var(--line)}
+th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle}
+th{font-weight:500;color:var(--text-2);font-size:12px}
+td:first-child,th:first-child{text-align:left}
+tr:last-child td{border-bottom:0}
+.y{color:var(--accent);font-weight:500}.n{color:var(--text-2)}
+.note{font-size:13px;color:var(--text-2);line-height:1.6;margin:10px 6px 0}
 </style></head><body>
-<div class="top"><h1><span>附件按鈕預覽</span><span class="th" id="th"><button data-t="light">淺色</button><button data-t="dark">深色</button></span></h1>
-<div class="vs" id="vs"><button data-v="A" class="on">A 兩顆</button><button data-v="B">B 三顆</button><button data-v="C">C 選單</button></div>
-<div class="desc" id="desc"></div></div>
+<div class="top"><h1><span>附件按鈕規劃</span><span class="seg" id="th"><button data-t="light">淺色</button><button data-t="dark">深色</button></span></h1>
+<div class="vs" id="vs"><button data-v="B" class="on">三種圖示</button><button data-v="A">相機＋迴紋針</button></div></div>
 <main id="m"></main>
 <script>
-const P={camera:'<path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.5"/>',photo:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.5"/><path d="m21 15-4.5-4.5L8 19"/>',doc:'<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',clip:'<path d="M20 11.5 12.5 19a5 5 0 0 1-7-7L13 4.5a3.5 3.5 0 0 1 5 5L10.5 17a2 2 0 0 1-3-3L14 7.5"/>',paste:'<rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4V3h6v1M9 10h6M9 14h6"/>',plus:'<path d="M12 5v14M5 12h14"/>'};
+const P={camera:'<path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.5"/>',video:'<rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10.5 5-3v9l-5-3"/>',photo:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.5"/><path d="m21 15-4.5-4.5L8 19"/>',doc:'<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',clip:'<path d="M20 11.5 12.5 19a5 5 0 0 1-7-7L13 4.5a3.5 3.5 0 0 1 5 5L10.5 17a2 2 0 0 1-3-3L14 7.5"/>',cat:'<path d="M5 20v-7.5L4 5l4.5 3h7L20 5l-1 7.5V20"/><circle cx="9.5" cy="13" r=".8"/><circle cx="14.5" cy="13" r=".8"/>'};
 const ic=n=>`<svg class="ic" viewBox="0 0 24 24">${P[n]}</svg>`;
-// 三種選檔設定（iPhone 實際行為）
+const DOCS='.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,application/pdf';
 const IN={
- cam:'accept="image/*" capture="environment"',                 // 直接開相機
- photo:'accept="image/*,video/*" multiple',                     // iOS 一定跳「照片圖庫／拍照或錄影／選擇檔案」
- doc:'accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,application/pdf" multiple', // 只有文件類型：直接開「檔案」
- all:'accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,application/pdf" multiple'
+ cam:'accept="image/*" capture="environment"',
+ camv:'accept="image/*,video/*" capture="environment"',
+ ph:'accept="image/*" multiple', ph1:'accept="image/*"',
+ phv:'accept="image/*,video/*" multiple',
+ pdf:'accept="application/pdf,.pdf" multiple', pdf1:'accept="application/pdf,.pdf"',
+ doc:`accept="${DOCS}" multiple`,
+ json:'accept=".json,application/json"',
+ // 迴紋針版：照片＋文件合在同一顆
+ clipP:'accept="image/*,application/pdf,.pdf" multiple',
+ clipPV:`accept="image/*,video/*,${DOCS}" multiple`,
 };
-const tile=(icon,label,kind)=>`<label class="tile">${ic(icon)}${label}<input type="file" ${IN[kind]} data-k="${label}"></label>`;
-const V={
-A:['A 兩顆：相機＝直接拍照；迴紋針＝照片或檔案（iPhone 會跳出「照片圖庫／拍照／選擇檔案」系統選單，選照片或 PDF 都可以）。最簡單，和現在一樣。',
- ()=>`<div class="tiles t2">${tile('camera','拍照','cam')}${tile('clip','照片或檔案','all')}</div>`],
-B:['B 三顆（像附圖）：相機＝直接拍照；照片＝相簿（iPhone 仍會先跳一次系統選單，選「照片圖庫」）；文件＝只能選 PDF、Word 等，會直接打開「檔案」App，不會跳選單。',
- ()=>`<div class="tiles t3">${tile('camera','拍照','cam')}${tile('photo','照片','photo')}${tile('doc','文件','doc')}</div>`],
-C:['C 選單：只有一個「加入」，點了跳出 app 自己的 Apple 風格選單（拍照、選擇照片或影片、選擇文件、貼上圖片）。版面最乾淨；選單裡每一項的行為和 B 相同。',
- ()=>`<div class="tiles t1"><button type="button" class="tile" id="cmenu" style="height:60px;flex-direction:row;gap:8px">${ic('plus')}加入照片或文件</button></div>`],
-};
-const ctx=v=>`<div class="sec">新增報告</div><div class="card"><h3>自動辨識</h3>${V[v][1]()}<div class="res"></div></div>
-<div class="sec">日常紀錄、看診、文件的附件</div><div class="card"><h3>照片／影片／文件<small style="color:var(--text-2);font-weight:400;font-size:13px"> 選填</small></h3>${V[v][1]()}<div class="res"></div></div>
-<p class="note">按鈕都可以實際點，選完下方會顯示選到的檔案（只在這頁顯示，不會存起來）。iPhone 上「照片」一定會先跳系統選單，這是 Safari 的限制，網頁沒辦法直接打開相簿；「文件」只限文件類型，所以會直接開「檔案」。</p>`;
+const tile=(icon,label,k)=>`<label class="tile">${ic(icon)}${label}<input type="file" ${IN[k]} data-k="${label}"></label>`;
+// 每個地方：B＝三種圖示版、A＝相機＋迴紋針版
+const LOC=[
+ {g:'檢驗報告',t:'新增報告 · 自動辨識',why:'要把紙本報告的字讀出來：可以現場拍、從相簿選、或選醫院給的 PDF。影片讀不出字，所以不收影片；可一次選多頁。',
+  B:['camera','拍照','cam','photo','照片','ph','doc','PDF','pdf'],A:['camera','拍照','cam','clip','照片或 PDF','clipP']},
+ {g:'檢驗報告',t:'新增報告 · 僅儲存原始報告',why:'不辨識、只留檔：和上面相同的來源（拍照、照片、PDF），不收影片。',
+  B:['camera','拍照','cam','photo','照片','ph','doc','PDF','pdf'],A:['camera','拍照','cam','clip','照片或 PDF','clipP']},
+ {g:'檢驗報告',t:'報告編輯 · 原始報告附件',why:'補上漏拍的一頁或醫院後來給的 PDF；和新增報告一致。',
+  B:['camera','拍照','cam','photo','照片','ph','doc','PDF','pdf'],A:['camera','拍照','cam','clip','照片或 PDF','clipP']},
+ {g:'紀錄',t:'日常紀錄、異常紀錄、看診的附件',why:'異常（癲癇、嘔吐、走路怪怪的）最需要錄影給獸醫看，所以相機可以拍照或錄影、相簿可以選影片；看診可能有收據或檢查單 PDF，所以也收文件。',
+  B:['video','拍照或錄影','camv','photo','照片或影片','phv','doc','文件','doc'],A:['video','拍照或錄影','camv','clip','照片、影片或文件','clipPV']},
+ {g:'紀錄',t:'文件（收據、證明、保險…）',why:'文件是紙本或 PDF，不需要影片：拍照、照片、文件（PDF、Word、Excel）。',
+  B:['camera','拍照','cam','photo','照片','ph','doc','文件','doc'],A:['camera','拍照','cam','clip','照片或文件','clipP']},
+ {g:'貓咪資料',t:'血統證明照片',why:'只存一張證明圖片，還要能「自動填入」辨識文字，所以只收照片（不收影片、PDF），一次一張。',
+  B:['camera','拍照','cam','photo','照片','ph1'],A:['camera','拍照','cam','clip','照片','ph1']},
+];
+// 只換一張圖：一顆按鈕
+const ONE=[
+ {t:'大頭照',why:'一張照片，選完會裁切成圓形；iPhone 的選單裡本來就有「拍照」，不另外放相機按鈕。'},
+ {t:'物品照片、定期事項圖示、自訂紀錄圖示、選擇圖案的「自訂圖片」、App 圖示',why:'都是一張小圖，做法和大頭照相同：一顆「選擇照片」。'},
+];
+const FILES=[
+ {t:'匯入醫院 PDF',why:'只收 PDF，按了直接開「檔案」App，不會跳出照片選單。',i:'doc',l:'選擇 PDF',k:'pdf'},
+ {t:'從備份檔還原',why:'只收「下載備份檔」存的 .json，直接開「檔案」。',i:'doc',l:'選擇備份檔',k:'json'},
+ {t:'問題回報 · 辨識測試',why:'測試辨識用：照片或 PDF，不需要現場拍。',i:null},
+];
+function card(L,v){const s=L[v];const btns=[];for(let i=0;i<s.length;i+=3)btns.push(tile(s[i],s[i+1],s[i+2]));
+ return `<div class="card"><h3>${L.t}</h3><p class="why">${L.why}</p><div class="tiles t${btns.length}">${btns.join('')}</div><div class="res"></div></div>`;}
+const T=(c,txt)=>`<td class="${c?'y':'n'}">${txt||(c?'✓':'—')}</td>`;
+function table(){
+ const R=[['自動辨識報告',1,0,1,'PDF',1],['僅儲存報告／報告編輯',1,0,1,'PDF',1],['日常、異常、看診附件',1,1,1,'文件',1],['文件',1,0,1,'文件',1],['血統證明',1,0,1,'',0],['大頭照、各種圖示',0,0,1,'',0],['匯入醫院 PDF',0,0,0,'PDF',1],['備份檔還原',0,0,0,'.json',0],['辨識測試',0,0,1,'PDF',0]];
+ return `<table><tr><th>地方</th><th>拍照</th><th>錄影</th><th>相簿</th><th>文件</th><th>多選</th></tr>${R.map(r=>`<tr><td>${r[0]}</td>${T(r[1])}${T(r[2])}${T(r[3])}${T(r[4],r[4])}${T(r[5])}</tr>`).join('')}</table>`;}
 function show(v){
-  document.querySelectorAll('#vs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  document.getElementById('desc').textContent=V[v][0];
-  const m=document.getElementById('m'); m.innerHTML=ctx(v);
-  m.querySelectorAll('.card').forEach(card=>wire(card));
-}
-function report(card,inp){const r=card.querySelector('.res');const n=[...inp.files].map(f=>f.name+'（'+Math.round(f.size/1024)+' KB）');r.textContent=n.length?inp.dataset.k+'：'+n.join('、'):'';}
-function wire(card){
-  card.querySelectorAll('.tile input').forEach(i=>i.onchange=()=>report(card,i));
-  const b=card.querySelector('#cmenu'); if(!b) return;
-  b.onclick=()=>{
-    const r=b.getBoundingClientRect();
-    const mask=document.createElement('div');mask.className='mask';
-    const mn=document.createElement('div');mn.className='menu';
-    mn.innerHTML=`<label>${ic('camera')}拍照<input type="file" ${IN.cam} data-k="拍照"></label><label>${ic('photo')}選擇照片或影片<input type="file" ${IN.photo} data-k="照片"></label><label>${ic('doc')}選擇文件<input type="file" ${IN.doc} data-k="文件"></label><div class="gap"></div><button type="button" data-paste>${ic('paste')}貼上圖片</button>`;
-    const top=Math.min(r.bottom+8,innerHeight-260);mn.style.left=Math.max(14,r.left)+'px';mn.style.top=top+'px';
-    document.body.append(mask,mn);
-    const close=()=>{mask.remove();mn.remove();};
-    mask.onclick=close;
-    mn.querySelectorAll('input').forEach(i=>i.onchange=()=>{report(card,i);close();});
-    mn.querySelector('[data-paste]').onclick=async()=>{close();const res=card.querySelector('.res');try{const items=await navigator.clipboard.read();const img=items.find(x=>x.types.some(t=>t.startsWith('image/')));res.textContent=img?'貼上：剪貼簿裡的圖片':'剪貼簿裡沒有圖片';}catch(e){res.textContent='無法讀取剪貼簿（要允許貼上）';}};
-  };
+ document.querySelectorAll('#vs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+ let h='<div class="sec">總表</div>'+table();let g='';
+ LOC.forEach(L=>{if(L.g!==g){g=L.g;h+=`<div class="sec">${g}</div>`;}h+=card(L,v);});
+ h+='<div class="sec">只換一張圖（一顆按鈕）</div>';
+ ONE.forEach((o,i)=>h+=`<div class="card"><h3>${o.t}</h3><p class="why">${o.why}</p><div class="row1"><div class="ava">${ic(i?'photo':'cat')}</div><label class="pbtn">${ic(v==='A'?'clip':'photo')}選擇照片<input type="file" ${IN.ph1} data-k="照片"></label></div><div class="res"></div></div>`);
+ h+='<div class="sec">只收檔案</div>';
+ FILES.forEach(f=>h+=`<div class="card"><h3>${f.t}</h3><p class="why">${f.why}</p>${f.i?`<label class="pbtn">${ic(f.i)}${f.l}<input type="file" ${IN[f.k]} data-k="${f.l}"></label>`:`<div class="tiles t2">${v==='A'?tile('clip','照片或 PDF','clipP').replace('multiple',''):tile('photo','照片','ph1')+tile('doc','PDF','pdf1')}</div>`}<div class="res"></div></div>`);
+ h+=`<p class="note">按鈕都可以實際點，選完下方顯示檔名（只在這頁，不會存）。<br>iPhone 的限制：只要能選照片的按鈕，按了一定先跳出系統選單（照片圖庫／拍照／選擇檔案），網頁沒辦法直接打開相簿；「拍照」「拍照或錄影」會直接開相機；「PDF」「文件」只收文件類型，會直接打開「檔案」App。</p>`;
+ const m=document.getElementById('m');m.innerHTML=h;
+ m.querySelectorAll('.card').forEach(c=>c.querySelectorAll('input').forEach(i=>i.onchange=()=>{c.querySelector('.res').textContent=[...i.files].map(f=>f.name+'（'+Math.round(f.size/1024)+' KB）').join('、');}));
 }
 function theme(t){document.documentElement.dataset.theme=t;document.querySelectorAll('#th button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));}
 document.getElementById('vs').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)};
 document.getElementById('th').onclick=e=>{const b=e.target.closest('button');if(b)theme(b.dataset.t)};
-theme(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');show('A');
+theme(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');show('B');
 </script></body></html>
