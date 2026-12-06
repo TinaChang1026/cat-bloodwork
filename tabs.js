@@ -154,7 +154,7 @@ async function tabCalendar(ctx, q) {
   cares.forEach(s => putDue(careBy, nextCycle(s), s));
   // v217 物品的增減（用掉、開封、補貨、定期事項用掉、改數量）：適用這隻貓或共用的物品
   const mvBy = {};
-  allSup.filter(s => !isCare(s) && (allCats || careFor(s, id))).forEach(s => (s.moves || []).filter(m => !(m.kind === 'adjust' && !m.qty)).forEach(m => (mvBy[m.date] ||= []).push({ s, m })));
+  allSup.filter(s => !isCare(s) && (allCats || careFor(s, id))).forEach(s => (s.moves || []).filter(m => m.kind !== 'add' && !(m.kind === 'adjust' && !m.qty)).forEach(m => (mvBy[m.date] ||= []).push({ s, m })));
   let cells = '';
   for (let i = 0; i < startDow; i++) cells += '<span></span>';
   for (let d = 1; d <= nDays; d++) {
