@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>庫存單位排版預覽</title>
+<style>
+:root { --bg:#f6f5f2; --card:#fff; --line:#e3e1dc; --text:#1c1c1e; --text-2:#6e6e73; --accent:#2f7de1; --tint:#e8f1fc; --s2:#efefef; }
+@media (prefers-color-scheme: dark) { :root { --bg:#121212; --card:#1c1c1e; --line:#303032; --text:#f2f2f7; --text-2:#a1a1aa; --accent:#3089e5; --tint:#1d3150; --s2:#2c2c2e; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px -apple-system, "PingFang TC", sans-serif; padding:16px 16px 60px; }
+h1 { font-size:20px; font-weight:500; margin:6px 0 4px; } p.n { color:var(--text-2); font-size:13px; margin:0 0 16px; }
+.lbl { font-size:15px; font-weight:500; color:var(--accent); margin:22px 0 4px; }
+.desc { font-size:13px; color:var(--text-2); margin:0 0 8px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px 16px; }
+.row { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:44px; }
+.row > span { font-size:16px; }
+.inp { border:1px solid var(--line); border-radius:10px; padding:9px 12px; width:72px; text-align:center; font-size:16px; background:var(--card); color:var(--text); }
+button { font:inherit; cursor:pointer; }
+/* A segmented */
+.seg { display:flex; background:var(--s2); border-radius:10px; padding:2px; width:100%; margin-top:8px; }
+.seg button { flex:1; border:0; background:none; padding:7px 0; border-radius:8px; font-size:15px; color:var(--text); }
+.seg button.on { background:var(--card); box-shadow:0 1px 3px rgba(0,0,0,.15); font-weight:500; }
+/* B chips full width left */
+.chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.chips button { border:1px solid var(--line); background:var(--card); color:var(--text); border-radius:999px; padding:6px 16px; font-size:15px; }
+.chips button.on { border-color:var(--accent); color:var(--accent); background:var(--tint); font-weight:500; }
+.chips button.add { border-style:dashed; color:var(--accent); }
+/* C inline scroll */
+.inl { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; }
+.inl::-webkit-scrollbar { display:none; }
+.inl button { flex:none; border:0; background:var(--s2); color:var(--text-2); border-radius:8px; padding:6px 11px; font-size:15px; }
+.inl button.on { background:var(--accent); color:#fff; }
+/* D pill select */
+.pill { position:relative; display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:999px; padding:7px 14px; font-size:16px; }
+.pill select { position:absolute; inset:0; opacity:0; font-size:16px; }
+.pill i { font-style:normal; color:var(--text-2); font-size:12px; }
+/* E square tiles */
+.tiles { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-top:10px; }
+.tiles button { border:1px solid var(--line); background:var(--card); color:var(--text); border-radius:12px; height:44px; font-size:16px; }
+.tiles button.on { border:2px solid var(--accent); color:var(--accent); font-weight:500; }
+/* F radio list */
+.rl { margin-top:4px; }
+.rl label { display:flex; align-items:center; justify-content:space-between; padding:11px 0; border-top:1px solid var(--line); font-size:16px; }
+.rl label:first-child { border-top:0; }
+.rl input { display:none; } .rl b { color:var(--accent); visibility:hidden; font-weight:500; }
+.rl input:checked + span + b { visibility:visible; }
+.sub { font-size:13px; color:var(--text-2); }
+</style></head><body>
+<h1>庫存單位排版預覽</h1>
+<p class="n">以「零食：包 條 盒 罐 瓶」為例。每個版本都可以點點看，選好告訴我字母。</p>
+
+<div class="lbl">A　分段按鈕（像 iPhone 設定）</div>
+<p class="desc">單位一排平分，選的那格浮起來。不能打字，最後一格「其他」才輸入。</p>
+<div class="card"><div class="row"><span>庫存單位</span></div>
+  <div class="seg" data-g><button class="on">包</button><button>條</button><button>盒</button><button>罐</button><button>瓶</button><button>其他</button></div></div>
+
+<div class="lbl">B　膠囊靠左一排</div>
+<p class="desc">拿掉右邊的輸入框，膠囊從左邊排起，選的變藍框；「＋ 其他」可以自己打。</p>
+<div class="card"><div class="row" style="min-height:0"><span>庫存單位</span></div>
+  <div class="chips" data-g><button class="on">包</button><button>條</button><button>盒</button><button>罐</button><button>瓶</button><button class="add">＋ 其他</button></div></div>
+
+<div class="lbl">C　同一行（標題右邊）</div>
+<p class="desc">標題右邊直接放單位，選的藍底白字；單位多時可以左右滑。最省空間。</p>
+<div class="card"><div class="row"><span style="flex:none">庫存單位</span>
+  <div class="inl" data-g><button class="on">包</button><button>條</button><button>盒</button><button>罐</button><button>瓶</button><button>其他</button></div></div></div>
+
+<div class="lbl">D　下拉選單</div>
+<p class="desc">只顯示目前的單位，點了開 iPhone 的選單挑；最後一項「其他…」自己打。</p>
+<div class="card"><div class="row"><span>庫存單位</span>
+  <label class="pill"><b id="dv" style="font-weight:400">包</b><i>⌄</i>
+    <select onchange="dv.textContent=this.value"><option>包</option><option>條</option><option>盒</option><option>罐</option><option>瓶</option><option>其他…</option></select></label></div></div>
+
+<div class="lbl">E　方格</div>
+<p class="desc">標題下面一排等寬的方格，選的變藍框，像選數量。</p>
+<div class="card"><div class="row" style="min-height:0"><span>庫存單位</span><span class="sub">其他</span></div>
+  <div class="tiles" data-g><button class="on">包</button><button>條</button><button>盒</button><button>罐</button><button>瓶</button></div></div>
+
+<div class="lbl">F　清單勾選</div>
+<p class="desc">一列一個單位，選的右邊打勾。最清楚，但比較長。</p>
+<div class="card"><div class="row" style="min-height:0"><span>庫存單位</span></div>
+  <div class="rl">
+    <label><input type="radio" name="f" checked><span>包</span><b>✓</b></label>
+    <label><input type="radio" name="f"><span>條</span><b>✓</b></label>
+    <label><input type="radio" name="f"><span>盒</span><b>✓</b></label>
+    <label><input type="radio" name="f"><span>罐</span><b>✓</b></label>
+    <label><input type="radio" name="f"><span>瓶</span><b>✓</b></label>
+  </div></div>
+
+<script>
+document.querySelectorAll('[data-g]').forEach(g => g.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  g.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+}));
+</script>
+</body></html>
