@@ -335,7 +335,7 @@ async function viewSettings(sub, q = new URLSearchParams()) {
   render(`
     <div class="bkstat ${st.k}">
       <div class="bkhead"><span class="bkic">${ic(st.icon)}</span><span class="bktx"><b>${st.t}</b><small>${esc(st.d)}</small></span></div>
-      <div id="dbxprog" class="setnote"${_dbxProg && st.k !== 'busy' ? '' : ' hidden'}>${esc(_dbxProg)}</div>
+      <div id="dbxprog" class="setnote${_dbxProg ? ' prog' : ''}"${_dbxProg && st.k !== 'busy' ? '' : ' hidden'}>${_dbxProg ? progInner(_dbxProg) : ''}</div>
       ${s.notice ? `<div class="setnote">${esc(s.notice)}</div>` : ''}
       <div class="bkbtns">${linked ? `<button type="button" id="dbxnow" class="btn primary">立即備份</button>` : `<a class="btn primary" href="#/settings/backup">設定自動備份</a>`}
         <a class="btn tint" href="#/restore">還原資料</a></div>
@@ -456,7 +456,7 @@ async function viewBackupSettings() {
   render(`<div class="setlist" style="margin-top:14px">
       <div class="setkv"><span>狀態</span><b class="good">${ic('check', 'ic-s')} 已連結</b></div>
       <div class="setkv"><span>上次備份</span><b>${s.lastBackupAt ? whenTxt(s.lastBackupAt) : '尚未備份'}</b></div>
-      <div id="dbxprog" class="setnote"${_dbxProg ? '' : ' hidden'}>${esc(_dbxProg)}</div>
+      <div id="dbxprog" class="setnote${_dbxProg ? ' prog' : ''}"${_dbxProg ? '' : ' hidden'}>${_dbxProg ? progInner(_dbxProg) : ''}</div>
       ${s.error && !_dbxBusy ? `<div class="setnote bad">${esc(s.error)}</div>` : ''}
       ${s.notice ? `<div class="setnote">${esc(s.notice)}</div>` : ''}
       <div class="setbtn"><button id="dbxnow" class="btn primary block">${ic('cloud', 'ic-s')} 立即備份</button></div>
@@ -464,7 +464,7 @@ async function viewBackupSettings() {
     
 
     <div class="sethd">Dropbox 裡的備份</div>
-    <div class="setlist" id="bklist"><div class="setkv"><span class="muted">讀取中…</span></div></div>
+    <div class="setlist" id="bklist"><div class="setpad prog">${progInner('讀取中…')}</div></div>
     <p class="muted small setfoot" style="margin-top:8px">保留每天 30 份、每月 12 份。</p>
 
     <div class="setlist" style="margin-top:18px">
@@ -613,8 +613,9 @@ async function buildBackupBlob(onProgress = () => {}) {
   return new Blob([blob, ...parts, ']}'], { type: 'application/json' });
 }
 async function exportBackup() {
-  toast('準備備份檔…');
-  const blob = await buildBackupBlob((i, n) => toast(`準備備份檔… 報告檔案 ${i}/${n}`));
+  progToast('準備備份檔…');
+  let blob;
+  try { blob = await buildBackupBlob((i, n) => progToast(`準備備份檔：報告檔案 ${i} / ${n}`)); } finally { progToast(''); }
   const stamp = new Date().toTimeString().slice(0, 5).replace(':', '');
   await shareOrDownload(new File([blob], `${brandName()}備份-${today()}-${stamp}.json`, { type: 'application/json' }));
   await tx('kv', 'readwrite', t => t.objectStore('kv').put(Date.now(), 'lastExport'), { quiet: true }).catch(() => {});
@@ -687,7 +688,7 @@ async function viewOcrTest() {
         ${Object.entries(OCR_ENGINES).map(([k, l]) => `<option value="${k}">只用：${l}</option>`).join('')}</select></label>
       <label class="check"><input type="checkbox" id="otLow"> 省記憶體模式</label>
       <label class="btn primary block" style="margin-top:12px">${ic('clip', 'ic-s')} 選擇照片或 PDF<input type="file" id="otFile" accept="image/*,application/pdf" hidden></label>
-      <div class="muted small" id="otProg" style="margin-top:10px"></div>
+      <div class="otprog" id="otProg" hidden></div>
     </div>
     <div id="otOut"></div>`, { title: '辨識測試', back: '#/settings/diag' });
   $('#otFile').onchange = async ev => {
@@ -695,12 +696,12 @@ async function viewOcrTest() {
     if (!f) return;
     const eng = $('#otEng').value, low = $('#otLow').checked, t0 = Date.now(), steps = [];
     let last = '';
-    const prog = m => { const now = Date.now(), k = String(m).replace(/[\d.]+/g, '#'); if (k !== last) steps.push(`${((now - t0) / 1000).toFixed(1)} 秒　${m}`); last = k; $('#otProg').textContent = m; };
-    $('#otOut').innerHTML = ''; $('#otFile').disabled = true; window.reportBusy = true;
+    const prog = (m, p) => { const now = Date.now(), k = String(m).replace(/[\d.]+/g, '#'); if (k !== last) steps.push(`${((now - t0) / 1000).toFixed(1)} 秒　${m}`); last = k; setProgress($('#otProg'), m, p); };
+    $('#otOut').innerHTML = ''; $('#otFile').disabled = true; window.reportBusy = true; setProgress($('#otProg'), '準備中…');
     let res = null, err = '';
     try { res = await processFile(f, true, prog, 'blood', low && eng === 'auto' ? 'tess' : eng, low); }
     catch (e) { err = e.message || String(e); }
-    finally { $('#otFile').disabled = false; window.reportBusy = false; $('#otProg').textContent = ''; }
+    finally { $('#otFile').disabled = false; window.reportBusy = false; setProgress($('#otProg'), ''); }
     const sec = ((Date.now() - t0) / 1000).toFixed(1);
     const pr = res?.text ? parseOcrText(res.text, await getItems()) : null;
     const nv = pr ? Object.keys(pr.values).length : 0, nx = res?.text ? parseExtras(res.text).length : 0;

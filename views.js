@@ -144,11 +144,11 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     if (pedBusy || !pedPhoto) return;
     pedBusy = true;
     const st = $('#pedst'), btn = $('#pedocr');
-    st.hidden = false; st.className = 'pedst'; st.textContent = '準備辨識…'; if (btn) btn.disabled = true;
+    st.className = 'pedst'; setProgress(st, '準備辨識…'); if (btn) btn.disabled = true;
     // 辨識中被系統關掉（記憶體不足）時，下次打開這頁要提醒，不要讓使用者以為 app 壞了
     try { localStorage.setItem('catlab-pedocr', String(Date.now())); } catch {}
     try {
-      const text = await pedOcrText(pedPhoto, t => { st.textContent = t; });
+      const text = await pedOcrText(pedPhoto, (t, p) => setProgress(st, t, p));
       const found = parsePedigree(text || '');
       if (!Object.keys(found).length) { st.className = 'pedst w'; st.textContent = '沒有讀到證明上的資料。請確認照片清楚、整張證明都在畫面裡，或自己填寫。'; return; }
       st.hidden = true;

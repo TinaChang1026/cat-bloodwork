@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v480';
+const APP_VER = 'v481';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -112,8 +112,39 @@ function ageTxt(bd) {
 // 外觀設定（v196，index.html applyTheme）：'light'｜'dark'｜''（自動）
 const curTheme = () => { try { const t = localStorage.getItem('catlab-theme'); return t === 'light' || t === 'dark' ? t : ''; } catch { return ''; } };
 function toast(msg) {
-  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  const t = $('#toast'); t.classList.remove('busy'); t.textContent = msg; t.classList.add('on');
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 2200);
+}
+/* v481 共用進度顯示：所有「處理中」一律 旋轉圓圈＋文字＋長條。
+   訊息裡有「i / n」（正在做第 i 個）或百分比就畫實際進度，沒有就是來回流動的長條（不知道要多久，不用時間假裝前進）。
+   setProgress(元素, 訊息)：元素原本的外觀（note、setnote…）不變，裡面換成進度；訊息空白＝隱藏。
+   progInner(訊息)：直接寫在畫面 HTML 裡的「讀取中…」；btnBusy(按鈕, 訊息)：按鈕上的進行中；progToast(訊息)：沒有固定位置時用，不會自動消失，progToast('') 收起。 */
+function progPct(msg) {
+  const m = /(\d+)\s*\/\s*(\d+)/.exec(msg || '');
+  if (m && +m[2] > 0) return Math.max(0, Math.min(1, (m[1] - 1) / m[2]));   // 「i / n」＝正在做第 i 個，已完成 i − 1 個
+  const q = /(\d+(?:\.\d+)?)\s*%/.exec(msg || '');
+  return q ? Math.min(1, q[1] / 100) : null;
+}
+const progInner = (msg, pct = progPct(msg)) => `<div class="prow"><span class="spin" aria-hidden="true"></span><span class="pmsg">${esc(String(msg).replace(/\s*\d+(\.\d+)?\s*%$/, ''))}</span>${pct == null ? '' : `<span class="ppct">${Math.round(pct * 100)}%</span>`}</div>
+  <div class="pbar${pct == null ? ' ind' : ''}"><i style="${pct == null ? '' : `width:${(pct * 100).toFixed(1)}%`}"></i></div>`;
+function setProgress(el, msg, pct) {
+  if (!el) return;
+  if (!msg) { el.hidden = true; el.classList.remove('prog'); el.innerHTML = ''; return; }
+  if (pct == null) pct = progPct(msg);
+  el.hidden = false; el.classList.add('prog'); el.setAttribute('role', 'status');
+  if (!el.querySelector(':scope > .prow')) { el.innerHTML = progInner(msg, pct); return; }
+  el.querySelector('.pmsg').textContent = String(msg).replace(/\s*\d+(\.\d+)?\s*%$/, '');
+  let pp = el.querySelector('.ppct');
+  if (pct != null && !pp) { pp = document.createElement('span'); pp.className = 'ppct'; el.querySelector('.prow').append(pp); }
+  if (pp) { if (pct == null) pp.remove(); else pp.textContent = Math.round(pct * 100) + '%'; }
+  const bar = el.querySelector('.pbar'); bar.classList.toggle('ind', pct == null);
+  bar.querySelector('i').style.width = pct == null ? '' : (pct * 100).toFixed(1) + '%';
+}
+function btnBusy(btn, msg) { if (btn) btn.innerHTML = `<span class="spin" aria-hidden="true"></span>${esc(msg)}`; }
+function progToast(msg, pct) {
+  const t = $('#toast'); clearTimeout(toast._t);
+  if (!msg) { t.classList.remove('on', 'busy'); return; }
+  t.classList.add('busy', 'on'); setProgress(t, msg, pct);
 }
 let objectURLs = [];
 function blobURL(b) { const u = URL.createObjectURL(b); objectURLs.push(u); return u; }
@@ -928,7 +959,7 @@ function mediaField(box, existing, ownerId) {
     box.innerHTML = `<span class="muted small">照片／影片／文件（選填）</span>
       <div class="photos media">${st.list.map(p => attThumb(p, true)).join('')}
         ${st.busy ? '' : `<label class="ph addm">${ic('camera')}<small>${CAM_LABEL}</small>${camInput()}</label>`}
-        <label class="ph addm">${ic('clip')}<small>${st.busy ? '處理中…' : '照片或檔案'}</small>
+        <label class="ph addm">${st.busy ? '<span class="spin" aria-hidden="true"></span>' : ic('clip')}<small>${st.busy ? '處理中…' : '照片或檔案'}</small>
           <input type="file" multiple hidden ${st.busy ? 'disabled' : ''}></label></div>`;
   };
   box.addEventListener('click', async ev => {

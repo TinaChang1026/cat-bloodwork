@@ -273,7 +273,7 @@ async function viewHospImport(q) {
     <div id="hres"></div>`, { title: '匯入醫院 PDF', back });
   if (!cats.length) { $('#hres').innerHTML = `<div class="note">請先新增貓咪，再匯入。</div>`; $('.hosp-pick').remove(); return; }
   const items = await getItems();
-  const prog = m => { const el = $('#hprog'); if (!el) return; el.hidden = !m; el.textContent = m; };
+  const prog = m => setProgress($('#hprog'), m);
   let state = null, pages = new Map();
   const run = async files => {
     if (!files.length) return;
@@ -334,7 +334,7 @@ async function viewHospImport(q) {
     try {
       const allEv = await dbAll('events');
       for (const [i, { g, e }] of todo.entries()) {
-        prog(`匯入中 ${i + 1} / ${todo.length}…（正在把 PDF 頁面存成圖片，請停留在這個畫面）`); btn.textContent = `匯入中 ${i + 1} / ${todo.length}…`;
+        prog(`匯入中 ${i + 1} / ${todo.length}…（正在把 PDF 頁面存成圖片，請停留在這個畫面）`); btnBusy(btn, `匯入中 ${i + 1} / ${todo.length}…`);
         const now = new Date().toISOString();
         if (e.type === 'lab' && e._st?.merge) {
           // 補進手機上已有的那份（db.js mergeIntoReport）：數值不改，只補空白的；一樣的頁面不重複加

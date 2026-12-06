@@ -265,11 +265,11 @@ async function viewRestore(step) {
 // ① 選擇備份：Dropbox 與備份檔同一頁；Dropbox 先列最新一份，其他收合
 async function rsViewPick() {
   render(`<div class="rsstep">1 / 3　選擇備份</div>
-    <div class="sethd">Dropbox</div><div id="rspk"><div class="setlist"><div class="setkv"><span class="muted">讀取備份清單…</span></div></div></div>
+    <div class="sethd">Dropbox</div><div id="rspk"><div class="setlist"><div class="setpad prog">${progInner('讀取備份清單…')}</div></div></div>
     <div class="sethd">備份檔</div>
     <div class="setlist"><label class="setrow"><span class="seti">${ic('download')}</span>
       <span class="settx"><b>從備份檔還原</b><small>選「下載備份檔」存下來的檔案</small></span>${setChev()}<input id="rsfile" type="file" accept=".json,application/json" hidden></label></div>
-    <div id="rsload" class="rsload" hidden><div class="ocrspin"></div><span></span></div>`, { title: '還原資料', back: '#/settings' });
+    <div id="rsload" class="note rsload" hidden></div>`, { title: '還原資料', back: '#/settings' });
   $('#rsfile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importBackup(f); };
   const box = $('#rspk'), msg = h => { box.innerHTML = `<div class="setlist setpad muted small">${h}</div>`; };
   const s = await dbxState();
@@ -287,8 +287,8 @@ async function rsViewPick() {
       <div class="setlist" style="margin-top:4px"><button type="button" class="setrow" id="rsall"><span class="seti">${ic('search')}</span>
         <span class="settx"><b>搜尋所有備份</b><small>還原較早刪除的資料：掃描 ${list.length} 份備份</small></span>${setChev()}</button></div>
       ${groups.map(([l, fs]) => `<div class="sethd">${l}</div><div class="setlist">${fs.map(f => row(f)).join('')}</div>`).join('')}</details>` : ''}`;
-  const busy = on => { $('#rsload').hidden = !on; $$('#app button').forEach(b => { b.disabled = on; }); };
-  const prog = m => { const el = $('#rsload span'); if (el) el.textContent = m; };
+  const busy = on => { if (on) setProgress($('#rsload'), '讀取中…'); else setProgress($('#rsload'), ''); $$('#app button').forEach(b => { b.disabled = on; }); };
+  const prog = m => setProgress($('#rsload'), m);
   const go = async (fn, opt) => {
     busy(true);
     try { await rsStart(await fn(prog), opt); location.hash = '#/restore/diff'; }
@@ -457,14 +457,14 @@ async function rsViewConfirm() {
     ${p.gone.length ? `<div class="note warnnote">${p.gone.length} 個附件已不在備份裡（可能在「儲存空間」清理過），無法還原；其他資料照常還原。</div>` : ''}
     ${p.over ? `<div class="note">${p.over} 筆會用備份的內容覆蓋目前的資料。</div>` : ''}
     <div class="muted small rsfoot">${linked ? '還原前會先另存手機目前的資料到 Dropbox。' : m.phoneCats.size ? '尚未連結 Dropbox，建議先下載備份檔。' : ''}只會新增或覆蓋，不會刪除任何資料。</div>
-    <div id="rsload" class="rsload" hidden><div class="ocrspin"></div><span></span></div>
+    <div id="rsload" class="note rsload" hidden></div>
     <div class="rsbar"><span></span><button type="button" class="btn primary" id="rsgo">確認還原 ${p.chosen.length} 筆</button></div>`,
     { title: '還原資料', back: '#/restore/diff' });
   document.body.classList.add('formmode');
   $('#rsgo').onclick = async () => {
-    const ld = $('#rsload'); ld.hidden = false;
+    const ld = $('#rsload'); setProgress(ld, '準備中…');
     $$('#app .rsbar .btn').forEach(b => { b.classList.add('disabled'); b.disabled = true; });
-    try { RS.result = await rsApply(p, linked, msg => { $('#rsload span').textContent = msg; }); location.hash = '#/restore/done'; }
+    try { RS.result = await rsApply(p, linked, msg => setProgress($('#rsload'), msg)); location.hash = '#/restore/done'; }
     catch (e) { ld.hidden = true; $$('#app .rsbar .btn').forEach(b => { b.classList.remove('disabled'); b.disabled = false; }); alert('還原失敗：' + e.message + '\n\n手機上的資料沒有變動。'); }
   };
 }

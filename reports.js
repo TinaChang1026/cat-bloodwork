@@ -402,16 +402,17 @@ function wireRepPhotos(r, photos, refresh = route) {
   $('#addph').onchange = async e => {
     const files = [...e.target.files]; e.target.value = '';
     if (!files.length) return;
-    toast('處理中…');
+    progToast(files.length > 1 ? `處理中 1 / ${files.length}…` : '處理中…');
     // 新照片排在最後：舊照片沒有 order 的，先照目前畫面上的順序補上編號
     if (photos.some(p => !Number.isFinite(p.order))) {
       const fresh = await Promise.all(photos.map((p, k) => freshBlobs({ ...p, order: k })));
       await tx('photos', 'readwrite', t => fresh.forEach(p => t.objectStore('photos').put(p)));
     }
     let n = photos.length - 1;
-    for (const f of files) {
+    for (const [i, f] of files.entries()) {
+      if (files.length > 1) progToast(`處理中 ${i + 1} / ${files.length}…`);
       try { const res = await processFile(f, false); await dbPut('photos', { id: uid(), reportId: r.id, order: ++n, ...res.att }); }
-      catch (err) { alert(`${f.name || '檔案'} 無法加入：${err.message}`); }
+      catch (err) { progToast(''); alert(`${f.name || '檔案'} 無法加入：${err.message}`); }
     }
     toast('已加入'); refresh();
   };

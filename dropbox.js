@@ -113,7 +113,7 @@ let _dbxBusy = false, _dbxTimer = null, _dbxProg = '';
 function dbxProgress(msg) {
   _dbxProg = msg;
   const el = document.getElementById('dbxprog');
-  if (el) { el.textContent = msg; el.hidden = !msg; }
+  if (el) setProgress(el, msg);
 }
 // 資料有變動時呼叫（由 tx() 觸發），15 秒後自動備份，連續修改只備份一次
 function markDirty() {
@@ -268,13 +268,13 @@ async function openFilesSheet() {
   ov.innerHTML = `<div class="sheet"><div class="grab"></div><h2 style="margin:0 0 6px">儲存空間</h2>${totalHTML}
     <div class="muted small">報告照片與紀錄附件：</div>${localHTML}
     <h3 style="margin:16px 0 4px;font-size:15px">Dropbox 上已刪除的附件</h3>
-    <div id="dcbody"><div class="note" id="dcst">${linked ? '檢查中…' : '連結 Dropbox 後，可以在這裡清理 app 裡已刪除、但仍留在 Dropbox 的附件。'}</div></div>
+    <div id="dcbody"><div class="note${linked ? ' prog' : ''}" id="dcst">${linked ? progInner('檢查中…') : '連結 Dropbox 後，可以在這裡清理 app 裡已刪除、但仍留在 Dropbox 的附件。'}</div></div>
     <button type="button" class="btn block" data-close style="margin-top:10px">關閉</button></div>`;
   document.body.appendChild(ov); document.body.classList.add('noscroll');
   requestAnimationFrame(() => ov.classList.add('on'));
   const close = () => { if (_dbxBusy && ov.dataset.busy) return; ov.classList.remove('on'); document.body.classList.remove('noscroll'); setTimeout(() => ov.remove(), 220); };
   ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-close]')) close(); });
-  const body = $('#dcbody', ov), st = m => { const el = $('#dcst', ov); if (el) el.textContent = m; };
+  const body = $('#dcbody', ov), st = m => { const el = $('#dcst', ov); if (!el) return; if (/…$/.test(m)) setProgress(el, m); else { el.classList.remove('prog'); el.hidden = false; el.textContent = m; } };
   // 檢查與刪除期間暫停自動備份，避免互相干擾
   const run = async fn => { _dbxBusy = true; ov.dataset.busy = '1'; try { return await fn(); } finally { _dbxBusy = false; delete ov.dataset.busy; } };
   if (!linked) return;
@@ -302,7 +302,7 @@ async function openFilesSheet() {
     try {
       const n = await run(() => dbxDeleteGroups(groups, st));
       close(); toast(`已清理 ${n} 個附件`);
-    } catch (e) { s.textContent = '清理到一半失敗：' + e.message + '。已刪除的不受影響，可以再按一次清理剩下的。'; }
+    } catch (e) { s.classList.remove('prog'); s.textContent = '清理到一半失敗：' + e.message + '。已刪除的不受影響，可以再按一次清理剩下的。'; }
   };
   $('#dcfree', ov)?.addEventListener('click', () => del(r.free, `從 Dropbox 刪除 ${r.free.length} 個已刪除的附件（${fmtMB(r.freeSize)}）？\n這些附件 app 裡和所有備份都已用不到，刪除後無法復原。`));
   $('#dcold', ov)?.addEventListener('click', () => del([...r.free, ...r.old], `從 Dropbox 刪除 ${r.free.length + r.old.length} 個附件（${fmtMB(r.freeSize + r.oldSize)}）？\n其中 ${r.old.length} 個仍在舊備份裡，刪除後，還原那些舊備份時會缺少這些照片或檔案（其他資料不受影響）。刪除後無法復原。`));
@@ -380,8 +380,8 @@ Dropbox 裡有 ${remote.length} 份備份（最新：${remote[0].info.label}）�
   on('dbxnow', async () => {
     if (_dbxBusy) return alert('正在備份中，進度顯示在按鈕上方，請稍候。');
     if (!navigator.onLine) return alert('目前沒有網路，連上網路後再試一次。');
-    const b = $('#dbxnow'); b.disabled = true; b.textContent = '備份中…';
-    const pg = $('#dbxprog'); if (pg && !_dbxProg) { pg.hidden = false; pg.textContent = '備份中…'; }
+    const b = $('#dbxnow'); b.disabled = true; btnBusy(b, '備份中…');
+    const pg = $('#dbxprog'); if (pg && !_dbxProg) setProgress(pg, '備份中…');
     try {
       if (await dbxAutoBackup(true)) toast('已備份到 Dropbox');
       else if (!(await dbAll('cats')).length) alert('手機上還沒有貓咪資料，先不備份（避免空資料蓋掉 Dropbox 上的備份）。');

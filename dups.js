@@ -98,7 +98,7 @@ async function viewDups() {
     btn.disabled = true;
     await withTask('刪除重複的資料', async () => { try {
       for (const [i, c] of chosen.entries()) {
-        btn.textContent = `刪除中 ${i + 1} / ${chosen.length}…`;
+        btnBusy(btn, `刪除中 ${i + 1} / ${chosen.length}…`);
         if (c.s === 'reports') await deleteReport(c.id); else await deleteEvent(c.id);
       }
     } catch (e) { alert('刪除到一半失敗：' + e.message); } });

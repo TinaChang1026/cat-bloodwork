@@ -3173,3 +3173,27 @@ form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄�
 .supf .card:not(.bcard) .frow > input.short { grid-column: 2; width: 148px; height: 44px; box-sizing: border-box; }
 .supf .card:not(.bcard) .frow > #unitp { grid-column: 2; text-align: center; }
 .supf .card:not(.bcard) .frow > .pru { grid-column: 3; text-align: center; font-size: 16px; color: var(--text); }
+
+/* v481 共用進度（setProgress／progInner／btnBusy／progToast）：旋轉圓圈＋文字＋長條；容器原本的外觀不變 */
+.spin { display: inline-block; width: 18px; height: 18px; flex: none; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent-ink); animation: ocrspin .9s linear infinite; vertical-align: -3px; }
+.prog .prow { display: flex; align-items: center; gap: 10px; }
+.prog .pmsg { flex: 1; min-width: 0; font-size: 14px; line-height: 1.4; color: var(--text); }
+.prog .ppct { flex: none; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.prog .pbar { position: relative; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; margin: 10px 0 2px; }
+.prog .pbar i { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: inherit; background: var(--accent-ink); opacity: .8; transition: width .25s linear; }
+.prog .pbar.ind i { width: 35% !important; transition: none; animation: ocrind 1.3s ease-in-out infinite; }
+.otprog { margin-top: 12px; }
+.otprog[hidden], .prog[hidden] { display: none; }
+.setpad.prog { padding: 14px 16px; }
+.rsload.prog { display: block; margin: 14px 0; color: var(--text); font-size: 14px; }
+.pedst.prog { color: var(--text); }
+.btn .spin, button .spin { width: 16px; height: 16px; margin-right: 8px; border-color: currentColor; border-top-color: transparent; opacity: .85; }
+.ph.addm .spin { width: 22px; height: 22px; }
+#toast.busy { min-width: 220px; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 12px 16px; }
+#toast.busy .pmsg { color: var(--surface); }
+#toast.busy .ppct { color: var(--surface); opacity: .7; }
+#toast.busy .spin { border-color: color-mix(in srgb, var(--surface) 30%, transparent); border-top-color: var(--surface); }
+#toast.busy .pbar { background: color-mix(in srgb, var(--surface) 25%, transparent); }
+#toast.busy .pbar i { background: var(--surface); }
+@media (prefers-reduced-motion: reduce) { .spin, .prog .pbar.ind i { animation-duration: 3s; } }
+.prog[hidden], .rsload.prog[hidden] { display: none !important; }
