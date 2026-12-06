@@ -132,7 +132,7 @@ async function viewCalendarPage(q) {
       { title: '編輯日曆', back: '#/cal' });
   } else {
     document.body.classList.remove('caledit');
-    render(head + body.html + (body.fab ?? fab), { title: '日曆', action: { href: '#', icon: 'gear', label: '' } });
+    render(head + body.html + (body.fab ?? fab), { title: '日曆', action: { href: '#', icon: 'tune', label: '' } });
     $('#hdact').setAttribute('aria-label', '日曆設定');
     $('#hdact').onclick = e => { e.preventDefault(); pdStart(location.hash); navReplace(location.hash + (location.hash.includes('?') ? '&' : '?') + 'edit=1'); };
   }
