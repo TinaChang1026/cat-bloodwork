@@ -2759,3 +2759,8 @@ main .btn.danger.delbtn { border: 1px solid var(--line); border-radius: 14px; bo
 /* v410 總覽區塊沒有內容時也顯示標題與一行說明（設定打開了卻看不到會以為沒作用） */
 .card.ovempty { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; }
 .card.ovempty > span:only-child { margin: 0 auto 0 0; }
+
+/* v411 定期事項快到期（3 天內）用 Apple 系統橘，數字與進度條同一個顏色（使用者從預覽選 A） */
+.caregrp .crow.warn .crdays b, .caregrp .crow.warn .cprog2 i { color: #FF9500; background-color: transparent; }
+.caregrp .crow.warn .cprog2 i { background: #FF9500; }
+@media (prefers-color-scheme: dark) { .caregrp .crow.warn .crdays b { color: #FF9F0A; } .caregrp .crow.warn .cprog2 i { background: #FF9F0A; } }
