@@ -2406,3 +2406,12 @@ textarea.note1 { min-height: 0; }
 /* v369 物品庫存狀態篩選（全部／需補貨／快過期／已開封）靠右 */
 .supfilt .fpill.fright { margin-left: auto; }
 .filters .fpill select#forSt { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; padding: 0; border: 0; font-size: 16px; }
+
+/* v371 開封後效期：數字＋天／個月 */
+.odset { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.odset .fstep .u:empty { display: none; }
+.odunit { width: auto; height: 34px; padding: 0 10px; border-radius: 10px; font-size: 15px; }
+.scopen { margin-top: 12px; border-top: 1px solid var(--line); }
+.scopen .frow { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; }
+.scopen .frow + .frow { border-top: 1px solid var(--line); }
+.scopen input[name=od] { width: 64px; text-align: center; font-size: 16px; }

@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v370';
+const APP_VER = 'v371';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -373,7 +373,7 @@ async function allReminders() {
     if (s.expiry && s.expiry >= t) out.push({ uid: `exp-${s.id}-${s.expiry}`, title: `${s.name} 到期`, date: s.expiry, alarmDays: 7 });
     const nx = nextCycle(s);
     if (nx) out.push({ uid: `cyc-${s.id}-${nx}`, title: `${s.name}`, date: nx < t ? t : nx, alarmDays: 1 });
-    if (s.openedAt && s.openDays) { const d = addDays(s.openedAt, +s.openDays); if (d >= t) out.push({ uid: `open-${s.id}-${d}`, title: `${s.name} 開封期限`, date: d, alarmDays: 1 }); }
+    { const d = typeof openDue === 'function' ? openDue(s) : s.openedAt && s.openDays ? addDays(s.openedAt, +s.openDays) : ''; if (d && d >= t) out.push({ uid: `open-${s.id}-${d}`, title: `${s.name} 開封期限`, date: d, alarmDays: 1 }); }
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }

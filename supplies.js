@@ -35,23 +35,34 @@ const BASE_CATS = [
   { k: 'goods', label: '日用品', icon: 'cart2', unit: '個' },
   { k: 'other', label: '其他', icon: 'shapes', unit: '個' },
 ];
-let SUPPLY_CATS = BASE_CATS.map(c => ({ ...c }));
+let SUPPLY_CATS = BASE_CATS.map(c => ({ ...c, open: !['can', 'wet', 'litter'].includes(c.k) }));
 // v360 庫存單位：第一個是預設（＝類別的預設單位），其他的在編輯用品時可以點選；在「編輯類別」改過預設單位的排第一，自己新增的類別只有自己填的那個
 const STOCK_UNITS = { dry: ['包'], can: ['罐'], wet: ['包'], snack: ['包', '條', '盒', '罐', '瓶'], supplement: ['盒', '罐', '瓶'],
   medicine: ['盒', '瓶', '支'], litter: ['包'], goods: ['個'], other: ['個'] };
 const stockUnitsOf = k => { const c = supplyCat(k), l = STOCK_UNITS[k] || []; return [...new Set([c.unit, ...l].filter(Boolean))]; };
 const validSupCats = v => Array.isArray(v) && v.length && v.every(c => c && typeof c.k === 'string' && c.k && typeof c.label === 'string' && c.label.trim())
-  && new Set(v.map(c => c.k)).size === v.length ? v.map(c => ({ k: c.k, label: c.label.trim(), icon: typeof c.icon === 'string' && c.icon ? c.icon : 'shapes', unit: typeof c.unit === 'string' && c.unit.trim() ? c.unit.trim() : '個' })) : null;
+  && new Set(v.map(c => c.k)).size === v.length ? v.map(c => withOpenDef({ k: c.k, label: c.label.trim(), icon: typeof c.icon === 'string' && c.icon ? c.icon : 'shapes', unit: typeof c.unit === 'string' && c.unit.trim() ? c.unit.trim() : '個',
+    ...('open' in c ? { open: c.open !== false } : {}), ...('od' in c ? { od: numOf(c.od) > 0 ? +c.od : null } : {}), ...(c.ou === 'm' ? { ou: 'm' } : {}) })) : null;
+// v371 開封效期：類別可設「記錄開封」（open）與預設開封後效期（od 數字、ou 'd' 天／'m' 個月），在「編輯類別」改；
+// 沒設定過的用內建預設：飼料、保健品 30 天；罐頭、餐包預設不記開封（v223），打開後預設 2 天；貓砂不記開封
+const OPEN_DEF = { dry: { od: 30 }, supplement: { od: 30 }, can: { open: false, od: 2 }, wet: { open: false, od: 2 }, litter: { open: false } };
+function withOpenDef(c) { const d = OPEN_DEF[c.k] || {}; return { ...c, open: 'open' in c ? c.open : d.open !== false, od: 'od' in c ? c.od : (d.od ?? null), ou: c.ou || d.ou || 'd' }; }
+const periodTxt = p => p ? (p.u === 'm' ? `${fmtNum(p.n)} 個月` : `${fmtNum(p.n)} 天`) : '';
+// 物品的開封後效期：自己設的優先，沒設就用類別預設
+const catOpenPeriod = k => { const c = supplyCat(k); return c.od > 0 ? { n: c.od, u: c.ou === 'm' ? 'm' : 'd' } : null; };
+const openPeriod = s => numOf(s.openDays) > 0 ? { n: +s.openDays, u: s.openUnit === 'm' ? 'm' : 'd', own: true } : catOpenPeriod(s.cat);
+const periodEnd = (from, p) => p.u === 'm' ? addMonths(from, p.n) : addDays(from, p.n);
+const openDue = s => { const p = s.openedAt && openPeriod(s); return p ? periodEnd(s.openedAt, p) : ''; };
 async function loadSupCats() {
-  SUPPLY_CATS = validSupCats(await dbGet('kv', 'supCats').catch(() => null)) || BASE_CATS.map(c => ({ ...c }));
+  SUPPLY_CATS = validSupCats(await dbGet('kv', 'supCats').catch(() => null)) || BASE_CATS.map(c => withOpenDef({ ...c }));
   const sp = SUPPLY_CATS.find(c => c.k === 'supplement'); if (sp && sp.unit === '瓶') sp.unit = '盒';   // v191 保健品預設單位瓶→盒（只影響之後新增的）
 }
 // 類別被刪掉的用品（資料裡的 cat 不變）顯示在最後一個類別
 const supplyCat = k => SUPPLY_CATS.find(c => c.k === k) || SUPPLY_CATS[SUPPLY_CATS.length - 1];
 const catKeyOf = s => supplyCat(s.cat).k;
 // 有開封日期設定的類別（v223）：罐頭、餐包、貓砂通常一次用完或倒進盆裡，用掉 1 直接扣、不記開封
-const NO_OPEN = new Set(['can', 'wet', 'litter']);
-const canOpenCat = k => !NO_OPEN.has(supplyCat(k).k);
+// v371：改成看類別的「記錄開封」設定（編輯類別可開關），預設見 OPEN_DEF
+const canOpenCat = k => supplyCat(k).open !== false;
 // 新增庫存品項時帶入的預設：數量、補貨門檻、開封後使用期限（天）
 // 新增物品的數量一律預設 1（v159）；low 是單品提醒門檻的預設
 const CAT_DEF = { litter: { low: 2 }, can: { low: 6 }, wet: { low: 6 } };
@@ -450,10 +461,11 @@ function supplyStatus(s) {
     if (d < 0) out.push({ lv: 'bad', icon: 'alert', text: `已過期 ${-d} 天${part}` });
     else if (d <= expDaysPref()) out.push({ lv: 'warn', cls: 'bad', icon: 'clock', text: (d === 0 ? '今天過期' : `${d} 天後過期`) + part });
   }
-  if (s.openedAt && s.openDays && !usedUp) {
-    const d = daysBetween(t, addDays(s.openedAt, +s.openDays));
-    if (d < 0) out.push({ lv: 'bad', icon: 'alert', text: `開封已超過 ${s.openDays} 天` });
-    else if (d <= Math.max(1, Math.round(s.openDays * 0.15))) out.push({ lv: 'warn', cls: 'bad', icon: 'clock', text: d === 0 ? '開封後今天要用完' : `開封後 ${d} 天內要用完` });
+  const od = !usedUp && openDue(s);
+  if (od) {
+    const d = daysBetween(t, od), total = Math.max(1, daysBetween(s.openedAt, od));
+    if (d < 0) out.push({ lv: 'bad', icon: 'alert', text: `開封已超過 ${periodTxt(openPeriod(s))}` });
+    else if (d <= Math.max(1, Math.round(total * 0.15))) out.push({ lv: 'warn', cls: 'bad', icon: 'clock', text: d === 0 ? '開封後今天要用完' : `開封後 ${d} 天內要用完` });
   }
   const nx = nextCycle(s), ct = careToday(s);
   if (ct && !careOff(s)) {
@@ -1049,10 +1061,10 @@ const catIdsOf = (fd, s) => fd.get('catScope') == null ? (s.catIds || []) : fd.g
 const dateRow = (label, name, val, sub = '') => `<div class="frow daterow"><span>${label}${sub ? `<br><small class="muted">${sub}</small>` : ''}</span>
   <div class="dwrap"><input type="date" name="${name}" value="${esc(val || '')}"><button type="button" class="dclr" data-clr="${name}" ${val ? '' : 'hidden'}>清除</button></div></div>`;
 // 預計到期日＝有效期限與「開封日＋開封後效期」較早的那個
-function expCalc(exp, opened, days) {
+function expCalc(exp, opened, p) {
   const c = [];
   if (exp) c.push([exp, '有效期限']);
-  if (opened && +days > 0) c.push([addDays(opened, +days), '開封後效期']);
+  if (opened && p) c.push([periodEnd(opened, p), '開封後效期']);
   return c.sort((a, b) => a[0].localeCompare(b[0]))[0] || null;
 }
 // 收合區塊的摘要（沒填顯示「未設定／未填寫」）
@@ -1061,9 +1073,12 @@ function updSums(f) {
   const put = (id, txt) => { const e = $('#' + id); if (e) e.textContent = txt; };
   $$('.dclr', f).forEach(b => { b.hidden = !v(b.dataset.clr); });
   if ($('#sum-exp')) {
-    const x = expCalc('', v('openedAt'), numOf(v('openDays')));
-    put('sum-exp', x ? `開封後 ${sDate(x[0])} 前用完` : v('openedAt') ? `開封 ${sDate(v('openedAt'))}` : '未設定');
-    $('#expcalc').innerHTML = x ? `開封後要在 <b>${sDate(x[0])}</b> 前用完（${dueTxt(x[0])}）` : '填開封日期和開封後效期，會算出要在哪天前用完';
+    const ck = f.querySelector('input[name=cat]:checked')?.value, own = numOf(v('openDays')), cp = catOpenPeriod(ck);
+    const p = own > 0 ? { n: own, u: v('openUnit') === 'm' ? 'm' : 'd' } : cp;
+    const x = expCalc('', v('openedAt'), p);
+    if ($('#odhint')) $('#odhint').textContent = cp ? `空白＝類別預設 ${periodTxt(cp)}` : '依商品標示設定';
+    put('sum-exp', x ? `開封後 ${sDate(x[0])} 前用完` : v('openedAt') ? `開封 ${sDate(v('openedAt'))}` : p ? `開封後 ${periodTxt(p)}` : '未設定');
+    $('#expcalc').innerHTML = x ? `開封後要在 <b>${sDate(x[0])}</b> 前用完（${dueTxt(x[0])}）` : p ? `開封後 ${periodTxt(p)}內要用完；記下開封日期就會算出哪天前用完、快到時提醒` : '填開封日期和開封後效期，會算出要在哪天前用完';
   }
   if ($('#sum-buy')) {
     const price = numOf(v('price')), qty = numOf(v('qtyBought')), u = v('unit');
@@ -1166,7 +1181,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   const ttots = tagTotals(all.filter(x => x.id !== s.id), tagLow), tagLowFor = t => t in tagLow ? tagLow[t] : (ttots[t]?.low ?? numOrNull(s.lowAt));
   const btots = brandTotals(all.filter(x => x.id !== s.id), brandLow), brandLowFor = k => k in brandLow ? brandLow[k] : (btots[k]?.low ?? numOrNull(s.lowAt));
   const curBK = () => { const b = el('sup_brand').value.trim(); return b ? brandKey(f.querySelector('input[name=cat]:checked').value, b) : ''; };
-  let curTags = tagsOf(s), tagsTouched = false;
+  let curTags = tagsOf(s), tagsTouched = false, odTouched = false, odTwin = false;
   curTags.forEach(t => { if (!tags.includes(t)) tags.push(t); });
   const tlVals = {}, tlTouched = new Set();   // 各標籤的門檻（同標籤共用）
   const stores = [...new Set(all.map(x => (x.store || '').trim()).filter(Boolean))];
@@ -1219,7 +1234,8 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     <div class="flabel">選填</div>
     <details class="card opt" id="optopen" ${canOpenCat(s.cat) || s.openedAt || s.openDays ? '' : 'hidden'}><summary><span class="sumt">${ic('calendar')} 開封效期</span><small id="sum-exp"></small></summary>
       ${dateRow('開封日期', 'openedAt', s.openedAt)}
-      <div class="frow"><span>開封後效期<br><small class="muted">依商品標示設定</small></span>${stepperHTML('openDays', s.openDays, '天', { label: '開封後效期天數', ph: '未設定', fixed: 1 })}</div>
+      <div class="frow"><span>開封後效期<br><small class="muted" id="odhint">依商品標示設定</small></span><span class="odset">${stepperHTML('openDays', s.openDays, '', { label: '開封後效期', ph: '預設', fixed: 1 })}
+        <select name="openUnit" class="odunit" aria-label="單位"><option value="d">天</option><option value="m" ${s.openUnit === 'm' ? 'selected' : ''}>個月</option></select></span></div>
       <div class="preview" id="expcalc"></div>
     </details>
     <details class="card opt"><summary><span class="sumt">${ic('cart')} 購買資訊</span><small id="sum-buy"></small></summary>
@@ -1289,6 +1305,10 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
       const twin = all.find(x => x.id !== s.id && !isCare(x) && el('sup_item').value.trim() && sameProduct(x, { brand: el('sup_brand').value, name: el('sup_item').value }) && tagsOf(x).length);
       if (twin) { curTags = tagsOf(twin); curTags.forEach(t => { if (!tags.includes(t)) tags.push(t); }); tagUI(); }
     }
+    // v371 同品牌同商品存過開封後效期：自己還沒填時帶入（例如牙膏 6 個月）
+    const odTw = isNew && !odTouched && el('sup_item').value.trim() ? all.find(x => x.id !== s.id && !isCare(x) && numOf(x.openDays) > 0 && sameProduct(x, { brand: el('sup_brand').value, name: el('sup_item').value })) : null;
+    if (odTw && !el('openDays').value.trim()) { el('openDays').value = fmtNum(+odTw.openDays); el('openUnit').value = odTw.openUnit === 'm' ? 'm' : 'd'; odTwin = true; }
+    else if (!odTw && odTwin && !odTouched) { el('openDays').value = ''; el('openUnit').value = 'd'; odTwin = false; }
     drawThr();
     if (by === 'tag' && !curTags.length) note = '請在上方「標籤」選一個或多個';
     else if (by === 'brand' && !bk) note = '請在上方填品牌';
@@ -1387,6 +1407,8 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   $$('input[name=lowBy]', f).forEach(r => r.addEventListener('change', () => { lowByTouched = true; }));
   prevBK = curBK();
   el('catLow').addEventListener('input', () => { catLowTouched = true; });
+  el('openDays').addEventListener('input', () => { odTouched = true; }); el('openUnit').addEventListener('change', () => { odTouched = true; });
+  $$('#optopen .fstep button', f).forEach(b => b.addEventListener('click', () => { odTouched = true; }));
   $$('.fstep button', f).forEach(b => b.addEventListener('click', () => { const n = b.closest('.fstep').querySelector('input').name; if (n === 'catLow') catLowTouched = true; if (n === 'brandLow') brandLowTouched = true; }));
   $$('input[name=cat]', f).forEach(r => r.addEventListener('change', () => {
     const c = supplyCat(r.value), d = catDef(c.k), pd = catDef(prevCat.k);
@@ -1449,6 +1471,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     for (const k of ['cat', 'unit', 'date', 'store', 'expiry', 'openedAt', 'note']) o[k] = str(k);
     o.name = str('sup_item'); o.brand = str('sup_brand');
     for (const k of ['lowAt', 'price', 'openDays', 'qtyBought']) o[k] = numOrNull(str(k));
+    if (o.openDays > 0 && str('openUnit') === 'm') o.openUnit = 'm'; else Reflect.deleteProperty(o, 'openUnit');
     const rows = bRows().map(x => ({ qty: x.qty, expiry: x.expiry }));
     if (rows.some(x => x.qty != null)) setBatches(o, rows);
     else { o.stock = null; delete o.batches; o.expiry = rows[0]?.expiry || ''; }
@@ -1624,7 +1647,7 @@ function careForm(s, isNew, cats, q) {
 /* ---------- v147 編輯物品類別（#/supplies/cats?from=）：名稱、圖案、預設單位、順序（長按拖曳）、新增、刪除 ---------- */
 const SUPCAT_ICONS = ['bagfish', 'tinfish', 'pdrop', 'shrimp', 'pill', 'heartplus', 'litcat', 'cart2', 'shapes', 'fish', 'can', 'pouch', 'comb', 'box', 'toy'];
 async function saveSupCats(list) {
-  await dbPut('kv', list.map(c => ({ k: c.k, label: c.label, icon: c.icon, unit: c.unit })), 'supCats');
+  await dbPut('kv', list.map(c => ({ k: c.k, label: c.label, icon: c.icon, unit: c.unit, open: c.open !== false, od: c.od > 0 ? c.od : null, ou: c.ou === 'm' ? 'm' : 'd' })), 'supCats');
   SUPPLY_CATS = list;
 }
 async function viewSupCats(q) {
@@ -1632,10 +1655,10 @@ async function viewSupCats(q) {
   const all = (await dbAll('supplies')).filter(s => !isCare(s));
   const cnt = k => all.filter(s => catKeyOf(s) === k).length;
   const custom = !!validSupCats(await dbGet('kv', 'supCats').catch(() => null));
-  render(`<p class="muted small" style="margin:4px 2px 10px">點類別修改名稱、圖案、預設單位；長按拖曳調整順序。</p>
+  render(`<p class="muted small" style="margin:4px 2px 10px">點類別修改名稱、圖案、預設單位與開封效期；長按拖曳調整順序。</p>
     <div class="card scatlist" id="scl">${SUPPLY_CATS.map(c => `<div class="scrow" role="button" tabindex="0" data-id="${esc(c.k)}">
       <span class="supic" aria-hidden="true">${icOf(c.icon)}</span>
-      <span class="scname"><b>${esc(c.label)}</b><small class="muted">預設單位 ${esc(c.unit)}${cnt(c.k) ? ` · ${cnt(c.k)} 個用品` : ''}</small></span>
+      <span class="scname"><b>${esc(c.label)}</b><small class="muted">預設單位 ${esc(c.unit)} · ${c.open === false ? '不記開封' : c.od > 0 ? `開封 ${periodTxt({ n: c.od, u: c.ou })}` : '記開封'}${cnt(c.k) ? ` · ${cnt(c.k)} 個用品` : ''}</small></span>
       <span class="chev">${ic('chevr')}</span></div>`).join('')}</div>
     <button type="button" class="btn tint" id="scadd" style="width:100%;margin-top:12px">＋ 新增類別</button>
     ${custom ? `<p style="text-align:center;margin-top:18px"><button type="button" class="linkbtn" id="screset">還原預設類別</button></p>` : ''}`,
@@ -1657,7 +1680,7 @@ async function viewSupCats(q) {
   };
 }
 function openSupCatSheet(c, cnt) {
-  const isNew = !c, cur = c ? { ...c } : { k: 'c' + uid(), label: '', icon: 'shapes', unit: '個' };
+  const isNew = !c, cur = c ? { ...c } : { k: 'c' + uid(), label: '', icon: 'shapes', unit: '個', open: true, od: null, ou: 'd' };
   const n = isNew ? 0 : cnt(cur.k), last = SUPPLY_CATS.length < 2;
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
@@ -1667,6 +1690,9 @@ function openSupCatSheet(c, cnt) {
       <div style="flex:1;min-width:0"><label class="field" style="margin:0 0 8px"><span>名稱</span><input name="label" value="${esc(cur.label)}" maxlength="12" placeholder="例如：玩具" required></label>
         <label class="field" style="margin:0"><span>預設單位</span><input name="unit" value="${esc(cur.unit)}" maxlength="6" placeholder="個"></label></div></div>
     <p class="muted small" style="margin:8px 0 0">預設單位只影響之後新增的用品，已存的用品單位不變。</p>
+    <div class="scopen"><label class="frow"><span>記錄開封<br><small class="muted">開啟後按「使用 1」會先問開封了或已用完</small></span><span class="switch"><input type="checkbox" name="open" ${cur.open !== false ? 'checked' : ''}><span></span></span></label>
+      <div class="frow" id="scod" ${cur.open !== false ? '' : 'hidden'}><span>開封後效期<br><small class="muted">物品沒自己設定時用這個提醒</small></span><span class="odset"><input name="od" inputmode="decimal" value="${cur.od > 0 ? fmtNum(cur.od) : ''}" placeholder="不提醒" aria-label="開封後效期">
+        <select name="ou" class="odunit" aria-label="單位"><option value="d">天</option><option value="m" ${cur.ou === 'm' ? 'selected' : ''}>個月</option></select></span></div></div>
     <div class="btnrow cbar"><button type="button" class="btn" data-a="cancel">取消</button><button class="btn primary">${isNew ? '新增' : '儲存'}</button></div>
     ${isNew ? '' : `<button type="button" class="btn danger block delbtn" id="scdel" ${last ? 'disabled' : ''}>刪除這個類別</button>`}
   </form>`;
@@ -1674,6 +1700,7 @@ function openSupCatSheet(c, cnt) {
   requestAnimationFrame(() => ov.classList.add('on'));
   const f = ov.querySelector('form'), el = k => f.elements.namedItem(k), close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
   ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-a=cancel]')) close(); });
+  el('open').onchange = () => { $('#scod', ov).hidden = !el('open').checked; };
   $('#scic', ov).onclick = () => openIconPicker(cur.icon, i => { cur.icon = i; $('#scic', ov).innerHTML = `${icOf(i)}<small>更換</small>`; }, [['類別', SUPCAT_ICONS]]);
   f.onsubmit = async e => {
     e.preventDefault();
@@ -1681,7 +1708,8 @@ function openSupCatSheet(c, cnt) {
     if (!label) return toast('請輸入名稱');
     if (SUPPLY_CATS.some(x => x.k !== cur.k && x.label === label)) return toast('已經有同名的類別');
     const list = SUPPLY_CATS.map(x => ({ ...x }));
-    const o = { ...cur, label, unit };
+    const odv = numOf(el('od').value);
+    const o = { ...cur, label, unit, open: el('open').checked, od: odv > 0 ? odv : null, ou: el('ou').value === 'm' ? 'm' : 'd' };
     if (isNew) list.push(o); else list[list.findIndex(x => x.k === cur.k)] = o;
     await saveSupCats(list); toast(isNew ? '已新增類別' : '已儲存'); close(); goReplace(location.hash);
   };
