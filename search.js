@@ -15,7 +15,7 @@ const SRCH_SECT = { cat: '貓咪', med: '醫療紀錄與檢查報告', doc: '文
 const SRCH_SET = [
   ['自動備份', '#/settings/backup', 'dropbox 備份 雲端'], ['還原資料', '#/restore', '備份 還原'], ['資料管理', '#/settings/data', '下載備份檔 匯出'], ['清除所有資料', '#/settings', '清除 刪除全部 重置'],
   ['提醒', '#/settings/reminders', '通知 行事曆 圖示數字'], ['顯示與外觀', '#/settings/display', '深色 淺色 文字大小'],
-  ['貓咪首頁', '#/settings/home', '首頁 區塊'], ['紀錄偏好', '#/settings/rec', '標籤 時間 縮圖 醫院名稱'], ['日曆偏好', '#/settings/cal', '日曆 週一'],
+  ['貓咪首頁', '#/settings/home', '首頁 區塊'], ['紀錄偏好', '#/settings/rec', '標籤 時間 縮圖 醫院名稱'], ['日曆設定', '#/cal?edit=1', '日曆 偏好 週一 圖例'],
   ['物品庫存設定', '#/settings/sup', '類別 排序 到期'], ['定期事項設定', '#/settings/care', '常用項目'], ['日常紀錄類型', '#/settings/evtypes', '類型 圖案'],
   ['預設參考範圍', '#/settings/ranges', '範圍 檢驗項目'], ['報告項目順序', '#/settings/order', '順序 cbc 生化'], ['檢驗報告與辨識', '#/settings/lab', 'ocr 辨識引擎'],
   ['最近刪除', '#/settings/trash', '回收桶 還原 刪除'], ['資料整理', '#/dups', '重複'], ['問題回報與診斷', '#/settings/diag', '錯誤 回報'],

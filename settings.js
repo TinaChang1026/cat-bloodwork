@@ -215,33 +215,6 @@ function viewRecSettings() {
 
 // 日曆偏好
 const lgGapOf = c => { const g = +(c && c.lgGap); return Number.isFinite(g) && c.lgGap != null ? Math.min(30, Math.max(14, g)) : 14; };
-function viewCalSettings() {
-  pdStart('#/settings');
-  const c = PREFS.calCfg;
-  render(`<div class="setlist" style="margin-top:14px">
-      <div class="setrow"><span class="seti">${ic('calendar')}</span><span class="settx"><b>每週起始日</b></span></div>
-      <div class="setbtn" style="padding-top:0">${prefSeg('data-ws', [[0, '星期日'], [1, '星期一']], c.weekStart)}</div>
-      <div class="setrow"><span class="seti">${ic('list')}</span><span class="settx"><b>格子裡的標記</b><small>色點依分類上色；圖示顯示紀錄類型（最多 3 個）</small></span></div>
-      <div class="setbtn" style="padding-top:0">${prefSeg('data-mk', [['dot', '色點'], ['icon', '圖示']], c.mark)}</div>
-    </div>
-    <div class="sethd">顯示內容</div>
-    <div class="setlist">${CAL_GROUPS.map(g => `<div class="setrow"><span class="seti"><i class="cd d-${g.k}" style="width:10px;height:10px"></i></span><span class="settx"><b>${g.label}</b></span>
-      <label class="switch"><input type="checkbox" data-cs="${g.k}" ${c.show.includes(g.k) ? 'checked' : ''} aria-label="${g.label}"><span></span></label></div>`).join('')}</div>
-    <div class="sethd">其他</div>
-    <div class="setlist">
-      ${prefSwitch('calMonth', c.month, '本月事件列表', '日曆下方列出這個月的所有紀錄', 'list')}
-      ${prefSwitch('calLegend', c.legend, '圖例', '日曆最下方說明色點代表什麼（格子標記選「圖示」時不需要，不顯示）', 'note')}
-    </div>
-    <p style="text-align:center;margin-top:18px"><button type="button" class="linkbtn" id="creset">恢復預設</button></p>${pdBar()}`, { title: '日曆偏好', back: '#/settings' });
-  pdWire();
-  prefPick('data-ws', v => savePref('calCfg', { weekStart: +v }));
-  prefPick('data-mk', v => savePref('calCfg', { mark: v }));
-  $$('[data-cs]').forEach(x => x.onchange = async () => { const k = x.dataset.cs, l = PREFS.calCfg.show.filter(y => y !== k); if (x.checked) l.push(k); await savePref('calCfg', { show: l }); });
-  $('#calMonth').onchange = e => savePref('calCfg', { month: e.target.checked });
-  $('#calLegend').onchange = e => savePref('calCfg', { legend: e.target.checked });
-  $('#creset').onclick = async () => { await resetPref('calCfg'); toast('已恢復預設，按「儲存」後生效'); goReplace(location.hash); };
-}
-
 // 管理偏好：物品庫存、定期事項
 function viewSupSettings() {
   pdStart('#/settings');
@@ -284,7 +257,7 @@ function viewCareSettings() {
 async function viewSettings(sub, q = new URLSearchParams()) {
   if (sub === 'home') return viewHomeSettings();
   if (sub === 'rec') return viewRecSettings();
-  if (sub === 'cal') return viewCalSettings();
+  if (sub === 'cal') return goReplace('#/cal?edit=1');   // v462 日曆偏好頁拿掉，設定在日曆右上角的編輯模式
   if (sub === 'sup') return viewSupSettings();
   if (sub === 'care') return viewCareSettings();
   if (sub === 'backup') return viewBackupSettings();
@@ -326,7 +299,6 @@ async function viewSettings(sub, q = new URLSearchParams()) {
         right: `<span class="setval">${{ light: '淺色', dark: '深色' }[curTheme()] || '自動'}</span>` })}
       ${setRow({ href: '#/settings/home', icon: 'cat', title: '貓咪首頁', sub: '顯示哪些區塊、排列順序' })}
       ${setRow({ href: '#/settings/rec', icon: 'notebook', title: '紀錄偏好', sub: '紀錄類型、標籤選項、列表顯示' })}
-      ${setRow({ href: '#/settings/cal', icon: 'calendar', title: '日曆偏好', sub: '每週起始日、標記方式、顯示內容' })}
     </div>
 
     <div class="sethd">管理</div>
