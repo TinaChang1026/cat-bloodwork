@@ -313,6 +313,13 @@ async function processFile1(file, autoRead, onProgress, mode, engine, low) {
   const run = (c, m) => engine === 'auto' ? ocrWithFallback(c, m) : ocrCanvas(c, m, engine).then(t => { _usedEngine = engine; return t; }, e => { _ocrErrs.push(String(e?.message || e).slice(0, 160)); throw e; });
   _progress = onProgress || (() => {});
   const name = file.name || '';
+  // v476 影片：不能辨識，原檔存成附件（和日常紀錄的影片一樣，太大會拒絕）
+  if (isVideoFile(file)) {
+    const m = await fileToMedia(file, '');
+    if (!m) throw new Error('影片太大');
+    delete m.id; delete m.reportId;
+    return { att: m, text: null, video: true, low: [], engine: '', errs: [] };
+  }
   if (isPdf(file)) {
     _progress('讀取 PDF…');
     const pdfjs = await loadPdfjs();

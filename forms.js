@@ -424,7 +424,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     <datalist id="pathlist">${PATHOGENS.map(p => `<option value="${esc(p.name)}">`).join('')}</datalist>
     <datalist id="resopts"><option value="陰性"><option value="陽性"><option value="弱陽性"><option value="正常"><option value="異常"></datalist>`;
 
-  const ACCEPT = 'image/*,application/pdf,.pdf,.txt,.csv,text/plain,text/csv';
+  const ACCEPT = 'image/*,video/*,application/pdf,.pdf,.txt,.csv,text/plain,text/csv';
   const orow = (icon, t, sub, attrs = '', tag = 'button') => `<${tag} ${tag === 'button' ? 'type="button" ' : ''}class="orow" ${attrs}>${ic(icon)}<span><b>${t}</b><small>${sub}</small></span>${ic('chev', 'ochev')}`;
   render(`<form id="f" class="rform">
     <label class="kindrow"><span>報告類型<small id="kinddesc">${esc(selK === 'auto' ? '辨識或填寫後，依內容自動決定類型' : repKind(r).desc || '')}</small></span><span class="kindsel"><select name="kind">${id ? '' : `<option value="auto" ${selK === 'auto' ? 'selected' : ''}>自動判斷（依報告內容）</option>`}${LAB_KINDS().map(k => `<option value="${k.k}" ${k.k === selK ? 'selected' : ''}>${k.label}</option>`).join('')}</select>${ic('chev')}</span></label>
@@ -433,7 +433,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       <div id="draftbar"></div>
       <div class="ipane autopane">
         <div class="ptitle">自動辨識<small>照片或 PDF 在手機上辨識，不會上傳</small></div>
-        <div class="btn3 btn2 pickrow"><label class="btn dpk">${ic('camera')}拍照<input type="file" accept="image/*" capture="environment" hidden class="pick" data-auto="1"></label><label class="btn dpk">${ic('clip')}照片或檔案<input type="file" accept="${ACCEPT}" multiple hidden class="pick" data-auto="1"></label></div>
+        <div class="btn3 btn2 pickrow"><label class="btn dpk">${ic('camera')}${CAM_LABEL}${camInput('class="pick" data-auto="1"')}</label><label class="btn dpk">${ic('clip')}照片或檔案<input type="file" accept="${ACCEPT}" multiple hidden class="pick" data-auto="1"></label></div>
         <div class="hint">可一次選多張。</div>
       </div>
       <div id="prog" hidden></div>
@@ -455,7 +455,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
         ${orow('pencil', '手動輸入', '逐項輸入檢驗數值', 'data-other="manual"')}</button>
         ${orow('folder', '僅儲存原始報告', '不辨識，只把照片或 PDF 附在報告裡', 'data-other="arch"')}</button>
         <div class="opane" data-pane="arch" hidden>
-          <div class="btn3 btn2 pickrow"><label class="btn dpk">${ic('camera')}拍照<input type="file" accept="image/*" capture="environment" hidden class="pick" data-auto="0"></label><label class="btn dpk">${ic('clip')}照片或檔案<input type="file" accept="${ACCEPT}" multiple hidden class="pick" data-auto="0"></label></div>
+          <div class="btn3 btn2 pickrow"><label class="btn dpk">${ic('camera')}${CAM_LABEL}${camInput('class="pick" data-auto="0"')}</label><label class="btn dpk">${ic('clip')}照片或檔案<input type="file" accept="${ACCEPT}" multiple hidden class="pick" data-auto="0"></label></div>
         </div>
       </div>
       ${id ? '<div class="savebar nextbar"><button type="button" class="btn primary" id="tonext">回到報告內容 ›</button></div>' : ''}
@@ -791,7 +791,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       }
     }
     const mode = blood() ? 'blood' : 'zh';
-    let found = [], exFound = [], dateFound = null, failed = [], srcEngine = '', errs = [], toPcr = false;
+    let found = [], exFound = [], dateFound = null, failed = [], srcEngine = '', errs = [], toPcr = false, vids = 0;
     const lowMem = low;
     keepAwake(true);
     if (!id) { progMsg('保存草稿…'); pending = { files: files.map(f => ({ blob: new Blob([f], { type: f.type || '' }), name: f.name || '', type: f.type || '' })), auto, tries }; await saveNow(); }
@@ -804,6 +804,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
           const res = await processFile(f, auto, progMsg, mode, 'auto', low);
           added.push({ id: uid(), ...res.att });
           drawPhotos();
+          if (res.video) vids++;
           errs.push(...(res.errs || []));
           if (res.text) {
             let pr = parseOcrText(res.text, items);
@@ -843,13 +844,16 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
         if (pending) { pending.files.shift(); if (!pending.files.length) pending = null; await saveNow(); }
       }
     } finally { setBusy(false); progEnd(); keepAwake(false); lsDel(OCR_RUN); if (pending) { pending = null; saveNow(); } }
-    if (!auto) { setStatus(failed.length ? `<div class="w">失敗：${failed.map(esc).join('、')}</div>` : ''); drawReview(); goStep(2); saveDraft(); return; }
+    if (vids && vids === files.length) toast('影片無法辨識，已存成附件');
+    // v476 只選了影片：不能辨識，照「僅儲存原始報告」一樣直接到下一步，不顯示「辨識完成」
+    if (!auto || (vids && vids === files.length)) { setStatus(failed.length ? `<div class="w">失敗：${failed.map(esc).join('、')}</div>` : auto ? '影片無法辨識，已存成附件。可手動輸入，或直接儲存原始檔案。' : ''); drawReview(); goStep(2); saveDraft(); return; }
     found = [...new Set(found)];
     exFound.forEach(n => foundKeys.add('x:' + n));
     const total = found.length + exFound.length;
     if (dateFound) foundDate = true;
     setDate(dateFound, total > 0);
     let msg = total ? '' : '找不到可辨識的內容，檔案已附上。可手動輸入，或直接儲存原始檔案。';
+    if (vids) { msg += '<div>影片無法辨識，已存成附件。</div>'; toast('影片無法辨識，已存成附件'); }
     if (failed.length) msg += `<div class="w">失敗：${failed.map(esc).join('、')}。可以再選一次重新辨識。</div>`;
     if (toPcr && $('select[name=kind]').value !== 'auto') { $('select[name=kind]').value = 'pcr'; onKind(); msg += '<div>內容像 PCR／傳染病檢驗，類型已改成「PCR／傳染病」，如有錯誤，可於上方修改。</div>'; }
     const fellBack = srcEngine === 'tess' && ocrEngine !== 'tess';

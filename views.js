@@ -109,20 +109,26 @@ async function viewCatForm(id, q = new URLSearchParams()) {
   let pedPhoto = c.pedPhoto instanceof Blob ? c.pedPhoto : null;
   const drawPed = () => {
     const box = $('#pedph'); box.textContent = '';
+    const vid = pedPhoto && isVideoFile(pedPhoto);
     if (pedPhoto) {
-      const im = document.createElement('img'); im.src = URL.createObjectURL(pedPhoto); im.alt = '血統證明';
-      im.onclick = () => openAttachment({ kind: 'image', blob: pedPhoto, name: '血統證明' });
+      const im = document.createElement(vid ? 'video' : 'img'); im.src = URL.createObjectURL(pedPhoto);
+      if (vid) { im.muted = true; im.playsInline = true; im.preload = 'metadata'; } else im.alt = '血統證明';
+      im.onclick = () => openAttachment({ kind: vid ? 'video' : 'image', blob: pedPhoto, name: '血統證明' });
       box.append(im);
     }
-    box.insertAdjacentHTML('beforeend', `<div class="pedbtns"><label class="btn sm tint">${ic('camera', 'ic-s')} 拍照<input type="file" accept="image/*" capture="environment" hidden class="pedf"></label><label class="btn sm tint">${ic('clip', 'ic-s')} 照片或檔案<input type="file" accept="image/*" hidden class="pedf"></label>${pedPhoto ? `<button type="button" class="btn sm tint" id="pedocr">${ic('viewfinder', 'ic-s')} 自動填入</button><button type="button" class="btn sm tint" id="pedx">移除照片</button>` : ''}</div>
+    box.insertAdjacentHTML('beforeend', `<div class="pedbtns"><label class="btn sm tint">${ic('camera', 'ic-s')} ${CAM_LABEL}${camInput('class="pedf"')}</label><label class="btn sm tint">${ic('clip', 'ic-s')} 照片或檔案<input type="file" accept="image/*,video/*" hidden class="pedf"></label>${pedPhoto ? `${vid ? '' : `<button type="button" class="btn sm tint" id="pedocr">${ic('viewfinder', 'ic-s')} 自動填入</button>`}<button type="button" class="btn sm tint" id="pedx">${vid ? '移除影片' : '移除照片'}</button>` : ''}</div>
       <div class="pedst" id="pedst" hidden></div>`);
     $$('.pedf').forEach(inp => inp.onchange = async e => {
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      if (isVideoFile(f)) {   // v476 影片：原檔保存，不能自動填入
+        if (f.size > VIDEO_MAX_MB * 1048576) return alert(`影片太大（${(f.size / 1048576).toFixed(0)} MB），上限 ${VIDEO_MAX_MB} MB。\n請先在「照片」App 裡剪短，或用較低的錄影畫質。`);
+        pedPhoto = new Blob([f], { type: f.type || 'video/quicktime' }); drawPed(); return toast('影片無法辨識，已存成附件');
+      }
       pedPhoto = await compressImage(f, 2400, 0.85); drawPed();
       if (await askConfirm('要從這張證明自動填入資料嗎？\n讀到的資料會先列出來，勾選後才會填入。', { ok: '自動填入', cancel: '不用' })) readPed();
     });
     const po = $('#pedocr'); if (po) po.onclick = readPed;
-    const x = $('#pedx'); if (x) x.onclick = async () => { if (await askConfirm('移除血統證明照片？', { ok: '移除', danger: true })) { pedPhoto = null; drawPed(); } };
+    const x = $('#pedx'); if (x) x.onclick = async () => { if (await askConfirm(isVideoFile(pedPhoto) ? '移除血統證明影片？' : '移除血統證明照片？', { ok: '移除', danger: true })) { pedPhoto = null; drawPed(); } };
   };
   // 從證明照片辨識文字（和報告用同一個辨識引擎），找出欄位後讓使用者勾選填入
   let pedBusy = false;
@@ -278,7 +284,7 @@ async function viewCatInfo(id) {
     ${c.pedigree === 'yes' ? `<div class="sethd">血統證明</div><div class="setlist">
       ${c.pedNo ? kv('證明號碼', c.pedNo) : ''}
       ${PED_FIELDS.filter(([k]) => c[k]).map(([k, l]) => kv(l.replace(/（.*）/, ''), k === 'pedDate' ? fmtDate(c[k]) : c[k])).join('')}
-      ${c.pedPhoto instanceof Blob ? '<div class="setkv"><span>證明照片</span><img class="pedthumb" id="pedthumb" alt="血統證明"></div>' : ''}
+      ${c.pedPhoto instanceof Blob ? `<div class="setkv"><span>${isVideoFile(c.pedPhoto) ? '證明影片' : '證明照片'}</span>${isVideoFile(c.pedPhoto) ? '<video class="pedthumb" id="pedthumb" muted playsinline preload="metadata"></video>' : '<img class="pedthumb" id="pedthumb" alt="血統證明">'}</div>` : ''}
     </div>` : ''}
     <div class="sethd">定期檢查</div>
     <div class="setlist">
@@ -294,7 +300,7 @@ async function viewCatInfo(id) {
   const cp = $('#chipcopy'); if (cp) cp.onclick = async () => {
     try { await navigator.clipboard.writeText(c.chip); toast('已複製晶片號碼'); } catch { prompt('長按複製晶片號碼', c.chip); }
   };
-  const pt = $('#pedthumb'); if (pt) { pt.src = URL.createObjectURL(c.pedPhoto); pt.onclick = () => openAttachment({ kind: 'image', blob: c.pedPhoto, name: '血統證明' }); }
+  const pt = $('#pedthumb'); if (pt) { pt.src = URL.createObjectURL(c.pedPhoto); pt.onclick = () => openAttachment({ kind: isVideoFile(c.pedPhoto) ? 'video' : 'image', blob: c.pedPhoto, name: '血統證明' }); }
 }
 
 /* ---------- 總覽 ---------- */

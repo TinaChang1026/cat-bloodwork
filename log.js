@@ -698,7 +698,7 @@ function openSymEditor(done) {
   };
 }
 
-// 記了紀錄時，這隻貓（或共用）有對得上、快到期的定期事項，問要不要一起已完成（v209；v324 所有類型都問）：
+// 記了紀錄時，這隻貓（或共用）有對得上的定期事項（v476 起不限快到期），問要不要一起已完成（v209；v324 所有類型都問）：
 // 點藥↔點藥事項、用藥↔名稱有藥的事項，其他看名稱：紀錄的標題或清潔項目和事項名稱相同或互相包含（例如清潔「全盆換砂」↔ 事項「全盆換砂」）
 function careMatch(s, e) {
   if (e.type === 'deworm') return careIsDrop(s);
@@ -713,13 +713,12 @@ async function askCareDone(e) {
     if (!isCare(s) || careOff(s) || !careFor(s, e.catId) || !careMatch(s, e)) return false;
     const ct = careToday(s);
     if (ct) return e.date === today() && ct.done < ct.times.length;
-    const nx = nextCycle(s);
-    return nx && daysBetween(today(), nx) <= 3 && (!s.lastDone || s.lastDone < e.date);
+    return !s.lastDone || s.lastDone < e.date;   // v476 不管還有幾天到期都問（原本只問 3 天內到期的）
   });
   for (const s of list) {
     const ct = careToday(s);
     const msg = ct ? `定期事項的「${s.name}」今天已完成 ${ct.done} / ${ct.times.length} 次，要把這次算進去嗎？`
-      : `定期事項的「${s.name}」${vaxDueTxt(nextCycle(s)).replace('就是今天', '今天到期')}，要一起標記為已完成嗎？\n${s.sched === 'plan' ? '下次照原定排程。' : `下次會從 ${sDate(e.date)} 開始算。`}`;
+      : `定期事項的「${s.name}」${nextCycle(s) ? vaxDueTxt(nextCycle(s)).replace('就是今天', '今天到期') + '，' : ''}要一起標記為已完成嗎？\n${s.sched === 'plan' ? '下次照原定排程。' : `下次會從 ${sDate(e.date)} 開始算。`}`;
     if (!await askConfirm(msg, { ok: '已完成', cancel: '不用' })) continue;
     const cur = await dbGet('supplies', s.id);
     if (!cur) continue;
