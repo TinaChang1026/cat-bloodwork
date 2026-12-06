@@ -2344,3 +2344,7 @@ textarea.note1 { min-height: 0; }
 .ctag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 2px; border-radius: 999px; background: var(--icon-bg); color: var(--accent-ink); font-size: 13px; font-weight: 400; -webkit-text-stroke-width: 0; line-height: 18px; white-space: nowrap; }
 .ctag .avatar { font-size: 10px !important; }
 .ctag.sh { padding: 2px 8px; background: color-mix(in srgb, var(--text-2) 14%, transparent); color: var(--text-2); }
+
+/* v354 新增報告的「拍照｜照片或檔案」改成和附件欄一樣的虛線框、白底藍字（原本藍底太大太搶眼） */
+.pickrow .btn.dpick { background: none; border: 1.5px dashed var(--line); color: var(--accent); padding: 12px 4px; gap: 4px; font-size: 15px; font-weight: 400; -webkit-text-stroke-width: 0; box-shadow: none; }
+.pickrow .btn.dpick .ic { width: 24px; height: 24px; }
