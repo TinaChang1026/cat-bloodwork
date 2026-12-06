@@ -1186,8 +1186,8 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
       <button type="button" class="linkbtn" id="badd">＋ 再加一批</button>
       <input type="hidden" name="expiry" value="${esc(s.expiry || '')}">
       <div class="frow" id="btotal"><span>合計</span><b id="btot"></b></div>
-      <div class="frow"><span>庫存單位</span><input type="hidden" name="unit" value="${esc(s.unit || '')}">
-        <span class="uwrap"><span class="ucust" id="ucust" hidden><input id="ucin" maxlength="6" autocomplete="off" aria-label="自訂單位"></span><label class="fpill upill"><span id="uval"></span>${ic('chev', 'ic-s')}<select id="usel" aria-label="庫存單位"></select></label></span></div>
+      <input type="hidden" name="unit" value="${esc(s.unit || '')}">
+      <div hidden id="upark"><span class="uwrap" id="uwrap"><span class="ucust" id="ucust" hidden><input id="ucin" maxlength="6" autocomplete="off" aria-label="自訂單位"></span><label class="fpill upill"><span id="uval"></span>${ic('chev', 'ic-s')}<select id="usel" aria-label="庫存單位"></select></label></span></div>
     </div>
     <div class="flabel">補貨提醒</div>
     <div class="card lowpick">
@@ -1233,13 +1233,14 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   let lowByTouched = false;
   let prevCat = supplyCat(s.cat), catLowTouched = false, brandLowTouched = false, prevBK = '';
   // 分批列：數量＋有效期限；沒填數量的列不算（全部沒填＝不記庫存）
-  const bRow = b => `<div class="brow"><div class="fstep" data-b><button type="button" data-d="-1" aria-label="減少">−</button>
-      <input name="bq" inputmode="decimal" value="${b.qty ?? ''}" placeholder="不記" aria-label="數量"><span class="u">${esc(el('unit')?.value ?? s.unit ?? '')}</span>
-      <button type="button" data-d="1" aria-label="增加">＋</button></div>
-    <div class="bexp"><input type="date" name="be" value="${esc(b.expiry || '')}" aria-label="有效期限"><button type="button" class="bdel" aria-label="刪除這批">${ic('trash')}</button></div>
+  // v367 每一批兩列：「數量　− N ＋　單位」、「有效期限」；單位選單在第一批，其他批顯示單位文字（同寬，加減按鈕對齊）
+  const bRow = b => `<div class="brow"><div class="bln"><span class="bk">數量</span><div class="bqr"><div class="fstep" data-b><button type="button" data-d="-1" aria-label="減少">−</button>
+      <input name="bq" inputmode="decimal" value="${b.qty ?? ''}" placeholder="不記" aria-label="數量">
+      <button type="button" data-d="1" aria-label="增加">＋</button></div><span class="uslot"></span></div></div>
+    <div class="bln"><span class="bk">有效期限</span><div class="bexp"><input type="date" name="be" value="${esc(b.expiry || '')}" aria-label="有效期限"><button type="button" class="bdel" aria-label="刪除這批">${ic('trash')}</button></div></div>
     <div class="bnote"></div></div>`;
   const bl0 = numOf(s.stock) == null ? [{ qty: '', expiry: s.expiry || '' }] : batchesOf(s).length ? batchesOf(s) : [{ qty: 0, expiry: '' }];
-  $('#blist').innerHTML = `<div class="bhead"><span>數量</span><span>有效期限</span></div>` + bl0.map(bRow).join('');
+  $('#blist').innerHTML = bl0.map(bRow).join('');
   const bRows = () => $$('#blist .brow', f).map(r => ({ r, qty: numOrNull(r.querySelector('[name=bq]').value.trim()), expiry: r.querySelector('[name=be]').value }));
   const syncBatches = () => {
     const rows = bRows(), has = rows.filter(x => x.qty > 0).sort(byExp), unit = el('unit').value.trim();
@@ -1249,6 +1250,8 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
       n.className = 'bnote' + (t ? ' ' + (t.cls || t.lv) : ''); n.textContent = t ? t.text : '';
       x.r.querySelector('.bdel').hidden = rows.length < 2;
     });
+    rows.forEach((x, i) => { const u = x.r.querySelector('.uslot'); if (i === 0) { if (!u.contains($('#uwrap'))) { u.textContent = ''; u.appendChild($('#uwrap')); } } else u.textContent = unit; });
+    $('#badd').textContent = rows.length < 2 ? '＋ 再加一批（不同效期）' : '＋ 再加一批';
     $('#btotal').hidden = rows.length < 2;
     $('#btot').textContent = `${fmtNum(rows.reduce((n, x) => n + (x.qty > 0 ? x.qty : 0), 0))} ${unit}`;
   };
@@ -1257,7 +1260,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     if (!b) return;
     const row = b.closest('.brow');
     if (b.dataset.d) { const i = row.querySelector('[name=bq]'); i.value = fmtNum(Math.max(0, (numOf(i.value) ?? 0) + +b.dataset.d)); }
-    if (b.classList.contains('bdel')) row.parentNode.removeChild(row);
+    if (b.classList.contains('bdel')) { if (row.contains($('#uwrap'))) $('#upark').appendChild($('#uwrap')); row.parentNode.removeChild(row); }
     sync();
   });
   $('#badd').onclick = () => { $('#blist').insertAdjacentHTML('beforeend', bRow({ qty: 1, expiry: '' })); sync(); };

@@ -2385,3 +2385,20 @@ textarea.note1 { min-height: 0; }
 .ucust input { width: 84px; height: 36px; padding: 0 10px; text-align: center; border-radius: 10px; font-size: 16px; }
 .upill.uonly { min-width: 36px; width: 36px; padding: 0; }
 .upill #uval[hidden] { display: none; }
+
+/* v367 編輯用品的庫存：每一批「數量＋單位」一列、「有效期限」一列；只有一批時最簡單，多批時每批同樣兩列、加減按鈕對齊 */
+#blist .brow { display: block; padding: 2px 0 4px; }
+#blist .brow + .brow { border-top: 1px solid var(--line); padding-top: 6px; }
+.bln { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; }
+.bln + .bln { border-top: 1px solid var(--line); }
+.bln .bk { font-size: 16px; flex: none; }
+.bqr { display: flex; align-items: center; gap: 8px; }
+.uslot { flex: none; width: 88px; display: flex; justify-content: center; align-items: center; font-size: 15px; color: var(--text-2); }
+.uslot .upill { min-width: 0; }
+.uslot .ucust input { width: 46px; padding: 0 6px; }
+.bln .bexp { flex: 1; justify-content: flex-end; }
+#blist .bnote:empty { display: none; }
+#blist .bnote { margin: -2px 0 6px; text-align: right; }
+#btotal { border-top: 1px solid var(--line); }
+#badd { border-top: 1px solid var(--line); width: 100%; justify-content: flex-start; }
+#blist .brow:first-child { border-top: 0; padding-top: 0; }
