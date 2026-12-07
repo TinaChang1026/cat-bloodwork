@@ -216,10 +216,12 @@ const EM_BLOCKS = {
     const p = PREFS.supPrefs;
     return { html: emBlk('parcel', '庫存', emRow('快過期提醒', emSeg('data-emed', [[7, '7 天'], [14, '14 天'], [30, '30 天'], [60, '60 天']], p.expDays))
       + emRow('排列順序', emSeg('data-emso', [['status', '狀態'], ['name', '名稱'], ['expiry', '效期'], ['stock', '庫存']], p.sort))
+      + emRow('開封中顏色', emSeg('data-emoc', [['blue', '整行藍'], ['label', '部分藍'], ['gray', '灰色']], p.openColor || 'blue'))
       + emLink('庫存類別', `href="#/supplies/cats?from=${here}"`) + emLink('品牌、商品與標籤', `href="#/supplies/names?from=${here}"`) + emLink('規格單位', 'href="#" id="emunits"')),
       wire() {
         emPick('data-emed', async v => { await savePref('supPrefs', { expDays: +v }); await emRerender(); });
         emPick('data-emso', async v => { await savePref('supPrefs', { sort: v }); await emRerender(); });
+        emPick('data-emoc', async v => { await savePref('supPrefs', { openColor: v }); await emRerender(); });   // v523
         $('#emunits').onclick = e => { e.preventDefault(); openUnitCats(); };
       } };
   },

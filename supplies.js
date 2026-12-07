@@ -601,7 +601,7 @@ function stockRow(s, catsById, ttot = {}, btot = {}) {
     const stOf = (e, i) => st.filter(x => isOpenSt(x) ? e === openKey : i === 0);
     return bgs.map(([e, q], i) => {
       const cnt = new Map(); (per[e] || []).forEach(o => { const t = openLeftTxt(s, o); cnt.set(t, (cnt.get(t) || 0) + 1); });
-      const opn = [...cnt.entries()].map(([t, n]) => `<div class="muted small">${seg([`開封中 ${fmtNum(n)} ${esc(unit)}`, t])}</div>`).join('');
+      const opn = [...cnt.entries()].map(([t, n]) => `<div class="muted small opl ${openColorCls()}">${seg([`開封中 ${fmtNum(n)} ${esc(unit)}`, t])}</div>`).join('');
       const m2 = seg([meta, e ? `效期 ${sDate(e)}` : '']);
       return `<div class="sup srow stk scard" data-id="${s.id}" data-exp="${esc(e)}">
     <a class="supmain" href="#/supply/${s.id}/edit">${supIcon(s)}
@@ -624,6 +624,8 @@ function stockRow(s, catsById, ttot = {}, btot = {}) {
   </div>`;
 }
 
+// v523 卡片「開封中」那一行的顏色（使用者選整行藍色當預設，庫存頁編輯模式可改）：blue 整行藍色／label 只有「開封中 N 包」藍色／gray 灰色
+const openColorCls = () => 'oc-' + ((typeof PREFS !== 'undefined' && PREFS.supPrefs?.openColor) || 'blue');
 // 同一個效期合併成一批，依效期排序（沒有效期的放最後）：[[效期, 數量], …]
 function batchGroups(s) {
   const m = new Map();
@@ -644,7 +646,7 @@ function stockBatchLines(s, unit) {
   if (!isDone(s)) opensOf(s).forEach(o => { const k = keys.includes(o.exp) ? o.exp : keys[0] ?? ''; (per[k] = per[k] || []).push(o); });
   const seg = a => a.map(x => `<span class="mseg">${x}</span>`).join(' · ');
   const opensOfKey = (k, sub = true) => { const c = new Map(); (per[k] || []).sort((a, b) => a.d.localeCompare(b.d)).forEach(o => { const t = openLeftTxt(s, o); c.set(t, (c.get(t) || 0) + 1); });
-    return [...c.entries()].map(([t, n]) => `<div class="muted small${sub ? ' bopen' : ''}">${sub ? '<i>•</i>' : ''}${seg([`開封中 ${fmtNum(n)} ${esc(unit)}`, t])}</div>`).join(''); };
+    return [...c.entries()].map(([t, n]) => `<div class="muted small opl ${openColorCls()}${sub ? ' bopen' : ''}">${sub ? '<i>•</i>' : ''}${seg([`開封中 ${fmtNum(n)} ${esc(unit)}`, t])}</div>`).join(''); };
   const showBatch = gs.length > 1 || (gs.length === 1 && gs[0][0]);   // 只有一批又沒有效期：不用寫數量（右邊就有）
   if (!gs.length) return opensOfKey('', false);
   return gs.map(([e, q]) => (showBatch ? `<div class="muted small bline">${seg([`${fmtNum(q)} ${esc(unit)}`, e ? `效期 ${sDate(e)}` : '沒有效期'])}</div>` : '') + opensOfKey(e, !!showBatch)).join('');
