@@ -1557,7 +1557,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   const drawOpens = () => {
     const box = $('#oplist'); if (!box) return;
     box.innerHTML = eOpens.map((o, i) => `<div class="opc" data-i="${i}">
-      <div class="oprow ophd" data-d="${esc(o.d)}"><span class="opht"><b>第 ${i + 1} 包</b><span class="oprv"></span></span><button type="button" class="opdel" aria-label="刪除第 ${i + 1} 包">刪除</button></div>
+      <div class="frow daterow oprow ophd" data-d="${esc(o.d)}"><span>第 ${i + 1} 包</span><div class="dwrap"><span class="oprv"></span><button type="button" class="opdel" aria-label="刪除第 ${i + 1} 包">刪除</button></div></div>
       <div class="frow daterow"><span>開封日期</span><div class="dwrap"><input type="date" name="opd${i}" value="${esc(o.d)}" max="${today()}" required aria-label="開封日期"><button type="button" class="dclr" data-clr="opd${i}" tabindex="-1">清除</button></div></div>
       <div class="frow"><span>備註</span><input name="opn${i}" class="wide" value="${esc(o.note || '')}" autocomplete="off" aria-label="備註"></div></div>`).join('');
     el('openedAt').value = eOpens.map(o => o.d).filter(Boolean).sort()[0] || ''; f.dataset.nop = eOpens.length;
