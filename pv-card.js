@@ -5,7 +5,7 @@
    示範資料改成使用者手機上的量：名稱很長、有兩三批效期（其中兩批同一天）、有開封。只改畫面，不改正式資料。 */
 (() => {
   const wait = ms => new Promise(r => setTimeout(r, ms));
-  const VERS = [['0', '目前'], ['A', 'A 每種效期一行'], ['B', 'B 效期小表格'], ['C', 'C 品牌接名稱'], ['D', 'D 效期寫在數量旁'], ['E', 'E 你的寫法（每批＋開封）'], ['F', 'F 規格只寫一次＋開封縮排']];
+  const VERS = [['0', '目前'], ['A', 'A 每種效期一行'], ['B', 'B 效期小表格'], ['C', 'C 品牌接名稱'], ['D', 'D 效期寫在數量旁'], ['E', 'E 你的寫法（每批＋開封）'], ['F', 'F 規格只寫一次＋開封縮排'], ['F1', 'F1 開封前面加 ·'], ['F2', 'F2 開封前面加 •']];
   const NOTE = {
     0: '目前：好幾批時只寫「最早過期」，規格、效期、補貨門檻擠在同一段',
     A: 'A：品牌｜名稱｜規格・貓咪｜每種效期一行「2027/01/16 到期 · 1 包」（同一天合併）｜開封，每行都很短',
@@ -14,6 +14,8 @@
     D: 'D：同 A，但效期行寫「1 包 2027/01/16」，數量放前面',
     E: 'E：你的寫法，每一批「1.5 kg，2 包，效期：日期」，這一批開封的包放在正下方',
     F: 'F：同 E，但規格只在最上面寫一次，開封那行往右縮，看得出屬於上面那一批',
+    F1: 'F1：F＋開封那行前面加「·」',
+    F2: 'F2：F＋開封那行前面加「•」',
   };
   let V = 'A', SUP = {}, CATS = {};
   const T = today();
@@ -47,7 +49,7 @@
     .pvl{white-space:nowrap}
     .pvbt{display:grid;grid-template-columns:auto auto 1fr;column-gap:8px;font-size:13px;color:var(--text-2);line-height:1.45}
     .pvbt > :nth-child(3n){text-align:left}
-    .pvbn .sbrand{display:inline;margin-right:4px}.pvin{padding-left:14px}`;
+    .pvbn .sbrand{display:inline;margin-right:4px}.pvin{padding-left:14px}.pvdot{font-style:normal;display:inline-block;width:12px;margin-left:-2px}`;
 
   // 同一天到期的合併
   const expGroups = s => {
@@ -63,16 +65,17 @@
     const bad = n.querySelector('.sbad')?.outerHTML || '';
     const tags = tagsOf(s).map(t => `<span class="stag">${esc(t)}</span>`).join(' ');
     const g = expGroups(s).filter(([e]) => e || expGroups(s).length > 1);
-    if (V === 'E' || V === 'F') {
+    const FV = /^F/.test(V);
+    if (V === 'E' || FV) {
       const gs = expGroups(s), keys = gs.map(x => x[0]), per = {};
       opensOf(s).forEach(o => { const k = keys.includes(o.exp) ? o.exp : keys[0]; (per[k] = per[k] || []).push(o); });
       const spec = specTxt(s);
-      let h = V === 'F' ? ([spec, esc(cats)].filter(Boolean).length ? line([spec, esc(cats)].filter(Boolean).join(' · ')) : '') : (cats ? line(esc(cats)) : '');
+      let h = FV ? ([spec, esc(cats)].filter(Boolean).length ? line([spec, esc(cats)].filter(Boolean).join(' · ')) : '') : (cats ? line(esc(cats)) : '');
       gs.forEach(([e, q]) => {
-        h += V === 'E' ? line([spec, `${fmtNum(q)} ${esc(unit)}`, e ? `效期：${sDate(e)}` : ''].filter(Boolean).join('，'))
+        h += !FV ? line([spec, `${fmtNum(q)} ${esc(unit)}`, e ? `效期：${sDate(e)}` : ''].filter(Boolean).join('，'))
           : line([`${fmtNum(q)} ${esc(unit)}`, e ? `效期 ${sDate(e)}` : '沒有效期'].join(' · '));
         const m = new Map(); (per[e] || []).forEach(o => { const t = openLeftTxt(s, o); m.set(t, (m.get(t) || 0) + 1); });
-        [...m.entries()].forEach(([t, n]) => { h += `<div class="muted small pvl${V === 'F' ? ' pvin' : ''}">${V === 'E' ? `開封中 ${n} ${esc(unit)}，${t}` : `開封中 ${n} ${esc(unit)} · ${t}`}</div>`; });
+        [...m.entries()].forEach(([t, n]) => { h += `<div class="muted small pvl${FV ? ' pvin' : ''}">${V === 'F1' ? '<i class="pvdot">·</i>' : V === 'F2' ? '<i class="pvdot">•</i>' : ''}${!FV ? `開封中 ${n} ${esc(unit)}，${t}` : `開封中 ${n} ${esc(unit)} · ${t}`}</div>`; });
       });
       n.innerHTML = (V === 'C' ? '' : `${brand ? `<div class="sbrand">${esc(brand)}</div>` : ''}<b>${esc(name)}</b>`) + (tags ? `<div class="muted small">${tags}</div>` : '') + h + bad;
       return;
