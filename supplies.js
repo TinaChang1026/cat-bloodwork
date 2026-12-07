@@ -504,7 +504,7 @@ function brandTotals(all, brandLow) {
   }
   return out;
 }
-const lowMsg = (name, t) => `${name}合計剩 ${fmtNum(t.total)} ${t.unit}，該補貨囉！`;
+const lowMsg = (name, t) => `${name}合計剩 ${fmtNum(t.total)} ${t.unit}，該補貨`;
 // 警告一律用同一種小標籤（v159）：該補貨＝黃色＋警示圖示、快到期與過期＝紅色＋時鐘／警示（v162 快到期改紅色）
 const lowBadge = (name, t) => `<span class="badge warn">${icOf('warn', 'ic-s')} ${esc(lowMsg(name, t))}</span>`;
 function catTotals(all, catLow) {
@@ -550,7 +550,7 @@ function supplyStatus(s) {
   }
   const low = numOrNull(s.lowAt);
   if (lowByOf(s) === 'item' && low != null && stock != null && stock <= low && !(usedUp && !care))
-    out.push({ lv: 'warn', icon: 'warn', text: stock <= 0 ? (care ? '備品已用完，該補貨囉！' : '已用完，該補貨囉！') : `庫存剩 ${fmtNum(stock)} ${s.unit || (care ? '' : supplyCat(s.cat).unit)}，該補貨囉！` });
+    out.push({ lv: 'warn', icon: 'warn', text: stock <= 0 ? (care ? '備品已用完，該補貨' : '已用完，該補貨') : `${!care && batchGroups(s).length > 1 ? '這款剩' : '剩'} ${fmtNum(stock)} ${s.unit || (care ? '' : supplyCat(s.cat).unit)}，該補貨` });
   return out;
 }
 const worstLv = s => Math.min(9, ...supplyStatus(s).map(x => LV_ORDER[x.lv]));
@@ -745,7 +745,9 @@ async function viewSupplies(q) {
       items.sort(so === 'name' ? byName : so === 'expiry' ? (a, b) => (a.expiry || '9999').localeCompare(b.expiry || '9999') || byName(a, b)
         : so === 'stock' ? (a, b) => (numOf(a.stock) ?? 1e9) - (numOf(b.stock) ?? 1e9) || byName(a, b) : (a, b) => worstLv(a) - worstLv(b) || byName(a, b));
       // v238 類別名稱放進卡片第一列（使用者選 D）；v187：類別標題一律只寫「共 N 項」（使用者指定，不再寫合計包數與門檻；不足時下方黃色警告照常）
-      const head = items.length ? `共 ${items.length} 項` : '';  // v243：都用完時不寫「共 0 項」
+      // v523 使用者選 PW：同一類單位都一樣時寫總數量「共 N 包」，單位不一樣（或有沒記數量的）才寫「共 N 項」
+      const us = new Set(items.map(s => s.unit || c.unit)), allNum = items.every(s => numOf(s.stock) != null);
+      const head = !items.length ? '' : us.size === 1 && allNum ? `共 ${fmtNum(items.reduce((n, s) => n + numOf(s.stock), 0))} ${[...us][0]}` : `共 ${items.length} 項`;  // v243：都用完時不寫「共 0 項」
       // v243：拿掉品牌合計列（看起來像另一個分類、數字和類別重複）；品牌合計不足時顯示在該品牌的物品卡片上，那個品牌沒有顯示中的物品（都用完了）才放在類別名稱後面
       const bHead = bl.filter(b => b.isLow && !items.some(s => !isDone(s) && brandOf(s) === b.key)).map(b => `<span class="sgwarn">${lowBadge(b.name.slice(0, -c.label.length - 1), b)}</span>`).join('');
       // v252：類別名稱回到卡片外（「飼料（共 6 項）」），每個物品各自一張卡片（使用者給的目標圖）
@@ -907,7 +909,7 @@ async function lowToast(s, { catLow, tagLow, brandLow } = {}) {
   const all = await dbAll('supplies');
   if (lowByOf(s) === 'cat') {
     const t = catTotals(all, catLow || await getCatLow())[s.cat];
-    if (t && t.isLow) toast(`${supplyCat(s.cat).label}合計剩 ${fmtNum(t.total)} ${t.unit}，該補貨囉！`);
+    if (t && t.isLow) toast(`${supplyCat(s.cat).label}合計剩 ${fmtNum(t.total)} ${t.unit}，該補貨`);
   }
   if (remTags(s).length) {
     const tt = tagTotals(all, tagLow || await getTagLow()), lows = remTags(s).filter(k => tt[k]?.isLow);
@@ -1063,7 +1065,7 @@ async function openCareDone(s, after) {
     if (useOwn) msg += `，備品剩 ${fmtNum(cur.stock)} ${cur.unit || ''}`;
     if (ck && used.length) {
       const t = catTotals(await dbAll('supplies'), catLow)[ck];
-      if (t && t.isLow) msg += `；${supplyCat(ck).label}合計剩 ${fmtNum(t.total)} ${t.unit}，該補貨囉！`;
+      if (t && t.isLow) msg += `；${supplyCat(ck).label}合計剩 ${fmtNum(t.total)} ${t.unit}，該補貨`;
       const after2 = await dbAll('supplies'), tt = tagTotals(after2, await getTagLow());
       [...new Set(used.flatMap(u => remTags(after2.find(x => x.id === u.id) || {})))].forEach(k => { if (tt[k]?.isLow) msg += '；' + lowMsg(k, tt[k]); });
       const bt = brandTotals(after2, await getBrandLow());
