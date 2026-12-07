@@ -35,7 +35,7 @@
   await E('m1', 'med', D(-1), { time: '21:00', title: '降磷劑', dose: '1/4 顆' });
   await E('t1', 'teeth', D(-1), { time: '22:00' });
   await E('a1', 'symptom', D(-2), { time: '20:00', tags: ['癲癇發作'], dur: '不到1分鐘', recover: '很快恢復', severity: '輕微' });
-  await E('a2', 'symptom', D(-6), { time: '18:00', tags: ['嘔吐'], vomit: 2, severity: '輕微' });
+  await E('a2', 'symptom', D(-6), { time: '18:00', tags: ['嘔吐'], count: 2, vomit: '白色泡沫', severity: '輕微' });
   await dbPut('events', { id: 'w3', catId: 'c2', type: 'weight', date: D(0), time: '09:15', title: '', tags: [], note: '', value: 4.2 });
   await dbPut('events', { id: 'v2', catId: 'c2', type: 'visit', date: D(-4), time: '19:30', clinic: '成功動物醫院', title: '健康檢查', tags: [], note: '' });
   await E('dw', 'deworm', D(-20), { time: '10:00', vaxItem: 'dewormOut', route: '點在皮膚上', nextDate: D(10) });

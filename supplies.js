@@ -1167,7 +1167,7 @@ function wireForm(f, sync0) {
     const inp = b.parentElement.querySelector('input'), step = +b.parentElement.dataset.step;
     inp.value = fmtNum(Math.max(0, (numOf(inp.value) ?? 0) + step * +b.dataset.d)); sync();
   });
-  $$('.dclr', f).forEach(b => b.onclick = () => { f.elements.namedItem(b.dataset.clr).value = ''; sync(); });
+  $$('.dclr', f).forEach(b => b.onclick = () => { const t = b.dataset.clr && f.elements.namedItem(b.dataset.clr); if (!t) return; t.value = ''; sync(); });   // v524 必填日期的清除（沒有 data-clr，只保留位置）按了不再出錯
   updSums(f);
 }
 function wirePhoto(get, set, iconOf) {
