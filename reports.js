@@ -185,10 +185,7 @@ async function tabReports(ctx, q) {
           return `<a class="note warnnote rdupnote" href="#/dups">${ic('alert', 'ic-s')}<span>${[nd && `有 ${nd} 組報告可能重複`, nk && `${nk} 份報告的類型可能不對`].filter(Boolean).join('、')}，點這裡查看與整理</span><span class="chev">›</span></a>`;
         })()}<div class="rfilter">
           <input type="hidden" id="rq" value="">
-          <div class="filt3 rfilt">
-            <label><span>類型</span><select id="rk"><option value="">全部</option>${kinds.map(k => `<option value="${k.k}">${k.label}</option>`).join('')}</select></label>
-            <label><span>結果</span><select id="rabn"><option value="">全部</option><option value="1">只看異常</option></select></label>
-          </div>
+          <div class="filters supfilt rfpills">${fpill('全部類型', `<select id="rk" aria-label="類型"><option value="">全部類型</option>${kinds.map(k => `<option value="${k.k}">${k.label}</option>`).join('')}</select>`)}${fpill('全部結果', `<select id="rabn" aria-label="結果"><option value="">全部結果</option><option value="1">只看異常</option></select>`)}</div>
         </div>
         <div class="rlist">${cards}</div>${desc.filter(hasData).length > 1 ? `<a class="cmplink" id="cmplink" href="${catURL(id, { tab: 'reports', view: 'all' })}">${ic('table', 'ic-s')}歷次比較 ›</a>` : ''}<div class="empty" id="rnone" hidden style="padding:20px">沒有符合的報告</div>`,
       after() {
@@ -209,8 +206,10 @@ async function tabReports(ctx, q) {
         // 剛存好的新報告：捲到那一張並閃一下（v195）
         const hl = window._hlReport && $(`.rcard[data-id="${CSS.escape(window._hlReport)}"]`); window._hlReport = null;
         if (hl) { hl.classList.add('hlnew'); setTimeout(() => hl.scrollIntoView({ block: 'center' }), 80); setTimeout(() => hl.classList.remove('hlnew'), 2600); }
-        $('#rk').onchange = e => { kind = e.target.value; apply(); };
-        $('#rabn').onchange = e => { abn = e.target.value === '1'; apply(); };
+        // v494 篩選改成和庫存頁一樣的膠囊下拉（使用者要求）：選了不是「全部」時外框變藍
+        const pillSet = sel => { const l = sel.closest('.fpill'); l.querySelector('span').textContent = sel.selectedOptions[0]?.text || ''; l.classList.toggle('on', !!sel.value); };
+        $('#rk').onchange = e => { kind = e.target.value; pillSet(e.target); apply(); };
+        $('#rabn').onchange = e => { abn = e.target.value === '1'; pillSet(e.target); apply(); };
         // 向左滑出現刪除（v220，參考 LINE 留言）
         wireSwipeDel($('.rlist'), async rid => {
           const r = desc.find(x => x.id === rid);

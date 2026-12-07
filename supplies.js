@@ -865,7 +865,7 @@ function openNextOpen(s, after) {
   requestAnimationFrame(() => ov.classList.add('on'));
   const f = ov.querySelector('form'), el = n => f.elements.namedItem(n), close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
   const sync = () => { $$('.dclr', f).forEach(b => { b.hidden = true; }); f.querySelector('.cbar .primary').disabled = !el('openedAt').value; };   // v484 必填日期不給清除（保留位置）
-  $$('.dclr', f).forEach(b => b.onclick = () => { el(b.dataset.clr).value = ''; sync(); });
+  // v495 必填日期：清除照樣顯示，按了沒反應（不接清除）
   f.addEventListener('input', sync); f.addEventListener('change', sync); sync();
   ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-a=cancel]')) close(); });
   f.onsubmit = async e => {
@@ -1151,7 +1151,7 @@ function updSums(f) {
   if ($('#sum-buy')) {
     const price = numOf(v('price')), qty = numOf(v('qtyBought')), u = v('unit');
     put('sum-buy', [v('date') ? sDate(v('date')) : '', price != null ? `$${fmtNum(price)}` : '', v('store')].filter(Boolean).join(' · ') || '無');
-    $('#unitp').textContent = price != null && qty > 0 ? `${fmtNum(Math.round(price / qty * 10) / 10)} 元／${u || '個'}` : '無';   // v472 算不出來寫「無」
+    $('#unitp').textContent = price != null && qty > 0 ? fmtNum(Math.round(price / qty * 10) / 10) : '';   // v495 對齊 B：框＋元，算不出來留空白（使用者要求）
   }
   if ($('#sum-who')) {
     const some = f.querySelector('input[name=catScope]:checked')?.value === 'some';
@@ -1313,7 +1313,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
       ${dateRow('購買日期', 'date', s.date)}
       <div class="frow"><span>購買數量</span>${stepperHTML('qtyBought', s.qtyBought ?? 1, s.unit, { label: '購買數量' })}</div>
       <div class="frow"><span>購買總金額</span><input name="price" inputmode="decimal" value="${s.price ?? ''}" class="short" aria-label="購買總金額"><span class="u pru">元</span></div>
-      <div class="frow"><span>平均單價</span><span class="muted" id="unitp">無</span></div>
+      <div class="frow"><span>平均單價</span><span class="ubox" id="unitp"></span><span class="u pru">元</span></div>
       <div class="frow"><span>購買通路</span><input name="store" class="wide" data-hist="store" value="${esc(s.store || '')}" aria-label="購買通路"></div>
       ${(s.buys || []).length ? `<div class="buys"><div class="muted small">補貨紀錄</div>${s.buys.slice(-10).reverse().map(b =>
         `<div class="buy"><span>${sDate(b.date || b.at || '')}</span><span>${fmtNum(b.qty)} ${esc(s.unit || '')}${b.expiry ? ` · 效期 ${sDate(b.expiry)}` : ''}</span><span>${[b.price != null ? '$' + fmtNum(b.price) : '', esc(b.store || '')].filter(Boolean).join(' · ')}</span></div>`).join('')}</div>` : ''}
@@ -1662,7 +1662,7 @@ function careForm(s, isNew, cats, q) {
         <div class="frow" style="margin-top:8px"><span>每天幾次</span>${stepperHTML('perDay', careTimes(s)?.length || 2, '次', { label: '每天次數', fixed: 1 })}</div>
         <div class="ctimes" id="ctimes"></div>
       </div>
-      <div class="frow daterow"><span>上次執行的日期</span><div class="dwrap"><input type="date" name="lastDone" value="${esc(s.lastDone || today())}" max="${today()}"><button type="button" class="dclr" style="visibility:hidden" tabindex="-1" aria-hidden="true">清除</button></div></div>
+      <div class="frow daterow"><span>上次執行</span><div class="dwrap"><input type="date" name="lastDone" value="${esc(s.lastDone || today())}" max="${today()}"><button type="button" class="dclr" tabindex="-1" aria-hidden="true">清除</button></div></div>
       <div class="preview" id="cycprev"></div>
     </div>
     <div class="card" style="margin-top:12px">

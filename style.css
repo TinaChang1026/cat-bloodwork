@@ -3305,3 +3305,34 @@ form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄�
 .cd2 #usehint { margin-top: 8px; }
 .cd2 .field textarea { background: var(--surface); }
 .cd2 .xrow input[type=date]::-webkit-calendar-picker-indicator { display: none; }
+
+/* v495 對齊 B（使用者從 pv=row 選 B）：用品相關的「名稱｜控制項」列控制項欄一律 220px＝格子 148＋最右小欄 72（左邊留 8）；
+   最右小欄上下同一欄放 包／天／元／清除；清除一律顯示（沒填時按了沒反應）；平均單價改成框＋元，算不出來留空白 */
+.rstock .frow { grid-template-columns: minmax(0, 1fr) 148px 64px; }
+.rstock .frow > .fstep { grid-template-columns: 36px minmax(0, 1fr) 36px 72px; }
+.rstock .frow > .fstep > button { width: 36px; height: 36px; }
+.rstock .daterow > .dwrap, .supf .card:not(.bcard) .daterow > .dwrap { grid-column: 2 / 4; display: grid; grid-template-columns: 148px 72px; column-gap: 0; width: 100%; max-width: none; position: static; }
+.rstock .daterow > .dwrap .sdw, .rstock .daterow > .dwrap input[type=date],
+.supf .card:not(.bcard) .daterow > .dwrap .sdw, .supf .card:not(.bcard) .daterow > .dwrap input[type=date] { width: 148px; max-width: 148px; min-width: 0; height: 44px; box-sizing: border-box; margin: 0; }
+.rstock .daterow .dwrap .dclr, .rstock .daterow .dwrap .dclr[hidden],
+.supf .card:not(.bcard) .daterow .dwrap .dclr, .supf .card:not(.bcard) .daterow .dwrap .dclr[hidden] { position: static; display: block !important; visibility: visible !important; width: auto; height: 44px; padding: 0 0 0 8px; text-align: center; font-size: 14px; }
+.rstock .daterow .dwrap .sdw .sdv, .supf .card:not(.bcard) .daterow .dwrap .sdw .sdv { padding: 0 12px; }
+.supf .card:not(.bcard) .frow > #unitp.ubox { grid-column: 2; display: flex; align-items: center; justify-content: center; height: 44px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 12px; font-size: 16px; color: var(--text); font-variant-numeric: tabular-nums; }
+.rstock .frow > .fstep > .u { width: 100%; box-sizing: border-box; }
+/* v495 定期事項表單（多久一次、上次執行的日期、結束日期）也照 B：格子 148＋最右小欄 72 */
+.sform:not(.supf) .card .frow { display: grid; grid-template-columns: minmax(0, 1fr) 148px 64px; column-gap: 8px; align-items: center; }
+.sform:not(.supf) .card .frow > :first-child { grid-column: 1; min-width: 0; }
+.sform:not(.supf) .card .frow > .fstep { grid-column: 2 / 4; display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px 72px; align-items: center; width: 100%; max-width: none; margin: 0; gap: 0; }
+.sform:not(.supf) .card .frow > .fstep > button[data-d="-1"] { order: 1; width: 36px; height: 36px; }
+.sform:not(.supf) .card .frow > .fstep > input { order: 2; width: 100%; min-width: 0; height: 44px; text-align: center; }
+.sform:not(.supf) .card .frow > .fstep > button[data-d="1"] { order: 3; width: 36px; height: 36px; }
+.sform:not(.supf) .card .frow > .fstep > .u { order: 4; width: 100%; box-sizing: border-box; padding-left: 8px; margin: 0; text-align: center; }
+.sform:not(.supf) .card .daterow > .dwrap { grid-column: 2 / 4; display: grid; grid-template-columns: 148px 72px; column-gap: 0; width: 100%; max-width: none; position: static; }
+.sform:not(.supf) .card .daterow > .dwrap .sdw, .sform:not(.supf) .card .daterow > .dwrap input[type=date] { width: 148px; max-width: 148px; min-width: 0; height: 44px; box-sizing: border-box; margin: 0; flex: none; }
+.sform:not(.supf) .card .daterow .dwrap .dclr, .sform:not(.supf) .card .daterow .dwrap .dclr[hidden] { position: static; display: block !important; visibility: visible !important; width: auto; height: 44px; padding: 0 0 0 8px; text-align: center; font-size: 14px; }
+.sform:not(.supf) .card .daterow .dwrap .sdw .sdv { padding: 0 12px; }
+
+/* v494 檢查報告的篩選改成膠囊下拉（和庫存頁「全部類別 ▾」一樣） */
+.rfpills { display: flex; gap: 8px; flex-wrap: nowrap; margin: 0 0 10px; }
+.rfpills .fpill { min-width: 0; }
+.rfpills .fpill select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; padding: 0; border: 0; font-size: 16px; }
