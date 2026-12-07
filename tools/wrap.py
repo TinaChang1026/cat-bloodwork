@@ -36,12 +36,21 @@ JS = r"""() => {
   // v502 一行左右滑動（.hsw）：放不下時「›」要出現，和選項上下置中、貼齊選項區右邊
   document.querySelectorAll('.hsw.ov').forEach(w => {
     if (!vis(w)) return;
-    const g = w.querySelector(':scope > .hsg'), b = g.querySelector(':scope > .chipbtn, :scope > button, :scope > a, .chipbtn, button'), a = w.querySelector('.hswar.r');
+    const g = w.querySelector(':scope > .hsg'), b = g.querySelector(':scope > .chipbtn, :scope > button, :scope > a, :scope > label, .chipbtn, button'), a = w.querySelector('.hswar.r');
     if (!b || !a) { out.push('左右滑動沒有箭頭'); return; }
     const br = b.getBoundingClientRect(), ar = a.getBoundingClientRect(), gr = g.getBoundingClientRect(), pr = parseFloat(getComputedStyle(g).paddingRight) || 0;
     if (g.scrollLeft < 2 && getComputedStyle(a).opacity === '0') out.push('右邊還有選項但沒有「›」：' + g.textContent.trim().slice(0, 20));
     if (Math.abs((br.top + br.height / 2) - (ar.top + ar.height / 2)) > 2) out.push('「›」和選項沒有上下置中：' + g.textContent.trim().slice(0, 20));
     if (Math.abs(ar.right - (gr.right - pr)) > 2) out.push('「›」沒有貼齊選項區右邊：' + g.textContent.trim().slice(0, 20));
+  });
+  // v531 灰色圓角選項（很多個）不能換成兩行，一律一行左右滑動（使用者：所有這種灰色圓弧框、列很多選擇的都改成左右滑動）
+  document.querySelectorAll('body *').forEach(g => {
+    if (!vis(g) || g.closest('.pvbar, .hsw')) return;
+    const cs = getComputedStyle(g); if (cs.display !== 'flex' || cs.flexWrap !== 'wrap') return;
+    const kids = [...g.children].filter(x => vis(x));
+    const pills = kids.filter(x => { const el = x.matches('label') ? (x.querySelector('span') || x) : x; return x.matches('button, a, label, .chipbtn') && parseFloat(getComputedStyle(el).borderTopLeftRadius) >= el.getBoundingClientRect().height / 2 - 2; });
+    if (pills.length < 2 || pills.length < kids.length * .8) return;
+    if (new Set(pills.map(x => Math.round(x.getBoundingClientRect().top / 8))).size > 1) out.push('圓角選項換行（要改成左右滑動）：' + g.className + ' ' + pills.map(x => x.textContent.trim()).join('、').slice(0, 24));
   });
   // v530 可以左右滑動的列都要有箭頭（品種選項滑動卻沒有 ‹ ›）：overflow-x 可捲動、內容超出，又不在 .hsw 裡的就是漏掉
   document.querySelectorAll('body *').forEach(e => {

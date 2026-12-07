@@ -220,7 +220,8 @@ const HSCROLL = '.hsw, .matrix-wrap, .breedchips, .seg, .catstrip, .chips-nav, .
 // 每組 .chips 外面包一層 .hsw 放箭頭；箭頭的高度、位置跟著第一個選項量，和選項上下置中、貼齊選項區的右邊。
 const HSW_CHEV = r => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${r ? 'M9 6l6 6-6 6' : 'M15 6l-6 6 6 6'}"/></svg>`;
 // v530 所有可以左右滑動的一列（品種、搜尋分類、症狀分類、定期事項預設、貓咪頭像列…）都用同一套箭頭（使用者：左右滑動卻沒有 ‹ ›）
-const HSW_SEL = '.chips, .breedchips, .chips-nav.scroll, .srchips, .symtabs, .ltabs, .calsheet .yrs, .catstrip, .sheetcats';
+// v531 使用者：所有灰色圓角、很多選項的列都改成一行左右滑動（單位、標籤、日曆顯示、單選選項）
+const HSW_SEL = '.chips, .breedchips, .chips-nav.scroll, .srchips, .symtabs, .ltabs, .calsheet .yrs, .catstrip, .sheetcats, .specchips, .tagpick, .cchips, .pills';
 function hswUpd(w) {
   const g = w.querySelector(':scope > .hsg');
   if (!g || !g.getClientRects().length) return;
@@ -228,7 +229,7 @@ function hswUpd(w) {
   w.classList.toggle('ov', max > 2);
   w.classList.toggle('s', g.scrollLeft > 2);
   w.classList.toggle('e', g.scrollLeft >= max - 2);
-  const b = g.querySelector(':scope > .chipbtn, :scope > button, :scope > a, .chipbtn, button'); if (!b) return;
+  const b = g.querySelector(':scope > .chipbtn, :scope > button, :scope > a, :scope > label, .chipbtn, button'); if (!b) return;
   const cs = getComputedStyle(g);
   const pr = parseFloat(cs.paddingRight) || 0, pl = parseFloat(cs.paddingLeft) || 0;
   g.style.setProperty('--hswr', pr + 'px'); g.style.setProperty('--hswl', pl + 'px');
@@ -240,7 +241,7 @@ function hswUpd(w) {
 }
 function hswApply() {
   document.querySelectorAll(HSW_SEL.split(',').map(x => x.trim() + ':not([data-hsw])').join(',')).forEach(g => {
-    if (g.closest('.pvbar') || !g.querySelector('button, a')) return;
+    if (g.closest('.pvbar') || !g.querySelector('button, a, label')) return;
     g.dataset.hsw = '1'; g.classList.add('hsg');
     let w = g.parentElement;
     if (!w.classList.contains('hsw')) { w = document.createElement('div'); w.className = 'hsw'; g.before(w); w.append(g); }
@@ -1791,7 +1792,7 @@ document.addEventListener('visibilitychange', () => { if (_wakeN && !_wakeL && d
 /* v529 使用者要求拿掉全 App 的「選填」（必填已經有 *，沒有 * 就是選填）；v433 把括號選填轉成灰色小字的程式一併刪除 */
 
 // v530 預覽 pv=em（demo.html?pv=em 才有 pvEm）：表單、面板裡的藍色「編輯」小字收進右上角編輯模式
-const pvEmOn = () => typeof pvEm === 'function' && pvEm();
+const pvEmOn = () => true;   // v531 使用者確認：表單、面板的藍色「編輯」小字全部收進右上角編輯模式（原本只在預覽 pv=em 啟用）
 const pvBreedOn = () => typeof pvBreed === 'function' && pvBreed();
 const pvFabOn = () => typeof pvFab === 'function' && pvFab();   // v530 預覽：首頁「新增貓咪」不浮動，和「編輯資料」並排
 // v530 預覽 pvBreed：輸入框下面的建議清單（像搜尋框）：點了列出全部，打字只留包含那幾個字的，點一下填入；清單沒有的也可以自己打
