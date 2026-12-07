@@ -870,7 +870,7 @@ function openNextOpen(s, after) {
     <h2 style="margin:0 0 4px">開封下一個？</h2>
     <p class="muted small" style="margin:0 0 8px">開封的那一份已用完，還剩 ${fmtNum(s.stock)} ${esc(unit)}</p>
     ${dateRow('開封日期', 'openedAt', today())}
-    ${cbarHTML('記錄開封', { cancel: '還沒開' })}
+    ${cbarHTML('記錄開封')}
   </form>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
