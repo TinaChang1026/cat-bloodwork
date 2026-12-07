@@ -3527,3 +3527,6 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .empty .big { display: none !important; }
 .empty { padding: 32px 16px; font-size: 16px; font-weight: 500; -webkit-text-stroke-width: var(--fwb); color: var(--text); line-height: 1.5; }
 .empty small, .empty .small { display: block; margin-top: 6px; font-size: 14px; font-weight: 400; -webkit-text-stroke-width: 0; color: var(--text-2); line-height: 1.6; }
+
+/* v531 預覽：品牌面板裡的商品清單（面板底色上要分得出來） */
+.sheet .nmpl { background: var(--surface-2); }

@@ -1809,6 +1809,7 @@ function emptyAlign() {
 let emptyT = 0;
 new MutationObserver(() => { if (!emptyT) emptyT = requestAnimationFrame(() => { emptyT = 0; emptyAlign(); }); }).observe(document.documentElement, { childList: true, subtree: true });
 addEventListener('resize', () => emptyAlign());
+const pvNamesOn = () => typeof pvNames === 'function' && pvNames();   // v531 預覽：品牌點了開品牌面板（不再展開＋「修改品牌名稱」列）
 const pvBreedOn = () => typeof pvBreed === 'function' && pvBreed();
 const pvFabOn = () => typeof pvFab === 'function' && pvFab();   // v530 預覽：首頁「新增貓咪」不浮動，和「編輯資料」並排
 // v530 預覽 pvBreed：輸入框下面的建議清單（像搜尋框）：點了列出全部，打字只留包含那幾個字的，點一下填入；清單沒有的也可以自己打

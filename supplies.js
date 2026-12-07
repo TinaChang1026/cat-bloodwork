@@ -1991,10 +1991,11 @@ async function viewSupNames(q) {
   const list = [...groups.values()].sort((a, b) => (a.key === '') - (b.key === '') || spellOf(a).localeCompare(spellOf(b), 'zh-Hant'));
   const open = new Set((q.get('open') || '').split('\u0001').filter(Boolean));
   const tagCnt = t => all.filter(s => tagsOf(s).includes(t)).length;
-  render(`<p class="muted small" style="margin:4px 2px 10px">同名的品項會一起改</p>
-    <div class="sethd">品牌與商品</div>
+  render(`${pvNamesOn() ? '' : '<p class="muted small" style="margin:4px 2px 10px">同名的品項會一起改</p>'}
+    <div class="sethd">${pvNamesOn() ? '品牌' : '品牌與商品'}</div>
     ${list.length ? `<div class="setlist" id="nmb">${list.map(g => {
       const b = spellOf(g), ns = [...g.names.values()].sort((x, y) => x.items[0].name.localeCompare(y.items[0].name, 'zh-Hant')), on = open.has(g.key) || list.length === 1;
+      if (pvNamesOn()) return `<div class="nmgrp"><button type="button" class="setrow" data-bs="${esc(g.key)}"><span class="settx"><b>${b ? esc(b) : '<span class="muted">（沒填品牌）</span>'}</b><small>${ns.length} 種商品 · ${ns.reduce((n, x) => n + x.items.length, 0)} 筆</small></span>${setChev()}</button></div>`;
       return `<div class="nmgrp"><button type="button" class="setrow" data-g="${esc(g.key)}"><span class="settx"><b>${b ? esc(b) : '<span class="muted">（沒填品牌）</span>'}</b><small>${ns.length} 種商品 · ${ns.reduce((n, x) => n + x.items.length, 0)} 筆</small></span><span class="setchev${on ? ' dn' : ''}">${ic('chev')}</span></button>
         ${on ? `<div class="nmsub">${b ? `<button type="button" class="nmrow nmbrand" data-brand="${esc(g.key)}"><span>${ic('pencil', 'ic-s')} 修改品牌名稱</span></button>` : ''}
           ${ns.map(n => { const s0 = n.items[0], tg = [...new Set(n.items.flatMap(tagsOf))];
@@ -2007,6 +2008,21 @@ async function viewSupNames(q) {
     { title: '編輯名稱', back });
   const reload = extra => { const u = new URLSearchParams(q); if (extra != null) u.set('open', extra); goReplace('#/supplies/names?' + u.toString()); };
   $('#nmb')?.addEventListener('click', e => {
+    const bs = e.target.closest('[data-bs]');
+    if (bs) {   // v531 預覽：品牌面板＝品牌名稱可以直接改，下面列出這個品牌的商品，點商品改商品名稱與標籤
+      const grp = groups.get(bs.dataset.bs), b = spellOf(grp), items = [...grp.names.values()].flatMap(n => n.items);
+      const ns = [...grp.names.values()].sort((x, y) => x.items[0].name.localeCompare(y.items[0].name, 'zh-Hant'));
+      const extra = `<div class="sethd" style="margin:16px 0 6px">商品（${ns.length}）</div><div class="setlist nmpl">${ns.map(n => `<button type="button" class="setrow" data-pn="${esc(n.key)}"><span class="settx"><b>${esc(n.items[0].name)}</b><small>${esc(supplyCat(n.items[0].cat).label)}${n.items.length > 1 ? ` · ${n.items.length} 筆` : ''}</small></span>${setChev()}</button>`).join('')}</div>`;
+      if (!b) {   // 沒填品牌：只列商品
+        const sh = nmSheet('沒填品牌的商品', '', () => {}, extra);
+        sh.ov.querySelector('.cbar .btn.primary')?.remove(); const cx = sh.ov.querySelector('.cbar [data-a=cancel]'); if (cx) { cx.textContent = '關閉'; cx.classList.add('block'); }
+        sh.ov.querySelector('.nmpl').onclick = ev => { const r = ev.target.closest('[data-pn]'); if (!r) return; sh.close(); nmProductSheet(grp.names.get(r.dataset.pn).items, tags, () => reload()); };
+        return;
+      }
+      return nmBrandSheet(b, items, () => reload(), { title: b, extra, onOpen: sh => {
+        sh.ov.querySelector('.nmpl').onclick = ev => { const r = ev.target.closest('[data-pn]'); if (!r) return; sh.close(); nmProductSheet(grp.names.get(r.dataset.pn).items, tags, () => reload()); };
+      } });
+    }
     const g = e.target.closest('[data-g]');
     if (g) { const k = g.dataset.g; open.has(k) ? open.delete(k) : open.add(k); return reload([...open].join('\u0001')); }
     const r = e.target.closest('.nmrow'); if (!r) return;
@@ -2033,8 +2049,8 @@ function nmSheet(title, body, onOk, extra = '') {
   return { ov, f, close };
 }
 // 改品牌名稱：這個品牌的物品全部改，依品牌提醒的門檻跟著搬
-function nmBrandSheet(brand, items, after) {
-  nmSheet('修改品牌名稱', `<label class="field"><span>品牌名稱</span><input name="v" value="${esc(brand)}" maxlength="40" required autocomplete="off"></label>
+function nmBrandSheet(brand, items, after, opt = {}) {
+  const sh = nmSheet(opt.title || '修改品牌名稱', `<label class="field"><span>品牌名稱</span><input name="v" value="${esc(brand)}" maxlength="40" required autocomplete="off"></label>
     <p class="muted small" style="margin:6px 0 0">${items.length} 個品項會一起改。</p>`, async f => {
     const v = f.elements.namedItem('v').value.trim().replace(/\s+/g, ' ');
     if (!v) { toast('請輸入品牌名稱'); return false; }
@@ -2047,7 +2063,8 @@ function nmBrandSheet(brand, items, after) {
     }
     if (JSON.stringify(nb) !== JSON.stringify(bl)) await dbPut('kv', nb, 'supBrandLow');
     toast(`已改成「${v}」`); after();
-  });
+  }, opt.extra || '');
+  opt.onOpen?.(sh);
 }
 // 改商品名稱與標籤：同品牌同商品的物品全部一起改
 function nmProductSheet(items, tags, after) {

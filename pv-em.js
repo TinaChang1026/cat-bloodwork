@@ -3,12 +3,14 @@
 (() => {
   const PAGES = {
     breed: { name: '品種（新增貓咪）', hash: '#/cat/new', open: () => setTimeout(() => { const b = $('#breed'); b?.scrollIntoView({ block: 'center' }); b?.focus(); }, 300), note: ['目前：輸入框下面一排品種按鈕，左右滑動', '建議：點輸入框列出全部品種，打字只留下有包含的（例如打「短」），點一下填入；清單沒有的可以自己打'] },
+    names: { name: '品牌與標籤（改名稱）', hash: '#/supplies/names', note: ['目前：點品牌展開，裡面第一列是藍色「修改品牌名稱」', '建議：點品牌開面板，上面直接改品牌名稱，下面列出這個品牌的商品（點了改商品名稱與標籤）'] },
     fab: { name: '首頁新增貓咪按鈕', hash: '#/', open: () => window.scrollTo(0, 9999), note: ['目前：「＋ 新增貓咪」浮在右下角，還沒往下滑時蓋住「編輯資料」', '建議：不浮動，放在貓咪清單下面和「編輯資料」並排（左：編輯資料｜右：新增貓咪）'] },
   };
   let P = 'breed', V = '1';
   window.pvEm = () => V === '1' && !['breed', 'fab'].includes(P);
   window.pvBreed = () => V === '1' && P === 'breed';
   window.pvFab = () => V === '1' && P === 'fab';
+  window.pvNames = () => V === '1' && P === 'names';
   const st = document.createElement('style');
   st.textContent = `.pvbar{position:fixed;left:8px;right:64px;top:calc(env(safe-area-inset-top) + 8px);z-index:100001;display:grid;grid-template-columns:1.6fr 1fr;gap:6px;padding:6px;border-radius:14px;background:rgba(30,30,32,.88);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
     .pvbar select{height:36px;border-radius:10px;border:0;background:#fff;color:#1b64be;font-size:14px;font-weight:500;padding:0 8px;min-width:0;width:100%}
@@ -21,7 +23,7 @@
     if (location.hash !== x.hash) { location.hash = x.hash; await new Promise(r => setTimeout(r, 700)); } else { await route(); }
     if (x.open) await x.open();
     note.textContent = x.note[+V];
-    note.classList.toggle('top', P === 'fab');   // 首頁按鈕在最下面，說明改放上面
+    note.classList.toggle('top', P === 'fab' || P === 'names');   // 首頁按鈕在最下面，說明改放上面
   };
   const bar = document.createElement('div'); bar.className = 'pvbar';
   bar.innerHTML = `<select id="pvp" aria-label="畫面">${Object.entries(PAGES).map(([k, x]) => `<option value="${k}">${x.name}</option>`).join('')}</select>
