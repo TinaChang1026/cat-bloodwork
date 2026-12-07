@@ -120,9 +120,52 @@
       draw(...last); const g = box.querySelector('.chips'); if (g) g.scrollLeft = sl;
     });
     const mb = box.querySelector('.pvmul'); if (mb) mb.onclick = () => openPick(all, colOf);
+    box.insertAdjacentHTML('beforeend', `<button type="button" class="btn tint pvsave">${ic('download', 'ic-s')}存成圖片</button>`);
+    box.querySelector('.pvsave').onclick = ev => savePNG(el, V === 'M' ? want.map(k => [k, colOf(k)]) : [], ev.currentTarget);
     const s1 = box.querySelector('#pvone'); if (s1) s1.onchange = () => { ONE = s1.value; draw(...last); };
   };
   window.drawCompare = draw;
+  // 存成圖片：把畫面上的圖（直放或橫放的寬度）畫成 PNG，iPhone 打開分享選單，按「儲存影像」就存進相簿
+  const PROPS = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray', 'opacity', 'font-size', 'font-weight', 'font-family', 'text-anchor', 'dominant-baseline', 'paint-order', 'stroke-linecap', 'stroke-linejoin', 'display', 'visibility'];
+  const savePNG = async (el, legend, btn) => {
+    const svg = el.querySelector('svg'); if (!svg) return;
+    const old = btn.innerHTML; btn.disabled = true; btnBusy(btn, '製作圖片');
+    try {
+      const cl = svg.cloneNode(true), src = [svg, ...svg.querySelectorAll('*')], dst = [cl, ...cl.querySelectorAll('*')];
+      src.forEach((n, i) => { const cs = getComputedStyle(n); dst[i].setAttribute('style', PROPS.map(k => `${k}:${cs.getPropertyValue(k)}`).join(';')); });
+      cl.querySelectorAll('.pvab circle[fill="transparent"]').forEach(c => c.remove());
+      const [, , vw, vh] = svg.getAttribute('viewBox').split(' ').map(Number);
+      cl.setAttribute('width', vw); cl.setAttribute('height', vh); cl.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(cl)], { type: 'image/svg+xml' }));
+      const img = new Image(); await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
+      const h3 = el.closest('.card')?.querySelector('h3'), hc = h3?.cloneNode(true), rng = (hc?.querySelector('span')?.textContent || '').trim();
+      hc?.querySelectorAll('span, button, a, br').forEach(x => x.remove());
+      const title = (hc?.textContent || '').replace(/\s+/g, ' ').trim();
+      const cid = new URLSearchParams(location.hash.split('?')[1] || '').get('cat'), cat = cid ? await dbGet('cats', cid) : null;
+      const sc = 3, pad = 20, headH = 58;
+      // 圖例放不下一行就換行
+      const mc = document.createElement('canvas').getContext('2d'); mc.font = `400 13px ${getComputedStyle(document.body).fontFamily}`;
+      const rows = [[]]; let rw = 44;
+      legend.forEach(it => { const w = 14 + mc.measureText(it[0]).width + 16; if (rw + w > vw && rows[rows.length - 1].length) { rows.push([]); rw = 44; } rows[rows.length - 1].push(it); rw += w; });
+      const legH = legend.length ? rows.length * 22 + 8 : 0, footH = 26, W = vw + pad * 2, H = headH + vh + legH + footH;
+      const cv = document.createElement('canvas'); cv.width = W * sc; cv.height = H * sc;
+      const g = cv.getContext('2d'); g.scale(sc, sc);
+      const css = getComputedStyle(document.body), col = k => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+      const font = css.fontFamily;
+      g.fillStyle = col('--surface') || '#fff'; g.fillRect(0, 0, W, H);
+      g.fillStyle = col('--text'); g.font = `500 17px ${font}`; g.textBaseline = 'alphabetic';
+      g.fillText(title || '檢驗數值', pad, 30);
+      g.fillStyle = col('--text-2'); g.font = `400 13px ${font}`;
+      g.fillText([cat?.name, rng, '製圖 ' + fmtDate(today())].filter(Boolean).join(' · '), pad, 50);
+      g.drawImage(img, pad, headH, vw, vh);
+      rows.forEach((row, ri) => { let x = pad + 44; const ly = headH + vh + 16 + ri * 22; row.forEach(([k, c]) => { g.fillStyle = c; g.beginPath(); g.arc(x + 5, ly - 4, 5, 0, 7); g.fill(); g.fillStyle = col('--text'); g.font = `400 13px ${font}`; g.fillText(k, x + 14, ly); x += 14 + g.measureText(k).width + 16; }); });
+      g.fillStyle = col('--text-2'); g.font = `400 11px ${font}`; g.fillText(brandName(), pad, H - 10);
+      URL.revokeObjectURL(url);
+      const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+      await shareOrDownload(new File([blob], `${(title.split(' ')[0] || 'chart').replace(/[\\/:*?"<>|]/g, '')}_${today()}.png`, { type: 'image/png' }));
+    } catch (e) { toast('圖片製作失敗'); }
+    finally { btn.disabled = false; btn.innerHTML = old; }
+  };
   // 可複選的清單面板（每一列有該類的顏色）
   const openPick = (all, colOf) => {
     const ov = document.createElement('div'); ov.className = 'sheet-ov';
@@ -155,6 +198,7 @@
     .pvselrow{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px}
     .pvselrow > span{font-size:15px}
     .pvselrow select{height:44px;width:100%}
+    .pvsave{width:100%;margin-top:12px;height:44px;display:flex;align-items:center;justify-content:center;gap:6px}
     .chart-wrap .pvmln{stroke-width:1.5;stroke-dasharray:4 3;stroke-opacity:.6}
     .chart-wrap .pvab.on .pvmd{stroke:currentColor;stroke-width:0}
     .chart-wrap .pvab.on .pvmd{r:6}
