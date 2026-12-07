@@ -574,6 +574,27 @@ function stockRow(s, catsById, ttot = {}, btot = {}) {
   ].filter(Boolean).map(x => `<span class="mseg">${x}</span>`).join(' · ');   // v489 每一段不從中間斷開
   // v496 使用者選 F2：拿掉「補貨門檻」「共 N 批」「最早過期」；同一天到期的合併一行「2 包 · 效期 日期」，不同效期分開，
   // 那一批開封的包放在它下面一行「• 開封中 1 包 · 剩下 N 天」（同一批剩下天數一樣的合併）。舊資料沒記是哪一批開的，放在最早到期那一批下面。
+  // v520 使用者選 A：同一款不同效期，每個效期各一張卡片（資料還是同一筆）。第三行「規格 · 效期」，下面「開封中 N 包 · 剩下 N 天」；
+  // 右邊是這一批的數量，「使用 1」用掉這一批、「補貨」照填的效期放進對的那一批。黃色／紅色提醒放在第一張（最早到期那批）。
+  const bgs = !isDone(s) && stock != null ? batchGroups(s) : [];
+  if (bgs.length) {
+    // 過期提醒原本寫「（1 包）」說明是哪一批；每批各一張卡片後不用寫
+    st.forEach(x => { if (/過期/.test(x.text)) x.text = x.text.replace(/（[^（）]*）$/, ''); });
+    const per = opensByExp(s, bgs.map(g => g[0])), seg = a => a.filter(Boolean).map(x => `<span class="mseg">${x}</span>`).join(' · ');
+    return bgs.map(([e, q], i) => {
+      const cnt = new Map(); (per[e] || []).forEach(o => { const t = openLeftTxt(s, o); cnt.set(t, (cnt.get(t) || 0) + 1); });
+      const opn = [...cnt.entries()].map(([t, n]) => `<div class="muted small">${seg([`開封中 ${fmtNum(n)} ${esc(unit)}`, t])}</div>`).join('');
+      const m2 = seg([meta, e ? `效期 ${sDate(e)}` : '']);
+      return `<div class="sup srow stk scard" data-id="${s.id}" data-exp="${esc(e)}">
+    <a class="supmain" href="#/supply/${s.id}/edit">${supIcon(s)}
+      <div class="supname">${(s.brand || '').trim() ? `<div class="sbrand">${esc(s.brand.trim())}</div>` : ''}<b>${esc((s.brand || '').trim() ? (s.name || '') : supName(s))}</b>${m2 ? `<div class="muted small">${m2}</div>` : ''}${opn}
+        ${i === 0 && st.length ? `<div class="sbad">${badgesHTML(st)}</div>` : ''}
+      </div></a>
+    <div class="sqty" aria-label="庫存"><b>${fmtNum(q)}</b><span>${esc(unit)}</span></div>
+    <div class="sbtns"><button type="button" data-act="use">使用 1</button><button type="button" class="rs" data-act="restock">補貨</button></div>
+  </div>`;
+    }).join('');
+  }
   const opened = stockBatchLines(s, unit);
   return `<div class="sup srow stk scard ${isDone(s) ? 'done' : ''}" data-id="${s.id}">
     <a class="supmain" href="#/supply/${s.id}/edit">${supIcon(s)}
@@ -585,6 +606,19 @@ function stockRow(s, catsById, ttot = {}, btot = {}) {
   </div>`;
 }
 
+// 同一個效期合併成一批，依效期排序（沒有效期的放最後）：[[效期, 數量], …]
+function batchGroups(s) {
+  const m = new Map();
+  batchesOf(s).forEach(b => m.set(b.expiry || '', (m.get(b.expiry || '') || 0) + b.qty));
+  return [...m.entries()].sort((a, b) => (a[0] || '9').localeCompare(b[0] || '9'));
+}
+// 開封中的包分到各批：沒記是哪一批（舊資料）或那批已經沒了，算在最早到期那一批
+function opensByExp(s, keys = batchGroups(s).map(g => g[0])) {
+  const per = {};
+  opensOf(s).forEach(o => { const k = keys.includes(o.exp || '') ? o.exp || '' : keys[0] ?? ''; (per[k] = per[k] || []).push(o); });
+  Object.values(per).forEach(l => l.sort((a, b) => a.d.localeCompare(b.d)));
+  return per;
+}
 function stockBatchLines(s, unit) {
   const m = new Map();
   batchesOf(s).forEach(b => m.set(b.expiry || '', (m.get(b.expiry || '') || 0) + b.qty));
@@ -725,14 +759,14 @@ async function viewSupplies(q) {
   $('#forSt') && ($('#forSt').onchange = e => navReplace(url({ f: e.target.value })));
   $$('.sup [data-act]').forEach(b => b.onclick = async ev => {
     ev.preventDefault(); ev.stopPropagation();
-    const id = b.closest('.sup').dataset.id, s = await dbGet('supplies', id), act = b.dataset.act;
+    const card = b.closest('.sup'), id = card.dataset.id, s = await dbGet('supplies', id), act = b.dataset.act, bexp = card.dataset.exp;   // v520 有 data-exp＝這張卡片是哪一批
     if (act === 'done') return openCareDone(s, () => viewSupplies(q));
     if (act === 'resume') { delete s.paused; await dbPut('supplies', s); toast(`已恢復提醒，下次 ${sDate(nextCycle(s))}`); return viewSupplies(q); }
     if (act === 'restock') return openRestock(s, () => viewSupplies(q));
-    if (act === 'use' && (canOpenCat(s.cat) || s.openedAt)) return openUseSheet(s, () => viewSupplies(q), { catLow, tagLow, brandLow });
+    if (act === 'use' && (canOpenCat(s.cat) || s.openedAt)) return openUseSheet(s, () => viewSupplies(q), { catLow, tagLow, brandLow }, bexp);
     if (act === 'use') {   // 不記開封的類別：直接扣 1
       if (!(numOf(s.stock) > 0)) return toast('已經沒有庫存了');
-      const parts = takeParts(s, 1, null), unit = s.unit || supplyCat(s.cat).unit;
+      const parts = takeParts(s, 1, bexp ?? null), unit = s.unit || supplyCat(s.cat).unit;
       addMove(s, { kind: 'use', qty: -1, parts });
       await dbPut('supplies', s);
       toast(s.stock > 0 ? `已使用 1 ${unit}，還剩 ${fmtNum(s.stock)}` : `${supName(s)} 已用完`);
@@ -780,12 +814,15 @@ function openMoveSheet(s, m, after) {
 
 /* v217「用掉 1」先問：開封了（記開封日期，數量不變）還是用完了（數量 −1）。
    有開封日期時，用完的是開封的那一份：從開封時那批扣、清除開封日期，還有剩再問要不要開下一個（v192）。 */
-function openUseSheet(s, after, lows = {}) {
-  const unit = s.unit || supplyCat(s.cat).unit, ops = opensOf(s), opened = ops.length > 0;
+function openUseSheet(s, after, lows = {}, bexp) {
+  // v520 從某一批的卡片按「使用 1」（bexp＝那批效期）：只列這一批開封中的包，開封／用完都算這一批
+  const one = bexp != null && batchGroups(s).some(g => g[0] === bexp);
+  if (!one) bexp = undefined;
+  const unit = s.unit || supplyCat(s.cat).unit, ops = one ? opensByExp(s)[bexp] || [] : opensOf(s), opened = ops.length > 0;
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
-  const n0 = numOf(s.stock) || 0, n1 = Math.max(0, n0 - 1), brand = (s.brand || '').trim(), full = opened && ops.length >= n0;
-  const meta = [specTxt(s), opened ? `開封中 ${ops.length} ${unit}` : ''].filter(Boolean).join(' · ');
+  const n0 = one ? batchGroups(s).find(g => g[0] === bexp)[1] : numOf(s.stock) || 0, n1 = Math.max(0, n0 - 1), brand = (s.brand || '').trim(), full = opened && ops.length >= n0;
+  const meta = [specTxt(s), one && bexp ? `效期 ${sDate(bexp)}` : '', opened ? `開封中 ${ops.length} ${unit}` : ''].filter(Boolean).join(' · ');
   const usev = `<span class="usv">${fmtNum(n0)} → <b>${fmtNum(n1)}</b> ${esc(unit)}</span>`;
   // v494 開封可以有好幾筆（使用者選 A）：每一包開封各一個「用完：11/22 開的」，下面寫備註和剩下幾天；備註記在新開的那一包
   // v376 重新設計：上方物品資訊＋目前數量，日期一列，兩個選項像 iPhone 清單（圖示、說明、數量變化）
@@ -823,14 +860,15 @@ function openUseSheet(s, after, lows = {}) {
     const list = opensOf(cur), note = el('note').value.trim(), o = b.dataset.oid ? list.find(x => x.id === b.dataset.oid) : null;
     let askNext = false;
     if (b.dataset.a === 'open') {
-      if (list.length >= (numOf(cur.stock) || 0)) { busy = false; return toast('沒有還沒開的了'); }
-      const n = { id: uid(), d, note, exp: nextOpenExp(cur, list) };
+      const bq = one ? batchGroups(cur).find(g => g[0] === bexp)?.[1] || 0 : numOf(cur.stock) || 0, bo = one ? opensByExp(cur)[bexp] || [] : list;
+      if (bo.length >= bq) { busy = false; return toast('沒有還沒開的了'); }
+      const n = { id: uid(), d, note, exp: one ? bexp : nextOpenExp(cur, list) };
       addMove(cur, { kind: 'open', date: d, qty: 0, oid: n.id });
       setOpens(cur, [...list, n]);
       await dbPut('supplies', cur); toast(`已記錄開封日期 ${sDate(d)}`);
     } else {
       if (!(numOf(cur.stock) > 0)) { busy = false; return toast('已經沒有庫存了'); }
-      const parts = takeParts(cur, 1, o ? (o.exp ?? null) : null);
+      const parts = takeParts(cur, 1, o ? (o.exp ?? null) : one ? bexp : null);
       addMove(cur, { kind: 'use', date: d, qty: -1, parts, ...(note ? { note } : {}), ...(o ? { open: o.d, openExp: o.exp, openNote: o.note, oid: o.id } : {}) });
       if (o) setOpens(cur, list.filter(x => x !== o));
       askNext = !!o && cur.stock > 0 && !opensOf(cur).length;   // 開著的都用完了才問要不要開下一包
