@@ -3486,3 +3486,5 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .mlist .mdsep.today { color: var(--accent-ink); }
 /* v528 年份標題與分組被篩選隱藏時一定不顯示（.yearhead.logdate 的 display:flex 原本蓋掉 hidden，篩近 30 天還看得到空的 2025、2024 年） */
 .yearhead[hidden], .listgrp[hidden], .logdate[hidden] { display: none !important; }
+/* v528 預覽 pv=top：篩選列左邊「共 N 份」 */
+.rfpills .fcount { align-self: center; font-size: 14px; color: var(--text-2); padding-left: 2px; white-space: nowrap; }

@@ -18,15 +18,17 @@ async function viewDocs(cats, cur, head) {
   const q = new URLSearchParams(location.hash.split('?')[1] || '');
   const range = q.get('range') || 'all', custom = range === 'custom';
   const dFrom = custom ? q.get('from') || '' : dateSince(range), dTo = custom ? q.get('to') || '' : '';
-  const url = ch => '#/rec?' + new URLSearchParams(Object.entries({ sec: 'docs', cat: q.get('cat') || '', range, ...(custom ? { from: dFrom, to: dTo } : {}), ...ch }).filter(([k, v]) => v && !(k === 'range' && v === 'all'))).toString();
+  const sort = pvTopV() === 'B' && q.get('sort') === 'asc' ? 'asc' : '';
+  const url = ch => '#/rec?' + new URLSearchParams(Object.entries({ sec: 'docs', cat: q.get('cat') || '', range, ...(custom ? { from: dFrom, to: dTo } : {}), sort, ...ch }).filter(([k, v]) => v && !(k === 'range' && v === 'all'))).toString();
   const all = reports.filter(r => isDocRep(r) && mine(r));
   const list = all.filter(r => (!dFrom || (r.date || '') >= dFrom) && (!dTo || (r.date || '') <= dTo)).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
+  if (sort === 'asc') list.reverse();
   const loose = reports.filter(r => looseDoc(r) && mine(r));
   const here = location.hash;
   let h = head;
   if (loose.length) h += `<div class="card docmove"><div><b>檢查報告裡有 ${loose.length} 份只存檔案的「其他」報告</b><div class="muted small">${esc(loose.slice(0, 4).map(r => repTitle(r)).join('、'))}${loose.length > 4 ? '…' : ''}，要移到文件嗎？</div></div>
     <button type="button" class="btn sm tint" id="docmove">移至文件</button></div>`;
-  if (all.length) h += `<div class="filters supfilt rfpills">${fpill('', `<select id="fr" aria-label="日期">${dateOptsHTML(range)}</select>`, range !== 'all').replace('class="fpill', 'class="fpill fright')}</div>
+  if (all.length) h += `<div class="filters supfilt rfpills">${topLeftHTML(list.length, '份', sort)}${fpill('', `<select id="fr" aria-label="日期">${dateOptsHTML(range)}</select>`, range !== 'all').replace('class="fpill', 'class="fpill fright')}</div>
     ${custom ? `<div class="drange"><input type="date" id="fd1" value="${dFrom}" max="${dTo || ''}" aria-label="開始日期"><span>～</span><input type="date" id="fd2" value="${dTo}" min="${dFrom || ''}" aria-label="結束日期"></div>` : ''}`;
   if (all.length && !list.length) h += `<div class="empty"><div class="big">${ic('folder')}</div>這段期間沒有文件<br><a class="btn sm tint" style="margin-top:12px" href="${url({ range: 'all', from: '', to: '' })}">顯示全部日期</a></div>`;
   else if (!list.length) h += `<div class="empty"><div class="big">${ic('folder')}</div>還沒有文件<br><small>收據、晶片登記、疫苗證明、保險、合約等，可以拍照或選 PDF 存在這裡</small></div>`;
@@ -43,7 +45,8 @@ async function viewDocs(cats, cur, head) {
   if (list.length) h += '</div>';
   h += `<a class="fab" href="#" id="adddoc">＋ 新增文件</a>`;
   render(h, { title: '紀錄', em: true });
-  $$('.rfpills select').forEach(sel => { const l = sel.closest('.fpill'); l.querySelector('span').textContent = sel.selectedOptions[0]?.text || ''; l.classList.toggle('on', sel.value !== 'all'); });
+  $$('.rfpills select').forEach(sel => { const l = sel.closest('.fpill'); l.querySelector('span').textContent = sel.selectedOptions[0]?.text || ''; l.classList.toggle('on', sel.id === 'fr' ? sel.value !== 'all' : !!sel.value); });
+  if ($('#fsort')) $('#fsort').onchange = ev => navReplace(url({ sort: ev.target.value }));
   if ($('#fr')) {
     $('#fr').onchange = ev => navReplace(url(ev.target.value === 'custom' ? { range: 'custom', from: dFrom || addDays(today(), -29), to: dTo || today() } : { range: ev.target.value, from: '', to: '' }));
     if ($('#fd1')) { $('#fd1').onchange = ev => navReplace(url({ from: ev.target.value })); $('#fd2').onchange = ev => navReplace(url({ to: ev.target.value })); }
