@@ -772,7 +772,9 @@ async function viewLog(q, wrap = {}) {
   const mediaOf = {};
   allMedia.forEach(p => { (mediaOf[p.reportId] ||= []).push(p); });
   Object.keys(mediaOf).forEach(k => { mediaOf[k] = byOrder(mediaOf[k]); });   // v439 照調整過的順序
-  const cat = 'cat' in wrap ? wrap.cat : q.get('cat') || '', type = q.get('type') || '', range = q.get('range') || 'all';
+  // v494 異常分頁沒有篩選（使用者：異常是單獨記錄，檢查報告到 醫療 → 檢查報告 看），舊網址帶的 type／range 一律忽略
+  const noFilt = wrap.mode === 'abn';
+  const cat = 'cat' in wrap ? wrap.cat : q.get('cat') || '', type = noFilt ? '' : q.get('type') || '', range = noFilt ? 'all' : q.get('range') || 'all';
   // 日期：近 N 天、全部，或自訂區間（range=custom&from=&to=，沒填的那一邊不限）
   const custom = range === 'custom';
   const dFrom = custom ? q.get('from') || '' : range === 'all' ? '' : addDays(today(), -(+range) + 1);
@@ -781,12 +783,10 @@ async function viewLog(q, wrap = {}) {
   // v150 日常紀錄只放快速紀錄的類型（含其他）；全部紀錄＝所有紀錄＋檢查報告
   // v321 日常＝日常組的類型；異常＝異常紀錄＋日常裡選了異常狀況的（例如水便，同一筆紀錄，不另外存）；異常檢驗結果另外篩選、不混在一起
   const isAll = wrap.mode === 'all', isAbn = wrap.mode === 'abn', DAILY = EVENT_TYPES.filter(t => t.g === 'daily' || t.g === 'legacy').map(t => t.k);
-  const labMode = isAbn && type === 'lab';
-  let list = labMode ? [] : events.filter(e => catsById[e.catId] && (isAll || (isAbn ? isAbnEvent(e) : DAILY.includes(e.type)))).map(e => ({ kind: 'e', date: e.date, time: e.time || '', e }));
+  let list = events.filter(e => catsById[e.catId] && (isAll || (isAbn ? isAbnEvent(e) : DAILY.includes(e.type)))).map(e => ({ kind: 'e', date: e.date, time: e.time || '', e }));
   if (isAll) list = list.concat(reports.filter(r => catsById[r.catId] && r.date).map(r => ({ kind: 'r', date: r.date, time: '', r })));
-  if (labMode) list = reports.filter(r => catsById[r.catId] && r.date && abnormalKeys(r).length).map(r => ({ kind: 'r', date: r.date, time: '', r }));
   if (cat) list = list.filter(x => (x.e || x.r).catId === cat || x.e?.shared);
-  if (type && !labMode) list = list.filter(x => type === 'report' ? x.kind === 'r' && x.r.kind !== 'doc' : type === 'doc' ? x.kind === 'r' && x.r.kind === 'doc' : x.e?.type === type);
+  if (type) list = list.filter(x => type === 'report' ? x.kind === 'r' && x.r.kind !== 'doc' : type === 'doc' ? x.kind === 'r' && x.r.kind === 'doc' : x.e?.type === type);
   const latest = list.reduce((m, x) => x.date > m ? x.date : m, '');   // 篩選日期前最近一筆（這段期間沒有時提示）
   if (dFrom) list = list.filter(x => x.date >= dFrom);
   if (dTo) list = list.filter(x => x.date <= dTo);
@@ -795,15 +795,14 @@ async function viewLog(q, wrap = {}) {
   const dow = d => '日一二三四五六'[new Date(d + 'T00:00').getDay()];
   const qcat = cat || (cats.length === 1 ? cats[0].id : '');
   // v247 日常紀錄的類型格收進右下角「＋ 新增日常紀錄」的面板（和醫療紀錄一樣，頁面直接是篩選＋列表）
-  const typeOpts = isAbn ? `<option value="" ${!type ? 'selected' : ''}>症狀與觀察</option><option value="lab" ${labMode ? 'selected' : ''}>異常檢驗結果</option>`
-    : `<option value="">全部類型</option>${(isAll ? [...EVENT_TYPES.filter(t => t.g !== 'legacy'), { k: 'report', label: '檢查報告' }, { k: 'doc', label: '文件' }] : EVENT_TYPES.filter(t => t.g === 'daily')).map(t => `<option value="${t.k}" ${t.k === type ? 'selected' : ''}>${t.label}</option>`).join('')}`;
+  const typeOpts = `<option value="">全部類型</option>${(isAll ? [...EVENT_TYPES.filter(t => t.g !== 'legacy'), { k: 'report', label: '檢查報告' }, { k: 'doc', label: '文件' }] : EVENT_TYPES.filter(t => t.g === 'daily')).map(t => `<option value="${t.k}" ${t.k === type ? 'selected' : ''}>${t.label}</option>`).join('')}`;
   // v458 拿掉日常紀錄上方的「今天 · 飲食 1 次…」小計卡（使用者不需要；今天的次數在貓咪總覽的今日紀錄）
   // v494 篩選改成和庫存頁一樣的膠囊下拉（使用者要求檢查報告改成這種，同類畫面一起改）
-  let h = `<div class="filters supfilt rfpills">${fpill('', `<select id="ft" aria-label="類型">${typeOpts}</select>`)}
+  let h = isAbn ? '' : `<div class="filters supfilt rfpills">${fpill('', `<select id="ft" aria-label="類型">${typeOpts}</select>`)}
       ${fpill('', `<select id="fr" aria-label="日期">${[['all', '全部日期'], ['7', '近 7 天'], ['30', '近 30 天'], ['90', '近 3 個月'], ['365', '近 1 年'], ['custom', '指定區間']].map(([v, l]) => `<option value="${v}" ${v === range ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
     </div>
     ${custom ? `<div class="drange"><input type="date" id="fd1" value="${dFrom}" max="${dTo || ''}" aria-label="開始日期"><span>到</span><input type="date" id="fd2" value="${dTo}" min="${dFrom || ''}" aria-label="結束日期"></div>` : ''}`;
-  if (!list.length) h += `<div class="empty"><div class="big">${ic('list')}</div>${latest ? `這段期間沒有符合的紀錄<br><small>最近一筆是 ${fmtDate(latest)}</small><br><a class="btn sm tint" style="margin-top:12px" href="${url({ range: 'all', from: '', to: '' })}">顯示全部日期</a>` : (range !== 'all' || custom) && (events.length || reports.length) ? '這段期間沒有符合的紀錄' : isAbn ? (labMode ? '沒有異常的檢驗結果' : '沒有異常紀錄<br><small>按右下角「＋ 新增異常紀錄」記下嘔吐、精神不佳等狀況；日常紀錄選了水便、血尿這類狀況，也會自動出現在這裡</small>') : '還沒有紀錄<br>按右下角的按鈕，快速記下今天的飲食、喝水、便便…'}</div>`;
+  if (!list.length) h += `<div class="empty"><div class="big">${ic('list')}</div>${latest ? `這段期間沒有符合的紀錄<br><small>最近一筆是 ${fmtDate(latest)}</small><br><a class="btn sm tint" style="margin-top:12px" href="${url({ range: 'all', from: '', to: '' })}">顯示全部日期</a>` : (range !== 'all' || custom) && (events.length || reports.length) ? '這段期間沒有符合的紀錄' : isAbn ? ('沒有異常紀錄<br><small>按右下角「＋ 新增異常紀錄」記下嘔吐、精神不佳等狀況；日常紀錄選了水便、血尿這類狀況，也會自動出現在這裡</small>') : '還沒有紀錄<br>按右下角的按鈕，快速記下今天的飲食、喝水、便便…'}</div>`;
   let lastDate = '';
   // v458 所有紀錄列表統一（lrowHTML）：日期標題在卡片外，同一天的紀錄放在同一張卡片、細線分隔
   for (const x of list) {
@@ -838,11 +837,13 @@ async function viewLog(q, wrap = {}) {
   render((wrap.head || '') + h, { title: '紀錄', em: !!wrap.head });
   if (!isAll) $('#logfab').onclick = () => isAbn ? openLogSheet({ catId: qcat || undefined, type: 'symptom' }) : openLogPicker(qcat, cats);
   $$('.rfpills select').forEach(sel => { const l = sel.closest('.fpill'); l.querySelector('span').textContent = sel.selectedOptions[0]?.text || ''; l.classList.toggle('on', sel.id === 'fr' ? sel.value !== 'all' : !!sel.value); });
+  if (!isAbn) {
   $('#ft').onchange = ev => navReplace(url({ type: ev.target.value }));
   $('#fr').onchange = ev => navReplace(url(ev.target.value === 'custom' ? { range: 'custom', from: dFrom || addDays(today(), -29), to: dTo || today() } : { range: ev.target.value, from: '', to: '' }));
   if (custom) {
     $('#fd1').onchange = ev => navReplace(url({ from: ev.target.value }));
     $('#fd2').onchange = ev => navReplace(url({ to: ev.target.value }));
+  }
   }
 }
 
