@@ -449,7 +449,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
         <div class="opane" data-pane="sc" hidden>
           <div class="two"><a class="btn" id="runsc" href="shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}">${ic('photo')}① 選擇照片</a><button type="button" class="btn primary" id="pastenow">${ic('download')}② 匯入結果</button></div>
           <div class="hint">捷徑跑完後按「匯入結果」。</div>
-          <button type="button" class="linkbtn emlink" id="scset">${ic('gear')}捷徑設定</button>
+          <button type="button" class="btn tint block" id="scset" style="margin-top:10px">${ic('gear')}捷徑設定</button>
         </div>
         ${orow('pencil', '手動輸入', '逐項輸入檢驗數值', 'data-other="manual"')}</button>
         ${orow('folder', '僅儲存原始報告', '不辨識，只把照片或 PDF 附在報告裡', 'data-other="arch"')}</button>
@@ -583,7 +583,6 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       goReplace(!/view=paged/.test(b) ? b : fm && /^#\/(cal|cat\/|rec\?sec=(daily|visits|all|abn|vaccines|procs)|event\/)/.test(fm) ? fm : list); }
   };
   $('#scset').onclick = openShortcutHelp;
-  formTune($('#f'));   // v531 藍色「捷徑設定」收進右上角編輯模式
   $$('[data-other]').forEach(b => b.onclick = () => {
     if (b.dataset.other === 'manual') { shownum = true; placeExtras(); return goStep(2); }
     const k = b.dataset.other, p = $(`.opane[data-pane=${k}]`); p.hidden = !p.hidden;

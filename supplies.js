@@ -151,14 +151,15 @@ function openIconPicker(cur, pick, extra, onPhoto) {   // v266 onPhoto：列表�
   const groups = () => [...(extra || []), ['常用', fav], ...CARE_ICONS.slice(1), ...(IC_FAV ? [['其他', CARE_ICONS[0][1].filter(n => !CARE_ICONS.slice(1).some(g => g[1].includes(n)))]] : [])].filter(g => g[1].length || g[0] === '常用');
   const allIcons = () => [...new Set([...CARE_ICONS.flatMap(g => g[1]), ...fav])];
   const draw = () => {
-    ov.innerHTML = `<div class="sheet icpicker" role="dialog" aria-label="選擇圖案"><div class="grab"></div>
-    ${editing ? `<h2 style="margin:0 0 4px">編輯常用圖案</h2><div class="muted small" style="margin:0 2px 8px">點圖案加入或移出常用</div>
-      <div class="flabel">常用（${fav.length}）</div><div class="icgrid" id="icfav">${fav.map(n => `<button type="button" class="on" data-fav="${n}" data-id="${n}" aria-label="${n}">${ic(n)}</button>`).join('') || '<span class="muted small">還沒有常用圖案</span>'}</div>
-      <div class="flabel">全部圖案</div><div class="icgrid">${allIcons().map(n => `<button type="button" class="${fav.includes(n) ? 'sel' : ''}" data-fav="${n}" aria-label="${n}">${ic(n)}</button>`).join('')}</div>
-      ${IC_FAV ? '<p style="text-align:center;margin:10px 0 0"><button type="button" class="linkbtn" data-a="ereset">還原預設常用</button></p>' : ''}
-      <div class="cbar btnrow"><button type="button" class="btn" data-a="ecancel">取消</button><button type="button" class="btn primary" data-a="esave">完成</button></div>`
-    : `${pvEmOn() ? `<div class="sheethd"><h2>選擇圖案</h2><button type="button" class="sheettune" data-a="edit" aria-label="編輯常用圖案">${ic('tune')}</button></div>` : '<h2 style="margin:0 0 8px">選擇圖案</h2>'}
-    ${groups().map(([t, list]) => `<div class="flabel${t === '常用' && !pvEmOn() ? ' row-between' : ''}">${t === '常用' && !pvEmOn() ? `<span>常用</span><button type="button" class="linkbtn" data-a="edit">${ic('pencil', 'ic-s')} 編輯</button>` : t}</div><div class="icgrid">${list.map(n => `<button type="button" class="${n === cur ? 'on' : ''}" data-ic="${n}" aria-label="${n}">${ic(n)}</button>`).join('')}</div>`).join('')}
+    // v532 編輯常用圖案改成在同一個面板裡切換（標題、右上角按鈕都留著，按鈕變實心＝編輯中）
+    const hd = `<div class="sheethd"><h2>選擇圖案</h2><button type="button" class="sheettune${editing ? ' emon' : ''}" data-a="${editing ? 'ecancel' : 'edit'}" aria-label="${editing ? '結束編輯' : '編輯常用圖案'}">${ic('tune')}</button></div>`;
+    ov.innerHTML = `<div class="sheet icpicker emlinks${editing ? ' optmode' : ''}" role="dialog" aria-label="選擇圖案"><div class="grab"></div>${hd}
+    ${editing ? `${emBannerHTML('點圖案加入或移出常用，長按拖曳排序')}
+      <div class="flabel">常用（${fav.length}）</div><div class="icgrid" id="icfav">${fav.map(n => `<button type="button" class="on icb-rm" data-fav="${n}" data-id="${n}" aria-label="移出常用 ${n}">${ic(n)}</button>`).join('') || '<span class="muted small">還沒有常用圖案</span>'}</div>
+      <div class="flabel">全部圖案</div><div class="icgrid">${allIcons().map(n => `<button type="button" class="${fav.includes(n) ? 'sel icb-on' : 'icb-add'}" data-fav="${n}" aria-label="${fav.includes(n) ? '移出' : '加入'}常用 ${n}">${ic(n)}</button>`).join('')}</div>
+      ${IC_FAV || fav.join() !== CARE_ICONS[0][1].join() ? '<div class="embtn"><button type="button" class="btn sm" data-a="ereset">還原預設常用</button></div>' : ''}
+      ${cbarHTML('完成', { cx: 'data-a="ecancel"', ox: 'type="button" data-a="esave"' })}`
+    : `${groups().map(([t, list]) => `<div class="flabel">${t}</div><div class="icgrid">${list.map(n => `<button type="button" class="${n === cur ? 'on' : ''}" data-ic="${n}" aria-label="${n}">${ic(n)}</button>`).join('')}</div>`).join('')}
     <div class="flabel">自訂圖片</div><div class="icgrid"><button type="button" class="icupload" data-photo aria-label="照片或檔案">${ic('clip')}<small>照片或檔案</small></button></div>
     <div class="cbar"><button type="button" class="btn" data-a="cancel">取消</button></div>`}</div>`;
     if (editing && $('#icfav', ov) && fav.length > 1) enableReorder($('#icfav', ov), ids => { fav = ids; }, '[data-fav]');
@@ -170,7 +171,7 @@ function openIconPicker(cur, pick, extra, onPhoto) {   // v266 onPhoto：列表�
   ov.addEventListener('click', async e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (editing) {
-      if (e.target === ov || a === 'ecancel') { editing = false; fav = [...(IC_FAV || CARE_ICONS[0][1])]; return draw(); }
+      if (e.target === ov || a === 'ecancel') { if (fav.join() !== (IC_FAV || CARE_ICONS[0][1]).join() && !await askConfirm('放棄這次的修改？', { ok: '放棄修改', cancel: '取消', danger: true })) return; editing = false; fav = [...(IC_FAV || CARE_ICONS[0][1])]; return draw(); }
       if (a === 'esave') { if (fav.join() === CARE_ICONS[0][1].join()) { await dbDel('kv', 'icFav'); IC_FAV = null; } else { await dbPut('kv', fav, 'icFav'); IC_FAV = [...fav]; } editing = false; toast('已更新常用圖案'); return draw(); }
       if (a === 'ereset') { fav = [...CARE_ICONS[0][1]]; const y = ov.querySelector('.sheet').scrollTop; draw(); ov.querySelector('.sheet').scrollTop = y; return; }   // v484 還原只改畫面，按「完成」才存
       const b = e.target.closest('[data-fav]'); if (!b) return;
@@ -197,7 +198,7 @@ function listEditHTML(rows, note, addLabel, reset) {
       <span class="scname"><b>${esc(r.label)}</b><small class="muted">${esc(r.sub || '')}</small></span>
       ${r.toggle != null ? `<label class="switch" data-sw="${esc(r.id)}"><input type="checkbox" ${r.toggle ? 'checked' : ''} aria-label="顯示"><span></span></label>` : `<span class="chev">${ic('chevr')}</span>`}</div>`).join('')}</div>
     ${addLabel ? `<button type="button" class="btn tint" id="scadd" style="width:100%;margin-top:12px">${addLabel}</button>` : ''}
-    ${reset ? `<p style="text-align:center;margin-top:18px"><button type="button" class="linkbtn" id="screset">${reset}</button></p>` : ''}`;
+    ${reset ? `<div class="embtn" style="margin-top:18px"><button type="button" class="btn sm" id="screset">${reset}</button></div>` : ''}`;
 }
 // 名稱＋圖案（＋天數）的編輯面板
 function openNameIconSheet({ title, cur, days, del, show, onSave }) {
@@ -228,15 +229,10 @@ function openNameIconSheet({ title, cur, days, del, show, onSave }) {
   if (del) $('#scdel', ov).onclick = async () => { if (await onSave(null) !== false) close(); };
 }
 // 定期事項的常用項目（#/supplies/presets?from=）
-async function viewCarePresets(q) {
-  const from = q.get('from') || '', back = /^#\/(suppl|settings)/.test(from) ? from : '#/supplies?tab=care';
-  const custom = !!validPresets(await dbGet('kv', 'carePresets').catch(() => null));
-  render(listEditHTML(CARE_PRESETS.map(p => ({ id: p.id, icon: p.icon, label: p.name, sub: p.cycleDays ? `每 ${p.cycleDays} 天一次` : '未設定天數' })),
-    '新增定期事項時上方的「常用」。點一列修改名稱、圖案、預設天數；長按拖曳調整順序。已經建立的事項不受影響。', '＋ 新增常用項目', custom ? '還原預設常用項目' : ''),
-    { title: '編輯常用項目', back });
-  const save = async list => { await dbPut('kv', list, 'carePresets'); CARE_PRESETS = list.map(p => ({ ...p })); goReplace(location.hash); };
-  enableReorder($('#scl'), async ids => { await save(ids.map(k => CARE_PRESETS.find(p => p.id === k))); toast('已調整順序'); }, '.scrow');
-  const open = p => openNameIconSheet({ title: p ? '編輯常用項目' : '新增常用項目', cur: { label: p?.name || '', icon: p?.icon || 'cycle', days: p?.cycleDays ?? '' }, days: true,
+// v532 常用定期事項的編輯面板（設定頁和新增定期事項的編輯模式共用）
+function openCarePresetSheet(p, after) {
+  const save = async list => { await dbPut('kv', list, 'carePresets'); CARE_PRESETS = list.map(x => ({ ...x })); after(); };
+  openNameIconSheet({ title: p ? '編輯常用項目' : '新增常用項目', cur: { label: p?.name || '', icon: p?.icon || 'cycle', days: p?.cycleDays ?? '' }, days: true,
     del: p ? '刪除這個常用項目' : '',
     onSave: async o => {
       const list = CARE_PRESETS.map(x => ({ ...x }));
@@ -247,6 +243,19 @@ async function viewCarePresets(q) {
       else list.push({ id: 'p' + uid(), name: o.label, icon: o.icon, cycleDays: o.days, cat: 'other' });
       await save(list); toast(p ? '已儲存' : '已新增');
     } });
+}
+const presetChipsHTML = cur => CARE_PRESETS.map(p => `<button type="button" class="chipbtn emchip ${cur === p.id ? 'on' : ''}" data-p="${p.id}" data-emi="preset:${p.id}">${icOf(p.icon, 'ic-s')} ${esc(p.name)}</button>`).join('')
+  + `<button type="button" class="chipbtn ${cur === 'blank' ? 'on' : ''}" data-p="blank">${icOf('shapes', 'ic-s')} 自訂</button>`
+  + `<button type="button" class="chipbtn emchip emnew" data-emadd data-emi="preset:">${ic('plus', 'ic-s')} 新增</button>`;
+async function viewCarePresets(q) {
+  const from = q.get('from') || '', back = /^#\/(suppl|settings)/.test(from) ? from : '#/supplies?tab=care';
+  const custom = !!validPresets(await dbGet('kv', 'carePresets').catch(() => null));
+  render(listEditHTML(CARE_PRESETS.map(p => ({ id: p.id, icon: p.icon, label: p.name, sub: p.cycleDays ? `每 ${p.cycleDays} 天一次` : '未設定天數' })),
+    '新增定期事項時上方的「常用」。點一列修改名稱、圖案、預設天數；長按拖曳調整順序。已經建立的事項不受影響。', '＋ 新增常用項目', custom ? '還原預設常用項目' : ''),
+    { title: '編輯常用項目', back });
+  const save = async list => { await dbPut('kv', list, 'carePresets'); CARE_PRESETS = list.map(p => ({ ...p })); goReplace(location.hash); };
+  enableReorder($('#scl'), async ids => { await save(ids.map(k => CARE_PRESETS.find(p => p.id === k))); toast('已調整順序'); }, '.scrow');
+  const open = p => openCarePresetSheet(p, () => goReplace(location.hash));
   $('#scl').addEventListener('click', e => { const r = e.target.closest('.scrow'); if (r) open(CARE_PRESETS.find(p => p.id === r.dataset.id)); });
   $('#scadd').onclick = () => open(null);
   if ($('#screset')) $('#screset').onclick = async () => {
@@ -274,14 +283,15 @@ async function restoreSetting(d) {
   }
 }
 // 日常紀錄類型（#/settings/evtypes?from=）：改名稱、圖案、順序、隱藏；類型本身與功能不變
-async function viewEvTypes(q) {
-  const from = q.get('from') || '', back = /^#\/(rec|cal|cat\/|settings)/.test(from) ? from : '#/settings';
-  const cfg0 = await dbGet('kv', 'evTypes').catch(() => null), custom = !!(cfg0 && typeof cfg0 === 'object');
-  // v290 和「新增日常紀錄」面板一樣的格子；v386 改成先在畫面上改，按底部「儲存」才寫入，「取消」放棄這次的修改
+// v532 日常紀錄類型的編輯狀態抽出來：設定頁（#/settings/evtypes）和「新增日常紀錄」面板的編輯模式共用
+function evTypesCtl(cfg0, redraw) {
+  const custom = !!(cfg0 && typeof cfg0 === 'object');
+  // v290 和「新增日常紀錄」面板一樣的格子；v386 改成先在畫面上改，按「儲存」才寫入，「取消」放棄這次的修改
   let list = pickTypes().filter(t => t.k !== 'visit').map(t => ({ ...t }));   // v318 看診不在「新增日常紀錄」裡
   const baseOf = k => BASE_EVENT_TYPES.find(x => x.k === k);
   let removed = EVENT_TYPES.filter(t => t.removed && t.g === 'daily').map(t => ({ ...t }));
-  let dirty = false, resetAll = false, trashQ = [];
+  let resetAll = false, trashQ = [];
+  const st = { dirty: false };
   const cfgOf = () => {
     const bi = list.filter(t => !t.extra);
     return { order: list.map(t => t.k), hidden: list.filter(t => t.hidden).map(t => t.k), removed: removed.map(t => t.k),
@@ -292,46 +302,33 @@ async function viewEvTypes(q) {
   const cfgKeepVisit = () => { const c = cfgOf(), o = resetAll ? {} : (cfg0 || {});   // 看診不在格子裡，原本對看診的設定照留
     if (o.label?.visit) c.label.visit = o.label.visit; if (o.icon?.visit) c.icon.visit = o.icon.visit;
     if ((o.hidden || []).includes('visit')) c.hidden.push('visit'); return c; };
-  const changed = () => { dirty = true; window._formDirty = true; };
-  const leave = async () => { if (dirty && !await askConfirm('放棄這次的修改？', { ok: '放棄修改', cancel: '取消', danger: true })) return; dirty = false; window._formDirty = false; location.hash = backTo(back); };
-  const persist = async () => {
-    const c = cfgKeepVisit(), isDef = resetAll && JSON.stringify(c) === JSON.stringify({ order: c.order, hidden: [], removed: [], label: {}, icon: {}, extra: DEF_EV_EXTRA }) && c.order.join() === defOrder().join();
-    if (isDef) await dbDel('kv', 'evTypes'); else await dbPut('kv', c, 'evTypes');
-    applyEvTypes(isDef ? null : c);
-    for (const t of trashQ) await trashSetting(t.extra ? 'extra' : 'evtype', { k: t.k, label: t.label, icon: t.icon }, t.label, t.icon);
-    dirty = false; window._formDirty = false;
-    toast(trashQ.length ? `已儲存（刪除的項目可在「最近刪除」還原）` : '已儲存'); location.hash = backTo(back);
-  };
+  const changed = () => { st.dirty = true; window._formDirty = true; redraw(); };
   const defList = () => { const l = BASE_EVENT_TYPES.filter(t => ((t.g === 'daily' && !t.nopick) || t.g === 'pick') && !t.old && t.k !== 'visit').map(t => ({ ...t, hidden: false, removed: false }));
     l.splice(l.findIndex(t => t.k === DEF_EV_AFTER) + 1, 0, ...DEF_EV_EXTRA.map(x => ({ ...x, extra: true, hidden: false })));   // v473 預設的「換貓砂」
     return l; };
   const defOrder = () => defList().map(t => t.k);
   const shownN = () => list.filter(t => !t.hidden).length;
-  const draw = () => {
-    const y = scrollY;
-    render(`<p class="muted small" style="margin:4px 2px 12px">長按拖曳排序，點一格可修改</p>
-    <div class="quickrow logpick evgrid" id="evg">${list.map(t => `<button type="button" class="evt${t.hidden ? ' off' : ''}" data-id="${esc(t.k)}"><span>${icOf(t.icon)}</span>${esc(t.label)}${t.hidden ? '<small>已隱藏</small>' : ''}</button>`).join('')}
-      <button type="button" class="evadd" id="evadd"><span>${ic('plus')}</span>新增</button></div>
-    ${(custom && !resetAll) || (dirty && !resetAll) ? `<p style="text-align:center;margin-top:18px"><button type="button" class="linkbtn" id="screset">還原預設類型</button></p>` : ''}
-    <div class="savebar"><span id="savehint">${dirty ? '' : ''}</span><div class="sbbtns"><button type="button" class="btn" id="evcancel">取消</button><button type="button" class="btn primary" id="evsave"${dirty ? '' : ' disabled'}>儲存</button></div></div>`,
-      { title: '日常紀錄類型', back });
-    scrollTo(0, y);
-    $('#back').onclick = ev => { ev.preventDefault(); ev.stopPropagation(); leave(); };
-    $('#evcancel').onclick = leave;
-    $('#evsave').onclick = persist;
-    enableReorder($('#evg'), ids => { list.sort((a, b) => ids.indexOf(a.k) - ids.indexOf(b.k)); changed(); draw(); }, '.evt[data-id]');
-    $('#evg').addEventListener('click', onGrid);
-    if ($('#screset')) $('#screset').onclick = async () => {
-      if (!await askConfirm('類型的名稱、圖案、順序都回到預設，隱藏與刪除的類型會重新顯示，自己新增的格子會移除（已記錄的紀錄不會刪除）。按「儲存」後才會生效。', { ok: '還原預設' })) return;
-      list = defList(); removed = []; trashQ = []; resetAll = true; changed(); draw();
-    };
+  st.canReset = () => (custom && !resetAll) || (st.dirty && !resetAll);
+  st.gridHTML = () => `${list.map(t => `<button type="button" class="evt${t.hidden ? ' off' : ''}" data-id="${esc(t.k)}" data-emi="${esc(t.k)}"><span>${icOf(t.icon)}</span>${esc(t.label)}${t.hidden ? '<small>已隱藏</small>' : ''}</button>`).join('')}
+      <button type="button" class="evadd" id="evadd"><span>${ic('plus')}</span>新增</button>`;
+  st.reorder = ids => { list.sort((a, b) => ids.indexOf(a.k) - ids.indexOf(b.k)); changed(); };
+  st.persist = async () => {
+    const c = cfgKeepVisit(), isDef = resetAll && JSON.stringify(c) === JSON.stringify({ order: c.order, hidden: [], removed: [], label: {}, icon: {}, extra: DEF_EV_EXTRA }) && c.order.join() === defOrder().join();
+    if (isDef) await dbDel('kv', 'evTypes'); else await dbPut('kv', c, 'evTypes');
+    applyEvTypes(isDef ? null : c);
+    for (const t of trashQ) await trashSetting(t.extra ? 'extra' : 'evtype', { k: t.k, label: t.label, icon: t.icon }, t.label, t.icon);
+    st.dirty = false; window._formDirty = false;
+    toast(trashQ.length ? `已儲存（刪除的項目可在「最近刪除」還原）` : '已儲存');
   };
-  const onGrid = async e => {
-    if (e.target.closest('#evadd')) return openNameIconSheet({ title: '新增項目', cur: { label: '', icon: 'compose', note: '' },
-      onSave: async o => { if (list.some(x => x.label === o.label)) { toast('已經有同名的項目'); return false; }
-        list.push({ k: 'u' + uid(), label: o.label, icon: o.icon, extra: true, hidden: false }); changed(); draw(); } });
-    const r = e.target.closest('.evt'); if (!r) return;
-    const t = list.find(x => x.k === r.dataset.id); if (!t) return;
+  st.reset = async () => {
+    if (!await askConfirm('類型的名稱、圖案、順序都回到預設，隱藏與刪除的類型會重新顯示，自己新增的格子會移除（已記錄的紀錄不會刪除）。按「儲存」後才會生效。', { ok: '還原預設' })) return;
+    list = defList(); removed = []; trashQ = []; resetAll = true; changed();
+  };
+  st.add = () => openNameIconSheet({ title: '新增項目', cur: { label: '', icon: 'compose', note: '' },
+    onSave: async o => { if (list.some(x => x.label === o.label)) { toast('已經有同名的項目'); return false; }
+      list.push({ k: 'u' + uid(), label: o.label, icon: o.icon, extra: true, hidden: false }); changed(); } });
+  st.edit = k => {
+    const t = list.find(x => x.k === k); if (!t) return;
     openNameIconSheet({ title: t.extra ? '編輯項目' : '編輯類型', show: !t.hidden, del: t.extra ? '刪除這個項目' : '刪除這個類型',
       cur: { label: t.label, icon: t.icon, note: t.extra ? '記成「自訂」紀錄。刪除這一格不會刪除已記錄的紀錄。' : `原本是「${baseOf(t.k).label}」。只改顯示的名稱與圖案，記錄的方式不變。` },
       onSave: async o => {
@@ -340,11 +337,33 @@ async function viewEvTypes(q) {
           if (!await askConfirm(t.extra ? `刪除「${t.label}」這一格？\n已經記的紀錄不會刪除。\n${TRASH_NOTE}` : `刪除「${t.label}」這個類型？\n「新增日常紀錄」不再出現，已記錄的${t.label}紀錄照常保留。\n${TRASH_NOTE}`, { ok: '刪除', danger: true })) return false;
           list = list.filter(x => x !== t);
           if (!t.extra) removed.push({ ...t, hidden: false });
-          trashQ.push(t); changed(); draw(); return; }
+          trashQ.push(t); changed(); return; }
         if (list.some(x => x !== t && x.label === o.label)) { toast('已經有同名的類型'); return false; }
         if (!o.show && !t.hidden && shownN() <= 1) { toast('至少要留一個類型'); return false; }
-        t.label = o.label; t.icon = o.icon; t.hidden = !o.show; changed(); draw(); } });
+        t.label = o.label; t.icon = o.icon; t.hidden = !o.show; changed(); } });
   };
+  return st;
+}
+async function viewEvTypes(q) {
+  const from = q.get('from') || '', back = /^#\/(rec|cal|cat\/|settings)/.test(from) ? from : '#/settings';
+  const cfg0 = await dbGet('kv', 'evTypes').catch(() => null);
+  const leave = async () => { if (ctl.dirty && !await askConfirm('放棄這次的修改？', { ok: '放棄修改', cancel: '取消', danger: true })) return; ctl.dirty = false; window._formDirty = false; location.hash = backTo(back); };
+  const draw = () => {
+    const y = scrollY;
+    render(`<p class="muted small" style="margin:4px 2px 12px">長按拖曳排序，點一格可修改</p>
+    <div class="quickrow logpick evgrid" id="evg">${ctl.gridHTML()}</div>
+    ${ctl.canReset() ? `<div class="embtn" style="margin-top:18px"><button type="button" class="btn sm" id="screset">還原預設類型</button></div>` : ''}
+    <div class="savebar"><span id="savehint"></span><div class="sbbtns"><button type="button" class="btn" id="evcancel">取消</button><button type="button" class="btn primary" id="evsave"${ctl.dirty ? '' : ' disabled'}>儲存</button></div></div>`,
+      { title: '日常紀錄類型', back });
+    scrollTo(0, y);
+    $('#back').onclick = ev => { ev.preventDefault(); ev.stopPropagation(); leave(); };
+    $('#evcancel').onclick = leave;
+    $('#evsave').onclick = async () => { await ctl.persist(); location.hash = backTo(back); };
+    enableReorder($('#evg'), ctl.reorder, '.evt[data-id]');
+    $('#evg').addEventListener('click', e => { if (e.target.closest('#evadd')) return ctl.add(); const r = e.target.closest('.evt'); if (r) ctl.edit(r.dataset.id); });
+    if ($('#screset')) $('#screset').onclick = ctl.reset;
+  };
+  const ctl = evTypesCtl(cfg0, draw);
   window._formDirty = false;
   draw();
 }
@@ -1161,7 +1180,7 @@ async function viewSupplyForm(id, q) {
     }
   }
   const ret = await (care ? careForm(s, isNew, cats, q) : stockForm(s, isNew, cats, catLow, all, tags, tagLow, brandLow, lowDef));
-  if (pvEmOn()) formTune($('#f'));   // v530 預覽：編輯類別、編輯單位、管理標籤、常用的編輯收進右上角
+  if ($('#f [data-emi]')) formTune($('#f'));   // v532 有可以編輯的項目（類別、單位、標籤、常用）才顯示右上角編輯模式
   return ret;
 }
 const applyLowDef = (s, d) => {
@@ -1284,7 +1303,7 @@ function openUnitPicker(k, onDone) {
     
     <div class="specchips upk" id="upk"></div>
     <div class="upadd"><input name="nu_x" maxlength="6" placeholder="其他單位，例如：袋" autocomplete="off"><button type="button" class="btn sm tint" id="upadd">加入</button></div>
-    <button type="button" class="linkbtn small" id="updef" style="margin-top:10px">恢復預設單位</button>
+    <div class="embtn"><button type="button" class="btn sm" id="updef">恢復預設單位</button></div>
     ${cbarHTML()}
   </form>`;
   document.body.appendChild(ov);
@@ -1320,6 +1339,9 @@ const namePH = k => NAME_PH[k] ? `商品名\u200b稱，例如：${NAME_PH[k]}` :
 async function getLowDef() { return (await dbGet('kv', 'supLowDef')) || {}; }
 
 /* 庫存品項：類別、商品資訊、庫存、補貨提醒（依類別／依單品／不提醒）、效期、購買資訊、使用對象、備註 */
+// v532 品項表單的類別格：編輯模式時每格有虛線框＋鉛筆，點了直接改這個類別；最後多一格「新增類別」
+const catGridHTML = k => SUPPLY_CATS.map(c => `<label data-emi="cat:${c.k}"><input type="radio" name="cat" value="${c.k}" ${c.k === k ? 'checked' : ''}><span>${icOf(c.icon)}${esc(c.label)}</span></label>`).join('')
+  + `<label class="emnew" data-emadd data-emi="cat:"><span>${ic('plus')}新增類別</span></label>`;
 function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow = {}, brandLow = {}, lowDef = {}) {
   let photo = s.photo || null;
   const lowBy = lowByOf(s);
@@ -1339,20 +1361,20 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   const tlVals = {}, tlTouched = new Set();   // 各標籤的門檻（同標籤共用）
   const stores = [...new Set(all.map(x => (x.store || '').trim()).filter(Boolean))];
   render(`<form id="f" class="sform supf">
-    <div class="flabel flrow">類別<a class="linkbtn small emlink" href="#/supplies/cats?from=${encodeURIComponent(location.hash)}">編輯類別</a></div>
-    <div class="catgrid">${SUPPLY_CATS.map(c => `<label><input type="radio" name="cat" value="${c.k}" ${c.k === s.cat ? 'checked' : ''}><span>${icOf(c.icon)}${c.label}</span></label>`).join('')}</div>
+    <div class="flabel">類別</div>
+    <div class="catgrid" id="catgrid">${catGridHTML(s.cat)}</div>
     <div class="flabel">商品資訊</div>
     <div class="card">
       ${photoPick(photo, s.icon || supplyCat(s.cat).icon, `<div class="sgwrap"><input type="search" name="sup_brand" value="${esc(s.brand || '')}" placeholder="品牌" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="next"><div class="sugg" id="sg-brand" hidden></div></div>
         <div class="sgwrap" style="margin-top:6px"><input type="search" name="sup_item" required value="${esc(s.name)}" placeholder="${namePH(s.cat)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"><div class="sugg" id="sg-name" hidden></div></div>`)}
       <div id="specrow" class="specrow">
-        <div class="spechd">規格<button type="button" class="linkbtn small emlink" id="specedit" style="margin-left:auto">編輯單位</button></div>
+        <div class="spechd">規格</div>
         <div class="specin"><div class="sgwrap"><input name="spec" inputmode="decimal" autocomplete="off" value="${numOf(s.spec) != null ? esc(String(s.spec)) : ''}" placeholder="例如 1.8" aria-label="規格"><div class="sugg" id="sg-spec" hidden></div></div>
           <input name="specUnit" value="${esc(s.specUnit || specDef(catKeyOf(s)))}" aria-label="規格單位" maxlength="8"></div>
         <div class="specchips" id="specchips"></div>
       </div>
       <div class="tagrow">
-        <div class="spechd tghd"><span>標籤</span><a class="linkbtn small emlink" href="#/supplies/names?from=${encodeURIComponent(location.hash)}">管理</a></div>
+        <div class="spechd tghd"><span>標籤</span></div>
         <div class="tagpick" id="tagpick"></div>
         <div class="tagadd" id="tagadd" hidden><input id="tagnew" maxlength="12" placeholder="新標籤名稱" autocomplete="off"><button type="button" class="btn sm" id="tagcancel">取消</button><button type="button" class="btn sm primary" id="tagok">加入</button></div>
       </div>
@@ -1500,7 +1522,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   };
   // 標籤：點一下選、再點取消（可多選），「＋ 新增」加自己的；改名、刪除在「管理」頁
   function tagUI() {
-    $('#tagpick').innerHTML = tags.map(t => `<button type="button" class="tagbtn ${curTags.includes(t) ? 'on' : ''}" data-t="${esc(t)}">${esc(t)}</button>`).join('')
+    $('#tagpick').innerHTML = tags.map(t => `<button type="button" class="tagbtn emchip ${curTags.includes(t) ? 'on' : ''}" data-t="${esc(t)}" data-emi="tag">${esc(t)}</button>`).join('')
       + `<button type="button" class="tagbtn add" data-add>＋ 新增</button>`;
   }
   // 依標籤提醒：每個選到的標籤一個門檻
@@ -1564,11 +1586,11 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   el('catLow').addEventListener('input', () => { catLowTouched = true; });
   // v373 換類別：效期還沒自己改過就換成新類別的預設
   function setOdCat() { const cp = catOpenPeriod(f.querySelector('input[name=cat]:checked')?.value); el('openDays').value = cp ? fmtNum(cp.n) : ''; el('openUnit').value = cp && cp.u === 'm' ? 'm' : 'd'; }
-  $$('input[name=cat]', f).forEach(r => r.addEventListener('change', () => { if (!odTouched && !odTwin && !(numOf(s.openDays) > 0)) { setOdCat(); updSums(f); } }));
+  f.addEventListener('change', e => { if (e.target.name === 'cat' && !odTouched && !odTwin && !(numOf(s.openDays) > 0)) { setOdCat(); updSums(f); } });   // v532 用委派：編輯模式新增的類別也有效
   el('openDays').addEventListener('input', () => { odTouched = true; }); el('openUnit').addEventListener('change', () => { odTouched = true; });
   $$('#optopen .fstep button', f).forEach(b => b.addEventListener('click', () => { odTouched = true; }));
   $$('.fstep button', f).forEach(b => b.addEventListener('click', () => { const n = b.closest('.fstep').querySelector('input').name; if (n === 'catLow') catLowTouched = true; if (n === 'brandLow') brandLowTouched = true; }));
-  $$('input[name=cat]', f).forEach(r => r.addEventListener('change', () => {
+  f.addEventListener('change', e => { const r = e.target; if (r.name !== 'cat') return;
     const c = supplyCat(r.value), d = catDef(c.k), pd = catDef(prevCat.k);
     $('#optopen').hidden = !canOpenCat(c.k) && !el('openedAt').value && !(numOf(s.openDays) > 0);
     if (!el('unit').value || el('unit').value === prevCat.unit || stockUnitsOf(prevCat.k).includes(el('unit').value)) el('unit').value = c.unit;   // 是上一類的選項就換成這一類的預設
@@ -1593,11 +1615,11 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     const su = el('specUnit'), pu = specDef(prevCat.k);
     if (!su.value.trim() || su.value.trim() === pu) su.value = specDef(c.k);
     prevCat = c; specChips(); sync();
-  }));
+  });
   const specChips = () => {
     const k = f.querySelector('input[name=cat]:checked').value, cur = el('specUnit').value.trim();
     const list = cur && !specUnitsOf(k).includes(cur) ? sortUnitsFor(k, [...specUnitsOf(k), cur]) : specUnitsOf(k);   // 目前填的單位不在清單裡也顯示（v374 照英文在前、中文在後的順序插入，不再接在最後）
-    $('#specchips').innerHTML = list.map(u => `<button type="button" data-u="${esc(u)}" class="${u === cur ? 'on' : ''}">${esc(u)}</button>`).join('');
+    $('#specchips').innerHTML = list.map(u => `<button type="button" data-u="${esc(u)}" data-emi="unit" class="emchip${u === cur ? ' on' : ''}">${esc(u)}</button>`).join('') + '<button type="button" class="emchip emnew" data-emadd data-emi="unit">＋ 單位</button>';
   };
   // v363 庫存單位：下拉選單（使用者從預覽選 D），最下面「其他…」自己輸入
   const unitChips = () => {
@@ -1616,10 +1638,33 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   $('#ucin').addEventListener('blur', () => { $('#ucust').hidden = true; if (!$('#ucin').value.trim() && !el('unit').value) setUnit(stockUnitsOf(f.querySelector('input[name=cat]:checked').value)[0] || ''); unitChips(); });   // v365 打完（或點別處）就回到膠囊顯示新單位
   el('unit').addEventListener('input', unitChips);
   unitChips();
-  $('#specedit').onclick = () => openUnitPicker(f.querySelector('input[name=cat]:checked').value, specChips);
   $('#specchips').addEventListener('click', e => { const b = e.target.closest('button[data-u]'); if (!b) return; el('specUnit').value = b.dataset.u; specChips(); });
   el('specUnit').addEventListener('input', specChips);
   specChips();
+  // v532 後台式編輯模式：類別格、規格單位、標籤點了直接編輯
+  f._emEdit = (key, node) => {
+    const curK = () => f.querySelector('input[name=cat]:checked')?.value;
+    if (key.startsWith('cat:')) {
+      const c = SUPPLY_CATS.find(x => x.k === key.slice(4)) || null;
+      return openSupCatSheet(c, k => all.filter(x => catKeyOf(x) === k).length, (newK, toK) => {
+        const was = curK(), keep = SUPPLY_CATS.some(x => x.k === was) ? was : (toK || SUPPLY_CATS[0].k);
+        $('#catgrid').innerHTML = catGridHTML(keep);
+        if (keep !== was) f.querySelector('input[name=cat]:checked')?.dispatchEvent(new Event('change', { bubbles: true }));
+        specChips(); sync();
+      });
+    }
+    if (key === 'unit') return openUnitPicker(curK(), specChips);
+    if (key === 'tag') {
+      const t = node.dataset.t;
+      return nmTagSheet(t, tags.slice(), all, async v => {
+        const saved = await dbGet('kv', 'supTags').catch(() => null);
+        const nx = Array.isArray(saved) ? saved.slice() : tags.filter(x => x !== t).concat(v ? [v] : []);
+        curTags = v ? [...new Set(curTags.map(x => x === t ? v : x))] : curTags.filter(x => x !== t);
+        curTags.forEach(x => { if (!nx.includes(x)) nx.push(x); });
+        tags.splice(0, tags.length, ...nx); tagUI(); sync();
+      });
+    }
+  };
   wireSuggest(f, all.filter(x => !isCare(x) && x.id !== s.id), sync);
   wirePhoto(() => photo, p => { photo = p; }, () => supplyCat(f.querySelector('input[name=cat]:checked').value).icon);
   sync();
@@ -1732,9 +1777,8 @@ function careForm(s, isNew, cats, q) {
   const tileIcon = () => custom ? 'clip' : icon;
   const hist = (s.log && s.log.length ? s.log : (s.history || []).map(d => ({ date: d }))).slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
   render(`<form id="f" class="sform">
-    ${isNew ? `<div class="flabel row-between" style="margin:2px 4px 6px"><span>常用</span><a class="linkbtn emlink" href="#/supplies/presets?from=${encodeURIComponent(location.hash)}">${ic('pencil', 'ic-s')} 編輯</a></div>
-      <div class="chips-nav scroll" style="margin:0 0 12px">${CARE_PRESETS.map(p => `<button type="button" class="chipbtn ${s.preset === p.id ? 'on' : ''}" data-p="${p.id}">${icOf(p.icon, 'ic-s')} ${p.name}</button>`).join('')}
-        <button type="button" class="chipbtn ${s.preset === 'blank' ? 'on' : ''}" data-p="blank">${icOf('shapes', 'ic-s')} 自訂</button></div>` : ''}
+    ${isNew ? `<div class="flabel" style="margin:2px 4px 6px">常用</div>
+      <div class="chips-nav scroll" id="cprow" style="margin:0 0 12px">${presetChipsHTML(s.preset)}</div>` : ''}
     <div class="card">
       ${photoPick(photo, tileIcon(), `<input name="care_nm" required value="${esc(s.name)}" placeholder="名\u200b稱，例如：全盆換砂" class="bigname" autocomplete="off" autocorrect="off" spellcheck="false">`)}
       <nav class="seg segc cfreq" style="margin-top:10px"><button type="button" data-fq="days">每隔幾天</button><button type="button" data-fq="day">每天多次</button></nav>
@@ -1796,11 +1840,13 @@ function careForm(s, isNew, cats, q) {
   }, null, () => $('#ph')?.click());
   $('#pv').addEventListener('click', e => { if (e.target.closest('input')) return; e.preventDefault(); pickIcon(); });
   const goCustom = () => { custom = true; $$('[data-p]', f).forEach(b => b.classList.toggle('on', b.dataset.p === 'blank')); if (!photo) showTile(); el('care_nm').focus(); };
-  $$('[data-p]', f).forEach(b => b.onclick = () => {
+  f.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return;
     if (b.dataset.p !== 'blank') return goReplace(`#/supply/new?t=care&p=${b.dataset.p}`);
     if (s.preset && s.preset !== 'blank') return goReplace('#/supply/new?t=care&p=blank');
     goCustom();
   });
+  // v532 後台式編輯模式：常用項目點了直接改（名稱、圖案、預設天數），最後多一顆「＋ 新增」
+  f._emEdit = key => openCarePresetSheet(CARE_PRESETS.find(p => p.id === key.slice(7)) || null, () => { const r = $('#cprow'); if (r) r.innerHTML = presetChipsHTML(s.preset); });
   sync();
 
   f.onsubmit = async e => {
@@ -1845,7 +1891,7 @@ async function viewSupCats(q) {
       <span class="scname"><b>${esc(c.label)}</b><small class="muted">預設單位 ${esc(c.unit)} · ${c.open === false ? '不記開封' : c.od > 0 ? `開封 ${periodTxt({ n: c.od, u: c.ou })}` : '記開封'}${cnt(c.k) ? ` · ${cnt(c.k)} 個品項` : ''}</small></span>
       <span class="chev">${ic('chevr')}</span></div>`).join('')}</div>
     <button type="button" class="btn tint" id="scadd" style="width:100%;margin-top:12px">＋ 新增類別</button>
-    ${custom ? `<p style="text-align:center;margin-top:18px"><button type="button" class="linkbtn" id="screset">還原預設類別</button></p>` : ''}`,
+    ${custom ? `<div class="embtn" style="margin-top:18px"><button type="button" class="btn sm" id="screset">還原預設類別</button></div>` : ''}`,
     { title: '編輯類別', back });
   const box = $('#scl');
   enableReorder(box, async ids => {
@@ -1863,7 +1909,7 @@ async function viewSupCats(q) {
     await dbDel('kv', 'supCats'); await loadSupCats(); toast('已還原預設類別'); goReplace(location.hash);
   };
 }
-function openSupCatSheet(c, cnt) {
+function openSupCatSheet(c, cnt, after) {   // v532 after：在表單裡改完不換頁，只重畫類別格
   const isNew = !c, cur = c ? { ...c } : { k: 'c' + uid(), label: '', icon: 'shapes', unit: '個', open: true, od: null, ou: 'd' };
   const n = isNew ? 0 : cnt(cur.k), last = SUPPLY_CATS.length < 2;
   const ov = document.createElement('div');
@@ -1895,13 +1941,13 @@ function openSupCatSheet(c, cnt) {
     const odv = numOf(el('od').value);
     const o = { ...cur, label, unit, open: el('open').checked, od: odv > 0 ? odv : null, ou: el('ou').value === 'm' ? 'm' : 'd' };
     if (isNew) list.push(o); else list[list.findIndex(x => x.k === cur.k)] = o;
-    await saveSupCats(list); toast(isNew ? '已新增類別' : '已儲存'); close(); goReplace(location.hash);
+    await saveSupCats(list); toast(isNew ? '已新增類別' : '已儲存'); close(); after ? after(cur.k) : goReplace(location.hash);
   };
   const del = $('#scdel', ov);
   if (del) del.onclick = async () => {
     const rest = SUPPLY_CATS.filter(x => x.k !== cur.k), to = rest[rest.length - 1];
     if (!await askConfirm(`刪除類別「${cur.label}」？${n ? `\n裡面的 ${n} 個品項不會刪除，會顯示在「${to.label}」，可以再編輯改到其他類別；還原類別後會回到原本的類別。` : ''}\n${TRASH_NOTE}`, { ok: '刪除', danger: true })) return;
-    await trashSetting('supcat', { ...cur }, cur.label, cur.icon); await saveSupCats(rest); toast(TRASH_TOAST); close(); goReplace(location.hash);
+    await trashSetting('supcat', { ...cur }, cur.label, cur.icon); await saveSupCats(rest); toast(TRASH_TOAST); close(); after ? after(null, to.k) : goReplace(location.hash);
   };
 }
 
@@ -2098,14 +2144,14 @@ function nmTagSheet(tag, tags, all, after) {
     if (!v) { toast('請輸入標籤名稱'); return false; }
     if (v !== tag && tags.includes(v) && !tag) { toast('已經有這個標籤'); return false; }
     const list = tags.slice();
-    if (!tag) { list.push(v); await dbPut('kv', list, 'supTags'); toast('已新增標籤'); return after(); }
+    if (!tag) { list.push(v); await dbPut('kv', list, 'supTags'); toast('已新增標籤'); return after(v); }
     if (v === tag) return;
     const i = list.indexOf(tag); if (i >= 0) list.splice(i, 1, ...(list.includes(v) ? [] : [v]));
     await dbPut('kv', list, 'supTags');
     const tl = await getTagLow();
     if (tag in tl) { const nx = { ...tl }; if (!(v in nx)) nx[v] = tl[tag]; delete nx[tag]; await dbPut('kv', nx, 'supTagLow'); }
     for (const s of used) { const y = { ...s }; delete y.tag; y.tags = [...new Set(tagsOf(s).map(t => t === tag ? v : t))]; await dbPut('supplies', y); }
-    toast(`已改成「${v}」`); after();
+    toast(`已改成「${v}」`); after(v);
   }, tag ? delBtnHTML('刪除這個標籤', 'id="nmdel"') : '');
   const del = $('#nmdel', ov);
   if (del) del.onclick = async () => {
@@ -2117,6 +2163,6 @@ function nmTagSheet(tag, tags, all, after) {
       if (rest.length) y.tags = rest; else { delete y.tags; if (y.lowBy === 'tag') y.lowBy = 'item'; }
       await dbPut('supplies', y);
     }
-    toast('已刪除標籤'); close(); after();
+    toast('已刪除標籤'); close(); after(null);
   };
 }

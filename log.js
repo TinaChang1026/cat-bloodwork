@@ -262,7 +262,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
   // v321 上方類型標籤只列同一組（日常／醫療）；異常只有一種，不顯示標籤；看診用完整表單
   const grp = evGroup(e.type) === 'legacy' ? 'daily' : evGroup(e.type);
   const types = grp === 'abn' ? [] : shownEvTypes(e.type).filter(t => (t.k !== 'weight' || !existing) && t.k !== 'visit' && (t.g === grp || t.k === e.type));
-  ov.innerHTML = `<form class="sheet${LOG_OPTMODE ? ' optmode' : ''}" role="dialog" aria-label="新增紀錄">
+  ov.innerHTML = `<form class="sheet emlinks${LOG_OPTMODE ? ' optmode' : ''}" role="dialog" aria-label="新增紀錄">
     <div class="fphd"><button type="button" class="fpback" data-a="cancel" aria-label="返回">${ic('back')}</button><h1 class="fph">${existing ? '編輯' : '新增'}${grp === 'abn' ? '異常' : esc(e.type === 'custom' && (preset?.title || e.title) ? (preset?.title || e.title) : evType(toilet && !existing ? 'toilet' : e.type).label)}紀錄</h1><button type="button" class="fptune${LOG_OPTMODE ? ' emon' : ''}" data-a="optmode" aria-label="${LOG_OPTMODE ? '結束編輯選項' : '編輯選項'}">${ic('tune')}</button></div>
     <div class="card fpcard">
     ${cats.length > 1 ? `<div class="sheetcats">${cats.map(c => `<button type="button" data-cat="${c.id}" class="${c.id === e.catId ? 'on' : ''}">${avatarHTML(c, 42)}<span>${esc(c.name)}</span></button>`).join('')}</div>` : ''}
@@ -290,13 +290,24 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
   const media = mediaField($('#lmedia', ov), existing ? await dbByIdx('photos', 'reportId', e.id) : [], e.id);
 
   wireTimeField(f);
+  // v532 後台式編輯模式：選項點了直接打開這一組的編輯（不用再點藍色「編輯」）
+  f._emEdit = (key, node) => {
+    if (key === 'du') { sync(); return openDurUnits(() => drawFields()); }
+    const g = key.slice(3), lb = (node.closest('.field')?.querySelector('.lphd')?.firstChild?.textContent || '').replace(/（.*?）/g, '');
+    return openOptEditor(g, lb, ren => {
+      sync();
+      const k = g.split('.')[1];
+      if (k === 'tags') e.tags = [...new Set((e.tags || []).map(x => ren[x] || x))]; else if (e[k] && ren[e[k]]) e[k] = ren[e[k]];
+      drawFields();
+    });
+  };
   const pickHTML = (p, g) => `<div class="field lpick"><span class="muted small lphd">${p.label}${g ? optEditBtn(g) : ''}</span><div class="chips">${optsWith(p.opts, e[p.k]).map(o =>
-    `<button type="button" class="chipbtn ${e[p.k] === o ? 'on' : ''} ${g && abnOpt(g, o) ? 'abn' : ''}" data-pk="${p.k}" data-pv="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`;
+    `<button type="button" class="chipbtn ${e[p.k] === o ? 'on' : ''} ${g && abnOpt(g, o) ? 'abn' : ''}${g ? ' emchip" data-emi="og:' + g : ''}" data-pk="${p.k}" data-pv="${esc(o)}">${esc(o)}</button>`).join('')}${g ? emAddChip('og:' + g) : ''}</div></div>`;
   // v180：最近用過的食物、藥名只列「這隻貓」的，用藥再分一般藥與皮下輸液（原本列出所有貓、輸液和藥混在一起）
   // v319 同一隻貓、同類型輸入過的內容（用藥再分一般藥與皮下輸液），用過越多次、越近的排越前面
   let symCat = null;
   const symChip = t => SYM_TO[t] ? `<button type="button" class="chipbtn symto" data-symto="${esc(t)}">${esc(t)}<span class="muted"> › ${evType(SYM_TO[t][0]).label}</span></button>`
-    : `<button type="button" class="chipbtn tag ${(e.tags || []).includes(t) ? 'on' : ''}" data-tag="${esc(t)}">${esc(t)}</button>`;
+    : `<button type="button" class="chipbtn tag emchip ${(e.tags || []).includes(t) ? 'on' : ''}" data-tag="${esc(t)}" data-emi="og:symptom.tags">${esc(t)}</button>`;
   // 搜尋或輸入：打字時列出符合的項目；清單裡沒有的按「新增」或 Enter 直接加進這筆紀錄
   const wireSymSearch = () => {
     const q = $('#symq', ov), hit = $('#symhit', ov), br = $('#symbrowse', ov);
@@ -354,7 +365,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
         <div class="srbox symq">${ic('search', 'ic-s')}<input type="search" id="symq" placeholder="${sel.length ? '再加一項：搜尋或輸入' : '搜尋或輸入狀況，例如：嘔吐'}" autocomplete="off" enterkeyhint="done"></div>
         <div id="symhit"></div>
         <div id="symbrowse"><div class="symtabs scroll" id="symtabs">${tabs.map(([k, n]) => `<button type="button" class="${k === symCat ? 'on' : ''}" data-symcat="${esc(k)}">${esc(n)}</button>`).join('')}</div>
-        <div class="chips symchips">${items.map(symChip).join('') || '<span class="muted small">這個分類沒有項目，可以按右上「編輯」新增</span>'}</div></div></div>`;
+        <div class="chips symchips">${items.map(symChip).join('')}${items.length ? '' : '<span class="muted small" data-emoff>這個分類沒有項目</span>'}${emAddChip('og:symptom.tags')}</div></div></div>`;
       for (const fk of symFieldsOf(e.tags)) {
         const d = SYM_F[fk], k = d.k || fk;
         if (d.p) h += pickHTML({ k, label: d.p, opts: d.opts });
@@ -363,7 +374,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
         else if (d.d) { const os = durOpts(e.tags), cus = e.dur && !os.includes(e.dur) ? e.dur : '', pv = durParse(cus), us = DUR_ALL.filter(u => durUnits().includes(u) || pv[u]);   // 原本存的單位現在沒勾也照樣顯示，才不會改一格就弄丟
           // 舊資料自己打的文字（例如「半天」）分不成數字時，方框空白、下面寫原本的內容；沒改就照原本存
           const old = cus && !Object.keys(pv).length ? cus : '';
-          h += `<div class="field lpick"><span class="muted small lphd">${d.d}<button type="button" class="optedit" data-a="durunits">編輯</button></span><div class="chips">${os.map(o => `<button type="button" class="chipbtn ${e.dur === o ? 'on' : ''}" data-pk="dur" data-pv="${esc(o)}">${esc(o)}</button>`).join('')}</div>
+          h += `<div class="field lpick"><span class="muted small lphd">${d.d}</span><div class="chips">${os.map(o => `<button type="button" class="chipbtn emchip ${e.dur === o ? 'on' : ''}" data-pk="dur" data-pv="${esc(o)}" data-emi="du">${esc(o)}</button>`).join('')}${emAddChip('du')}</div>
             <input type="hidden" name="durx" class="durx" value="${esc(cus)}"><div class="durbox" style="grid-template-columns:repeat(${Math.min(4, us.length)},minmax(0,1fr))">${us.map(u => `<label class="du"><input inputmode="numeric" data-du="${u}" value="${esc(pv[u] || '')}" aria-label="${u}" autocomplete="off"><span>${u}</span></label>`).join('')}</div>
             ${old ? `<div class="muted small durold">原本填的：${esc(old)}</div>` : ''}</div>`; }
         else if (d.t) h += `<label class="field" style="margin-top:10px"><span>${d.t}</span><input name="${k}" value="${esc(e[k] || '')}" placeholder="${d.ph}" autocomplete="off"></label>`;
@@ -388,7 +399,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
       <div class="wentry"><input name="temp" inputmode="decimal" value="${e.temp ?? ''}" placeholder="38.5"><span>°C</span></div>
       <div class="muted small" style="text-align:center">貓正常體溫約 38–39.2 °C，判讀以獸醫為準</div></div>`;
     if (c.tags) h += `<div class="field lpick"><span class="muted small lphd">${c.tagLabel || '狀況（可複選）'}${optEditBtn(e.type + '.tags')}</span><div class="chips">${optsWith(c.tags, e.tags).map(t =>
-      `<button type="button" class="chipbtn tag ${(e.tags || []).includes(t) ? 'on' : ''} ${abnOpt(e.type + '.tags', t) ? 'abn' : ''}" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`;
+      `<button type="button" class="chipbtn tag emchip ${(e.tags || []).includes(t) ? 'on' : ''} ${abnOpt(e.type + '.tags', t) ? 'abn' : ''}" data-tag="${esc(t)}" data-emi="og:${e.type}.tags">${esc(t)}</button>`).join('')}${emAddChip('og:' + e.type + '.tags')}</div></div>`;
     if (c.title && !(c.title === '說明' && !e.title)) h += `<label class="field" style="margin-top:10px"><span>${fluid ? '輸液名稱' : c.title}</span><input name="title" value="${esc(e.title || '')}" placeholder="${fluid ? '例如：乳酸林格氏液' : c.titlePh || ''}" autocomplete="off"></label>`;
     if (c.dose && !fluid) h += `<label class="field"><span>劑量／用法</span><input name="dose" value="${esc(e.dose || '')}" placeholder="例如：1/4 顆，一天兩次" autocomplete="off"></label>`;
     const amt = fluid ? 'ml' : c.amount, quick = fluid ? [50, 100, 150] : c.quick;
@@ -563,7 +574,8 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
 
 // v319 選項後面接上這筆紀錄裡、已不在選項中的舊值（才不會編輯時消失）
 const optsWith = (opts, cur) => [...opts, ...[].concat(cur || []).filter(v => v && !opts.includes(v))];
-const optEditBtn = g => `<button type="button" class="optedit" data-a="optedit" data-g="${g}">編輯</button>`;
+const optEditBtn = () => '';   // v532 不再有藍色「編輯」：編輯模式時選項本身有虛線框，點了直接編輯這一組
+const emAddChip = k => `<button type="button" class="chipbtn emchip emnew" data-emadd data-emi="${k}">＋ 新增</button>`;
 // 時間：預設現在，可以清除；清除後按「現在」再帶入
 const timeFieldHTML = v => `<div class="field" style="margin:0"><span class="lphd">時間<button type="button" class="optedit" data-tclr>${v ? '清除' : '現在'}</button></span><input type="time" name="time" value="${esc(v)}"></div>`;
 function wireTimeField(f) {
@@ -634,7 +646,7 @@ function openOptEditor(g, label, done) {
     <p class="muted small" style="margin:0 0 10px">長按拖曳排序</p>
     <div class="card optlist" id="ol"></div>
     <button type="button" class="btn tint" data-x="add" style="width:100%;margin-top:10px">＋ 新增選項</button>
-    <p style="text-align:center;margin:10px 0 0"><button type="button" class="linkbtn" data-x="reset">還原預設</button></p>
+    <div class="embtn"><button type="button" class="btn sm" data-x="reset">還原預設</button></div>
     ${cbarHTML('儲存', { cx: 'data-x="cancel"' })}
   </form>`;
   document.body.appendChild(ov);
@@ -691,7 +703,7 @@ function openSymEditor(done) {
     <p class="muted small" style="margin:0 0 10px">長按拖曳排序</p>
     <div id="sel"></div>
     <button type="button" class="btn tint" data-x="addcat" style="width:100%;margin-top:4px">＋ 新增分類</button>
-    <p style="text-align:center;margin:10px 0 0"><button type="button" class="linkbtn" data-x="reset">還原預設</button></p>
+    <div class="embtn"><button type="button" class="btn sm" data-x="reset">還原預設</button></div>
     ${cbarHTML('儲存', { cx: 'data-x="cancel"' })}
   </form>`;
   document.body.appendChild(ov);
@@ -952,16 +964,36 @@ async function viewLog(q, wrap = {}) {
 function openLogPicker(qcat, cats) {
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
-  ov.innerHTML = `<div class="sheet lpicker" role="dialog" aria-label="新增日常紀錄"><div class="grab"></div>
-    ${pvEmOn() ? `<div class="sheethd"><h2>新增日常紀錄</h2><a class="sheettune" href="#/settings/evtypes?from=${encodeURIComponent(location.hash)}" aria-label="編輯類型">${ic('tune')}</a></div>` : `<div class="row-between" style="margin:0 0 12px"><h2 style="margin:0">新增日常紀錄</h2><a class="linkbtn" href="#/settings/evtypes?from=${encodeURIComponent(location.hash)}">${ic('pencil', 'ic-s')} 編輯</a></div>`}
-    <div class="quickrow logpick">${pickTypes().filter(t => !t.hidden && t.k !== 'visit').map(t => `<button type="button" data-t="${t.k}"><span>${icOf(t.icon)}</span>${t.label}</button>`).join('')}</div>
-    ${cbarHTML(null)}</div>`;
+  // v532 右上角按鈕＝在這個面板裡直接切換編輯模式（標題、按鈕都留著）：格子有虛線框＋鉛筆，點了改名稱、圖案、隱藏或刪除，長按拖曳排序，按「儲存」才寫入
+  let ctl = null;
+  const draw = () => {
+    const y = ov.querySelector('.sheet')?.scrollTop || 0, ed = !!ctl;
+    ov.innerHTML = `<div class="sheet lpicker emlinks${ed ? ' optmode' : ''}" role="dialog" aria-label="新增日常紀錄"><div class="grab"></div>
+    <div class="sheethd"><h2>新增日常紀錄</h2><button type="button" class="sheettune${ed ? ' emon' : ''}" data-a="tune" aria-label="${ed ? '結束編輯' : '編輯類型'}">${ic('tune')}</button></div>
+    ${ed ? emBannerHTML('點格子修改，長按拖曳排序') : ''}
+    <div class="quickrow logpick${ed ? ' evgrid' : ''}" id="lpg">${ed ? ctl.gridHTML() : pickTypes().filter(t => !t.hidden && t.k !== 'visit').map(t => `<button type="button" data-t="${t.k}"><span>${icOf(t.icon)}</span>${t.label}</button>`).join('')}</div>
+    ${ed && ctl.canReset() ? '<div class="embtn"><button type="button" class="btn sm" data-a="reset">還原預設類型</button></div>' : ''}
+    ${ed ? cbarHTML('儲存', { ox: ctl.dirty ? '' : 'disabled' }) : cbarHTML(null)}</div>`;
+    const sh = ov.querySelector('.sheet'); sh.scrollTop = y;
+    if (ed) { sh._emEdit = k => ctl.edit(k); enableReorder($('#lpg', ov), ctl.reorder, '.evt[data-id]'); }
+  };
+  const close = () => { document.body.classList.remove('noscroll'); ov.remove(); };
+  const leaveEdit = async () => { if (ctl.dirty && !await askConfirm('放棄這次的修改？', { ok: '放棄修改', cancel: '取消', danger: true })) return; ctl.dirty = false; window._formDirty = false; ctl = null; draw(); };
+  draw();
   document.body.appendChild(ov);
   document.body.classList.add('noscroll');
   requestAnimationFrame(() => ov.classList.add('on'));
-  const close = () => { document.body.classList.remove('noscroll'); ov.remove(); };
   ov.addEventListener('click', async ev => {
-    if (ev.target === ov || ev.target.closest('[data-a=cancel]')) return close();
+    const a = ev.target.closest('[data-a]')?.dataset.a;
+    if (ctl) {
+      if (a === 'tune' || a === 'cancel' || ev.target === ov) return leaveEdit();
+      if (a === 'reset') return ctl.reset();
+      if (ev.target.closest('#evadd')) return ctl.add();
+      if (ev.target.closest('.cbar .btn.primary')) { await ctl.persist(); ctl = null; return draw(); }
+      return;
+    }
+    if (a === 'tune') { ctl = evTypesCtl(await dbGet('kv', 'evTypes').catch(() => null), draw); return draw(); }
+    if (ev.target === ov || a === 'cancel') return close();
     const b = ev.target.closest('[data-t]');
     if (!b) return;
     const type = b.dataset.t;

@@ -952,7 +952,7 @@ function enableReorder(box, onDone, sel = '.ph[data-id]') {
   const end = () => {
     cancel();
     if (!drag) return;
-    drag.classList.remove('dragging'); box.classList.remove('reordering'); drag = null; justDragged = Date.now();
+    drag.classList.remove('dragging'); box.classList.remove('reordering'); drag = null; justDragged = window._dragAt = Date.now();
     onDone([...box.querySelectorAll(sel)].map(x => x.dataset.id));
   };
   box.addEventListener('touchend', end);
@@ -1809,7 +1809,6 @@ new MutationObserver(() => { if (!emptyT) emptyT = requestAnimationFrame(() => {
 addEventListener('resize', () => emptyAlign());
 const pvNamesOn = () => typeof pvNames === 'function' && pvNames();   // v531 預覽：品牌點了開品牌面板（不再展開＋「修改品牌名稱」列）
 const pvBreedOn = () => typeof pvBreed === 'function' && pvBreed();
-const pvFabOn = () => typeof pvFab === 'function' && pvFab();   // v530 預覽：首頁「新增貓咪」不浮動，和「編輯資料」並排
 // v530 預覽 pvBreed：輸入框下面的建議清單（像搜尋框）：點了列出全部，打字只留包含那幾個字的，點一下填入；清單沒有的也可以自己打
 function acWire(inp, list, all) {
   const box = inp.closest('.acwrap');
@@ -1827,6 +1826,13 @@ function acWire(inp, list, all) {
   list.addEventListener('pointerdown', e => e.preventDefault());   // 點清單時輸入框不先失去焦點
   list.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; inp.value = b.dataset.v; inp.dispatchEvent(new Event('input', { bubbles: true })); list.hidden = true; inp.blur(); });
 }
+// v532 後台式編輯模式：.optmode 裡有 data-emi 的項目點了直接編輯（宿主元素的 _emEdit(key, 元素)），不再用藍色小字
+document.addEventListener('click', e => {
+  const it = e.target.closest?.('[data-emi]'); if (!it) return;
+  const host = it.closest('.optmode'); if (!host || typeof host._emEdit !== 'function' || Date.now() - (window._dragAt || 0) < 500) return;
+  e.preventDefault(); e.stopPropagation(); host._emEdit(it.dataset.emi, it);
+}, true);
+const emBannerHTML = t => `<div class="embanner">${ic('pencil')}<span>${t}</span></div>`;
 // 整頁表單：右上角顯示設定圖示（和主選單同一個），按了表單加 .optmode，.emlink 才出現
 function formTune(form) {
   const ha = $('#hdact'); if (!ha || !form) return;

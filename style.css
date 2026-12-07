@@ -3518,10 +3518,6 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .aclist button.on { color: var(--accent-ink); }
 .aclist button .ic { color: var(--accent-ink); flex: none; }
 
-/* v530 預覽：首頁「編輯資料｜新增貓咪」並排 */
-.addrow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
-.addrow .addcat { margin-top: 0; }
-.addrow .addnew { background: var(--accent); color: #fff; }
 
 /* v531 空白畫面統一：不放圖案；標題一行＋說明小字，全 App 同一個樣式 */
 .empty .big { display: none !important; }
@@ -3530,3 +3526,30 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 
 /* v531 預覽：品牌面板裡的商品清單（面板底色上要分得出來） */
 .sheet .nmpl { background: var(--surface-2); }
+
+/* v532 後台式編輯模式（使用者要求：不要再出現藍色小字，一看就知道哪裡可以改）：
+   右上角按鈕打開後變成實心藍底；可以改的項目（[data-emi]）有藍色虛線框＋右上角鉛筆角標，點了直接編輯；
+   ［data-emadd］＝編輯模式才出現的「＋ 新增」格子 */
+#hdact.hdtune.emon, .sheettune.emon, .fphd .fptune.emon { background: var(--accent); color: #fff; }
+.optmode [data-emi] { position: relative; outline: 1.5px dashed var(--accent); outline-offset: -1.5px; border-radius: 14px; cursor: pointer; }
+.optmode [data-emi]::after { content: ''; position: absolute; top: 4px; right: 4px; width: 18px; height: 18px; border-radius: 999px; pointer-events: none;
+  background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4'/%3E%3C/svg%3E") center / 11px no-repeat; }
+.optmode [data-emi].emchip { border-radius: 999px; }
+.optmode [data-emi].emchip::after { position: static; display: inline-block; flex-shrink: 0; width: 16px; height: 16px; margin: 0 -4px 0 6px; background-size: 10px; }
+.emlinks:not(.optmode) [data-emadd], .emlinks:not(.optmode) .embanner { display: none !important; }
+.embanner { display: flex; align-items: center; gap: 8px; min-height: 44px; box-sizing: border-box; padding: 8px 12px; margin: 0 0 12px; border-radius: 12px; background: var(--icon-bg); color: var(--accent-ink); font-size: 14px; }
+.embanner .ic { width: 18px; height: 18px; flex-shrink: 0; }
+.embtn { display: flex; justify-content: center; margin: 14px 0 0; }
+/* v532 選擇圖案的編輯模式：常用＝灰色 − 角標（點了移出）、其他＝虛線框＋藍色 ＋（點了加入）、已在常用＝藍色 ✓ */
+.icpicker.optmode .icgrid [data-fav] { position: relative; }
+.icpicker.optmode .icgrid [data-fav]::after { content: ''; position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 999px; pointer-events: none; background: var(--accent) center / 11px no-repeat; }
+.icpicker.optmode .icgrid .icb-add { outline: 1.5px dashed var(--accent); outline-offset: -2px; }
+.icpicker.optmode .icgrid .icb-add::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E"); }
+.icpicker.optmode .icgrid .icb-on::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4L18 8'/%3E%3C/svg%3E"); }
+.icpicker.optmode .icgrid .icb-rm::after { background-color: #8e8e93; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E"); }
+/* v532 編輯模式才出現的「新增」格子／按鈕：虛線框、藍字，不加鉛筆 */
+.catgrid .emnew span { border: 1.5px dashed var(--accent); background: transparent; color: var(--accent-ink); }
+.catgrid .emnew span .ic { color: var(--accent-ink); }
+.optmode [data-emi].emnew { outline: none; }
+.optmode [data-emi].emnew::after { display: none; }
+.chipbtn.emnew, .specchips button.emnew { background: transparent; border: 1px dashed var(--accent-ink); color: var(--accent-ink); }
