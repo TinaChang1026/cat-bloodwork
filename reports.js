@@ -174,7 +174,7 @@ async function tabReports(ctx, q) {
       const nItems = Object.keys(r.values || {}).length + (r.extras || []).length;
       // 標題已經是類型名稱（血液檢查）時，下面不再重複類型
       const meta = [fmtMD(r.date), kindsTxt(r), nItems ? `${nItems} 項檢驗` : '', nPhotos[i] ? `${nPhotos[i]} 個附件` : ''].filter(Boolean).join(' · ');
-      cards += `<div class="rswipe" data-id="${r.id}"><button type="button" class="rsdel" data-id="${r.id}" tabindex="-1">${ic('trash')}刪除</button>${lrowHTML({ cls: 'rcard', href: catURL(id, { tab: 'reports', view: 'paged', i }), data: `data-id="${r.id}" data-kind="${kindsOf(r).join(' ')}" data-year="${y}" data-abn="${abnormalKeys(r).length ? 1 : 0}" data-hay="${esc(hay(r))}"`,
+      cards += `<div class="rswipe" data-id="${r.id}"><button type="button" class="rsdel" data-id="${r.id}" tabindex="-1">${ic('trash')}刪除</button>${lrowHTML({ cls: 'rcard', href: catURL(id, { tab: 'reports', view: 'paged', i }), data: `data-id="${r.id}" data-kind="${kindsOf(r).join(' ')}" data-year="${y}" data-abn="${abnormalKeys(r).length ? 1 : 0}" data-date="${r.date}" data-hay="${esc(hay(r))}"`,
         icon: icOf(repKind(r).icon), title: esc(repTitle(r)), sub: esc(meta) + (clinicOf(r) ? ' · ' + esc(clinicOf(r)) : ''), end: badgeHTML(r) })}</div>`;
     });
     if (year) cards += '</div>';
@@ -185,16 +185,17 @@ async function tabReports(ctx, q) {
           return `<a class="note warnnote rdupnote" href="#/dups">${ic('alert', 'ic-s')}<span>${[nd && `有 ${nd} 組報告可能重複`, nk && `${nk} 份報告的類型可能不對`].filter(Boolean).join('、')}，點這裡查看與整理</span><span class="chev">›</span></a>`;
         })()}<div class="rfilter">
           <input type="hidden" id="rq" value="">
-          <div class="filters supfilt rfpills">${fpill('全部類型', `<select id="rk" aria-label="類型"><option value="">全部類型</option>${kinds.map(k => `<option value="${k.k}">${k.label}</option>`).join('')}</select>`)}${fpill('全部結果', `<select id="rabn" aria-label="結果"><option value="">全部結果</option><option value="1">只看異常</option></select>`)}</div>
+          <div class="filters supfilt rfpills">${fpill('全部類型', `<select id="rk" aria-label="類型"><option value="">全部類型</option>${kinds.map(k => `<option value="${k.k}">${k.label}</option>`).join('')}</select>`)}${fpill('全部日期', `<select id="rdr" aria-label="日期">${[['all', '全部日期'], ['30', '近 30 天'], ['90', '近 3 個月'], ['365', '近 1 年'], ['1095', '近 3 年'], ['custom', '指定區間']].map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>`)}${fpill('全部結果', `<select id="rabn" aria-label="結果"><option value="">全部結果</option><option value="1">只看異常</option></select>`).replace('class="fpill', 'class="fpill fright')}</div>
+          <div class="drange" id="rdrange" hidden><input type="date" id="rd1" aria-label="開始日期"><span>到</span><input type="date" id="rd2" aria-label="結束日期"></div>
         </div>
         <div class="rlist">${cards}</div>${desc.filter(hasData).length > 1 ? `<a class="cmplink" id="cmplink" href="${catURL(id, { tab: 'reports', view: 'all' })}">${ic('table', 'ic-s')}歷次比較 ›</a>` : ''}<div class="empty" id="rnone" hidden style="padding:20px">沒有符合的報告</div>`,
       after() {
-        let kind = '', abn = false;
+        let kind = '', abn = false, dFrom = '', dTo = '';   // v513 使用者要求加「全部日期」（和日常紀錄一樣的選項），結果靠右
         const apply = () => {
           const qv = $('#rq').value.trim().toLowerCase();
           const shown = new Set();
           $$('.rcard').forEach(c => {
-            const ok = (!kind || c.dataset.kind.split(' ').includes(kind)) && (!abn || c.dataset.abn === '1') && (!qv || c.dataset.hay.includes(qv));
+            const ok = (!kind || c.dataset.kind.split(' ').includes(kind)) && (!abn || c.dataset.abn === '1') && (!dFrom || c.dataset.date >= dFrom) && (!dTo || c.dataset.date <= dTo) && (!qv || c.dataset.hay.includes(qv));
             c.closest('.rswipe').hidden = !ok; if (ok) shown.add(c.dataset.year);
           });
           $$('.yearhead, .listgrp[data-year]').forEach(h => h.hidden = !shown.has(h.dataset.year));
@@ -210,6 +211,14 @@ async function tabReports(ctx, q) {
         const pillSet = sel => { const l = sel.closest('.fpill'); l.querySelector('span').textContent = sel.selectedOptions[0]?.text || ''; l.classList.toggle('on', !!sel.value); };
         $('#rk').onchange = e => { kind = e.target.value; pillSet(e.target); apply(); };
         $('#rabn').onchange = e => { abn = e.target.value === '1'; pillSet(e.target); apply(); };
+        $('#rdr').onchange = e => {
+          const v = e.target.value, cus = v === 'custom'; pillSet(e.target);
+          $('#rdrange').hidden = !cus;
+          if (cus) { dFrom = $('#rd1').value; dTo = $('#rd2').value; } else { dFrom = v === 'all' ? '' : addDays(today(), -(+v) + 1); dTo = ''; }
+          apply();
+        };
+        const rdSet = () => { dFrom = $('#rd1').value; dTo = $('#rd2').value; $('#rd1').max = dTo; $('#rd2').min = dFrom; apply(); };
+        $('#rd1').onchange = rdSet; $('#rd2').onchange = rdSet;
         // 向左滑出現刪除（v220，參考 LINE 留言）
         wireSwipeDel($('.rlist'), async rid => {
           const r = desc.find(x => x.id === rid);
