@@ -958,7 +958,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     if (!t) return;
     ev.preventDefault(); ev.stopImmediatePropagation();
     const has = added.length || extras.length || $$('.irow').some(row => $('.val', row).value.trim());
-    if (has && !await askConfirm('放棄這份報告？已加入的檔案和填寫的內容都不會保留。', { ok: '放棄', cancel: '繼續編輯', danger: true })) return;
+    if (has && !await askConfirm('放棄這份報告？已加入的檔案和填寫的內容都不會保留。', { ok: '放棄', cancel: '取消', danger: true })) return;
     leaving = true; dirty = false; clearTimeout(draftTimer); pending = null;
     document.removeEventListener('click', onLeave, true);
     await clearDraft(); lsDel(OCR_RUN);
@@ -1070,7 +1070,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     }
     if (r.extraKinds) { r.extraKinds = kindsOf(r).slice(1); if (!r.extraKinds.length) delete r.extraKinds; }
     if (!hasData(r) && !hasFile && !await askConfirm('沒有填任何內容，也沒有附檔，仍要儲存嗎？', { ok: '仍要儲存' })) return;
-    if (dateNeedsCheck && !await askConfirm(`沒有從報告讀到檢驗日期，目前是 ${fmtDate(r.date)}。\n日期正確嗎？`, { ok: '日期正確', cancel: '修改日期' })) { $('input[name=date]').focus(); return; }
+    if (dateNeedsCheck && !await askConfirm(`沒有從報告讀到檢驗日期，目前是 ${fmtDate(r.date)}。\n日期正確嗎？`, { ok: '日期正確', cancel: '取消' })) { $('input[name=date]').focus(); return; }
     if (review.size && !await askConfirm(`還有 ${review.size} 項待核對，確定要儲存嗎？`, { ok: '仍要儲存' })) { window.scrollTo(0, 0); return; }
     if (bad.length && !await askConfirm(`這些項目不是單純的數字或陰性／陽性：${bad.map(k => itemOf(k)?.abbr || k).join('、')}\n仍要儲存嗎？（不會畫進趨勢圖）`, { ok: '仍要儲存' })) return;
     // 重複報告：同一隻貓、同一天，數值大多相同 → 很可能存過了；同一天同類型 → 提醒可能是同一份的另一頁

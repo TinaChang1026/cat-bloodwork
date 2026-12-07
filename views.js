@@ -138,7 +138,7 @@ async function viewCatForm(id, q = new URLSearchParams()) {
       if (isPdf(f)) { progToast('讀取 PDF…'); try { pedPhoto = await pdfPageImage(f); progToast(''); } catch (err) { progToast(''); return alert('PDF 讀取失敗：' + (err.message || err) + '\n第一次使用需要網路下載 PDF 讀取元件。'); } }
       else pedPhoto = await compressImage(f, 2400, 0.85);
       drawPed();
-      if (await askConfirm('要從這張證明自動填入資料嗎？\n讀到的資料會先列出來，勾選後才會填入。', { ok: '自動填入', cancel: '不用' })) readPed();
+      if (await askConfirm('要從這張證明自動填入資料嗎？\n讀到的資料會先列出來，勾選後才會填入。', { ok: '自動填入', cancel: '取消' })) readPed();
     });
     const po = $('#pedocr'); if (po) po.onclick = readPed;
     const x = $('#pedx'); if (x) x.onclick = async () => { if (await askConfirm(isVideoFile(pedPhoto) ? '移除血統證明影片？' : '移除血統證明照片？', { ok: '移除', danger: true })) { pedPhoto = null; drawPed(); } };

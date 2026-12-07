@@ -271,7 +271,7 @@ async function viewEvTypes(q) {
     if (o.label?.visit) c.label.visit = o.label.visit; if (o.icon?.visit) c.icon.visit = o.icon.visit;
     if ((o.hidden || []).includes('visit')) c.hidden.push('visit'); return c; };
   const changed = () => { dirty = true; window._formDirty = true; };
-  const leave = async () => { if (dirty && !await askConfirm('放棄這次的修改？', { ok: '放棄', cancel: '繼續編輯', danger: true })) return; dirty = false; window._formDirty = false; location.hash = backTo(back); };
+  const leave = async () => { if (dirty && !await askConfirm('放棄這次的修改？', { ok: '放棄', cancel: '取消', danger: true })) return; dirty = false; window._formDirty = false; location.hash = backTo(back); };
   const persist = async () => {
     const c = cfgKeepVisit(), isDef = resetAll && JSON.stringify(c) === JSON.stringify({ order: c.order, hidden: [], removed: [], label: {}, icon: {}, extra: DEF_EV_EXTRA }) && c.order.join() === defOrder().join();
     if (isDef) await dbDel('kv', 'evTypes'); else await dbPut('kv', c, 'evTypes');

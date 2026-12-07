@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v496';
+const APP_VER = 'v497';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -1283,7 +1283,7 @@ async function askConfirm(msg, opts = {}) {
   if (!twice) return askConfirm1(msg, opts);
   // v415 刪除類只問一次「最後確認」（使用者：不需要前面那個說明，只要最後確認）
   const verb = (ok.match(/永久刪除|刪除|移除|清除|清理|捨棄/) || ['刪除'])[0];
-  return askConfirm1(`確定要${verb}嗎？${/永久|清除/.test(ok) || /無法復原/.test(msg) ? '這個動作無法復原。' : ''}`, { title: '最後確認', ok: '確定' + verb, cancel: '不要' + verb, danger: true });
+  return askConfirm1(`確定要${verb}嗎？${/永久|清除/.test(ok) || /無法復原/.test(msg) ? '這個動作無法復原。' : ''}`, { title: '最後確認', ok: '確定' + verb, cancel: '取消', danger: true });
 }
 function askConfirm1(msg, { title = '', ok = '確定', cancel = '取消', danger = false } = {}) {
   return new Promise(res => {

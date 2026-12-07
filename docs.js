@@ -79,7 +79,7 @@ async function viewDocForm(id, q) {
   const leave = () => { window._formDirty = false; location.hash = viewURL ? backTo(viewURL) : backTo(listURL); };
   const gone = () => { window._formDirty = false; location.hash = backTo(listURL, `/doc/${id}`); };
   $('#doccancel').onclick = async () => {
-    if ((dirty || media.added.length || media.removed.size || media.reordered) && !await askConfirm('放棄這次的修改？', { ok: '放棄', cancel: '繼續編輯', danger: true })) return;
+    if ((dirty || media.added.length || media.removed.size || media.reordered) && !await askConfirm('放棄這次的修改？', { ok: '放棄', cancel: '取消', danger: true })) return;
     leave();
   };
   $('#docsave').onclick = async () => {
