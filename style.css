@@ -3346,3 +3346,29 @@ form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄�
 /* v496 庫存卡片 F2（使用者選定）：每種效期一行，那一批開封的包縮排、前面「•」 */
 .supname .bopen { padding-left: 14px; }
 .supname .bopen > i { font-style: normal; display: inline-block; width: 12px; margin-left: -2px; }
+/* v496 同步完成定期事項（使用者選 B1）：視窗淺灰底＋每項一張白色卡片；按鈕 略過＝灰｜確認＝藍底白字；勾選＝空心圈 → 藍色實心圈＋細勾 */
+.ccare .sheet.confirm { background: var(--bg); }
+.ccare .sheet.confirm h2 { text-align: center; margin: 0 4px 10px; }
+.ccare .sheet.confirm .cmsg { text-align: center; margin: 0 4px 14px; }
+.ccare .cclist { margin-bottom: 16px; }
+.ccare .ccit { background: var(--surface); border: 1.5px solid transparent; border-radius: 14px; padding: 12px 14px; }
+.ccare .ccit + .ccit { margin-top: 10px; }
+.ccare .ccit[data-id] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ccare .ccit.sel { border-color: var(--accent); }
+.ccare .ccrow { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ccare .ccrow .supic, .ccare .ccrow .supimg { width: 40px; height: 40px; flex: none; }
+.ccare .ccnm { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.ccare .vttl { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+.ccare .vttl > b { flex: 0 1 auto; min-width: 2.5em; font-size: 16px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ccare .vttl > .ctag { flex: none; }
+.ccare .badge.ccok { color: var(--accent-ink, var(--accent)); background: var(--icon-bg, rgba(39,125,230,.12)); }
+.ccare .cckv { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; font-size: 15px; }
+.ccare .cckv span { color: var(--text-2); }
+.ccare .cckv b { font-weight: 500; }
+.ccare .ccck { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--text-3, rgba(127,127,127,.5)); box-sizing: border-box; display: flex; align-items: center; justify-content: center; }
+.ccare .ccck svg { width: 16px; height: 16px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; visibility: hidden; }
+.ccare .ccit.sel .ccck { background: var(--accent); border-color: var(--accent); }
+.ccare .ccit.sel .ccck svg { visibility: visible; }
+.ccare .sheet.confirm .cbar .btn { background: var(--surface-2); color: var(--text); border-radius: 12px; min-height: 48px; font-size: 16px; }
+.ccare .sheet.confirm .cbar .btn.primary { background: var(--accent); color: #fff; flex: 2; }
+.ccare .sheet.confirm .cbar .btn[disabled] { opacity: .4; }

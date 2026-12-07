@@ -715,11 +715,9 @@ async function askCareDone(e) {
     if (ct) return e.date === today() && ct.done < ct.times.length;
     return !s.lastDone || s.lastDone < e.date;   // v476 不管還有幾天到期都問（原本只問 3 天內到期的）
   });
-  for (const s of list) {
-    const ct = careToday(s);
-    const msg = ct ? `定期事項的「${s.name}」今天已完成 ${ct.done} / ${ct.times.length} 次，要把這次算進去嗎？`
-      : `定期事項的「${s.name}」${nextCycle(s) ? vaxDueTxt(nextCycle(s)).replace(/^今天$/, '今天到期') + '，' : ''}要一起標記為已完成嗎？\n${s.sched === 'plan' ? '下次照原定排程。' : `下次會從 ${sDate(e.date)} 開始算。`}`;
-    if (!await askConfirm(msg, { ok: '已完成', cancel: '不用' })) continue;
+  if (!list.length) return;
+  const pick = await careDoneSheet(e, list);
+  for (const s of pick) {
     const cur = await dbGet('supplies', s.id);
     if (!cur) continue;
     if (!cur.lastDone || e.date >= cur.lastDone) cur.lastDone = e.date;
@@ -727,8 +725,51 @@ async function askCareDone(e) {
     cur.log = [...(cur.log || []), { date: e.date, note: '', used: [], evIds: [e.id] }].slice(-50);
     await dbPut('supplies', cur);
     e.care = s.id; await dbPut('events', e);
-    toast(`「${s.name}」已完成，下次 ${sDate(nextCycle(cur))}`);
+    if (pick.length === 1) toast(careToday(cur) ? `「${s.name}」已完成` : `「${s.name}」已完成，下次 ${careMD(nextCycle(cur))}`);
   }
+  if (pick.length > 1) toast(`已完成 ${pick.length} 項`);
+}
+// v496 同步完成定期事項（使用者從預覽選 B1）：一個視窗、每項一張白色卡片（圖示｜名稱＋貓咪｜狀態標籤，下面「完成後下次」），
+// 對得上好幾項（例如兩盆貓砂）時同一個視窗勾這次做了哪幾項（3 天內到期或超過的先勾好）；按鈕 略過｜確認。回傳勾選的事項
+async function careDoneSheet(e, list) {
+  const cats = sortCats(await dbAll('cats')), T = today(), multi = list.length > 1;
+  const tagOf = s => { if (cats.length < 2) return '';
+    const ids = (s.catIds || []).filter(id => cats.some(c => c.id === id));
+    return !ids.length || ids.length >= cats.length ? '<span class="ctag sh">共用</span>'
+      : ids.map(id => { const c = cats.find(x => x.id === id); return `<span class="ctag">${avatarHTML(c, 18)}${esc(c.name)}</span>`; }).join(''); };
+  const info = s => {
+    const ct = careToday(s);
+    if (ct) return { lv: 'warn', txt: `今天完成 ${ct.done} / ${ct.times.length} 次`, after: `今天 ${Math.min(ct.done + 1, ct.times.length)} / ${ct.times.length} 次` };
+    const n = nextCycle(s), d = n ? daysBetween(T, n) : null;
+    const nx = nextCycle({ ...s, lastDone: !s.lastDone || e.date >= s.lastDone ? e.date : s.lastDone, history: [...(s.history || []), e.date].sort() });
+    return { lv: d == null ? '' : d < 0 ? 'bad' : d <= 3 ? 'warn' : '', txt: d == null ? '' : d < 0 ? `超過 ${-d} 天` : d === 0 ? '今天到期' : `剩餘 ${d} 天`, after: nx ? careMD(nx) : '', d: d ?? 999 };
+  };
+  const inf = Object.fromEntries(list.map(s => [s.id, info(s)]));
+  const on = new Set(multi ? list.filter(s => inf[s.id].lv).map(s => s.id) : list.map(s => s.id));
+  if (multi && !on.size) on.add(list.slice().sort((a, b) => inf[a.id].d - inf[b.id].d)[0].id);   // 都還早：先勾最快到期的那一項
+  const ck = '<span class="ccck" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6.5 12.5l3.8 3.8 7.2-8"/></svg></span>';
+  const card = s => { const t = inf[s.id];
+    return `<div class="ccit${multi && on.has(s.id) ? ' sel' : ''}"${multi ? ` data-id="${s.id}" role="checkbox" aria-checked="${on.has(s.id)}" tabindex="0"` : ''}>
+      <div class="ccrow">${multi ? ck : ''}${supIcon(s)}<div class="ccnm"><div class="vttl"><b>${esc(s.name)}</b>${tagOf(s)}</div>${t.txt ? `<span class="badge ${t.lv === 'bad' ? 'bad' : t.lv === 'warn' ? 'warn' : 'ccok'}">${t.txt}</span>` : ''}</div></div>
+      ${t.after ? `<div class="cckv"><span>完成後下次</span><b>${t.after}</b></div>` : ''}</div>`; };
+  const sand = list.every(s => /砂|沙/.test(s.name));
+  const q = multi ? (sand ? '這次換了哪幾盆？' : '這次完成了哪幾項？') : '';
+  return new Promise(res => {
+    const ov = document.createElement('div');
+    ov.className = 'sheet-ov confirm-ov ccare';
+    ov.innerHTML = `<div class="sheet confirm" role="alertdialog" aria-label="同步完成定期事項"><h2>同步完成定期事項</h2>${q ? `<p class="cmsg">${q}</p>` : ''}
+      <div class="cclist">${list.map(card).join('')}</div>${cbarHTML('確認', { cancel: '略過', cx: 'data-k="0"', ox: 'type="button" data-k="1"' })}</div>`;
+    document.body.appendChild(ov);
+    requestAnimationFrame(() => ov.classList.add('on'));
+    const okb = ov.querySelector('[data-k="1"]'), upd = () => { okb.disabled = !on.size; };
+    upd();
+    const done = v => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); res(v ? list.filter(s => on.has(s.id)) : []); };
+    const tog = it => { const id = it.dataset.id; on.has(id) ? on.delete(id) : on.add(id); it.classList.toggle('sel', on.has(id)); it.setAttribute('aria-checked', on.has(id)); upd(); };
+    ov.addEventListener('click', ev => { ev.stopPropagation(); if (ev.target === ov) return done(false);
+      const it = ev.target.closest('.ccit[data-id]'); if (it) return tog(it);
+      const b = ev.target.closest('[data-k]'); if (b && !b.disabled) done(b.dataset.k === '1'); });
+    ov.addEventListener('keydown', ev => { const it = ev.target.closest?.('.ccit[data-id]'); if (it && (ev.key === ' ' || ev.key === 'Enter')) { ev.preventDefault(); tog(it); } });
+  });
 }
 
 // 任何地方的 [data-logedit] / [data-logadd] 都能打開面板
