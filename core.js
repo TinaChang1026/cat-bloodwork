@@ -1808,7 +1808,7 @@ let emptyT = 0;
 new MutationObserver(() => { if (!emptyT) emptyT = requestAnimationFrame(() => { emptyT = 0; emptyAlign(); }); }).observe(document.documentElement, { childList: true, subtree: true });
 addEventListener('resize', () => emptyAlign());
 const pvNamesOn = () => typeof pvNames === 'function' && pvNames();   // v531 預覽：品牌點了開品牌面板（不再展開＋「修改品牌名稱」列）
-const pvBreedOn = () => typeof pvBreed === 'function' && pvBreed();
+const pvBreedOn = () => true;   // v531 使用者同意：品種輸入框的建議清單正式啟用
 // v530 預覽 pvBreed：輸入框下面的建議清單（像搜尋框）：點了列出全部，打字只留包含那幾個字的，點一下填入；清單沒有的也可以自己打
 function acWire(inp, list, all) {
   const box = inp.closest('.acwrap');

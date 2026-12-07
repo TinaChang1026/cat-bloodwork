@@ -102,9 +102,9 @@ async function viewVisits(cats, cur, head, sec = 'visits') {
     .sort((a, b) => b.date.localeCompare(a.date) || (b.time || '').localeCompare(a.time || ''));
   let h = head, year = '';
   const rsHave = new Set(all.map(visitReasonOf)), clHave = [...new Set(all.map(visitClinicOf).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'zh-Hant'));
-  const rsList = [...VISIT_REASONS, evType('proc').label, '其他'].filter((r, i, arr) => arr.indexOf(r) === i && (rsHave.has(r) || r === reason));
+  const rsList = [...VISIT_REASONS, evType('proc').label, '其他'].filter((r, i, arr) => arr.indexOf(r) === i);   // v531 使用者選的 F：一直列出全部原因
   if (clinic && !clHave.includes(clinic)) clHave.push(clinic);
-  const pRs = rsList.length > 1 || reason ? fpill('', `<select id="fvr" aria-label="看診原因"><option value="">全部原因</option>${rsList.map(r => `<option value="${esc(r)}" ${r === reason ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>`) : '';
+  const pRs = fpill('', `<select id="fvr" aria-label="看診原因"><option value="">全部原因</option>${rsList.map(r => `<option value="${esc(r)}" ${r === reason ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>`);
   const pCl = clHave.length > 1 || clinic ? fpill('', `<select id="fcl" aria-label="醫院"><option value="">全部醫院</option>${clHave.map(c => `<option value="${esc(c)}" ${c === clinic ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>`) : '';
   if (all.length) h += `<div class="filters supfilt rfpills">${pRs + pCl}
       ${fpill('', `<select id="fr" aria-label="日期">${dateOptsHTML(range)}</select>`).replace('class="fpill', 'class="fpill fright')}</div>

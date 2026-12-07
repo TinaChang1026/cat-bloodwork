@@ -2,11 +2,9 @@
 /* v530 預覽：表單、面板裡的藍色「編輯」小字收進右上角編輯模式（只在 demo.html?pv=em 載入，正式 App 不載入；App 裡的新寫法只有 pvEm() 回傳 true 時才啟用） */
 (() => {
   const PAGES = {
-    breed: { name: '品種（新增貓咪）', hash: '#/cat/new', open: () => setTimeout(() => { const b = $('#breed'); b?.scrollIntoView({ block: 'center' }); b?.focus(); }, 300), note: ['目前：輸入框下面一排品種按鈕，左右滑動', '建議：點輸入框列出全部品種，打字只留下有包含的（例如打「短」），點一下填入；清單沒有的可以自己打'] },
     names: { name: '品牌與標籤（改名稱）', hash: '#/supplies/names', note: ['目前：點品牌展開，裡面第一列是藍色「修改品牌名稱」', '建議：點品牌開面板，上面直接改品牌名稱，下面列出這個品牌的商品（點了改商品名稱與標籤）'] },
   };
-  let P = 'breed', V = '1';
-  window.pvBreed = () => V === '1' && P === 'breed';
+  let P = 'names', V = '1';
   window.pvNames = () => V === '1' && P === 'names';
   const st = document.createElement('style');
   st.textContent = `.pvbar{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 86px);z-index:100001;display:grid;grid-template-columns:1.6fr 1fr;gap:6px;padding:6px;border-radius:14px;background:rgba(30,30,32,.88);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}

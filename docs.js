@@ -29,8 +29,8 @@ async function viewDocs(cats, cur, head) {
   let h = head;
   if (loose.length) h += `<div class="card docmove"><div><b>檢查報告裡有 ${loose.length} 份只存檔案的「其他」報告</b><div class="muted small">${esc(loose.slice(0, 4).map(r => repTitle(r)).join('、'))}${loose.length > 4 ? '…' : ''}，要移到文件嗎？</div></div>
     <button type="button" class="btn sm tint" id="docmove">移至文件</button></div>`;
-  const dtHave = new Set(all.map(docTypeOf)), dtList = DOC_NAMES.filter(n => dtHave.has(n) || n === dtype);
-  const pDt = dtList.length > 1 || dtype ? fpill('', `<select id="fdt" aria-label="文件類型"><option value="">全部類型</option>${dtList.map(n => `<option value="${n}" ${n === dtype ? 'selected' : ''}>${n}</option>`).join('')}</select>`) : '';
+  const dtList = DOC_NAMES;   // v531 使用者選的 C：有文件就一直顯示全部類型（原本要兩種以上才出現，手機上看不到）
+  const pDt = all.length ? fpill('', `<select id="fdt" aria-label="文件類型"><option value="">全部類型</option>${dtList.map(n => `<option value="${n}" ${n === dtype ? 'selected' : ''}>${n}</option>`).join('')}</select>`) : '';
   if (all.length) h += `<div class="filters supfilt rfpills">${pDt}${fpill('', `<select id="fr" aria-label="日期">${dateOptsHTML(range)}</select>`, range !== 'all').replace('class="fpill', 'class="fpill fright')}</div>
     ${custom ? `<div class="drange"><input type="date" id="fd1" value="${dFrom}" max="${dTo || ''}" aria-label="開始日期"><span>～</span><input type="date" id="fd2" value="${dTo}" min="${dFrom || ''}" aria-label="結束日期"></div>` : ''}`;
   if (all.length && !list.length) h += `<div class="empty"><div class="big">${ic('folder')}</div>沒有符合的紀錄<br><a class="btn sm tint" style="margin-top:12px" href="${url({ dtype: '', range: 'all', from: '', to: '' })}">顯示全部</a></div>`;
