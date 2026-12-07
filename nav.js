@@ -14,8 +14,8 @@ const OCR_RUN = 'catlab-ocr-run';   // v195 報告辨識中（App 被系統關�
 function curCatOf(cats, want, allowAll, def) {
   const ok = id => cats.some(c => c.id === id);
   let id = want === 'all' && allowAll && cats.length > 1 ? 'all' : ok(want) ? want : '';
-  // 預覽 pv=fix 第 2 項：網址沒有指定貓咪時，用剛剛看的那一隻（正式 App 沒有 pvFix，照舊）
-  if (!id && !want && typeof pvFix === 'function' && pvFix(2)) { const c0 = lsGet(CUR_KEY), c1 = lsGet(CUR1_KEY); id = c0 === 'all' && allowAll && cats.length > 1 ? 'all' : ok(c0) ? c0 : ok(c1) ? c1 : ''; }
+  // v527 使用者同意（全方位檢查第 2 項）：網址沒有指定貓咪時（例如點下方「紀錄」「日曆」），用剛剛看的那一隻，不跳回第一隻
+  if (!id && !want) { const c0 = lsGet(CUR_KEY), c1 = lsGet(CUR1_KEY); id = c0 === 'all' && allowAll && cats.length > 1 ? 'all' : ok(c0) ? c0 : ok(c1) ? c1 : ''; }
   if (!id) id = def === 'all' && allowAll && cats.length > 1 ? 'all' : cats[0]?.id || '';
   if (id) { lsSet(CUR_KEY, id); if (id !== 'all') lsSet(CUR1_KEY, id); }
   return id;

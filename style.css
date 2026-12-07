@@ -3480,3 +3480,7 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .sheet.rstock > h2, .sheet.cdone > h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* v523 庫存卡片「開封中」那一行的顏色（使用者選整行藍色當預設；庫存頁編輯模式可改成只有「開封中 N 包」藍色或灰色） */
 .srow.scard .supname > .opl.oc-blue, .srow.scard .supname > .opl.oc-blue .mseg, .srow.scard .supname > .opl.oc-label .mseg:first-child { color: var(--accent-ink); }
+/* v527 日曆「本月事件」依日期分段（預覽 pv=fix 第 4 項） */
+.mlist .mdsep { font-size: 13px; font-weight: 500; color: var(--text-2); padding: 14px 0 2px; }
+.mlist .mdsep:first-child { padding-top: 6px; }
+.mlist .mdsep.today { color: var(--accent-ink); }
