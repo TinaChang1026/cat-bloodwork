@@ -120,7 +120,7 @@ const EVENT_TYPES = [
   { k: 'supp', label: '保健品', icon: 'pills', g: 'daily', old: true },   // v334 預設不在「新增日常紀錄」裡，舊紀錄照常顯示
   { k: 'other', label: '其他', icon: 'shapes', g: 'daily' },
   { k: 'custom', label: '自訂', icon: 'compose', g: 'daily' },
-  { k: 'symptom', label: '異常', icon: 'list', g: 'abn' },
+  { k: 'symptom', label: '異常', icon: 'abn', g: 'abn' },
   { k: 'visit', label: '看診', icon: 'hospital', g: 'med' },
   // v323 疫苗、醫療處置併入看診（事由填疫苗、洗牙…）；舊的疫苗紀錄照常顯示、提醒，列在看診裡
   { k: 'vaccine', label: '疫苗', icon: 'syringe', g: 'med', old: true },

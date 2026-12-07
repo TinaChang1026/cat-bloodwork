@@ -857,7 +857,7 @@ function openUseSheet(s, after, lows = {}, bexp) {
       <label class="usdate"><span>備註</span><input name="note" autocomplete="off" aria-label="備註"></label></div>
     <div class="ushint">這次是</div>
     <div class="uslist usechoice">
-      <button type="button" data-a="open" ${full ? 'data-full="1"' : ''}><span class="usic">${ic('box')}</span><span class="ust"><b>${opened ? '開封新品' : '開封了'}</b><small>${full ? '沒有還沒開的了' : opened ? '再開一包，開著的保留' : '記錄開封日期'}</small></span><span class="usv">數量不變</span></button>
+      <button type="button" data-a="open" ${full ? 'data-full="1"' : ''}><span class="usic">${ic('opened')}</span><span class="ust"><b>${opened ? '開封新品' : '開封了'}</b><small>${full ? '沒有還沒開的了' : opened ? '再開一包，開著的保留' : '記錄開封日期'}</small></span><span class="usv">數量不變</span></button>
       ${opened ? ops.map(o => `<button type="button" data-a="use" data-oid="${esc(o.id)}"><span class="usic">${ic('check')}</span><span class="ust"><b>用完：${o.d === today() ? '今天' : openMD(o.d) + ' '}開的</b><small>${o.note ? esc(o.note) + ' · ' : ''}${openLeftTxt(s, o)}</small></span>${usev}</button>`).join('')
         : `<button type="button" data-a="use"><span class="usic">${ic('check')}</span><span class="ust"><b>已用完</b><small>用掉 1 ${esc(unit)}</small></span>${usev}</button>`}
     </div>

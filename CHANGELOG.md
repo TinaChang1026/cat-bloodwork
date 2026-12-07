@@ -1108,3 +1108,8 @@ v1 基本血檢紀錄 → v2 日曆、自動辨識、多種顯示 → v3 多貓�
   - 這三項會改到行為，用預覽檔從外面模擬不準，所以新寫法放進 nav.js（curCatOf）、views.js（首頁備份卡）、tabs.js（日曆本月事件），只有 pv-fix.js 定義的 pvFix(n) 回傳 true 時才啟用；正式 App 沒有 pvFix，畫面與行為照舊。
   - 第 2 項：網址沒指定貓咪時沿用剛剛看的那一隻（catlab-cur）。第 3 項：沒連 Dropbox、從來沒下載過備份檔或超過 14 天沒備份又有新資料時，首頁出現「備份」卡片。第 4 項：日曆「本月事件」也列出這個月的檢查報告與預定事項（依日期排、點了跳到那一天，共用的定期事項標「共用」）。
   - 測試：Playwright 三項的目前／建議都截圖確認，無 page error；align（淺色）、tline、bkall、bkflow 都是 0。
+
+→ v526 換三個圖示（使用者在 pv=ico 選定）：影像檢查 X5（四角框＋肺，使用者提供的參考圖）、異常紀錄 S1（紀錄本＋驚嘆號）、「開封了」B1（打開的箱子）。
+  - 照 v132 換新圖一律新名稱：icons.js 新增 lungscan、abn、opened；只改 core.js REPORT_KINDS 影像檢查、items.js 異常類型、supplies.js 使用面板的「開封了」三處。舊的 xray、list（清單板，還用在編輯模式的列表區塊、空白畫面）、box（下方選單「庫存」等）都不動。
+  - 刪除預覽 pv-ico.js，demo.html 只剩 pv=fix。
+  - 測試：Playwright 深色模式截圖紀錄頁影像檢查、異常分頁、開封面板三處；align 淺深色、tline、dcenter 都是 0。還沒在真機確認。

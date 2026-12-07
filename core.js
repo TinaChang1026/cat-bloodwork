@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v525';
+const APP_VER = 'v526';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -248,7 +248,7 @@ const REPORT_KINDS = [
   { k: 'pcr', label: 'PCR／傳染病', icon: 'virus', desc: '病原 PCR、FIV、FeLV、快篩（混有庫姆氏等少數項目也選這個）' },
   { k: 'gene', label: '基因檢測', icon: 'dna', desc: 'PKD、HCM、遺傳疾病基因檢測' },
   { k: 'urine', label: '尿液／糞便', icon: 'tube', desc: '尿液分析、UPC、寄生蟲檢查' },
-  { k: 'imaging', label: '影像檢查', icon: 'xray', desc: 'X 光、超音波、心臟超音波、CT、MRI' },
+  { k: 'imaging', label: '影像檢查', icon: 'lungscan', desc: 'X 光、超音波、心臟超音波、CT、MRI' },
   { k: 'physio', label: '生理檢查', icon: 'pulse', desc: '生理檢查、血壓、心電圖' },
   { k: 'other', label: '其他', icon: 'shapes', desc: '其他未分類檢驗報告' },
   { k: 'doc', label: '文件', icon: 'doc', desc: '收據、晶片登記、疫苗證明、保險、合約等', doc: true },   // v344 紀錄 → 文件（docs.js），不算檢查報告
