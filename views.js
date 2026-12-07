@@ -377,8 +377,8 @@ async function tabOverview(ctx) {
       <div class="tmain"><b>${esc(x.title)}</b><div class="muted">${esc(x.sub)}</div></div>
       <span class="tact"><span class="tdays">${vaxDueTxt(x.date)}</span>${x.done(n <= 3 ? 'primary' : 'tint')}</span></div>`; };
   // v305 拿掉「＋ 疫苗／＋ 點藥」、「之後還有 N 項」、設定血檢間隔與加入行事曆的說明列；沒有事項時不顯示這一區
-  // v457 每隻貓的提醒設定；v486 只留標題右邊的「提醒設定 ›」（使用者選 28A），卡片裡那一列拿掉
-  h += `<div class="sec row-between"><span>近期事項</span><a href="#/cat/${cat.id}/reminders">提醒設定 ›</a></div>
+  // v457 每隻貓的提醒設定；v486 只留標題右邊的連結（使用者選 28A），卡片裡那一列拿掉；v490 文字改成「全部 ›」和其他區塊統一
+  h += `<div class="sec row-between"><span>近期事項</span><a href="#/cat/${cat.id}/reminders">全部 ›</a></div>
     <div class="card todos ovlist">${soon.length ? soon.map(row).join('') : '<div class="tnone">目前沒有近期事項</div>'}</div>`;   // v410 沒有事項也顯示標題與說明
   put('todo');
   // v330 最近異常（預設不顯示，設定 → 貓咪首頁 打開）：最近 30 天的異常紀錄
