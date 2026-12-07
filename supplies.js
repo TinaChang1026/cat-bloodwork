@@ -566,7 +566,7 @@ function careTitle(s) {
 }
 // v408 定期事項排版（使用者從預覽選 1）：一張大卡片＋細分隔線，和物品庫存同一個風格。
 // 每一項：第一列 圖示｜名稱＋貓咪、「每 N 天 · 下次 12/15」｜剩餘天數（左邊細線）；第二列 進度條（從文字下方開始）｜已完成
-const careMD = d => !d ? '' : d.slice(0, 4) === today().slice(0, 4) ? d.slice(5).replace('-', '/') : d.replace(/-/g, '/');   // v484 不是今年才加年份
+const careMD = d => !d ? '' : (typeof PREFS !== 'undefined' && PREFS.careView?.fullDate) || d.slice(0, 4) !== today().slice(0, 4) ? d.replace(/-/g, '/') : d.slice(5).replace('-', '/');   // v493 右上角設定可改成一律完整日期（預設今年只寫月日）   // v484 不是今年才加年份
 function careRow(s) {
   const cv = typeof PREFS !== 'undefined' ? PREFS.careView : { prog: true, last: false, next: true, days: true };
   const st = supplyStatus(s), off = careOff(s), ct = careTimes(s) && !off ? careToday(s) : null;
@@ -581,7 +581,7 @@ function careRow(s) {
     const nx = nextCycle(s), d = nx ? daysBetween(today(), nx) : null, cyc = +s.cycleDays || 0;
     lv = d == null ? '' : d < 0 ? 'bad' : d <= 3 ? 'warn' : '';
     sub = [`每 ${fmtNum(s.cycleDays)} 天`, nx && cv.next ? `下次 ${careMD(nx)}` : '', s.endDate ? `到 ${careMD(s.endDate)}` : ''].filter(Boolean).join(' · ');
-    if (d != null) right = d < 0 ? `<small>超過</small><b>${-d}<em>天</em></b>` : `<small>剩</small><b>${d}<em>天</em></b>`;
+    if (d != null) right = d < 0 ? `<small>超過</small><b>${-d}<em>天</em></b>` : `<small>剩餘</small><b>${d}<em>天</em></b>`;
     if (cyc) pct = Math.min(100, Math.max(0, daysBetween(s.lastDone || s.date || today(), today())) / cyc * 100);
     if (cv.last && s.lastDone) last = `上次 ${sDate(s.lastDone)}${s.lastUsed ? ` · 用了 ${esc(s.lastUsed.name)} ${fmtNum(s.lastUsed.qty)}${s.lastUsed.unit ? ' ' + esc(s.lastUsed.unit) : ''}` : ''}`;
     btn = `<button type="button" class="cdbtn ${lv ? 'due' : ''}" data-act="done">已完成</button>`;

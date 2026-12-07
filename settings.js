@@ -209,8 +209,9 @@ const EM_BLOCKS = {
     if (q.get('tab') === 'care') {
       const v = PREFS.careView;
       return { html: emBlk('cycle', '定期事項', emRow('進度條', emSw('cvProg', v.prog, '進度條')) + emRow('剩餘天數', emSw('cvDays', v.days, '剩餘天數'))
-        + emRow('下次日期', emSw('cvNext', v.next, '下次日期')) + emRow('上次日期', emSw('cvLast', v.last, '上次日期')) + emLink('常用項目', `href="#/supplies/presets?from=${here}"`)),
-        wire() { [['cvProg', 'prog'], ['cvDays', 'days'], ['cvNext', 'next'], ['cvLast', 'last']].forEach(([id, k]) => { $('#' + id).onchange = async e => { await savePref('careView', { [k]: e.target.checked }); await emRerender(); }; }); } };
+        + emRow('下次日期', emSw('cvNext', v.next, '下次日期')) + emRow('日期寫法', emSeg('data-emcvd', [['md', '12/09'], ['full', '2026/12/09']], v.fullDate ? 'full' : 'md')) + emRow('上次日期', emSw('cvLast', v.last, '上次日期')) + emLink('常用項目', `href="#/supplies/presets?from=${here}"`)),
+        wire() { [['cvProg', 'prog'], ['cvDays', 'days'], ['cvNext', 'next'], ['cvLast', 'last']].forEach(([id, k]) => { $('#' + id).onchange = async e => { await savePref('careView', { [k]: e.target.checked }); await emRerender(); }; });
+          $$('[data-emcvd]').forEach(b => b.onclick = async () => { await savePref('careView', { fullDate: b.dataset.emcvd === 'full' }); await emRerender(); }); } };   // v493 日期寫法：今年只寫月日（預設）／一律完整
     }
     const p = PREFS.supPrefs;
     return { html: emBlk('parcel', '物品庫存', emRow('快過期提醒', emSeg('data-emed', [[7, '7 天'], [14, '14 天'], [30, '30 天'], [60, '60 天']], p.expDays))

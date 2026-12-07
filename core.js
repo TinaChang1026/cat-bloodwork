@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v492';
+const APP_VER = 'v493';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -479,7 +479,7 @@ function vaxDue(events) {
   return Object.values(latest).filter(e => e.nextDate).map(e => ({ e, label: vaxLabel(e), date: e.nextDate }))
     .sort((a, b) => a.date.localeCompare(b.date));
 }
-function vaxDueTxt(d) { const n = daysBetween(today(), d); return n > 0 ? `剩 ${n} 天` : n === 0 ? '今天' : `超過 ${-n} 天`; }   // v486 全 app 一律「剩 N 天／今天／超過 N 天」
+function vaxDueTxt(d) { const n = daysBetween(today(), d); return n > 0 ? `剩餘 ${n} 天` : n === 0 ? '今天' : `超過 ${-n} 天`; }   // v486 全 app 一律「剩 N 天／今天／超過 N 天」；v493 改成「剩餘 N 天」（使用者要求）
 // 「已完成」：開新增紀錄，帶入同一個項目，日期預設今天（可改成實際完成的日期）
 const vaxDoneURL = (catId, e) => `#/event/new?cat=${catId}&type=${e.type === 'deworm' ? 'deworm' : 'vaccine'}&item=${e.vaxItem}&done=1${e.vaxItem === 'other' && e.title ? '&title=' + encodeURIComponent(e.title) : ''}`;
 async function vaxStopRemind(e) {
