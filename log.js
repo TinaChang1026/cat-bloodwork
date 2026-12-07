@@ -107,11 +107,12 @@ function optSet(g, opts, abn) {
 }
 // v507 異常的「持續時間」自己輸入：□ 天 □ 小時 □ 分鐘 □ 秒（使用者選定 pv=dur D2：單位在方框裡、四格同寬），
 // 要顯示哪些單位按「持續時間」右邊的「編輯」選（存在 kv logOpts['symptom.durUnits']，null＝四個都顯示）；存成「2分鐘30秒」這樣的文字
-const DUR_ALL = ['天', '小時', '分鐘', '秒'];
+// v512 使用者選 E1：可選的單位多了 年、個月、週；預設仍只顯示 天、小時、分鐘、秒（編輯裡可以自己勾）
+const DUR_ALL = ['年', '個月', '週', '天', '小時', '分鐘', '秒'], DUR_DEF = ['天', '小時', '分鐘', '秒'];
 let DUR_UNITS = null;
-const durUnits = () => DUR_UNITS || DUR_ALL;
+const durUnits = () => DUR_UNITS || DUR_DEF;
 const durParse = s => { const o = {}; DUR_ALL.forEach(u => { const m = String(s || '').match(new RegExp('(\\d+(?:\\.\\d+)?)\\s*' + u)); if (m) o[u] = m[1]; }); return o; };
-const durCompose = box => durUnits().map(u => { const n = (box.querySelector(`[data-du="${u}"]`)?.value || '').trim(); return n ? n + u : ''; }).join('');
+const durCompose = box => DUR_ALL.map(u => { const n = (box.querySelector(`[data-du="${u}"]`)?.value || '').trim(); return n ? n + u : ''; }).join('');
 function applyLogOpts(v) {
   for (const [t, b] of Object.entries(LOG_BASE)) {
     const c = LOG_CFG[t];
@@ -358,11 +359,11 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
         if (d.p) h += pickHTML({ k, label: d.p + '（選填）', opts: d.opts });
         else if (d.c) { if (!existing && e.count == null) e.count = 1;   // v472 新增時次數預設 1（使用者決定）；舊紀錄沒填的維持空白
           h += `<div class="frow lcount"><span>${d.c}<small class="muted">（選填）</small></span>${stepHTML({ edit: false, d: 'data-cnt', bId: 'lcnt', val: e.count ?? '', unit: d.unit })}</div>`; }
-        else if (d.d) { const os = durOpts(e.tags), cus = e.dur && !os.includes(e.dur) ? e.dur : '', pv = durParse(cus), us = durUnits();
+        else if (d.d) { const os = durOpts(e.tags), cus = e.dur && !os.includes(e.dur) ? e.dur : '', pv = durParse(cus), us = DUR_ALL.filter(u => durUnits().includes(u) || pv[u]);   // 原本存的單位現在沒勾也照樣顯示，才不會改一格就弄丟
           // 舊資料自己打的文字（例如「半天」）分不成數字時，方框空白、下面寫原本的內容；沒改就照原本存
           const old = cus && !Object.keys(pv).length ? cus : '';
           h += `<div class="field lpick"><span class="muted small lphd">${d.d}（選填）<button type="button" class="optedit" data-a="durunits">編輯</button></span><div class="chips">${os.map(o => `<button type="button" class="chipbtn ${e.dur === o ? 'on' : ''}" data-pk="dur" data-pv="${esc(o)}">${esc(o)}</button>`).join('')}</div>
-            <input type="hidden" name="durx" class="durx" value="${esc(cus)}"><div class="durbox" style="grid-template-columns:repeat(${us.length},minmax(0,1fr))">${us.map(u => `<label class="du"><input inputmode="numeric" data-du="${u}" value="${esc(pv[u] || '')}" aria-label="${u}" autocomplete="off"><span>${u}</span></label>`).join('')}</div>
+            <input type="hidden" name="durx" class="durx" value="${esc(cus)}"><div class="durbox" style="grid-template-columns:repeat(${Math.min(4, us.length)},minmax(0,1fr))">${us.map(u => `<label class="du"><input inputmode="numeric" data-du="${u}" value="${esc(pv[u] || '')}" aria-label="${u}" autocomplete="off"><span>${u}</span></label>`).join('')}</div>
             ${old ? `<div class="muted small durold">原本填的：${esc(old)}</div>` : ''}</div>`; }
         else if (d.t) h += `<label class="field" style="margin-top:10px"><span>${d.t}（選填）</span><input name="${k}" value="${esc(e[k] || '')}" placeholder="${d.ph}" autocomplete="off"></label>`;
         else if (d.n) h += `<label class="field" style="margin-top:10px"><span>${d.n}（${d.unit}，選填）</span><input name="${k}" inputmode="decimal" value="${e[k] ?? ''}" placeholder="例如：39.6"></label>`;
@@ -608,7 +609,7 @@ function openDurUnits(done) {
     }
     if (ev.target.closest('[data-a="ok"]')) {
       const all = { ...((await dbGet('kv', 'logOpts').catch(() => null)) || {}) };
-      if (sel.length === DUR_ALL.length) Reflect.deleteProperty(all, 'symptom.durUnits'); else all['symptom.durUnits'] = sel;
+      if (sel.length === DUR_DEF.length && DUR_DEF.every(u => sel.includes(u))) Reflect.deleteProperty(all, 'symptom.durUnits'); else all['symptom.durUnits'] = sel;
       await dbPut('kv', all, 'logOpts');
       applyLogOpts(all); close(); done?.(); return;
     }
