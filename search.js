@@ -110,7 +110,7 @@ async function viewSearch(q) {
       <button type="button" class="srx" id="srx" aria-label="清除" ${st.q ? '' : 'hidden'}>${ic('xmark', 'ic-s')}</button></div>
     <div class="chips-nav srchips" id="srf">${SRCH_GROUPS.map(([k, l]) => `<button type="button" class="chipbtn" data-f="${k}">${l}</button>`).join('')}</div>
     <div class="srfilt">${cats.length > 1 ? fpill('', `<select id="src"><option value="">全部貓咪</option>${cats.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}<option value="*">共用</option></select>`, false) : ''}
-      ${fpill('', `<select id="srd"><option value="">全部日期</option><option value="1m">近 1 個月</option><option value="3m">近 3 個月</option><option value="1y">近 1 年</option></select>`, false)}</div>
+      ${fpill('', `<select id="srd"><option value="">全部日期</option><option value="1m">近 1 個月</option><option value="3m">近 3 個月</option><option value="1y">近 1 年</option></select>`, false).replace('class="fpill', 'class="fpill fright')}</div>
     <div id="srres"></div>`, { title: '搜尋', back: '#/' });
   const inp = $('#srq'), res = $('#srres');
   const syncPills = () => $$('.srfilt .fpill').forEach(p => { const s = $('select', p); p.querySelector('span').textContent = s.options[s.selectedIndex].text; p.classList.toggle('on', !!s.value); });

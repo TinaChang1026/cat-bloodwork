@@ -3435,3 +3435,16 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .xclr { border: 0; background: none; color: var(--accent-ink); font-size: 14px; height: 44px; padding: 0; margin: 0; text-align: center; cursor: default; }
 .usesheet .uslist .usdate.usd1 { grid-template-columns: 64px minmax(0, 1fr) 72px; }
 .cd2 .xrow.xdate { grid-template-columns: 88px minmax(0, 1fr) 72px; }
+
+/* v515 庫存卡片 T1（使用者選定）：右欄「數量／使用 1／補貨」直排，一條分隔線拉到卡片底；
+   卡片高度跟著文字多寡：右欄縮到最小（數量 30＋按鈕 28×2），文字少的卡片就矮、文字多的就高 */
+.srow.scard { display: grid; grid-template-columns: minmax(0, 1fr) 86px; grid-template-rows: auto 1fr; column-gap: 12px; row-gap: 0; align-items: stretch; }
+.srow.scard > .supmain { grid-column: 1; grid-row: 1 / 3; }
+.srow.scard > .supmain:last-child { grid-column: 1 / -1; }
+.srow.scard > .sqty { grid-column: 2; grid-row: 1; align-self: stretch; width: 86px; min-height: 30px; padding: 0 0 0 14px; align-items: baseline; }
+.srow.scard > .sqty b { line-height: 30px; }
+.srow.scard > .sbtns { grid-column: 2; grid-row: 2; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 6px; margin: 0; padding: 6px 0 0 14px; border-left: 1px solid var(--line); align-self: stretch; }
+.srow.scard > .sbtns button { width: 100%; padding: 0; height: 28px; border-radius: 14px; top: 0 !important; }
+
+/* v516 使用者要求：「全部日期」一律靠右（紀錄各分頁、檢查報告、搜尋）；指定區間中間的「到」改成「～」 */
+.srfilt .fpill.fright { margin-left: auto; }
