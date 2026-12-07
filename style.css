@@ -3491,3 +3491,9 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .fphd .fptune .ic { width: 25px; height: 25px; }
 .fphd .fptune.emon { background: var(--icon-bg); }
 .sheet:not(.optmode) .optedit[data-a="optedit"], .sheet:not(.optmode) .optedit[data-a="durunits"] { display: none; }
+/* v530 預覽 pv=em：整頁表單的編輯連結平常收起；面板標題右邊的設定圖示 */
+.emlinks:not(.optmode) .emlink { display: none !important; }
+.sheethd { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin: -6px -10px 8px 0; }
+.sheethd h2 { margin: 0; }
+.sheettune { width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--accent-ink); display: inline-grid; place-items: center; flex-shrink: 0; border-radius: 999px; }
+.sheettune .ic { width: 25px; height: 25px; }

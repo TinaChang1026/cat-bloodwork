@@ -157,8 +157,8 @@ function openIconPicker(cur, pick, extra, onPhoto) {   // v266 onPhoto：列表�
       <div class="flabel">全部圖案</div><div class="icgrid">${allIcons().map(n => `<button type="button" class="${fav.includes(n) ? 'sel' : ''}" data-fav="${n}" aria-label="${n}">${ic(n)}</button>`).join('')}</div>
       ${IC_FAV ? '<p style="text-align:center;margin:10px 0 0"><button type="button" class="linkbtn" data-a="ereset">還原預設常用</button></p>' : ''}
       <div class="cbar btnrow"><button type="button" class="btn" data-a="ecancel">取消</button><button type="button" class="btn primary" data-a="esave">完成</button></div>`
-    : `<h2 style="margin:0 0 8px">選擇圖案</h2>
-    ${groups().map(([t, list]) => `<div class="flabel${t === '常用' ? ' row-between' : ''}">${t === '常用' ? `<span>常用</span><button type="button" class="linkbtn" data-a="edit">${ic('pencil', 'ic-s')} 編輯</button>` : t}</div><div class="icgrid">${list.map(n => `<button type="button" class="${n === cur ? 'on' : ''}" data-ic="${n}" aria-label="${n}">${ic(n)}</button>`).join('')}</div>`).join('')}
+    : `${pvEmOn() ? `<div class="sheethd"><h2>選擇圖案</h2><button type="button" class="sheettune" data-a="edit" aria-label="編輯常用圖案">${ic('tune')}</button></div>` : '<h2 style="margin:0 0 8px">選擇圖案</h2>'}
+    ${groups().map(([t, list]) => `<div class="flabel${t === '常用' && !pvEmOn() ? ' row-between' : ''}">${t === '常用' && !pvEmOn() ? `<span>常用</span><button type="button" class="linkbtn" data-a="edit">${ic('pencil', 'ic-s')} 編輯</button>` : t}</div><div class="icgrid">${list.map(n => `<button type="button" class="${n === cur ? 'on' : ''}" data-ic="${n}" aria-label="${n}">${ic(n)}</button>`).join('')}</div>`).join('')}
     <div class="flabel">自訂圖片</div><div class="icgrid"><button type="button" class="icupload" data-photo aria-label="照片或檔案">${ic('clip')}<small>照片或檔案</small></button></div>
     <div class="cbar"><button type="button" class="btn" data-a="cancel">取消</button></div>`}</div>`;
     if (editing && $('#icfav', ov) && fav.length > 1) enableReorder($('#icfav', ov), ids => { fav = ids; }, '[data-fav]');
@@ -1160,7 +1160,9 @@ async function viewSupplyForm(id, q) {
       applyLowDef(s, lowDef[k]);
     }
   }
-  return care ? careForm(s, isNew, cats, q) : stockForm(s, isNew, cats, catLow, all, tags, tagLow, brandLow, lowDef);
+  const ret = await (care ? careForm(s, isNew, cats, q) : stockForm(s, isNew, cats, catLow, all, tags, tagLow, brandLow, lowDef));
+  if (pvEmOn()) formTune($('#f'));   // v530 預覽：編輯類別、編輯單位、管理標籤、常用的編輯收進右上角
+  return ret;
 }
 const applyLowDef = (s, d) => {
   if (!d || !['cat', 'item', 'tag', 'brand', 'none'].includes(d.lowBy)) return;
@@ -1337,20 +1339,20 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   const tlVals = {}, tlTouched = new Set();   // 各標籤的門檻（同標籤共用）
   const stores = [...new Set(all.map(x => (x.store || '').trim()).filter(Boolean))];
   render(`<form id="f" class="sform supf">
-    <div class="flabel flrow">類別<a class="linkbtn small" href="#/supplies/cats?from=${encodeURIComponent(location.hash)}">編輯類別</a></div>
+    <div class="flabel flrow">類別<a class="linkbtn small emlink" href="#/supplies/cats?from=${encodeURIComponent(location.hash)}">編輯類別</a></div>
     <div class="catgrid">${SUPPLY_CATS.map(c => `<label><input type="radio" name="cat" value="${c.k}" ${c.k === s.cat ? 'checked' : ''}><span>${icOf(c.icon)}${c.label}</span></label>`).join('')}</div>
     <div class="flabel">商品資訊</div>
     <div class="card">
       ${photoPick(photo, s.icon || supplyCat(s.cat).icon, `<div class="sgwrap"><input type="search" name="sup_brand" value="${esc(s.brand || '')}" placeholder="品牌" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="next"><div class="sugg" id="sg-brand" hidden></div></div>
         <div class="sgwrap" style="margin-top:6px"><input type="search" name="sup_item" required value="${esc(s.name)}" placeholder="${namePH(s.cat)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"><div class="sugg" id="sg-name" hidden></div></div>`)}
       <div id="specrow" class="specrow">
-        <div class="spechd">規格<button type="button" class="linkbtn small" id="specedit" style="margin-left:auto">編輯單位</button></div>
+        <div class="spechd">規格<button type="button" class="linkbtn small emlink" id="specedit" style="margin-left:auto">編輯單位</button></div>
         <div class="specin"><div class="sgwrap"><input name="spec" inputmode="decimal" autocomplete="off" value="${numOf(s.spec) != null ? esc(String(s.spec)) : ''}" placeholder="例如 1.8" aria-label="規格"><div class="sugg" id="sg-spec" hidden></div></div>
           <input name="specUnit" value="${esc(s.specUnit || specDef(catKeyOf(s)))}" aria-label="規格單位" maxlength="8"></div>
         <div class="specchips" id="specchips"></div>
       </div>
       <div class="tagrow">
-        <div class="spechd tghd"><span>標籤</span><a class="linkbtn small" href="#/supplies/names?from=${encodeURIComponent(location.hash)}">管理</a></div>
+        <div class="spechd tghd"><span>標籤</span><a class="linkbtn small emlink" href="#/supplies/names?from=${encodeURIComponent(location.hash)}">管理</a></div>
         <div class="tagpick" id="tagpick"></div>
         <div class="tagadd" id="tagadd" hidden><input id="tagnew" maxlength="12" placeholder="新標籤名稱" autocomplete="off"><button type="button" class="btn sm" id="tagcancel">取消</button><button type="button" class="btn sm primary" id="tagok">加入</button></div>
       </div>
@@ -1730,7 +1732,7 @@ function careForm(s, isNew, cats, q) {
   const tileIcon = () => custom ? 'clip' : icon;
   const hist = (s.log && s.log.length ? s.log : (s.history || []).map(d => ({ date: d }))).slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
   render(`<form id="f" class="sform">
-    ${isNew ? `<div class="flabel row-between" style="margin:2px 4px 6px"><span>常用</span><a class="linkbtn" href="#/supplies/presets?from=${encodeURIComponent(location.hash)}">${ic('pencil', 'ic-s')} 編輯</a></div>
+    ${isNew ? `<div class="flabel row-between" style="margin:2px 4px 6px"><span>常用</span><a class="linkbtn emlink" href="#/supplies/presets?from=${encodeURIComponent(location.hash)}">${ic('pencil', 'ic-s')} 編輯</a></div>
       <div class="chips-nav scroll" style="margin:0 0 12px">${CARE_PRESETS.map(p => `<button type="button" class="chipbtn ${s.preset === p.id ? 'on' : ''}" data-p="${p.id}">${icOf(p.icon, 'ic-s')} ${p.name}</button>`).join('')}
         <button type="button" class="chipbtn ${s.preset === 'blank' ? 'on' : ''}" data-p="blank">${icOf('shapes', 'ic-s')} 自訂</button></div>` : ''}
     <div class="card">

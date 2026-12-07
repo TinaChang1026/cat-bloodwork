@@ -1775,6 +1775,15 @@ document.addEventListener('visibilitychange', () => { if (_wakeN && !_wakeL && d
 
 /* v529 使用者要求拿掉全 App 的「選填」（必填已經有 *，沒有 * 就是選填）；v433 把括號選填轉成灰色小字的程式一併刪除 */
 
+// v530 預覽 pv=em（demo.html?pv=em 才有 pvEm）：表單、面板裡的藍色「編輯」小字收進右上角編輯模式
+const pvEmOn = () => typeof pvEm === 'function' && pvEm();
+// 整頁表單：右上角顯示設定圖示（和主選單同一個），按了表單加 .optmode，.emlink 才出現
+function formTune(form) {
+  const ha = $('#hdact'); if (!ha || !form) return;
+  form.classList.add('emlinks');
+  ha.hidden = false; ha.href = '#'; delete ha.dataset.lkh; ha.innerHTML = ic('tune', 'ic-s'); ha.classList.add('hdtune'); ha.setAttribute('aria-label', '編輯選項');
+  ha.onclick = e => { e.preventDefault(); const on = form.classList.toggle('optmode'); ha.classList.toggle('emon', on); };
+}
 // v528 日期篩選的選項全 App 統一（紀錄、檢查報告、文件、搜尋同一組；使用者要求類似功能統一）
 const DATE_OPTS = [['all', '全部日期'], ['7', '近 7 天'], ['30', '近 30 天'], ['90', '近 3 個月'], ['365', '近 1 年'], ['1095', '近 3 年'], ['custom', '指定區間']];
 // cur＝目前選的值；noCustom＝不要「指定區間」；allVal＝「全部日期」的 value（搜尋頁用空字串）
