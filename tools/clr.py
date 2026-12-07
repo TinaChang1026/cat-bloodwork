@@ -1,0 +1,56 @@
+"""用品相關畫面（v494 使用者選 B）：日期格旁邊的「清除」一律顯示在格子外面的最右小欄，和同卡片的單位（包／天／元）同一欄。
+掃全部頁面＋面板（編輯用品會把每一筆開封展開），列出有日期格卻沒有顯示「清除」的列（v514 使用者回報編輯用品的開封日期沒有清除；先用改壞前的版本跑過，抓得到）。
+用法：python3 clr.py [light|dark] [all]（all＝不限用品畫面，全部列出來看）"""
+import time, sys, os
+from playwright.sync_api import sync_playwright
+T = os.path.dirname(os.path.abspath(__file__))
+BASE = os.environ.get('BASE', 'http://localhost:8765')
+LAUNCH = {'executable_path': '/opt/pw-browsers/chromium'} if os.path.exists('/opt/pw-browsers/chromium') else {}
+SCHEME = sys.argv[1] if len(sys.argv) > 1 else 'light'
+ALL = 'all' in sys.argv
+JS = r"""(all) => {
+  const vis = e => { if (!e || !e.getClientRects().length) return false; const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden' || +s.opacity === 0) return false; const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2; };
+  const root = [...document.querySelectorAll('.sheet-ov .sheet')].pop() || document.getElementById('app');
+  const sup = all || /^#\/supply|^#\/supplies/.test(location.hash) || !!root.closest('.sheet-ov') && !!root.querySelector('.rstock, .usesheet, .cdone, .cd2, .supf') || root.matches('.rstock, .usesheet, .cdone, .cd2');
+  if (!sup) return [];
+  const out = [];
+  root.querySelectorAll('input[type=date]').forEach(inp => {
+    if (!vis(inp) && !vis(inp.closest('.sdw'))) return;
+    const row = inp.closest('.frow, .xrow, .remrow, .usdate'); if (!row) return;
+    const lab = (row.querySelector(':scope > span, :scope > b, label')?.textContent || inp.getAttribute('aria-label') || inp.name || '').trim().slice(0, 10);
+    const clr = [...row.querySelectorAll('.dclr, .xclr, [data-clr]')].find(vis);
+    if (!clr) out.push(`沒有清除：${lab}`);   // 清除和單位是否同一欄由 col.py 檢查
+  });
+  return out;
+}"""
+src = open(T + '/align.py').read()
+PAGES = eval(src.split('PAGES = ', 1)[1].split('\nOPEN', 1)[0])
+OPEN = "document.querySelectorAll('#app details').forEach(d=>d.open=true); document.querySelector('[data-other=manual]')?.click()"
+with sync_playwright() as p:
+    b = p.chromium.launch(**LAUNCH)
+    c = b.new_context(**p.devices['iPhone 13'], service_workers='block', color_scheme=SCHEME); pg = c.new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)[:150]))
+    pg.goto(BASE + '/demo.html?pv=0#/'); time.sleep(2.5)
+    total = 0
+    def rep(name, r):
+        global total
+        total += len(r)
+        if r: print('BAD ' + name); [print('    ', x) for x in r]
+    for h in PAGES:
+        pg.evaluate("document.querySelectorAll('.sheet-ov').forEach(x=>x.remove())")
+        pg.evaluate("location.hash='#/settings/x'"); time.sleep(.15); pg.evaluate(f"location.hash='{h}'"); time.sleep(1.3)
+        pg.evaluate(OPEN); time.sleep(.6); pg.evaluate(OPEN); time.sleep(.3)
+        rep(h, pg.evaluate(JS, ALL))
+        n = pg.evaluate("document.querySelectorAll('#oplist .oprow').length")
+        for i in range(n):   # 每一筆開封都展開檢查
+            pg.evaluate(f"document.querySelectorAll('#oplist .oprow')[{i}].click()"); time.sleep(.3)
+            rep(f'{h} 開封 {i + 1}', pg.evaluate(JS, ALL))
+    sheets = eval(open(T + '/scan475.py').read().split('SHEETS = ', 1)[1].split('\n]\n', 1)[0] + '\n]')
+    for name, js in sheets:
+        pg.evaluate("document.querySelectorAll('.sheet-ov').forEach(x=>x.remove())")
+        try: pg.evaluate(js); time.sleep(.9)
+        except Exception: print('OPENFAIL', name); continue
+        pg.evaluate("document.querySelectorAll('.sheet-ov details').forEach(d=>d.open=true)"); time.sleep(.2)
+        rep('面板 ' + name, pg.evaluate(JS, ALL))
+    print('ERRS', errs); print('TOTAL', total)
+    b.close()

@@ -794,7 +794,7 @@ function openUseSheet(s, after, lows = {}) {
       <div class="usnm">${brand ? `<div class="sbrand">${esc(brand)}</div>` : ''}<b>${esc(brand ? (s.name || '') : supName(s))}</b>${meta ? `<div class="muted small">${esc(meta)}</div>` : ''}</div>
       <div class="sqty"><b>${fmtNum(n0)}</b><span>${esc(unit)}</span></div>
     </div>
-    <div class="uslist"><label class="usdate"><span>日期</span><input type="date" name="d" value="${today()}" required></label>
+    <div class="uslist"><label class="usdate usd1"><span>日期</span><input type="date" name="d" value="${today()}" required><button type="button" class="xclr" tabindex="-1">清除</button></label>
       <label class="usdate"><span>備註</span><input name="note" autocomplete="off" aria-label="備註"></label></div>
     <div class="ushint">這次是</div>
     <div class="uslist usechoice">
@@ -924,7 +924,7 @@ async function openCareDone(s, after) {
   ov.innerHTML = `<form class="sheet cdone cd2" role="dialog" aria-label="${esc(s.name)}完成"><div class="grab"></div>
     <h2 style="margin:0 0 4px">${esc(s.name)} · 完成</h2>
     ${careTimes(s) ? `<p class="muted small" style="margin:0 0 12px">今天已完成 ${careDoneOn(s, today())} / ${careTimes(s).length} 次</p>` : ''}
-    <div class="xrow"><span>日期</span><input type="date" name="date" value="${today()}" max="${today()}" required aria-label="日期"></div>
+    <div class="xrow xdate"><span>日期</span><input type="date" name="date" value="${today()}" max="${today()}" required aria-label="日期"><button type="button" class="xclr" tabindex="-1">清除</button></div>
     ${recOpts.length || ucats.length ? `<div class="xpills">${recOpts.length ? pill('cdrec', recOpts, cats.length > 1 ? recInit : (recSel.size ? cats[0].id : 'none'), '記到哪隻貓咪的紀錄') : ''}${ucats.length ? pill('cduc', [['', '不扣除庫存'], ...ucats.map(c => [c.k, c.label])], ck, '本次使用的用品類別') : ''}</div>` : ''}
     <div id="usebox"></div><div class="muted small" id="usehint"></div>
     ${own != null && own > 0 ? `<label class="check" style="margin-top:12px"><input type="checkbox" name="own" checked> 使用一份備品（目前 ${fmtNum(own)} ${esc(s.unit || '')}）</label>` : ''}
@@ -1558,7 +1558,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   const drawOpens = () => {
     const box = $('#oplist'); if (!box) return;
     box.innerHTML = eOpens.map((o, i) => opHead(o, i) + (i === opOpen ? `<div class="opexp">
-      <div class="frow daterow"><span>開封日期</span><div class="dwrap"><input type="date" name="opd" value="${esc(o.d)}" max="${today()}" aria-label="開封日期"></div></div>
+      <div class="frow daterow"><span>開封日期</span><div class="dwrap"><input type="date" name="opd" value="${esc(o.d)}" max="${today()}" aria-label="開封日期"><button type="button" class="dclr" data-clr="opd" tabindex="-1">清除</button></div></div>
       <div class="frow"><span>備註</span><input name="opn" class="wide" value="${esc(o.note || '')}" autocomplete="off" aria-label="備註"></div>
       <div class="opbtns"><button type="button" class="btn opdel">刪除這筆開封</button><button type="button" class="btn tint opok">完成</button></div></div>` : '')).join('');
     const first = eOpens.map(o => o.d).filter(Boolean).sort()[0] || '';

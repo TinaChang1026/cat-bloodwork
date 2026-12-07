@@ -3430,3 +3430,8 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 
 /* v513 檢查報告的「指定區間」格子沒選時要藏起來（.drange 的 display: grid 會蓋掉 hidden） */
 .drange[hidden] { display: none; }
+
+/* v514 用品相關面板的必填日期也照 v494 B：「清除」一律顯示在格子外面的最右小欄（72px），必填按了沒反應（使用面板、定期事項完成面板） */
+.xclr { border: 0; background: none; color: var(--accent-ink); font-size: 14px; height: 44px; padding: 0; margin: 0; text-align: center; cursor: default; }
+.usesheet .uslist .usdate.usd1 { grid-template-columns: 64px minmax(0, 1fr) 72px; }
+.cd2 .xrow.xdate { grid-template-columns: 88px minmax(0, 1fr) 72px; }
