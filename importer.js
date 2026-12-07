@@ -94,6 +94,20 @@ function dropPaddle(model) {
   const p = _paddle[model]; delete _paddle[model];
   p?.then(o => { try { o?.dispose?.(); } catch {} }).catch(() => {});
 }
+// v491 辨識完（整批照片做完）立刻釋放辨識模型與 Tesseract，下次辨識再從手機裡的快取載入
+async function releaseOcr() {
+  Object.keys(_paddle).forEach(dropPaddle);
+  const ws = Object.keys(_workers).map(k => { const p = _workers[k]; delete _workers[k]; return p; });
+  await Promise.all(ws.map(p => Promise.resolve(p).then(w => w?.terminate?.()).catch(() => {})));
+}
+const freeCanvas = c => { if (c) c.width = c.height = 0; };
+// 縮到長邊 max（本來就比較小就直接用原畫布）
+function fitCanvas(src, max) {
+  const k = max / Math.max(src.width, src.height);
+  if (k >= 1) return src;
+  const c = document.createElement('canvas'); c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return c;
+}
 // PaddleOCR 的結果是一個個文字框（座標＋文字＋信心分數），依高度排成一列一列
 function paddleRows(items) {
   const boxes = items.filter(it => it.text && it.text.trim()).map(it => {
@@ -192,16 +206,21 @@ function wordsToRows(data) {
 // mode：'blood' = 院內血檢（英文縮寫＋數字）；'zh' = 外送檢驗、PCR（中文項目、表格）
 async function ocrCanvas(canvas, mode = 'blood', engine = 'tess') {
   if (PADDLE_MODELS[engine]) return paddleCanvas(canvas, engine);
+  const tmp = [];   // v491 中間產生的畫布，辨識完馬上釋放
+  try { return await tessCanvas(canvas, mode, tmp); } finally { tmp.forEach(freeCanvas); }
+}
+async function tessCanvas(canvas, mode, tmp) {
   const big = _lowMem ? 2000 : 3000;   // 省記憶體模式只放大到 2000
   if (Math.max(canvas.width, canvas.height) < big) {   // Tesseract 字要夠大：放大到長邊 3000（最多 3 倍）
     const k = Math.min(3, big / Math.max(canvas.width, canvas.height)), c2 = document.createElement('canvas');
     c2.width = Math.round(canvas.width * k); c2.height = Math.round(canvas.height * k);
-    c2.getContext('2d').drawImage(canvas, 0, 0, c2.width, c2.height); canvas = c2;
+    c2.getContext('2d').drawImage(canvas, 0, 0, c2.width, c2.height); canvas = c2; tmp.push(c2);
   }
   _progress('下載文字辨識元件（第一次會比較久）…');
   if (mode === 'zh') {
     const w = await getWorker('chi_tra+eng', '4');
-    const { data } = await w.recognize(cleanForOcr(canvas), {}, { blocks: true });
+    const cc = cleanForOcr(canvas); if (cc !== canvas) tmp.push(cc);
+    const { data } = await w.recognize(cc, {}, { blocks: true });
     return wordsToRows(data);
   }
   // 血檢報告：手機拍的照片常有陰影、光線不均，先做「自適應黑白化」，用兩種強度各辨識一次再合併
@@ -212,14 +231,15 @@ async function ocrCanvas(canvas, mode = 'blood', engine = 'tess') {
   const passes = _lowMem ? [0.15] : [0.15, 0.10];   // 省記憶體模式只辨識一次
   for (const [i, t] of passes.entries()) {
     _progress(passes.length > 1 ? `辨識文字中（第 ${i + 1}/2 次）…` : '辨識文字中…');
-    text += (await w.recognize(adaptiveBinarize(canvas, t))).data.text + '\n';
+    const bc = adaptiveBinarize(canvas, t);
+    try { text += (await w.recognize(bc)).data.text + '\n'; } finally { freeCanvas(bc); }
   }
   // 日期常用中文寫（2025年7月31日），英文辨識讀不出來：沒找到日期時，只用中文辨識報告上方 40%
   if (!findDate(text)) {
     _progress('尋找報告日期…');
     const top = document.createElement('canvas');
     top.width = canvas.width; top.height = Math.round(canvas.height * 0.4);
-    top.getContext('2d').drawImage(canvas, 0, 0);
+    top.getContext('2d').drawImage(canvas, 0, 0); tmp.push(top);
     const wz = await getWorker('chi_tra+eng', '6');
     const d = findDate((await wz.recognize(top)).data.text);
     if (d) text += `\n報告日期 ${d}\n`;
@@ -264,6 +284,7 @@ async function imageToCanvas(file, max, upscale = false) {
   c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
   const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
   g.drawImage(img, 0, 0, c.width, c.height);
+  img.src = '';   // v491 放掉原始照片（iPhone 原圖解碼後很佔記憶體）
   return c;
 }
 // 血統證明辨識（v168）：iPhone 上整張 2400 px 的證明（下半部是轉讓表格、字很多）辨識時可能記憶體不足被系統關掉。
@@ -279,8 +300,8 @@ async function pedOcrText(blob, onProgress) {
   const c = document.createElement('canvas');
   c.width = Math.round(w0 * s); c.height = Math.round(hSrc * s);
   const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-  g.drawImage(img, 0, 0, w0, hSrc, 0, 0, c.width, c.height);
-  try { const t = await ocrCanvas(c, 'blood', 'tess'); _usedEngine = 'tess'; return t; } finally { c.width = c.height = 0; }
+  g.drawImage(img, 0, 0, w0, hSrc, 0, 0, c.width, c.height); img.src = '';
+  try { const t = await ocrCanvas(c, 'blood', 'tess'); _usedEngine = 'tess'; return t; } finally { freeCanvas(c); releaseOcr(); }
 }
 // v484 PDF 第一頁轉成圖片（血統證明選 PDF 檔時用）
 async function pdfPageImage(file, max = 2400) {
@@ -358,21 +379,28 @@ async function processFile1(file, autoRead, onProgress, mode, engine, low) {
             const g2 = oc.getContext('2d'); g2.fillStyle = '#fff'; g2.fillRect(0, 0, oc.width, oc.height);
             await page.render({ canvasContext: g2, viewport: v2 }).promise;
           }
-          t = await run(oc, mode); usedOcr = true;
+          try { t = await run(oc, mode); usedOcr = true; } finally { if (oc !== c) freeCanvas(oc); }
         }
         text += t + '\n';
       }
+      freeCanvas(c);   // v491 每頁做完就釋放
     }
+    doc.destroy?.();   // v491
     return { att: { kind: 'pdf', name, blob: new Blob([file], { type: 'application/pdf' }), previews }, text: autoRead ? text : null, ocr: usedOcr, low: _lowConf, engine: _usedEngine, errs: _ocrErrs.slice() };
   }
   if (isImage(file)) {
     _progress('處理照片…');
-    const blob = await compressImage(file);
-    let text = null;
+    let blob, text = null;
     if (autoRead) {
-      const c = await imageToCanvas(file, low ? 1600 : 2400);
-      try { text = await run(c, mode); } finally { c.width = c.height = 0; }   // 辨識完馬上釋放畫布
-    }
+      // v491 照片只解碼一次、縮到長邊 2000 px（省記憶體模式 1600），附件用同一張再縮到 1600 px
+      const c = await imageToCanvas(file, low ? 1600 : 2000);
+      try {
+        const a = fitCanvas(c, 1600);
+        try { blob = await canvasToBlob(a); } finally { if (a !== c) freeCanvas(a); }
+        text = await run(c, mode);
+      } finally { freeCanvas(c); }   // 辨識完馬上釋放畫布
+      if (!blob) blob = await compressImage(file);
+    } else blob = await compressImage(file);
     return { att: { kind: 'image', name, blob }, text, ocr: true, low: _lowConf, engine: _usedEngine, errs: _ocrErrs.slice() };
   }
   const text = await file.text();

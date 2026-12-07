@@ -705,7 +705,7 @@ async function viewOcrTest() {
     let res = null, err = '';
     try { res = await processFile(f, true, prog, 'blood', low && eng === 'auto' ? 'tess' : eng, low); }
     catch (e) { err = e.message || String(e); }
-    finally { otIns().forEach(x => { x.disabled = false; }); window.reportBusy = false; setProgress($('#otProg'), ''); }
+    finally { releaseOcr(); otIns().forEach(x => { x.disabled = false; }); window.reportBusy = false; setProgress($('#otProg'), ''); }
     const sec = ((Date.now() - t0) / 1000).toFixed(1);
     const pr = res?.text ? parseOcrText(res.text, await getItems()) : null;
     const nv = pr ? Object.keys(pr.values).length : 0, nx = res?.text ? parseExtras(res.text).length : 0;

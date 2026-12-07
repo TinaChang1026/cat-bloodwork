@@ -842,7 +842,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
         }
         if (pending) { pending.files.shift(); if (!pending.files.length) pending = null; await saveNow(); }
       }
-    } finally { setBusy(false); progEnd(); keepAwake(false); lsDel(OCR_RUN); if (pending) { pending = null; saveNow(); } }
+    } finally { if (auto) releaseOcr(); setBusy(false); progEnd(); keepAwake(false); lsDel(OCR_RUN); if (pending) { pending = null; saveNow(); } }
     if (vids && vids === files.length) toast('影片無法辨識，已存成附件');
     // v476 只選了影片：不能辨識，照「僅儲存原始報告」一樣直接到下一步，不顯示「辨識完成」
     if (!auto || (vids && vids === files.length)) { setStatus(failed.length ? `<div class="w">失敗：${failed.map(esc).join('、')}</div>` : auto ? '影片無法辨識，已存成附件。可手動輸入，或直接儲存原始檔案。' : ''); drawReview(); goStep(2); saveDraft(); return; }
