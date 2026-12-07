@@ -3,6 +3,7 @@
    上方選題目、再選 目前｜A｜B；畫面是真的 app 頁面，A／B 只改畫面，不改資料。 */
 (() => {
   const ITEMS = [
+    { k: 'open', t: '開封效期說明（已拿掉）', url: '#/supply/k1/edit', vs: ['0', 'A'] },
     { k: '2', t: '首頁庫存提醒', url: '#/', vs: ['0', 'A', 'B'] },
     { k: '8', t: '加減格顏色', url: '#/supplies', vs: ['0', 'A', 'B'] },
     { k: '26', t: '剩幾天寫法', url: '#/cat/c1', vs: ['0', 'A', 'B'] },
@@ -30,6 +31,13 @@
   const note = t => { let n = document.querySelector('.pvnote'); if (!t) { n?.remove(); return; } if (!n) { n = document.createElement('div'); n.className = 'pvnote'; document.body.append(n); } n.textContent = t; };
 
   const P = {
+    async open(v) {
+      const d = document.querySelector('details:has(#expcalc)'); if (d) d.open = true;
+      const o = document.querySelector('input[name=openedAt]'); if (o) { o.value = ''; o.dispatchEvent(new Event('input', { bubbles: true })); }
+      await wait(200);
+      if (v === 'A') { const e = document.querySelector('#expcalc'); if (e) e.textContent = '開封後 30 天內要用完；記下開封日期就會算出哪天前用完、快到時提醒'; note('拿掉前（原本）：沒填開封日期時，下面多一個藍底的長說明框'); }
+      else note('現在（已拿掉）：沒填開封日期時不顯示說明；填了開封日期才顯示「開封後要在 2026/12/20 前用完」');
+    },
     async '2'(v) {
       const a = document.querySelector('a.alertrow'); if (!a) return;
       const sup = await dbAll('supplies'), al = await supplyAlerts();
@@ -141,10 +149,10 @@
     document.querySelectorAll('.sheet-ov').forEach(x => x.remove());
     location.hash = '#/settings/x'; await wait(80);
     location.hash = I.url; await wait(1100);
-    if (V !== '0' || I.k === '8' || I.k === '14') await P[I.k](V);
+    if (V !== '0' || ['8', '14', 'open'].includes(I.k)) await P[I.k](V);
     if (I.k === '21' && V === '0') document.querySelector('details.card.opt:has(#sum-buy)')?.setAttribute('open', '');
-    if (V === '0' && !['8', '14'].includes(I.k)) note('目前的樣子');
-    const tg = { '26': '.todos', '28': '.todos', '21': 'details:has(#sum-buy)' }[I.k];
+    if (V === '0' && !['8', '14', 'open'].includes(I.k)) note('目前的樣子');
+    const tg = { '26': '.todos', '28': '.todos', '21': 'details:has(#sum-buy)', open: 'details:has(#expcalc)' }[I.k];
     if (tg && document.querySelector(tg)) { const y = document.querySelector(tg).getBoundingClientRect().top + scrollY - 130; scrollTo(0, y); } else scrollTo(0, 0);
   };
   bar.querySelector('select').onchange = e => { I = ITEMS.find(x => x.k === e.target.value); V = '0'; mark(); go(); };
