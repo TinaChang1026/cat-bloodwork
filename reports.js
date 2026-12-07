@@ -185,7 +185,7 @@ async function tabReports(ctx, q) {
           return `<a class="note warnnote rdupnote" href="#/dups">${ic('alert', 'ic-s')}<span>${[nd && `有 ${nd} 組報告可能重複`, nk && `${nk} 份報告的類型可能不對`].filter(Boolean).join('、')}，點這裡查看與整理</span><span class="chev">›</span></a>`;
         })()}<div class="rfilter">
           <input type="hidden" id="rq" value="">
-          <div class="filters supfilt rfpills">${fpill('全部類型', `<select id="rk" aria-label="類型"><option value="">全部類型</option>${kinds.map(k => `<option value="${k.k}">${k.label}</option>`).join('')}</select>`)}${fpill('全部結果', `<select id="rabn" aria-label="結果"><option value="">全部結果</option><option value="1">只看異常</option></select>`)}${fpill('全部日期', `<select id="rdr" aria-label="日期">${[['all', '全部日期'], ['30', '近 30 天'], ['90', '近 3 個月'], ['365', '近 1 年'], ['1095', '近 3 年'], ['custom', '指定區間']].map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>`).replace('class="fpill', 'class="fpill fright')}</div>
+          <div class="filters supfilt rfpills">${fpill('全部類型', `<select id="rk" aria-label="類型"><option value="">全部類型</option>${kinds.map(k => `<option value="${k.k}">${k.label}</option>`).join('')}</select>`)}${fpill('全部結果', `<select id="rabn" aria-label="結果"><option value="">全部結果</option>${desc.some(r => abnormalKeys(r).length) ? '<option value="1">只看異常</option>' : ''}</select>`)}${fpill('全部日期', `<select id="rdr" aria-label="日期">${dateOptsHTML('all')}</select>`).replace('class="fpill', 'class="fpill fright')}</div>
           <div class="drange" id="rdrange" hidden><input type="date" id="rd1" aria-label="開始日期"><span>～</span><input type="date" id="rd2" aria-label="結束日期"></div>
         </div>
         <div class="rlist">${cards}</div>${desc.filter(hasData).length > 1 ? `<a class="cmplink" id="cmplink" href="${catURL(id, { tab: 'reports', view: 'all' })}">${ic('table', 'ic-s')}歷次比較 ›</a>` : ''}<div class="empty" id="rnone" hidden style="padding:20px">沒有符合的報告</div>`,
@@ -211,10 +211,11 @@ async function tabReports(ctx, q) {
         const pillSet = sel => { const l = sel.closest('.fpill'); l.querySelector('span').textContent = sel.selectedOptions[0]?.text || ''; l.classList.toggle('on', !!sel.value); };
         $('#rk').onchange = e => { kind = e.target.value; pillSet(e.target); apply(); };
         $('#rabn').onchange = e => { abn = e.target.value === '1'; pillSet(e.target); apply(); };
+        if ($('#rabn').options.length < 2) $('#rabn').closest('.fpill').remove();   // v528 沒有異常的報告：不列「結果」篩選
         $('#rdr').onchange = e => {
           const v = e.target.value, cus = v === 'custom'; pillSet(e.target);
           $('#rdrange').hidden = !cus;
-          if (cus) { dFrom = $('#rd1').value; dTo = $('#rd2').value; } else { dFrom = v === 'all' ? '' : addDays(today(), -(+v) + 1); dTo = ''; }
+          if (cus) { dFrom = $('#rd1').value; dTo = $('#rd2').value; } else { dFrom = dateSince(v); dTo = ''; }
           apply();
         };
         const rdSet = () => { dFrom = $('#rd1').value; dTo = $('#rd2').value; $('#rd1').max = dTo; $('#rd2').min = dFrom; apply(); };

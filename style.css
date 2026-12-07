@@ -3484,3 +3484,5 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .mlist .mdsep { font-size: 13px; font-weight: 500; color: var(--text-2); padding: 14px 0 2px; }
 .mlist .mdsep:first-child { padding-top: 6px; }
 .mlist .mdsep.today { color: var(--accent-ink); }
+/* v528 年份標題與分組被篩選隱藏時一定不顯示（.yearhead.logdate 的 display:flex 原本蓋掉 hidden，篩近 30 天還看得到空的 2025、2024 年） */
+.yearhead[hidden], .listgrp[hidden], .logdate[hidden] { display: none !important; }

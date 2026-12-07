@@ -727,10 +727,12 @@ async function viewSupplies(q) {
   });
   if (forBrand && !bmap.has(forBrand)) bmap.set(forBrand, { n: 0, name: forBrand === '-' ? '未填品牌' : (stockAll.find(s => brandKeyOf(s) === forBrand)?.brand || forBrand) });
   const brands = [...bmap.entries()].sort((a, b) => (a[0] === '-') - (b[0] === '-') || a[1].name.localeCompare(b[1].name, 'zh-Hant'));
+  // v528 使用者要求：狀態選單只列有資料的狀態（目前選的一定保留）；「全部」改「全部狀態」，和全部類別、全部品牌一致
+  const stOpts = [['low', '需補貨', isLowS], ['exp', '快過期', isExpS], ['open', '已開封', s => !!s.openedAt && !isDone(s)]].filter(([k, , f]) => k === forSt || stockAll.some(s => (showDone || !isDone(s)) && f(s)));
   if (tab === 'stock' && stockAll.length) h += `<div class="filters supfilt">${fpill(kinds.find(([c]) => c.k === forKind)?.[0].label || '全部類別', `<select id="forKind" aria-label="類別"><option value="">全部類別</option>${kinds.map(([c, n]) => `<option value="${c.k}" ${c.k === forKind ? 'selected' : ''}>${esc(c.label)}（${n}）</option>`).join('')}</select>`, !!forKind)}
     ${fpill(bmap.get(forBrand)?.name || '全部品牌', `<select id="forBrand" aria-label="品牌"><option value="">全部品牌</option>${brands.map(([k, b]) => `<option value="${esc(k)}" ${k === forBrand ? 'selected' : ''}>${esc(b.name)}（${b.n}）</option>`).join('')}</select>`, !!forBrand)}
-    ${fpill(forSt === 'low' ? '需補貨' : forSt === 'exp' ? '快過期' : forSt === 'open' ? '已開封' : '全部', `<select id="forSt" aria-label="狀態"><option value="">全部</option><option value="low" ${forSt === 'low' ? 'selected' : ''}>需補貨</option><option value="exp" ${forSt === 'exp' ? 'selected' : ''}>快過期</option><option value="open" ${forSt === 'open' ? 'selected' : ''}>已開封</option></select>`, !!forSt).replace('class="fpill', 'class="fpill fright')}</div>`;
-  if (tab === 'care' && cats.length > 1 && careAll.length) h += `<div class="filters supfilt">${fpill(cats.find(c => c.id === forCat)?.name || '所有貓咪', `<select id="forCat"><option value="">所有貓咪</option>${cats.map(c => `<option value="${c.id}" ${c.id === forCat ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`, !!forCat)}</div>`;
+    ${stOpts.length ? fpill(stOpts.find(x => x[0] === forSt)?.[1] || '全部狀態', `<select id="forSt" aria-label="狀態"><option value="">全部狀態</option>${stOpts.map(([k, l]) => `<option value="${k}" ${k === forSt ? 'selected' : ''}>${l}</option>`).join('')}</select>`, !!forSt).replace('class="fpill', 'class="fpill fright') : ''}</div>`;
+  if (tab === 'care' && cats.length > 1 && careAll.length) h += `<div class="filters supfilt">${fpill(cats.find(c => c.id === forCat)?.name || '全部貓咪', `<select id="forCat"><option value="">全部貓咪</option>${cats.map(c => `<option value="${c.id}" ${c.id === forCat ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`, !!forCat)}</div>`;
 
   if (tab === 'stock') {
     const nDone = forSt ? 0 : stockAll.filter(s => isDone(s) && (!forKind || catKeyOf(s) === forKind) && okBrand(s)).length;

@@ -103,14 +103,14 @@ function srSnippet(it, toks) {
 }
 
 async function viewSearch(q) {
-  let st = { q: q.get('q') || '', f: q.get('f') || 'all', c: q.get('c') || '', d: q.get('d') || '' };
+  let st = { q: q.get('q') || '', f: q.get('f') || 'all', c: q.get('c') || '', d: ({ '1m': '30', '3m': '90', '1y': '365' })[q.get('d')] || q.get('d') || '' };   // v528 舊網址的 1m／3m／1y 換成天數
   const { cats, out } = await srIndex();
   const catName = id => cats.find(c => c.id === id)?.name || '';
   render(`<div class="srbox">${ic('search', 'ic-s')}<input type="search" id="srq" placeholder="搜尋" autocomplete="off" enterkeyhint="search" value="${esc(st.q)}">
       <button type="button" class="srx" id="srx" aria-label="清除" ${st.q ? '' : 'hidden'}>${ic('xmark', 'ic-s')}</button></div>
     <div class="chips-nav srchips" id="srf">${SRCH_GROUPS.map(([k, l]) => `<button type="button" class="chipbtn" data-f="${k}">${l}</button>`).join('')}</div>
     <div class="srfilt">${cats.length > 1 ? fpill('', `<select id="src"><option value="">全部貓咪</option>${cats.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}<option value="*">共用</option></select>`, false) : ''}
-      ${fpill('', `<select id="srd"><option value="">全部日期</option><option value="1m">近 1 個月</option><option value="3m">近 3 個月</option><option value="1y">近 1 年</option></select>`, false).replace('class="fpill', 'class="fpill fright')}</div>
+      ${fpill('', `<select id="srd">${dateOptsHTML(st.d, { noCustom: true, allVal: '' })}</select>`, false).replace('class="fpill', 'class="fpill fright')}</div>
     <div id="srres"></div>`, { title: '搜尋', back: '#/' });
   const inp = $('#srq'), res = $('#srres');
   const syncPills = () => $$('.srfilt .fpill').forEach(p => { const s = $('select', p); p.querySelector('span').textContent = s.options[s.selectedIndex].text; p.classList.toggle('on', !!s.value); });
@@ -136,7 +136,7 @@ async function viewSearch(q) {
         `;
       return;
     }
-    const from = d => d === '1m' ? addMonths(today(), -1) : d === '3m' ? addMonths(today(), -3) : d === '1y' ? addMonths(today(), -12) : '';
+    const from = d => dateSince(d);   // v528 和紀錄、檢查報告同一組日期選項
     const fd = from(st.d);
     const hit = out.filter(it => (st.f === 'all' || it.g === st.f)
       && (!st.c || (it.g !== 'set' && (st.c === '*' ? it.cat === '*' : it.cat === st.c || it.cat === '*' || (Array.isArray(it.cat) && it.cat.includes(st.c)))))

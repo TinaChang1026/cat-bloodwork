@@ -1786,3 +1786,12 @@ document.addEventListener('visibilitychange', () => { if (_wakeN && !_wakeL && d
   const scan = root => { if (root.nodeType !== 1) return; if (root.matches(SEL)) fix(root); root.querySelectorAll(SEL).forEach(fix); };
   new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(scan))).observe(document.body, { childList: true, subtree: true });
 }
+
+// v528 日期篩選的選項全 App 統一（紀錄、檢查報告、文件、搜尋同一組；使用者要求類似功能統一）
+const DATE_OPTS = [['all', '全部日期'], ['7', '近 7 天'], ['30', '近 30 天'], ['90', '近 3 個月'], ['365', '近 1 年'], ['1095', '近 3 年'], ['custom', '指定區間']];
+// cur＝目前選的值；noCustom＝不要「指定區間」；allVal＝「全部日期」的 value（搜尋頁用空字串）
+function dateOptsHTML(cur, { noCustom = false, allVal = 'all' } = {}) {
+  return DATE_OPTS.filter(([v]) => !(noCustom && v === 'custom')).map(([v, l]) => { const val = v === 'all' ? allVal : v; return `<option value="${val}" ${String(cur ?? '') === val ? 'selected' : ''}>${l}</option>`; }).join('');
+}
+// 近 N 天的起始日（今天算第 1 天）；全部、指定區間回傳空字串
+const dateSince = v => /^\d+$/.test(String(v || '')) ? addDays(today(), -(+v) + 1) : '';

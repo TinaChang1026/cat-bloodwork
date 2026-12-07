@@ -81,10 +81,21 @@ async function viewVisits(cats, cur, head, sec = 'visits') {
   const byId = Object.fromEntries(cats.map(c => [c.id, c]));
   const [events, media] = await Promise.all([dbAll('events'), dbAll('photos')]);
   const mediaOf = {}; media.forEach(p => { (mediaOf[p.reportId] ||= []).push(p); });
-  const list = events.filter(e => (e.type === ty || (ty === 'visit' && ['vaccine', 'proc'].includes(e.type))) && byId[e.catId] && (cur === 'all' || e.catId === cur))
+  // v528 使用者要求類似功能統一：看診紀錄也有「類型｜日期」篩選（和檢查報告、日常紀錄同一種膠囊下拉；類型只列有資料的）
+  const q = new URLSearchParams(location.hash.split('?')[1] || '');
+  const type = q.get('type') || '', range = q.get('range') || 'all', custom = range === 'custom';
+  const dFrom = custom ? q.get('from') || '' : dateSince(range), dTo = custom ? q.get('to') || '' : '';
+  const url = ch => '#/rec?' + new URLSearchParams(Object.entries({ sec: q.get('sec') || sec, cat: q.get('cat') || '', type, range, ...(custom ? { from: dFrom, to: dTo } : {}), ...ch }).filter(([k, v]) => v && !(k === 'range' && v === 'all'))).toString();
+  const all = events.filter(e => (e.type === ty || (ty === 'visit' && ['vaccine', 'proc'].includes(e.type))) && byId[e.catId] && (cur === 'all' || e.catId === cur));
+  const list = all.filter(e => (!type || e.type === type) && (!dFrom || e.date >= dFrom) && (!dTo || e.date <= dTo))
     .sort((a, b) => b.date.localeCompare(a.date) || (b.time || '').localeCompare(a.time || ''));
   let h = head, year = '';
-  if (!list.length) h += `<div class="empty"><div class="big">${icOf(evType(ty).icon)}</div>還沒有${M.name}<br><small>${M.empty}</small></div>`;
+  const tys = [...new Set(all.map(e => e.type))];
+  if (all.length) h += `<div class="filters supfilt rfpills">${tys.length > 1 || type ? fpill('', `<select id="ft" aria-label="類型"><option value="">全部類型</option>${['visit', 'vaccine', 'proc'].filter(k => tys.includes(k) || k === type).map(k => `<option value="${k}" ${k === type ? 'selected' : ''}>${evType(k).label}</option>`).join('')}</select>`) : ''}
+      ${fpill('', `<select id="fr" aria-label="日期">${dateOptsHTML(range)}</select>`).replace('class="fpill', 'class="fpill fright')}</div>
+    ${custom ? `<div class="drange"><input type="date" id="fd1" value="${dFrom}" max="${dTo || ''}" aria-label="開始日期"><span>～</span><input type="date" id="fd2" value="${dTo}" min="${dFrom || ''}" aria-label="結束日期"></div>` : ''}`;
+  if (all.length && !list.length) h += `<div class="empty"><div class="big">${icOf(evType(ty).icon)}</div>這段期間沒有符合的${M.name}<br><a class="btn sm tint" style="margin-top:12px" href="${url({ type: '', range: 'all', from: '', to: '' })}">顯示全部</a></div>`;
+  else if (!list.length) h += `<div class="empty"><div class="big">${icOf(evType(ty).icon)}</div>還沒有${M.name}<br><small>${M.empty}</small></div>`;
   for (const e of list) {
     const y = e.date.slice(0, 4);
     if (y !== year) { if (year) h += '</div>'; year = y; h += `<div class="logdate">${y} 年</div><div class="card listgrp">`; }
@@ -98,6 +109,10 @@ async function viewVisits(cats, cur, head, sec = 'visits') {
   if (list.length) h += '</div>';
   h += `<a class="fab" href="#" id="addvisit">＋ 新增${M.name}</a>`;
   render(h, { title: '紀錄', em: true });
+  $$('.rfpills select').forEach(sel => { const l = sel.closest('.fpill'); l.querySelector('span').textContent = sel.selectedOptions[0]?.text || ''; l.classList.toggle('on', sel.id === 'fr' ? sel.value !== 'all' : !!sel.value); });
+  if ($('#ft')) $('#ft').onchange = ev => navReplace(url({ type: ev.target.value }));
+  if ($('#fr')) $('#fr').onchange = ev => navReplace(url(ev.target.value === 'custom' ? { range: 'custom', from: dFrom || addDays(today(), -29), to: dTo || today() } : { range: ev.target.value, from: '', to: '' }));
+  if ($('#fd1')) { $('#fd1').onchange = ev => navReplace(url({ from: ev.target.value })); $('#fd2').onchange = ev => navReplace(url({ to: ev.target.value })); }
   $('#addvisit').onclick = async ev => {
     ev.preventDefault();
     let id = cur;
