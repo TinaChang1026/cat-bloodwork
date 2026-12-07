@@ -538,15 +538,15 @@ function stockRow(s, catsById, ttot = {}, btot = {}) {
   const meta = [
     specTxt(s),
     tagsOf(s).map(t => `<span class="stag">${esc(t)}</span>`).join(' '),
-    s.openedAt && !isDone(s) ? `已開封 ${daysBetween(s.openedAt, today()) + 1} 天` : '',
     s.expiry && !st.some(x => x.icon === 'alert' || x.icon === 'clock') ? `${nb > 1 ? '最早過期' : '效期'} ${sDate(s.expiry)}` : '',
     nb > 1 ? `共 ${nb} 批` : '',
     forCats.length ? forCats.map(esc).join('、') : '',
     lowByOf(s) === 'item' && s.lowAt != null && stock != null && !st.some(x => x.icon === 'warn') ? `補貨門檻 ${fmtNum(s.lowAt)}` : '',
-  ].filter(Boolean).join(' · ');
+  ].filter(Boolean).map(x => `<span class="mseg">${x}</span>`).join(' · ');   // v489 每一段不從中間斷開
+  const opened = s.openedAt && !isDone(s) ? `已開封 ${daysBetween(s.openedAt, today()) + 1} 天` : '';   // v489 已開封放第二行（使用者要求）
   return `<div class="sup srow stk scard ${isDone(s) ? 'done' : ''}" data-id="${s.id}">
     <a class="supmain" href="#/supply/${s.id}/edit">${supIcon(s)}
-      <div class="supname">${(s.brand || '').trim() ? `<div class="sbrand">${esc(s.brand.trim())}</div>` : ''}<b>${esc((s.brand || '').trim() ? (s.name || '') : supName(s))}</b>${meta ? `<div class="muted small">${meta}</div>` : ''}
+      <div class="supname">${(s.brand || '').trim() ? `<div class="sbrand">${esc(s.brand.trim())}</div>` : ''}<b>${esc((s.brand || '').trim() ? (s.name || '') : supName(s))}</b>${meta ? `<div class="muted small">${meta}</div>` : ''}${opened ? `<div class="muted small">${opened}</div>` : ''}
         ${st.length ? `<div class="sbad">${badgesHTML(st)}</div>` : ''}
       </div></a>
     ${stock != null ? `<div class="sqty" aria-label="庫存"><b>${fmtNum(stock)}</b><span>${esc(unit)}</span></div>

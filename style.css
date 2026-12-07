@@ -3243,3 +3243,4 @@ form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄�
 .remlist .remctl:has(> .btn:first-child) { grid-template-columns: 1fr 1fr; width: 220px; justify-self: end; }
 .daterow .dwrap input[type=date]::-webkit-calendar-picker-indicator { display: none; }
 .remlist .remctl > input[type=date] { min-height: 44px; padding: 0 12px; line-height: 44px; }
+.supname .mseg { white-space: nowrap; }
