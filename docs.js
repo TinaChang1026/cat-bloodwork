@@ -20,12 +20,10 @@ async function viewDocs(cats, cur, head) {
   const q = new URLSearchParams(location.hash.split('?')[1] || '');
   const range = q.get('range') || 'all', custom = range === 'custom';
   const dFrom = custom ? q.get('from') || '' : dateSince(range), dTo = custom ? q.get('to') || '' : '';
-  const sort = pvTopV() === 'B' && q.get('sort') === 'asc' ? 'asc' : '';
   const dtype = q.get('dtype') || '';   // v528 使用者選 C：文件類型（照新增時的名稱自動分類）
-  const url = ch => '#/rec?' + new URLSearchParams(Object.entries({ sec: 'docs', cat: q.get('cat') || '', range, ...(custom ? { from: dFrom, to: dTo } : {}), dtype, sort, ...ch }).filter(([k, v]) => v && !(k === 'range' && v === 'all'))).toString();
+  const url = ch => '#/rec?' + new URLSearchParams(Object.entries({ sec: 'docs', cat: q.get('cat') || '', range, ...(custom ? { from: dFrom, to: dTo } : {}), dtype, ...ch }).filter(([k, v]) => v && !(k === 'range' && v === 'all'))).toString();
   const all = reports.filter(r => isDocRep(r) && mine(r));
   const list = all.filter(r => (!dtype || docTypeOf(r) === dtype) && (!dFrom || (r.date || '') >= dFrom) && (!dTo || (r.date || '') <= dTo)).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
-  if (sort === 'asc') list.reverse();
   const loose = reports.filter(r => looseDoc(r) && mine(r));
   const here = location.hash;
   let h = head;
@@ -33,7 +31,7 @@ async function viewDocs(cats, cur, head) {
     <button type="button" class="btn sm tint" id="docmove">移至文件</button></div>`;
   const dtHave = new Set(all.map(docTypeOf)), dtList = DOC_NAMES.filter(n => dtHave.has(n) || n === dtype);
   const pDt = dtList.length > 1 || dtype ? fpill('', `<select id="fdt" aria-label="文件類型"><option value="">全部類型</option>${dtList.map(n => `<option value="${n}" ${n === dtype ? 'selected' : ''}>${n}</option>`).join('')}</select>`) : '';
-  if (all.length) h += `<div class="filters supfilt rfpills">${pDt || topLeftHTML(list.length, '份', sort)}${fpill('', `<select id="fr" aria-label="日期">${dateOptsHTML(range)}</select>`, range !== 'all').replace('class="fpill', 'class="fpill fright')}</div>
+  if (all.length) h += `<div class="filters supfilt rfpills">${pDt}${fpill('', `<select id="fr" aria-label="日期">${dateOptsHTML(range)}</select>`, range !== 'all').replace('class="fpill', 'class="fpill fright')}</div>
     ${custom ? `<div class="drange"><input type="date" id="fd1" value="${dFrom}" max="${dTo || ''}" aria-label="開始日期"><span>～</span><input type="date" id="fd2" value="${dTo}" min="${dFrom || ''}" aria-label="結束日期"></div>` : ''}`;
   if (all.length && !list.length) h += `<div class="empty"><div class="big">${ic('folder')}</div>${dtype && !dFrom && !dTo ? `沒有${dtype}文件` : '沒有符合的文件'}<br><a class="btn sm tint" style="margin-top:12px" href="${url({ dtype: '', range: 'all', from: '', to: '' })}">顯示全部</a></div>`;
   else if (!list.length) h += `<div class="empty"><div class="big">${ic('folder')}</div>還沒有文件<br><small>收據、晶片登記、疫苗證明、保險、合約等，可以拍照或選 PDF 存在這裡</small></div>`;
@@ -52,7 +50,6 @@ async function viewDocs(cats, cur, head) {
   render(h, { title: '紀錄', em: true });
   $$('.rfpills select').forEach(sel => { const l = sel.closest('.fpill'); l.querySelector('span').textContent = sel.selectedOptions[0]?.text || ''; l.classList.toggle('on', sel.id === 'fr' ? sel.value !== 'all' : !!sel.value); });
   if ($('#fdt')) $('#fdt').onchange = ev => navReplace(url({ dtype: ev.target.value }));
-  if ($('#fsort')) $('#fsort').onchange = ev => navReplace(url({ sort: ev.target.value }));
   if ($('#fr')) {
     $('#fr').onchange = ev => navReplace(url(ev.target.value === 'custom' ? { range: 'custom', from: dFrom || addDays(today(), -29), to: dTo || today() } : { range: ev.target.value, from: '', to: '' }));
     if ($('#fd1')) { $('#fd1').onchange = ev => navReplace(url({ from: ev.target.value })); $('#fd2').onchange = ev => navReplace(url({ to: ev.target.value })); }
@@ -85,8 +82,8 @@ async function viewDocForm(id, q) {
       ${cats.length > 1 ? `<label class="field"><span>貓咪</span><select name="catId">${cats.map(c => `<option value="${esc(c.id)}" ${c.id === r.catId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>` : ''}
       <label class="field"><span>文件名稱 *</span><input name="doc_ttl" data-hist="docTitle" value="${esc(r.title || '')}" placeholder="例如：晶片登記證明" required></label>
       <div class="chips vreason" id="docnm">${DOC_NAMES.map(n => `<button type="button" class="chipbtn" data-dn="${n}">${n}</button>`).join('')}</div>
-      <label class="field"><span>日期<em class="opt">選填</em></span><input type="date" name="date" value="${esc(r.date || '')}"></label>
-      <label class="field"><span>備註<em class="opt">選填</em></span><textarea name="note" class="autogrow" placeholder="金額、單位、號碼等">${esc(r.note || '')}</textarea></label>
+      <label class="field"><span>日期</span><input type="date" name="date" value="${esc(r.date || '')}"></label>
+      <label class="field"><span>備註</span><textarea name="note" class="autogrow" placeholder="金額、單位、號碼等">${esc(r.note || '')}</textarea></label>
       <div class="field" id="docmedia"></div>
     </form>
     ${id ? delBtnHTML('刪除這份文件', 'id="docdel"') : ''}

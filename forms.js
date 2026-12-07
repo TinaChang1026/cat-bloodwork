@@ -33,7 +33,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     <div id="vaxbox">
       <label class="field"><span>項目</span><select name="vaxItem"><option value="">未指定（不提醒）</option>
         </select></label>
-      <div class="field" id="routef"><span>方式<em class="opt">選填</em></span>${pillsHTML('dwroute', DW_ROUTES.map(x => [x, x]), e.type === 'deworm' ? e.route || '' : '')}</div>
+      <div class="field" id="routef"><span>方式</span>${pillsHTML('dwroute', DW_ROUTES.map(x => [x, x]), e.type === 'deworm' ? e.route || '' : '')}</div>
       <div class="field" id="nextf"><span class="muted small">下次日期</span>
         <input type="date" name="nextDate" value="${esc(e.nextDate || '')}">
         <label class="check" style="margin:6px 0 0"><input type="checkbox" name="noRemind" ${id && e.vaxItem && !e.nextDate ? 'checked' : ''}> 不需要提醒</label>
@@ -44,24 +44,24 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
         <div class="row-between"><input type="date" name="endDate" value="${esc(e.endDate || '')}" style="flex:1">
         <label class="check" style="margin:0;flex:none"><input type="checkbox" name="ongoing" ${e.isRange && !e.endDate ? 'checked' : ''}> 還在持續</label></div></div></div>
     <label class="field" id="wf"><span>體重（kg）</span><input name="value" inputmode="decimal" value="${e.value ?? ''}"></label>
-    <div id="vdocw" class="vcd" hidden><label class="field"><span>看診醫院<small class="opt">選填</small></span><input name="vclinic" data-hist="clinic" autocomplete="off" placeholder="例如：○○動物醫院"></label>
-      <label class="field"><span>看診醫師<small class="opt">選填</small></span><input name="vdoc" data-hist="doctor" autocomplete="off" placeholder="例如：王醫師"></label></div>
+    <div id="vdocw" class="vcd" hidden><label class="field"><span>看診醫院</span><input name="vclinic" data-hist="clinic" autocomplete="off" placeholder="例如：○○動物醫院"></label>
+      <label class="field"><span>看診醫師</span><input name="vdoc" data-hist="doctor" autocomplete="off" placeholder="例如：王醫師"></label></div>
     <label class="field"><span id="tlabel">標題</span><input name="title" data-hist="reason" value="${esc(e.title)}"></label>
     <div class="chips vreason" id="vreason" hidden>${VISIT_REASONS.map(r => `<button type="button" class="chipbtn" data-vr="${r}">${r}</button>`).join('')}</div>
     <div id="nhome" hidden></div>
     </div>
     <div id="vbox" hidden>
       <div class="sethd">本次看診</div><div class="card vsec"><div id="vdate"></div>
-        <label class="field"><span>說明<small class="opt">選填</small></span><textarea name="vdesc" class="autogrow"></textarea></label>
-        <div class="grid2"><label class="field"><span>費用（元）<small class="opt">選填</small></span><input name="vcost" inputmode="numeric" value="${e.cost ?? ''}"></label>
-        <label class="field"><span>下次回診<small class="opt">選填</small></span><input name="vnext" type="date" value="${esc(e.nextVisit || '')}"></label></div></div>
-      <div class="sethd">疾病史<small class="opt">選填</small></div><div class="card vsec">
+        <label class="field"><span>說明</span><textarea name="vdesc" class="autogrow"></textarea></label>
+        <div class="grid2"><label class="field"><span>費用（元）</span><input name="vcost" inputmode="numeric" value="${e.cost ?? ''}"></label>
+        <label class="field"><span>下次回診</span><input name="vnext" type="date" value="${esc(e.nextVisit || '')}"></label></div></div>
+      <div class="sethd">疾病史</div><div class="card vsec">
         <div id="vhist"></div><button type="button" class="btn tint sm" id="vhadd">${ic('plus', 'ic-s')} 新增疾病史</button></div>
-      <div class="sethd">體重、體溫、血壓<small class="opt">選填</small></div><div class="card vsec"><div class="muted small">會同步記到體重、體溫、血壓。</div>
+      <div class="sethd">體重、體溫、血壓</div><div class="card vsec"><div class="muted small">會同步記到體重、體溫、血壓。</div>
         <div class="vvit"><label class="field"><span>體重（kg）</span><input name="vw" inputmode="decimal" placeholder="4.5"></label>
         <label class="field"><span>體溫（°C）</span><input name="vt" inputmode="decimal" placeholder="38.5"></label>
         <label class="field"><span>血壓（mmHg）</span><input name="vbp" inputmode="numeric" placeholder="150/90"></label></div></div>
-      <div class="sethd">其他內容<small class="opt">選填</small></div><div class="card vsec" id="vother"></div>
+      <div class="sethd">其他內容</div><div class="card vsec" id="vother"></div>
     </div>
     <div hidden><label class="field" id="nf"><span id="nlabel">備註</span><textarea name="note" class="autogrow">${esc(e.note)}</textarea></label>
     <div class="field" id="emedia"></div></div>
@@ -112,13 +112,13 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     if (vi && dateField.parentNode !== $('#vdate')) { $('#vdocw').after(titleField); titleField.after($('#vreason')); $('#vdate').appendChild(dateField); }
     if (!vi && dateField.parentNode === $('#vdate')) { dateHome.after(dateField); $('#nf').before(titleField); }
     const [tl, tp, nl, np] = evFields(ty);
-    $('#tlabel').innerHTML = esc(tl) + (vi ? '<small class="opt">選填</small>' : ''); $('#nlabel').textContent = nl; $('#nlabel').style.display = vi ? 'none' : ''; f0.note.placeholder = np;
+    $('#tlabel').innerHTML = esc(tl); $('#nlabel').textContent = nl; $('#nlabel').style.display = vi ? 'none' : ''; f0.note.placeholder = np;
     $('#vaxbox').hidden = !vx; $('#routef').hidden = ty !== 'deworm';
     const it = vaxItem(f0.vaxItem.value);
     $('#nextf').hidden = !it;
     f0.nextDate.disabled = f0.noRemind.checked;
     $('#nexthint').textContent = it?.months ? `已依常見間隔（${it.months >= 12 ? it.months / 12 + ' 年' : it.months + ' 個月'}）帶入，請以獸醫建議為準，可以修改。` : it ? '請填獸醫建議的下次日期。' : '';
-    f0.elements.namedItem('title').placeholder = vx ? (it && it.k !== 'other' ? '選填，例如：品牌、施打醫院' : '例如：貓白血病疫苗') : tp;
+    f0.elements.namedItem('title').placeholder = vx ? (it && it.k !== 'other' ? '例如：品牌、施打醫院' : '例如：貓白血病疫苗') : tp;
     grow();
     f0.endDate.disabled = f0.ongoing.checked;
     $('#dlabel').textContent = r ? '開始日期 *' : vi ? '看診日期 *' : '日期 *';
@@ -470,9 +470,9 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       <div id="status" class="note" hidden></div>
       <div class="card">
         <label class="field" id="datef" style="margin-top:0"><span>檢驗日期 *</span><input name="date" type="date" required value="${esc(r.date)}"><small class="dwarn" hidden>沒有讀到報告日期，請確認</small></label>
-        <label class="field"><span>醫\u200b院／檢驗\u200b所<small class="opt">選填</small></span><input name="rep_lab" data-hist="clinic" value="${esc(r.clinic)}"></label>
-        <label class="field" id="titlef"><span>報告名稱<small class="opt">選填</small></span><input name="title" data-hist="repTitle" value="${esc(id ? repName(r) : (r.title || ''))}"></label>
-        <label class="field"><span>備註<small class="opt">選填</small></span><textarea name="note" class="autogrow">${esc(r.note)}</textarea></label>
+        <label class="field"><span>醫\u200b院／檢驗\u200b所</span><input name="rep_lab" data-hist="clinic" value="${esc(r.clinic)}"></label>
+        <label class="field" id="titlef"><span>報告名稱</span><input name="title" data-hist="repTitle" value="${esc(id ? repName(r) : (r.title || ''))}"></label>
+        <label class="field"><span>備註</span><textarea name="note" class="autogrow">${esc(r.note)}</textarea></label>
       </div>
       <div class="card"><h3>原始報告</h3><div class="photos" id="phs"></div><div class="muted small" id="phnone">沒有附件</div></div>
       <div id="exTop"></div>
@@ -537,7 +537,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     if (v === 'auto') return;
     // v429 平常收起來，點「附加類型」才展開；收起時右邊列出已選的
     const open = box.querySelector('details')?.open || false, sel = LAB_KINDS().filter(k => xk.has(k.k)).map(k => k.label);
-    box.innerHTML = `<details ${open ? 'open' : ''}><summary><span>附加類型<small>選填</small></span><em>${sel.length ? esc(sel.join('、')) : '無'}</em>${ic('chev')}</summary><div class="chips">${LAB_KINDS().filter(k => k.k !== v).map(k => `<button type="button" class="chipbtn ${xk.has(k.k) ? 'on' : ''}" data-xk="${k.k}">${k.label}</button>`).join('')}</div></details>`;
+    box.innerHTML = `<details ${open ? 'open' : ''}><summary><span>附加類型</span><em>${sel.length ? esc(sel.join('、')) : '無'}</em>${ic('chev')}</summary><div class="chips">${LAB_KINDS().filter(k => k.k !== v).map(k => `<button type="button" class="chipbtn ${xk.has(k.k) ? 'on' : ''}" data-xk="${k.k}">${k.label}</button>`).join('')}</div></details>`;
   };
   $('#xkinds').onclick = ev => { const b = ev.target.closest('[data-xk]'); if (!b) return; const k = b.dataset.xk; xk.has(k) ? xk.delete(k) : xk.add(k); window._formDirty = true; drawXk(); updGuess(); };
   drawXk();

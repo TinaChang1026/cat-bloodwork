@@ -574,7 +574,7 @@ function openRemSheet(catId, rem, after) {
     <label class="field"><span>日期</span><input type="date" name="date" required value="${esc(r.date)}"></label>
     <div class="field"><span>重複</span><div class="remrep"><select name="every">${['0', ...Array.from({ length: 12 }, (_, i) => String(i + 1))].map(v => `<option value="${v}" ${v === ev ? 'selected' : ''}>${v === '0' ? '不重複' : '每 ' + v}</option>`).join('')}</select>
       <select name="unit" ${ev === '0' ? 'disabled' : ''}>${REM_UNITS.map(([k, l]) => `<option value="${k}" ${k === (r.unit || 'm') ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
-    <label class="field"><span>備註<small class="opt">選填</small></span><textarea name="note" class="autogrow note1" rows="1">${esc(r.note || '')}</textarea></label>
+    <label class="field"><span>備註</span><textarea name="note" class="autogrow note1" rows="1">${esc(r.note || '')}</textarea></label>
     ${rem ? delBtnHTML('刪除這個提醒', 'data-x="del"') : ''}
     ${cbarHTML('儲存', { cx: 'data-x="cancel"' })}`,
   async (f, close) => {
@@ -826,7 +826,7 @@ function attThumb(p, removable) {
     ${removable ? `<button type="button" class="rm" aria-label="移除">✕</button>` : ''}</div>`;
 }
 // list：同一組的附件（報告的每一張照片）；有兩個以上時，沒放大的狀態下左右滑可以切換上一張／下一張
-// edit（選填）：可以編輯時傳 { save(p, 新 Blob), del(p), done() }，檢視器上方多「編輯」「刪除」
+// edit：可以編輯時傳 { save(p, 新 Blob), del(p), done() }，檢視器上方多「編輯」「刪除」
 function openAttachment(p, list, edit) {
   list = list?.length > 1 && list.includes(p) ? list : [p];
   let i = list.indexOf(p), urls = [], changed = false;
@@ -1031,7 +1031,7 @@ async function fileToMedia(file, ownerId) {
 function mediaField(box, existing, ownerId) {
   const st = { list: byOrder([...existing]), added: [], removed: new Set(), busy: false, reordered: false };
   const draw = () => {
-    box.innerHTML = `<span class="muted small">照片／影片／文件（選填）</span>
+    box.innerHTML = `<span class="muted small">照片／影片／文件</span>
       <div class="photos media">${st.list.map(p => attThumb(p, true)).join('')}
         ${st.busy ? '' : `<label class="ph addm">${ic('camera')}<small>${CAM_LABEL}</small>${camInput()}</label>`}
         <label class="ph addm">${st.busy ? '<span class="spin" aria-hidden="true"></span>' : ic('clip')}<small>${st.busy ? '處理中…' : '照片或檔案'}</small>
@@ -1773,19 +1773,7 @@ async function keepAwake(on) {
 }
 document.addEventListener('visibilitychange', () => { if (_wakeN && !_wakeL && document.visibilityState === 'visible') { _wakeN--; keepAwake(true); } });
 
-/* v433「（選填）」統一成標題後面的灰色小字「選填」（日常紀錄、體重、附件欄等原本寫在括號裡的） */
-{
-  const SEL = 'label > span, .field > span, .frow > span, .lphd, small';
-  const fix = el => {
-    if (el.matches('small') && el.textContent === '（選填）') { el.className = 'opt'; el.textContent = '選填'; return; }
-    for (const n of [...el.childNodes]) if (n.nodeType === 3 && n.nodeValue.includes('（選填）')) {
-      n.nodeValue = n.nodeValue.replace('（選填）', '');
-      const s = document.createElement('small'); s.className = 'opt'; s.textContent = '選填'; n.after(s);
-    }
-  };
-  const scan = root => { if (root.nodeType !== 1) return; if (root.matches(SEL)) fix(root); root.querySelectorAll(SEL).forEach(fix); };
-  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(scan))).observe(document.body, { childList: true, subtree: true });
-}
+/* v529 使用者要求拿掉全 App 的「選填」（必填已經有 *，沒有 * 就是選填）；v433 把括號選填轉成灰色小字的程式一併刪除 */
 
 // v528 日期篩選的選項全 App 統一（紀錄、檢查報告、文件、搜尋同一組；使用者要求類似功能統一）
 const DATE_OPTS = [['all', '全部日期'], ['7', '近 7 天'], ['30', '近 30 天'], ['90', '近 3 個月'], ['365', '近 1 年'], ['1095', '近 3 年'], ['custom', '指定區間']];

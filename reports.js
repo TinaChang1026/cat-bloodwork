@@ -459,7 +459,7 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
       <div class="erg"><input class="lo" value="${esc(x.lo)}" inputmode="decimal" placeholder="下限" aria-label="下限"><span>–</span><input class="hi" value="${esc(x.hi)}" inputmode="decimal" placeholder="上限" aria-label="上限"></div>
       <button type="button" class="ebdel" data-del="${esc(k)}" aria-label="移除">${ic('trash', 'ic-s')}</button></div>`; };
   const xrow = (x, n) => `<div class="exrow" data-n="${n}"><input class="xn" data-hist="exName" value="${esc(x.name)}" placeholder="項目名稱" autocomplete="off">
-      <input class="xr" value="${esc(x.result)}" placeholder="結果（陰性、陽性、數值）" autocomplete="off"><input class="xd" value="${esc(x.detail)}" placeholder="說明或參考範圍（選填）" autocomplete="off">
+      <input class="xr" value="${esc(x.result)}" placeholder="結果（陰性、陽性、數值）" autocomplete="off"><input class="xd" value="${esc(x.detail)}" placeholder="說明或參考範圍" autocomplete="off">
       <button type="button" class="ebdel" data-xdel="${n}" aria-label="移除">${ic('trash', 'ic-s')}</button></div>`;
   return {
     sub: { title: '編輯檢查報告', back: viewURL }, fab: '',
@@ -468,9 +468,9 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
         <label class="field"><span>報告日期</span><input type="date" id="edate" value="${esc(d.date)}" required></label>
         <label class="field"><span>報告類型</span><select id="ekind" class="kindsel">${LAB_KINDS().map(k => `<option value="${k.k}" ${k.k === d.kind ? 'selected' : ''}>${esc(k.label)}</option>`).join('')}</select></label>
         <div class="field xkinds" id="exk"></div>
-        <label class="field"><span>名稱<small class="opt">選填</small></span><input id="etitle" data-hist="repTitle" value="${esc(d.title || autoTtl)}" placeholder="${esc(autoTtl)}" autocomplete="off"></label>
-        <label class="field"><span>醫院<small class="opt">選填</small></span><input id="eclinic" data-hist="clinic" value="${esc(d.clinic)}" autocomplete="off" placeholder="點一下可以選之前填過的"></label>
-        <label class="field"><span>備註<small class="opt">選填</small></span><textarea id="enote" class="autogrow">${esc(d.note)}</textarea></label>
+        <label class="field"><span>名稱</span><input id="etitle" data-hist="repTitle" value="${esc(d.title || autoTtl)}" placeholder="${esc(autoTtl)}" autocomplete="off"></label>
+        <label class="field"><span>醫院</span><input id="eclinic" data-hist="clinic" value="${esc(d.clinic)}" autocomplete="off" placeholder="點一下可以選之前填過的"></label>
+        <label class="field"><span>備註</span><textarea id="enote" class="autogrow">${esc(d.note)}</textarea></label>
         ${!r.rows?.length && Object.entries(r.values || {}).some(([k, v]) => v !== '' && v != null && ctx.items.some(i => i.key === k && !i.qual && !i.snap)) ? `<div class="tplbar"><span>報告格式：${esc(tplLabel(tplOf(r)) || '未指定')}</span><button type="button" class="linkbtn" id="tplch">更改</button></div>` : ''}
       </div>
       ${repPhotosCard(photos)}
@@ -499,7 +499,7 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
       const drawXk = () => { const v = $('#ekind').value; xk.delete(v);
         // v433 和新增報告一樣平常收起來：一格顯示已選的（沒有寫「無」），點了才展開類型標籤
         const open = $('#exk details')?.open || false, sel = LAB_KINDS().filter(k => xk.has(k.k) && k.k !== v).map(k => k.label);
-        $('#exk').innerHTML = `<span>附加類型<small class="opt">選填</small></span><details ${open ? 'open' : ''}><summary><em>${sel.length ? esc(sel.join('、')) : '無'}</em>${ic('chev')}</summary><div class="chips">${LAB_KINDS().filter(k => k.k !== v).map(k => `<button type="button" class="chipbtn ${xk.has(k.k) ? 'on' : ''}" data-xk="${k.k}">${esc(k.label)}</button>`).join('')}</div></details>`; };
+        $('#exk').innerHTML = `<span>附加類型</span><details ${open ? 'open' : ''}><summary><em>${sel.length ? esc(sel.join('、')) : '無'}</em>${ic('chev')}</summary><div class="chips">${LAB_KINDS().filter(k => k.k !== v).map(k => `<button type="button" class="chipbtn ${xk.has(k.k) ? 'on' : ''}" data-xk="${k.k}">${esc(k.label)}</button>`).join('')}</div></details>`; };
       drawXk();
       $('#exk').onclick = e => { const b = e.target.closest('[data-xk]'); if (!b) return; xk.has(b.dataset.xk) ? xk.delete(b.dataset.xk) : xk.add(b.dataset.xk); mark(); drawXk(); };
       $('#ekind').addEventListener('change', drawXk);

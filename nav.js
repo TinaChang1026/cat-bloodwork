@@ -95,20 +95,18 @@ async function viewVisits(cats, cur, head, sec = 'visits') {
   const q = new URLSearchParams(location.hash.split('?')[1] || '');
   const oldT = { vaccine: '疫苗', proc: evType('proc').label }[q.get('type')] || '';   // 舊網址 type=
   const reason = q.get('reason') || oldT, clinic = q.get('clinic') || '', range = q.get('range') || 'all', custom = range === 'custom';
-  const sort = pvTopV() === 'B' && q.get('sort') === 'asc' ? 'asc' : '';
   const dFrom = custom ? q.get('from') || '' : dateSince(range), dTo = custom ? q.get('to') || '' : '';
-  const url = ch => '#/rec?' + new URLSearchParams(Object.entries({ sec: q.get('sec') || sec, cat: q.get('cat') || '', reason, clinic, range, ...(custom ? { from: dFrom, to: dTo } : {}), sort, ...ch }).filter(([k, v]) => v && !(k === 'range' && v === 'all'))).toString();
+  const url = ch => '#/rec?' + new URLSearchParams(Object.entries({ sec: q.get('sec') || sec, cat: q.get('cat') || '', reason, clinic, range, ...(custom ? { from: dFrom, to: dTo } : {}), ...ch }).filter(([k, v]) => v && !(k === 'range' && v === 'all'))).toString();
   const all = events.filter(e => (e.type === ty || (ty === 'visit' && ['vaccine', 'proc'].includes(e.type))) && byId[e.catId] && (cur === 'all' || e.catId === cur));
   const list = all.filter(e => (!reason || visitReasonOf(e) === reason) && (!clinic || visitClinicOf(e) === clinic) && (!dFrom || e.date >= dFrom) && (!dTo || e.date <= dTo))
     .sort((a, b) => b.date.localeCompare(a.date) || (b.time || '').localeCompare(a.time || ''));
-  if (sort === 'asc') list.reverse();
   let h = head, year = '';
   const rsHave = new Set(all.map(visitReasonOf)), clHave = [...new Set(all.map(visitClinicOf).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'zh-Hant'));
   const rsList = [...VISIT_REASONS, evType('proc').label, '其他'].filter((r, i, arr) => arr.indexOf(r) === i && (rsHave.has(r) || r === reason));
   if (clinic && !clHave.includes(clinic)) clHave.push(clinic);
   const pRs = rsList.length > 1 || reason ? fpill('', `<select id="fvr" aria-label="看診原因"><option value="">全部原因</option>${rsList.map(r => `<option value="${esc(r)}" ${r === reason ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>`) : '';
   const pCl = clHave.length > 1 || clinic ? fpill('', `<select id="fcl" aria-label="醫院"><option value="">全部醫院</option>${clHave.map(c => `<option value="${esc(c)}" ${c === clinic ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>`) : '';
-  if (all.length) h += `<div class="filters supfilt rfpills">${pRs + pCl || topLeftHTML(list.length, '筆', sort)}
+  if (all.length) h += `<div class="filters supfilt rfpills">${pRs + pCl}
       ${fpill('', `<select id="fr" aria-label="日期">${dateOptsHTML(range)}</select>`).replace('class="fpill', 'class="fpill fright')}</div>
     ${custom ? `<div class="drange"><input type="date" id="fd1" value="${dFrom}" max="${dTo || ''}" aria-label="開始日期"><span>～</span><input type="date" id="fd2" value="${dTo}" min="${dFrom || ''}" aria-label="結束日期"></div>` : ''}`;
   if (all.length && !list.length) h += `<div class="empty"><div class="big">${icOf(evType(ty).icon)}</div>沒有符合的${M.name}<br><a class="btn sm tint" style="margin-top:12px" href="${url({ reason: '', clinic: '', range: 'all', from: '', to: '' })}">顯示全部</a></div>`;
@@ -129,7 +127,6 @@ async function viewVisits(cats, cur, head, sec = 'visits') {
   $$('.rfpills select').forEach(sel => { const l = sel.closest('.fpill'); l.querySelector('span').textContent = sel.selectedOptions[0]?.text || ''; l.classList.toggle('on', sel.id === 'fr' ? sel.value !== 'all' : !!sel.value); });
   if ($('#fvr')) $('#fvr').onchange = ev => navReplace(url({ reason: ev.target.value }));
   if ($('#fcl')) $('#fcl').onchange = ev => navReplace(url({ clinic: ev.target.value }));
-  if ($('#fsort')) $('#fsort').onchange = ev => navReplace(url({ sort: ev.target.value }));
   if ($('#fr')) $('#fr').onchange = ev => navReplace(url(ev.target.value === 'custom' ? { range: 'custom', from: dFrom || addDays(today(), -29), to: dTo || today() } : { range: ev.target.value, from: '', to: '' }));
   if ($('#fd1')) { $('#fd1').onchange = ev => navReplace(url({ from: ev.target.value })); $('#fd2').onchange = ev => navReplace(url({ to: ev.target.value })); }
   $('#addvisit').onclick = async ev => {
@@ -171,10 +168,6 @@ async function viewCalendarPage(q) {
 /* ---------- v244 紀錄的「All」：檢查報告、血檢、體重 ---------- */
 // v434 名稱後面的貓咪標籤（和定期事項、文件一樣）
 const ctagOf = c => c ? `<span class="ctag">${avatarHTML(c, 18)}${esc(c.name)}</span>` : '';
-// v528 預覽 pv=top：篩選列左邊空著時放什麼（A 共 N 筆、B 排序）；正式 App 沒有 pvTop，照舊空白
-const pvTopV = () => typeof pvTop === 'function' ? pvTop() : '';
-const topLeftHTML = (n, unit, sort) => pvTopV() === 'A' ? `<span class="fcount">共 ${n} ${unit}</span>`
-  : pvTopV() === 'B' ? fpill('', `<select id="fsort" aria-label="排序"><option value="">新到舊</option><option value="asc" ${sort === 'asc' ? 'selected' : ''}>舊到新</option></select>`) : '';
 const catChipOf = c => c ? `<span class="catchip">${avatarHTML(c, 20)}${esc(c.name)}</span>` : '';
 async function viewRecAll(cats, sec, q, head) {
   const byId = Object.fromEntries(cats.map(c => [c.id, c]));

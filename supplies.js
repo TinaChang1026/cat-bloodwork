@@ -383,7 +383,7 @@ function careToday(s) {
 const lowByOf = s => s.lowBy || (modeOf(s) === 'record' ? 'none' : isCare(s) ? 'item' : s.cat === 'litter' ? 'cat' : 'item');
 const supName = s => [s.brand, s.name].filter(Boolean).join(' ');
 
-// 分批（v110）：batches [{ id, qty, expiry }]（選填）。有 batches 時 stock＝各批合計、expiry＝最早到期，
+// 分批（v110）：batches [{ id, qty, expiry }]。有 batches 時 stock＝各批合計、expiry＝最早到期，
 // 其他程式照舊讀 stock／expiry。舊資料沒有 batches：把 stock＋expiry 當成一批。扣庫存一律先扣最早到期的那批。
 const byExp = (a, b) => (a.expiry || '9999').localeCompare(b.expiry || '9999');
 function batchesOf(s) {
@@ -990,7 +990,7 @@ async function openCareDone(s, after) {
     ${recOpts.length || ucats.length ? `<div class="xpills">${recOpts.length ? pill('cdrec', recOpts, cats.length > 1 ? recInit : (recSel.size ? cats[0].id : 'none'), '記到哪隻貓咪的紀錄') : ''}${ucats.length ? pill('cduc', [['', '不扣除庫存'], ...ucats.map(c => [c.k, c.label])], ck, '本次使用的品項類別') : ''}</div>` : ''}
     <div id="usebox"></div><div class="muted small" id="usehint"></div>
     ${own != null && own > 0 ? `<label class="check" style="margin-top:12px"><input type="checkbox" name="own" checked> 使用一份備品（目前 ${fmtNum(own)} ${esc(s.unit || '')}）</label>` : ''}
-    <label class="field" style="margin-top:12px"><span>備註<small class="opt">選填</small></span><textarea name="note" class="autogrow note1" rows="1"></textarea></label>
+    <label class="field" style="margin-top:12px"><span>備註</span><textarea name="note" class="autogrow note1" rows="1"></textarea></label>
     ${cbarHTML()}
   </form>`;
   document.body.appendChild(ov);
@@ -1235,7 +1235,7 @@ function updSums(f) {
   if ($('#sum-note')) { const n = v('note'); put('sum-note', n ? (n.length > 16 ? n.slice(0, 16) + '…' : n) : '無'); }
 }
 // 商品名稱的範例（依類別）
-// v144 規格（選填）：一包／一罐多重，只有這幾類有；預設單位排第一，其他單位也能點，或自己輸入
+// v144 規格：一包／一罐多重，只有這幾類有；預設單位排第一，其他單位也能點，或自己輸入
 // v183：每個類別都能填規格（原本零食、醫療用品、日用品、其他和自訂類別沒有）；第一個是預設單位，沒列的類別預設 g
 // v359 各類別的預設單位（新增物品時帶入）；沒列的類別預設「個」
 const SPEC_UNITS = { dry: ['kg'], can: ['g'], wet: ['g'], snack: ['g'], litter: ['kg'], supplement: ['顆'], medicine: ['ml'], goods: ['個'] };
@@ -1337,7 +1337,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
       ${photoPick(photo, s.icon || supplyCat(s.cat).icon, `<div class="sgwrap"><input type="search" name="sup_brand" value="${esc(s.brand || '')}" placeholder="品牌" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="next"><div class="sugg" id="sg-brand" hidden></div></div>
         <div class="sgwrap" style="margin-top:6px"><input type="search" name="sup_item" required value="${esc(s.name)}" placeholder="${namePH(s.cat)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"><div class="sugg" id="sg-name" hidden></div></div>`)}
       <div id="specrow" class="specrow">
-        <div class="spechd">規格<small>（選填）</small><button type="button" class="linkbtn small" id="specedit" style="margin-left:auto">編輯單位</button></div>
+        <div class="spechd">規格<button type="button" class="linkbtn small" id="specedit" style="margin-left:auto">編輯單位</button></div>
         <div class="specin"><div class="sgwrap"><input name="spec" inputmode="decimal" autocomplete="off" value="${numOf(s.spec) != null ? esc(String(s.spec)) : ''}" placeholder="例如 1.8" aria-label="規格"><div class="sugg" id="sg-spec" hidden></div></div>
           <input name="specUnit" value="${esc(s.specUnit || specDef(catKeyOf(s)))}" aria-label="規格單位" maxlength="8"></div>
         <div class="specchips" id="specchips"></div>
@@ -1376,7 +1376,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
       <div class="muted small" id="lownote" style="padding-top:8px"></div>
     </div>
 
-    <div class="flabel">選填</div>
+    <div class="flabel">其他設定</div>
     <details class="card opt" id="optopen" ${canOpenCat(s.cat) || s.openedAt || s.openDays ? '' : 'hidden'}><summary><span class="sumt">${ic('calendar')} 開封效期</span><small id="sum-exp"></small></summary>
       <input type="hidden" name="openedAt" value="${esc(s.openedAt || '')}"><div id="oplist"></div>
       <button type="button" class="linkbtn opadd" id="opadd">${ic('plus')} 記錄開封</button>
@@ -1742,7 +1742,7 @@ function careForm(s, isNew, cats, q) {
     </div>
     <div class="card" style="margin-top:12px">
       <label class="check"><input type="checkbox" name="paused" ${s.paused ? 'checked' : ''}> 暫停提醒</label>
-      ${dateRow('結束日期（選填）', 'endDate', s.endDate || '')}
+      ${dateRow('結束日期', 'endDate', s.endDate || '')}
     </div>
     
     ${catsNoteHTML(s, cats)}

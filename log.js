@@ -14,7 +14,7 @@ const LOG_CFG = {
       { k: 'color', label: '尿液顏色', opts: ['淡黃', '深黃', '粉紅', '紅色', '無法判斷'], abn: ['粉紅', '紅色'] }] },
   // v321 異常紀錄（type 仍是 symptom）：項目依分類顯示（SYM_CATS），每一項都算異常；選了某些項目才出現它的專屬欄位（SYM_FIELDS）
   symptom: { tagLabel: '異常項目（可複選）', tags: null, abn: null, title: '自訂異常', titlePh: '上面沒有的狀況，例如：一直舔肚子',
-    picks: [{ k: 'severity', label: '嚴重程度（選填）', opts: ['輕微', '中等', '嚴重'], abn: ['嚴重'] }] },
+    picks: [{ k: 'severity', label: '嚴重程度', opts: ['輕微', '中等', '嚴重'], abn: ['嚴重'] }] },
   med: { title: '藥名', titlePh: '例如：降磷劑、抗生素', dose: true,
     picks: [{ k: 'route', label: '給藥方式', opts: ['口服', '擦藥', '外用滴劑', '皮下輸液', '其他'] },
       { k: 'site', label: '輸液部位', opts: ['肩胛骨間', '腹部兩側', '其他'], only: 'fluid' },
@@ -64,12 +64,12 @@ const SYM_KEYS = ['count', 'vomit', 'status', 'appetite', 'dur', 'recover', 'sid
 const symFieldsOf = tags => [...new Set((tags || []).flatMap(t => SYM_FIELDS[t] || SYM_FIELDS[SYM_ALIAS[t]] || []))];
 // v321 清潔：一次可以選好幾項（存在 tags）；v337 刷牙、剪指甲、梳毛、洗澡、鏟屎獨立成類型，拿掉點眼、全盆換砂、清洗飲水機（使用者指定）
 LOG_CFG.treatment = { tagLabel: '清潔項目（可複選）', tags: ['擦臉', '清潔眼睛', '清潔鼻子', '清潔嘴巴', '清潔下巴', '清潔耳朵', '清潔腳掌', '其他'], abn: [],
-  title: '說明', titlePh: '選填，例如：用的清潔用品', opt: true };
+  title: '說明', titlePh: '例如：用的清潔用品', opt: true };
 // v337 刷牙、剪指甲、梳毛、洗澡、鏟屎：記下「做了」就好，說明、備註、照片選填
-['teeth', 'nail', 'groom', 'bath', 'scoop'].forEach(k => { LOG_CFG[k] = { title: '說明', titlePh: '選填', opt: true }; });
+['teeth', 'nail', 'groom', 'bath', 'scoop'].forEach(k => { LOG_CFG[k] = { title: '說明', titlePh: '', opt: true }; });
 // v321 保健品（和用藥分開）
 LOG_CFG.supp = { title: '名稱', titlePh: '例如：益生菌、魚油', dose: true, opt: true,
-  picks: [{ k: 'kind', label: '種類（選填）', opts: ['益生菌', '魚油', '維生素', '關節保健', '營養補充', '其他'] }] };
+  picks: [{ k: 'kind', label: '種類', opts: ['益生菌', '魚油', '維生素', '關節保健', '營養補充', '其他'] }] };
 // v321 醫療處置（醫療紀錄）
 LOG_CFG.proc = { title: '名稱', titlePh: '例如：洗牙、拔牙、住院 3 天', opt: true,
   picks: [{ k: 'kind', label: '處置類型', opts: ['手術', '住院', '輸液', '洗牙', '其他'] }] };
@@ -272,7 +272,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
       ${timeFieldHTML(e.time || '')}
     </div>
     <div id="lfields"></div>
-    <label class="field" style="margin-top:10px"><span>備註<small class="opt">選填</small></span><textarea name="note" class="autogrow note1" rows="1">${esc(e.note || '')}</textarea></label>
+    <label class="field" style="margin-top:10px"><span>備註</span><textarea name="note" class="autogrow note1" rows="1">${esc(e.note || '')}</textarea></label>
     <div class="field" id="lmedia" style="margin-top:10px"></div>
     <div class="muted small" id="lmore"></div>
     </div>
@@ -336,9 +336,9 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     if (isVaxType(e.type)) {   // v314 疫苗、點藥：項目、方式、名稱、下次日期
       const items = vaxItemsOf(e.type), it = vaxItem(e.vaxItem);
       h += `<div class="field lpick"><span class="muted small">項目</span><div class="chips">${items.map(v => `<button type="button" class="chipbtn ${e.vaxItem === v.k ? 'on' : ''}" data-pk="vaxItem" data-pv="${v.k}">${esc(v.label)}</button>`).join('')}</div>${it?.desc ? `<div class="muted small" style="margin-top:4px">${esc(it.desc)}</div>` : ''}</div>`;
-      if (e.type === 'deworm') h += pickHTML({ k: 'route', label: '方式（選填）', opts: dwRoutes() }, 'deworm.route');
-      h += `<label class="field" style="margin-top:10px"><span>名稱${e.vaxItem === 'other' ? '' : '（選填）'}</span><input name="title" value="${esc(e.title || '')}" placeholder="${e.type === 'deworm' ? '例如：產品名稱' : '例如：貓白血病疫苗'}" autocomplete="off"></label>`;
-      if (e.vaxItem) h += `<label class="field" style="margin-top:10px"><span>下次日期（選填）</span><input type="date" name="nextDate" value="${esc(e.nextDate || '')}"></label><div class="muted small">依常見間隔帶入，請依獸醫建議。</div>`;
+      if (e.type === 'deworm') h += pickHTML({ k: 'route', label: '方式', opts: dwRoutes() }, 'deworm.route');
+      h += `<label class="field" style="margin-top:10px"><span>名稱${e.vaxItem === 'other' ? ' *' : ''}</span><input name="title" value="${esc(e.title || '')}" placeholder="${e.type === 'deworm' ? '例如：產品名稱' : '例如：貓白血病疫苗'}" autocomplete="off"></label>`;
+      if (e.vaxItem) h += `<label class="field" style="margin-top:10px"><span>下次日期</span><input type="date" name="nextDate" value="${esc(e.nextDate || '')}"></label><div class="muted small">依常見間隔帶入，請依獸醫建議。</div>`;
       $('#lfields', ov).innerHTML = h; fillLists(); $('#lmore', ov).innerHTML = '';
       return;
     }
@@ -356,20 +356,20 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
         <div class="chips symchips">${items.map(symChip).join('') || '<span class="muted small">這個分類沒有項目，可以按右上「編輯」新增</span>'}</div></div></div>`;
       for (const fk of symFieldsOf(e.tags)) {
         const d = SYM_F[fk], k = d.k || fk;
-        if (d.p) h += pickHTML({ k, label: d.p + '（選填）', opts: d.opts });
+        if (d.p) h += pickHTML({ k, label: d.p, opts: d.opts });
         else if (d.c) { if (!existing && e.count == null) e.count = 1;   // v472 新增時次數預設 1（使用者決定）；舊紀錄沒填的維持空白
-          h += `<div class="frow lcount"><span>${d.c}<small class="muted">（選填）</small></span>${stepHTML({ edit: false, d: 'data-cnt', bId: 'lcnt', val: e.count ?? '', unit: d.unit })}</div>`; }
+          h += `<div class="frow lcount"><span>${d.c}</span>${stepHTML({ edit: false, d: 'data-cnt', bId: 'lcnt', val: e.count ?? '', unit: d.unit })}</div>`; }
         else if (d.d) { const os = durOpts(e.tags), cus = e.dur && !os.includes(e.dur) ? e.dur : '', pv = durParse(cus), us = DUR_ALL.filter(u => durUnits().includes(u) || pv[u]);   // 原本存的單位現在沒勾也照樣顯示，才不會改一格就弄丟
           // 舊資料自己打的文字（例如「半天」）分不成數字時，方框空白、下面寫原本的內容；沒改就照原本存
           const old = cus && !Object.keys(pv).length ? cus : '';
-          h += `<div class="field lpick"><span class="muted small lphd">${d.d}（選填）<button type="button" class="optedit" data-a="durunits">編輯</button></span><div class="chips">${os.map(o => `<button type="button" class="chipbtn ${e.dur === o ? 'on' : ''}" data-pk="dur" data-pv="${esc(o)}">${esc(o)}</button>`).join('')}</div>
+          h += `<div class="field lpick"><span class="muted small lphd">${d.d}<button type="button" class="optedit" data-a="durunits">編輯</button></span><div class="chips">${os.map(o => `<button type="button" class="chipbtn ${e.dur === o ? 'on' : ''}" data-pk="dur" data-pv="${esc(o)}">${esc(o)}</button>`).join('')}</div>
             <input type="hidden" name="durx" class="durx" value="${esc(cus)}"><div class="durbox" style="grid-template-columns:repeat(${Math.min(4, us.length)},minmax(0,1fr))">${us.map(u => `<label class="du"><input inputmode="numeric" data-du="${u}" value="${esc(pv[u] || '')}" aria-label="${u}" autocomplete="off"><span>${u}</span></label>`).join('')}</div>
             ${old ? `<div class="muted small durold">原本填的：${esc(old)}</div>` : ''}</div>`; }
-        else if (d.t) h += `<label class="field" style="margin-top:10px"><span>${d.t}（選填）</span><input name="${k}" value="${esc(e[k] || '')}" placeholder="${d.ph}" autocomplete="off"></label>`;
-        else if (d.n) h += `<label class="field" style="margin-top:10px"><span>${d.n}（${d.unit}，選填）</span><input name="${k}" inputmode="decimal" value="${e[k] ?? ''}" placeholder="例如：39.6"></label>`;
+        else if (d.t) h += `<label class="field" style="margin-top:10px"><span>${d.t}</span><input name="${k}" value="${esc(e[k] || '')}" placeholder="${d.ph}" autocomplete="off"></label>`;
+        else if (d.n) h += `<label class="field" style="margin-top:10px"><span>${d.n}（${d.unit}）</span><input name="${k}" inputmode="decimal" value="${e[k] ?? ''}" placeholder="例如：39.6"></label>`;
       }
       picks.forEach(p => { h += pickHTML(p, 'symptom.' + p.k); });
-      if (e.title) h += `<label class="field" style="margin-top:10px"><span>${c.title}（選填）</span><input name="title" value="${esc(e.title || '')}" placeholder="${c.titlePh}" autocomplete="off"></label>`;   // 舊紀錄才有
+      if (e.title) h += `<label class="field" style="margin-top:10px"><span>${c.title}</span><input name="title" value="${esc(e.title || '')}" placeholder="${c.titlePh}" autocomplete="off"></label>`;   // 舊紀錄才有
       const tx = $('#symtabs', ov)?.scrollLeft || 0;
       $('#lfields', ov).innerHTML = h; fillLists(); $('#lmore', ov).innerHTML = '';
       if ($('#symtabs', ov)) { $('#symtabs', ov).scrollLeft = tx; wireSymSearch(); }
@@ -377,24 +377,24 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     }
     if (e.type === 'med') h += pickHTML(picks[0], 'med.route');
     if (e.type === 'bath') h += `<div class="grid2 bathrow" style="margin-top:10px">
-      <label class="field" style="margin:0"><span>地點（選填）</span><input name="place" data-hist="bathPlace" value="${esc(e.place || '')}" placeholder="例如：家裡" maxlength="30"></label>
-      <label class="field" style="margin:0"><span>價格（選填）</span><input name="cost" inputmode="decimal" value="${e.cost ?? ''}" placeholder="元"></label></div>`;   // v384 洗澡：地點、價格
+      <label class="field" style="margin:0"><span>地點</span><input name="place" data-hist="bathPlace" value="${esc(e.place || '')}" placeholder="例如：家裡" maxlength="30"></label>
+      <label class="field" style="margin:0"><span>價格</span><input name="cost" inputmode="decimal" value="${e.cost ?? ''}" placeholder="元"></label></div>`;   // v384 洗澡：地點、價格
     if (e.type === 'bp') h += `<div class="grid2 bprow" style="margin-top:10px">
       <div class="field" style="margin:0"><span class="muted small">收縮壓</span><div class="wentry small"><input name="sys" inputmode="numeric" value="${e.sys ?? ''}" placeholder="0"><span>mmHg</span></div></div>
-      <div class="field" style="margin:0"><span class="muted small">舒張壓（選填）</span><div class="wentry small"><input name="dia" inputmode="numeric" value="${e.dia ?? ''}" placeholder="0"><span>mmHg</span></div></div></div>
+      <div class="field" style="margin:0"><span class="muted small">舒張壓</span><div class="wentry small"><input name="dia" inputmode="numeric" value="${e.dia ?? ''}" placeholder="0"><span>mmHg</span></div></div></div>
       <div class="muted small" style="text-align:center">常見參考：收縮壓 140 以下正常、160 以上偏高，判讀以獸醫為準</div>`;
     if (e.type === 'temp') h += `<div class="field" style="margin-top:10px"><span class="muted small">體溫</span>
       <div class="wentry"><input name="temp" inputmode="decimal" value="${e.temp ?? ''}" placeholder="38.5"><span>°C</span></div>
       <div class="muted small" style="text-align:center">貓正常體溫約 38–39.2 °C，判讀以獸醫為準</div></div>`;
     if (c.tags) h += `<div class="field lpick"><span class="muted small lphd">${c.tagLabel || '狀況（可複選）'}${optEditBtn(e.type + '.tags')}</span><div class="chips">${optsWith(c.tags, e.tags).map(t =>
       `<button type="button" class="chipbtn tag ${(e.tags || []).includes(t) ? 'on' : ''} ${abnOpt(e.type + '.tags', t) ? 'abn' : ''}" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`;
-    if (c.title && !(c.title === '說明' && !e.title)) h += `<label class="field" style="margin-top:10px"><span>${fluid ? '輸液名稱（選填）' : c.title + (c.opt ? '（選填）' : '')}</span><input name="title" value="${esc(e.title || '')}" placeholder="${fluid ? '例如：乳酸林格氏液' : c.titlePh || ''}" autocomplete="off"></label>`;
+    if (c.title && !(c.title === '說明' && !e.title)) h += `<label class="field" style="margin-top:10px"><span>${fluid ? '輸液名稱' : c.title}</span><input name="title" value="${esc(e.title || '')}" placeholder="${fluid ? '例如：乳酸林格氏液' : c.titlePh || ''}" autocomplete="off"></label>`;
     if (c.dose && !fluid) h += `<label class="field"><span>劑量／用法</span><input name="dose" value="${esc(e.dose || '')}" placeholder="例如：1/4 顆，一天兩次" autocomplete="off"></label>`;
     const amt = fluid ? 'ml' : c.amount, quick = fluid ? [50, 100, 150] : c.quick;
-    if (amt) h += `<div class="field" style="margin-top:10px"><span class="muted small">${e.type === 'water' ? '喝水量' : fluid ? '輸液量' : '份量（選填）'}</span>
+    if (amt) h += `<div class="field" style="margin-top:10px"><span class="muted small">${e.type === 'water' ? '喝水量' : fluid ? '輸液量' : '份量'}</span>
       <div class="wentry small"><input name="value" inputmode="decimal" value="${e.value ?? ''}" placeholder="0"><span>${amt}</span></div>
       ${quick ? `<div class="chips" style="justify-content:center">${quick.map(n => `<button type="button" class="chipbtn" data-q="${n}">+${n}</button>`).join('')}</div>` : ''}</div>`;
-    if (c.count) h += `<div class="frow lcount"><span>${c.count.label}<small class="muted">（選填）</small></span>${stepHTML({ edit: false, d: 'data-cnt', bId: 'lcnt', val: e.count ?? '', unit: c.count.unit })}</div>`;
+    if (c.count) h += `<div class="frow lcount"><span>${c.count.label}</span>${stepHTML({ edit: false, d: 'data-cnt', bId: 'lcnt', val: e.count ?? '', unit: c.count.unit })}</div>`;
     picks.slice(e.type === 'med' ? 1 : 0).filter(p => !p.only || fluid).forEach(p => { h += pickHTML(p, e.type + '.' + p.k); });
     if (e.type === 'treatment' || e.type === 'scoop') h += `<div class="lshared" id="lshared" hidden></div>`;
     $('#lfields', ov).innerHTML = h;
@@ -558,8 +558,8 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
 // v319 選項後面接上這筆紀錄裡、已不在選項中的舊值（才不會編輯時消失）
 const optsWith = (opts, cur) => [...opts, ...[].concat(cur || []).filter(v => v && !opts.includes(v))];
 const optEditBtn = g => `<button type="button" class="optedit" data-a="optedit" data-g="${g}">編輯</button>`;
-// 時間（選填）：預設現在，可以清除；清除後按「現在」再帶入
-const timeFieldHTML = v => `<div class="field" style="margin:0"><span class="lphd">時間（選填）<button type="button" class="optedit" data-tclr>${v ? '清除' : '現在'}</button></span><input type="time" name="time" value="${esc(v)}"></div>`;
+// 時間：預設現在，可以清除；清除後按「現在」再帶入
+const timeFieldHTML = v => `<div class="field" style="margin:0"><span class="lphd">時間<button type="button" class="optedit" data-tclr>${v ? '清除' : '現在'}</button></span><input type="time" name="time" value="${esc(v)}"></div>`;
 function wireTimeField(f) {
   const inp = f.elements.namedItem('time'), b = f.querySelector('[data-tclr]');
   if (!inp || !b) return;
