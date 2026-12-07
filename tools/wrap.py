@@ -1,6 +1,6 @@
 """選項按鈕（chips）不能換行、有加減格的列名稱不能變好幾行（v492 使用者要求：換砂完成面板的類別選項換到第二行只剩「日用品」、
 用品名稱擠成兩三行）。先把示範資料的名稱改長，掃全部頁面與面板（和 align／fill 同一份清單）。
-規則：①同一組選項按鈕（.chips 裡的 .chipbtn）全部要在同一行，放不下就改成下拉選單；②同一列有加減格（.stepper／.fstep）時，
+規則：①同一組選項按鈕（.chips 裡的 .chipbtn）全部要在同一行（v502 起 App 自動改成一行左右滑動，放不下時右邊漸淡＋「›」，這裡檢查「›」有出現、上下置中、貼齊右邊）；②同一列有加減格（.stepper／.fstep）時，
 名稱最多一行，太長用「…」或改成下拉。用法：python3 wrap.py [light|dark]"""
 import time, sys, os
 from playwright.sync_api import sync_playwright
@@ -30,6 +30,16 @@ JS = r"""() => {
     if (!b) return;
     const lh = parseFloat(getComputedStyle(b).lineHeight) || parseFloat(getComputedStyle(b).fontSize) * 1.4;
     if (b.getBoundingClientRect().height > lh * 1.6) out.push('有加減格的名稱變好幾行：' + b.textContent.trim().slice(0, 24));
+  });
+  // v502 一行左右滑動（.hsw）：放不下時「›」要出現，和選項上下置中、貼齊選項區右邊
+  document.querySelectorAll('.hsw.ov').forEach(w => {
+    if (!vis(w)) return;
+    const g = w.querySelector(':scope > .chips'), b = g.querySelector('button'), a = w.querySelector('.hswar.r');
+    if (!b || !a) { out.push('左右滑動沒有箭頭'); return; }
+    const br = b.getBoundingClientRect(), ar = a.getBoundingClientRect(), gr = g.getBoundingClientRect(), pr = parseFloat(getComputedStyle(g).paddingRight) || 0;
+    if (g.scrollLeft < 2 && getComputedStyle(a).opacity === '0') out.push('右邊還有選項但沒有「›」：' + g.textContent.trim().slice(0, 20));
+    if (Math.abs((br.top + br.height / 2) - (ar.top + ar.height / 2)) > 2) out.push('「›」和選項沒有上下置中：' + g.textContent.trim().slice(0, 20));
+    if (Math.abs(ar.right - (gr.right - pr)) > 2) out.push('「›」沒有貼齊選項區右邊：' + g.textContent.trim().slice(0, 20));
   });
   return [...new Set(out)];
 }"""

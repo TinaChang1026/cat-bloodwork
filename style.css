@@ -3375,3 +3375,16 @@ form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄�
 /* v501 基本資料：沒有圖示的列不留 20px 空欄，值貼齊右邊（左右留白一樣 16px）；有複製／箭頭的列照舊 */
 .catinfo .setkv { grid-template-columns: auto minmax(0, 1fr); padding-right: 16px; }
 .catinfo .setkv.kvicr { grid-template-columns: auto minmax(0, 1fr) 20px; }
+
+/* v502 選項按鈕一行左右滑動（A3）：右邊漸淡＋小「›」，滑過後左邊「‹」，滑到最後右邊消失；箭頭位置由 core.js hswUpd 量 */
+.hsw { position: relative; min-width: 0; }
+.hsw > .chips { flex-wrap: nowrap !important; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.hsw > .chips::-webkit-scrollbar { display: none; }
+.hsw > .chips > * { flex: none; white-space: nowrap; }
+.hsw.ov > .chips { justify-content: flex-start !important; }
+.hsw.ov:not(.s):not(.e) > .chips { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--hswr, 0px) - 52px), transparent calc(100% - var(--hswr, 0px) - 18px)); mask-image: linear-gradient(90deg, #000 calc(100% - var(--hswr, 0px) - 52px), transparent calc(100% - var(--hswr, 0px) - 18px)); }
+.hsw.ov.s:not(.e) > .chips { -webkit-mask-image: linear-gradient(90deg, transparent calc(var(--hswl, 0px) + 18px), #000 calc(var(--hswl, 0px) + 52px), #000 calc(100% - var(--hswr, 0px) - 52px), transparent calc(100% - var(--hswr, 0px) - 18px)); mask-image: linear-gradient(90deg, transparent calc(var(--hswl, 0px) + 18px), #000 calc(var(--hswl, 0px) + 52px), #000 calc(100% - var(--hswr, 0px) - 52px), transparent calc(100% - var(--hswr, 0px) - 18px)); }
+.hsw.ov.s.e > .chips { -webkit-mask-image: linear-gradient(90deg, transparent calc(var(--hswl, 0px) + 18px), #000 calc(var(--hswl, 0px) + 52px)); mask-image: linear-gradient(90deg, transparent calc(var(--hswl, 0px) + 18px), #000 calc(var(--hswl, 0px) + 52px)); }
+.hswar { position: absolute; width: 16px; display: flex; align-items: center; justify-content: center; color: var(--text-2); pointer-events: none; opacity: 0; transition: opacity .2s; }
+.hswar svg { width: 16px; height: 16px; }
+.hsw.ov:not(.e) > .hswar.r, .hsw.ov.s > .hswar.l { opacity: 1; }

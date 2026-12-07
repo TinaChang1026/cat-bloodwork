@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v501';
+const APP_VER = 'v502';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -202,7 +202,44 @@ function avatarHTML(c, size = 44, face = false) {
   return `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.45)}px;background:${AVATAR_COLORS[hsh % 8]}">${esc([...(c.name || '?')][0])}</span>`;
 }
 // 可以左右捲動的區塊（滑動翻頁時要避開）
-const HSCROLL = '.matrix-wrap, .breedchips, .seg, .catstrip, .chips-nav, .sheetcats, .unitseg, .chart-wrap';
+const HSCROLL = '.hsw, .matrix-wrap, .breedchips, .seg, .catstrip, .chips-nav, .sheetcats, .unitseg, .chart-wrap';
+// 選項按鈕一行左右滑動（v502 使用者選定 A3）：放不下時右邊漸淡＋小「›」，滑過之後左邊出現「‹」，滑到最後右邊的消失。
+// 每組 .chips 外面包一層 .hsw 放箭頭；箭頭的高度、位置跟著第一個選項量，和選項上下置中、貼齊選項區的右邊。
+const HSW_CHEV = r => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${r ? 'M9 6l6 6-6 6' : 'M15 6l-6 6 6 6'}"/></svg>`;
+function hswUpd(w) {
+  const g = w.querySelector(':scope > .chips');
+  if (!g || !g.getClientRects().length) return;
+  const max = g.scrollWidth - g.clientWidth;
+  w.classList.toggle('ov', max > 2);
+  w.classList.toggle('s', g.scrollLeft > 2);
+  w.classList.toggle('e', g.scrollLeft >= max - 2);
+  const b = g.querySelector('.chipbtn, button'); if (!b) return;
+  const cs = getComputedStyle(g);
+  const pr = parseFloat(cs.paddingRight) || 0, pl = parseFloat(cs.paddingLeft) || 0;
+  g.style.setProperty('--hswr', pr + 'px'); g.style.setProperty('--hswl', pl + 'px');
+  w.querySelectorAll(':scope > .hswar').forEach(a => {
+    a.style.top = (b.getBoundingClientRect().top - w.getBoundingClientRect().top) + 'px'; a.style.height = b.offsetHeight + 'px';
+    if (a.classList.contains('r')) a.style.right = (w.clientWidth - g.offsetLeft - g.offsetWidth + pr) + 'px';
+    else a.style.left = (g.offsetLeft + pl) + 'px';
+  });
+}
+function hswApply() {
+  document.querySelectorAll('.chips:not([data-hsw])').forEach(g => {
+    if (g.closest('.pvbar') || !g.querySelector('button')) return;
+    g.dataset.hsw = '1';
+    let w = g.parentElement;
+    if (!w.classList.contains('hsw')) { w = document.createElement('div'); w.className = 'hsw'; g.before(w); w.append(g); }
+    w.querySelectorAll(':scope > .hswar').forEach(a => a.remove());
+    w.insertAdjacentHTML('beforeend', `<span class="hswar l" aria-hidden="true">${HSW_CHEV(0)}</span><span class="hswar r" aria-hidden="true">${HSW_CHEV(1)}</span>`);
+    g.addEventListener('scroll', () => hswUpd(w), { passive: true });
+  });
+  document.querySelectorAll('.hsw').forEach(w => { if (!w.querySelector(':scope > .chips')) w.remove(); else hswUpd(w); });
+}
+let hswT = 0;
+const hswSoon = () => { if (!hswT) hswT = requestAnimationFrame(() => { hswT = 0; hswApply(); }); };
+new MutationObserver(hswSoon).observe(document.documentElement, { childList: true, subtree: true });
+addEventListener('resize', hswSoon);
+document.addEventListener('toggle', hswSoon, true);   // details 打開時才量得到
 // 報告類型：舊資料只有 blood／pcr／urine／imaging／other，新增的類型放在後面也不影響舊資料
 // num: true 的類型主要是數值項目（和血液檢查一樣先顯示數值欄、照片用血檢的辨識方式）
 const REPORT_KINDS = [
