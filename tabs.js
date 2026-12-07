@@ -49,7 +49,7 @@ function tabCharts(ctx, q) {
   const id = ctx.cat.id, mode = q.get('mode') || 'single', range = q.get('range') || 'all', from = rangeFrom(range);
   // v506 圖上只畫期間（住院等色帶）；點狀的日曆事件改成「對照異常紀錄」（使用者選定 pv=ana P1）
   const all = itemsWithData(ctx);
-  const keep = { range, item: q.get('item'), items: q.get('items'), abk: q.get('abk') };
+  const keep = { range, item: q.get('item'), items: q.get('items'), abk: q.get('abk'), mi: q.get('mi') };
   const segH = seg([['single', '單項'], ['compare', '對照'], ['multi', '多項並列']], mode, v => catURL(id, { tab: 'charts', ...keep, mode: v }));
   const rangeH = `<div class="chips-nav">${[['all', '全部'], ['3y', '近 3 年'], ['2y', '近 2 年'], ['1y', '近 1 年']]
     .map(([k, l]) => `<a class="chipbtn ${k === range ? 'on' : ''}" href="${catURL(id, { tab: 'charts', ...keep, mode, range: k, abn: q.get('abn') })}">${l}</a>`).join('')}</div>`;
@@ -61,7 +61,10 @@ function tabCharts(ctx, q) {
 
   if (mode === 'multi') {
     const onlyAbn = q.get('abn') === '1';
+    // v509 使用者要求：和對照一樣把全部指標列出來，點了只並列選的項目（沒選＝全部）
+    const mi = (q.get('mi') || '').split(',').filter(k => all.some(i => i.key === k));
     let list = itemsWithData(ctx, from);
+    if (mi.length) list = list.filter(i => mi.includes(i.key));
     if (onlyAbn) list = list.filter(i => seriesOf(ctx, i.key, from).some(p => flagOf(p.raw, p.range || [i.lo, i.hi])));
     let h = '';
     for (const g of CHART_GROUPS) {
@@ -69,17 +72,25 @@ function tabCharts(ctx, q) {
       if (gi.length) h += `<div class="sec">${g}</div><div class="multi">${gi.map(i => miniCard(ctx, i, from)).join('')}</div>`;
     }
     return {
-      html: segH + rangeH + `<label class="check"><input type="checkbox" id="abn" ${onlyAbn ? 'checked' : ''}> 只看曾經異常的項目</label>`
+      html: segH + `<div class="flabel" style="margin-top:0">選擇要並列的指標（點名稱可切換）</div>
+        <div class="chips-nav wrap"><button type="button" class="chipbtn ${mi.length ? '' : 'on'}" data-mi="">全部指標</button>${all.map(i => `<button type="button" class="chipbtn ${mi.includes(i.key) ? 'on' : ''}" data-mi="${esc(i.key)}">${esc(i.abbr)}</button>`).join('')}</div>`
+        + rangeH + `<label class="check"><input type="checkbox" id="abn" ${onlyAbn ? 'checked' : ''}> 只看曾經異常的項目</label>`
         + (h || '<div class="empty">這段期間沒有數值</div>'),
       after() {
         drawMinis(ctx, from);
-        $('#abn').onchange = e => navReplace(catURL(id, { tab: 'charts', mode, range, abn: e.target.checked ? '1' : '' }));
+        $('#abn').onchange = e => navReplace(catURL(id, { tab: 'charts', ...keep, mode, abn: e.target.checked ? '1' : '' }));
+        $$('[data-mi]').forEach(b => b.onclick = () => {
+          const k = b.dataset.mi, ks = !k ? [] : mi.includes(k) ? mi.filter(x => x !== k) : mi.concat(k);
+          navReplace(catURL(id, { tab: 'charts', ...keep, mode, mi: ks.join(','), abn: q.get('abn') }));
+        });
       },
     };
   }
 
   if (mode === 'compare') {
     let keys = (q.get('items') || '').split(',').filter(k => all.some(i => i.key === k));
+    // v509 使用者要求：對照預設 RBC、HCT、HGB（沒有資料的跳過，都沒有再用原本的順序）
+    if (!keys.length) keys = ['RBC', 'HCT', 'HGB'].filter(k => all.some(i => i.key === k));
     if (!keys.length) keys = ['CREA', 'SDMA', 'PHOS', 'BUN', 'WEIGHT', 'HCT'].filter(k => all.some(i => i.key === k)).slice(0, 3);
     if (!keys.length) keys = [all[0].key];
     const panels = keys.map(k => ({ item: itemByKey(ctx, k), pts: seriesOf(ctx, k, from) }));

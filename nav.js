@@ -49,7 +49,7 @@ async function viewRecords(q) {
   const main = secMain(sec);
   // v437 換貓時保留這頁的篩選（類型、日期、圖表項目與期間）
   // v464 換主分頁：手動選了某一隻貓就一直帶著那隻貓；選 All（或沒選）就回到各分頁的預設（全部＝All、其他＝第一隻貓）。離開紀錄後從底部選單進來＝預設
-  const keepQ = {}; ['type', 'range', 'from', 'to', 'mode', 'item', 'items', 'ev', 'abn'].forEach(k => { if (q.get(k)) keepQ[k] = q.get(k); });
+  const keepQ = {}; ['type', 'range', 'from', 'to', 'mode', 'item', 'items', 'ev', 'abn', 'mi', 'abk'].forEach(k => { if (q.get(k)) keepQ[k] = q.get(k); });
   const head = catStripHTML(cats, cur, id => recURL({ sec, ...keepQ, cat: id }), allowAll)
     + `<nav class="mtabs">${REC_MAIN.map(([k, l, s]) => `<a href="${recURL({ sec: s, cat: q.get('cat') && q.get('cat') !== 'all' && cur !== 'all' ? cur : '' })}" class="${main === k ? 'on' : ''}">${l}</a>`).join('')}</nav>`
     + (main === 'med' ? subTabs([['visits', '看診紀錄'], ['reports', '檢查報告']], sec, q.get('cat') ? cur : '')
