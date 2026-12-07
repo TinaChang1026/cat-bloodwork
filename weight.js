@@ -126,7 +126,7 @@ async function openWeightSheet(catId, existing, stay = false, { date, instant, t
       <div class="wunits" id="wunits"></div>
       <div class="muted small" id="whint" style="text-align:center;min-height:1.4em"></div></div>
     ${existing?.temp != null ? `<label class="field" style="margin-top:10px"><span>體溫（選填）</span><input name="temp" inputmode="decimal" value="${existing.temp}" placeholder="例如：38.5（°C）"></label>` : ''}
-    <label class="field" style="margin-top:10px"><span>備註</span><textarea name="note" class="autogrow note1" rows="1" placeholder="選填，例如：飯前量">${esc(existing?.note || '')}</textarea></label>
+    <label class="field" style="margin-top:10px"><span>備註<small class="opt">選填</small></span><textarea name="note" class="autogrow note1" rows="1">${esc(existing?.note || '')}</textarea></label>
     </div>
     ${existing ? delBtnHTML('刪除這筆紀錄', 'data-a="del"') : ''}
     ${cbarHTML()}

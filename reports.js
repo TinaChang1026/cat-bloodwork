@@ -100,7 +100,7 @@ function openTplPicker(cur, onSave, perReport) {
   ov.className = 'sheet-ov';
   ov.innerHTML = `<div class="sheet pksheet" role="dialog" aria-label="報告格式"><div class="grab"></div>
     <h2 style="margin:0 0 4px">報告格式</h2>
-    <div class="muted small" style="margin:0 2px 10px">項目會照儀器報告的順序與名稱排列。</div>
+    <div class="muted small" style="margin:0 2px 10px">項目會照儀器報告的順序與名稱排列</div>
     <div class="pklist">
       <div class="pkgrp"><div class="pkhd"><span>血球（CBC）</span></div>${radio('cbc', '沒有血球')}</div>
       <div class="pkgrp"><div class="pkhd"><span>生化</span></div>${radio('chem', '沒有生化')}</div>
@@ -159,7 +159,7 @@ async function tabReports(ctx, q) {
   // 列表是主頁；點報告進詳情、按「歷次比較」進比較表，兩者都是次頁面，左上角返回列表
   const listURL = catURL(id, { tab: 'reports' });
   const desc = [...ctx.reports].reverse();
-  if (!desc.length) return { html: `<div class="empty"><div class="big">${ic('drop')}</div>還沒有血檢報告</div>` };
+  if (!desc.length) return { html: `<div class="empty"><div class="big">${ic('drop')}</div>還沒有檢查報告</div>` };
 
   if (view === 'list') {
     // 年份分組＋類型篩選、搜尋、只看異常（在畫面上直接篩，不重新載入）

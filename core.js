@@ -419,10 +419,10 @@ async function allReminders() {
     if (due && due >= t) out.push({ uid: `due-${c.id}-${due}`, title: `${c.name} 血檢`, date: due, alarmDays: 3 });
     const ck = checkupDue(c, ctx.events);   // v339 定期健康檢查、自訂提醒
     if (ck && ck >= t) out.push({ uid: `ck-${c.id}-${ck}`, title: `${c.name} 健康檢查`, date: ck, alarmDays: 3 });
-    remsOf(c).forEach(r => out.push({ uid: `rem-${r.id}-${r.date}`, title: `${c.name} ${r.name}`, date: r.date < t ? t : r.date, desc: r.note || '在 app 按「已完成」記錄實際日期。', alarms: ['-PT15H', 'PT9H'] }));
+    remsOf(c).forEach(r => out.push({ uid: `rem-${r.id}-${r.date}`, title: `${c.name} ${r.name}`, date: r.date < t ? t : r.date, desc: r.note || '在 App 按「已完成」記錄實際日期。', alarms: ['-PT15H', 'PT9H'] }));
     // 疫苗／驅蟲：前一天和當天早上 9 點各提醒一次；已過期的放在今天
     vaxDue(ctx.events).forEach(x => out.push({ uid: `vax-${x.e.id}-${x.date}`, title: `${c.name} ${x.label}`, date: x.date < t ? t : x.date,
-      desc: '在 app 按「已完成」記錄實際日期。間隔請以獸醫建議為準。', alarms: ['-PT15H', 'PT9H'] }));
+      desc: '在 App 按「已完成」記錄實際日期。間隔請以獸醫建議為準。', alarms: ['-PT15H', 'PT9H'] }));
   }
   for (const s of await dbAll('supplies')) {
     if (typeof isDone === 'function' && isDone(s)) continue;
@@ -537,7 +537,7 @@ function openRemSheet(catId, rem, after) {
     <label class="field"><span>日期</span><input type="date" name="date" required value="${esc(r.date)}"></label>
     <div class="field"><span>重複</span><div class="remrep"><select name="every">${['0', ...Array.from({ length: 12 }, (_, i) => String(i + 1))].map(v => `<option value="${v}" ${v === ev ? 'selected' : ''}>${v === '0' ? '不重複' : '每 ' + v}</option>`).join('')}</select>
       <select name="unit" ${ev === '0' ? 'disabled' : ''}>${REM_UNITS.map(([k, l]) => `<option value="${k}" ${k === (r.unit || 'm') ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
-    <label class="field"><span>備註（選填）</span><textarea name="note" class="autogrow note1" rows="1">${esc(r.note || '')}</textarea></label>
+    <label class="field"><span>備註<small class="opt">選填</small></span><textarea name="note" class="autogrow note1" rows="1">${esc(r.note || '')}</textarea></label>
     ${rem ? delBtnHTML('刪除這個提醒', 'data-x="del"') : ''}
     ${cbarHTML('儲存', { cx: 'data-x="cancel"' })}`,
   async (f, close) => {
@@ -569,14 +569,14 @@ function openRemDone(catId, r, after) {
     close(); toast(nx ? `已完成，下次 ${fmtDate(nx)}` : '已完成'); after && after();
   });
   const di = ov.querySelector('[name=date]'), out = $('#remnx', ov);
-  const upd = () => { const nx = remNext(r, di.value || today()); out.textContent = nx ? `下次：${fmtDate(nx)}（${remEveryTxt(r)}）` : '這個提醒不重複，完成後會移除。'; };
+  const upd = () => { const nx = remNext(r, di.value || today()); out.textContent = nx ? `下次：${fmtDate(nx)}（${remEveryTxt(r)}）` : '這個提醒不重複，完成後會移除'; };
   di.addEventListener('change', upd); di.addEventListener('input', upd); upd();
 }
 // 新增提醒：自訂、疫苗、點藥、回診、定期健康檢查
 function openRemAdd(catId, after) {
-  const opt = (k, icon, t, s) => `<button type="button" class="setrow" data-k="${k}"><span class="seti">${icOf(icon)}</span><span class="settx"><b>${t}</b><small>${s}</small></span>${ic('chevr', 'ic-s chevr')}</button>`;
+  const opt = (k, icon, t, s) => `<button type="button" class="setrow" data-k="${k}"><span class="seti">${icOf(icon)}</span><span class="settx"><b>${t}</b>${s ? `<small>${s}</small>` : ''}</span>${ic('chevr', 'ic-s chevr')}</button>`;
   remSheet(`<div class="grab"></div><h2 style="margin:0 0 10px">新增提醒</h2>
-    <div class="setlist">${opt('rem', 'bell', '自訂提醒', '自己取名稱、選日期，可以重複')}${opt('vaccine', evType('vaccine').icon, '疫苗', '記一筆疫苗並填「下次日期」')}${opt('deworm', evType('deworm').icon, '點藥', '記一筆點藥並填「下次日期」')}${opt('visit', 'hospital', '回診', '記一筆看診並填「下次回診」')}${opt('checkup', 'stetho', '定期健康檢查', '設定健康檢查的間隔')}</div>
+    <div class="setlist">${opt('rem', 'bell', '自訂提醒', '')}${opt('vaccine', evType('vaccine').icon, '疫苗', '記一筆疫苗並填「下次日期」')}${opt('deworm', evType('deworm').icon, '點藥', '記一筆點藥並填「下次日期」')}${opt('visit', 'hospital', '回診', '記一筆看診並填「下次回診」')}${opt('checkup', 'stetho', '定期健康檢查', '')}</div>
     ${cbarHTML(null, { cx: 'data-x="cancel"' })}`, () => {},
   (ev, close) => {
     const k = ev.target.closest('[data-k]')?.dataset.k; if (!k) return;

@@ -261,7 +261,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
       ${timeFieldHTML(e.time || '')}
     </div>
     <div id="lfields"></div>
-    <label class="field" style="margin-top:10px"><span>備註</span><textarea name="note" class="autogrow note1" rows="1" placeholder="選填">${esc(e.note || '')}</textarea></label>
+    <label class="field" style="margin-top:10px"><span>備註<small class="opt">選填</small></span><textarea name="note" class="autogrow note1" rows="1">${esc(e.note || '')}</textarea></label>
     <div class="field" id="lmedia" style="margin-top:10px"></div>
     <div class="muted small" id="lmore"></div>
     </div>

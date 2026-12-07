@@ -262,7 +262,7 @@ const prefSeg = (attr, list, cur) => `<div class="seg segc themeseg">${list.map(
 const prefPick = (attr, fn) => $$(`[${attr}]`).forEach(b => b.onclick = async () => { await fn(b.getAttribute(attr)); $$(`[${attr}]`).forEach(o => o.classList.toggle('on', o === b)); });
 
 // v409 今日紀錄的預覽（和貓咪總覽一樣的格子，只是示意）
-const tdPreview = keys => { const l = keys.filter(todayTypeOf); return `<div class="todaygrid n${l.length}">${l.map(k => { const t = todayTypeOf(k); return `<div class="tday"><span class="evi">${icOf(t.icon)}</span><b>${esc(t.label)}</b><small>尚未紀錄</small></div>`; }).join('')}</div>`; };
+const tdPreview = keys => { const l = keys.filter(todayTypeOf); return `<div class="todaygrid n${l.length}">${l.map(k => { const t = todayTypeOf(k); return `<div class="tday"><span class="evi">${icOf(t.icon)}</span><b>${esc(t.label)}</b><small>尚未記錄</small></div>`; }).join('')}</div>`; };
 // v409 選今日紀錄的類型：面板上方即時預覽，下方四欄格子點選（最多 4 個，依點選順序），按儲存才生效
 function openTodayPicker(list, cur, onSave) {
   let l = cur.slice();
@@ -326,7 +326,7 @@ async function viewSettings(sub, q = new URLSearchParams()) {
   const linked = !!s.refresh;
   // 備份狀態：連結狀態和「資料是不是都備份了」分開看；只有成功備份、之後沒有變動才算「備份已完成」
   const changed = +localStorage.getItem('catlab-changed') || 0;
-  const st = !linked ? { k: 'off', icon: 'cloud', t: '尚未設定自動備份', d: '連結 Dropbox 後，資料有變動會自動備份' }
+  const st = !linked ? { k: 'off', icon: 'cloud', t: '尚未設定自動備份', d: '' }
     : _dbxBusy ? { k: 'busy', icon: 'cycle', t: '備份中', d: _dbxProg || '正在上傳資料與附件' }
     : s.error ? { k: 'bad', icon: 'warn', t: '上次備份沒有完成', d: s.error }
     : !s.lastBackupAt ? { k: 'warn', icon: 'cloud', t: '還沒有備份', d: '按「立即備份」備份第一次' }
@@ -334,7 +334,7 @@ async function viewSettings(sub, q = new URLSearchParams()) {
     : { k: 'ok', icon: 'check', t: '備份已完成', d: '上次成功備份：' + whenTxt(s.lastBackupAt) + ' · Dropbox' };
   render(`
     <div class="bkstat ${st.k}">
-      <div class="bkhead"><span class="bkic">${ic(st.icon)}</span><span class="bktx"><b>${st.t}</b><small>${esc(st.d)}</small></span></div>
+      <div class="bkhead"><span class="bkic">${ic(st.icon)}</span><span class="bktx"><b>${st.t}</b>${st.d ? `<small>${esc(st.d)}</small>` : ''}</span></div>
       <div id="dbxprog" class="setnote${_dbxProg ? ' prog' : ''}"${_dbxProg && st.k !== 'busy' ? '' : ' hidden'}>${_dbxProg ? progInner(_dbxProg) : ''}</div>
       ${s.notice ? `<div class="setnote">${esc(s.notice)}</div>` : ''}
       <div class="bkbtns">${linked ? `<button type="button" id="dbxnow" class="btn primary">立即備份</button>` : `<a class="btn primary" href="#/settings/backup">設定自動備份</a>`}
@@ -343,7 +343,7 @@ async function viewSettings(sub, q = new URLSearchParams()) {
 
     <div class="sethd">個人化</div>
     <div class="setlist">
-      ${setRow({ href: '#/settings/display', icon: 'contrast', title: '顯示與外觀', sub: '外觀、文字大小、開啟時的畫面、體重單位',
+      ${setRow({ href: '#/settings/display', icon: 'contrast', title: '顯示與外觀', sub: '外觀、文字大小、開啟時的畫面',
         right: `<span class="setval">${{ light: '淺色', dark: '深色' }[curTheme()] || '自動'}</span>` })}
     </div>
 
@@ -354,9 +354,9 @@ async function viewSettings(sub, q = new URLSearchParams()) {
 
     <div class="sethd">資料</div>
     <div class="setlist">
-      ${setRow({ href: '#/settings/backup', icon: 'cloud', title: '自動備份', sub: linked ? '資料有變動、開啟 app 時自動備份' : '尚未設定',
+      ${setRow({ href: '#/settings/backup', icon: 'cloud', title: '自動備份', sub: linked ? '資料有變動、開啟 App 時自動備份' : '',
         right: linked ? '' : '<span class="setval">未連結</span>' })}
-      ${setRow({ href: '#/settings/lab', icon: 'viewfinder', title: '照片辨識', sub: '辨識引擎' })}
+      ${setRow({ href: '#/settings/lab', icon: 'viewfinder', title: '照片辨識', sub: '' })}
       ${setRow({ href: '#/settings/data', icon: 'folder', title: '資料管理', sub: '備份檔、最近刪除、儲存空間、整理' })}
     </div>
 
@@ -389,7 +389,7 @@ async function viewDataSettings() {
   const lastExport = await dbGet('kv', 'lastExport').catch(() => null);
   const nTrash = await tx('trash', 'readonly', t => t.objectStore('trash').count()).catch(() => 0);
   render(`<div class="sethd">備份檔</div><div class="setlist">
-      ${setRow({ id: 'exp', icon: 'download', title: '下載備份檔', sub: '存到「檔案」或 iCloud Drive · 上次：' + (lastExport ? whenTxt(lastExport) : '還沒有') })}
+      ${setRow({ id: 'exp', icon: 'download', title: '下載備份檔', sub: '存到「檔案」或 iCloud Drive · 上次：' + (lastExport ? whenTxt(lastExport) : '無') })}
       ${setRow({ href: '#/restore', icon: 'cycle', title: '還原資料', sub: '從 Dropbox 或備份檔還原' })}
     </div>
     <div class="sethd">整理</div>
@@ -414,7 +414,7 @@ async function viewDisplaySettings() {
       <div class="setbtn" style="padding-top:0">${seg('data-theme-set', [['light', '淺色'], ['dark', '深色'], ['', '自動']], curTheme())}</div>
       <div class="setrow"><span class="seti">${ic('note')}</span><span class="settx"><b>文字大小</b></span></div>
       <div class="setbtn" style="padding-top:0">${seg('data-fs', [['s', '較小'], ['', '標準'], ['l', '較大']], lsGet('catlab-fs') || '')}</div>
-      <div class="setrow"><span class="seti">${ic('home')}</span><span class="settx"><b>開啟 app 時的畫面</b></span></div>
+      <div class="setrow"><span class="seti">${ic('home')}</span><span class="settx"><b>開啟 App 時的畫面</b></span></div>
       <div class="setbtn" style="padding-top:0">${seg('data-start', START_PAGES, START_PAGES.some(x => x[0] === st) ? st : '')}</div>
     </div>
     ${pdBar()}`, { title: '顯示與外觀', back: '#/settings' });
@@ -450,7 +450,7 @@ async function viewBackupSettings() {
     render(`<div class="sethd">連結 Dropbox</div>
       <div class="setlist setpad">${dbxConnectHTML(s)}</div>
       <p class="muted small setfoot">只會上傳到 Dropbox 裡本 app 的資料夾。</p>`,
-      { title: 'Dropbox 自動備份', back: '#/settings' });
+      { title: '自動備份', back: '#/settings' });
     return bindDropboxCard();
   }
   render(`<div class="setlist" style="margin-top:14px">
@@ -473,7 +473,7 @@ async function viewBackupSettings() {
 
     <div class="setlist" style="margin-top:22px"><button type="button" class="setrow danger" id="dbxoff"><span class="settx"><b>解除連結</b></span></button></div>
     `,
-    { title: 'Dropbox 自動備份', back: '#/settings' });
+    { title: '自動備份', back: '#/settings' });
   bindDropboxCard();
   if (s.notice) setTimeout(() => dbxSave({ notice: null }), 1000);
   const el = $('#bklist');
@@ -663,7 +663,7 @@ async function wipeAllData() {
   const changed = +localStorage.getItem('catlab-changed') || 0;
   const bk = !s.refresh ? '還沒連結 Dropbox，清除後無法從雲端找回。建議先下載備份檔。'
     : s.lastBackupAt && changed <= s.lastBackupAt ? `Dropbox 已備份到最新（${whenTxt(s.lastBackupAt)}），清除後可以用「還原資料」找回。`
-    : '有資料還沒備份到 Dropbox，建議先到「Dropbox 自動備份」按「立即備份」。';
+    : '有資料還沒備份到 Dropbox，建議先到「自動備份」按「立即備份」。';
   const n = [[cats, '隻貓咪'], [reps, '份報告'], [evs, '筆紀錄與體重'], [ph, '個照片與附件'], [sup, '項用品']].filter(x => x[0].length).map(x => x[0].length + ' ' + x[1]).join('、');
   if (!await askConfirm(`會刪除這支手機上的所有資料${n ? '：' + n : ''}，以及所有設定與 Dropbox 連結。\n\n${bk}\n\nDropbox 雲端裡的備份不會被刪除。`, { title: '清除所有資料？', ok: '繼續', danger: true, twice: false })) return;
   if (!await askConfirm('清除後無法復原。確定要永久刪除這支手機上的所有資料嗎？', { title: '最後確認', ok: '永久清除', cancel: '不要清除', danger: true, twice: false })) return;
@@ -744,7 +744,7 @@ async function viewDiag() {
     ['開啟方式', standalone ? '主畫面 App' : '瀏覽器分頁'],
     ['資料用量', est?.usage != null ? `約 ${(est.usage / 1048576).toFixed(1)} MB` : '瀏覽器不提供'],
     ['系統自動清除', persisted == null ? '瀏覽器不提供' : persisted ? '不會清除' : '可能被清除'],
-    ['Dropbox', dbx.refresh ? (dbx.error ? `已連結 · 上次失敗：${dbx.error}` : `已連結 · 上次備份 ${dbx.lastBackupAt ? whenTxt(dbx.lastBackupAt) : '還沒有'}`) : '未連結'],
+    ['Dropbox', dbx.refresh ? (dbx.error ? `已連結 · 上次失敗：${dbx.error}` : `已連結 · 上次備份 ${dbx.lastBackupAt ? whenTxt(dbx.lastBackupAt) : '無'}`) : '未連結'],
     ['照片辨識引擎', OCR_ENGINES[(await dbGet('kv', 'ocrEngine').catch(() => null)) || 'p6s'] || ''],
   ];
   const when = t => { const d = new Date(t), p2 = n => String(n).padStart(2, '0'); return `${fmtDate(`${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -777,8 +777,8 @@ async function viewReminders() {
   const bOn = PD && 'badgeOn' in PD.kv ? PD.kv.badgeOn : await badgeOn();
   // v456 設定只放這支手機的通知方式；每隻貓的提醒（血檢、健康檢查、疫苗、點藥、回診、自訂提醒）移到貓咪總覽「近期事項 → 全部」，定期事項在「管理」
   const h = `<div class="sethd">通知方式</div><div class="setlist">
-      <div class="setrow"><span class="seti">${ic('alert')}</span><span class="settx"><b>開啟 app 時跳出提醒</b><small>每天第一次打開時，列出到期的疫苗、點藥與自訂提醒</small></span>
-        <label class="switch"><input type="checkbox" id="popOn" ${popupOn() ? 'checked' : ''} aria-label="開啟 app 時跳出提醒"><span></span></label></div>
+      <div class="setrow"><span class="seti">${ic('alert')}</span><span class="settx"><b>開啟 App 時跳出提醒</b><small>每天第一次打開時，列出到期的疫苗、點藥與自訂提醒</small></span>
+        <label class="switch"><input type="checkbox" id="popOn" ${popupOn() ? 'checked' : ''} aria-label="開啟 App 時跳出提醒"><span></span></label></div>
       <div class="setrow"><span class="seti">${ic('bell')}</span><span class="settx"><b>App 圖示數字</b><small>${badgeSupported() ? '顯示 3 天內到期與已過期的提醒數量' : '需要 iOS 16.4 以上，並從主畫面圖示開啟'}</small></span>
         <label class="switch"><input type="checkbox" id="badge" ${bOn ? 'checked' : ''} ${badgeSupported() ? '' : 'disabled'} aria-label="App 圖示數字"><span></span></label></div>
       ${setRow({ id: 'remics', icon: 'calendar', title: '加入 iPhone 行事曆', sub: '把所有貓咪的下次日期與定期事項加入行事曆，前一天與當天提醒' })}
@@ -869,7 +869,7 @@ async function viewTrash() {
       return `<div class="remrow"><span class="seti">${icOf(x.icon)}</span><span class="settx"><b>${esc(x.t)}</b><small>${esc([cn, x.k, x.n && x.n + ' 個附件'].filter(Boolean).join(' · '))}</small><small>刪除於 ${esc(whenTxt(te.at))} · 剩 ${trashLeft(te)} 天</small></span>
         <span class="remctl"><button type="button" class="btn sm danger" data-purge="${esc(te.id)}">永久刪除</button><button type="button" class="btn sm tint" data-back="${esc(te.id)}">還原</button></span></div>`; }).join('')}</div>
       <div class="setlist" style="margin-top:22px"><button type="button" class="setrow danger" id="trashall"><span class="settx"><b>全部永久刪除（${list.length}）</b></span></button></div>`
-    : `<div class="note ok">${ic('check', 'ic-s')} 沒有最近刪除的資料。</div>`}`, { title: '最近刪除', back: '#/settings/data' });
+    : `<div class="note ok">${ic('check', 'ic-s')} 沒有最近刪除的資料</div>`}`, { title: '最近刪除', back: '#/settings/data' });
   const again = () => goReplace('#/settings/trash');
   $$('[data-back]').forEach(b => b.onclick = async () => {
     try { await restoreTrash(b.dataset.back); toast('已還原'); updateBadge(); again(); }

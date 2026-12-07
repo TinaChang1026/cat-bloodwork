@@ -156,7 +156,7 @@ function openNameIconSheet({ title, cur, days, del, show, onSave }) {
   ov.className = 'sheet-ov';
   ov.innerHTML = `<form class="sheet scsheet" role="dialog" aria-label="${esc(title)}"><div class="grab"></div>
     <h2 style="margin:0 0 12px">${esc(title)}</h2>
-    <div class="scg"><span class="scl">圖案</span><div class="scicrow"><button type="button" class="scic" id="scic" aria-label="更換圖案">${icOf(o.icon)}</button><span class="muted small">點一下可更換圖案，或用照片、檔案</span></div>
+    <div class="scg"><span class="scl">圖案</span><div class="scicrow"><button type="button" class="scic" id="scic" aria-label="更換圖案">${icOf(o.icon)}</button></div>
       <label class="scl" for="sc_lbl">名&#8203;稱</label><input id="sc_lbl" name="lbl_x" value="${esc(o.label)}" maxlength="12" required autocomplete="off" placeholder="例如：剪毛">
       ${days ? `<label class="scl" for="sc_days">預設天數</label><div class="scunit"><input id="sc_days" name="days" type="number" inputmode="numeric" min="1" value="${esc(o.days ?? 30)}"><span>天</span></div>` : ''}</div>
     ${show != null ? `<div class="setrow scshow"><span class="settx"><b>在「新增日常紀錄」顯示</b><small>關閉＝隱藏，已記錄的紀錄照常顯示</small></span><label class="switch"><input type="checkbox" name="show_x" ${show ? 'checked' : ''} aria-label="顯示"><span></span></label></div>` : ''}
@@ -277,7 +277,7 @@ async function viewEvTypes(q) {
     };
   };
   const onGrid = async e => {
-    if (e.target.closest('#evadd')) return openNameIconSheet({ title: '新增項目', cur: { label: '', icon: 'compose', note: '點了會開「自訂」紀錄並帶入這個名稱與圖案，例如剪毛、量體溫、梳毛。' },
+    if (e.target.closest('#evadd')) return openNameIconSheet({ title: '新增項目', cur: { label: '', icon: 'compose', note: '' },
       onSave: async o => { if (list.some(x => x.label === o.label)) { toast('已經有同名的項目'); return false; }
         list.push({ k: 'u' + uid(), label: o.label, icon: o.icon, extra: true, hidden: false }); changed(); draw(); } });
     const r = e.target.closest('.evt'); if (!r) return;
@@ -706,8 +706,8 @@ async function viewSupplies(q) {
 function openMoveSheet(s, m, after) {
   const unit = s.unit || supplyCat(s.cat).unit;
   const undoTxt = m.kind === 'open' ? (s.openedAt === m.date ? `開封日期會改回${m.prevOpen ? ' ' + sDate(m.prevOpen) : '沒有開封'}。` : '目前的開封日期不是這一天，只刪除這筆紀錄。')
-    : m.qty < 0 ? `庫存會加回 ${fmtNum(-m.qty)} ${unit}${m.open && !s.openedAt ? '，並改回開封中' : ''}。`
-    : m.qty > 0 ? `庫存會扣回 ${fmtNum(m.qty)} ${unit}。` : '各批效期會改回原本的。';
+    : m.qty < 0 ? `刪除後，庫存會加回 ${fmtNum(-m.qty)} ${unit}${m.open && !s.openedAt ? '，並改回開封中' : ''}`
+    : m.qty > 0 ? `刪除後，庫存會扣回 ${fmtNum(m.qty)} ${unit}` : '刪除後，各批效期會改回原本的';
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
   ov.innerHTML = `<div class="sheet rstock" role="dialog" aria-label="物品異動"><div class="grab"></div>
@@ -716,7 +716,7 @@ function openMoveSheet(s, m, after) {
     <p class="muted small" style="margin:0 0 8px">${sDate(m.date)}${m.time ? ' ' + m.time : ''} · 目前 ${fmtNum(numOf(s.stock) || 0)} ${esc(unit)}</p>
     <p class="muted small" style="margin:0 0 10px">${undoTxt}</p>
     ${delBtnHTML('刪除這筆紀錄', 'data-a="del"', 'margin-top:10px')}
-    ${cbarHTML('', { cancel: '關閉', okEl: `<a class="btn tint" href="#/supply/${s.id}/edit">編輯物品</a>` })}
+    ${cbarHTML('', { cancel: '關閉', okEl: `<a class="btn tint" href="#/supply/${s.id}/edit">編輯用品</a>` })}
   </div>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
@@ -869,11 +869,11 @@ async function openCareDone(s, after) {
     ${cats.length ? `<div class="flabel">記到紀錄</div>
       <div class="chips reccats">${cats.map(c => `<button type="button" class="chipbtn ${recSel.has(c.id) ? 'on' : ''}" data-rc="${c.id}">${esc(c.name)}</button>`).join('')}</div>
       <div class="muted small" id="rechint" style="margin-top:6px"></div>` : ''}
-    ${ucats.length ? `<div class="flabel">本次使用的物品</div>
+    ${ucats.length ? `<div class="flabel">本次使用的用品</div>
       <div class="chips usecats">${[['', '不扣除庫存'], ...ucats.map(c => [c.k, c.label])].map(([k, l]) => `<button type="button" class="chipbtn" data-uc="${k}">${l}</button>`).join('')}</div>
       <div id="usebox"></div><div class="muted small" id="usehint" style="margin-top:6px"></div>` : ''}
     ${own != null && own > 0 ? `<label class="check" style="margin-top:12px"><input type="checkbox" name="own" checked> 使用一份備品（目前 ${fmtNum(own)} ${esc(s.unit || '')}）</label>` : ''}
-    <label class="field" style="margin-top:12px"><span>備註（選填）</span><textarea name="note" class="autogrow note1" rows="1" placeholder="${ck === 'litter' ? '例如：順便洗盆' : ''}"></textarea></label>
+    <label class="field" style="margin-top:12px"><span>備註<small class="opt">選填</small></span><textarea name="note" class="autogrow note1" rows="1"></textarea></label>
     ${cbarHTML()}
   </form>`;
   document.body.appendChild(ov);
@@ -1071,7 +1071,7 @@ const catsNoteHTML = (s, cats) => {
       <div class="catpick" id="catpick">${cats.map(c => `<label class="check"><input type="checkbox" name="catIds" value="${c.id}" ${ids.includes(c.id) ? 'checked' : ''}> ${esc(c.name)}</label>`).join('')}</div>
     </details>` : ''}
     <details class="card opt"><summary><span class="sumt">${ic('note')} 備註</span><small id="sum-note"></small></summary>
-      <textarea name="note" class="autogrow" placeholder="其他補充資訊">${esc(s.note || '')}</textarea></details>`;
+      <textarea name="note" class="autogrow">${esc(s.note || '')}</textarea></details>`;
 };
 const catIdsOf = (fd, s) => fd.get('catScope') == null ? (s.catIds || []) : fd.get('catScope') === 'some' ? fd.getAll('catIds') : [];
 // 日期欄：整列寬、可以清除（iPhone 的日期欄自己清不掉）
@@ -1098,7 +1098,7 @@ function updSums(f) {
   }
   if ($('#sum-buy')) {
     const price = numOf(v('price')), qty = numOf(v('qtyBought')), u = v('unit');
-    put('sum-buy', [v('date') ? sDate(v('date')) : '', price != null ? `$${fmtNum(price)}` : '', v('store')].filter(Boolean).join(' · ') || '未填寫');
+    put('sum-buy', [v('date') ? sDate(v('date')) : '', price != null ? `$${fmtNum(price)}` : '', v('store')].filter(Boolean).join(' · ') || '無');
     $('#unitp').textContent = price != null && qty > 0 ? `$${fmtNum(Math.round(price / qty * 10) / 10)} / ${u || '個'}` : '無';   // v472 算不出來寫「無」
   }
   if ($('#sum-who')) {
@@ -1107,7 +1107,7 @@ function updSums(f) {
     const names = $$('input[name=catIds]:checked', f).map(i => i.parentElement.textContent.trim());
     put('sum-who', some && names.length ? names.join('、') : '所有貓咪共用');
   }
-  if ($('#sum-note')) { const n = v('note'); put('sum-note', n ? (n.length > 16 ? n.slice(0, 16) + '…' : n) : '未填寫'); }
+  if ($('#sum-note')) { const n = v('note'); put('sum-note', n ? (n.length > 16 ? n.slice(0, 16) + '…' : n) : '無'); }
 }
 // 商品名稱的範例（依類別）
 // v144 規格（選填）：一包／一罐多重，只有這幾類有；預設單位排第一，其他單位也能點，或自己輸入
@@ -1207,7 +1207,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     <div class="catgrid">${SUPPLY_CATS.map(c => `<label><input type="radio" name="cat" value="${c.k}" ${c.k === s.cat ? 'checked' : ''}><span>${icOf(c.icon)}${c.label}</span></label>`).join('')}</div>
     <div class="flabel">商品資訊</div>
     <div class="card">
-      ${photoPick(photo, s.icon || supplyCat(s.cat).icon, `<div class="sgwrap"><input type="search" name="sup_brand" value="${esc(s.brand || '')}" placeholder="品牌（選填）" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="next"><div class="sugg" id="sg-brand" hidden></div></div>
+      ${photoPick(photo, s.icon || supplyCat(s.cat).icon, `<div class="sgwrap"><input type="search" name="sup_brand" value="${esc(s.brand || '')}" placeholder="品牌" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="next"><div class="sugg" id="sg-brand" hidden></div></div>
         <div class="sgwrap" style="margin-top:6px"><input type="search" name="sup_item" required value="${esc(s.name)}" placeholder="${namePH(s.cat)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"><div class="sugg" id="sg-name" hidden></div></div>`)}
       <div id="specrow" class="specrow">
         <div class="spechd">規格<small>（選填）</small><button type="button" class="linkbtn small" id="specedit" style="margin-left:auto">編輯單位</button></div>
@@ -1216,7 +1216,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
         <div class="specchips" id="specchips"></div>
       </div>
       <div class="tagrow">
-        <div class="spechd tghd"><span>標籤<small>同品牌同商品會一起套用</small></span><a class="linkbtn small" href="#/supplies/names?from=${encodeURIComponent(location.hash)}">管理</a></div>
+        <div class="spechd tghd"><span>標籤</span><a class="linkbtn small" href="#/supplies/names?from=${encodeURIComponent(location.hash)}">管理</a></div>
         <div class="tagpick" id="tagpick"></div>
         <div class="tagadd" id="tagadd" hidden><input id="tagnew" maxlength="12" placeholder="新標籤名稱" autocomplete="off"><button type="button" class="btn sm" id="tagcancel">取消</button><button type="button" class="btn sm primary" id="tagok">加入</button></div>
       </div>
@@ -1234,10 +1234,10 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     <div class="flabel">補貨提醒</div>
     <div class="card lowpick">
       <label class="lopt"><input type="radio" name="lowBy" value="cat" ${lowBy === 'cat' ? 'checked' : ''}><div><b>依類別提醒</b>
-        <div class="muted small"><span id="catlbl"></span>不分品牌加起來算</div>
+        <div class="muted small"><span id="catlbl"></span>不分品牌加總</div>
         <div class="frow lowset" data-for="cat"><span>提醒門檻</span>${stepperHTML('catLow', initCatLow, s.unit, { label: '類別提醒門檻', ph: '不提醒' })}</div></div></label>
       <label class="lopt"><input type="radio" name="lowBy" value="brand" ${lowBy === 'brand' ? 'checked' : ''}><div><b>依品牌提醒</b>
-        <div class="muted small">同品牌的<span class="catlbl2"></span>加起來算（不同類別分開算）</div>
+        <div class="muted small">同品牌的<span class="catlbl2"></span>加總</div>
         <div class="frow lowset" data-for="brand"><span>提醒門檻</span>${stepperHTML('brandLow', s.brand && String(s.brand).trim() ? brandLowFor(brandKey(s.cat, s.brand)) : numOrNull(s.lowAt), s.unit, { label: '品牌提醒門檻', ph: '不提醒' })}</div></div></label>
       <label class="lopt"><input type="radio" name="lowBy" value="item" ${lowBy === 'item' ? 'checked' : ''}><div><b>依單品提醒</b>
         <div class="muted small">只算這一款</div>
@@ -1268,7 +1268,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     ${catsNoteHTML(s, cats)}
 
     ${isNew ? '' : `${s.expiry ? `<div class="btnrow"><button type="button" class="btn tint" id="ics">${ic('calendar')} 最早到期日加入行事曆</button></div>` : ''}
-      ${delBtnHTML('刪除這個品項', 'id="del"')}`}
+      ${delBtnHTML('刪除這個用品', 'id="del"')}`}
     <div class="savebar"><span id="savehint"></span><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary" id="savebtn">儲存</button></div></div>
   </form>`, { title: isNew ? '新增用品' : '編輯用品', back: '#/supplies' });
 
@@ -1294,7 +1294,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     // v377 單位選單固定在最上面一列（使用者從預覽選 A），每一批數量後面都顯示單位文字
     if (!$('#uhome').contains($('#uwrap'))) $('#uhome').appendChild($('#uwrap'));
     rows.forEach(x => { x.r.querySelector('.uslot').textContent = unit; });
-    $('#badd').textContent = rows.length < 2 ? '＋ 再加一批（不同效期）' : '＋ 再加一批';
+    $('#badd').textContent = '＋ 再加一批';
     $('#btotal').hidden = rows.length < 2;
     $('#btot').textContent = `${fmtNum(rows.reduce((n, x) => n + (x.qty > 0 ? x.qty : 0), 0))} ${unit}`;
   };
@@ -1706,7 +1706,7 @@ function openSupCatSheet(c, cnt) {
   ov.className = 'sheet-ov';
   ov.innerHTML = `<form class="sheet scsheet" role="dialog" aria-label="${isNew ? '新增類別' : '編輯類別'}"><div class="grab"></div>
     <h2 style="margin:0 0 12px">${isNew ? '新增類別' : '編輯類別'}</h2>
-    <div class="scg"><span class="scl">圖案</span><div class="scicrow"><button type="button" class="scic" id="scic" aria-label="更換圖案">${icOf(cur.icon)}</button><span class="muted small">點一下可更換圖案，或用照片、檔案</span></div>
+    <div class="scg"><span class="scl">圖案</span><div class="scicrow"><button type="button" class="scic" id="scic" aria-label="更換圖案">${icOf(cur.icon)}</button></div>
       <label class="scl" for="sc_lbl">名&#8203;稱</label><input id="sc_lbl" name="label" value="${esc(cur.label)}" maxlength="12" placeholder="例如：玩具" required autocomplete="off">
       <label class="scl" for="sc_unit">預設單位</label><input id="sc_unit" name="unit" value="${esc(cur.unit)}" maxlength="6" placeholder="個" autocomplete="off"></div>
     <p class="muted small" style="margin:8px 0 0">只影響之後新增的用品</p>

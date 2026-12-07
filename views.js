@@ -26,7 +26,7 @@ async function viewHome(q = new URLSearchParams()) {
   const since = dbx.lastBackupAt || (dbx.connectedAt ? Date.parse(dbx.connectedAt) : 0);
   const stale = dbx.refresh && since && Date.now() - since > 7 * 864e5 && (+localStorage.getItem('catlab-changed') || 0) > (dbx.lastBackupAt || 0);
   const dbxMsg = !dbx.refresh ? '' : dbx.error ? ['Dropbox 備份出了問題', dbx.error] : dbx.notice ? ['Dropbox 已另外保留一份備份', dbx.notice]
-    : stale ? ['Dropbox 已經很久沒有備份', `上次成功備份是 ${dbx.lastBackupAt ? agoTxt(dbx.lastBackupAt) : '還沒有'}，之後的資料還沒備份。到設定 →「Dropbox 自動備份」按「立即備份」。`] : '';
+    : stale ? ['Dropbox 已經很久沒有備份', `上次成功備份是 ${dbx.lastBackupAt ? agoTxt(dbx.lastBackupAt) : '無'}，之後的資料還沒備份。到設定 →「自動備份」按「立即備份」。`] : '';
   const dbxCard = dbxMsg ? `<a class="card alertcard" href="#/settings/backup"><b>${ic('cloud', 'ic-s')} ${dbxMsg[0]}</b><div class="muted small">${esc(dbxMsg[1])}　點這裡處理 ›</div></a>` : '';
   const al = await supplyAlerts();
   const alertCard = al.bad.length || al.warn.length ? `<a class="card alertcard alertrow" href="#/supplies">
@@ -75,9 +75,9 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     <div class="field"><span>性別<em class="opt">選填</em></span>${pillsHTML('gender', [['公', '公'], ['母', '母']], sexG)}</div>
     <div class="field"><span>結紮<em class="opt">選填</em></span>${pillsHTML('neut', [['yes', '已結紮'], ['no', '未結紮']], sexG ? (sexN ? 'yes' : 'no') : '')}
       <small class="muted" id="neuthint" ${sexG ? 'hidden' : ''}>先選性別</small></div>
-    <label class="field"><span>品種<em class="opt">選填</em></span><input name="breed" id="breed" value="${esc(c.breed)}" placeholder="點下面選，或自己輸入" autocomplete="off"></label>
+    <label class="field"><span>品種<em class="opt">選填</em></span><input name="breed" id="breed" value="${esc(c.breed)}" autocomplete="off"></label>
     <div class="breedchips" id="breeds">${breeds.map(b => `<button type="button" data-b="${esc(b)}" class="${b === c.breed ? 'on' : ''}">${esc(b)}</button>`).join('')}</div>
-    <label class="field"><span>晶片號碼<em class="opt">選填</em></span><input name="chip" inputmode="numeric" autocomplete="off" value="${esc(c.chip || '')}" placeholder="通常是 15 位數字"></label>
+    <label class="field"><span>晶片號碼<em class="opt">選填</em></span><input name="chip" inputmode="numeric" autocomplete="off" value="${esc(c.chip || '')}"></label>
     <div class="field"><span>血統證明（綠單）<em class="opt">選填</em></span>${pillsHTML('pedigree', [['yes', '有'], ['no', '沒有']], c.pedigree || '')}</div>
     <div id="pedbox" ${c.pedigree === 'yes' ? '' : 'hidden'}>
       <label class="field"><span>登記協會<em class="opt">選填</em></span><select name="pedOrg">${['', 'CFA', 'TICA', 'WCF', 'FIFe', 'ACFA', '其他'].map(o => `<option value="${o}" ${o === (c.pedOrg || '') ? 'selected' : ''}>${o || '未填'}</option>`).join('')}</select></label>
@@ -92,7 +92,7 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     <label class="field"><span>健康檢查間隔<em class="opt">選填</em></span><select name="checkupMonths">
       ${CHECKUP_OPTS.map(([v, l]) => `<option value="${v}" ${String(c.checkupMonths || '') === v ? 'selected' : ''}>${l}</option>`).join('')}
     </select></label>
-    <label class="field"><span>備註<em class="opt">選填</em></span><textarea name="note" class="autogrow" placeholder="病史、用藥等">${esc(c.note)}</textarea></label>
+    <label class="field"><span>備註<em class="opt">選填</em></span><textarea name="note" class="autogrow">${esc(c.note)}</textarea></label>
     </div>
     ${id ? delBtnHTML('刪除這隻貓和所有資料', 'id="del"') : ''}
     <div class="savebar"><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary">儲存</button></div></div>
@@ -294,7 +294,7 @@ async function viewCatInfo(id) {
       + kv('健康檢查間隔', checkupTxt(c.checkupMonths))
       + `<a class="setkv" href="#/cat/${c.id}/reminders">${kvi('自訂提醒', rems.length ? esc(rems.map(r => r.name).join('、')) : '', chevR)}</a>`)}
     ${c.note ? `<div class="sethd">備註</div><div class="setlist setpad infonote">${esc(c.note)}</div>` : ''}
-    ${sec('疾病史（整理自看診紀錄）', histAll.map(h => `<a class="setkv" href="#/event/${h.id}?from=${encodeURIComponent(location.hash)}">${kvi(h.date ? fmtDate(h.date) : '未填日期', esc(h.text), chevR)}</a>`).join(''))}</div>`,
+    ${sec('疾病史', histAll.map(h => `<a class="setkv" href="#/event/${h.id}?from=${encodeURIComponent(location.hash)}">${kvi(h.date ? fmtDate(h.date) : '未填日期', esc(h.text), chevR)}</a>`).join(''))}</div>`,
     { title: '基本資料', back: catURL(c.id), action: { href: `#/cat/${c.id}/edit?from=info`, label: '編輯', icon: 'pencil' } });
   const cp = $('#chipcopy'); if (cp) cp.onclick = async () => {
     try { await navigator.clipboard.writeText(c.chip); toast('已複製晶片號碼'); } catch { prompt('長按複製晶片號碼', c.chip); }
@@ -344,7 +344,7 @@ async function tabOverview(ctx) {
       return `<span class="chip flag-${f}" data-gloss="${esc(i.key)}">${esc(i.abbr)} ${esc(last.values[i.key])}${flagMark(f)}${d ? `<small>${d}</small>` : ''}</span>`;
     }).join('')}</div></div>`;
     else h += ovLine('最近一次檢驗沒有需注意的項目');   // v410 打開了就一定看得到這一區
-  } else h += ovLine('還沒有檢驗報告');
+  } else h += ovLine('還沒有檢查報告');
   put('attn');
   // ② 今日紀錄：點一下直接開快速記錄
   const todays = events.filter(e => e.date === t0);
@@ -353,7 +353,7 @@ async function tabOverview(ctx) {
       const t = todayTypeOf(k), list = todays.filter(e => todayMatch(k, e)).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
       const lt = list.length ? list[list.length - 1].time : '';
       return `<button type="button" class="tday ${list.length ? 'has' : ''}" data-logadd="${k}" data-cat="${cat.id}"><span class="evi">${icOf(t.icon)}</span>
-        <b>${t.label}</b><small>${list.length ? `${list.length} 次${lt ? ' · ' + lt : ''}` : '尚未紀錄'}</small></button>`;
+        <b>${t.label}</b><small>${list.length ? `${list.length} 次${lt ? ' · ' + lt : ''}` : '尚未記錄'}</small></button>`;
     }).join('')}</div>`;
   put('today');
   // ③ 近期事項（v304 由「近期照護事項」改名）：下次血檢、疫苗／驅蟲、用品的定期照護（適用這隻貓或沒指定貓的）。每一項都有「已完成」，可以提早做

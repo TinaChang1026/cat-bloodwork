@@ -120,9 +120,9 @@ async function paddleCanvas(canvas, model) {
 }
 // 辨識引擎：預設 PaddleOCR small；下載或執行失敗時依序改用 tiny、Tesseract
 const OCR_ENGINES = {
-  p6s: '高準確（PaddleOCR v6 small，第一次下載約 70 MB）',
-  p6t: '快速（PaddleOCR v6 tiny，第一次下載約 45 MB）',
-  tess: '舊版（Tesseract，準確率較低）',
+  p6s: '高準確 · 下載約 70 MB',
+  p6t: '快速 · 下載約 45 MB',
+  tess: '舊版 · 準確率較低',
 };
 let ocrEngine = 'p6s', _usedEngine = '', _lowMem = false, _ocrErrs = [];   // _ocrErrs：這次各引擎失敗的原因（顯示在確認結果，方便找問題）   // _lowMem：省記憶體模式（v195，App 被系統關掉後重試用）
 async function ocrWithFallback(canvas, mode) {

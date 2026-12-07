@@ -4,7 +4,7 @@
 /* ================= 事件表單 ================= */
 // 各類型的欄位名稱（看診的備註＝診斷紀錄）
 const EV_FIELDS = {
-  visit: ['事由', '例如：門診、回診、健康檢查', '其他內容', '檢查結果、處置、用藥、醫囑…'],
+  visit: ['事由', '例如：門診、回診、健康檢查', '其他內容', ''],
   treatment: ['清潔項目', '例如：清耳朵、擦眼睛', '清潔內容', '處理內容、貓咪反應等'],
   med: ['藥名', '例如：止吐藥', '用法與說明', '劑量、次數、療程天數（依獸醫處方）…'],
   symptom: ['症狀', '例如：嘔吐、食慾變差', '症狀描述', '什麼時候開始、次數、樣子…'],
@@ -52,7 +52,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     </div>
     <div id="vbox" hidden>
       <div class="sethd">本次看診</div><div class="card vsec"><div id="vdate"></div>
-        <label class="field"><span>說明<small class="opt">選填</small></span><textarea name="vdesc" class="autogrow" placeholder="看診原因、診斷結果、醫師說明等"></textarea></label>
+        <label class="field"><span>說明<small class="opt">選填</small></span><textarea name="vdesc" class="autogrow"></textarea></label>
         <div class="grid2"><label class="field"><span>費用（元）<small class="opt">選填</small></span><input name="vcost" inputmode="numeric" value="${e.cost ?? ''}"></label>
         <label class="field"><span>下次回診<small class="opt">選填</small></span><input name="vnext" type="date" value="${esc(e.nextVisit || '')}"></label></div></div>
       <div class="sethd">疾病史<small class="opt">選填</small></div><div class="card vsec">
@@ -415,10 +415,10 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   }).join('');
 
   const extrasCard = `<div class="card" id="excard">
-      <h3>其他項目 <span class="muted small" style="font-weight:400;-webkit-text-stroke-width:0">例如 PCR、快篩、尿檢</span></h3>
+      <h3>其他項目</h3>
       <div id="exlist"></div>
       <div class="btnrow" style="margin-top:8px"><button type="button" class="btn sm tint" id="exadd">＋ 新增一項</button></div>
-      <details class="expick"><summary class="muted small">常見 PCR／快篩項目（點選加入）</summary>
+      <details class="expick"><summary class="muted small">常見 PCR／快篩項目</summary>
         <div class="chips">${PATHOGENS.filter(p => !p.item).map(p => `<button type="button" class="chipbtn" data-pn="${esc(p.name)}">${esc(p.name)}</button>`).join('')}</div></details>
     </div>
     <datalist id="pathlist">${PATHOGENS.map(p => `<option value="${esc(p.name)}">`).join('')}</datalist>
@@ -438,7 +438,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       <div id="prog" hidden></div>
       <div class="sethd">其他新增方式</div>
       <div class="olist">
-        ${orow('hospital', '匯入醫院 PDF', '醫院提供的檢驗報告、門診病歷，可一次匯入多份', `href="#/import?cat=${encodeURIComponent(r.catId)}"`, 'a')}</a>
+        ${orow('hospital', '匯入醫院 PDF', '檢驗報告、門診病歷', `href="#/import?cat=${encodeURIComponent(r.catId)}"`, 'a')}</a>
         ${orow('paste', '貼上報告文字', '照片的「原況文字」拷貝後貼上', 'data-other="paste"')}</button>
         <div class="opane" data-pane="paste" hidden>
           <div class="hint">照片 →「原況文字」→ 拷貝後貼上。</div>
@@ -470,9 +470,9 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       <div id="status" class="note" hidden></div>
       <div class="card">
         <label class="field" id="datef" style="margin-top:0"><span>檢驗日期 *</span><input name="date" type="date" required value="${esc(r.date)}"><small class="dwarn" hidden>沒有讀到報告日期，請確認</small></label>
-        <label class="field"><span>醫\u200b院／檢驗\u200b所<small class="opt">選填</small></span><input name="rep_lab" data-hist="clinic" value="${esc(r.clinic)}" placeholder="點一下可以選之前填過的"></label>
-        <label class="field" id="titlef"><span>報告名稱（選填）</span><input name="title" data-hist="repTitle" value="${esc(id ? repName(r) : (r.title || ''))}" placeholder="例如：MVB 血液寄生蟲 PCR"></label>
-        <label class="field"><span>備註（醫生說明、症狀、用藥）</span><textarea name="note" class="autogrow">${esc(r.note)}</textarea></label>
+        <label class="field"><span>醫\u200b院／檢驗\u200b所<small class="opt">選填</small></span><input name="rep_lab" data-hist="clinic" value="${esc(r.clinic)}"></label>
+        <label class="field" id="titlef"><span>報告名稱<small class="opt">選填</small></span><input name="title" data-hist="repTitle" value="${esc(id ? repName(r) : (r.title || ''))}"></label>
+        <label class="field"><span>備註<small class="opt">選填</small></span><textarea name="note" class="autogrow">${esc(r.note)}</textarea></label>
       </div>
       <div class="card"><h3>原始報告</h3><div class="photos" id="phs"></div><div class="muted small" id="phnone">沒有附件</div></div>
       <div id="exTop"></div>
@@ -500,7 +500,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       <input class="exn" data-hist="exName" value="${esc(x.name)}" placeholder="項目名稱" aria-label="項目名稱">
       <input class="exr" list="resopts" value="${esc(x.result)}" placeholder="結果" aria-label="結果">
       <button type="button" class="del" aria-label="刪除">✕</button>
-      <input class="exd" value="${esc(x.detail || '')}" placeholder="說明（選填），例如 Ct >35、病原量" aria-label="說明">
+      <input class="exd" value="${esc(x.detail || '')}" placeholder="說明" aria-label="說明">
     </div>`;
   const drawExtras = () => {
     $('#exlist').innerHTML = extras.length ? extras.map(exRow).join('') : '<div class="muted small">還沒有項目</div>';
