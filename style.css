@@ -3461,3 +3461,6 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 #optopen .opc > .frow { border-top: 1px solid var(--line); }
 #optopen .opc > .frow.daterow { border-top: 0; }
 #optopen #oplist:not(:empty) + .opadd { border-top: 1px solid var(--line); }
+
+/* v518 使用者說庫存類別標題（飼料｜共 6 項）太高：57px → 44px（和其他列同高），提醒頁的分組標題（定期事項｜共 N 項）一起改 */
+.sgcard.sgrp > .sghd, .caregrp .cghd { padding: 0 16px; min-height: 44px; box-sizing: border-box; align-items: center; }
