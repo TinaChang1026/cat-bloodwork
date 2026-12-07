@@ -2,17 +2,22 @@
 /* v492 預覽：定期事項完成面板（換砂）重新設計（只在 demo.html?pv=cdone 載入，正式 app 不載入）。
    共同：拿掉「下次」、貓咪和用品分類兩個下拉放同一行（像庫存頁上方的「全部類別 ▾」「全部品牌 ▾」），
    這一類有庫存的品項全部列出來用勾選，勾了才扣；預設扣效期最短的那一批，可以改成別批。
-   A＝一列一個品項，勾了右邊出現 − N ＋，名稱下面「效期 2027/04/06 ▾」可以改批次。
+   A1–A4（v494 使用者要求以 A 為基礎改效期寫法、試白色卡片）。A＝一列一個品項，勾了右邊出現 − N ＋，名稱下面「效期 2027/04/06 ▾」可以改批次。
    B＝勾了往下展開兩列：效期（下拉）、數量（− N ＋）。
    C＝每一批一列（品項當小標題），直接勾要扣哪一批。
    只改畫面，按儲存只會跳提示，不改資料。 */
 (() => {
   const wait = ms => new Promise(r => setTimeout(r, ms));
-  const VERS = [['0', '目前'], ['A', 'A'], ['B', 'B'], ['C', 'C']];
+  const VERS = [['0', '目前'], ['A', 'A（上次看的）'], ['A1', 'A1 灰底＋效期框'], ['A2', 'A2 白卡分開＋效期框'], ['A3', 'A3 白色大卡＋效期框'], ['A4', 'A4 白卡分開＋效期一般字'], ['B', 'B'], ['C', 'C']];
+  const AV = v => /^A/.test(v);
   const NOTE = {
     A: 'A：一列一個品項，勾了下面出現「效期 ▾」和 − N ＋（效期點開可以改成別批）',
     B: 'B：勾了往下展開「效期」「數量」兩列',
     C: 'C：每一批一列，直接勾要扣哪一批（品項當小標題）',
+    A1: 'A1：灰底清單；效期改成和 − N ＋ 一樣高的框（▾ 可以換批），框從勾選框左邊開始',
+    A2: 'A2：面板底色淺灰，每個品項一張白色卡片；效期框',
+    A3: 'A3：面板底色淺灰，一張白色大卡＋細分隔線（像庫存列表）；效期框',
+    A4: 'A4：白卡分開；效期用一般大小的黑字＋灰色 ▾（沒有框、不是藍色），和勾選框左邊對齊',
   };
   let V = 'A';
   const st = document.createElement('style'); document.head.append(st);
@@ -20,6 +25,28 @@
   .pvbar{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);z-index:99999;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;
     padding:6px;border-radius:14px;background:rgba(30,30,32,.88);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 6px 24px rgba(0,0,0,.25);color:#fff;font-size:14px}
   .pvbar .vs{display:grid;grid-template-columns:repeat(4,52px);gap:4px}
+  .pvbar select{height:36px;border-radius:10px;border:0;background:#fff;color:#1b64be;font-size:15px;font-weight:500;padding:0 10px;min-width:0;width:100%}
+  .pvbar.sel{grid-template-columns:auto minmax(0,1fr)}
+  /* A1–A4：效期框（和加減格同高 44），框占 勾選＋名稱 兩欄 */
+  .pvd .xr2.bx{grid-template-columns:minmax(0,1fr) 124px 28px;column-gap:8px;padding:0 0 12px;margin-top:-4px}
+  .pvd .xbx{position:relative;display:flex;align-items:center;justify-content:space-between;gap:4px;height:44px;padding:0 10px 0 12px;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:15px;color:var(--text);min-width:0;white-space:nowrap;overflow:hidden}
+  .pvd .xbx .ic{width:16px;height:16px;color:var(--text-2);flex:none}
+  .pvd .xbx small{font-size:13px;color:var(--text-2);margin-right:4px}
+  .pvd .xbx select{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;padding:0;border:0}
+  .pvd .xbx.one{justify-content:flex-start}
+  .pvd.w2 .xlist .xbx, .pvd.w3 .xlist .xbx{background:var(--surface-2);border-color:transparent}
+  /* A4：效期一般字 */
+  .pvd .xet{position:relative;display:inline-flex;align-items:center;gap:4px;font-size:15px;color:var(--text);min-width:0;white-space:nowrap;height:44px}
+  .pvd .xet .ic{width:16px;height:16px;color:var(--text-2)}
+  .pvd .xet select{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;padding:0;border:0}
+  /* 白卡：面板底色淺灰 */
+  .pvd.w2, .pvd.w3{background:var(--bg)}
+  .pvd.w2 .xpill, .pvd.w3 .xpill{background:var(--surface)}
+  .pvd.w2 .xlist{background:none;padding:0;display:flex;flex-direction:column;gap:10px}
+  .pvd.w2 .xit{background:var(--surface);border-radius:14px;padding:0 12px}
+  .pvd.w2 .xit + .xit{border-top:0}
+  .pvd.w3 .xlist{background:var(--surface)}
+  .pvd.w2 .xst button, .pvd.w3 .xst button{background:var(--surface-2)}
   .pvbar .vs button{height:36px;border-radius:10px;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:14px;font-weight:500}
   .pvbar .vs button.on{background:#fff;color:#1b64be}
   .pvbar > span{padding-left:8px}
@@ -93,10 +120,11 @@
     if (V === '0') { openCareDone(s, () => {}); return; }
     const cats = sortCats(await dbAll('cats'));
     // 狀態：每個品項 勾了沒、數量、扣哪一批（預設效期最短）
-    const sel = {}; ITEMS.forEach(x => { sel[x.id] = { on: x.id === 'cd1', q: 1, b: x.batches[0].id }; });
+    const sel = {}; ITEMS.forEach(x => { sel[x.id] = { on: x.id !== 'cd3' || V !== 'A', q: 1, b: x.batches[0].id }; });
     if (V === 'C') { ITEMS.forEach(x => x.batches.forEach(b => { sel[x.id + b.id] = { on: x.id === 'cd1' && b === x.batches[0], q: 1 }; })); }
     const ov = document.createElement('div'); ov.className = 'sheet-ov';
-    ov.innerHTML = `<form class="sheet pvd cdone" role="dialog" onsubmit="return false"><div class="grab"></div>
+    const wc = V === 'A2' || V === 'A4' ? 'w2' : V === 'A3' ? 'w3' : '';
+    ov.innerHTML = `<form class="sheet pvd cdone ${wc}" role="dialog" onsubmit="return false"><div class="grab"></div>
       <h2 style="margin:0 0 4px">${esc(s.name)} · 完成</h2>
       <div class="xrow"><span>日期</span><input type="date" value="${T}" max="${T}"></div>
       <div class="xpills">
@@ -119,6 +147,13 @@
         return `<div class="xit xa ${v.on ? '' : 'off'}" data-i="${x.id}"><div class="xr"><input type="checkbox" ${v.on ? 'checked' : ''} aria-label="${esc(nm(x))}">
           <div class="xn"><b>${esc(nm(x))}</b>${v.on ? '' : `<small>庫存 ${tot} 包 · 最早 ${sDate(x.batches[0].expiry)}</small>`}</div></div>
           ${v.on ? `<div class="xr2"><span></span>${x.batches.length > 1 ? `<span class="xexp">效期 ${sDate(b.expiry)}${ic('chev', 'ic-s')}<select aria-label="扣哪一批">${x.batches.map(y => bOpt(x, y, y.id === v.b)).join('')}</select></span>` : `<span class="muted small">效期 ${sDate(b.expiry)}</span>`}${step(v.q)}<span class="xu">包</span></div>` : ''}</div>`; }).join('')}</div>`;
+      if (AV(V) && V !== 'A') box.innerHTML = `<div class="xlist">${ITEMS.map(x => { const v = sel[x.id], b = x.batches.find(y => y.id === v.b), tot = x.batches.reduce((t, y) => t + y.qty, 0), many = x.batches.length > 1;
+        const pick = many ? `<select aria-label="扣哪一批">${x.batches.map(y => bOpt(x, y, y.id === v.b)).join('')}</select>` : '';
+        const exp = V === 'A4' ? `<span class="xet">效期 ${sDate(b.expiry)}${many ? ic('chev', 'ic-s') + pick : ''}</span>`
+          : `<span class="xbx ${many ? '' : 'one'}"><span><small>效期</small>${sDate(b.expiry)}</span>${many ? ic('chev', 'ic-s') + pick : ''}</span>`;
+        return `<div class="xit xa ${v.on ? '' : 'off'}" data-i="${x.id}"><div class="xr"><input type="checkbox" ${v.on ? 'checked' : ''} aria-label="${esc(nm(x))}">
+          <div class="xn"><b>${esc(nm(x))}</b>${v.on ? '' : `<small>庫存 ${tot} 包 · 最早 ${sDate(x.batches[0].expiry)}</small>`}</div></div>
+          ${v.on ? `<div class="xr2 bx ${V === 'A4' ? 'tx' : ''}">${exp}${step(v.q)}<span class="xu">包</span></div>` : ''}</div>`; }).join('')}</div>`;
       if (V === 'B') box.innerHTML = `<div class="xlist">${ITEMS.map(x => { const v = sel[x.id], tot = x.batches.reduce((t, y) => t + y.qty, 0);
         return `<div class="xit" data-i="${x.id}"><div class="xr" style="grid-template-columns:28px minmax(0,1fr)"><input type="checkbox" ${v.on ? 'checked' : ''} aria-label="${esc(nm(x))}">
           <div class="xn"><b>${esc(nm(x))}</b><small>庫存 ${tot} 包 · 最早 ${sDate(x.batches[0].expiry)}</small></div></div>
@@ -142,10 +177,11 @@
     const n = document.createElement('div'); n.className = 'pvnote'; n.textContent = NOTE[V]; document.body.append(n);
   }
   const bar = document.createElement('div'); bar.className = 'pvbar';
-  bar.innerHTML = `<span>換砂完成面板</span><div class="vs">${VERS.map(([k, l]) => `<button type="button" data-v="${k}">${l}</button>`).join('')}</div>`;
+  bar.className = 'pvbar sel';
+  bar.innerHTML = `<span>換砂完成面板</span><select aria-label="版本">${VERS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>`;
   document.body.append(bar);
-  const mark = () => bar.querySelectorAll('.vs button').forEach(b => b.classList.toggle('on', b.dataset.v === V));
-  bar.querySelectorAll('.vs button').forEach(b => b.onclick = () => { V = b.dataset.v; mark(); show(); });
+  const mark = () => { bar.querySelector('select').value = V; };
+  bar.querySelector('select').onchange = e => { V = e.target.value; show(); };
   const q = new URLSearchParams(window.CATLAB_Q || location.search);
   if (VERS.some(x => x[0] === q.get('v'))) V = q.get('v');
   mark(); setTimeout(async () => { await seed(); show(); }, 1500);
