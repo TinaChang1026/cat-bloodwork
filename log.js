@@ -246,6 +246,7 @@ async function iconImgOf(file) {
 const usesSheet = e => !e.isRange && ['temp', 'bp', 'train', 'shave', 'diet', 'water', 'stool', 'urine', 'symptom', 'med', 'supp', 'treatment', 'proc', 'scoop', 'nail', 'teeth', 'bath', 'custom', 'other', 'vaccine', 'deworm'].includes(e.type);
 
 /* ---------- 快速記錄面板 ---------- */
+let LOG_OPTMODE = false;   // v530 選項編輯模式（右上角按鈕）：便便／尿尿切換、改完選項重畫面板時保留，關掉面板就結束
 async function openLogSheet({ catId, type = 'diet', date, existing, preset, instant, tabX } = {}) {
   let toilet = false; if (type === 'toilet') { type = 'stool'; toilet = true; }   // v385 上廁所：上方切換便便／尿尿   // instant、tabX：從體重面板換過來時不播放滑入動畫、標籤列停在同一個位置（v316）
   if (type === 'weight') return openWeightSheet(catId, null, true, { date, instant, tabX });   // v528 和其他日常紀錄一樣，存完留在原頁（原本跳到分析 → 體重）
@@ -261,8 +262,8 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
   // v321 上方類型標籤只列同一組（日常／醫療）；異常只有一種，不顯示標籤；看診用完整表單
   const grp = evGroup(e.type) === 'legacy' ? 'daily' : evGroup(e.type);
   const types = grp === 'abn' ? [] : shownEvTypes(e.type).filter(t => (t.k !== 'weight' || !existing) && t.k !== 'visit' && (t.g === grp || t.k === e.type));
-  ov.innerHTML = `<form class="sheet" role="dialog" aria-label="新增紀錄">
-    <div class="fphd"><button type="button" class="fpback" data-a="cancel" aria-label="返回">${ic('back')}</button><h1 class="fph">${existing ? '編輯' : '新增'}${grp === 'abn' ? '異常' : esc(e.type === 'custom' && (preset?.title || e.title) ? (preset?.title || e.title) : evType(toilet && !existing ? 'toilet' : e.type).label)}紀錄</h1></div>
+  ov.innerHTML = `<form class="sheet${LOG_OPTMODE ? ' optmode' : ''}" role="dialog" aria-label="新增紀錄">
+    <div class="fphd"><button type="button" class="fpback" data-a="cancel" aria-label="返回">${ic('back')}</button><h1 class="fph">${existing ? '編輯' : '新增'}${grp === 'abn' ? '異常' : esc(e.type === 'custom' && (preset?.title || e.title) ? (preset?.title || e.title) : evType(toilet && !existing ? 'toilet' : e.type).label)}紀錄</h1><button type="button" class="fptune${LOG_OPTMODE ? ' emon' : ''}" data-a="optmode" aria-label="${LOG_OPTMODE ? '結束編輯選項' : '編輯選項'}">${ic('tune')}</button></div>
     <div class="card fpcard">
     ${cats.length > 1 ? `<div class="sheetcats">${cats.map(c => `<button type="button" data-cat="${c.id}" class="${c.id === e.catId ? 'on' : ''}">${avatarHTML(c, 42)}<span>${esc(c.name)}</span></button>`).join('')}</div>` : ''}
     ${toilet && !existing ? `<div class="seg segc toiseg">${['stool', 'urine'].map(k => `<button type="button" data-toi="${k}" class="${k === e.type ? 'on' : ''}">${icOf(evType(k).icon, 'ic-s')} ${esc(evType(k).label)}</button>`).join('')}</div>` : ''}
@@ -285,7 +286,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
   else requestAnimationFrame(() => ov.classList.add('on'));
   const tab0 = $('.ltabs .on', ov); if (tab0) $('.ltabs', ov).scrollLeft = tabX != null ? tabX : tab0.offsetLeft - 60;
   const f = $('form', ov), el = n => f.elements.namedItem(n);
-  const close = () => { ov.classList.remove('on'); document.body.classList.remove('noscroll'); setTimeout(() => ov.remove(), 220); };
+  const close = () => { LOG_OPTMODE = false; ov.classList.remove('on'); document.body.classList.remove('noscroll'); setTimeout(() => ov.remove(), 220); };
   const media = mediaField($('#lmedia', ov), existing ? await dbByIdx('photos', 'reportId', e.id) : [], e.id);
 
   wireTimeField(f);
@@ -442,6 +443,11 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
       ov.remove(); document.body.classList.remove('noscroll');
       toast(`改用${evType(to[0]).label}紀錄`);
       return openLogSheet({ catId: e.catId, type: to[0], date: e.date, preset: { tags: to[1] }, instant: true });
+    }
+    if (a === 'optmode') {   // v530 使用者要求：每組選項的藍色「編輯」收起來，改由右上角按鈕切換編輯模式（和主選單右上角同一個圖示）
+      LOG_OPTMODE = !LOG_OPTMODE; const fm = ev.target.closest('form'), b = ev.target.closest('[data-a]');
+      fm.classList.toggle('optmode', LOG_OPTMODE); b.classList.toggle('emon', LOG_OPTMODE); b.setAttribute('aria-label', LOG_OPTMODE ? '結束編輯選項' : '編輯選項');
+      return;
     }
     if (a === 'durunits') { sync(); return openDurUnits(() => drawFields()); }
     if (a === 'optedit') {   // v319 編輯這一組標籤

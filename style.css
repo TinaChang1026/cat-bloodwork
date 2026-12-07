@@ -3486,3 +3486,8 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .mlist .mdsep.today { color: var(--accent-ink); }
 /* v528 年份標題與分組被篩選隱藏時一定不顯示（.yearhead.logdate 的 display:flex 原本蓋掉 hidden，篩近 30 天還看得到空的 2025、2024 年） */
 .yearhead[hidden], .listgrp[hidden], .logdate[hidden] { display: none !important; }
+/* v530 日常紀錄面板右上角「編輯選項」按鈕（和主選單右上角設定按鈕同一個圖示與大小）：平常每組選項旁的藍色「編輯」收起來，按了才出現 */
+.fphd .fptune { width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--accent-ink); display: inline-grid; place-items: center; flex-shrink: 0; border-radius: 999px; margin: 0; }
+.fphd .fptune .ic { width: 25px; height: 25px; }
+.fphd .fptune.emon { background: var(--icon-bg); }
+.sheet:not(.optmode) .optedit[data-a="optedit"], .sheet:not(.optmode) .optedit[data-a="durunits"] { display: none; }
