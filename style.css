@@ -3469,10 +3469,10 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .srow.scard .supmain { min-width: 0; }
 .srow.scard .supname { flex: 1; min-width: 0; }
 .srow.scard .supname > .sbrand, .srow.scard .supname > b, .srow.scard .supname > .muted { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.srow.scard .supname .sbad { display: flex; flex-wrap: nowrap; gap: 6px; min-width: 0; overflow: hidden; }
+.srow.scard .supname .sbad { display: flex; flex-direction: column; align-items: flex-start; flex-wrap: nowrap; gap: 6px; min-width: 0; overflow: hidden; }   /* v522 兩個以上提醒各一行（原本並排會變成「開…」「這款…」看不懂） */
 .srow.scard .supname .sbad > * { min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .srow.scard .supname > .muted .stag { display: inline; padding: 1px 7px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-.srow.scard .supname .sbad > .badge { display: block; }
+.srow.scard .supname .sbad > .badge { display: block; white-space: normal; overflow: visible; text-overflow: clip; }   /* v522 提醒不能被「…」截掉（v519 一起截掉了），太長換第二行 */
 .srow.scard .supname .sbad > .badge svg { vertical-align: -3px; }
 /* v519 同類畫面一起改：使用面板上方品項名稱、補貨面板與定期事項完成面板的標題，太長一樣一行「…」 */
 .usesheet .ushd .usnm { flex: 1; min-width: 0; }

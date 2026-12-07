@@ -63,6 +63,21 @@ function setOpens(s, list) {
   if (list.length) { s.opens = list; s.openedAt = list[0].d; if (list[0].exp != null) s.openedExp = list[0].exp; else delete s.openedExp; }
   else { delete s.opens; s.openedAt = ''; delete s.openedExp; }
 }
+// v522 整理開封的包是哪一批：編輯品項改了某一批的效期（oldKeys→newKeys 同樣批數時照順序對應）、或某一批數量改少，
+// 對不到或超過那一批數量的包，改記在最早到期、還有沒開的那一批（避免卡片上「開封中」放錯批、用完時扣錯批）
+function fixOpenExps(s, oldKeys = []) {
+  const keys = batchGroups(s).map(g => g[0]), cap = new Map(batchGroups(s)), list = opensOf(s);
+  if (!list.length || !keys.length) return;
+  const remap = oldKeys.length === keys.length ? new Map(oldKeys.map((k, i) => [k, keys[i]])) : new Map();
+  const used = new Map(), out = [];
+  for (const o of list) {
+    let e = o.exp ?? keys[0];
+    if (!cap.has(e) && remap.has(e)) e = remap.get(e);
+    if (!cap.has(e) || (used.get(e) || 0) >= cap.get(e)) e = keys.find(k => (used.get(k) || 0) < cap.get(k)) ?? keys[0];
+    used.set(e, (used.get(e) || 0) + 1); out.push({ ...o, exp: e });
+  }
+  setOpens(s, out);
+}
 // 新開的這一包是哪一批：效期最早、還有沒開封的那一批
 function nextOpenExp(s, list) {
   for (const b of batchesOf(s)) { const used = list.filter(o => (o.exp || '') === (b.expiry || '')).length; if (b.qty > used) return b.expiry || ''; }
@@ -581,6 +596,9 @@ function stockRow(s, catsById, ttot = {}, btot = {}) {
     // 過期提醒原本寫「（1 包）」說明是哪一批；每批各一張卡片後不用寫
     st.forEach(x => { if (/過期/.test(x.text)) x.text = x.text.replace(/（[^（）]*）$/, ''); });
     const per = opensByExp(s, bgs.map(g => g[0])), seg = a => a.filter(Boolean).map(x => `<span class="mseg">${x}</span>`).join(' · ');
+    // v522 「開封後 N 天內要用完」放在最早開的那一包所在的那一批（可以從任何一張卡片開封，不一定是第一張）；其他提醒放第一張
+    const isOpenSt = x => /^開封/.test(x.text), firstOpen = opensOf(s)[0], openKey = firstOpen ? (Object.entries(per).find(([, l]) => l.includes(firstOpen)) || [bgs[0][0]])[0] : bgs[0][0];
+    const stOf = (e, i) => st.filter(x => isOpenSt(x) ? e === openKey : i === 0);
     return bgs.map(([e, q], i) => {
       const cnt = new Map(); (per[e] || []).forEach(o => { const t = openLeftTxt(s, o); cnt.set(t, (cnt.get(t) || 0) + 1); });
       const opn = [...cnt.entries()].map(([t, n]) => `<div class="muted small">${seg([`開封中 ${fmtNum(n)} ${esc(unit)}`, t])}</div>`).join('');
@@ -588,7 +606,7 @@ function stockRow(s, catsById, ttot = {}, btot = {}) {
       return `<div class="sup srow stk scard" data-id="${s.id}" data-exp="${esc(e)}">
     <a class="supmain" href="#/supply/${s.id}/edit">${supIcon(s)}
       <div class="supname">${(s.brand || '').trim() ? `<div class="sbrand">${esc(s.brand.trim())}</div>` : ''}<b>${esc((s.brand || '').trim() ? (s.name || '') : supName(s))}</b>${m2 ? `<div class="muted small">${m2}</div>` : ''}${opn}
-        ${i === 0 && st.length ? `<div class="sbad">${badgesHTML(st)}</div>` : ''}
+        ${stOf(e, i).length ? `<div class="sbad">${badgesHTML(stOf(e, i))}</div>` : ''}
       </div></a>
     <div class="sqty" aria-label="庫存"><b>${fmtNum(q)}</b><span>${esc(unit)}</span></div>
     <div class="sbtns"><button type="button" data-act="use">使用 1</button><button type="button" class="rs" data-act="restock">補貨</button></div>
@@ -1673,7 +1691,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     if (diff.length && (isNew || dq !== 0)) addMove(o, { kind: isNew ? 'add' : 'adjust', qty: dq, parts: diff });   // 只改效期不記（v222）
     { const old = opensOf(s), list = [];
       for (const x of eOpens) { if (!x.d) continue; const n = { id: x.id, d: x.d, note: x.note, exp: x.exp }; if (x.isNew || !old.some(y => y.id === x.id)) { n.exp = nextOpenExp(o, list); addMove(o, { kind: 'open', date: x.d, qty: 0, oid: x.id }); } list.push(n); }
-      setOpens(o, list); }
+      setOpens(o, list); fixOpenExps(o, isNew ? [] : batchGroups(s).map(g => g[0])); }
     await dbPut('supplies', o); await saveCatLow(o); await saveTagLow(o); await saveBrandLow(o); await syncTwins(o);
     if (isNew) { try { localStorage.setItem('catlab-lastsupcat', JSON.stringify({ k: o.cat, at: Date.now() })); } catch (e) {} }
     const ld = await getLowDef(), nd = { lowBy: o.lowBy, lowAt: o.lowAt ?? null };
