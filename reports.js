@@ -24,15 +24,16 @@ function reportTablesHTML(ctx, r, onlyAbn = false) {
     const zh = e.zh || nm.slice(hit.length).trim() || ORDER_X[code] || '';
     put(name, rowHTML(e.code || nm.slice(0, hit.length) || code, zh, '', raw, f, u2, '', rg ? rangeTxt(rg) : esc(x.detail || ''), false));
   };
-  // v251 依這份報告的格式（醫院 PDF 的原始順序，或儀器範本：IDEXX、VetScan、Mindray…）排，代碼與中文名照報告上的寫法
+  // v251 依這份報告的格式（醫院 PDF 的原始順序，或儀器範本：IDEXX、VetScan、Mindray…）排，代碼照報告上的寫法
+  // v528 使用者選「統一」：App 有的項目中文名一律用 App 的名稱（例如 HCT 一律「血容比」），App 沒有的項目才用報告上的中文
   for (const sec of repSecs(r)) for (const e of sec.ents) {
     const k = e.k;
     if (k.startsWith('x:')) { const cs = [k.slice(2), ...(e.alts || [])], x = (r.extras || []).find(z => !usedEx.has(z) && cs.some(c => exCodeIs(z, c))); if (x) { usedEx.add(x); exRow(sec.name, x, e); } continue; }
     const raw = r.values?.[k], it = ctx.items.find(i => i.key === k);
     if (raw == null || raw === '' || !it || used.has(k)) continue; used.add(k);
     const f = flagOf(raw, rngOf(r, k)); if (onlyAbn && !f) continue;
-    if (snapTxt(it, raw)) { put(sec.name, rowHTML(e.code || it.abbr, e.zh || it.name, k, raw, f, '', '', '', false)); continue; }   // v342 快篩結果（陰性／Normal…）：不顯示單位與數值範圍
-    put(sec.name, rowHTML(e.code || it.abbr, e.zh || it.name, k, raw, f, otherUnit(r, it) || e.unit || it.unit, deltaTxt(deltaOf(ctx, k, r)), rangeTxt(rngOf(r, k)), rngIsDef(r, k)));
+    if (snapTxt(it, raw)) { put(sec.name, rowHTML(e.code || it.abbr, it.name || e.zh, k, raw, f, '', '', '', false)); continue; }   // v342 快篩結果（陰性／Normal…）：不顯示單位與數值範圍
+    put(sec.name, rowHTML(e.code || it.abbr, it.name || e.zh, k, raw, f, otherUnit(r, it) || e.unit || it.unit, deltaTxt(deltaOf(ctx, k, r)), rangeTxt(rngOf(r, k)), rngIsDef(r, k)));
   }
   // 不在項目清單裡的數值（例如已刪除的自訂項目）、沒有對應順序的其他項目
   for (const [k, raw] of Object.entries(r.values || {})) {
