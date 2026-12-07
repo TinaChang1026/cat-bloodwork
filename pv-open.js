@@ -5,16 +5,16 @@
    B＝清單：編輯用品裡每一包開封一列，點進去才編輯；用完時先點「已用完」，再選是哪一包。
    只改畫面（DOM），不改資料。 */
 (() => {
-  let V = 'A', SC = 0;
-  const T = today(), D1 = addDays(T, -4), DAYS = 30;
-  const OPENS = [{ d: D1, note: '放冰箱上層' }, { d: T, note: '' }];
+  let V = 'N', SC = 0;   // 0＝目前、N＝使用者選定（使用面板 A、開封效期 B、編輯一筆開封 B 往下展開）
+  const T = today(), D1 = addDays(T, -15), DAYS = 30;
+  const OPENS = [{ d: D1, note: '放冰箱上層' }, { d: addDays(T, -4), note: '' }];
   const left = o => daysBetween(T, addDays(o.d, DAYS));
   const md = d => sDate(d).slice(5);
   const SCREENS = [
-    ['庫存列表', '#/supplies'],
-    ['使用面板（點「使用 1」）', '#/supplies', () => document.querySelector('.sup[data-id="k1"] [data-act="use"]')?.click()],
-    ['使用面板 → 已用完（B 才有）', '#/supplies', () => document.querySelector('.sup[data-id="k1"] [data-act="use"]')?.click(), 'step2'],
-    ['編輯用品 → 開封效期', '#/supply/k1/edit', () => { const d = document.querySelector('#optopen'); if (d) { d.open = true; setTimeout(() => d.scrollIntoView({ block: 'start' }), 50); } }],
+    ['庫存列表：甲 每包一行', '#/supplies', null, 'l1'],
+    ['庫存列表：乙 合併一行', '#/supplies', null, 'l2'],
+    ['使用面板（A，點「使用 1」）', '#/supplies', () => document.querySelector('.sup[data-id="k1"] [data-act="use"]')?.click()],
+    ['編輯用品 → 開封效期（B）', '#/supply/k1/edit', () => { const d = document.querySelector('#optopen'); if (d) { d.open = true; setTimeout(() => d.scrollIntoView({ block: 'start' }), 50); } }],
     ['編輯一筆開封（B，往下展開）', '#/supply/k1/edit', null, 'entry'],
   ];
   const seed = async () => {
@@ -27,9 +27,11 @@
   const fix = () => {
     if (V === '0') return;
     // ① 庫存列表：開封中幾包、最早那包剩幾天
-    document.querySelectorAll('.sup[data-id="k1"] .supname .muted').forEach(m => {
-      if (m.dataset.pv) return; m.dataset.pv = '1';
-      m.textContent = `1.8 kg · 開封中 2 包 · 最早的剩 ${left(OPENS[0])} 天`;
+    document.querySelectorAll('.sup[data-id="k1"] .supname').forEach(n => {
+      if (n.dataset.pv) return; n.dataset.pv = '1';
+      const ms = n.querySelectorAll(':scope > .muted'); if (ms.length < 2) return;
+      const lines = SCREENS[SC][3] === 'l2' ? [`開封中 2 包 · 剩下 ${left(OPENS[0])} 天`] : OPENS.map(o => `開封中 1 包 · 剩下 ${left(o)} 天`);
+      ms[ms.length - 1].outerHTML = lines.map(t => `<div class="muted small">${t}</div>`).join('');
     });
     // ② 使用面板
     const us = document.querySelector('.usesheet');
@@ -39,9 +41,9 @@
       us.querySelector('.uslist').insertAdjacentHTML('beforeend', '<label class="usdate pvnote"><span>備註</span><input name="pvNote" autocomplete="off"></label>');
       const ch = us.querySelector('.usechoice');
       const unit = '包';
-      if (V === 'A') {
+      if (V !== 'B') {
         ch.innerHTML = choiceBtn('box', '開封新品', '再開一包，開著的保留', '數量不變')
-          + OPENS.map(o => choiceBtn('check', `用完：${o.d === T ? '今天' : md(o.d) + ' '}開的`, o.note || '沒有備註', `2 → <b>1</b> ${unit}`)).join('');
+          + OPENS.map(o => choiceBtn('check', `用完：${o.d === T ? '今天' : md(o.d) + ' '}開的`, `${o.note ? o.note + ' · ' : ''}剩下 ${left(o)} 天`, `2 → <b>1</b> ${unit}`)).join('');
         us.querySelector('.ushint').textContent = '這次是';
       } else {
         ch.innerHTML = choiceBtn('box', '開封新品', '再開一包，開著的保留', '數量不變')
@@ -67,21 +69,21 @@
       const dayRow = rows.find(r => r.querySelector('.odset'));
       rows.forEach(r => { if (r !== dayRow) r.remove(); });
       let html = '';
-      if (V === 'A') {
+      if (V === 'A') {   // 舊 A（已不用）
         html = OPENS.map((o, i) => `<div class="pvent">
           <div class="frow daterow"><span>開封日期</span><div class="dwrap">${dateBox(o.d, 'pvd' + i)}<button type="button" class="dclr pvdel" aria-label="刪除這筆開封">${ic('trash')}</button></div></div>
           <div class="frow pvnr"><span>備註</span><input name="pvn${i}" value="${esc(o.note)}" placeholder="選填" autocomplete="off"></div>
           <div class="bnote pvleft">${leftTxt(o)}</div></div>`).join('')
           + `<button type="button" class="linkbtn pvadd">＋ 再開一包</button>`;
       } else {
-        html = `<div class="pvlist">${OPENS.map((o, i) => `<button type="button" class="frow pvrow" data-i="${i}"><span class="pvrt"><b>${o.d === T ? '今天' : sDate(o.d) + ' '}開封</b><small>${esc(o.note) || '沒有備註'}</small></span><span class="pvrv">剩 ${left(o)} 天</span>${ic('chevr', 'chevr')}</button>`).join('')}</div>
+        html = `<div class="pvlist">${OPENS.map((o, i) => `<button type="button" class="frow pvrow" data-i="${i}"><span class="pvrt"><b>${o.d === T ? '今天' : sDate(o.d) + ' '}開封</b>${o.note ? `<small>${esc(o.note)}</small>` : ''}</span><span class="pvrv">剩下 ${left(o)} 天</span>${ic('chevr', 'chevr')}</button>`).join('')}</div>
           <button type="button" class="linkbtn pvadd">＋ 記錄開封</button>`;
       }
       od.insertAdjacentHTML('beforeend', html);
       od.appendChild(dayRow);   // 開封後效期放最下面（每一包共用）
       od.querySelectorAll('.pvdel, .pvadd').forEach(b => b.onclick = () => toast('預覽：' + (b.classList.contains('pvadd') ? '會多一筆開封' : '會刪除這筆開封')));
       od.querySelectorAll('.pvrow').forEach(b => b.onclick = () => toggleEntry(b, OPENS[+b.dataset.i], +b.dataset.i));
-      if (V === 'B' && SCREENS[SC][3] === 'entry') { od.open = true; setTimeout(() => od.scrollIntoView({ block: 'start' }), 50); setTimeout(() => { const b = od.querySelector('.pvrow'); b && toggleEntry(b, OPENS[0], 0); od.scrollIntoView({ block: 'start' }); }, 600); }
+      if (V !== '0' && SCREENS[SC][3] === 'entry') { od.open = true; setTimeout(() => od.scrollIntoView({ block: 'start' }), 50); setTimeout(() => { const b = od.querySelector('.pvrow'); b && toggleEntry(b, OPENS[0], 0); od.scrollIntoView({ block: 'start' }); }, 600); }
     }
   };
   const toggleEntry = (b, o, i) => {
@@ -146,13 +148,13 @@
   .pvbar{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);z-index:99999;display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;
     padding:6px;border-radius:14px;background:rgba(30,30,32,.86);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff;font-size:13px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
   .pvbar select{height:36px;border-radius:10px;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:14px;padding:0 8px;min-width:0;width:100%}
-  .pvbar .vs{display:grid;grid-template-columns:repeat(3,44px);gap:4px}
+  .pvbar .vs{display:grid;grid-template-columns:repeat(2,52px);gap:4px}
   .pvbar .vs button{height:36px;border-radius:10px;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:14px;font-weight:500}
   .pvbar .vs button.on{background:#fff;color:#1b64be}`;
   document.head.append(st);
   const bar = document.createElement('div'); bar.className = 'pvbar';
   bar.innerHTML = `<select aria-label="畫面">${SCREENS.map(([n], i) => `<option value="${i}">${n}</option>`).join('')}</select>
-    <div class="vs"><button type="button" data-v="0">目前</button><button type="button" data-v="A">A</button><button type="button" data-v="B">B</button></div>`;
+    <div class="vs"><button type="button" data-v="0">目前</button><button type="button" data-v="N">新</button></div>`;
   document.body.append(bar);
   const mark = () => bar.querySelectorAll('.vs button').forEach(b => b.classList.toggle('on', b.dataset.v === V));
   const go = async () => {
