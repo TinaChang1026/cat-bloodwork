@@ -396,7 +396,7 @@ async function viewDataSettings() {
     <div class="setlist">
       ${setRow({ href: '#/settings/trash', icon: 'trash', title: '最近刪除', sub: '刪除的資料保留 30 天，可以還原', right: nTrash ? `<span class="setval">${nTrash}</span>` : '' })}
       ${setRow({ id: 'files', icon: 'folder', title: '儲存空間', sub: '照片、影片與文件佔用的空間' + (linked ? ' · 清理 Dropbox' : '') })}
-      ${setRow({ href: '#/dups', icon: 'search', title: '資料整理', sub: '找出重複的報告、紀錄與體重' })}
+      ${setRow({ href: '#/dups', icon: 'search', title: '檢查重複', sub: '找出重複的報告、紀錄與體重' })}
     </div>`, { title: '資料管理', back: '#/settings' });
   $('#exp').onclick = exportBackup;
   $('#files').onclick = () => openFilesSheet();
@@ -780,11 +780,11 @@ async function viewReminders() {
   const bOn = PD && 'badgeOn' in PD.kv ? PD.kv.badgeOn : await badgeOn();
   // v456 設定只放這支手機的通知方式；每隻貓的提醒（血檢、健康檢查、疫苗、點藥、回診、自訂提醒）移到貓咪總覽「近期事項 → 全部」，定期事項在「管理」
   const h = `<div class="sethd">通知方式</div><div class="setlist">
-      <div class="setrow"><span class="seti">${ic('alert')}</span><span class="settx"><b>開啟 App 時跳出提醒</b><small>每天第一次打開時，列出到期的疫苗、點藥與自訂提醒</small></span>
+      <div class="setrow"><span class="seti">${ic('alert')}</span><span class="settx"><b>開啟 App 時跳出提醒</b><small>每天第一次打開時列出到期項目</small></span>
         <label class="switch"><input type="checkbox" id="popOn" ${popupOn() ? 'checked' : ''} aria-label="開啟 App 時跳出提醒"><span></span></label></div>
       <div class="setrow"><span class="seti">${ic('bell')}</span><span class="settx"><b>App 圖示數字</b><small>${badgeSupported() ? '顯示 3 天內到期與已過期的提醒數量' : '需要 iOS 16.4 以上，並從主畫面圖示開啟'}</small></span>
         <label class="switch"><input type="checkbox" id="badge" ${bOn ? 'checked' : ''} ${badgeSupported() ? '' : 'disabled'} aria-label="App 圖示數字"><span></span></label></div>
-      ${setRow({ id: 'remics', icon: 'calendar', title: '加入 iPhone 行事曆', sub: '把所有貓咪的下次日期與定期事項加入行事曆，前一天與當天提醒' })}
+      ${setRow({ id: 'remics', icon: 'calendar', title: '加入 iPhone 行事曆', sub: '下次日期與定期事項，前一天與當天提醒' })}
     </div>
     <p class="muted small setfoot">各貓咪的提醒在貓咪頁的「提醒設定」；定期事項在下方選單的「提醒」。</p>`;
   render(h + pdBar(), { title: '提醒', back: '#/settings' });
@@ -818,25 +818,25 @@ async function viewCatReminders(id) {
     const cv = { ...c, ...(ch.rm != null ? { recheckMonths: ch.rm } : {}), ...(ch.cm != null ? { checkupMonths: ch.cm } : {}) };
     const evs = events.map(e => ch.ev[e.id] ? { ...e, ...ch.ev[e.id] } : e);
     const t = today();
-    const left = d => { const n = daysBetween(t, d); return `<span class="${n < 0 ? 'bad' : n <= 3 ? 'warn' : ''}">${n > 0 ? `還有 ${n} 天` : n === 0 ? '就是今天' : `已過 ${-n} 天`}</span>`; };
-    const row = (icon, title, sub, ctl) => `<div class="remrow"><span class="seti">${icOf(icon)}</span><span class="settx"><b>${esc(title)}</b><small>${sub}</small></span><span class="remctl">${ctl}</span></div>`;
+    const left = d => { const n = daysBetween(t, d); return `<span class="${n < 0 ? 'bad' : n <= 3 ? 'warn' : ''}">${vaxDueTxt(d)}</span>`; };
+    const row = (icon, title, sub, ctl) => `<div class="remrow"><span class="seti">${icOf(icon)}</span><span class="settx"><b>${esc(title)}</b>${sub ? `<small>${sub}</small>` : ''}</span><span class="remctl">${ctl}</span></div>`;   // v486 不提醒時不重複寫（下拉已經寫了）
     const dateCtl = (eid, f, v) => `<input type="date" class="remdate" data-ev="${esc(eid)}" data-f="${f}" value="${esc(v)}"><button type="button" class="btn sm" data-stop="${esc(eid)}" data-f="${f}">停止</button>`;
     const due = nextDue({ cat: cv, reports }), rm = String(cv.recheckMonths || '');
-    let rows = row('drop', '定期血檢', due ? `下次 ${fmtDate(due)} · ${left(due)}` : rm ? '存第一份血液檢查後開始算' : '不提醒',
+    let rows = row('drop', '定期血檢', due ? `下次 ${fmtDate(due)} · ${left(due)}` : rm ? '存第一份血液檢查後開始算' : '',
       `<select class="remsel" data-rm>${[['', '不提醒'], ['1', '每 1 個月'], ['2', '每 2 個月'], ['3', '每 3 個月'], ['6', '每 6 個月'], ['12', '每年']]
         .map(([v, l]) => `<option value="${v}" ${rm === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`);
     const ck = checkupDue(cv, evs), cm = String(cv.checkupMonths || '');
-    rows += row('stetho', '定期健康檢查', ck ? `下次 ${fmtDate(ck)} · ${left(ck)}` : cm ? '記一筆事由「健康檢查」的看診後開始算' : '不提醒',
+    rows += row('stetho', '定期健康檢查', ck ? `下次 ${fmtDate(ck)} · ${left(ck)}` : cm ? '記一筆事由「健康檢查」的看診後開始算' : '',
       `<select class="remsel" data-cm>${CHECKUP_OPTS.map(([v, l]) => `<option value="${v}" ${cm === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`);
     vaxDue(evs).forEach(x => { rows += row(evType(x.e.type).icon, x.label, `${evType(x.e.type).label} · 下次 ${fmtDate(x.date)} · ${left(x.date)}`, dateCtl(x.e.id, 'nextDate', x.date)); });
     visitDue(evs).forEach(x => { rows += row('hospital', x.label, `${esc(visitName(x.e) || '看診')} · ${fmtDate(x.date)} · ${left(x.date)}`, dateCtl(x.e.id, 'nextVisit', x.date)); });
     remsOf(c).sort((a, b) => a.date.localeCompare(b.date)).forEach(r => { rows += row('bell', r.name, `${remEveryTxt(r)} · 下次 ${fmtDate(r.date)} · ${left(r.date)}`,
       `<button type="button" class="btn sm tint" data-rmedit="${esc(r.id)}">編輯</button><button type="button" class="btn sm primary" data-rmdone="${esc(r.id)}">已完成</button>`); });
     render(`
-      <div class="setlist">${rows}
+      <div class="setlist remlist">${rows}
         <button type="button" class="setrow" id="remadd"><span class="seti">${ic('plus')}</span><span class="settx"><b>新增提醒</b></span></button></div>
       <div class="savebar"><span id="savehint">${dirty ? '' : ''}</span><div class="sbbtns"><button type="button" class="btn" id="remcancel">取消</button><button type="button" class="btn primary" id="remsave"${dirty ? '' : ' disabled'}>儲存</button></div></div>`,
-      { title: `${c.name}的提醒`, back });
+      { title: '提醒設定', back });
     scrollTo(0, y);
     if (dirty) window._formDirty = true;
     $('#back').onclick = ev => { ev.preventDefault(); ev.stopPropagation(); leave(); };

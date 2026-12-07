@@ -29,11 +29,12 @@ async function viewHome(q = new URLSearchParams()) {
     : stale ? ['Dropbox 已經很久沒有備份', `上次成功備份是 ${dbx.lastBackupAt ? agoTxt(dbx.lastBackupAt) : '無'}，之後的資料還沒備份。到設定 →「自動備份」按「立即備份」。`] : '';
   const dbxCard = dbxMsg ? `<a class="card alertcard" href="#/settings/backup"><b>${ic('cloud', 'ic-s')} ${dbxMsg[0]}</b><div class="muted small">${esc(dbxMsg[1])}　點這裡處理 ›</div></a>` : '';
   const al = await supplyAlerts();
-  const alertCard = al.bad.length || al.warn.length ? `<a class="card alertcard alertrow" href="#/supplies">
-      <div class="alertmain"><b>${ic('box', 'ic-s')} 庫存提醒</b>
-      <div class="muted">${[al.bad.length ? `${al.bad.length} 項過期或開封太久` : '', al.warn.length ? `${al.warn.length} 項快過期或該補貨` : ''].filter(Boolean).join('　')}</div></div>
-      <span class="alertgo">查看 ›</span>
-    </a>` : '';
+  // v486 庫存與定期事項分成兩張卡（使用者選 A），標題「庫存」「提醒」，各自連到自己的頁面
+  const isC = x => !x.catLow && !!isCare(x);
+  const sb = al.bad.filter(x => !isC(x)).length, sw = al.warn.filter(x => !isC(x)).length, cb = al.bad.filter(isC).length, cw = al.warn.filter(isC).length;
+  const acard = (href, icon, t, sub) => `<a class="card alertcard alertrow" href="${href}"><div class="alertmain"><b>${ic(icon, 'ic-s')} ${t}</b><div class="muted">${sub}</div></div><span class="alertgo">查看 ›</span></a>`;
+  const alertCard = (sb || sw ? acard('#/supplies', 'box', '庫存', [sb ? `${sb} 項過期或開封太久` : '', sw ? `${sw} 項快過期或該補貨` : ''].filter(Boolean).join('　')) : '')
+    + (cb || cw ? acard('#/supplies?tab=care', 'cycle', '提醒', [cb ? `${cb} 項已到期` : '', cw ? `${cw} 項快到期` : ''].filter(Boolean).join('　')) : '');
   // 列表下方：編輯資料／完成；新增貓咪改成右下角的藍色浮動按鈕（和「新增報告」一樣）
   const srch = !editing && cats.length ? `<a class="srentry" href="#/search">${ic('search', 'ic-s')}<span>搜尋</span></a>` : '';   // v332 全 app 搜尋入口
   const top = editing ? '' : await draftBannerHTML() + dbxCard + alertCard;
@@ -71,28 +72,28 @@ async function viewCatForm(id, q = new URLSearchParams()) {
       <button type="button" class="btn sm tint" id="avx">移除照片</button></div></div>
     <div class="w small" id="avbad" hidden></div>
     <label class="field"><span>名&#8203;字 *</span><input name="pet_nm" required value="${esc(c.name)}" autocomplete="off" autocorrect="off" spellcheck="false"></label>
-    <label class="field"><span>生日<em class="opt">選填</em></span><input name="birthday" type="date" value="${esc(c.birthday)}"></label>
-    <div class="field"><span>性別<em class="opt">選填</em></span>${pillsHTML('gender', [['公', '公'], ['母', '母']], sexG)}</div>
-    <div class="field"><span>結紮<em class="opt">選填</em></span>${pillsHTML('neut', [['yes', '已結紮'], ['no', '未結紮']], sexG ? (sexN ? 'yes' : 'no') : '')}
+    <label class="field"><span>生日</span><input name="birthday" type="date" value="${esc(c.birthday)}"></label>
+    <div class="field"><span>性別</span>${pillsHTML('gender', [['公', '公'], ['母', '母']], sexG)}</div>
+    <div class="field"><span>結紮</span>${pillsHTML('neut', [['yes', '已結紮'], ['no', '未結紮']], sexG ? (sexN ? 'yes' : 'no') : '')}
       <small class="muted" id="neuthint" ${sexG ? 'hidden' : ''}>先選性別</small></div>
-    <label class="field"><span>品種<em class="opt">選填</em></span><input name="breed" id="breed" value="${esc(c.breed)}" autocomplete="off"></label>
+    <label class="field"><span>品種</span><input name="breed" id="breed" value="${esc(c.breed)}" autocomplete="off"></label>
     <div class="breedchips" id="breeds">${breeds.map(b => `<button type="button" data-b="${esc(b)}" class="${b === c.breed ? 'on' : ''}">${esc(b)}</button>`).join('')}</div>
-    <label class="field"><span>晶片號碼<em class="opt">選填</em></span><input name="chip" inputmode="numeric" autocomplete="off" value="${esc(c.chip || '')}"></label>
-    <div class="field"><span>血統證明（綠單）<em class="opt">選填</em></span>${pillsHTML('pedigree', [['yes', '有'], ['no', '沒有']], c.pedigree || '')}</div>
+    <label class="field"><span>晶片號碼</span><input name="chip" inputmode="numeric" autocomplete="off" value="${esc(c.chip || '')}"></label>
+    <div class="field"><span>血統證明（綠單）</span>${pillsHTML('pedigree', [['yes', '有'], ['no', '沒有']], c.pedigree || '')}</div>
     <div id="pedbox" ${c.pedigree === 'yes' ? '' : 'hidden'}>
-      <label class="field"><span>登記協會<em class="opt">選填</em></span><select name="pedOrg">${['', 'CFA', 'TICA', 'WCF', 'FIFe', 'ACFA', '其他'].map(o => `<option value="${o}" ${o === (c.pedOrg || '') ? 'selected' : ''}>${o || '未填'}</option>`).join('')}</select></label>
-      <label class="field"><span>證明號碼<em class="opt">選填</em></span><input name="pedNo" autocomplete="off" value="${esc(c.pedNo || '')}" placeholder="例如 SBV 070724 040"></label>
-      ${PED_FIELDS.map(([k, l, ph, ty]) => `<label class="field"><span>${l}<em class="opt">選填</em></span><input name="${k}" ${ty ? `type="${ty}"` : 'autocomplete="off"'} value="${esc(c[k] || '')}" ${ph ? `placeholder="${esc(ph)}"` : ''}></label>`).join('')}
-      <div class="field"><span>證明照片<em class="opt">選填</em></span><div class="pedph" id="pedph"></div></div>
+      <label class="field"><span>登記協會</span><select name="pedOrg">${['', 'CFA', 'TICA', 'WCF', 'FIFe', 'ACFA', '其他'].map(o => `<option value="${o}" ${o === (c.pedOrg || '') ? 'selected' : ''}>${o || '未填'}</option>`).join('')}</select></label>
+      <label class="field"><span>證明號碼</span><input name="pedNo" autocomplete="off" value="${esc(c.pedNo || '')}" placeholder="例如 SBV 070724 040"></label>
+      ${PED_FIELDS.map(([k, l, ph, ty]) => `<label class="field"><span>${l}</span><input name="${k}" ${ty ? `type="${ty}"` : 'autocomplete="off"'} value="${esc(c[k] || '')}" ${ph ? `placeholder="${esc(ph)}"` : ''}></label>`).join('')}
+      <div class="field"><span>證明照片</span><div class="pedph" id="pedph"></div></div>
     </div>
-    <label class="field"><span>血檢間隔<em class="opt">選填</em></span><select name="recheckMonths">
+    <label class="field"><span>血檢間隔</span><select name="recheckMonths">
       ${[['', '不提醒'], ['1', '每 1 個月'], ['2', '每 2 個月'], ['3', '每 3 個月'], ['6', '每 6 個月'], ['12', '每年']]
         .map(([v, l]) => `<option value="${v}" ${String(c.recheckMonths || '') === v ? 'selected' : ''}>${l}</option>`).join('')}
     </select><small class="muted">請依獸醫建議</small></label>
-    <label class="field"><span>健康檢查間隔<em class="opt">選填</em></span><select name="checkupMonths">
+    <label class="field"><span>健康檢查間隔</span><select name="checkupMonths">
       ${CHECKUP_OPTS.map(([v, l]) => `<option value="${v}" ${String(c.checkupMonths || '') === v ? 'selected' : ''}>${l}</option>`).join('')}
     </select></label>
-    <label class="field"><span>備註<em class="opt">選填</em></span><textarea name="note" class="autogrow">${esc(c.note)}</textarea></label>
+    <label class="field"><span>備註</span><textarea name="note" class="autogrow">${esc(c.note)}</textarea></label>
     </div>
     ${id ? delBtnHTML('刪除這隻貓和所有資料', 'id="del"') : ''}
     <div class="savebar"><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary">儲存</button></div></div>
@@ -374,12 +375,11 @@ async function tabOverview(ctx) {
   const row = x => { const n = daysBetween(t0, x.date);
     return `<div class="todo ${n < 0 ? 'bad' : n <= 3 ? 'warn' : ''}"><span class="evi">${icOf(x.icon)}</span>
       <div class="tmain"><b>${esc(x.title)}</b><div class="muted">${esc(x.sub)}</div></div>
-      <span class="tact"><span class="tdays">${n < 0 ? `已超過 ${-n} 天` : `剩餘 ${n} 天`}</span>${x.done(n <= 3 ? 'primary' : 'tint')}</span></div>`; };
+      <span class="tact"><span class="tdays">${vaxDueTxt(x.date)}</span>${x.done(n <= 3 ? 'primary' : 'tint')}</span></div>`; };
   // v305 拿掉「＋ 疫苗／＋ 點藥」、「之後還有 N 項」、設定血檢間隔與加入行事曆的說明列；沒有事項時不顯示這一區
-  // v457 每隻貓的提醒設定（血檢、健康檢查、疫苗、點藥、回診、自訂提醒）：近期事項卡片最下面固定一列，標題右邊也是同一個入口
-  const remRow = `<a class="evrow remset" href="#/cat/${cat.id}/reminders"><span class="evi" aria-hidden="true">${ic('bell')}</span><div><b>提醒設定</b></div>${ic('chevr', 'ic-s chevr')}</a>`;
+  // v457 每隻貓的提醒設定；v486 只留標題右邊的「提醒設定 ›」（使用者選 28A），卡片裡那一列拿掉
   h += `<div class="sec row-between"><span>近期事項</span><a href="#/cat/${cat.id}/reminders">提醒設定 ›</a></div>
-    <div class="card todos ovlist">${soon.length ? soon.map(row).join('') : '<div class="tnone">目前沒有近期事項</div>'}${remRow}</div>`;   // v410 沒有事項也顯示標題與說明
+    <div class="card todos ovlist">${soon.length ? soon.map(row).join('') : '<div class="tnone">目前沒有近期事項</div>'}</div>`;   // v410 沒有事項也顯示標題與說明
   put('todo');
   // v330 最近異常（預設不顯示，設定 → 貓咪首頁 打開）：最近 30 天的異常紀錄
   const abnL = events.filter(e => e.date <= t0 && e.date >= addDays(t0, -30) && isAbnEvent(e)).slice(-3).reverse();

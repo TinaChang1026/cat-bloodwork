@@ -498,7 +498,7 @@ function supplyStatus(s) {
     if (ct.done < ct.due) out.push({ lv: ct.due - ct.done > 1 || ct.done === 0 && ct.due === ct.times.length ? 'bad' : 'warn', icon: 'cycle', text: `今天還有 ${ct.due - ct.done} 次沒完成` });
   } else if (nx) {
     const d = daysBetween(t, nx);
-    if (d < 0) out.push({ lv: 'bad', icon: 'cycle', text: `已超過 ${-d} 天，該處理了` });
+    if (d < 0) out.push({ lv: 'bad', icon: 'cycle', text: `超過 ${-d} 天，該處理了` });
     else if (d <= 3) out.push({ lv: 'warn', icon: 'cycle', text: d === 0 ? '今天要處理' : `${d} 天後要處理` });
   }
   const low = numOrNull(s.lowAt);
@@ -1099,7 +1099,7 @@ function updSums(f) {
   if ($('#sum-buy')) {
     const price = numOf(v('price')), qty = numOf(v('qtyBought')), u = v('unit');
     put('sum-buy', [v('date') ? sDate(v('date')) : '', price != null ? `$${fmtNum(price)}` : '', v('store')].filter(Boolean).join(' · ') || '無');
-    $('#unitp').textContent = price != null && qty > 0 ? `$${fmtNum(Math.round(price / qty * 10) / 10)} / ${u || '個'}` : '無';   // v472 算不出來寫「無」
+    $('#unitp').textContent = price != null && qty > 0 ? `${fmtNum(Math.round(price / qty * 10) / 10)} 元／${u || '個'}` : '無';   // v472 算不出來寫「無」
   }
   if ($('#sum-who')) {
     const some = f.querySelector('input[name=catScope]:checked')?.value === 'some';
@@ -1261,7 +1261,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
       <div class="frow"><span>購買數量</span>${stepperHTML('qtyBought', s.qtyBought ?? 1, s.unit, { label: '購買數量' })}</div>
       <div class="frow"><span>購買總金額</span><input name="price" inputmode="decimal" value="${s.price ?? ''}" class="short" aria-label="購買總金額"><span class="u pru">元</span></div>
       <div class="frow"><span>平均單價</span><span class="muted" id="unitp">無</span></div>
-      <label class="field" style="margin:8px 0 0"><span>購買通路</span><input name="store" data-hist="store" value="${esc(s.store || '')}" placeholder="選擇或輸入購買通路"></label>
+      <div class="frow"><span>購買通路</span><input name="store" class="wide" data-hist="store" value="${esc(s.store || '')}" aria-label="購買通路"></div>
       ${(s.buys || []).length ? `<div class="buys"><div class="muted small">補貨紀錄</div>${s.buys.slice(-10).reverse().map(b =>
         `<div class="buy"><span>${sDate(b.date || b.at || '')}</span><span>${fmtNum(b.qty)} ${esc(s.unit || '')}${b.expiry ? ` · 效期 ${sDate(b.expiry)}` : ''}</span><span>${[b.price != null ? '$' + fmtNum(b.price) : '', esc(b.store || '')].filter(Boolean).join(' · ')}</span></div>`).join('')}</div>` : ''}
     </details>

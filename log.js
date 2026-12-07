@@ -718,7 +718,7 @@ async function askCareDone(e) {
   for (const s of list) {
     const ct = careToday(s);
     const msg = ct ? `定期事項的「${s.name}」今天已完成 ${ct.done} / ${ct.times.length} 次，要把這次算進去嗎？`
-      : `定期事項的「${s.name}」${nextCycle(s) ? vaxDueTxt(nextCycle(s)).replace('就是今天', '今天到期') + '，' : ''}要一起標記為已完成嗎？\n${s.sched === 'plan' ? '下次照原定排程。' : `下次會從 ${sDate(e.date)} 開始算。`}`;
+      : `定期事項的「${s.name}」${nextCycle(s) ? vaxDueTxt(nextCycle(s)).replace(/^今天$/, '今天到期') + '，' : ''}要一起標記為已完成嗎？\n${s.sched === 'plan' ? '下次照原定排程。' : `下次會從 ${sDate(e.date)} 開始算。`}`;
     if (!await askConfirm(msg, { ok: '已完成', cancel: '不用' })) continue;
     const cur = await dbGet('supplies', s.id);
     if (!cur) continue;

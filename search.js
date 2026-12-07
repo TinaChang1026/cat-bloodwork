@@ -18,7 +18,7 @@ const SRCH_SET = [
   ['貓咪總覽設定', '#/settings/home', '首頁 區塊 今日紀錄'], ['紀錄設定', '#/rec?sec=daily&edit=1', '標籤 時間 縮圖 醫院名稱 偏好'], ['日曆設定', '#/cal?edit=1', '日曆 偏好 週一 圖例'],
   ['物品庫存設定', '#/supplies?edit=1', '類別 排序 到期 單位'], ['定期事項設定', '#/supplies?tab=care&edit=1', '常用項目'], ['日常紀錄類型', '#/settings/evtypes', '類型 圖案'],
   ['預設參考範圍', '#/settings/ranges', '範圍 檢驗項目'], ['報告項目順序', '#/settings/order', '順序 cbc 生化'], ['照片辨識', '#/settings/lab', 'ocr 辨識引擎'],
-  ['最近刪除', '#/settings/trash', '回收桶 還原 刪除'], ['資料整理', '#/dups', '重複'], ['問題回報與診斷', '#/settings/diag', '錯誤 回報'],
+  ['最近刪除', '#/settings/trash', '回收桶 還原 刪除'], ['檢查重複', '#/dups', '重複 資料整理'], ['問題回報與診斷', '#/settings/diag', '錯誤 回報'],
 ];
 
 const srNorm = s => String(s ?? '').toLowerCase().replace(/[\s\-_/·・.,，、()（）:：'"]+/g, '');

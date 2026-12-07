@@ -3220,3 +3220,26 @@ form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄�
 .catinfo .setkv.hist .hcol { display: flex; flex-direction: column; gap: 2px; white-space: normal; text-align: left; word-break: break-word; }
 .catinfo .setkv.hist .hcol small { font-size: 13px; color: var(--text-2); }
 .sheet.cdone > .frow > .sdw { margin-right: 52px; }   /* v484 和補貨、開封面板的日期格同一位置（右邊保留清除欄） */
+
+/* v486 格子往右延伸（使用者要求：年月日格子、下拉、輸入框右邊沒有東西時不要空著）：
+   日期格延伸到這一列最右邊，「清除」改放在日期格裡面右側（有日期才顯示，不佔欄位）；購買通路改成「名稱｜輸入框」整欄 */
+.daterow .dwrap { position: relative; }
+.daterow .dwrap .dclr { position: absolute; top: 0; right: 0; bottom: 0; width: 52px; z-index: 2; padding: 0; text-align: center; font-size: 14px; }
+.daterow .dwrap .dclr[hidden] { display: none !important; }
+.supf .card:not(.bcard) .daterow > .dwrap { grid-template-columns: minmax(0, 1fr); }
+.supf .card:not(.bcard) .daterow > .dwrap .sdw, .supf .card:not(.bcard) .daterow > .dwrap input[type=date] { width: 100%; max-width: none; }
+.rstock .daterow > .dwrap { grid-template-columns: minmax(0, 1fr); }
+.supf .card:not(.bcard) .frow > input.wide { grid-column: 2 / 4; width: 100%; height: 44px; box-sizing: border-box; }
+.sheet.cdone > .frow > .sdw { margin-right: 0; width: 200px; max-width: 200px; }
+.sheet.cdone > .frow > .sdw input[type=date] { width: 200px; }
+/* v486 提醒設定（使用者選 11A）：每列兩層，上面名稱與狀態、下面控制項靠右；日期 148＋「停止」64，下拉延伸到和「停止」右邊對齊（220），高 44 */
+.remlist .remrow { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; row-gap: 8px; align-items: center; }
+.remlist .remrow .settx { flex: none; }
+.remlist .remctl { grid-column: 2; margin: 0; display: grid; grid-template-columns: 148px 64px; gap: 8px; justify-content: end; }
+.remlist .remctl > select { grid-column: 1 / 3; width: 220px; height: 44px; box-sizing: border-box; font-size: 15px; padding: 0 10px; border-radius: 10px; }
+.remlist .remctl > input[type=date], .remlist .remctl > .sdw { grid-column: 1; width: 148px; height: 44px; box-sizing: border-box; font-size: 15px; border-radius: 10px; }
+.remlist .remctl > .sdw input[type=date] { width: 148px; height: 44px; box-sizing: border-box; }
+.remlist .remctl > .btn { height: 44px; min-height: 44px; padding: 0; }
+.remlist .remctl:has(> .btn:first-child) { grid-template-columns: 1fr 1fr; width: 220px; justify-self: end; }
+.daterow .dwrap input[type=date]::-webkit-calendar-picker-indicator { display: none; }
+.remlist .remctl > input[type=date] { min-height: 44px; padding: 0 12px; line-height: 44px; }

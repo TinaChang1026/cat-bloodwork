@@ -65,14 +65,14 @@ async function viewDups() {
       ${mis.map(({ r, g }) => `<div class="kfrow"><span class="duptx"><b>${esc(catName(r.catId))} · ${fmtDate(r.date)}</b><small>目前：${esc(repTitle(r))}</small><small>建議：${esc(repKind({ kind: g.k }).label)}（${esc(g.why)}）</small></span>
         <span class="kfbtns"><a class="duplink" href="#/report/${esc(r.id)}">查看</a><button type="button" class="btn sm tint" data-fix="${esc(r.id)}" data-k="${g.k}">改成${esc(repKind({ kind: g.k }).label)}</button>
         <button type="button" class="btn sm tint" data-fix="${esc(r.id)}" data-k="${g.k}" data-m="add">加為附加類型</button><button type="button" class="btn sm" data-fix="${esc(r.id)}" data-k="${g.k}" data-m="keep">維持原本</button></span></div>`).join('')}</div>` : '';
-  render(misHTML + `<div class="card"><h2>${ic('search', 'ic-s')} 檢查重複</h2></div>
+  render(misHTML + `<div class="sethd">重複的資料</div>
     ${groups.length ? `<div class="muted small dupnote">找到 ${groups.length} 組，打勾的會刪除。</div>
       ${groups.map((g, gi) => `<div class="card dupgrp" data-g="${gi}">
         <div class="duphd"><b>${esc(catName(g.items[0].catId))} · ${g.store === 'reports' ? '檢驗報告' : evType(g.items[0].type).label}</b><span class="muted small">${esc(g.why)}</span></div>
         ${g.items.map(x => rowHTML(x, g.store)).join('')}</div>`).join('')}
       
       <div class="savebar"><button type="button" class="btn danger" id="dupdel"></button></div>`
-    : `<div class="note ok">${ic('check', 'ic-s')} 沒有找到重複的資料。</div>`}`, { title: '資料整理', back: '#/settings/data' });
+    : `<div class="note ok">${ic('check', 'ic-s')} 沒有找到重複的資料。</div>`}`, { title: '檢查重複', back: '#/settings/data' });
   $$('[data-fix]').forEach(b => b.onclick = async () => {
     const r = await dbGet('reports', b.dataset.fix); if (!r) return;
     const k = b.dataset.k, m = b.dataset.m;   // v345 加為附加類型／維持原本（之後不再提醒）

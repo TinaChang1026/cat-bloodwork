@@ -71,7 +71,7 @@ PAGES = ['#/', '#/rec', '#/rec?sec=daily', '#/rec?sec=reports', '#/supplies', '#
   '#/settings', *[f'#/settings/{x}' for x in 'backup cal care data diag display evtypes home lab lists ocrtest order ranges rec reminders sup trash'.split()],
   '#/cat/c1', '#/cat/c1/info', '#/cat/c1/edit', '#/cat/new', '#/report/new?cat=c1&kind=blood', '#/report/r1', '#/report/r1/edit', '#/report/r2',
   '#/event/new?cat=c1&type=visit', '#/event/new?cat=c1&type=vaccine', '#/supply/new', '#/supply/k1/edit', '#/supply/new?t=care', '#/supply/c1x/edit',
-  '#/doc/new?cat=c1', '#/search', '#/dups', '#/import?cat=c1', '#/supply/k1']
+  '#/doc/new?cat=c1', '#/search', '#/dups', '#/import?cat=c1', '#/supply/k1', '#/cat/c1/reminders']
 OPEN = "document.querySelectorAll('#app details').forEach(d=>d.open=true); document.querySelector('[data-other=manual]')?.click()"
 SHEETS = [l.split(', ', 1) for l in []]
 with sync_playwright() as p:
