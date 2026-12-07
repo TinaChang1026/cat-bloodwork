@@ -163,18 +163,45 @@ async function viewRecAll(cats, sec, q, head) {
     else {
       const from = encodeURIComponent(location.hash);
       let year = '';
-      h += ``;
+      // v528 全部貓咪也有和單隻貓一樣的篩選（類型｜結果｜日期，只列有資料的選項）
+      const kinds = REPORT_KINDS.filter(k => reps.some(r => kindsOf(r).includes(k.k)));
+      h += `<div class="rfilter"><div class="filters supfilt rfpills">${fpill('全部類型', `<select id="rk" aria-label="類型"><option value="">全部類型</option>${kinds.map(k => `<option value="${k.k}">${k.label}</option>`).join('')}</select>`)}${reps.some(r => abnormalKeys(r).length) ? fpill('全部結果', `<select id="rabn" aria-label="結果"><option value="">全部結果</option><option value="1">只看異常</option></select>`) : ''}${fpill('全部日期', `<select id="rdr" aria-label="日期">${dateOptsHTML('all')}</select>`).replace('class="fpill', 'class="fpill fright')}</div>
+        <div class="drange" id="rdrange" hidden><input type="date" id="rd1" aria-label="開始日期"><span>～</span><input type="date" id="rd2" aria-label="結束日期"></div></div><div class="rlist">`;
       reps.forEach(r => {
         const y = r.date.slice(0, 4);
-        if (y !== year) { if (year) h += '</div>'; year = y; h += `<div class="logdate">${y} 年</div><div class="card listgrp">`; }
+        if (y !== year) { if (year) h += '</div>'; year = y; h += `<div class="yearhead logdate" data-year="${y}"><span>${y} 年</span></div><div class="card listgrp" data-year="${y}">`; }
         const n = Object.keys(r.values || {}).length + (r.extras || []).length;
-        h += lrowHTML({ href: `#/report/${r.id}?from=${from}`, icon: icOf(repKind(r).icon), title: esc(repTitle(r)), chip: ctagOf(byId[r.catId]),
-          sub: [fmtMD(r.date), n ? `${n} 項檢驗` : '', clinicOf(r)].filter(Boolean).map(esc).join(' · '), end: badgeHTML(r) });
+        h += `<div class="rrow" data-kind="${kindsOf(r).join(' ')}" data-year="${y}" data-abn="${abnormalKeys(r).length ? 1 : 0}" data-date="${r.date}">${lrowHTML({ href: `#/report/${r.id}?from=${from}`, icon: icOf(repKind(r).icon), title: esc(repTitle(r)), chip: ctagOf(byId[r.catId]),
+          sub: [fmtMD(r.date), n ? `${n} 項檢驗` : '', clinicOf(r)].filter(Boolean).map(esc).join(' · '), end: badgeHTML(r) })}</div>`;
       });
-      h += '</div>';
+      h += `</div></div><div class="empty" id="rnone" hidden style="padding:20px">沒有符合的報告</div>`;
     }
     h += `<a class="fab" href="#" id="alladd">＋ 新增檢查報告</a>`;
-    after = () => { $('#alladd').onclick = async ev => { ev.preventDefault(); const id = await pickCat('新增檢查報告'); if (id) location.hash = `#/report/new?cat=${id}`; }; };
+    after = () => {
+      $('#alladd').onclick = async ev => { ev.preventDefault(); const id = await pickCat('新增檢查報告'); if (id) location.hash = `#/report/new?cat=${id}`; };
+      if (!$('#rk')) return;
+      let kind = '', abn = false, dFrom = '', dTo = '';
+      const apply = () => {
+        const shown = new Set();
+        $$('.rlist .rrow').forEach(c => {
+          const ok = (!kind || c.dataset.kind.split(' ').includes(kind)) && (!abn || c.dataset.abn === '1') && (!dFrom || c.dataset.date >= dFrom) && (!dTo || c.dataset.date <= dTo);
+          c.hidden = !ok; if (ok) shown.add(c.dataset.year);
+        });
+        $$('.rlist .yearhead, .rlist .listgrp[data-year]').forEach(x => x.hidden = !shown.has(x.dataset.year));
+        $('#rnone').hidden = shown.size > 0;
+      };
+      const pillSet = sel => { const l = sel.closest('.fpill'); l.querySelector('span').textContent = sel.selectedOptions[0]?.text || ''; l.classList.toggle('on', !!sel.value && sel.value !== 'all'); };
+      $('#rk').onchange = e => { kind = e.target.value; pillSet(e.target); apply(); };
+      if ($('#rabn')) $('#rabn').onchange = e => { abn = e.target.value === '1'; pillSet(e.target); apply(); };
+      $('#rdr').onchange = e => {
+        const v = e.target.value, cus = v === 'custom'; pillSet(e.target);
+        $('#rdrange').hidden = !cus;
+        if (cus) { dFrom = $('#rd1').value; dTo = $('#rd2').value; } else { dFrom = dateSince(v); dTo = ''; }
+        apply();
+      };
+      const rdSet = () => { dFrom = $('#rd1').value; dTo = $('#rd2').value; $('#rd1').max = dTo; $('#rd2').min = dFrom; apply(); };
+      $('#rd1').onchange = rdSet; $('#rd2').onchange = rdSet;
+    };
   } else {
     const ctxs = (await Promise.all(cats.map(c => loadCat(c.id)))).filter(Boolean);
     if (sec === 'weight') {

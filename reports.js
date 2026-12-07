@@ -208,7 +208,7 @@ async function tabReports(ctx, q) {
         const hl = window._hlReport && $(`.rcard[data-id="${CSS.escape(window._hlReport)}"]`); window._hlReport = null;
         if (hl) { hl.classList.add('hlnew'); setTimeout(() => hl.scrollIntoView({ block: 'center' }), 80); setTimeout(() => hl.classList.remove('hlnew'), 2600); }
         // v494 篩選改成和庫存頁一樣的膠囊下拉（使用者要求）：選了不是「全部」時外框變藍
-        const pillSet = sel => { const l = sel.closest('.fpill'); l.querySelector('span').textContent = sel.selectedOptions[0]?.text || ''; l.classList.toggle('on', !!sel.value); };
+        const pillSet = sel => { const l = sel.closest('.fpill'); l.querySelector('span').textContent = sel.selectedOptions[0]?.text || ''; l.classList.toggle('on', !!sel.value && sel.value !== 'all'); };
         $('#rk').onchange = e => { kind = e.target.value; pillSet(e.target); apply(); };
         $('#rabn').onchange = e => { abn = e.target.value === '1'; pillSet(e.target); apply(); };
         if ($('#rabn').options.length < 2) $('#rabn').closest('.fpill').remove();   // v528 沒有異常的報告：不列「結果」篩選
