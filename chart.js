@@ -77,6 +77,8 @@ function drawCompare(el, panels, events = [], opts = {}) {
   panels.forEach(p => p.pts.forEach(x => allT.push(T(x.date))));
   ranges.forEach(e => { allT.push(T(e.date)); allT.push(T(endOf(e))); });
   points.forEach(e => allT.push(T(e.date)));
+  const marks = opts.marks || [];   // v506 對照異常紀錄：[{ date, k, color }]，每一類一個顏色
+  marks.forEach(x => allT.push(T(x.date)));
   if (!allT.length) { el.innerHTML = '<div class="muted" style="padding:16px 0;text-align:center">這段期間沒有數值</div>'; return; }
   let t0 = Math.min(...allT), t1 = Math.max(...allT);
   if (opts.from) t0 = Math.max(t0, T(opts.from));
@@ -85,7 +87,7 @@ function drawCompare(el, panels, events = [], opts = {}) {
   const m = { l: 44, r: 50 };
   const panelH = panels.length === 1 ? 200 : 128, gap = 22, titleH = 18;
   const laneH = 22, lanesTop = titleH + panels.length * (panelH + gap + titleH) - titleH + 8;
-  const H = lanesTop + 22 + ranges.length * laneH + (points.length ? 18 : 0) + 6;
+  const H = lanesTop + 22 + ranges.length * laneH + (points.length ? 18 : 0) + (marks.length ? 18 : 0) + 6;
   const X = t => m.l + (Math.min(Math.max(t, t0), t1) - t0) / (t1 - t0) * (W - m.l - m.r);
   const plotTop = i => titleH + i * (panelH + gap + titleH);
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="對照圖">`;
@@ -95,6 +97,17 @@ function drawCompare(el, panels, events = [], opts = {}) {
     const x0 = X(T(e.date)), x1 = Math.max(X(T(endOf(e))), x0 + 3);
     s += `<rect x="${x0}" y="${titleH - 4}" width="${x1 - x0}" height="${bandBottom - titleH + 4}" fill="${RANGE_COLORS[j % 6]}" opacity=".10"/>`;
   });
+  // v506 異常紀錄：那一天畫同色虛線穿過圖（同一天好幾類時每條錯開 2px），點在時間軸下方同一排
+  const mk = [];
+  if (marks.length) {
+    const byDay = {}; marks.forEach(x => { if (T(x.date) >= t0 && T(x.date) <= t1) ((byDay[x.date] ||= {})[x.k] ||= x); });
+    Object.entries(byDay).forEach(([d, o]) => { const l = Object.values(o), x0 = X(T(d)); l.forEach((x, i) => mk.push({ ...x, x0, lx: x0 + (i - (l.length - 1) / 2) * 2 })); });
+    mk.sort((a, b) => a.x0 - b.x0);
+    // 日子很近會疊在一起的點：整群以原本位置為中心左右排開（虛線仍在真正的日期）
+    const groups = []; mk.forEach(o => { const g = groups[groups.length - 1]; if (g && o.x0 - g[g.length - 1].x0 < 10) g.push(o); else groups.push([o]); });
+    groups.forEach(g => { const mid = (g[0].x0 + g[g.length - 1].x0) / 2; g.forEach((o, i) => { o.x = mid + (i - (g.length - 1) / 2) * 10; }); });
+    mk.forEach(o => { s += `<line class="abl" x1="${o.lx}" x2="${o.lx}" y1="${titleH - 4}" y2="${bandBottom}" style="stroke:${o.color}"/>`; });
+  }
   const yScales = [];
   panels.forEach((p, i) => {
     const top = plotTop(i), bot = top + panelH, item = p.item, pts = p.pts.filter(x => T(x.date) >= t0 && T(x.date) <= t1);
@@ -148,6 +161,10 @@ function drawCompare(el, panels, events = [], opts = {}) {
   if (points.length) {
     const y = axisY + 24 + ranges.length * laneH + 4;
     points.forEach(e => { const x = X(T(e.date)); s += `<path class="evm" d="M${x},${y - 5} l5,5 l-5,5 l-5,-5 z"/>`; });
+  }
+  if (mk.length) {
+    const y = axisY + 24 + ranges.length * laneH + (points.length ? 18 : 0) + 4;
+    mk.forEach(o => { s += `<g class="abm" data-d="${o.date}"><circle cx="${o.x}" cy="${y + 1}" r="12" fill="transparent"/><circle class="abd" cx="${o.x}" cy="${y + 1}" r="4.5" style="fill:${o.color}"/></g>`; });
   }
   s += `</svg>`;
   el.innerHTML = s;

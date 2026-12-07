@@ -2,20 +2,62 @@
 /* 圖表分頁、日曆分頁（原本都在 app.js；依 index.html 的順序載入，共用全域函式） */
 
 /* ---------- 圖表：單項 / 對照 / 多項並列 ---------- */
+// v506 分析圖和異常紀錄對照（使用者選定 pv=ana P1）：圖下方左右滑動的異常類型選項，點一下加進圖（再點一下拿掉），
+// 一開始沒有選；選了的類型各一個顏色：那天畫同色虛線穿過圖、時間軸下方同一排圓點，圖下面一排彩色圖例（像日曆底部）；
+// 點圓點列出那天的異常紀錄（點了打開）。選的類型記在網址 abk（換項目、期間時保留）。
+const ABN_COLS = ['#f47230', '#7b5ce6', '#00a884', '#e24d8b', '#c98a00', '#0aa5b8', '#8a8a8e'];
+function abnCmp(ctx, q, from) {
+  const evs = ctx.events.filter(e => !e.isRange && isAbnEvent(e)).sort((a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || ''));
+  const all = [...new Set(evs.flatMap(abnCats))];
+  const sel = new Set((q.get('abk') || '').split(',').filter(k => all.includes(k)));
+  const colOf = k => ABN_COLS[Math.max(0, all.indexOf(k)) % ABN_COLS.length];
+  const want = () => all.filter(k => sel.has(k));
+  const inRange = e => !from || e.date >= from;
+  const marks = () => evs.filter(inRange).flatMap(e => abnCats(e).filter(k => sel.has(k)).map(k => ({ date: e.date, k, color: colOf(k) })));
+  const dot = k => `<i class="abdot" style="background:${colOf(k)}"></i>`;
+  const html = all.length ? `<div class="ablg" id="ablg"></div><div id="abpop"></div>
+    <div class="absel"><div class="abhd">對照異常紀錄</div><div class="chips" id="abchips">${all.map(k => `<button type="button" class="chipbtn" data-abk="${esc(k)}">${esc(k)}</button>`).join('')}</div></div>` : '';
+  const wire = (el, draw) => {
+    if (!all.length) return;
+    const paint = () => {
+      $('#ablg').innerHTML = want().map(k => `<span class="lg">${dot(k)}${esc(k)}</span>`).join('');
+      $$('#abchips [data-abk]').forEach(b => b.classList.toggle('on', sel.has(b.dataset.abk)));
+      // 點圓點：列出那天選了的類型的異常紀錄，點了打開
+      el.querySelectorAll('.abm').forEach(g => { g.onclick = () => {
+        const d = g.dataset.d, list = evs.filter(e => e.date === d && abnCats(e).some(k => sel.has(k)));
+        el.querySelectorAll('.abm').forEach(x => x.classList.toggle('on', x.dataset.d === d));
+        $('#abpop').innerHTML = `<div class="abpop"><b>${fmtDate(d)}</b>${list.map(e => `<a href="#/event/${e.id}?from=${encodeURIComponent(location.hash)}">${abnCats(e).filter(k => sel.has(k)).map(dot).join('')}<span>${esc(abnCats(e).join('、'))}${e.time ? ` · ${esc(e.time)}` : ''}</span>${ic('chevr', 'ic-s')}</a>`).join('')}</div>`;
+      }; });
+    };
+    $$('#abchips [data-abk]').forEach(b => { b.onclick = () => {
+      const k = b.dataset.abk;
+      if (sel.has(k)) sel.delete(k); else sel.add(k);
+      const hq = new URLSearchParams(location.hash.split('?')[1] || '');
+      if (sel.size) hq.set('abk', want().join(',')); else hq.delete('abk');
+      // 換網址記住選擇，不重畫整頁（選項列停在原位置）
+      history.replaceState(history.state, '', location.pathname + location.search + location.hash.split('?')[0] + '?' + hq.toString());
+      $('#abpop').innerHTML = '';
+      draw(); paint(); hook();
+    }; });
+    // 轉向重畫（chart.js）後圓點仍可點
+    const hook = () => { const r0 = el._redraw; if (r0) el._redraw = () => { r0(); paint(); }; };
+    paint(); hook();
+  };
+  return { html, marks, wire, legend: () => want().map(k => [k, colOf(k)]) };
+}
 function tabCharts(ctx, q) {
   const id = ctx.cat.id, mode = q.get('mode') || 'single', range = q.get('range') || 'all', from = rangeFrom(range);
-  const showEv = q.get('ev') !== '0';
+  // v506 圖上只畫期間（住院等色帶）；點狀的日曆事件改成「對照異常紀錄」（使用者選定 pv=ana P1）
   const all = itemsWithData(ctx);
-  const keep = { range, item: q.get('item'), items: q.get('items'), ev: q.get('ev') };
+  const keep = { range, item: q.get('item'), items: q.get('items'), abk: q.get('abk') };
   const segH = seg([['single', '單項'], ['compare', '對照'], ['multi', '多項並列']], mode, v => catURL(id, { tab: 'charts', ...keep, mode: v }));
   const rangeH = `<div class="chips-nav">${[['all', '全部'], ['3y', '近 3 年'], ['2y', '近 2 年'], ['1y', '近 1 年']]
     .map(([k, l]) => `<a class="chipbtn ${k === range ? 'on' : ''}" href="${catURL(id, { tab: 'charts', ...keep, mode, range: k, abn: q.get('abn') })}">${l}</a>`).join('')}</div>`;
   // v484 只有體重、沒有檢驗數值時不畫（原本會退回畫體重）；對照、多項並列仍可把體重和檢驗放在一起
   if (!all.some(i => i.key !== 'WEIGHT')) return { html: segH + `<div class="empty">還沒有可以畫圖的檢驗數值</div>` };
-  const evs = showEv ? ctx.events.filter(e => e.type !== 'weight' && (!from || (e.isRange ? (e.endDate || today()) >= from : e.date >= from))) : [];
-  const evToggle = `<label class="check" style="margin:8px 0 0"><input type="checkbox" id="ev" ${showEv ? 'checked' : ''}> 在圖上標出日曆事件</label>`;
+  const evs = ctx.events.filter(e => e.isRange && e.type !== 'weight' && (!from || (e.endDate || today()) >= from));
+  const A = abnCmp(ctx, q, from);
   const noRangeHint = '';
-  const bindEv = () => { $('#ev').onchange = e => navReplace(catURL(id, { tab: 'charts', ...keep, mode, ev: e.target.checked ? '' : '0' })); };
 
   if (mode === 'multi') {
     const onlyAbn = q.get('abn') === '1';
@@ -45,19 +87,19 @@ function tabCharts(ctx, q) {
       html: segH + `<div class="flabel" style="margin-top:0">選擇要對照的指標（最多 4 個，點名稱可切換）</div>
         <div class="chips-nav wrap">${all.map(i => `<button type="button" class="chipbtn ${keys.includes(i.key) ? 'on' : ''}" data-k="${esc(i.key)}">${esc(i.abbr)}</button>`).join('')}</div>`
         + rangeH + `<div class="card">
-          <div class="chart-wrap" id="cmp"></div>
+          <div class="chart-wrap" id="cmp"></div>${A.html}
           <div class="muted small" style="margin-top:6px">淺藍＝參考範圍，紅點＝超出</div>
-          ${evToggle}${saveChartBtn('cmpsave')}</div>${noRangeHint}`,
+          ${saveChartBtn('cmpsave')}</div>${noRangeHint}`,
       after() {
-        drawCompare($('#cmp'), panels, evs, { from });
-        $('#cmpsave').onclick = ev => saveChartPNG($('#cmp'), { title: '對照 ' + panels.map(p => p.item.abbr).join('、'), sub: `${ctx.cat.name} · 製圖 ${fmtDate(today())}`, file: panels.map(p => p.item.abbr).join('-') }, ev.currentTarget);
+        const draw = () => drawCompare($('#cmp'), panels, evs, { from, marks: A.marks() });
+        draw(); A.wire($('#cmp'), draw);
+        $('#cmpsave').onclick = ev => saveChartPNG($('#cmp'), { title: '對照 ' + panels.map(p => p.item.abbr).join('、'), sub: `${ctx.cat.name} · 製圖 ${fmtDate(today())}`, legend: A.legend(), file: panels.map(p => p.item.abbr).join('-') }, ev.currentTarget);
         $$('[data-k]').forEach(b => b.onclick = () => {
           let ks = keys.includes(b.dataset.k) ? keys.filter(k => k !== b.dataset.k) : keys.concat(b.dataset.k);
           if (ks.length > 4) { toast('最多同時對照 4 個指標'); return; }
           if (!ks.length) return;
           navReplace(catURL(id, { tab: 'charts', ...keep, mode, items: ks.join(',') }));
         });
-        bindEv();
       },
     };
   }
@@ -91,9 +133,9 @@ function tabCharts(ctx, q) {
         <div class="row-between" style="align-items:flex-start"><h3>${esc(sel.abbr)} ${sel.name !== sel.abbr ? esc(sel.name) : ''}${sel.unit ? `（${esc(sel.unit)}）` : ''}
           ${rangeTxt(lastRange) ? `<br><span class="small" style="font-weight:400;-webkit-text-stroke-width:0">參考範圍 ${rangeTxt(lastRange)}</span>` : ''}</h3>
           <button type="button" class="btn sm nowrap tint" data-gloss="${esc(sel.key)}">ⓘ 說明</button></div>
-        <div class="chart-wrap" id="chart"></div>
+        <div class="chart-wrap" id="chart"></div>${A.html}
         <div class="muted small" style="margin-top:6px">淺藍＝參考範圍，紅點＝超出</div>
-        ${evToggle}${saveChartBtn('chartsave')}
+        ${saveChartBtn('chartsave')}
       </div>
       ${pts.length ? `<div class="stats">
         <div><span class="muted">最新</span><b>${esc(pts[pts.length - 1].raw)}</b></div>
@@ -109,10 +151,10 @@ function tabCharts(ctx, q) {
         }).join('')}
       </table></div>`,
     after() {
-      drawCompare($('#chart'), [{ item: sel, pts }], evs, { from });
-      $('#chartsave').onclick = ev => saveChartPNG($('#chart'), { title: `${sel.abbr}${sel.name !== sel.abbr ? ' ' + sel.name : ''}${sel.unit ? `（${sel.unit}）` : ''}`, sub: [ctx.cat.name, rangeTxt(lastRange) ? '參考範圍 ' + rangeTxt(lastRange) : '', '製圖 ' + fmtDate(today())].filter(Boolean).join(' · '), file: sel.abbr }, ev.currentTarget);
+      const draw = () => drawCompare($('#chart'), [{ item: sel, pts }], evs, { from, marks: A.marks() });
+      draw(); A.wire($('#chart'), draw);
+      $('#chartsave').onclick = ev => saveChartPNG($('#chart'), { title: `${sel.abbr}${sel.name !== sel.abbr ? ' ' + sel.name : ''}${sel.unit ? `（${sel.unit}）` : ''}`, sub: [ctx.cat.name, rangeTxt(lastRange) ? '參考範圍 ' + rangeTxt(lastRange) : '', '製圖 ' + fmtDate(today())].filter(Boolean).join(' · '), legend: A.legend(), file: sel.abbr }, ev.currentTarget);
       $('#item').onchange = e => navReplace(catURL(id, { tab: 'charts', ...keep, mode, item: e.target.value }));
-      bindEv();
     },
   };
 }
