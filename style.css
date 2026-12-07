@@ -3272,3 +3272,36 @@ form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄�
 #optopen .opadd { width: 100%; justify-content: flex-start; min-height: 56px; padding: 16px 0; margin: 0; font-size: 16px; box-sizing: border-box; }
 #optopen #oplist:not(:empty) + .opadd { border-top: 1px solid var(--line); }
 #optopen .opexp > .frow:first-child { border-top: 0; }
+
+/* v494 定期事項完成面板（使用者從 pv=cdone 選 A2）：面板淺灰底、每個品項一張白色卡片；勾了下面出現「效期框｜− N ＋ 單位」 */
+.sheet.cd2 { background: var(--bg); }
+.cd2 .xrow { display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: center; column-gap: 12px; min-height: 44px; margin-top: 12px; }
+.cd2 .xrow > span { font-weight: 500; -webkit-text-stroke-width: var(--fwb); }
+.cd2 .xrow > .sdw, .cd2 .xrow > input[type=date] { width: 100%; max-width: none; height: 44px; margin: 0; }
+.cd2 .xrow > .sdw input[type=date] { width: 100%; height: 44px; min-height: 44px; box-sizing: border-box; margin: 0; background: var(--surface); }
+.cd2 .xrow > .sdw .sdv { justify-content: center; padding: 0; }
+.cd2 .xpills { display: flex; gap: 8px; margin: 16px 0 8px; }
+.cd2 .xpill { position: relative; display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 12px 0 14px; border-radius: 999px; background: var(--surface); font-size: 15px; max-width: 60%; box-sizing: border-box; }
+.cd2 .xpill > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cd2 .xpill > .ic { width: 16px; height: 16px; color: var(--text-2); flex: none; }
+.cd2 .xpill select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; padding: 0; border: 0; }
+.cd2 .xlist { display: flex; flex-direction: column; gap: 10px; }
+.cd2 .xit { background: var(--surface); border-radius: 14px; padding: 0 12px; }
+.cd2 .xr { display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: center; column-gap: 8px; min-height: 60px; padding: 8px 0; box-sizing: border-box; }
+.cd2 .xr input[type=checkbox] { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.cd2 .xr .xn { min-width: 0; }
+.cd2 .xr .xn b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; -webkit-text-stroke-width: var(--fwb); }
+.cd2 .xr .xn small { display: block; font-size: 13px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cd2 .xr2 { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: center; padding: 0 0 12px; margin-top: -4px; }
+.cd2 .xbx { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 4px; height: 44px; padding: 0 10px 0 12px; box-sizing: border-box; border-radius: 10px; background: var(--surface-2); font-size: 15px; color: var(--text); min-width: 0; white-space: nowrap; overflow: hidden; }
+.cd2 .xbx .ic { width: 16px; height: 16px; color: var(--text-2); flex: none; }
+.cd2 .xbx small { font-size: 13px; color: var(--text-2); margin-right: 4px; }
+.cd2 .xbx select { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; }
+.cd2 .xr2 .stepper { display: grid; grid-template-columns: 36px 52px 36px 36px; align-items: center; height: 44px; margin: 0; gap: 0; }
+.cd2 .xr2 .stepper button { width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--surface-2); color: var(--text); font-size: 20px; padding: 0; margin: 0; }
+.cd2 .xr2 .stepper > span { text-align: center; }
+.cd2 .xr2 .stepper b { font-size: 17px; font-weight: 400; -webkit-text-stroke-width: 0; font-variant-numeric: tabular-nums; }
+.cd2 .xr2 .stepper .u { text-align: center; font-size: 16px; padding: 0; width: 36px; min-width: 0; margin: 0; box-sizing: border-box; }
+.cd2 #usehint { margin-top: 8px; }
+.cd2 .field textarea { background: var(--surface); }
+.cd2 .xrow input[type=date]::-webkit-calendar-picker-indicator { display: none; }
