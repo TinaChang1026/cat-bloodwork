@@ -214,9 +214,9 @@ const EM_BLOCKS = {
           $$('[data-emcvd]').forEach(b => b.onclick = async () => { await savePref('careView', { fullDate: b.dataset.emcvd === 'full' }); await emRerender(); }); } };   // v493 日期寫法：今年只寫月日（預設）／一律完整
     }
     const p = PREFS.supPrefs;
-    return { html: emBlk('parcel', '物品庫存', emRow('快過期提醒', emSeg('data-emed', [[7, '7 天'], [14, '14 天'], [30, '30 天'], [60, '60 天']], p.expDays))
+    return { html: emBlk('parcel', '庫存', emRow('快過期提醒', emSeg('data-emed', [[7, '7 天'], [14, '14 天'], [30, '30 天'], [60, '60 天']], p.expDays))
       + emRow('排列順序', emSeg('data-emso', [['status', '狀態'], ['name', '名稱'], ['expiry', '效期'], ['stock', '庫存']], p.sort))
-      + emLink('物品類別', `href="#/supplies/cats?from=${here}"`) + emLink('品牌、商品與標籤', `href="#/supplies/names?from=${here}"`) + emLink('規格單位', 'href="#" id="emunits"')),
+      + emLink('庫存類別', `href="#/supplies/cats?from=${here}"`) + emLink('品牌、商品與標籤', `href="#/supplies/names?from=${here}"`) + emLink('規格單位', 'href="#" id="emunits"')),
       wire() {
         emPick('data-emed', async v => { await savePref('supPrefs', { expDays: +v }); await emRerender(); });
         emPick('data-emso', async v => { await savePref('supPrefs', { sort: v }); await emRerender(); });
@@ -350,7 +350,7 @@ async function viewSettings(sub, q = new URLSearchParams()) {
 
     <div class="sethd">通知與提醒</div>
     <div class="setlist">
-      ${setRow({ href: '#/settings/reminders', icon: 'bell', title: '提醒', sub: '跳出提醒、App 圖示數字、加入 iPhone 行事曆' })}
+      ${setRow({ href: '#/settings/reminders', icon: 'bell', title: '通知', sub: '跳出提醒、App 圖示數字、加入 iPhone 行事曆' })}
     </div>
 
     <div class="sethd">資料</div>
@@ -429,8 +429,8 @@ async function viewDisplaySettings() {
 async function exportReminderICS() {
   {
     const list = await allReminders();
-    if (!list.length) return alert('目前沒有未來的提醒日期。\n先在貓咪資料設定血檢間隔，或幫用品填有效期限／週期。');
-    if (!await askConfirm(`將加入 ${list.length} 個提醒（下次血檢、健康檢查、疫苗、點藥、自訂提醒、用品到期與定期事項，前一天與當天提醒）：\n` + list.slice(0, 8).map(x => `${fmtDate(x.date)} ${x.title}`).join('\n') + (list.length > 8 ? '\n…' : '') + '\n\n接著在 iPhone 上選「全部加入」。加入後，iPhone 行事曆的小工具也看得到倒數；日期變動後可以再加入一次（舊的可在行事曆裡刪除）。', { ok: '加入行事曆' })) return;
+    if (!list.length) return alert('目前沒有未來的提醒日期。\n先在貓咪資料設定血檢間隔，或幫品項填有效期限／週期。');
+    if (!await askConfirm(`將加入 ${list.length} 個提醒（下次血檢、健康檢查、疫苗、點藥、自訂提醒、品項到期與定期事項，前一天與當天提醒）：\n` + list.slice(0, 8).map(x => `${fmtDate(x.date)} ${x.title}`).join('\n') + (list.length > 8 ? '\n…' : '') + '\n\n接著在 iPhone 上選「全部加入」。加入後，iPhone 行事曆的小工具也看得到倒數；日期變動後可以再加入一次（舊的可在行事曆裡刪除）。', { ok: '加入行事曆' })) return;
     downloadICSList(list, 'cat-reminders.ics');
   }
 }
@@ -644,7 +644,7 @@ function validateBackup(data, existingCatIds = new Set()) {
   const reports = keep(data.reports, r => r && typeof r.id === 'string' && isDate(r.date) && catIds.has(r.catId)
     && (r.values == null || typeof r.values === 'object') && (r.extras == null || Array.isArray(r.extras)), '報告');
   const events = keep(data.events, e => e && typeof e.id === 'string' && isDate(e.date) && catIds.has(e.catId), '紀錄');
-  const supplies = keep(data.supplies, x => x && typeof x.id === 'string' && typeof x.name === 'string', '用品');
+  const supplies = keep(data.supplies, x => x && typeof x.id === 'string' && typeof x.name === 'string', '品項');
   // 附件屬於報告或日常紀錄（紀錄的照片／影片 reportId＝紀錄 id）
   const ownerIds = new Set([...reports.map(r => r.id), ...events.map(e => e.id)]);
   const allPhotos = data.photos || [];
@@ -668,7 +668,7 @@ async function wipeAllData() {
   const bk = !s.refresh ? '還沒連結 Dropbox，清除後無法從雲端找回。建議先下載備份檔。'
     : s.lastBackupAt && changed <= s.lastBackupAt ? `Dropbox 已備份到最新（${whenTxt(s.lastBackupAt)}），清除後可以用「還原資料」找回。`
     : '有資料還沒備份到 Dropbox，建議先到「自動備份」按「立即備份」。';
-  const n = [[cats, '隻貓咪'], [reps, '份報告'], [evs, '筆紀錄與體重'], [ph, '個照片與附件'], [sup, '項用品']].filter(x => x[0].length).map(x => x[0].length + ' ' + x[1]).join('、');
+  const n = [[cats, '隻貓咪'], [reps, '份報告'], [evs, '筆紀錄與體重'], [ph, '個照片與附件'], [sup, '個品項']].filter(x => x[0].length).map(x => x[0].length + ' ' + x[1]).join('、');
   if (!await askConfirm(`會刪除這支手機上的所有資料${n ? '：' + n : ''}，以及所有設定與 Dropbox 連結。\n\n${bk}\n\nDropbox 雲端裡的備份不會被刪除。`, { title: '清除所有資料？', ok: '繼續', danger: true, twice: false })) return;
   if (!await askConfirm('清除後無法復原。確定要永久刪除這支手機上的所有資料嗎？', { title: '最後確認', ok: '永久刪除', cancel: '取消', danger: true, twice: false })) return;
   clearTimeout(_dbxTimer);
@@ -787,8 +787,8 @@ async function viewReminders() {
         <label class="switch"><input type="checkbox" id="badge" ${bOn ? 'checked' : ''} ${badgeSupported() ? '' : 'disabled'} aria-label="App 圖示數字"><span></span></label></div>
       ${setRow({ id: 'remics', icon: 'calendar', title: '加入 iPhone 行事曆', sub: '下次日期與定期事項，前一天與當天提醒' })}
     </div>
-    <p class="muted small setfoot">各貓咪的提醒在貓咪頁的「提醒設定」；定期事項在下方選單的「提醒」。</p>`;
-  render(h + pdBar(), { title: '提醒', back: '#/settings' });
+    <p class="muted small setfoot">各貓咪的提醒在貓咪頁的「提醒設定」；定期事項在下方選單的「提醒」。這一頁只設定怎麼通知你。</p>`;
+  render(h + pdBar(), { title: '通知', back: '#/settings' });
   pdWire();
   $('#remics').onclick = exportReminderICS;
   $('#popOn').onchange = e => pdLS(POPUP_KEY, e.target.checked ? null : '0');
@@ -864,9 +864,9 @@ async function viewTrash() {
     const d = te.data, n = (te.photos || []).length;
     if (te.kind === 'report') return { icon: 'doc', t: `${fmtDate(d.date)} ${repTitle(d)}`, k: '檢查報告', n };
     if (te.kind === 'event') return { icon: evType(d.type).icon, t: `${fmtDate(d.date)} ${d.type === 'weight' && d.value != null ? `體重 ${fmtNum(d.value)} kg` : d.title || evType(d.type).label}`, k: evType(d.type).label, n };
-    if (te.kind === 'setting') return { icon: d.icon || 'gear', t: d.label || '', k: { evtype: '日常紀錄類型', extra: '日常紀錄類型', supcat: '物品類別', preset: '定期事項常用項目' }[d.what] || '設定', n: 0 };
+    if (te.kind === 'setting') return { icon: d.icon || 'gear', t: d.label || '', k: { evtype: '日常紀錄類型', extra: '日常紀錄類型', supcat: '庫存類別', preset: '定期事項常用項目' }[d.what] || '設定', n: 0 };
     if (te.kind === 'cat') { const x = te.extra || {}; return { icon: 'cat', t: d.name || '貓咪', k: `貓咪 · ${(x.reports || []).length} 份報告、${(x.events || []).length} 筆紀錄`, n }; }
-    return { icon: isCare(d) ? (d.icon || 'cycle') : 'parcel', t: supName(d) || d.name || '用品', k: isCare(d) ? '定期事項' : '物品', n };
+    return { icon: isCare(d) ? (d.icon || 'cycle') : 'parcel', t: supName(d) || d.name || '品項', k: isCare(d) ? '定期事項' : '庫存', n };
   };
   render(`<p class="muted small setfoot" style="margin-top:14px">保留 ${TRASH_DAYS} 天後自動永久刪除，不會備份。</p>
     ${list.length ? `<div class="setlist">${list.map(te => { const x = info(te), cn = te.kind !== 'cat' && te.kind !== 'supply' ? catName(te.catId) : '';

@@ -1,16 +1,8 @@
 'use strict';
-/* v520 預覽：庫存／提醒相關用詞 5 個問題（只在 demo.html?pv=words 載入，正式 app 不載入；只改畫面文字，不改資料） */
+/* v520 預覽：用詞第 5 題（1～4 題 v521 已照建議改），提醒頁要不要放每隻貓的提醒（只在 demo.html?pv=words 載入，正式 app 不載入；只改畫面文字，不改資料） */
 (() => {
   const SCREENS = [
-    ['1 提醒頁', '#/supplies?tab=care', 'q1'],
-    ['1 新增定期事項的表單', '#/supply/new?t=care', 'q1'],
-    ['2 庫存頁', '#/supplies', 'q2'],
-    ['2 編輯一個品項', '#/supply/k1/edit', 'q2'],
-    ['2 庫存的類別設定', '#/supplies/cats', 'q2'],
-    ['3 設定首頁', '#/settings', 'q3'],
-    ['3 設定裡的那一頁', '#/settings/reminders', 'q3'],
-    ['4 搜尋', '#/search', 'q4'],
-    ['5 提醒頁', '#/supplies?tab=care', 'q5'],
+    ['提醒頁要不要放每隻貓的提醒', '#/supplies?tab=care', 'q5'],
   ];
   const VERS = {
     q1: [['0', '保留「定期事項」（建議）'], ['R', '改叫「提醒」']],

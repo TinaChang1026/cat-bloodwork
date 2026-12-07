@@ -21,7 +21,7 @@ async function dbxCounts() {
   const n = async s => (await dbAll(s)).length;
   return { cats: await n('cats'), reports: await n('reports'), events: await n('events'), photos: await n('photos'), supplies: await n('supplies') };
 }
-const DBX_LABEL = { cats: '貓咪', reports: '報告', events: '紀錄', photos: '附件', supplies: '用品' };
+const DBX_LABEL = { cats: '貓咪', reports: '報告', events: '紀錄', photos: '附件', supplies: '庫存' };
 function dbxDrops(prev, now) {
   if (!prev) return [];
   return Object.keys(DBX_LABEL).filter(k => prev[k] > now[k] && (k === 'cats' || (prev[k] >= 3 && now[k] < prev[k] * 0.7)))

@@ -217,7 +217,7 @@ async function viewCatForm(id, q = new URLSearchParams()) {
   };
   if (id) $('#del').onclick = async () => {
     const dp = await catDeps(id), parts = [[dp.reports, '份報告'], [dp.events, '筆紀錄與體重'], [dp.photos, '個附件']].filter(x => x[0].length).map(x => x[0].length + ' ' + x[1]);
-    if (!await askConfirm(`刪除「${c.name}」？${parts.length ? `\n會一起刪除：${parts.join('、')}。` : ''}\n指定給牠的用品不會刪除。\n${TRASH_NOTE}`, { title: '刪除貓咪？', ok: '刪除', danger: true })) return;
+    if (!await askConfirm(`刪除「${c.name}」？${parts.length ? `\n會一起刪除：${parts.join('、')}。` : ''}\n指定給牠的品項不會刪除。\n${TRASH_NOTE}`, { title: '刪除貓咪？', ok: '刪除', danger: true })) return;
     await deleteCat(id); toast(TRASH_TOAST); location.hash = '#/';
   };
 }

@@ -10,13 +10,13 @@ const SRCH_SYN = [
   ['嘔吐', '吐'], ['異常', '症狀'], ['疫苗', '預防針'], ['體重', '公斤', 'kg'], ['保健品', '營養品'], ['清潔', '洗'],
   ['acana', '愛肯拿'], ['orijen', '渴望'], ['ziwi', '巔峰'], ['royalcanin', '皇家'], ['hills', '希爾思'], ['purina', '普瑞納'],
 ];
-const SRCH_GROUPS = [['all', '全部'], ['cat', '貓咪'], ['daily', '日常'], ['abn', '異常'], ['med', '醫療'], ['doc', '文件'], ['sup', '物品'], ['care', '事項']];
-const SRCH_SECT = { cat: '貓咪', med: '醫療紀錄與檢查報告', doc: '文件', abn: '異常紀錄', daily: '日常紀錄', sup: '物品庫存', care: '定期事項', set: '設定' };
+const SRCH_GROUPS = [['all', '全部'], ['cat', '貓咪'], ['daily', '日常'], ['abn', '異常'], ['med', '醫療'], ['doc', '文件'], ['sup', '庫存'], ['care', '提醒']];
+const SRCH_SECT = { cat: '貓咪', med: '醫療紀錄與檢查報告', doc: '文件', abn: '異常紀錄', daily: '日常紀錄', sup: '庫存', care: '提醒', set: '設定' };
 const SRCH_SET = [
   ['自動備份', '#/settings/backup', 'dropbox 備份 雲端'], ['還原資料', '#/restore', '備份 還原'], ['資料管理', '#/settings/data', '下載備份檔 匯出'], ['清除所有資料', '#/settings', '清除 刪除全部 重置'],
-  ['提醒', '#/settings/reminders', '通知 行事曆 圖示數字'], ['顯示與外觀', '#/settings/display', '深色 淺色 文字大小'],
+  ['通知', '#/settings/reminders', '提醒 行事曆 圖示數字'], ['顯示與外觀', '#/settings/display', '深色 淺色 文字大小'],
   ['貓咪總覽設定', '#/settings/home', '首頁 區塊 今日紀錄'], ['紀錄設定', '#/rec?sec=daily&edit=1', '標籤 時間 縮圖 醫院名稱 偏好'], ['日曆設定', '#/cal?edit=1', '日曆 偏好 週一 圖例'],
-  ['物品庫存設定', '#/supplies?edit=1', '類別 排序 到期 單位'], ['定期事項設定', '#/supplies?tab=care&edit=1', '常用項目'], ['日常紀錄類型', '#/settings/evtypes', '類型 圖案'],
+  ['庫存設定', '#/supplies?edit=1', '類別 排序 到期 單位'], ['提醒頁設定', '#/supplies?tab=care&edit=1', '常用項目'], ['日常紀錄類型', '#/settings/evtypes', '類型 圖案'],
   ['預設參考範圍', '#/settings/ranges', '範圍 檢驗項目'], ['報告項目順序', '#/settings/order', '順序 cbc 生化'], ['照片辨識', '#/settings/lab', 'ocr 辨識引擎'],
   ['最近刪除', '#/settings/trash', '回收桶 還原 刪除'], ['檢查重複', '#/dups', '重複 資料整理'], ['問題回報與診斷', '#/settings/diag', '錯誤 回報'],
 ];

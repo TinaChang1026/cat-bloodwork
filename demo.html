@@ -24,8 +24,7 @@ window.CATLAB_PV=pv;window.CATLAB_Q=location.search;window.CATLAB_DB='catlab-pre
 var m={'catlab-brand':'{"pet":"cat","icon":"cat","name":"貓咪日記"}','catlab-theme':q.get('theme')||''};
 var st={getItem:function(k){return k in m?m[k]:null},setItem:function(k,v){m[k]=String(v)},removeItem:function(k){delete m[k]},clear:function(){m={}},key:function(i){return Object.keys(m)[i]||null}};
 Object.defineProperty(st,'length',{get:function(){return Object.keys(m).length}});
-try{Object.defineProperty(window,'localStorage',{configurable:true,value:st})}catch(e){}window.CATLAB_SHIM=(window.localStorage===st);
-if(pv==='1')document.write('<link rel="stylesheet" href="pv-after.css?'+Date.now()+'">');})();
+try{Object.defineProperty(window,'localStorage',{configurable:true,value:st})}catch(e){}window.CATLAB_SHIM=(window.localStorage===st);})();
 </script>
 
 <script>
@@ -101,7 +100,7 @@ applyFs();
 <script src="search.js"></script>
 <script src="docs.js"></script>
 <script src="brand.js"></script>
-<script>if(window.CATLAB_PV==="1")document.write('<script src="pv-after.js?'+Date.now()+'"><\/script>');else if(/^(att|dash|open|care|rev|date|redo|small|row|cdone|chips|card|alerts|ask|dhead|confirms|btns|wrap|pills|swipe|ana|dur|dur2|stk|opn|bat|words|opc|ico)$/.test(window.CATLAB_PV))document.write('<script src="pv-'+window.CATLAB_PV+'.js?'+Date.now()+'"><\/script>')</script>
+<script>if(/^(bat|words|opc|ico)$/.test(window.CATLAB_PV))document.write('<script src="pv-'+window.CATLAB_PV+'.js?'+Date.now()+'"><\/script>')</script>
 <script src="demo-seed.js"></script>
 </body>
 </html>
