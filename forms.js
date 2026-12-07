@@ -457,7 +457,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
           <div class="btn3 btn2 pickrow"><label class="btn dpk">${ic('camera')}${CAM_LABEL}${camInput('class="pick" data-auto="0"')}</label><label class="btn dpk">${ic('clip')}照片或檔案<input type="file" accept="${ACCEPT}" multiple hidden class="pick" data-auto="0"></label></div>
         </div>
       </div>
-      ${id ? '<div class="savebar nextbar"><button type="button" class="btn primary" id="tonext">回到報告內容 ›</button></div>' : ''}
+      ${id ? '<div class="savebar nextbar"><button type="button" class="btn primary" id="tonext">返回報告內容 ›</button></div>' : ''}
     </section>
     <section id="step2" ${id ? '' : 'hidden'}>
       <div class="stephead"><h2>${id ? '報告內容' : '確認結果'}</h2><button type="button" class="linkbtn" id="toimp">${ic('plus')}繼續匯入</button></div>
@@ -690,13 +690,13 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
           msg = '可能少了小數點：' + [x.value ? `數值 ${esc(cur)} → ${esc(x.value)}` : '', x.range ? `範圍 ${esc(lo)}–${esc(hi)} → ${fmtNum(x.range[0])}–${fmtNum(x.range[1])}` : ''].filter(Boolean).join('，');
           act = `<button type="button" class="btn sm tint" data-rv="use">套用建議</button>`;
         }
-        else if (x.type === 'unit') { msg = `報告單位是 ${esc(x.unit)}，平常是 ${esc(it.unit)}，數值不能直接比較。存檔時會記下這個單位，這次不放進趨勢圖。`; act = `<button type="button" class="btn sm tint" data-rv="sameunit">單位其實一樣</button>`; }
+        else if (x.type === 'unit') { msg = `報告單位是 ${esc(x.unit)}，平常是 ${esc(it.unit)}，數值不能直接比較。存檔時會記下這個單位，這次不放進趨勢圖。`; act = `<button type="button" class="btn sm tint" data-rv="sameunit">單位相同</button>`; }
         else if (x.type === 'suspect') msg = '數值或參考範圍和常見值差很多，可能對錯列或單位不同';
         else msg = x.low ? '這一格辨識信心較低，請對照原始報告' : '照片辨識結果，請對照原始報告';
         return `<div class="rvrow" data-k="${esc(k)}">
           <div class="rvt"><b>${esc(it.abbr)}</b><small>${esc(it.name)}${it.unit ? ' · ' + esc(it.unit) : ''}</small><span class="rvv">${esc(cur)}</span></div>
           <div class="rvmsg">${msg}</div>
-          <div class="rvact">${act}<button type="button" class="btn sm tint" data-rv="ok">沒問題</button><button type="button" class="btn sm tint" data-rv="edit">修改</button></div>
+          <div class="rvact">${act}<button type="button" class="btn sm tint" data-rv="ok">確認無誤</button><button type="button" class="btn sm tint" data-rv="edit">修改</button></div>
         </div>`;
       }).join('')}</div>`;
     $$('#review [data-rv]').forEach(b => b.onclick = () => {
@@ -1006,9 +1006,9 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       const why = crashed ? '上次辨識沒有完成，app 意外中斷，可能與記憶體不足有關。' : '上次辨識沒有完成。';
       setStatus(`<div class="w">${why}還有 ${files.length} 個檔案沒有辨識，已讀到的結果都留著。</div>
         <div class="recbtns">
-          <button type="button" class="btn ${crashed ? 'primary' : 'tint'}" id="resLow">用省記憶體模式辨識</button>
+          <button type="button" class="btn ${crashed ? 'primary' : 'tint'}" id="resLow">以省記憶體模式辨識</button>
           ${crashed ? '' : '<button type="button" class="btn primary" id="resGo">繼續辨識</button>'}
-          <button type="button" class="btn tint" id="resAtt">不辨識，只附上檔案</button>
+          <button type="button" class="btn tint" id="resAtt">只附加檔案，不辨識</button>
         </div>
         <small class="muted">準確度較低，請逐項核對。</small>`);
       const go = (auto, low) => { setStatus(''); pending = null; runImport(files, auto, 1, low); };

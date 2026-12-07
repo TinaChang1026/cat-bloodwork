@@ -321,7 +321,7 @@ function rsViewDiff() {
     <div class="rshd"><b>選擇還原項目</b>${m.items.length ? '<span id="rsinfo" class="muted small"></span>' : ''}</div>
     <div id="rscats"></div>
     <p class="muted small rsfoot">內容不同的每一筆都要選「保留目前」或「使用備份」。</p>`}
-    ${m.items.length ? `<div class="rsbar">${cnt('missing') ? '<button type="button" class="btn tint" id="rsallm">全選</button>' : '<span></span>'}<button type="button" class="btn primary" id="rsnext">下一步 ›</button></div>`
+    ${m.items.length ? `<div class="rsbar">${cnt('missing') ? '<button type="button" class="btn tint" id="rsallm">全選</button>' : '<span></span>'}<button type="button" class="btn primary" id="rsnext">下一步</button></div>`
       : `<div class="rsbar"><a class="btn primary" href="#/restore">選其他備份</a></div>`}`,
     { title: '還原資料', back: '#/restore' });
   document.body.classList.add('formmode');

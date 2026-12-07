@@ -19,7 +19,7 @@ async function viewDocs(cats, cur, head) {
   const here = location.hash;
   let h = head;
   if (loose.length) h += `<div class="card docmove"><div><b>檢查報告裡有 ${loose.length} 份只存檔案的「其他」報告</b><div class="muted small">${esc(loose.slice(0, 4).map(r => repTitle(r)).join('、'))}${loose.length > 4 ? '…' : ''}，要移到文件嗎？</div></div>
-    <button type="button" class="btn sm tint" id="docmove">移到文件</button></div>`;
+    <button type="button" class="btn sm tint" id="docmove">移至文件</button></div>`;
   if (!list.length) h += `<div class="empty"><div class="big">${ic('folder')}</div>還沒有文件<br><small>收據、晶片登記、疫苗證明、保險、合約等，可以拍照或選 PDF 存在這裡</small></div>`;
   let year = '';
   for (const r of list) {
@@ -44,7 +44,7 @@ async function viewDocs(cats, cur, head) {
   if (mv) mv.onclick = async () => {
     if (!await askConfirm(`把這 ${loose.length} 份移到「文件」？\n${loose.map(r => `${r.date ? fmtDate(r.date) + ' ' : ''}${repTitle(r)}`).join('\n')}\n附件與內容不變，只是不再出現在檢查報告裡。`, { ok: '移至文件' })) return;
     await tx('reports', 'readwrite', t => loose.forEach(r => t.objectStore('reports').put({ ...r, kind: 'doc', title: r.title || '文件' })));
-    toast('已移到文件'); route();
+    toast('已移至文件'); route();
   };
 }
 

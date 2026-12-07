@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v499';
+const APP_VER = 'v500';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -641,7 +641,7 @@ async function vaxDailyPopup1(force) {
     <div class="grab"></div>
     <h2 style="margin:0 0 4px">${ic('bell', 'ic-s')} 到期提醒</h2>
     <div class="vaxlist">${rows()}</div>
-    <div class="btnrow"><button type="button" class="btn" data-a="later">今天先不要</button></div></div>`;
+    <div class="btnrow"><button type="button" class="btn" data-a="later">稍後提醒</button></div></div>`;
   document.body.appendChild(ov);
   document.body.classList.add('noscroll');
   requestAnimationFrame(() => ov.classList.add('on'));

@@ -68,7 +68,7 @@ async function viewCatForm(id, q = new URLSearchParams()) {
   let photo = c.photo || null, photoSrc = c.photoSrc instanceof Blob ? c.photoSrc : null, photoCrop = c.photoCrop || null;
   render(`<form id="f"><div class="card">
     <div class="avatarpick"><div id="av"></div>
-      <div><label class="btn sm tint">${ic('clip', 'ic-s')} 選大頭照<input type="file" accept="image/*" hidden id="avf"></label>
+      <div><label class="btn sm tint">${ic('clip', 'ic-s')} 選擇大頭照<input type="file" accept="image/*" hidden id="avf"></label>
       <button type="button" class="btn sm tint" id="avadj">調整位置</button>
       <button type="button" class="btn sm tint" id="avx">移除照片</button></div></div>
     <div class="w small" id="avbad" hidden></div>
@@ -96,7 +96,7 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     </select></label>
     <label class="field"><span>備註</span><textarea name="note" class="autogrow">${esc(c.note)}</textarea></label>
     </div>
-    ${id ? delBtnHTML('刪除這隻貓和所有資料', 'id="del"') : ''}
+    ${id ? delBtnHTML('刪除這隻貓及所有資料', 'id="del"') : ''}
     <div class="savebar"><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary">儲存</button></div></div>
   </form>`, { title: id ? '編輯貓咪' : '新增貓咪', back: fromHome ? '#/?edit=1' : fromInfo ? `#/cat/${id}/info` : id ? catURL(id) : '#/' });
   const drawAv = () => {
@@ -112,7 +112,7 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     if (!srcOk) { photo = photoSrc = photoCrop = null; drawAv(); }
     const w = $('#avbad'); if (!w) return;
     w.hidden = false;
-    w.textContent = srcOk ? '無法讀取大頭照，請按「調整位置」重新裁切。' : '無法讀取大頭照，請按「選大頭照」重新選擇照片。';
+    w.textContent = srcOk ? '無法讀取大頭照，請按「調整位置」重新裁切。' : '無法讀取大頭照，請按「選擇大頭照」重新選擇照片。';
   })();
   $('input[name=pet_nm]').oninput = drawAv;
   // 血統證明照片（選填欄位 pedPhoto，存在貓咪資料裡，備份會一起帶）
@@ -188,7 +188,7 @@ async function viewCatForm(id, q = new URLSearchParams()) {
   $('#avadj').onclick = async () => {
     // 舊資料只存了裁切後的照片，沒有原圖可以還原
     const out = photoSrc ? await openPhotoCropper(photoSrc, photoCrop).catch(() => null)
-      : await openPhotoCropper(photo, null, '這張大頭照是舊版存的，只保留了裁切後的範圍。想看完整照片重新調整，請按「選大頭照」再選一次原照片。').catch(() => null);
+      : await openPhotoCropper(photo, null, '這張大頭照是舊版存的，只保留了裁切後的範圍。想看完整照片重新調整，請按「選擇大頭照」再選一次原照片。').catch(() => null);
     if (out) { photo = out.blob; if (photoSrc) photoCrop = out.crop; drawAv(); }
   };
   $('#avx').onclick = () => { photo = photoSrc = photoCrop = null; drawAv(); };
@@ -424,7 +424,7 @@ async function draftBannerHTML(onlyCat) {
   const c = await dbGet('cats', d.catId);
   if (!c) return '';
   const n = (d.rows || []).filter(x => String(x.v || '').trim()).length + (d.extras || []).length;
-  return `<a class="card draftcard" href="#/report/new?cat=${encodeURIComponent(d.catId)}&draft=1"><div><b>有一份尚未完成的報告</b><small>${esc(c.name)} · ${esc(REPORT_KINDS.find(k => k.k === d.kind)?.label || '')}${n ? ` · ${n} 項` : ''}${d.pending?.files?.length ? ' · 辨識未完成' : ''} · 最後編輯 ${draftTime(d.at)}</small></div><span class="dbtns"><span class="btn sm primary">繼續</span><button type="button" class="btn sm danger" data-draftdel>刪除</button></span></a>`;
+  return `<a class="card draftcard" href="#/report/new?cat=${encodeURIComponent(d.catId)}&draft=1"><div><b>有一份尚未完成的報告</b><small>${esc(c.name)} · ${esc(REPORT_KINDS.find(k => k.k === d.kind)?.label || '')}${n ? ` · ${n} 項` : ''}${d.pending?.files?.length ? ' · 辨識未完成' : ''} · 最後編輯 ${draftTime(d.at)}</small></div><span class="dbtns"><span class="btn sm primary">繼續編輯</span><button type="button" class="btn sm danger" data-draftdel>刪除</button></span></a>`;
 }
 // 草稿卡片上的「刪除」：卡片本身是連結，要擋掉換頁
 document.addEventListener('click', async e => {

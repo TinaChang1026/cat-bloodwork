@@ -292,7 +292,7 @@ async function openFilesSheet() {
     ${r.old.length ? `<div class="card" style="margin:10px 0 0;padding:12px">
       <b>還在舊備份裡：${r.old.length} 個（${fmtMB(r.oldSize)}）</b>
       <div class="muted small" style="margin:4px 0 8px">較舊的備份還用得到，建議保留。</div>
-      <button type="button" class="btn danger block" id="dcold">連同這些一起清理</button>
+      <button type="button" class="btn danger block" id="dcold">一併清理</button>
     </div>` : ''}
     <div class="note" id="dcst" hidden></div>`;
   const del = async (groups, msg) => {

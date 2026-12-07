@@ -100,7 +100,7 @@ function openBrandSheet({ first = false } = {}) {
         <li><span class="brn">4</span><span class="brt"><b>點「加入」，從主畫面打開</b><small id="brs4"></small></span><span class="bri">${ic('home')}</span></li>
       </ol>
       <p class="bifoot">主畫面 app 和 Safari 的資料是分開保存的，建議加入主畫面後，再從主畫面開始記錄。</p>
-      <div class="brbar"><button type="button" class="btn tint" data-a="skip">跳過，直接使用網頁版</button></div>
+      <div class="brbar"><button type="button" class="btn tint" data-a="skip">略過，直接使用網頁版</button></div>
     </div>
   </div>`;
   document.body.appendChild(ov);
