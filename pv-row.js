@@ -26,7 +26,7 @@
   const NOTE = {
     0: '目前的樣子',
     A: 'A：清除在日期格裡面；− 數字 ＋ 靠左，單位靠右切齊格子右邊',
-    B: 'B：最右邊一欄固定放 包／天／元／清除，上下同一欄；格子和 ＋ 的右邊對齊',
+    B: 'B：最右邊一欄固定放 包／天／元／清除，上下同一欄；清除一律顯示（沒填時按了沒反應）；平均單價也是框＋元',
     C: 'C：和 B 一樣，最右欄窄一點，清除改成 ×',
   };
   let SC = 0, V = 'B';
@@ -64,10 +64,13 @@
     .pvc .odset > select{margin-left:8px!important;width:calc(100% - 8px)!important;padding:0 4px!important;text-align:center}
     .pvc .dwrap{grid-template-columns:minmax(0,1fr) ${w}px!important}
     .pvc .dwrap .dclr{position:static!important;grid-column:2;width:auto!important;height:44px;padding:0 0 0 8px!important;text-align:center;display:block!important}
-    .pvc .dwrap .dclr[hidden]{visibility:hidden!important}
+    .frow.pvr .pvc .dwrap .dclr[hidden]{display:block!important;visibility:visible!important}
+    .pvc:has(> input.short), .pvc:has(> .pvbox){display:grid!important;grid-template-columns:minmax(0,1fr) ${w}px;align-items:center}
+    .pvc > .u{padding-left:8px;text-align:center;line-height:44px;align-self:center}
+    .pvc > .pvbox{display:flex;align-items:center;justify-content:center;height:44px;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;font-size:16px;color:var(--text);font-variant-numeric:tabular-nums}
+    .pvc > #unitp{display:none!important}
     .pvc .dwrap .sdw .sdv{padding:0 12px!important}
-    .pvc:has(> input.short){display:grid!important;grid-template-columns:minmax(0,1fr) ${w}px}
-    .pvc > input.short + .u{padding-left:8px;text-align:center}
+
     .pvc > .sdw{width:calc(100% - ${w}px)!important}`;
   const CSS = {
     A: BASE + `
@@ -83,13 +86,23 @@
     B: BASE + tail(64),
     C: BASE + tail(52) + `.pvc .dwrap .dclr{font-size:0!important}.pvc .dwrap .dclr::after{content:'×';font-size:24px;line-height:44px;color:var(--text-2)}`,
   };
+  // B／C：平均單價改成「框＋元」，沒有資料就空白（框裡只放數字）
+  const upBox = () => {
+    if (V !== 'B' && V !== 'C') return;
+    const u = document.getElementById('unitp'); if (!u || !u.parentElement.classList.contains('pvc')) return;
+    let box = document.getElementById('pvup');
+    if (!box) { box = document.createElement('span'); box.className = 'pvbox'; box.id = 'pvup'; const un = document.createElement('span'); un.className = 'u'; un.textContent = '元'; u.after(box, un); }
+    const m = u.textContent.match(/[\d.,]+/); const v = m ? m[0] : ''; if (box.textContent !== v) box.textContent = v;
+  };
   const wrapRows = () => {
     if (V === '0') return;
+    upBox();
     document.querySelectorAll('.frow:not(.pvr)').forEach(r => {
       if (r.closest('.pvbar') || r.children.length < 2) return;
       const kids = [...r.children].slice(1), w = document.createElement('div'); w.className = 'pvc';
       kids.forEach(k => w.appendChild(k)); r.appendChild(w); r.classList.add('pvr');
     });
+    upBox();
   };
   let mo;
   const note = t => { let n = document.querySelector('.pvnote'); if (!n) { n = document.createElement('div'); n.className = 'pvnote'; document.body.append(n); } n.textContent = t; };
