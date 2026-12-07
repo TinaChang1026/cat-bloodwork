@@ -100,6 +100,19 @@ function rangeTxt(r) {
 }
 // 性別顯示：「公（已結紮）」→「公・已結紮」（存的值不變）
 const sexTxt = s => (s || '').replace(/（(.+)）/, ' · $1');
+// v530 性別、結紮各有「不確定」「其他（自己填）」：c.sex 照舊存「公／母＋（已結紮）」（舊資料相同），
+// 不確定／其他另存 c.sexK（unk|other）、c.sexTxt；結紮存 c.neut（yes|no|unk|other，空字串＝沒選）、c.neutTxt。
+// 舊資料沒有 c.neut：有公／母時照舊（有「已結紮」＝已結紮，否則未結紮）
+function sexOf(c) {
+  const s = c?.sex || '';
+  const g = /^公/.test(s) ? '公' : /^母/.test(s) ? '母' : (c?.sexK === 'unk' || c?.sexK === 'other') ? c.sexK : '';
+  const n = c && c.neut !== undefined ? c.neut : /已結紮/.test(s) ? 'yes' : (g === '公' || g === '母') ? 'no' : '';
+  const gl = g === 'unk' ? '不確定' : g === 'other' ? (c.sexTxt || '其他') : g;
+  const nl = n === 'yes' ? '已結紮' : n === 'no' ? '未結紮' : n === 'unk' ? '不確定' : n === 'other' ? (c.neutTxt || '其他') : '';
+  return { g, n, gl, nl };
+}
+// 列表上的一行（「公 · 已結紮」）；不確定要寫清楚是哪一項
+const sexLine = c => { const x = sexOf(c); return [x.g === 'unk' ? '性別不確定' : x.gl, x.n === 'unk' ? '結紮不確定' : x.nl].filter(Boolean).join(' · '); };
 function ageTxt(bd) {
   if (!bd) return '';
   const b = new Date(bd), n = new Date();
@@ -206,14 +219,16 @@ const HSCROLL = '.hsw, .matrix-wrap, .breedchips, .seg, .catstrip, .chips-nav, .
 // 選項按鈕一行左右滑動（v502 使用者選定 A3）：放不下時右邊漸淡＋小「›」，滑過之後左邊出現「‹」，滑到最後右邊的消失。
 // 每組 .chips 外面包一層 .hsw 放箭頭；箭頭的高度、位置跟著第一個選項量，和選項上下置中、貼齊選項區的右邊。
 const HSW_CHEV = r => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${r ? 'M9 6l6 6-6 6' : 'M15 6l-6 6 6 6'}"/></svg>`;
+// v530 所有可以左右滑動的一列（品種、搜尋分類、症狀分類、定期事項預設、貓咪頭像列…）都用同一套箭頭（使用者：左右滑動卻沒有 ‹ ›）
+const HSW_SEL = '.chips, .breedchips, .chips-nav.scroll, .srchips, .symtabs, .ltabs, .calsheet .yrs, .catstrip, .sheetcats';
 function hswUpd(w) {
-  const g = w.querySelector(':scope > .chips');
+  const g = w.querySelector(':scope > .hsg');
   if (!g || !g.getClientRects().length) return;
   const max = g.scrollWidth - g.clientWidth;
   w.classList.toggle('ov', max > 2);
   w.classList.toggle('s', g.scrollLeft > 2);
   w.classList.toggle('e', g.scrollLeft >= max - 2);
-  const b = g.querySelector('.chipbtn, button'); if (!b) return;
+  const b = g.querySelector(':scope > .chipbtn, :scope > button, :scope > a, .chipbtn, button'); if (!b) return;
   const cs = getComputedStyle(g);
   const pr = parseFloat(cs.paddingRight) || 0, pl = parseFloat(cs.paddingLeft) || 0;
   g.style.setProperty('--hswr', pr + 'px'); g.style.setProperty('--hswl', pl + 'px');
@@ -224,16 +239,16 @@ function hswUpd(w) {
   });
 }
 function hswApply() {
-  document.querySelectorAll('.chips:not([data-hsw])').forEach(g => {
-    if (g.closest('.pvbar') || !g.querySelector('button')) return;
-    g.dataset.hsw = '1';
+  document.querySelectorAll(HSW_SEL.split(',').map(x => x.trim() + ':not([data-hsw])').join(',')).forEach(g => {
+    if (g.closest('.pvbar') || !g.querySelector('button, a')) return;
+    g.dataset.hsw = '1'; g.classList.add('hsg');
     let w = g.parentElement;
     if (!w.classList.contains('hsw')) { w = document.createElement('div'); w.className = 'hsw'; g.before(w); w.append(g); }
     w.querySelectorAll(':scope > .hswar').forEach(a => a.remove());
     w.insertAdjacentHTML('beforeend', `<span class="hswar l" aria-hidden="true">${HSW_CHEV(0)}</span><span class="hswar r" aria-hidden="true">${HSW_CHEV(1)}</span>`);
     g.addEventListener('scroll', () => hswUpd(w), { passive: true });
   });
-  document.querySelectorAll('.hsw').forEach(w => { if (!w.querySelector(':scope > .chips')) w.remove(); else hswUpd(w); });
+  document.querySelectorAll('.hsw').forEach(w => { if (!w.querySelector(':scope > .hsg')) w.remove(); else hswUpd(w); });
 }
 let hswT = 0;
 const hswSoon = () => { if (!hswT) hswT = requestAnimationFrame(() => { hswT = 0; hswApply(); }); };

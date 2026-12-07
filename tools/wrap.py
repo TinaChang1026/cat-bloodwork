@@ -1,6 +1,6 @@
 """選項按鈕（chips）不能換行、有加減格的列名稱不能變好幾行（v492 使用者要求：換砂完成面板的類別選項換到第二行只剩「日用品」、
 用品名稱擠成兩三行）。先把示範資料的名稱改長，掃全部頁面與面板（和 align／fill 同一份清單）。
-規則：①同一組選項按鈕（.chips 裡的 .chipbtn）全部要在同一行（v502 起 App 自動改成一行左右滑動，放不下時右邊漸淡＋「›」，這裡檢查「›」有出現、上下置中、貼齊右邊）；②同一列有加減格（.stepper／.fstep）時，
+規則：①同一組選項按鈕（.chips 裡的 .chipbtn）全部要在同一行（v502 起 App 自動改成一行左右滑動，放不下時右邊漸淡＋「›」，這裡檢查「›」有出現、上下置中、貼齊右邊）；③可以左右滑動的列都要有 ‹ ›（v530）；②同一列有加減格（.stepper／.fstep）時，
 名稱最多一行，太長用「…」或改成下拉。用法：python3 wrap.py [light|dark]"""
 import time, sys, os
 from playwright.sync_api import sync_playwright
@@ -12,6 +12,8 @@ LONG = r"""async () => {
   for (const s of await dbAll('supplies')) { s.name = s.name + '植物香氛（風鈴山谷）'; await dbPut('supplies', s); }
   // 每個類別都有庫存（使用者手機上的樣子），完成面板的類別選項才會多到換行
   for (const c of SUPPLY_CATS) await dbPut('supplies', { id: 'wr' + c.k, name: c.label + '示範', cat: c.k, mode: 'stock', stock: 3, unit: c.unit });
+  // v530 貓咪多到頭像列放不下（貓咪頁、面板的貓咪選擇）
+  for (const n of ['小橘子', '芝麻湯圓', '奶茶', '可可', '布丁', '雪球']) await dbPut('cats', { id: 'wc' + n, name: n, sex: '', breed: '' });
 }"""
 JS = r"""() => {
   const vis = e => e && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
@@ -34,12 +36,19 @@ JS = r"""() => {
   // v502 一行左右滑動（.hsw）：放不下時「›」要出現，和選項上下置中、貼齊選項區右邊
   document.querySelectorAll('.hsw.ov').forEach(w => {
     if (!vis(w)) return;
-    const g = w.querySelector(':scope > .chips'), b = g.querySelector('button'), a = w.querySelector('.hswar.r');
+    const g = w.querySelector(':scope > .hsg'), b = g.querySelector(':scope > .chipbtn, :scope > button, :scope > a, .chipbtn, button'), a = w.querySelector('.hswar.r');
     if (!b || !a) { out.push('左右滑動沒有箭頭'); return; }
     const br = b.getBoundingClientRect(), ar = a.getBoundingClientRect(), gr = g.getBoundingClientRect(), pr = parseFloat(getComputedStyle(g).paddingRight) || 0;
     if (g.scrollLeft < 2 && getComputedStyle(a).opacity === '0') out.push('右邊還有選項但沒有「›」：' + g.textContent.trim().slice(0, 20));
     if (Math.abs((br.top + br.height / 2) - (ar.top + ar.height / 2)) > 2) out.push('「›」和選項沒有上下置中：' + g.textContent.trim().slice(0, 20));
     if (Math.abs(ar.right - (gr.right - pr)) > 2) out.push('「›」沒有貼齊選項區右邊：' + g.textContent.trim().slice(0, 20));
+  });
+  // v530 可以左右滑動的列都要有箭頭（品種選項滑動卻沒有 ‹ ›）：overflow-x 可捲動、內容超出，又不在 .hsw 裡的就是漏掉
+  document.querySelectorAll('body *').forEach(e => {
+    if (!vis(e) || e.closest('.pvbar') || e.matches('.matrix-wrap, .chart-wrap, textarea, input, select')) return;
+    const ox = getComputedStyle(e).overflowX; if (ox !== 'auto' && ox !== 'scroll') return;
+    if (e.scrollWidth - e.clientWidth <= 2 || e.parentElement.classList.contains('hsw')) return;
+    out.push('左右滑動沒有 ‹ ›：' + e.className + ' ' + e.textContent.trim().replace(/\s+/g, ' ').slice(0, 20));
   });
   return [...new Set(out)];
 }"""

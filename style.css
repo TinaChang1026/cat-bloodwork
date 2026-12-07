@@ -3381,9 +3381,9 @@ form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄�
 .hsw > .chips::-webkit-scrollbar { display: none; }
 .hsw > .chips > * { flex: none; white-space: nowrap; }
 .hsw.ov > .chips { justify-content: flex-start !important; }
-.hsw.ov:not(.s):not(.e) > .chips { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--hswr, 0px) - 52px), transparent calc(100% - var(--hswr, 0px) - 18px)); mask-image: linear-gradient(90deg, #000 calc(100% - var(--hswr, 0px) - 52px), transparent calc(100% - var(--hswr, 0px) - 18px)); }
-.hsw.ov.s:not(.e) > .chips { -webkit-mask-image: linear-gradient(90deg, transparent calc(var(--hswl, 0px) + 18px), #000 calc(var(--hswl, 0px) + 52px), #000 calc(100% - var(--hswr, 0px) - 52px), transparent calc(100% - var(--hswr, 0px) - 18px)); mask-image: linear-gradient(90deg, transparent calc(var(--hswl, 0px) + 18px), #000 calc(var(--hswl, 0px) + 52px), #000 calc(100% - var(--hswr, 0px) - 52px), transparent calc(100% - var(--hswr, 0px) - 18px)); }
-.hsw.ov.s.e > .chips { -webkit-mask-image: linear-gradient(90deg, transparent calc(var(--hswl, 0px) + 18px), #000 calc(var(--hswl, 0px) + 52px)); mask-image: linear-gradient(90deg, transparent calc(var(--hswl, 0px) + 18px), #000 calc(var(--hswl, 0px) + 52px)); }
+.hsw.ov:not(.s):not(.e) > .hsg { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--hswr, 0px) - 52px), transparent calc(100% - var(--hswr, 0px) - 18px)); mask-image: linear-gradient(90deg, #000 calc(100% - var(--hswr, 0px) - 52px), transparent calc(100% - var(--hswr, 0px) - 18px)); }
+.hsw.ov.s:not(.e) > .hsg { -webkit-mask-image: linear-gradient(90deg, transparent calc(var(--hswl, 0px) + 18px), #000 calc(var(--hswl, 0px) + 52px), #000 calc(100% - var(--hswr, 0px) - 52px), transparent calc(100% - var(--hswr, 0px) - 18px)); mask-image: linear-gradient(90deg, transparent calc(var(--hswl, 0px) + 18px), #000 calc(var(--hswl, 0px) + 52px), #000 calc(100% - var(--hswr, 0px) - 52px), transparent calc(100% - var(--hswr, 0px) - 18px)); }
+.hsw.ov.s.e > .hsg { -webkit-mask-image: linear-gradient(90deg, transparent calc(var(--hswl, 0px) + 18px), #000 calc(var(--hswl, 0px) + 52px)); mask-image: linear-gradient(90deg, transparent calc(var(--hswl, 0px) + 18px), #000 calc(var(--hswl, 0px) + 52px)); }
 .hswar { position: absolute; width: 16px; display: flex; align-items: center; justify-content: center; color: var(--text-2); pointer-events: none; opacity: 0; transition: opacity .2s; }
 .hswar svg { width: 16px; height: 16px; }
 .hsw.ov:not(.e) > .hswar.r, .hsw.ov.s > .hswar.l { opacity: 1; }
@@ -3497,3 +3497,13 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .sheethd h2 { margin: 0; }
 .sheettune { width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--accent-ink); display: inline-grid; place-items: center; flex-shrink: 0; border-radius: 999px; }
 .sheettune .ic { width: 25px; height: 25px; }
+
+/* v530 左右滑動箭頭套用到所有可滑動的列（.hsg＝被 .hsw 包住的那一列） */
+.hsw > .hsg { flex-wrap: nowrap !important; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.hsw > .hsg::-webkit-scrollbar { display: none; }
+.hsw > .hsg > * { flex: none; white-space: nowrap; }
+.hsw.ov > .hsg { justify-content: flex-start !important; }
+
+/* v530 性別／結紮選「其他」出現的文字框：接在選項下面、和選項同寬 */
+.field .othtxt { margin-top: 8px; }
+.field .othtxt[hidden] { display: none; }

@@ -16,7 +16,7 @@ async function viewHome(q = new URLSearchParams()) {
     // 編輯模式不用連結：iPhone 長按連結會跳出網址預覽（會看到網站網址），改成一般區塊、點了再換頁
     cards.push(`${editing ? `<div class="catrow editing" role="button" tabindex="0" data-id="${c.id}" data-href="#/cat/${c.id}/edit?from=home">${cats.length > 1 ? `<span class="grip" aria-hidden="true">${ic('grip')}</span>` : ''}` : `<a class="catrow" href="${catURL(c.id)}">`}${avatarHTML(c, 64, true)}<div class="cr-main">
         <b class="cr-name">${esc(c.name)}</b>
-        ${c.sex ? `<span>${esc(sexTxt(c.sex))}</span>` : ''}
+        ${sexLine(c) ? `<span>${esc(sexLine(c))}</span>` : ''}
         ${sub ? `<span>${esc(sub)}</span>` : ''}
         ${w ? `<span>體重　<b class="cr-w">${wFmt(+w.value, wu)} ${W_UNITS[wu].label}</b></span>` : ''}
       </div>${editing ? `<span class="cr-edit">${ic('pencil', 'ic-s')}編輯</span>` : '<span class="cr-chev" aria-hidden="true">›</span>'}${editing ? '</div>' : '</a>'}`);
@@ -66,8 +66,8 @@ async function viewCatForm(id, q = new URLSearchParams()) {
   const c = id ? await dbGet('cats', id) : { id: uid(), name: '', birthday: '', sex: '', breed: '', note: '', recheckMonths: '' };   // 血檢間隔不預設，使用者自己選才提醒
   if (!c) return (location.hash = '#/');
   // photo＝裁切後的大頭照（列表用）；photoSrc＝原始照片（壓縮過）、photoCrop＝裁切位置，「調整位置」才看得到完整照片
-  // 性別存成一個欄位（「公（已結紮）」「公」「母（已結紮）」「母」，和舊資料相同），畫面上拆成性別、結紮兩個選項
-  const sexG = /^公/.test(c.sex || '') ? '公' : /^母/.test(c.sex || '') ? '母' : '', sexN = /已結紮/.test(c.sex || '');
+  // 性別、結紮（v530 各加「不確定」「其他」，結紮不用先選性別；存法見 core.js sexOf）
+  const sx0 = sexOf(c);
   const others = (await dbAll('cats')).map(o => o.breed).filter(Boolean);
   const breeds = [...new Set([...BREEDS, ...others, ...(c.breed ? [c.breed] : [])])];
   let photo = c.photo || null, photoSrc = c.photoSrc instanceof Blob ? c.photoSrc : null, photoCrop = c.photoCrop || null;
@@ -79,9 +79,10 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     <div class="w small" id="avbad" hidden></div>
     <label class="field"><span>名&#8203;字 *</span><input name="pet_nm" required value="${esc(c.name)}" autocomplete="off" autocorrect="off" spellcheck="false"></label>
     <label class="field"><span>生日</span><input name="birthday" type="date" value="${esc(c.birthday)}"></label>
-    <div class="field"><span>性別</span>${pillsHTML('gender', [['公', '公'], ['母', '母']], sexG)}</div>
-    <div class="field"><span>結紮</span>${pillsHTML('neut', [['yes', '已結紮'], ['no', '未結紮']], sexG ? (sexN ? 'yes' : 'no') : '')}
-      <small class="muted" id="neuthint" ${sexG ? 'hidden' : ''}>先選性別</small></div>
+    <div class="field"><span>性別</span>${pillsHTML('gender', [['公', '公'], ['母', '母'], ['unk', '不確定'], ['other', '其他']], sx0.g)}
+      <input name="sexTxt" class="othtxt" autocomplete="off" placeholder="請輸入性別" value="${esc(c.sexTxt || '')}" ${sx0.g === 'other' ? '' : 'hidden'}></div>
+    <div class="field"><span>結紮</span>${pillsHTML('neut', [['yes', '已結紮'], ['no', '未結紮'], ['unk', '不確定'], ['other', '其他']], sx0.n)}
+      <input name="neutTxt" class="othtxt" autocomplete="off" placeholder="請輸入結紮狀況" value="${esc(c.neutTxt || '')}" ${sx0.n === 'other' ? '' : 'hidden'}></div>
     <label class="field"><span>品種</span><input name="breed" id="breed" value="${esc(c.breed)}" autocomplete="off"></label>
     <div class="breedchips" id="breeds">${breeds.map(b => `<button type="button" data-b="${esc(b)}" class="${b === c.breed ? 'on' : ''}">${esc(b)}</button>`).join('')}</div>
     <label class="field"><span>晶片號碼</span><input name="chip" inputmode="numeric" autocomplete="off" value="${esc(c.chip || '')}"></label>
@@ -177,8 +178,12 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     }
   }
   wirePills($('#f'));
-  const syncNeut = () => { const g = $('input[name=gender]:checked'); $$('input[name=neut]').forEach(x => x.disabled = !g); $('#neuthint').hidden = !!g; };
-  $$('input[name=gender]').forEach(x => x.addEventListener('change', syncNeut)); syncNeut();
+  // 選「其他」才出現文字框
+  const syncOth = () => [['gender', 'sexTxt'], ['neut', 'neutTxt']].forEach(([r, t]) => {
+    const el = $('#f').elements.namedItem(t), on = $(`input[name=${r}]:checked`)?.value === 'other';
+    if (el.hidden === on) { el.hidden = !on; if (on && !el.value) el.focus(); }
+  });
+  $$('input[name=gender], input[name=neut]').forEach(x => x.addEventListener('change', syncOth));
   $$('input[name=pedigree]').forEach(x => x.addEventListener('change', () => { $('#pedbox').hidden = $('input[name=pedigree]:checked')?.value !== 'yes'; }));
   const markBreed = () => $$('#breeds button').forEach(b => b.classList.toggle('on', b.dataset.b === $('#breed').value.trim()));
   $('#breed').oninput = markBreed;
@@ -201,8 +206,13 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     e.preventDefault();
     const fd = new FormData(e.target);
     for (const k of ['name', 'birthday', 'breed', 'note', 'recheckMonths', 'checkupMonths', 'chip']) c[k] = String(fd.get(k === 'name' ? 'pet_nm' : k) || '').trim();   // v180：欄位不叫 name，iPhone 才不會跳出自動填寫聯絡人
-    const g = fd.get('gender') || '';
-    c.sex = g ? g + (fd.get('neut') === 'yes' ? '（已結紮）' : '') : '';
+    const g = String(fd.get('gender') || ''), n = String(fd.get('neut') || '');
+    const gt = String(fd.get('sexTxt') || '').trim(), nt = String(fd.get('neutTxt') || '').trim();
+    c.sex = g === '公' || g === '母' ? g + (n === 'yes' ? '（已結紮）' : '') : '';
+    if (g === 'unk' || g === 'other') c.sexK = g; else delete c.sexK;
+    if (g === 'other' && gt) c.sexTxt = gt; else delete c.sexTxt;
+    c.neut = n;
+    if (n === 'other' && nt) c.neutTxt = nt; else delete c.neutTxt;
     // 血統證明（選填欄位，舊資料沒有）：沒填就不存
     const ped = fd.get('pedigree') || '';
     const hadPed = c.pedNo || c.pedOrg || c.pedPhoto || PED_FIELDS.some(([k]) => c[k]);
@@ -240,7 +250,7 @@ async function viewCat(id, q) {
     `<a href="${catURL(o.id, { tab })}" class="${o.id === id ? 'on' : ''}">${avatarHTML(o, 44)}<span>${esc(o.name)}</span></a>`).join('')}</nav>` : '';
   // 上方一行摘要，點了進「基本資料」（名字、生日、性別、結紮、品種、晶片…）
   const head = strip + `<a class="cathead infolink" href="#/cat/${c.id}/info">${allCats.length > 1 ? '' : avatarHTML(c, 44)}
-      <div style="flex:1;min-width:0"><div class="muted ell">${[sexTxt(c.sex), ageTxt(c.birthday), c.breed].filter(Boolean).map(esc).join(' · ') || '還沒填基本資料'}</div></div>
+      <div style="flex:1;min-width:0"><div class="muted ell">${[sexLine(c), ageTxt(c.birthday), c.breed].filter(Boolean).map(esc).join(' · ') || '還沒填基本資料'}</div></div>
       <span class="infomore">基本資料 ›</span></a>
     `;
   const body = await tabOverview(ctx, q);
@@ -270,7 +280,7 @@ function wirePills(root) {
 async function viewCatInfo(id) {
   const c = await dbGet('cats', id);
   if (!c) return (location.hash = '#/');
-  const sx = c.sex || '', gender = sx.startsWith('公') ? '公' : sx.startsWith('母') ? '母' : '';
+  const sxo = sexOf(c);
   // v479 基本資料：每列「名稱｜值靠右」，有圖示（複製、箭頭）的列最右邊多一欄 20px；沒填的列不顯示，整段沒有列時連標題也不顯示
   // v501 沒有圖示的列不留空欄，值貼齊右邊（使用者：為什麼要全部左移）；不顯示疾病史（使用者要求）
   const kvi = (k, v, icon = '') => `<span>${k}</span><b>${v}</b>${icon ? `<i class="kvic">${icon}</i>` : ''}`;
@@ -281,7 +291,7 @@ async function viewCatInfo(id) {
   const bd = c.birthday ? `${fmtDate(c.birthday)}${ageTxt(c.birthday) ? `（${ageTxt(c.birthday)}）` : ''}` : '';
   const rems = remsOf(c);
   render(`<div class="catinfo"><div class="infohero">${avatarHTML(c, 96)}<b>${esc(c.name)}</b></div>
-    ${sec('基本資料', kv('生日', bd) + kv('性別', gender) + kv('結紮', gender ? (sx.includes('已結紮') ? '已結紮' : '未結紮') : '') + kv('品種', c.breed))}
+    ${sec('基本資料', kv('生日', bd) + kv('性別', sxo.gl) + kv('結紮', sxo.nl) + kv('品種', c.breed))}
     ${sec('身分', (c.chip ? `<button type="button" class="setkv kvicr" id="chipcopy" aria-label="複製晶片號碼">${kvi('晶片號碼', esc(c.chip), ic('paste', 'ic-s'))}</button>` : '')
       + kv('血統證明（綠單）', c.pedigree === 'yes' ? ['有', c.pedOrg].filter(Boolean).join(' · ') : c.pedigree === 'no' ? '沒有' : ''))}
     ${c.pedigree === 'yes' ? sec('血統證明', (c.pedNo ? kv('證明號碼', c.pedNo) : '')
@@ -679,7 +689,7 @@ function openPedFill(found, f) {
   form.onsubmit = e => {
     e.preventDefault();
     const ks = $$('input[data-k]:checked', ov).map(x => x.dataset.k);
-    const order = ['gender', ...ks.filter(k => k !== 'gender')];   // 先選性別，結紮才能選
+    const order = ks;
     for (const k of order) {
       if (!ks.includes(k)) continue;
       const v = found[k];
