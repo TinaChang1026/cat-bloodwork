@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>預覽</title>
+<style>body{margin:0;font:16px -apple-system,system-ui,sans-serif;background:#f5f4f1;color:#222;display:grid;place-items:center;min-height:100vh}
+@media (prefers-color-scheme: dark){body{background:#1c1c1e;color:#eee}}</style></head>
+<body><div id="m">載入最新預覽…</div>
+<script>
+/* v485 預覽入口：先拿掉這個瀏覽器裡舊版的 Service Worker 與 App 快取（不碰資料、不碰辨識元件快取），
+   再打開 demo.html，確保看到的是剛上線的版本。只影響 Safari 這個瀏覽器分頁，不影響加到主畫面的 App。 */
+(async function () {
+  var q = location.search || '?pv=rev';
+  try {
+    if (navigator.serviceWorker) { var rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(function (r) { return r.unregister(); })); }
+    if (window.caches) { var ks = await caches.keys(); await Promise.all(ks.filter(function (k) { return /^catlab-v/.test(k); }).map(function (k) { return caches.delete(k); })); }
+  } catch (e) {}
+  location.replace('demo.html' + q + (q.indexOf('?') < 0 ? '?' : '&') + 't=' + Date.now());
+})();
+</script></body></html>

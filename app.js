@@ -12,7 +12,7 @@ document.addEventListener('error', e => {
 /* 啟動：Service Worker 更新提示、第一次載入（原本都在 app.js；依 index.html 的順序載入，共用全域函式） */
 
 /* ================= 啟動 ================= */
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !window.CATLAB_PV) {   // v485 預覽頁（demo.html）不註冊，永遠讀最新檔案
   // 有新版本時：新版在背景下載好後跳出提示，按「更新」才切換並重新載入
   const showUpdate = w => {
     if (!w || $('#updbar')) return;

@@ -1,4 +1,4 @@
-const CACHE = 'catlab-v484';
+const CACHE = 'catlab-v485';
 // 辨識元件（pdf.js、Tesseract 與語言檔、PaddleOCR 與模型）放在獨立快取，改版時不刪，離線也能辨識
 const LIB_CACHE = 'catlab-libs-v1';
 // PaddleOCR 模型（paddle-model-ecology.bj.bcebos.com）由頁面自己存進同一個快取（importer.js modelFetch），這裡不重複存
@@ -42,6 +42,8 @@ self.addEventListener('fetch', e => {
   }
 
   if (url.origin !== location.origin) return;
+  // v485 預覽頁（demo.html、preview.html、pv-*.js、demo-seed.js）不經過快取，永遠讀網路上的最新版
+  if (/\/(demo|preview)\.html$|\/(pv-[\w-]+|demo-seed)\.(js|css)$/.test(url.pathname)) return;
   // App 本身：先用快取（可離線），同時在背景更新快取
   e.respondWith(
     caches.open(CACHE).then(async cache => {
