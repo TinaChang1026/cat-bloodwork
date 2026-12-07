@@ -4,17 +4,27 @@
 (() => {
   const VERS = [
     ['0', '目前（所有日曆事件◆）'],
-    ['L', 'L 選類別（可複選）＋分軌'],
-    ['S', 'S 選一類（下拉）＋直線'],
-    ['M', 'M 下拉可複選＋彩色點與虛線'],
+    ['M', 'M 下拉可複選（上一版）'],
+    ['P1', 'P1 滑動選項＋圖下彩色圖例'],
+    ['P2', 'P2 選項帶顏色＋圖例'],
+    ['P3', 'P3 選了變成圖下標籤'],
+    ['P4', 'P4 圖例就是開關'],
+    ['P5', 'P5 滑動選項＋四欄圖例'],
+    ['P6', 'P6 選項在圖上方'],
   ];
   const NOTE = {
     0: '目前：所有日曆事件都畫成灰色◆，看不出哪些是異常、也不能選類別',
     L: 'L：圖下方選要對照的異常類別（可複選），每一類一軌紅點；點紅點看那天記了什麼',
     S: 'S：下拉選一類異常，那類異常的日子畫淡紅直線穿過圖，對得到當時的數值；點紅點看內容',
-    M: 'M：下拉可複選，每一類一個顏色；點都在同一排，那天畫同色虛線穿過圖；點圓點看內容',
+    M: 'M：下拉可複選（上一版）',
+    P1: 'P1：圖下方左右滑動的選項，點一下就加進圖（再點一下拿掉）；圖下面出現彩色圓點圖例（像日曆底部）',
+    P2: 'P2：同 P1，但每個選項前面先有它的顏色，選了的選項變成那個顏色的淡底',
+    P3: 'P3：滑動選項只列還沒加的；點了就從選項列消失，變成圖下的彩色標籤，按 × 拿掉',
+    P4: 'P4：不另外放選項，圖下面直接列出所有類別的彩色圖例；沒加的是灰色，點一下加入／拿掉',
+    P5: 'P5：同 P1，圖例排成四欄（像日曆底部的格狀圖例）',
+    P6: 'P6：滑動選項放在圖的上方，圖例在圖下方',
   };
-  let V = 'M', ROT = true, SEL = null, ONE = '';
+  let V = 'P1', ROT = true, SEL = null, ONE = '';
   const orig = window.drawCompare;
   // 每一類一個顏色（避開折線的藍色、超出範圍的紅色）
   const COLS = ['#f47230', '#7b5ce6', '#00a884', '#e24d8b', '#c98a00', '#0aa5b8', '#8a8a8e'];
@@ -33,11 +43,12 @@
     if (V === '0') { el.parentElement.querySelector('.pvsel')?.remove(); return orig(el, panels, events, opts); }
     const ranges = events.filter(e => e.isRange);
     const all = []; ABN.forEach(e => catsOf(e).forEach(k => { if (!all.includes(k)) all.push(k); }));
-    if (!SEL && all.length) SEL = new Set(all);
+    if (!SEL && all.length) SEL = V === 'M' ? new Set(all) : new Set();   // 滑動選項的版本：一開始沒有選，點了才加進圖
     SEL ||= new Set();
     if (!all.includes(ONE)) ONE = all[0] || '';
     const colOf = k => COLS[Math.max(0, all.indexOf(k)) % COLS.length];
-    const want = V === 'L' || V === 'M' ? [...SEL].filter(k => all.includes(k)) : ONE ? [ONE] : [];
+    const MULTI = !['0', 'L', 'S'].includes(V);
+    const want = V === 'L' || MULTI ? [...SEL].filter(k => all.includes(k)) : ONE ? [ONE] : [];
     const abn = ABN.filter(e => catsOf(e).some(k => want.includes(k)));
     orig(el, panels, [...ranges, ...abn], opts);
     const svg = el.querySelector('svg');
@@ -67,7 +78,7 @@
           [...new Set(vis.filter(e => catsOf(e).includes(k)).map(e => e.date))].forEach(d => { add += dot(d, yy, k); });
         });
         H = Math.max(H, y + want.length * 30 + 10);
-      } else if (V === 'M') {
+      } else if (MULTI) {
         // 同一排：同一天有好幾類時左右錯開一點；虛線和點同色、同位置
         const days = {}; vis.forEach(e => catsOf(e).filter(k => want.includes(k)).forEach(k => { (days[e.date] ||= new Set()).add(k); }));
         let dots = '';
@@ -97,32 +108,41 @@
       el.querySelector('.pvpop')?.remove();
       svg.querySelectorAll('.pvab').forEach(g => g.addEventListener('click', ev => {
         ev.stopPropagation();
-        const d = g.dataset.d, list = abn.filter(e => e.date === d && (V === 'S' || V === 'M' || catsOf(e).includes(g.dataset.k)));
+        const d = g.dataset.d, list = abn.filter(e => e.date === d && (V === 'S' || MULTI || catsOf(e).includes(g.dataset.k)));
         el.querySelector('.pvpop')?.remove();
-        el.insertAdjacentHTML('beforeend', `<div class="pvpop"><b>${fmtDate(d)}</b>${list.map(e => `<div>${V === 'M' ? catsOf(e).filter(k => want.includes(k)).map(k => `<i class="pvdot" style="background:${colOf(k)}"></i>`).join('') : ''}${esc(abnText(e))}${e.note ? '：' + esc(e.note.split('\n')[0]) : ''}</div>`).join('')}</div>`);
+        el.insertAdjacentHTML('beforeend', `<div class="pvpop"><b>${fmtDate(d)}</b>${list.map(e => `<div>${MULTI ? catsOf(e).filter(k => want.includes(k)).map(k => `<i class="pvdot" style="background:${colOf(k)}"></i>`).join('') : ''}${esc(abnText(e))}${e.note ? '：' + esc(e.note.split('\n')[0]) : ''}</div>`).join('')}</div>`);
         svg.querySelectorAll('.pvab').forEach(x => x.classList.toggle('on', x === g));
       }));
     }
-    // 選類別（圖的下面，取代「在圖上標出日曆事件」）
-    let box = el.parentElement.querySelector('.pvsel');
-    if (!box) { box = document.createElement('div'); box.className = 'pvsel'; el.after(box); }
+    // 選類別
+    el.parentElement.querySelectorAll('.pvsel, .pvlg, .pvtop').forEach(x => x.remove());
+    const box = document.createElement('div'); box.className = 'pvsel'; el.after(box);
+    // 存成圖片：用 App 的按鈕，圖例帶目前選的類別與顏色
+    const sv = el.closest('.card')?.querySelector('.chartsave');
+    if (sv) sv.onclick = ev => saveChartPNG(el, { title: (el.closest('.card').querySelector('h3')?.firstChild?.textContent || '').trim(), sub: '摩卡 · 製圖 ' + fmtDate(today()), legend: want.map(k => [k, colOf(k)]), file: 'chart' }, ev.currentTarget);
     if (!all.length) { box.innerHTML = `<div class="pvselhd">對照異常紀錄</div><div class="muted small">這隻貓還沒有異常紀錄</div>`; return; }
-    box.innerHTML = V === 'M'
-      ? `<div class="pvselrow"><span>對照異常紀錄</span><button type="button" class="pvmul">${want.length ? `<span>${want.map(k => `<i class="pvdot" style="background:${colOf(k)}"></i>${esc(k)}`).join('<em>、</em>')}</span>` : '<span class="ph">請選擇（可複選）</span>'}${ic('chev', 'ic-s')}</button></div>`
-      : V === 'L'
-      ? `<div class="pvselhd">對照異常紀錄<small>可複選</small></div><div class="chips">${['全部', ...all].map(k => `<button type="button" class="chipbtn ${k === '全部' ? (want.length === all.length ? 'on' : '') : SEL.has(k) ? 'on' : ''}" data-ak="${esc(k)}">${esc(k)}</button>`).join('')}</div>`
-      : `<div class="pvselrow"><span>對照異常紀錄</span><select id="pvone" aria-label="異常類別">${all.map(k => `<option ${k === ONE ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></div>`;
-    box.querySelectorAll('[data-ak]').forEach(b => b.onclick = () => {
-      const k = b.dataset.ak;
-      if (k === '全部') SEL = want.length === all.length ? new Set() : new Set(all);
-      else SEL.has(k) ? SEL.delete(k) : SEL.add(k);
-      const sl = box.querySelector('.chips')?.scrollLeft || 0;
-      draw(...last); const g = box.querySelector('.chips'); if (g) g.scrollLeft = sl;
+    const dotI = k => `<i class="pvdot" style="background:${colOf(k)}"></i>`;
+    const chipsH = (list, cls = '') => `<div class="chips ${cls}">${list.map(k => `<button type="button" class="chipbtn ${SEL.has(k) ? 'on' : ''}" data-ak="${esc(k)}" style="--c:${colOf(k)}">${cls === 'pvc2' ? dotI(k) : ''}${esc(k)}</button>`).join('')}</div>`;
+    const legendH = (list, o = {}) => list.length ? `<div class="pvlg ${o.cls || ''}">${list.map(k => `<span class="lg${o.tog && !SEL.has(k) ? ' off' : ''}" ${o.tog || o.x ? `data-ak="${esc(k)}" role="button"` : ''}>${dotI(k)}${esc(k)}${o.x ? `<b class="pvx" aria-label="移除">×</b>` : ''}</span>`).join('')}</div>` : '';
+    const hd = (t = '對照異常紀錄') => `<div class="pvselhd">${t}</div>`;
+    let lg = '', top = '';
+    if (V === 'M') box.innerHTML = `<div class="pvselrow"><span>對照異常紀錄</span><button type="button" class="pvmul">${want.length ? `<span>${want.map(k => dotI(k) + esc(k)).join('<em>、</em>')}</span>` : '<span class="ph">請選擇（可複選）</span>'}${ic('chev', 'ic-s')}</button></div>`;
+    else if (V === 'P1') { lg = legendH(want); box.innerHTML = hd() + chipsH(all); }
+    else if (V === 'P2') { lg = legendH(want); box.innerHTML = hd() + chipsH(all, 'pvc2'); }
+    else if (V === 'P3') { lg = legendH(want, { x: 1, cls: 'pvtags' }); const rest = all.filter(k => !SEL.has(k)); box.innerHTML = hd('加入異常紀錄') + (rest.length ? chipsH(rest) : '<div class="muted small" style="margin-top:8px">全部都加進圖裡了</div>'); }
+    else if (V === 'P4') { box.innerHTML = hd() + legendH(all, { tog: 1, cls: 'pvtog' }); }
+    else if (V === 'P5') { lg = legendH(want, { cls: 'grid4' }); box.innerHTML = hd() + chipsH(all); }
+    else if (V === 'P6') { lg = legendH(want); top = `<div class="pvtop">${chipsH(all)}</div>`; box.remove(); }
+    if (lg) el.insertAdjacentHTML('afterend', lg);
+    if (top) el.insertAdjacentHTML('beforebegin', top);
+    el.parentElement.querySelectorAll('[data-ak]').forEach(b => b.onclick = ev => {
+      if (V === 'P3' && !ev.target.closest('.pvx') && b.classList.contains('lg')) return;   // P3 標籤只有 × 能移除
+      const k = b.dataset.ak, wrap = b.closest('.chips'), sl = wrap?.scrollLeft || 0;
+      SEL.has(k) ? SEL.delete(k) : SEL.add(k);
+      draw(...last);
+      const g = el.parentElement.querySelector(V === 'P6' ? '.pvtop .chips' : '.pvsel .chips'); if (g && V !== 'P3') g.scrollLeft = sl;
     });
     const mb = box.querySelector('.pvmul'); if (mb) mb.onclick = () => openPick(all, colOf);
-    box.insertAdjacentHTML('beforeend', `<button type="button" class="btn tint pvsave">${ic('download', 'ic-s')}存成圖片</button>`);
-    box.querySelector('.pvsave').onclick = ev => savePNG(el, V === 'M' ? want.map(k => [k, colOf(k)]) : [], ev.currentTarget);
-    const s1 = box.querySelector('#pvone'); if (s1) s1.onchange = () => { ONE = s1.value; draw(...last); };
   };
   window.drawCompare = draw;
   // 存成圖片：把畫面上的圖（直放或橫放的寬度）畫成 PNG，iPhone 打開分享選單，按「儲存影像」就存進相簿
@@ -198,7 +218,23 @@
     .pvselrow{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px}
     .pvselrow > span{font-size:15px}
     .pvselrow select{height:44px;width:100%}
-    .pvsave{width:100%;margin-top:12px;height:44px;display:flex;align-items:center;justify-content:center;gap:6px}
+    .pvlg{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 18px;margin:10px 0 2px;font-size:14px;color:var(--text)}
+    .pvlg .lg{display:inline-flex;align-items:center;white-space:nowrap}
+    .pvlg .pvdot{width:10px;height:10px;margin-right:7px}
+    .pvlg.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 4px;justify-content:stretch;font-size:13px}
+    .pvlg.grid4 .pvdot{margin-right:5px}
+    .pvlg.grid4 .lg{min-width:0;overflow:hidden;text-overflow:ellipsis}
+    .pvlg.pvtags{justify-content:flex-start;gap:8px}
+    .pvlg.pvtags .lg{height:32px;padding:0 6px 0 12px;border-radius:999px;background:var(--surface-2)}
+    .pvlg .pvx{font-weight:400;font-size:17px;color:var(--text-2);width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;margin-left:2px;cursor:pointer}
+    .pvlg.pvtog{justify-content:flex-start;gap:8px;margin-top:8px}
+    .pvlg.pvtog .lg{height:34px;padding:0 14px 0 12px;border-radius:999px;border:1px solid var(--line);cursor:pointer}
+    .pvlg.pvtog .lg.off{color:var(--text-2)}
+    .pvlg.pvtog .lg.off .pvdot{background:transparent!important;box-shadow:inset 0 0 0 1.5px var(--text-2)}
+    .pvc2 .chipbtn .pvdot{margin-right:6px}
+    .pvc2 .chipbtn.on{background:color-mix(in srgb,var(--c) 16%,var(--surface))!important;color:var(--text)!important;box-shadow:inset 0 0 0 1.5px var(--c)}
+    .pvtop{margin:0 0 10px}
+    .pvtop .chips{margin-top:0}
     .chart-wrap .pvmln{stroke-width:1.5;stroke-dasharray:4 3;stroke-opacity:.6}
     .chart-wrap .pvab.on .pvmd{stroke:currentColor;stroke-width:0}
     .chart-wrap .pvab.on .pvmd{r:6}
@@ -220,7 +256,7 @@
   document.head.append(st);
   // 橫放：畫面寬度變了就重畫（高度照舊，左右拉長）
   let lastW = innerWidth;
-  addEventListener('resize', () => { if (!ROT || innerWidth === lastW) return; lastW = innerWidth; if (last && last[0].isConnected) draw(...last); });
+  addEventListener('resize', () => { if (!ROT || innerWidth === lastW) return; lastW = innerWidth; setTimeout(() => { if (last && last[0].isConnected) draw(...last); }, 400); });
   // 示範資料：加幾筆異常紀錄，日期在血檢附近
   const seed = async () => {
     const reps = (await dbAll('reports')).filter(r => r.catId === 'c1' && r.date).sort((a, b) => a.date.localeCompare(b.date));
@@ -243,7 +279,7 @@
   if (VERS.some(x => x[0] === q.get('v'))) V = q.get('v');
   const setV = () => { document.body.classList.toggle('pvon', V !== '0'); document.body.classList.toggle('pvM', V === 'M'); note.textContent = NOTE[V]; };
   bar.querySelector('#pvv').value = V;
-  bar.querySelector('#pvv').onchange = e => { V = e.target.value; setV(); if (last) draw(...last); };
+  bar.querySelector('#pvv').onchange = e => { V = e.target.value; SEL = null; setV(); if (last) draw(...last); };
   bar.querySelector('#pvr').onchange = e => { ROT = e.target.value === '1'; };
   setV();
   setTimeout(async () => { await seed(); location.hash = '#/rec?sec=charts&cat=c1'; }, 1500);

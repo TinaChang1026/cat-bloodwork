@@ -83,12 +83,13 @@ async function tabWeight(ctx, q) {
   return {
     html: summary + (all.length ? `
       <div class="wctrl">${rangeH}${unitSeg}</div>
-      <div class="card"><div class="chart-wrap" id="wchart"></div>
+      <div class="card"><div class="chart-wrap" id="wchart"></div>${pts.length ? saveChartBtn('wsave') : ''}
 </div>
       <div class="card wlist">${rows || '<div class="muted">這段期間沒有紀錄</div>'}</div>` : ''),
     fab: `<button type="button" class="fab" id="wadd">＋ 記錄體重</button>`,
     after() {
       if (pts.length) drawChart($('#wchart'), chartItem, pts);
+      if (pts.length) $('#wsave').onclick = ev => saveChartPNG($('#wchart'), { title: `體重（${U.label}）`, sub: `${ctx.cat.name} · 製圖 ${fmtDate(today())}`, file: '體重' }, ev.currentTarget);
       $$('.unitseg button').forEach(b => b.onclick = async () => {
         await saveWeightUnit(b.dataset.u); route();
       });

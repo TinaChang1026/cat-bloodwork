@@ -47,9 +47,10 @@ function tabCharts(ctx, q) {
         + rangeH + `<div class="card">
           <div class="chart-wrap" id="cmp"></div>
           <div class="muted small" style="margin-top:6px">淺藍＝參考範圍，紅點＝超出</div>
-          ${evToggle}</div>${noRangeHint}`,
+          ${evToggle}${saveChartBtn('cmpsave')}</div>${noRangeHint}`,
       after() {
         drawCompare($('#cmp'), panels, evs, { from });
+        $('#cmpsave').onclick = ev => saveChartPNG($('#cmp'), { title: '對照 ' + panels.map(p => p.item.abbr).join('、'), sub: `${ctx.cat.name} · 製圖 ${fmtDate(today())}`, file: panels.map(p => p.item.abbr).join('-') }, ev.currentTarget);
         $$('[data-k]').forEach(b => b.onclick = () => {
           let ks = keys.includes(b.dataset.k) ? keys.filter(k => k !== b.dataset.k) : keys.concat(b.dataset.k);
           if (ks.length > 4) { toast('最多同時對照 4 個指標'); return; }
@@ -92,7 +93,7 @@ function tabCharts(ctx, q) {
           <button type="button" class="btn sm nowrap tint" data-gloss="${esc(sel.key)}">ⓘ 說明</button></div>
         <div class="chart-wrap" id="chart"></div>
         <div class="muted small" style="margin-top:6px">淺藍＝參考範圍，紅點＝超出</div>
-        ${evToggle}
+        ${evToggle}${saveChartBtn('chartsave')}
       </div>
       ${pts.length ? `<div class="stats">
         <div><span class="muted">最新</span><b>${esc(pts[pts.length - 1].raw)}</b></div>
@@ -109,6 +110,7 @@ function tabCharts(ctx, q) {
       </table></div>`,
     after() {
       drawCompare($('#chart'), [{ item: sel, pts }], evs, { from });
+      $('#chartsave').onclick = ev => saveChartPNG($('#chart'), { title: `${sel.abbr}${sel.name !== sel.abbr ? ' ' + sel.name : ''}${sel.unit ? `（${sel.unit}）` : ''}`, sub: [ctx.cat.name, rangeTxt(lastRange) ? '參考範圍 ' + rangeTxt(lastRange) : '', '製圖 ' + fmtDate(today())].filter(Boolean).join(' · '), file: sel.abbr }, ev.currentTarget);
       $('#item').onchange = e => navReplace(catURL(id, { tab: 'charts', ...keep, mode, item: e.target.value }));
       bindEv();
     },
