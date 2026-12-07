@@ -241,7 +241,6 @@ tr.abn-L td { background: color-mix(in srgb, var(--low-bg) 70%, transparent); }
 .mchart .ln { fill: none; stroke: var(--series); stroke-width: 2; stroke-linejoin: round; }
 .mchart .pt { fill: var(--series); stroke: var(--surface); stroke-width: 1.5; }
 .mchart .pt.out { fill: var(--critical); }
-.chart-wrap .evm { fill: var(--text-2); }
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
 .stats div { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px; text-align: center; }
 .stats span { display: block; font-size: 12px; }

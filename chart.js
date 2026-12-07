@@ -8,9 +8,9 @@ function niceStep(x) {
 }
 
 // pts: [{date, raw, num, range}] 依日期由舊到新
-// opts: { compact, events: [{date, type, title}] }
+// opts: { compact }（v510 拿掉沒在用的 events 菱形標記）
 function drawChart(el, item, pts, opts = {}) {
-  const compact = !!opts.compact, events = opts.events || [];
+  const compact = !!opts.compact;
   if (!pts.length) {
     el.innerHTML = `<div class="muted" style="padding:16px 0;text-align:center">這段期間沒有數值</div>`;
     return;
@@ -30,7 +30,7 @@ function drawChart(el, item, pts, opts = {}) {
   y0 = Math.floor(y0 / step) * step; y1 = Math.ceil(y1 / step) * step;
 
   const T = d => Date.parse(d);
-  const allT = pts.map(p => T(p.date)).concat(events.map(e => T(e.date)));
+  const allT = pts.map(p => T(p.date));
   const t0 = Math.min(...allT), t1 = Math.max(...allT);
   const X = t => t1 === t0 ? (m.l + W - m.r) / 2 : m.l + (t - t0) / (t1 - t0) * (W - m.l - m.r);
   const Y = v => m.t + (y1 - v) / (y1 - y0) * (H - m.t - m.b);
@@ -49,10 +49,6 @@ function drawChart(el, item, pts, opts = {}) {
     const d0 = new Date(t0).toISOString().slice(0, 10), d1 = new Date(t1).toISOString().slice(0, 10);
     if (t0 === t1) s += `<text class="ax" x="${X(t0)}" y="${H - 8}" text-anchor="middle">${fmtDate(d0)}</text>`;
     else s += `<text class="ax" x="${m.l}" y="${H - 8}">${fmtDate(d0)}</text><text class="ax" x="${W - m.r}" y="${H - 8}" text-anchor="end">${fmtDate(d1)}</text>`;
-    events.forEach(e => {
-      const x = X(T(e.date)), y = H - m.b;
-      s += `<path class="evm" d="M${x},${y - 6} l5,6 l-5,6 l-5,-6 z"/>`;
-    });
   }
   if (pts.length > 1) s += `<path class="ln" d="${pts.map((p, i) => `${i ? 'L' : 'M'}${X(T(p.date))},${Y(p.num)}`).join('')}"/>`;
   pts.forEach(p => {
@@ -68,15 +64,14 @@ function drawChart(el, item, pts, opts = {}) {
 
 /* ---------- 對照圖：多個指標上下並排、共用時間軸，期間事件畫成色帶 ---------- */
 const RANGE_COLORS = ['#f47230', '#00b894', '#e24d8b', '#6a4ce2', '#d28e05', '#008a17'];
-// panels: [{ item, pts }]；events: [{ date, endDate, type, title }]（endDate === '' 代表持續中）
+// panels: [{ item, pts }]；events: 期間 [{ date, endDate, type, title, isRange }]（endDate === '' 代表持續中）；v510 拿掉單日事件的灰色菱形（v506 起改用 opts.marks）
 function drawCompare(el, panels, events = [], opts = {}) {
   const T = d => Date.parse(d), todayS = today();
-  const ranges = events.filter(e => e.isRange), points = events.filter(e => !e.isRange);
+  const ranges = events.filter(e => e.isRange);
   const endOf = e => e.endDate || todayS;
   const allT = [];
   panels.forEach(p => p.pts.forEach(x => allT.push(T(x.date))));
   ranges.forEach(e => { allT.push(T(e.date)); allT.push(T(endOf(e))); });
-  points.forEach(e => allT.push(T(e.date)));
   const marks = opts.marks || [];   // v506 對照異常紀錄：[{ date, k, color }]，每一類一個顏色
   marks.forEach(x => allT.push(T(x.date)));
   if (!allT.length) { el.innerHTML = '<div class="muted" style="padding:16px 0;text-align:center">這段期間沒有數值</div>'; return; }
@@ -87,7 +82,7 @@ function drawCompare(el, panels, events = [], opts = {}) {
   const m = { l: 44, r: 50 };
   const panelH = panels.length === 1 ? 200 : 128, gap = 22, titleH = 18;
   const laneH = 22, lanesTop = titleH + panels.length * (panelH + gap + titleH) - titleH + 8;
-  const H = lanesTop + 22 + ranges.length * laneH + (points.length ? 18 : 0) + (marks.length ? 18 : 0) + 6;
+  const H = lanesTop + 22 + ranges.length * laneH + (marks.length ? 18 : 0) + 6;
   const X = t => m.l + (Math.min(Math.max(t, t0), t1) - t0) / (t1 - t0) * (W - m.l - m.r);
   const plotTop = i => titleH + i * (panelH + gap + titleH);
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="對照圖">`;
@@ -158,12 +153,8 @@ function drawCompare(el, panels, events = [], opts = {}) {
     const rightRoom = W - m.r - x0 > 150;
     s += `<text class="lanelbl" x="${rightRoom ? x0 : x1}" y="${y + 19}" text-anchor="${rightRoom ? 'start' : 'end'}">${esc(label)}</text>`;
   });
-  if (points.length) {
-    const y = axisY + 24 + ranges.length * laneH + 4;
-    points.forEach(e => { const x = X(T(e.date)); s += `<path class="evm" d="M${x},${y - 5} l5,5 l-5,5 l-5,-5 z"/>`; });
-  }
   if (mk.length) {
-    const y = axisY + 24 + ranges.length * laneH + (points.length ? 18 : 0) + 4;
+    const y = axisY + 24 + ranges.length * laneH + 4;
     mk.forEach(o => { s += `<g class="abm" data-d="${o.date}"><circle cx="${o.x}" cy="${y + 1}" r="12" fill="transparent"/><circle class="abd" cx="${o.x}" cy="${y + 1}" r="4.5" style="fill:${o.color}"/></g>`; });
   }
   s += `</svg>`;
