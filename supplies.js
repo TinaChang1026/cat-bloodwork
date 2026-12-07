@@ -108,7 +108,7 @@ const catKeyOf = s => supplyCat(s.cat).k;
 const canOpenCat = k => supplyCat(k).open !== false;
 // 新增庫存品項時帶入的預設：數量、補貨門檻、開封後使用期限（天）
 // 新增物品的數量一律預設 1（v159）；low 是單品提醒門檻的預設
-const CAT_DEF = { litter: { low: 2 }, can: { low: 6 }, wet: { low: 6 } };
+const CAT_DEF = {};   // v523 使用者要求：要填的數字預設一律空白、0 或 1（原本貓砂 2、罐頭／餐包 6）
 const catDef = k => ({ stock: 1, low: 1, openDays: null, ...(CAT_DEF[k] || {}) });
 
 // 定期照護的常用項目（疫苗、驅蟲在各隻貓咪的「疫苗／驅蟲」管理，不放在這裡）
@@ -201,7 +201,7 @@ function openNameIconSheet({ title, cur, days, del, show, onSave }) {
     <h2 style="margin:0 0 12px">${esc(title)}</h2>
     <div class="scg"><span class="scl">圖案</span><div class="scicrow"><button type="button" class="scic" id="scic" aria-label="更換圖案">${icOf(o.icon)}</button></div>
       <label class="scl" for="sc_lbl">名&#8203;稱</label><input id="sc_lbl" name="lbl_x" value="${esc(o.label)}" maxlength="12" required autocomplete="off" placeholder="例如：剪毛">
-      ${days ? `<label class="scl" for="sc_days">預設天數</label><div class="scunit"><input id="sc_days" name="days" type="number" inputmode="numeric" min="1" value="${esc(o.days ?? 30)}"><span>天</span></div>` : ''}</div>
+      ${days ? `<label class="scl" for="sc_days">預設天數</label><div class="scunit"><input id="sc_days" name="days" type="number" inputmode="numeric" min="1" value="${esc(o.days ?? '')}" placeholder="未設定"><span>天</span></div>` : ''}</div>
     ${show != null ? `<div class="setrow scshow"><span class="settx"><b>在「新增日常紀錄」顯示</b><small>關閉＝隱藏，已記錄的紀錄照常顯示</small></span><label class="switch"><input type="checkbox" name="show_x" ${show ? 'checked' : ''} aria-label="顯示"><span></span></label></div>` : ''}
     ${o.note ? `<p class="muted small" style="margin:8px 0 0">${esc(o.note)}</p>` : ''}
     ${del ? delBtnHTML(esc(del), 'id="scdel"') : ''}
@@ -224,12 +224,12 @@ function openNameIconSheet({ title, cur, days, del, show, onSave }) {
 async function viewCarePresets(q) {
   const from = q.get('from') || '', back = /^#\/(suppl|settings)/.test(from) ? from : '#/supplies?tab=care';
   const custom = !!validPresets(await dbGet('kv', 'carePresets').catch(() => null));
-  render(listEditHTML(CARE_PRESETS.map(p => ({ id: p.id, icon: p.icon, label: p.name, sub: `每 ${p.cycleDays || 30} 天一次` })),
+  render(listEditHTML(CARE_PRESETS.map(p => ({ id: p.id, icon: p.icon, label: p.name, sub: p.cycleDays ? `每 ${p.cycleDays} 天一次` : '未設定天數' })),
     '新增定期事項時上方的「常用」。點一列修改名稱、圖案、預設天數；長按拖曳調整順序。已經建立的事項不受影響。', '＋ 新增常用項目', custom ? '還原預設常用項目' : ''),
     { title: '編輯常用項目', back });
   const save = async list => { await dbPut('kv', list, 'carePresets'); CARE_PRESETS = list.map(p => ({ ...p })); goReplace(location.hash); };
   enableReorder($('#scl'), async ids => { await save(ids.map(k => CARE_PRESETS.find(p => p.id === k))); toast('已調整順序'); }, '.scrow');
-  const open = p => openNameIconSheet({ title: p ? '編輯常用項目' : '新增常用項目', cur: { label: p?.name || '', icon: p?.icon || 'cycle', days: p?.cycleDays ?? 30 }, days: true,
+  const open = p => openNameIconSheet({ title: p ? '編輯常用項目' : '新增常用項目', cur: { label: p?.name || '', icon: p?.icon || 'cycle', days: p?.cycleDays ?? '' }, days: true,
     del: p ? '刪除這個常用項目' : '',
     onSave: async o => {
       const list = CARE_PRESETS.map(x => ({ ...x }));
@@ -1137,7 +1137,7 @@ async function viewSupplyForm(id, q) {
   if (!s) {
     if (care) {
       const p = CARE_PRESETS.find(x => x.id === q.get('p')) || null;
-      s = { id: uid(), mode: 'cycle', icon: p?.icon || null, name: p?.name || '', cat: p?.cat || 'other', unit: p?.unit || '', cycleDays: p?.cycleDays ?? 30,
+      s = { id: uid(), mode: 'cycle', icon: p?.icon || null, name: p?.name || '', cat: p?.cat || 'other', unit: p?.unit || '', cycleDays: p?.cycleDays ?? null,
         lastDone: today(), stock: p?.stock ?? null, lowAt: p?.lowAt ?? null, useCat: p?.useCat || '', useQty: p?.useQty ?? null,
         preset: p?.id || (q.get('p') === 'blank' || q.get('t') !== 'care' ? 'blank' : ''), catIds: cats.length === 1 ? [cats[0].id] : [], note: '', photo: null, date: today() };
     } else {
@@ -1313,7 +1313,9 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   // 類別門檻：設定過就用設定的（null＝不提醒），沒設定過用該類別品項裡最大的門檻，再沒有就用預設
   const tots = catTotals(all, catLow), lowFor = k => k in catLow ? catLow[k] : (tots[k]?.low ?? catDef(k).low);
   s.cat = catKeyOf(s);
-  const initCatLow = lowFor(s.cat);
+  // v523 沒選的提醒方式只顯示使用者自己存過的門檻，不借用別款或預設的數字（例如 6）
+  const catShow = (k, by) => by === 'cat' ? lowFor(k) : k in catLow ? catLow[k] : null;
+  const initCatLow = catShow(s.cat, lowBy);
   // 標籤門檻：設定過用設定的，沒設定過用這個標籤品項裡最大的門檻，再沒有就用這一款的門檻
   const ttots = tagTotals(all.filter(x => x.id !== s.id), tagLow), tagLowFor = t => t in tagLow ? tagLow[t] : (ttots[t]?.low ?? numOrNull(s.lowAt));
   const btots = brandTotals(all.filter(x => x.id !== s.id), brandLow), brandLowFor = k => k in brandLow ? brandLow[k] : (btots[k]?.low ?? numOrNull(s.lowAt));
@@ -1359,10 +1361,10 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
         <div class="frow lowset" data-for="cat"><span>提醒門檻</span>${stepperHTML('catLow', initCatLow, s.unit, { label: '類別提醒門檻', ph: '不提醒' })}</div></div></label>
       <label class="lopt"><input type="radio" name="lowBy" value="brand" ${lowBy === 'brand' ? 'checked' : ''}><div><b>依品牌提醒</b>
         <div class="muted small">同品牌的<span class="catlbl2"></span>加總</div>
-        <div class="frow lowset" data-for="brand"><span>提醒門檻</span>${stepperHTML('brandLow', s.brand && String(s.brand).trim() ? brandLowFor(brandKey(s.cat, s.brand)) : numOrNull(s.lowAt), s.unit, { label: '品牌提醒門檻', ph: '不提醒' })}</div></div></label>
+        <div class="frow lowset" data-for="brand"><span>提醒門檻</span>${stepperHTML('brandLow', s.brand && String(s.brand).trim() ? (lowBy === 'brand' ? brandLowFor(brandKey(s.cat, s.brand)) : brandLow[brandKey(s.cat, s.brand)] ?? null) : lowBy === 'brand' ? numOrNull(s.lowAt) : null, s.unit, { label: '品牌提醒門檻', ph: '不提醒' })}</div></div></label>
       <label class="lopt"><input type="radio" name="lowBy" value="item" ${lowBy === 'item' ? 'checked' : ''}><div><b>依單品提醒</b>
         <div class="muted small">只算這一款</div>
-        <div class="frow lowset" data-for="item"><span>提醒門檻</span>${stepperHTML('lowAt', s.lowAt, s.unit, { label: '提醒門檻', ph: '不提醒' })}</div></div></label>
+        <div class="frow lowset" data-for="item"><span>提醒門檻</span>${stepperHTML('lowAt', lowBy === 'item' ? s.lowAt : null, s.unit, { label: '提醒門檻', ph: '不提醒' })}</div></div></label>
       <label class="lopt"><input type="radio" name="lowBy" value="tag" ${lowBy === 'tag' ? 'checked' : ''}><div><b>依標籤提醒</b>
         <div class="muted small">同標籤不分品牌加總</div>
         <div class="lowset" data-for="tag"><div id="tagthr"></div></div></div></label>
@@ -1439,7 +1441,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     $$('.catlbl2', f).forEach(x => { x.textContent = c.label; });
     const bk = curBK(), bname = el('sup_brand').value.trim();
     // 品牌或類別換了：門檻沒動過就帶入這個品牌設定過的門檻
-    if (bk !== prevBK) { if (bk && !brandLowTouched && (bk in brandLow || btots[bk])) el('brandLow').value = brandLowFor(bk) ?? ''; prevBK = bk; }
+    if (bk !== prevBK) { if (bk && !brandLowTouched && (bk in brandLow || btots[bk] && lowBy === 'brand')) el('brandLow').value = brandLowFor(bk) ?? ''; prevBK = bk; }
     // 同品牌同商品已經存過標籤：自動帶入（還沒自己點過標籤時）
     if (!tagsTouched && !curTags.length) {
       const twin = all.find(x => x.id !== s.id && !isCare(x) && el('sup_item').value.trim() && sameProduct(x, { brand: el('sup_brand').value, name: el('sup_item').value }) && tagsOf(x).length);
@@ -1491,7 +1493,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   // 依標籤提醒：每個選到的標籤一個門檻
   function drawThr() {
     const box = $('#tagthr'), unit = el('unit').value.trim();
-    curTags.forEach(t => { if (!(t in tlVals)) tlVals[t] = tagLowFor(t) ?? ''; });
+    curTags.forEach(t => { if (!(t in tlVals)) tlVals[t] = (lowBy === 'tag' ? tagLowFor(t) : tagLow[t]) ?? ''; });
     const key = curTags.join('\u0001') + '|' + unit;
     if (box.dataset.k === key) return;
     box.dataset.k = key;
@@ -1567,10 +1569,10 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
         const ld = lowDef[c.k], t = { lowAt: d.low }; applyLowDef(t, ld);
         const by = t.lowBy || (c.k === 'litter' ? 'cat' : 'item');
         f.querySelector(`input[name=lowBy][value=${by}]`).checked = true;
-        el('lowAt').value = t.lowAt ?? '';
+        el('lowAt').value = by === 'item' ? t.lowAt ?? '' : '';
       }
     }
-    if (!catLowTouched) el('catLow').value = lowFor(c.k) ?? '';
+    if (!catLowTouched) el('catLow').value = catShow(c.k, f.querySelector('input[name=lowBy]:checked')?.value) ?? '';
     el('sup_item').placeholder = namePH(c.k);
     s.icon = null;
     if (!photo) $('#pv .supic').innerHTML = icOf(c.icon);
@@ -1724,7 +1726,7 @@ function careForm(s, isNew, cats, q) {
       ${photoPick(photo, tileIcon(), `<input name="care_nm" required value="${esc(s.name)}" placeholder="名\u200b稱，例如：全盆換砂" class="bigname" autocomplete="off" autocorrect="off" spellcheck="false">`)}
       <nav class="seg segc cfreq" style="margin-top:10px"><button type="button" data-fq="days">每隔幾天</button><button type="button" data-fq="day">每天多次</button></nav>
       <div id="fqdays">
-        <div class="frow" style="margin-top:8px"><span>多久一次</span>${stepperHTML('cycleDays', careTimes(s) ? 30 : s.cycleDays ?? 30, '天', { label: '週期天數', fixed: 1 })}</div>
+        <div class="frow" style="margin-top:8px"><span>多久一次</span>${stepperHTML('cycleDays', careTimes(s) ? '' : s.cycleDays ?? '', '天', { label: '週期天數', ph: '未設定', fixed: 1 })}</div>
         <div class="chips" style="margin:2px 0 10px">${[7, 14, 30, 35, 60, 90].map(n => `<button type="button" class="chipbtn" data-days="${n}">${n} 天</button>`).join('')}</div>
       </div>
       <div id="fqday" hidden>
