@@ -143,7 +143,7 @@ function tabCharts(ctx, q) {
       <div class="card">
         <div class="row-between" style="align-items:flex-start"><h3>${esc(sel.abbr)} ${sel.name !== sel.abbr ? esc(sel.name) : ''}${sel.unit ? `（${esc(sel.unit)}）` : ''}
           ${rangeTxt(lastRange) ? `<br><span class="small" style="font-weight:400;-webkit-text-stroke-width:0">參考範圍 ${rangeTxt(lastRange)}</span>` : ''}</h3>
-          <button type="button" class="btn sm nowrap tint" data-gloss="${esc(sel.key)}">ⓘ 說明</button></div>
+</div>   <!-- v511 使用者要求：分析不放衛教說明，拿掉「ⓘ 說明」 -->
         <div class="chart-wrap" id="chart"></div>${A.html}
         <div class="muted small" style="margin-top:6px">淺藍＝參考範圍，紅點＝超出</div>
         ${saveChartBtn('chartsave')}
