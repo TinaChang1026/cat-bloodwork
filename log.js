@@ -105,14 +105,22 @@ function optSet(g, opts, abn) {
   const p = (c.picks || []).find(x => x.k === k);
   if (p) { p.opts = opts; p.abn = abn; }
 }
+// v507 異常的「持續時間」自己輸入：□ 天 □ 小時 □ 分鐘 □ 秒（使用者選定 pv=dur D2：單位在方框裡、四格同寬），
+// 要顯示哪些單位按「持續時間」右邊的「編輯」選（存在 kv logOpts['symptom.durUnits']，null＝四個都顯示）；存成「2分鐘30秒」這樣的文字
+const DUR_ALL = ['天', '小時', '分鐘', '秒'];
+let DUR_UNITS = null;
+const durUnits = () => DUR_UNITS || DUR_ALL;
+const durParse = s => { const o = {}; DUR_ALL.forEach(u => { const m = String(s || '').match(new RegExp('(\\d+(?:\\.\\d+)?)\\s*' + u)); if (m) o[u] = m[1]; }); return o; };
+const durCompose = box => durUnits().map(u => { const n = (box.querySelector(`[data-du="${u}"]`)?.value || '').trim(); return n ? n + u : ''; }).join('');
 function applyLogOpts(v) {
   for (const [t, b] of Object.entries(LOG_BASE)) {
     const c = LOG_CFG[t];
     if (b.tags) { c.tags = b.tags.slice(); c.abn = (b.abn || []).slice(); }
     (b.picks || []).forEach((p, i) => { c.picks[i].opts = p.opts.slice(); c.picks[i].abn = p.abn ? p.abn.slice() : undefined; });
   }
-  DW_ROUTES_CUR = null; ENV_CUR = null; SYM_ALIAS = {}; setSymCats(SYM_BASE);
+  DW_ROUTES_CUR = null; ENV_CUR = null; SYM_ALIAS = {}; setSymCats(SYM_BASE); DUR_UNITS = null;
   if (!v || typeof v !== 'object' || Array.isArray(v)) return;
+  if (Array.isArray(v['symptom.durUnits'])) { const u = DUR_ALL.filter(x => v['symptom.durUnits'].includes(x)); if (u.length) DUR_UNITS = u; }
   // v333「鏟砂」改名「鏟屎」：自己改過的清潔項目設定也換掉
   const tt = v['treatment.tags'];
   // v337 清眼睛等改名；刷牙、剪指甲、梳毛、洗澡、鏟屎獨立成類型，點眼、全盆換砂、清洗飲水機拿掉
@@ -350,9 +358,12 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
         if (d.p) h += pickHTML({ k, label: d.p + '（選填）', opts: d.opts });
         else if (d.c) { if (!existing && e.count == null) e.count = 1;   // v472 新增時次數預設 1（使用者決定）；舊紀錄沒填的維持空白
           h += `<div class="frow lcount"><span>${d.c}<small class="muted">（選填）</small></span>${stepHTML({ edit: false, d: 'data-cnt', bId: 'lcnt', val: e.count ?? '', unit: d.unit })}</div>`; }
-        else if (d.d) { const os = durOpts(e.tags), cus = e.dur && !os.includes(e.dur) ? e.dur : '';
-          h += `<div class="field lpick"><span class="muted small lphd">${d.d}（選填）</span><div class="chips">${os.map(o => `<button type="button" class="chipbtn ${e.dur === o ? 'on' : ''}" data-pk="dur" data-pv="${esc(o)}">${esc(o)}</button>`).join('')}</div>
-            <input name="durx" class="durx" value="${esc(cus)}" placeholder="或自己輸入，例如：半天" autocomplete="off"></div>`; }
+        else if (d.d) { const os = durOpts(e.tags), cus = e.dur && !os.includes(e.dur) ? e.dur : '', pv = durParse(cus), us = durUnits();
+          // 舊資料自己打的文字（例如「半天」）分不成數字時，方框空白、下面寫原本的內容；沒改就照原本存
+          const old = cus && !Object.keys(pv).length ? cus : '';
+          h += `<div class="field lpick"><span class="muted small lphd">${d.d}（選填）<button type="button" class="optedit" data-a="durunits">編輯</button></span><div class="chips">${os.map(o => `<button type="button" class="chipbtn ${e.dur === o ? 'on' : ''}" data-pk="dur" data-pv="${esc(o)}">${esc(o)}</button>`).join('')}</div>
+            <input type="hidden" name="durx" class="durx" value="${esc(cus)}"><div class="durbox" style="grid-template-columns:repeat(${us.length},minmax(0,1fr))">${us.map(u => `<label class="du"><input inputmode="numeric" data-du="${u}" value="${esc(pv[u] || '')}" aria-label="${u}" autocomplete="off"><span>${u}</span></label>`).join('')}</div>
+            ${old ? `<div class="muted small durold">原本填的：${esc(old)}</div>` : ''}</div>`; }
         else if (d.t) h += `<label class="field" style="margin-top:10px"><span>${d.t}（選填）</span><input name="${k}" value="${esc(e[k] || '')}" placeholder="${d.ph}" autocomplete="off"></label>`;
         else if (d.n) h += `<label class="field" style="margin-top:10px"><span>${d.n}（${d.unit}，選填）</span><input name="${k}" inputmode="decimal" value="${e[k] ?? ''}" placeholder="例如：39.6"></label>`;
       }
@@ -409,7 +420,14 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     if (ev.target.name === 'date' && isVaxType(e.type) && !nextTouched && el('nextDate')) { e.date = el('date').value; autoNext(); el('nextDate').value = e.nextDate; }
   };
   ov.addEventListener('input', onDate); ov.addEventListener('change', onDate);
-  ov.addEventListener('input', ev => { if (ev.target.name === 'durx' && ev.target.value.trim()) $$('[data-pk="dur"]', ov).forEach(b => b.classList.toggle('on', false)); });
+  // v507 持續時間方框：只留數字，組成「2分鐘30秒」放進 durx；有填就取消上面的快選
+  ov.addEventListener('input', ev => {
+    const i = ev.target.closest('.durbox input'); if (!i) return;
+    i.value = i.value.replace(/[^\d.]/g, '');
+    const v = durCompose(i.closest('.durbox'));
+    if (el('durx')) el('durx').value = v || ($('.durold', ov) ? el('durx').value : '');
+    if (v) { $$('[data-pk="dur"]', ov).forEach(x => x.classList.toggle('on', false)); e.dur = null; $('.durold', ov)?.remove(); }
+  });
   drawFields();
   ov.addEventListener('click', async ev => {
     const t = ev.target.closest('[data-t]'), cb = ev.target.closest('[data-cat]'), tag = ev.target.closest('[data-tag]'), qk = ev.target.closest('[data-q]');
@@ -424,6 +442,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
       toast(`改用${evType(to[0]).label}紀錄`);
       return openLogSheet({ catId: e.catId, type: to[0], date: e.date, preset: { tags: to[1] }, instant: true });
     }
+    if (a === 'durunits') { sync(); return openDurUnits(() => drawFields()); }
     if (a === 'optedit') {   // v319 編輯這一組標籤
       const g = ev.target.closest('[data-g]').dataset.g, lb = ev.target.closest('.lphd').firstChild.textContent.replace(/（.*?）/g, '');
       return openOptEditor(g, lb, ren => {
@@ -461,6 +480,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     if (pk) {   // 單選；再點一次取消
       const k = pk.dataset.pk, v = pk.dataset.pv;
       e[k] = e[k] === v ? null : v;
+      if (k === 'dur') { $$('.durbox input', ov).forEach(i => { i.value = ''; }); if (el('durx')) el('durx').value = ''; $('.durold', ov)?.remove(); }
       if (k === 'route') { sync(); drawFields(); return; }
       if (k === 'vaxItem') { sync(); autoNext(); drawFields(); return; }
       $$(`[data-pk="${k}"]`, ov).forEach(b => b.classList.toggle('on', b.dataset.pv === e[k]));
@@ -570,6 +590,31 @@ function wireHist(inp, getList, opt = {}) {
   return { show };
 }
 // 編輯一組標籤：改名、異常、刪除、新增、長按拖曳排序（v319）
+// v507 持續時間要顯示的單位：勾選（至少一個），按儲存才生效
+function openDurUnits(done) {
+  let sel = durUnits().slice();
+  const ov = document.createElement('div'); ov.className = 'sheet-ov';
+  const rows = () => DUR_ALL.map(u => `<button type="button" class="ckrow${sel.includes(u) ? ' on' : ''}" data-du="${u}"><i class="ckbox">${ic('check')}</i><span>${u}</span></button>`).join('');
+  ov.innerHTML = `<div class="sheet" role="dialog" aria-label="持續時間的單位"><div class="grab"></div><h2 style="margin:0 0 12px">持續時間的單位</h2>
+    <div class="card ckcard" id="durl">${rows()}</div>${cbarHTML('儲存', { ox: 'type="button" data-a="ok"' })}</div>`;
+  document.body.append(ov); requestAnimationFrame(() => ov.classList.add('on'));
+  const close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 200); };
+  ov.addEventListener('click', async ev => {
+    const r = ev.target.closest('[data-du]');
+    if (r) {
+      const u = r.dataset.du;
+      if (sel.includes(u)) { if (sel.length > 1) sel = sel.filter(x => x !== u); else toast('至少要留一個單位'); } else sel = DUR_ALL.filter(x => sel.includes(x) || x === u);
+      $('#durl', ov).innerHTML = rows(); return;
+    }
+    if (ev.target.closest('[data-a="ok"]')) {
+      const all = { ...((await dbGet('kv', 'logOpts').catch(() => null)) || {}) };
+      if (sel.length === DUR_ALL.length) Reflect.deleteProperty(all, 'symptom.durUnits'); else all['symptom.durUnits'] = sel;
+      await dbPut('kv', all, 'logOpts');
+      applyLogOpts(all); close(); done?.(); return;
+    }
+    if (ev.target === ov || ev.target.closest('[data-a="cancel"]')) close();
+  });
+}
 function openOptEditor(g, label, done) {
   if (g === 'symptom.tags') return openSymEditor(done);
   const cur = optGet(g), lock = LOG_LOCK[g] || [], abnOk = !NO_ABN_G.includes(g), envOk = g === 'treatment.tags', flagOk = abnOk || envOk;
