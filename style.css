@@ -3388,3 +3388,5 @@ form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄�
 .hswar { position: absolute; width: 16px; display: flex; align-items: center; justify-content: center; color: var(--text-2); pointer-events: none; opacity: 0; transition: opacity .2s; }
 .hswar svg { width: 16px; height: 16px; }
 .hsw.ov:not(.e) > .hswar.r, .hsw.ov.s > .hswar.l { opacity: 1; }
+/* v503 篩選下拉選單加灰色描邊（使用者選定 pv=pills A），和下方卡片一樣白底＋灰框 */
+.supfilt .fpill:not(.on), .srfilt .fpill:not(.on) { border-color: var(--line); }
