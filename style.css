@@ -3464,3 +3464,17 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 
 /* v518 使用者說庫存類別標題（飼料｜共 6 項）太高：57px → 44px（和其他列同高），提醒頁的分組標題（定期事項｜共 N 項）一起改 */
 .sgcard.sgrp > .sghd, .caregrp .cghd { padding: 0 16px; min-height: 44px; box-sizing: border-box; align-items: center; }
+
+/* v519 使用者要求：庫存卡片每一行（品牌、款式、規格、批次、開封、提醒標籤）限定一行，太長用「…」（和提醒頁卡片一樣） */
+.srow.scard .supmain { min-width: 0; }
+.srow.scard .supname { flex: 1; min-width: 0; }
+.srow.scard .supname > .sbrand, .srow.scard .supname > b, .srow.scard .supname > .muted { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.srow.scard .supname .sbad { display: flex; flex-wrap: nowrap; gap: 6px; min-width: 0; overflow: hidden; }
+.srow.scard .supname .sbad > * { min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.srow.scard .supname > .muted .stag { display: inline; padding: 1px 7px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.srow.scard .supname .sbad > .badge { display: block; }
+.srow.scard .supname .sbad > .badge svg { vertical-align: -3px; }
+/* v519 同類畫面一起改：使用面板上方品項名稱、補貨面板與定期事項完成面板的標題，太長一樣一行「…」 */
+.usesheet .ushd .usnm { flex: 1; min-width: 0; }
+.usesheet .ushd .usnm > * { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sheet.rstock > h2, .sheet.cdone > h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
