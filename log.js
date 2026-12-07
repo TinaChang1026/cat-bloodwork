@@ -484,13 +484,13 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     if (e.type === 'water' && !(e.value > 0)) return toast('請輸入喝水量');
     if (e.type === 'temp') {
       if (e.temp == null) return toast('請輸入體溫');
-      if ((e.temp < 35 || e.temp > 42) && !await askConfirm(`體溫 ${fmtNum(e.temp)} °C 可能有誤，請確認是否正確`, { ok: '數值正確' })) return;
+      if ((e.temp < 35 || e.temp > 42) && !await askConfirm(`體溫 ${fmtNum(e.temp)} °C 可能有誤，請確認是否正確`, { ok: '確認無誤' })) return;
       if (e.temp >= 39.5) alert('體溫偏高（貓正常約 38–39.2 °C），若同時精神或食慾差，建議就醫。');
       else if (e.temp < 37.5) alert('體溫偏低（貓正常約 38–39.2 °C），若同時精神差、身體冰冷，建議盡快就醫。');
     } else if (e.type !== 'symptom') Reflect.deleteProperty(e, 'temp');
     if (e.type === 'bp') {
       if (e.sys == null) return toast('請輸入收縮壓');
-      if ((e.sys < 60 || e.sys > 300 || (e.dia != null && (e.dia < 30 || e.dia >= e.sys))) && !await askConfirm(`血壓 ${fmtNum(e.sys)}${e.dia != null ? '/' + fmtNum(e.dia) : ''} mmHg 可能有誤，請確認是否正確`, { ok: '數值正確' })) return;
+      if ((e.sys < 60 || e.sys > 300 || (e.dia != null && (e.dia < 30 || e.dia >= e.sys))) && !await askConfirm(`血壓 ${fmtNum(e.sys)}${e.dia != null ? '/' + fmtNum(e.dia) : ''} mmHg 可能有誤，請確認是否正確`, { ok: '確認無誤' })) return;
       if (e.sys >= 160) alert('收縮壓偏高（常見參考 160 mmHg 以上），請依獸醫建議追蹤或回診。');
       if (e.dia == null) Reflect.deleteProperty(e, 'dia');
     } else { Reflect.deleteProperty(e, 'sys'); Reflect.deleteProperty(e, 'dia'); }

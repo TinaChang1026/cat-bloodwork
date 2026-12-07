@@ -555,7 +555,7 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
         const nr = { ...cur, date: x.date, kind: x.kind, extraKinds: x.xk, title: x.title === autoTtl ? '' : x.title, clinic: x.clinic, note: x.note, values, ranges,
           extras: x.extras.map(e => ({ name: e.name.trim(), result: e.result.trim(), detail: e.detail.trim() })).filter(e => e.name) };
         if (nr.units) { const u = Object.fromEntries(Object.entries(nr.units).filter(([k]) => k in values)); if (Object.keys(u).length) nr.units = u; else delete nr.units; }
-        if (bad.length && !await askConfirm(`這些項目不是單純的數字或陰性／陽性：${bad.join('、')}\n仍要儲存嗎？（不會畫進趨勢圖）`, { ok: '仍要儲存' })) return;
+        if (bad.length && !await askConfirm(`這些項目不是單純的數字或陰性／陽性：${bad.join('、')}\n仍要儲存嗎？（不會畫進趨勢圖）`, { ok: '確認儲存' })) return;
         if (!await askKindFix(nr)) return;
         nr.extraKinds = kindsOf(nr).slice(1); if (!nr.extraKinds.length) delete nr.extraKinds;
         saving = true; $('#esave').disabled = true;

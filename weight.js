@@ -183,12 +183,12 @@ async function openWeightSheet(catId, existing, stay = false, { date, instant, t
     const n = numOf(vin.value.replace(/，/g, '.'));
     if (n == null || n <= 0) { vin.focus(); return toast('請輸入體重'); }
     const kg = +U.to(n).toFixed(3);
-    if (kg > 15 && !await askConfirm(`${n} ${U.label} = ${kg} kg，確定沒有輸入錯嗎？`, { ok: '沒有錯' })) return;
+    if (kg > 15 && !await askConfirm(`${n} ${U.label} = ${kg} kg，確定沒有輸入錯嗎？`, { ok: '確認無誤' })) return;
     await saveWeightUnit(u);   // 這次選的單位，之後顯示與記錄都用它
     const ev = existing ? { ...existing } : { id: uid(), type: 'weight', title: '', catId: cur };
     ev.catId = cur; ev.date = f.elements.date.value; ev.time = f.elements.time.value; ev.value = kg; ev.note = f.elements.note.value.trim();
     ev.temp = f.elements.temp ? numOf(f.elements.temp.value) : null;   // v383 體溫獨立成類型；舊的體重紀錄有體溫才顯示這一欄
-    if (ev.temp != null && (ev.temp < 35 || ev.temp > 42) && !await askConfirm(`體溫 ${ev.temp} °C 可能有誤，請確認是否正確`, { ok: '數值正確' })) return;
+    if (ev.temp != null && (ev.temp < 35 || ev.temp > 42) && !await askConfirm(`體溫 ${ev.temp} °C 可能有誤，請確認是否正確`, { ok: '確認無誤' })) return;
     if (ev.temp >= 39.5) alert('體溫偏高（貓正常約 38–39.2 °C），若同時精神或食慾差，建議就醫。');
     const dup = await checkDupEvent(ev);
     if (!dup) return;

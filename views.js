@@ -209,7 +209,7 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     for (const [k] of PED_FIELDS) { const v = ped === 'yes' ? String(fd.get(k) || '').trim() : ''; if (v) c[k] = v; else delete c[k]; }
     if (ped === 'yes' && pedPhoto) c.pedPhoto = pedPhoto; else delete c.pedPhoto;
     c.chip = c.chip.replace(/\s+/g, ''); delete c.registered;   // v66 拿掉「寵物登記」（和晶片號碼重複）
-    if (c.chip && !/^\d{9,15}$/.test(c.chip) && !await askConfirm('晶片號碼通常是 15 位數字（舊型 10 位），確定要這樣存嗎？', { ok: '仍要儲存' })) return;
+    if (c.chip && !/^\d{9,15}$/.test(c.chip) && !await askConfirm('晶片號碼通常是 15 位數字（舊型 10 位），確定要這樣存嗎？', { ok: '確認儲存' })) return;
     c.photo = photo;
     if (photoSrc) { c.photoSrc = photoSrc; c.photoCrop = photoCrop; } else { delete c.photoSrc; delete c.photoCrop; }
     await dbPut('cats', c);

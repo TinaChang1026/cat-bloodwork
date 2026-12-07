@@ -100,7 +100,7 @@ async function pdSave() {
   location.hash = backTo(p.back);
 }
 async function pdLeave(to) {
-  if (PD && PD.dirty && !await askConfirm('放棄這次的修改？', { ok: '放棄', cancel: '取消', danger: true })) return;
+  if (PD && PD.dirty && !await askConfirm('放棄這次的修改？', { ok: '放棄修改', cancel: '取消', danger: true })) return;
   const back = PD ? PD.back : '#/settings';
   pdRevert();
   location.hash = to || backTo(back);
@@ -134,7 +134,7 @@ const emExitURL = () => (location.hash || '#/').replace(/([?&])edit=1(&|$)/, (m,
 async function emRerender() { const y = scrollY; await route(); scrollTo(0, y); }
 function emEnter() { pdStart(location.hash); PD.em = true; navReplace(emAdd(location.hash || '#/')); }
 async function emLeave() {
-  if (PD && PD.dirty && !await askConfirm('放棄這次的修改？', { ok: '放棄', cancel: '取消', danger: true })) return;
+  if (PD && PD.dirty && !await askConfirm('放棄這次的修改？', { ok: '放棄修改', cancel: '取消', danger: true })) return;
   pdRevert(); window._emExit = true; navReplace(emExitURL()); window._emExit = false;
 }
 async function emSave() {
@@ -143,7 +143,7 @@ async function emSave() {
 }
 // 編輯中要先離開這頁（例如點貓咪進資料表單）：有修改時先問
 async function emGo(url) {
-  if (PD && PD.dirty && !await askConfirm('放棄這次的修改？', { ok: '放棄', cancel: '取消', danger: true })) return;
+  if (PD && PD.dirty && !await askConfirm('放棄這次的修改？', { ok: '放棄修改', cancel: '取消', danger: true })) return;
   pdRevert(); location.hash = url;
 }
 function emDecorate(opts) {
@@ -670,7 +670,7 @@ async function wipeAllData() {
     : '有資料還沒備份到 Dropbox，建議先到「自動備份」按「立即備份」。';
   const n = [[cats, '隻貓咪'], [reps, '份報告'], [evs, '筆紀錄與體重'], [ph, '個照片與附件'], [sup, '項用品']].filter(x => x[0].length).map(x => x[0].length + ' ' + x[1]).join('、');
   if (!await askConfirm(`會刪除這支手機上的所有資料${n ? '：' + n : ''}，以及所有設定與 Dropbox 連結。\n\n${bk}\n\nDropbox 雲端裡的備份不會被刪除。`, { title: '清除所有資料？', ok: '繼續', danger: true, twice: false })) return;
-  if (!await askConfirm('清除後無法復原。確定要永久刪除這支手機上的所有資料嗎？', { title: '最後確認', ok: '永久清除', cancel: '取消', danger: true, twice: false })) return;
+  if (!await askConfirm('清除後無法復原。確定要永久刪除這支手機上的所有資料嗎？', { title: '最後確認', ok: '永久刪除', cancel: '取消', danger: true, twice: false })) return;
   clearTimeout(_dbxTimer);
   try {
     const stores = ['cats', 'reports', 'photos', 'events', 'supplies', 'kv', 'trash'];
@@ -809,7 +809,7 @@ async function viewCatReminders(id) {
     for (const [eid, f] of Object.entries(ch.ev)) { const e = await dbGet('events', eid); if (!e) continue; Object.assign(e, f); await dbPut('events', e); }
     ch.rm = ch.cm = null; ch.ev = {}; dirty = false; window._formDirty = false; updateBadge();
   };
-  const leave = async () => { if (dirty && !await askConfirm('放棄這次的修改？', { ok: '放棄', cancel: '取消', danger: true })) return; dirty = false; window._formDirty = false; location.hash = backTo(back); };
+  const leave = async () => { if (dirty && !await askConfirm('放棄這次的修改？', { ok: '放棄修改', cancel: '取消', danger: true })) return; dirty = false; window._formDirty = false; location.hash = backTo(back); };
   const first = async () => { if (!dirty) return true; if (!await askConfirm('先儲存目前的修改？', { ok: '儲存', cancel: '取消' })) return false; await persist(); return true; };
   const draw = async () => {
     const y = scrollY;

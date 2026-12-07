@@ -42,7 +42,7 @@ async function viewDocs(cats, cur, head) {
   };
   const mv = $('#docmove');
   if (mv) mv.onclick = async () => {
-    if (!await askConfirm(`把這 ${loose.length} 份移到「文件」？\n${loose.map(r => `${r.date ? fmtDate(r.date) + ' ' : ''}${repTitle(r)}`).join('\n')}\n附件與內容不變，只是不再出現在檢查報告裡。`, { ok: '移到文件' })) return;
+    if (!await askConfirm(`把這 ${loose.length} 份移到「文件」？\n${loose.map(r => `${r.date ? fmtDate(r.date) + ' ' : ''}${repTitle(r)}`).join('\n')}\n附件與內容不變，只是不再出現在檢查報告裡。`, { ok: '移至文件' })) return;
     await tx('reports', 'readwrite', t => loose.forEach(r => t.objectStore('reports').put({ ...r, kind: 'doc', title: r.title || '文件' })));
     toast('已移到文件'); route();
   };
@@ -79,7 +79,7 @@ async function viewDocForm(id, q) {
   const leave = () => { window._formDirty = false; location.hash = viewURL ? backTo(viewURL) : backTo(listURL); };
   const gone = () => { window._formDirty = false; location.hash = backTo(listURL, `/doc/${id}`); };
   $('#doccancel').onclick = async () => {
-    if ((dirty || media.added.length || media.removed.size || media.reordered) && !await askConfirm('放棄這次的修改？', { ok: '放棄', cancel: '取消', danger: true })) return;
+    if ((dirty || media.added.length || media.removed.size || media.reordered) && !await askConfirm('放棄這次的修改？', { ok: '放棄修改', cancel: '取消', danger: true })) return;
     leave();
   };
   $('#docsave').onclick = async () => {
