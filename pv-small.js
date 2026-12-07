@@ -29,7 +29,7 @@
       note: ['這裡本來就顯示「今天」，不用改'] },
     { k: '8d', t: '8. 提醒設定頁', url: '#/cat/c1/reminders', same: 1, note: ['這裡本來就顯示「今天」，不用改'] },
     { k: '8e', t: '8. 每天第一次打開的到期提醒', url: '#/', same: 1, run: () => vaxDailyPopup(true), note: ['這裡本來就顯示「今天」，不用改'] },
-    { k: '8f', t: '8. 記換貓砂時問要不要一起完成', url: '#/rec?sec=daily', same: 1, run: () => askCareDone({ id: 'pvev', catId: 'c1', type: 'custom', title: '換貓砂', date: T(), tags: [] }),
+    { k: '8f', t: '8. 記換貓砂時問要不要一起完成（示範資料叫「全盆換砂」）', url: '#/rec?sec=daily', same: 1, run: () => askCareDone({ id: 'pvev', catId: 'c1', type: 'custom', title: '全盆換砂', date: T(), tags: [] }),
       note: ['這裡本來就顯示「今天到期」，不用改'] },
   ];
   let I = S[0], V = '0';
