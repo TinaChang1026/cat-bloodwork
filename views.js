@@ -25,16 +25,17 @@ async function viewHome(q = new URLSearchParams()) {
   // 有資料變動、但超過 7 天沒有成功備份
   const since = dbx.lastBackupAt || (dbx.connectedAt ? Date.parse(dbx.connectedAt) : 0);
   const stale = dbx.refresh && since && Date.now() - since > 7 * 864e5 && (+localStorage.getItem('catlab-changed') || 0) > (dbx.lastBackupAt || 0);
-  const dbxMsg = !dbx.refresh ? '' : dbx.error ? ['Dropbox 備份出了問題', dbx.error] : dbx.notice ? ['Dropbox 已另外保留一份備份', dbx.notice]
-    : stale ? ['Dropbox 已經很久沒有備份', `上次成功備份是 ${dbx.lastBackupAt ? agoTxt(dbx.lastBackupAt) : '無'}，之後的資料還沒備份。到設定 →「自動備份」按「立即備份」。`] : '';
-  const dbxCard = dbxMsg ? `<a class="card alertcard" href="#/settings/backup"><b>${ic('cloud', 'ic-s')} ${dbxMsg[0]}</b><div class="muted small">${esc(dbxMsg[1])}　點這裡處理 ›</div></a>` : '';
+  // v494 使用者選 B：Dropbox 卡和庫存／提醒卡一樣（標題「備份」＋一句話＋查看 ›），完整說明在 設定 → 自動備份
+  const dbxMsg = !dbx.refresh ? '' : dbx.error ? (/授權/.test(dbx.error) ? '授權已失效，請重新連結' : '上次備份失敗') : dbx.notice ? '資料變少了，已另外保留一份備份'
+    : stale ? `已經 ${Math.floor((Date.now() - since) / 864e5)} 天沒有備份` : '';
+  const acard = (href, icon, t, sub) => `<a class="card alertcard alertrow" href="${href}"><div class="alertmain"><b>${ic(icon, 'ic-s')} ${t}</b><div class="muted">${sub}</div></div><span class="alertgo">查看 ›</span></a>`;
+  const dbxCard = dbxMsg ? acard('#/settings/backup', 'cloud', '備份', esc(dbxMsg)) : '';
   const al = await supplyAlerts();
   // v486 庫存與定期事項分成兩張卡（使用者選 A），標題「庫存」「提醒」，各自連到自己的頁面
   const isC = x => !x.catLow && !!isCare(x);
   const sb = al.bad.filter(x => !isC(x)).length, sw = al.warn.filter(x => !isC(x)).length, cb = al.bad.filter(isC).length, cw = al.warn.filter(isC).length;
-  const acard = (href, icon, t, sub) => `<a class="card alertcard alertrow" href="${href}"><div class="alertmain"><b>${ic(icon, 'ic-s')} ${t}</b><div class="muted">${sub}</div></div><span class="alertgo">查看 ›</span></a>`;
-  const alertCard = (sb || sw ? acard('#/supplies', 'box', '庫存', [sb ? `${sb} 項過期或開封太久` : '', sw ? `${sw} 項快過期或該補貨` : ''].filter(Boolean).join('　')) : '')
-    + (cb || cw ? acard('#/supplies?tab=care', 'cycle', '提醒', [cb ? `${cb} 項已到期` : '', cw ? `${cw} 項快到期` : ''].filter(Boolean).join('　')) : '');
+  const alertCard = (sb || sw ? acard('#/supplies', 'box', '庫存', [sb ? `${sb} 項過期或開封太久` : '', sw ? `${sw} 項快過期或該補貨` : ''].filter(Boolean).join('、')) : '')
+    + (cb || cw ? acard('#/supplies?tab=care', 'cycle', '提醒', [cb ? `${cb} 項已到期` : '', cw ? `${cw} 項快到期` : ''].filter(Boolean).join('、')) : '');
   // 列表下方：編輯資料／完成；新增貓咪改成右下角的藍色浮動按鈕（和「新增報告」一樣）
   const srch = !editing && cats.length ? `<a class="srentry" href="#/search">${ic('search', 'ic-s')}<span>搜尋</span></a>` : '';   // v332 全 app 搜尋入口
   const top = editing ? '' : await draftBannerHTML() + dbxCard + alertCard;
