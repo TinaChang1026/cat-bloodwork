@@ -5,13 +5,15 @@
    示範資料改成使用者手機上的量：名稱很長、有兩三批效期（其中兩批同一天）、有開封。只改畫面，不改正式資料。 */
 (() => {
   const wait = ms => new Promise(r => setTimeout(r, ms));
-  const VERS = [['0', '目前'], ['A', 'A 每種效期一行'], ['B', 'B 效期小表格'], ['C', 'C 品牌接名稱'], ['D', 'D 效期寫在數量旁']];
+  const VERS = [['0', '目前'], ['A', 'A 每種效期一行'], ['B', 'B 效期小表格'], ['C', 'C 品牌接名稱'], ['D', 'D 效期寫在數量旁'], ['E', 'E 你的寫法（每批＋開封）'], ['F', 'F 規格只寫一次＋開封縮排']];
   const NOTE = {
     0: '目前：好幾批時只寫「最早過期」，規格、效期、補貨門檻擠在同一段',
     A: 'A：品牌｜名稱｜規格・貓咪｜每種效期一行「2027/01/16 到期 · 1 包」（同一天合併）｜開封，每行都很短',
     B: 'B：同 A，效期改成小表格：日期一欄、數量一欄，上下對齊，「效期」只寫一次',
     C: 'C：品牌和名稱接在一起（太長自動換行），其他同 A，卡片矮一行',
     D: 'D：同 A，但效期行寫「1 包 2027/01/16」，數量放前面',
+    E: 'E：你的寫法，每一批「1.5 kg，2 包，效期：日期」，這一批開封的包放在正下方',
+    F: 'F：同 E，但規格只在最上面寫一次，開封那行往右縮，看得出屬於上面那一批',
   };
   let V = 'A', SUP = {}, CATS = {};
   const T = today();
@@ -24,6 +26,16 @@
       batches: [{ id: 'b3', qty: 6, expiry: addDays(T, 120) }, { id: 'b4', qty: 6, expiry: addDays(T, 120) }, { id: 'b5', qty: 6, expiry: addDays(T, 300) }], expiry: addDays(T, 120), catIds: ['c1', 'c2'] });
     await put({ id: 'pc3', brand: '許翠花', name: '植物香氛貓砂（風鈴山谷）6L', cat: 'litter', stock: 4, unit: '包', lowAt: 2, expiry: addDays(T, 500) });
     await put({ id: 'pc4', brand: 'Vetoquinol 法國威隆', name: '營養膏 Nutri-plus Gel 120g', cat: 'supplement', stock: 2, unit: '條', lowAt: 1, expiry: addDays(T, 20) });
+    // 使用者給的三種情況（飼料 1.5 kg、開封 30 天內用完）
+    const op = { cat: 'dry', unit: '包', spec: 1.5, specUnit: 'kg', openDays: 30, catIds: ['c1'] };
+    const e1 = addDays(T, 150), e2 = addDays(T, 210), e3 = addDays(T, 270), e4 = addDays(T, 330);
+    await put({ ...op, id: 'pcA', brand: '情況一', name: '2 包同效期、開了 2 包（不同天開）', stock: 2, batches: [{ id: 'a1', qty: 2, expiry: e1 }], expiry: e1,
+      openedAt: addDays(T, -27), opens: [{ id: 'oa1', d: addDays(T, -27), exp: e1 }, { id: 'oa2', d: addDays(T, -15), exp: e1 }] });
+    await put({ ...op, id: 'pcB', brand: '情況二', name: '2 包同效期、開了 1 包', stock: 2, batches: [{ id: 'b1', qty: 2, expiry: e1 }], expiry: e1,
+      openedAt: addDays(T, -27), opens: [{ id: 'ob1', d: addDays(T, -27), exp: e1 }] });
+    await put({ ...op, id: 'pcC', brand: '情況三', name: '四種效期、其中兩批各開了 1 包', stock: 5,
+      batches: [{ id: 'c1', qty: 1, expiry: e1 }, { id: 'c2', qty: 1, expiry: e2 }, { id: 'c3', qty: 2, expiry: e3 }, { id: 'c4', qty: 1, expiry: e4 }], expiry: e1,
+      openedAt: addDays(T, -20), opens: [{ id: 'oc1', d: addDays(T, -20), exp: e1 }, { id: 'oc2', d: T, exp: e2 }] });
     await put({ id: 'pc5', brand: '', name: '寵物濕紙巾 無香料 80 抽', cat: 'goods', stock: 5, unit: '包', lowAt: 2 });
   };
   const st = document.createElement('style'); document.head.append(st);
@@ -35,7 +47,7 @@
     .pvl{white-space:nowrap}
     .pvbt{display:grid;grid-template-columns:auto auto 1fr;column-gap:8px;font-size:13px;color:var(--text-2);line-height:1.45}
     .pvbt > :nth-child(3n){text-align:left}
-    .pvbn .sbrand{display:inline;margin-right:4px}`;
+    .pvbn .sbrand{display:inline;margin-right:4px}.pvin{padding-left:14px}`;
 
   // 同一天到期的合併
   const expGroups = s => {
@@ -51,6 +63,20 @@
     const bad = n.querySelector('.sbad')?.outerHTML || '';
     const tags = tagsOf(s).map(t => `<span class="stag">${esc(t)}</span>`).join(' ');
     const g = expGroups(s).filter(([e]) => e || expGroups(s).length > 1);
+    if (V === 'E' || V === 'F') {
+      const gs = expGroups(s), keys = gs.map(x => x[0]), per = {};
+      opensOf(s).forEach(o => { const k = keys.includes(o.exp) ? o.exp : keys[0]; (per[k] = per[k] || []).push(o); });
+      const spec = specTxt(s);
+      let h = V === 'F' ? ([spec, esc(cats)].filter(Boolean).length ? line([spec, esc(cats)].filter(Boolean).join(' · ')) : '') : (cats ? line(esc(cats)) : '');
+      gs.forEach(([e, q]) => {
+        h += V === 'E' ? line([spec, `${fmtNum(q)} ${esc(unit)}`, e ? `效期：${sDate(e)}` : ''].filter(Boolean).join('，'))
+          : line([`${fmtNum(q)} ${esc(unit)}`, e ? `效期 ${sDate(e)}` : '沒有效期'].join(' · '));
+        const m = new Map(); (per[e] || []).forEach(o => { const t = openLeftTxt(s, o); m.set(t, (m.get(t) || 0) + 1); });
+        [...m.entries()].forEach(([t, n]) => { h += `<div class="muted small pvl${V === 'F' ? ' pvin' : ''}">${V === 'E' ? `開封中 ${n} ${esc(unit)}，${t}` : `開封中 ${n} ${esc(unit)} · ${t}`}</div>`; });
+      });
+      n.innerHTML = (V === 'C' ? '' : `${brand ? `<div class="sbrand">${esc(brand)}</div>` : ''}<b>${esc(name)}</b>`) + (tags ? `<div class="muted small">${tags}</div>` : '') + h + bad;
+      return;
+    }
     let ex = '';
     if (g.length === 1) ex = line(`效期 ${sDate(g[0][0])}`);
     else if (g.length > 1) {
