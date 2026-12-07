@@ -34,7 +34,7 @@ async function viewDocs(cats, cur, head) {
   if (all.length) h += `<div class="filters supfilt rfpills">${pDt}${fpill('', `<select id="fr" aria-label="日期">${dateOptsHTML(range)}</select>`, range !== 'all').replace('class="fpill', 'class="fpill fright')}</div>
     ${custom ? `<div class="drange"><input type="date" id="fd1" value="${dFrom}" max="${dTo || ''}" aria-label="開始日期"><span>～</span><input type="date" id="fd2" value="${dTo}" min="${dFrom || ''}" aria-label="結束日期"></div>` : ''}`;
   if (all.length && !list.length) h += `<div class="empty"><div class="big">${ic('folder')}</div>${dtype && !dFrom && !dTo ? `沒有${dtype}文件` : '沒有符合的文件'}<br><a class="btn sm tint" style="margin-top:12px" href="${url({ dtype: '', range: 'all', from: '', to: '' })}">顯示全部</a></div>`;
-  else if (!list.length) h += `<div class="empty"><div class="big">${ic('folder')}</div>還沒有文件<br><small>收據、晶片登記、疫苗證明、保險、合約等，可以拍照或選 PDF 存在這裡</small></div>`;
+  else if (!list.length) h += `<div class="empty"><div class="big">${ic('folder')}</div>還沒有文件<small>按右下角「＋ 新增文件」存收據、晶片登記、疫苗證明、保險等</small></div>`;
   let year = '';
   for (const r of list) {
     const y = (r.date || '').slice(0, 4);

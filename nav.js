@@ -74,7 +74,7 @@ async function viewRecords(q) {
 
 /* ---------- 看診／疫苗／醫療處置（v321 醫療紀錄的三個子分頁共用這個列表） ---------- */
 const MED_EV = ['visit'];
-const MED_LIST = { visits: { t: 'visit', name: '看診紀錄', empty: '按右下角「＋ 新增看診紀錄」記下看診的醫院與診斷；疫苗、洗牙、結紮也記在這裡，事由填「疫苗」等即可' },
+const MED_LIST = { visits: { t: 'visit', name: '看診紀錄', empty: '按右下角「＋ 新增看診紀錄」記下醫院與診斷；疫苗、洗牙、結紮也記在這裡' },
 };
 // v528 看診紀錄的醫院與原因（篩選用）：舊資料醫院可能寫在標題前面（「成功動物醫院 門診」）
 const visitClinicOf = e => e.type !== 'visit' ? String(e.clinic || '').trim() : String(e.clinic || '').trim() || (String(e.title || '').trim().match(/^(\S*?(醫院|診所|醫療中心))(\s|$)/) || [])[1] || '';
@@ -110,7 +110,7 @@ async function viewVisits(cats, cur, head, sec = 'visits') {
       ${fpill('', `<select id="fr" aria-label="日期">${dateOptsHTML(range)}</select>`).replace('class="fpill', 'class="fpill fright')}</div>
     ${custom ? `<div class="drange"><input type="date" id="fd1" value="${dFrom}" max="${dTo || ''}" aria-label="開始日期"><span>～</span><input type="date" id="fd2" value="${dTo}" min="${dFrom || ''}" aria-label="結束日期"></div>` : ''}`;
   if (all.length && !list.length) h += `<div class="empty"><div class="big">${icOf(evType(ty).icon)}</div>沒有符合的${M.name}<br><a class="btn sm tint" style="margin-top:12px" href="${url({ reason: '', clinic: '', range: 'all', from: '', to: '' })}">顯示全部</a></div>`;
-  else if (!list.length) h += `<div class="empty"><div class="big">${icOf(evType(ty).icon)}</div>還沒有${M.name}<br><small>${M.empty}</small></div>`;
+  else if (!list.length) h += `<div class="empty"><div class="big">${icOf(evType(ty).icon)}</div>還沒有${M.name}<small>${M.empty}</small></div>`;
   for (const e of list) {
     const y = e.date.slice(0, 4);
     if (y !== year) { if (year) h += '</div>'; year = y; h += `<div class="logdate">${y} 年</div><div class="card listgrp">`; }
@@ -175,7 +175,7 @@ async function viewRecAll(cats, sec, q, head) {
   let h = head, after = null;
   if (sec === 'reports') {
     const reps = (await dbAll('reports')).filter(r => byId[r.catId] && r.date && r.kind !== 'doc').sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || '').localeCompare(a.createdAt || ''));
-    if (!reps.length) h += `<div class="empty"><div class="big">${ic('drop')}</div>還沒有檢查報告</div>`;
+    if (!reps.length) h += `<div class="empty">還沒有檢查報告<small>${EMPTY_REP}</small></div>`;
     else {
       const from = encodeURIComponent(location.hash);
       let year = '';
@@ -235,7 +235,7 @@ async function viewRecAll(cats, sec, q, head) {
       const cnt = {};
       ctxs.forEach(ctx => ctx.items.forEach(it => { const n = seriesOf(ctx, it.key).length; if (n) cnt[it.key] = (cnt[it.key] || 0) + n; }));
       const items = (ctxs[0]?.items || []).filter(it => cnt[it.key]);
-      if (!items.length) h += `<div class="empty"><div class="big">${ic('chart')}</div>還沒有可以畫圖的檢驗數值</div>`;
+      if (!items.length) h += `<div class="empty">還沒有檢驗數值<small>${EMPTY_CHART}</small></div>`;
       else {
         const LK = 'catlab-chartitem-all';
         let key = q.get('item') || lsGet(LK);

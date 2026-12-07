@@ -54,7 +54,7 @@ function tabCharts(ctx, q) {
   const rangeH = `<div class="chips-nav">${[['all', '全部'], ['3y', '近 3 年'], ['2y', '近 2 年'], ['1y', '近 1 年']]
     .map(([k, l]) => `<a class="chipbtn ${k === range ? 'on' : ''}" href="${catURL(id, { tab: 'charts', ...keep, mode, range: k, abn: q.get('abn') })}">${l}</a>`).join('')}</div>`;
   // v484 只有體重、沒有檢驗數值時不畫（原本會退回畫體重）；對照、多項並列仍可把體重和檢驗放在一起
-  if (!all.some(i => i.key !== 'WEIGHT')) return { html: segH + `<div class="empty">還沒有可以畫圖的檢驗數值</div>` };
+  if (!all.some(i => i.key !== 'WEIGHT')) return { html: segH + `<div class="empty">還沒有檢驗數值<small>${EMPTY_CHART}</small></div>` };
   const evs = ctx.events.filter(e => e.isRange && e.type !== 'weight' && (!from || (e.endDate || today()) >= from));
   const A = abnCmp(ctx, q, from);
   const noRangeHint = '';

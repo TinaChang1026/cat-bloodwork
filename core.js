@@ -1793,6 +1793,22 @@ document.addEventListener('visibilitychange', () => { if (_wakeN && !_wakeL && d
 
 // v530 預覽 pv=em（demo.html?pv=em 才有 pvEm）：表單、面板裡的藍色「編輯」小字收進右上角編輯模式
 const pvEmOn = () => true;   // v531 使用者確認：表單、面板的藍色「編輯」小字全部收進右上角編輯模式（原本只在預覽 pv=em 啟用）
+// v531 空白畫面統一（使用者：拿掉圖案、文字和位置一樣）：標題「還沒有○○」＋一行小字；紀錄頁各分頁的空白文字放在同一個高度（分頁列下面固定距離）
+const EMPTY_REP = '按右下角「＋ 新增檢查報告」，拍照或選 PDF 自動填入數值';
+const EMPTY_CHART = '新增有數值的檢查報告後，這裡會畫出變化';
+function emptyAlign() {
+  const t = document.querySelector('.mtabs'); if (!t || !t.getClientRects().length) return;
+  const e = [...document.querySelectorAll('.empty')].find(x => x.getClientRects().length && !x.closest('.card, .sheet-ov'));
+  if (!e) return;
+  // 用上方留白（padding）調：margin 會和上一個東西的下邊距重疊，算出來的位置會差幾 px
+  e.style.paddingTop = '';
+  const pt = parseFloat(getComputedStyle(e).paddingTop) || 0;
+  const d = t.getBoundingClientRect().bottom + 180 - (e.getBoundingClientRect().top + pt);
+  if (d > 0) e.style.paddingTop = (pt + d) + 'px';
+}
+let emptyT = 0;
+new MutationObserver(() => { if (!emptyT) emptyT = requestAnimationFrame(() => { emptyT = 0; emptyAlign(); }); }).observe(document.documentElement, { childList: true, subtree: true });
+addEventListener('resize', () => emptyAlign());
 const pvBreedOn = () => typeof pvBreed === 'function' && pvBreed();
 const pvFabOn = () => typeof pvFab === 'function' && pvFab();   // v530 預覽：首頁「新增貓咪」不浮動，和「編輯資料」並排
 // v530 預覽 pvBreed：輸入框下面的建議清單（像搜尋框）：點了列出全部，打字只留包含那幾個字的，點一下填入；清單沒有的也可以自己打

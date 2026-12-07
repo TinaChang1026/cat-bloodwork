@@ -47,7 +47,7 @@ async function tabWeight(ctx, q) {
   const pct = (a, b) => ((a - b) / b) * 100;
   let summary;
   if (!last) {
-    summary = `<div class="card wsum"><div class="empty" style="padding:16px 0"><div class="big">${ic('chart')}</div>還沒有體重紀錄<br>按「＋ 記錄體重」開始</div></div>`;
+    summary = `<div class="empty">還沒有體重紀錄<small>按右下角「＋ 記錄體重」開始</small></div>`;   // v531 和其他空白畫面一樣（不放卡片）
   } else {
     const d1 = prev ? last.value - prev.value : null;
     const sign = n => (n > 0 ? '↑' : n < 0 ? '↓' : '＝');

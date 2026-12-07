@@ -160,7 +160,7 @@ async function tabReports(ctx, q) {
   // 列表是主頁；點報告進詳情、按「歷次比較」進比較表，兩者都是次頁面，左上角返回列表
   const listURL = catURL(id, { tab: 'reports' });
   const desc = [...ctx.reports].reverse();
-  if (!desc.length) return { html: `<div class="empty"><div class="big">${ic('drop')}</div>還沒有檢查報告</div>` };
+  if (!desc.length) return { html: `<div class="empty">還沒有檢查報告<small>${EMPTY_REP}</small></div>` };
 
   if (view === 'list') {
     // 年份分組＋類型篩選、搜尋、只看異常（在畫面上直接篩，不重新載入）
