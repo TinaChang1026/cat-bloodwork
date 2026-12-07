@@ -220,6 +220,8 @@ const isAbnEvent = e => { if (e.type === 'symptom') return true;   // v321 異�
   if (e.type === 'bp') return e.sys != null && e.sys >= 160;   // v385 收縮壓 160 以上算異常（常見參考，判讀以獸醫為準）   // v383 體溫：偏高或偏低算異常（貓正常約 38–39.2 °C）
   const c = LOG_CFG[e.type]; if (!c) return false;
   return (c.tags ? (e.tags || []).some(t => abnOpt(e.type + '.tags', t)) : false) || (c.picks || []).some(p => e[p.k] && abnOpt(e.type + '.' + p.k, e[p.k])); };
+// v505 異常紀錄的類型（異常分頁篩選用）：異常紀錄＝選的異常項目（嘔吐、癲癇發作…），其他日常紀錄＝類型名稱（便便、尿尿、體溫…）
+const abnCats = e => e.type === 'symptom' ? ((e.tags || []).length ? e.tags : [e.title ? '其他異常' : evType('symptom').label]) : [evType(e.type).label];
 // 「其他」類型可以自己選圖案（v120，選填欄位 icon）
 const evIcon = e => e.type === 'custom' && e.icon ? e.icon : evType(e.type).icon;
 // v268「其他」也可以用自己的圖片（選填欄位 iconImg：120×120 JPEG 的 dataURL 字串，備份還原照常；沒有就用圖案）
@@ -813,8 +815,8 @@ async function viewLog(q, wrap = {}) {
   const mediaOf = {};
   allMedia.forEach(p => { (mediaOf[p.reportId] ||= []).push(p); });
   Object.keys(mediaOf).forEach(k => { mediaOf[k] = byOrder(mediaOf[k]); });   // v439 照調整過的順序
-  // v494 異常分頁沒有篩選（使用者：異常是單獨記錄，檢查報告到 醫療 → 檢查報告 看），舊網址帶的 type／range 一律忽略
-  const noFilt = wrap.mode === 'abn';
+  // v494 異常分頁拿掉篩選；v505 使用者要求加回「全部類型｜全部日期」（和日常一樣的膠囊下拉），異常的類型＝異常項目（abnCats）
+  const noFilt = false;
   const cat = 'cat' in wrap ? wrap.cat : q.get('cat') || '', type = noFilt ? '' : q.get('type') || '', range = noFilt ? 'all' : q.get('range') || 'all';
   // 日期：近 N 天、全部，或自訂區間（range=custom&from=&to=，沒填的那一邊不限）
   const custom = range === 'custom';
@@ -827,7 +829,9 @@ async function viewLog(q, wrap = {}) {
   let list = events.filter(e => catsById[e.catId] && (isAll || (isAbn ? isAbnEvent(e) : DAILY.includes(e.type)))).map(e => ({ kind: 'e', date: e.date, time: e.time || '', e }));
   if (isAll) list = list.concat(reports.filter(r => catsById[r.catId] && r.date).map(r => ({ kind: 'r', date: r.date, time: '', r })));
   if (cat) list = list.filter(x => (x.e || x.r).catId === cat || x.e?.shared);
-  if (type) list = list.filter(x => type === 'report' ? x.kind === 'r' && x.r.kind !== 'doc' : type === 'doc' ? x.kind === 'r' && x.r.kind === 'doc' : x.e?.type === type);
+  const abnOpts = isAbn ? [...new Set(list.flatMap(x => abnCats(x.e)))] : [];   // 篩選前這隻貓有的異常類型
+  if (type && isAbn) list = list.filter(x => abnCats(x.e).includes(type));
+  else if (type) list = list.filter(x => type === 'report' ? x.kind === 'r' && x.r.kind !== 'doc' : type === 'doc' ? x.kind === 'r' && x.r.kind === 'doc' : x.e?.type === type);
   const latest = list.reduce((m, x) => x.date > m ? x.date : m, '');   // 篩選日期前最近一筆（這段期間沒有時提示）
   if (dFrom) list = list.filter(x => x.date >= dFrom);
   if (dTo) list = list.filter(x => x.date <= dTo);
@@ -836,10 +840,11 @@ async function viewLog(q, wrap = {}) {
   const dow = d => '日一二三四五六'[new Date(d + 'T00:00').getDay()];
   const qcat = cat || (cats.length === 1 ? cats[0].id : '');
   // v247 日常紀錄的類型格收進右下角「＋ 新增日常紀錄」的面板（和醫療紀錄一樣，頁面直接是篩選＋列表）
-  const typeOpts = `<option value="">全部類型</option>${(isAll ? [...EVENT_TYPES.filter(t => t.g !== 'legacy'), { k: 'report', label: '檢查報告' }, { k: 'doc', label: '文件' }] : EVENT_TYPES.filter(t => t.g === 'daily')).map(t => `<option value="${t.k}" ${t.k === type ? 'selected' : ''}>${t.label}</option>`).join('')}`;
+  const typeOpts = isAbn ? `<option value="">全部類型</option>${[...abnOpts, ...(type && !abnOpts.includes(type) ? [type] : [])].map(k => `<option value="${esc(k)}" ${k === type ? 'selected' : ''}>${esc(k)}</option>`).join('')}`
+    : `<option value="">全部類型</option>${(isAll ? [...EVENT_TYPES.filter(t => t.g !== 'legacy'), { k: 'report', label: '檢查報告' }, { k: 'doc', label: '文件' }] : EVENT_TYPES.filter(t => t.g === 'daily')).map(t => `<option value="${t.k}" ${t.k === type ? 'selected' : ''}>${t.label}</option>`).join('')}`;
   // v458 拿掉日常紀錄上方的「今天 · 飲食 1 次…」小計卡（使用者不需要；今天的次數在貓咪總覽的今日紀錄）
   // v494 篩選改成和庫存頁一樣的膠囊下拉（使用者要求檢查報告改成這種，同類畫面一起改）
-  let h = isAbn ? '' : `<div class="filters supfilt rfpills">${fpill('', `<select id="ft" aria-label="類型">${typeOpts}</select>`)}
+  let h = `<div class="filters supfilt rfpills">${fpill('', `<select id="ft" aria-label="類型">${typeOpts}</select>`)}
       ${fpill('', `<select id="fr" aria-label="日期">${[['all', '全部日期'], ['7', '近 7 天'], ['30', '近 30 天'], ['90', '近 3 個月'], ['365', '近 1 年'], ['custom', '指定區間']].map(([v, l]) => `<option value="${v}" ${v === range ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
     </div>
     ${custom ? `<div class="drange"><input type="date" id="fd1" value="${dFrom}" max="${dTo || ''}" aria-label="開始日期"><span>到</span><input type="date" id="fd2" value="${dTo}" min="${dFrom || ''}" aria-label="結束日期"></div>` : ''}`;
@@ -878,7 +883,7 @@ async function viewLog(q, wrap = {}) {
   render((wrap.head || '') + h, { title: '紀錄', em: !!wrap.head });
   if (!isAll) $('#logfab').onclick = () => isAbn ? openLogSheet({ catId: qcat || undefined, type: 'symptom' }) : openLogPicker(qcat, cats);
   $$('.rfpills select').forEach(sel => { const l = sel.closest('.fpill'); l.querySelector('span').textContent = sel.selectedOptions[0]?.text || ''; l.classList.toggle('on', sel.id === 'fr' ? sel.value !== 'all' : !!sel.value); });
-  if (!isAbn) {
+  {   // v505 異常分頁也有篩選
   $('#ft').onchange = ev => navReplace(url({ type: ev.target.value }));
   $('#fr').onchange = ev => navReplace(url(ev.target.value === 'custom' ? { range: 'custom', from: dFrom || addDays(today(), -29), to: dTo || today() } : { range: ev.target.value, from: '', to: '' }));
   if (custom) {
