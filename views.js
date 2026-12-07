@@ -45,8 +45,8 @@ async function viewHome(q = new URLSearchParams()) {
   const srch = !editing && cats.length ? `<a class="srentry" href="#/search">${ic('search', 'ic-s')}<span>搜尋</span></a>` : '';   // v332 全 app 搜尋入口
   const top = editing ? '' : await draftBannerHTML() + dbxCard + alertCard;
   render(srch + top + (cards.length ? `<div class="catlist${editing ? ' editlist' : ''}">${cards.join('')}</div>` : `<div class="empty"><div class="big">${ic('cat')}</div>還沒有貓咪資料<br>按右下角「新增貓咪」開始</div>`)
-    + (cards.length && !editing ? `<a class="addcat" href="#" id="catedit">${ic('pencil', 'ic-s')} 編輯資料</a>` : '')
-    + `<a class="fab" href="#/cat/new">＋ 新增貓咪</a>`, { title: '貓咪', em: cards.length > 0 });
+    + (pvFabOn() && cards.length && !editing ? `<div class="addrow"><a class="addcat" href="#" id="catedit">${ic('pencil', 'ic-s')} 編輯資料</a><a class="addcat addnew" href="#/cat/new">＋ 新增貓咪</a></div>`
+      : (cards.length && !editing ? `<a class="addcat" href="#" id="catedit">${ic('pencil', 'ic-s')} 編輯資料</a>` : '') + `<a class="fab" href="#/cat/new">＋ 新增貓咪</a>`), { title: '貓咪', em: cards.length > 0 });
   // v477 右上角＝設定（設定不在底部選單了）；編輯模式中照原本，右上角按鈕結束編輯
   if (!editing) {
     const ha = $('#hdact');
@@ -83,8 +83,9 @@ async function viewCatForm(id, q = new URLSearchParams()) {
       <input name="sexTxt" class="othtxt" autocomplete="off" placeholder="請輸入性別" value="${esc(c.sexTxt || '')}" ${sx0.g === 'other' ? '' : 'hidden'}></div>
     <div class="field"><span>結紮</span>${pillsHTML('neut', [['yes', '已結紮'], ['no', '未結紮'], ['unk', '不確定'], ['other', '其他']], sx0.n)}
       <input name="neutTxt" class="othtxt" autocomplete="off" placeholder="請輸入結紮狀況" value="${esc(c.neutTxt || '')}" ${sx0.n === 'other' ? '' : 'hidden'}></div>
-    <label class="field"><span>品種</span><input name="breed" id="breed" value="${esc(c.breed)}" autocomplete="off"></label>
-    <div class="breedchips" id="breeds">${breeds.map(b => `<button type="button" data-b="${esc(b)}" class="${b === c.breed ? 'on' : ''}">${esc(b)}</button>`).join('')}</div>
+    ${pvBreedOn() ? `<div class="field"><span>品種</span><div class="acwrap"><input name="breed" id="breed" value="${esc(c.breed)}" autocomplete="off" autocorrect="off" placeholder="點一下選擇，或輸入品種"><div class="aclist" id="breedac" hidden></div></div></div>`
+      : `<label class="field"><span>品種</span><input name="breed" id="breed" value="${esc(c.breed)}" autocomplete="off"></label>
+    <div class="breedchips" id="breeds">${breeds.map(b => `<button type="button" data-b="${esc(b)}" class="${b === c.breed ? 'on' : ''}">${esc(b)}</button>`).join('')}</div>`}
     <label class="field"><span>晶片號碼</span><input name="chip" inputmode="numeric" autocomplete="off" value="${esc(c.chip || '')}"></label>
     <div class="field"><span>血統證明（綠單）</span>${pillsHTML('pedigree', [['yes', '有'], ['no', '沒有']], c.pedigree || '')}</div>
     <div id="pedbox" ${c.pedigree === 'yes' ? '' : 'hidden'}>
@@ -186,8 +187,11 @@ async function viewCatForm(id, q = new URLSearchParams()) {
   $$('input[name=gender], input[name=neut]').forEach(x => x.addEventListener('change', syncOth));
   $$('input[name=pedigree]').forEach(x => x.addEventListener('change', () => { $('#pedbox').hidden = $('input[name=pedigree]:checked')?.value !== 'yes'; }));
   const markBreed = () => $$('#breeds button').forEach(b => b.classList.toggle('on', b.dataset.b === $('#breed').value.trim()));
+  if ($('#breedac')) acWire($('#breed'), $('#breedac'), breeds);
+  else {
   $('#breed').oninput = markBreed;
   $('#breeds').onclick = e => { const b = e.target.closest('button'); if (!b) return; $('#breed').value = b.dataset.b; markBreed(); };
+  }
   $('#avf').onchange = async e => {
     const f = e.target.files[0]; e.target.value = '';
     if (!f) return;

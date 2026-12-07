@@ -3507,3 +3507,18 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 /* v530 性別／結紮選「其他」出現的文字框：接在選項下面、和選項同寬 */
 .field .othtxt { margin-top: 8px; }
 .field .othtxt[hidden] { display: none; }
+
+/* v530 預覽：輸入框下面的建議清單（品種） */
+.acwrap { position: relative; }
+.aclist { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; max-height: 264px; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.14); padding: 4px 0; }
+.aclist[hidden] { display: none; }
+.aclist button { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0 14px; border: 0; background: none; font: inherit; font-size: 16px; color: var(--text-2); text-align: left; cursor: pointer; }
+.aclist button + button { border-top: 1px solid var(--line); }
+.aclist button b { color: var(--text); font-weight: 500; }
+.aclist button.on { color: var(--accent-ink); }
+.aclist button .ic { color: var(--accent-ink); flex: none; }
+
+/* v530 預覽：首頁「編輯資料｜新增貓咪」並排 */
+.addrow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.addrow .addcat { margin-top: 0; }
+.addrow .addnew { background: var(--accent); color: #fff; }

@@ -1792,6 +1792,25 @@ document.addEventListener('visibilitychange', () => { if (_wakeN && !_wakeL && d
 
 // v530 預覽 pv=em（demo.html?pv=em 才有 pvEm）：表單、面板裡的藍色「編輯」小字收進右上角編輯模式
 const pvEmOn = () => typeof pvEm === 'function' && pvEm();
+const pvBreedOn = () => typeof pvBreed === 'function' && pvBreed();
+const pvFabOn = () => typeof pvFab === 'function' && pvFab();   // v530 預覽：首頁「新增貓咪」不浮動，和「編輯資料」並排
+// v530 預覽 pvBreed：輸入框下面的建議清單（像搜尋框）：點了列出全部，打字只留包含那幾個字的，點一下填入；清單沒有的也可以自己打
+function acWire(inp, list, all) {
+  const box = inp.closest('.acwrap');
+  const hl = (t, q) => { const i = q ? t.toLowerCase().indexOf(q.toLowerCase()) : -1; return i < 0 ? esc(t) : esc(t.slice(0, i)) + '<b>' + esc(t.slice(i, i + q.length)) + '</b>' + esc(t.slice(i + q.length)); };
+  const show = () => {
+    const q = inp.value.trim(), hits = all.filter(t => !q || t.toLowerCase().includes(q.toLowerCase()));
+    if (!hits.length || (hits.length === 1 && hits[0] === q)) { list.hidden = true; return; }
+    list.innerHTML = hits.map(t => `<button type="button" data-v="${esc(t)}" class="${t === q ? 'on' : ''}"><span>${hl(t, q)}</span>${t === q ? ic('check', 'ic-s') : ''}</button>`).join('');
+    list.hidden = false; list.scrollTop = 0;
+  };
+  // 打開時把輸入框捲到畫面上方，清單才不會被鍵盤蓋住
+  inp.addEventListener('focus', () => { show(); setTimeout(() => { const t = inp.getBoundingClientRect().top - 72; if (t > 0) window.scrollBy({ top: t, behavior: 'smooth' }); }, 250); });
+  inp.addEventListener('input', show);
+  inp.addEventListener('blur', () => setTimeout(() => { if (!box.contains(document.activeElement)) list.hidden = true; }, 150));
+  list.addEventListener('pointerdown', e => e.preventDefault());   // 點清單時輸入框不先失去焦點
+  list.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; inp.value = b.dataset.v; inp.dispatchEvent(new Event('input', { bubbles: true })); list.hidden = true; inp.blur(); });
+}
 // 整頁表單：右上角顯示設定圖示（和主選單同一個），按了表單加 .optmode，.emlink 才出現
 function formTune(form) {
   const ha = $('#hdact'); if (!ha || !form) return;
