@@ -65,7 +65,7 @@ async function tabWeight(ctx, q) {
   }
   const unitSeg = `<div class="unitseg" role="group" aria-label="單位">${Object.entries(W_UNITS).map(([k, v]) =>
     `<button type="button" data-u="${k}" class="${k === u ? 'on' : ''}">${v.label}</button>`).join('')}</div>`;
-  const rangeH = `<div class="chips-nav" style="margin:0">${[['all', '全部'], ['1y', '1 年'], ['6m', '6 個月'], ['3m', '3 個月']]
+  const rangeH = `<div class="chips-nav" style="margin:0">${[['all', '全部'], ['1y', '近 1 年'], ['6m', '近 6 個月'], ['3m', '近 3 個月']]
     .map(([k, l]) => `<a class="chipbtn ${k === range ? 'on' : ''}" href="${catURL(id, { tab: 'weight', range: k })}">${l}</a>`).join('')}</div>`;
   const desc = [...list].reverse();
   const rows = desc.map((e, i) => {

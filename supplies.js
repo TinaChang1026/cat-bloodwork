@@ -105,8 +105,8 @@ function openIconPicker(cur, pick, extra, onPhoto) {   // v266 onPhoto：列表�
     ${editing ? `<h2 style="margin:0 0 4px">編輯常用圖案</h2><div class="muted small" style="margin:0 2px 8px">點圖案加入或移出常用</div>
       <div class="flabel">常用（${fav.length}）</div><div class="icgrid" id="icfav">${fav.map(n => `<button type="button" class="on" data-fav="${n}" data-id="${n}" aria-label="${n}">${ic(n)}</button>`).join('') || '<span class="muted small">還沒有常用圖案</span>'}</div>
       <div class="flabel">全部圖案</div><div class="icgrid">${allIcons().map(n => `<button type="button" class="${fav.includes(n) ? 'sel' : ''}" data-fav="${n}" aria-label="${n}">${ic(n)}</button>`).join('')}</div>
-      <div class="cbar btnrow"><button type="button" class="btn" data-a="ecancel">取消</button><button type="button" class="btn primary" data-a="esave">完成</button></div>
-      ${IC_FAV ? '<p style="text-align:center;margin:10px 0 0"><button type="button" class="linkbtn" data-a="ereset">還原預設常用</button></p>' : ''}`
+      ${IC_FAV ? '<p style="text-align:center;margin:10px 0 0"><button type="button" class="linkbtn" data-a="ereset">還原預設常用</button></p>' : ''}
+      <div class="cbar btnrow"><button type="button" class="btn" data-a="ecancel">取消</button><button type="button" class="btn primary" data-a="esave">完成</button></div>`
     : `<h2 style="margin:0 0 8px">選擇圖案</h2>
     ${groups().map(([t, list]) => `<div class="flabel${t === '常用' ? ' row-between' : ''}">${t === '常用' ? `<span>常用</span><button type="button" class="linkbtn" data-a="edit">${ic('pencil', 'ic-s')} 編輯</button>` : t}</div><div class="icgrid">${list.map(n => `<button type="button" class="${n === cur ? 'on' : ''}" data-ic="${n}" aria-label="${n}">${ic(n)}</button>`).join('')}</div>`).join('')}
     <div class="flabel">自訂圖片</div><div class="icgrid"><button type="button" class="icupload" data-photo aria-label="照片或檔案">${ic('clip')}<small>照片或檔案</small></button></div>
@@ -121,8 +121,8 @@ function openIconPicker(cur, pick, extra, onPhoto) {   // v266 onPhoto：列表�
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (editing) {
       if (e.target === ov || a === 'ecancel') { editing = false; fav = [...(IC_FAV || CARE_ICONS[0][1])]; return draw(); }
-      if (a === 'esave') { await dbPut('kv', fav, 'icFav'); IC_FAV = [...fav]; editing = false; toast('已更新常用圖案'); return draw(); }
-      if (a === 'ereset') { await dbDel('kv', 'icFav'); IC_FAV = null; fav = [...CARE_ICONS[0][1]]; editing = false; toast('已還原預設'); return draw(); }
+      if (a === 'esave') { if (fav.join() === CARE_ICONS[0][1].join()) { await dbDel('kv', 'icFav'); IC_FAV = null; } else { await dbPut('kv', fav, 'icFav'); IC_FAV = [...fav]; } editing = false; toast('已更新常用圖案'); return draw(); }
+      if (a === 'ereset') { fav = [...CARE_ICONS[0][1]]; const y = ov.querySelector('.sheet').scrollTop; draw(); ov.querySelector('.sheet').scrollTop = y; return; }   // v484 還原只改畫面，按「完成」才存
       const b = e.target.closest('[data-fav]'); if (!b) return;
       const n = b.dataset.fav; fav = fav.includes(n) ? fav.filter(x => x !== n) : [...fav, n]; const y = ov.querySelector('.sheet').scrollTop; draw(); ov.querySelector('.sheet').scrollTop = y; return;
     }
@@ -566,7 +566,7 @@ function careTitle(s) {
 }
 // v408 定期事項排版（使用者從預覽選 1）：一張大卡片＋細分隔線，和物品庫存同一個風格。
 // 每一項：第一列 圖示｜名稱＋貓咪、「每 N 天 · 下次 12/15」｜剩餘天數（左邊細線）；第二列 進度條（從文字下方開始）｜已完成
-const careMD = d => d ? d.slice(5).replace('-', '/') : '';
+const careMD = d => !d ? '' : d.slice(0, 4) === today().slice(0, 4) ? d.slice(5).replace('-', '/') : d.replace(/-/g, '/');   // v484 不是今年才加年份
 function careRow(s) {
   const cv = typeof PREFS !== 'undefined' ? PREFS.careView : { prog: true, last: false, next: true, days: true };
   const st = supplyStatus(s), off = careOff(s), ct = careTimes(s) && !off ? careToday(s) : null;
@@ -823,7 +823,7 @@ function openNextOpen(s, after) {
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
   const f = ov.querySelector('form'), el = n => f.elements.namedItem(n), close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
-  const sync = () => { $$('.dclr', f).forEach(b => { b.hidden = !el(b.dataset.clr).value; }); f.querySelector('.cbar .primary').disabled = !el('openedAt').value; };
+  const sync = () => { $$('.dclr', f).forEach(b => { b.hidden = true; }); f.querySelector('.cbar .primary').disabled = !el('openedAt').value; };   // v484 必填日期不給清除（保留位置）
   $$('.dclr', f).forEach(b => b.onclick = () => { el(b.dataset.clr).value = ''; sync(); });
   f.addEventListener('input', sync); f.addEventListener('change', sync); sync();
   ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-a=cancel]')) close(); });
@@ -892,7 +892,7 @@ async function openCareDone(s, after) {
     const uc = supplyCat(ck), pool = stockOf(ck), used = Object.values(qty).reduce((t, v) => t + v, 0);
     const t = catTotals(all.map(x => { if (!qty[x.id]) return x; const y = { ...x }; useStock(y, qty[x.id]); return y; }), catLow)[ck];
     hint.textContent = !used ? (pool.length > 1 ? '選擇本次使用的品項（可複選），優先扣除最早到期的批次' : '數量 0，不扣除庫存')
-      : t && !t.mixed ? `扣除後${uc.label}合計剩 ${fmtNum(t.total)} ${t.unit}${t.isLow ? '，會提醒補貨' : ''}` : `共扣除 ${fmtNum(used)}`;
+      : t && !t.mixed ? `扣除後${uc.label}合計剩 ${fmtNum(t.total)} ${t.unit}${t.isLow ? '，會提醒補貨' : ''}` : `共扣除 ${fmtNum(used)}${(us => us.size === 1 ? ' ' + [...us][0] : '')(new Set(Object.keys(qty).filter(k => qty[k]).map(k => all.find(x => x.id === k)?.unit || uc.unit || '')))}`;
   };
   const showUse = () => {
     $$('.usecats [data-uc]', ov).forEach(b => b.classList.toggle('on', b.dataset.uc === ck));
@@ -1582,7 +1582,7 @@ function careForm(s, isNew, cats, q) {
         <div class="frow" style="margin-top:8px"><span>每天幾次</span>${stepperHTML('perDay', careTimes(s)?.length || 2, '次', { label: '每天次數', fixed: 1 })}</div>
         <div class="ctimes" id="ctimes"></div>
       </div>
-      <div class="frow"><span>上次執行的日期</span><input type="date" name="lastDone" value="${esc(s.lastDone || today())}" max="${today()}"></div>
+      <div class="frow daterow"><span>上次執行的日期</span><div class="dwrap"><input type="date" name="lastDone" value="${esc(s.lastDone || today())}" max="${today()}"><button type="button" class="dclr" style="visibility:hidden" tabindex="-1" aria-hidden="true">清除</button></div></div>
       <div class="preview" id="cycprev"></div>
     </div>
     <div class="card" style="margin-top:12px">
@@ -1594,7 +1594,7 @@ function careForm(s, isNew, cats, q) {
     ${isNew ? '' : `${hist.length ? `<div class="card" style="margin-top:12px"><div class="flabel" style="margin-top:0">完成紀錄</div>${hist.map(x => `<div class="hrow"><b>${sDate(x.date)}</b>
         <span class="muted small">${[(x.used || []).map(u => `${esc(u.name)} ${fmtNum(u.qty)}`).join('、'), esc(x.note || '')].filter(Boolean).join(' · ')}</span></div>`).join('')}</div>` : ''}
       ${delBtnHTML('刪除這個事項', 'id="del"')}`}
-    <div class="savebar"><span id="savehint"></span><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary">儲存</button></div></div>
+    <div class="savebar"><span id="savehint"></span><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary" id="savebtn">儲存</button></div></div>
   </form>`, { title: isNew ? '新增定期事項' : '編輯定期事項', back: '#/supplies?tab=care' });
 
   const f = $('#f'), el = n => f.elements.namedItem(n);
@@ -1618,7 +1618,7 @@ function careForm(s, isNew, cats, q) {
     $('#cycprev').textContent = d.paused ? '暫停中，不會提醒' : careEnded(d) ? '已過結束日期，不會提醒' : fq === 'day' ? `每天 ${times.slice().sort().join('、')}` : nx ? `下次：${sDate(nx)}（${dueTxt(nx)}）` : days > 0 && last ? '已到結束日期' : '';
     $$('[data-days]', f).forEach(b => b.classList.toggle('on', +b.dataset.days === days));
     // 備品欄位已拿掉（v112）；舊資料的 stock／lowAt／unit 保留不動
-    $('#savehint').textContent = el('care_nm').value.trim() ? '' : '請先填名稱';
+    $('#savehint').textContent = el('care_nm').value.trim() ? '' : '請輸入名稱'; $('#savebtn').disabled = !el('care_nm').value.trim();
   };
   wireForm(f, sync);
   $$('[data-days]', f).forEach(b => b.onclick = () => { el('cycleDays').value = b.dataset.days; sync(); });

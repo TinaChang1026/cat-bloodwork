@@ -364,7 +364,7 @@ async function viewSettings(sub, q = new URLSearchParams()) {
     <div class="setlist">
       ${setRow({ href: '#/settings/diag', icon: 'alert', title: '問題回報與診斷', sub: (n => n ? `最近 7 天有 ${n} 筆問題紀錄` : '版本、錯誤紀錄、辨識測試')(diagAll().filter(x => Date.now() - x.at < 7 * 864e5).length), right: `<span class="setval">${APP_VER}</span>` })}
     </div>
-    <div class="setlist wipebox"><button type="button" class="setrow danger" id="wipe"><span class="settx"><b>清除所有資料</b></span></button></div>   <!-- v389 放回設定頁最下方（使用者指定） -->
+    ${delBtnHTML('清除所有資料', 'id="wipe"')}   <!-- v389 放回設定頁最下方（使用者指定） -->
 
   `, { title: '設定', back: '#/' });
 
@@ -497,7 +497,7 @@ async function viewOrderSettings(q) {
   const lbl = x => { if (x.startsWith('x:')) { const c = x.slice(2); return [c, (ORDER_X[c] || '') + '（其他項目）']; }
     const it = items.find(i => i.key === x); return [/^(NEU|LYM|MONO|EOS|BASO)P$/.test(x) ? '%' + x.slice(0, -1) : it.abbr, it.name]; };
   render(`
-    <div class="card"><div class="row-between"><div><b>預設報告格式</b><div class="muted small">${esc(tplLabel(TPL_NOW))}</div></div><button type="button" class="btn tint" id="tpldef">更改</button></div>
+    <div class="card"><div class="row-between"><div class="ordtpl"><b>預設報告格式</b><div class="muted small">${esc(tplLabel(TPL_NOW))}</div></div><button type="button" class="btn tint" id="tpldef">更改</button></div>
       <div class="muted small" style="margin-top:8px">新報告照這幾台儀器的順序與名稱顯示。</div></div>
     <h3 class="sethd">IDEXX 格式的項目順序</h3>
     <p class="muted" style="margin:4px 2px 12px">長按拖曳調整順序</p>
@@ -513,12 +513,15 @@ async function viewOrderSettings(q) {
     await dbDel('kv', 'repOrder'); toast('已還原'); viewOrderSettings();
   };
 }
-// 預設參考範圍次頁面
+// 預設參考範圍次頁面（v484：新增、刪除、還原都先進草稿，按「儲存」才寫入）
 async function viewRangeSettings(q) {
-  const items = await getItems();
+  pdStart(labBack(q));
+  const items = PD.kv.items || await getItems();
+  const openG = new Set($$('details.group[open]').map(d => d.dataset.g));
   const rows = GROUPS.map(g => {
     const gi = items.filter(i => i.group === g);
-    return `<details class="group"><summary>${g}（${gi.length}）</summary><div class="items settings-items${items.some(x => x.custom) ? ' hasdel' : ''}">
+    if (!gi.length) return '';
+    return `<details data-g="${esc(g)}"${openG.has(g) ? ' open' : ''} class="group"><summary>${g}（${gi.length}）</summary><div class="items settings-items${items.some(x => x.custom) ? ' hasdel' : ''}">
       ${gi.map(i => `<div class="irow" data-key="${esc(i.key)}">
         <div class="nm"><b>${esc(i.abbr)}</b><small>${esc([i.name, i.unit].filter(Boolean).join(" · "))}</small></div>
         ${i.qual ? '<span class="muted small" style="grid-column:span 2;text-align:center">陰性／陽性</span>' : `<input class="lo" inputmode="decimal" value="${fmtNum(i.lo)}" aria-label="下限" placeholder="—">
@@ -527,13 +530,13 @@ async function viewRangeSettings(q) {
       </div>`).join('')}</div></details>`;
   }).join('');
   render(`
-    <p class="muted" style="margin:4px 2px 12px">只影響新報告；留空的以報告上的範圍為準。</p>
+    <p class="muted" style="margin:4px 2px 12px">只影響新報告；留空的以報告上的範圍為準</p>
     ${rows}
     <div class="btnrow" style="margin-bottom:16px"><button id="reset" class="btn tint">還原預設範圍</button></div>
-    <div class="savebar"><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button id="saveR" class="btn primary">儲存</button></div></div>
+    ${pdBar()}
     <div class="card"><h2>新增自訂項目</h2>
       <form id="addf">
-        <label class="field"><span>縮寫 *（例：UPC）</span><input name="abbr" required></label>
+        <label class="field"><span>縮寫 *</span><input name="abbr" required placeholder="UPC"></label>
         <label class="field"><span>中文名&#8203;稱</span><input name="zh_lbl" autocomplete="off" autocorrect="off" spellcheck="false"></label>
         <label class="field"><span>單位</span><input name="unit"></label>
         <div class="row-between"><label class="field" style="flex:1"><span>下限</span><input name="lo" inputmode="decimal"></label>
@@ -543,21 +546,21 @@ async function viewRangeSettings(q) {
       </form></div>
     <p class="muted small" style="text-align:center;margin-top:24px">預設範圍僅供參考，請以檢驗報告與獸醫判讀為準。</p>
   `, { title: '預設參考範圍', back: labBack(q) });
+  pdWire();
   const collect = () => items.map(i => {
     const row = $(`.irow[data-key="${CSS.escape(i.key)}"]`);
     return row && $('.lo', row) ? { ...i, lo: numOrNull($('.lo', row).value.trim()), hi: numOrNull($('.hi', row).value.trim()) } : i;
   });
-  $('#saveR').onclick = async () => { await dbPut('kv', collect(), 'items'); toast('已儲存'); };
+  const setDraft = (v, redraw) => { PD.kv.items = v; pdDirty(); if (redraw) viewRangeSettings(q); };
+  $$('.settings-items input').forEach(x => x.addEventListener('input', () => setDraft(collect())));
   $('#reset').onclick = async () => {
     if (!await askConfirm('把內建項目的參考範圍還原成預設值？（自訂項目會保留）', { ok: '還原預設' })) return;
-    const cur = await getItems();
-    await dbPut('kv', cur.map(i => i.custom ? i : { ...DEFAULT_ITEMS.find(d => d.key === i.key) }), 'items');
-    toast('已還原'); viewRangeSettings();
+    setDraft(collect().map(i => i.custom ? i : { ...DEFAULT_ITEMS.find(d => d.key === i.key) }), true);
   };
   $$('.settings-items .del').forEach(b => b.onclick = async () => {
     const key = b.closest('.irow').dataset.key;
     if (!await askConfirm('刪除這個自訂項目？已存在報告裡的數值不會被刪，但不再顯示在表格和圖表。', { ok: '刪除', danger: true })) return;
-    await dbPut('kv', collect().filter(i => i.key !== key), 'items'); viewRangeSettings();
+    setDraft(collect().filter(i => i.key !== key), true);
   });
   $('#addf').onsubmit = async e => {
     e.preventDefault();
@@ -566,7 +569,7 @@ async function viewRangeSettings(q) {
     if (cur.some(i => i.abbr.toUpperCase() === abbr.toUpperCase())) return alert('已經有這個項目了');
     cur.push({ key: 'C_' + abbr.toUpperCase(), abbr, name: String(fd.get('zh_lbl') || '').trim() || abbr, unit: String(fd.get('unit') || '').trim(),
       lo: numOrNull(fd.get('lo')), hi: numOrNull(fd.get('hi')), group: fd.get('group'), custom: true });
-    await dbPut('kv', cur, 'items'); toast('已新增'); viewRangeSettings();
+    setDraft(cur, true); toast('已加入，按「儲存」後生效');
   };
 }
 
@@ -754,7 +757,7 @@ async function viewDiag() {
     <div class="sethd">問題紀錄（${list.length}）</div>
     ${list.length ? `<div class="setlist diaglist">${list.map((x, i) => `<details class="diagrow"><summary><span class="diagk ${x.kind}">${esc(DIAG_KINDS[x.kind] || x.kind)}</span><span class="diagm"><b>${esc(x.msg)}</b><small>${when(x.at)}${x.n > 1 ? ` · ${x.n} 次` : ''} · ${esc(x.page)} · ${esc(x.ver || '')}</small></span></summary>${x.detail ? `<pre class="diagd selectable">${esc(x.detail)}</pre>` : '<div class="muted small diagd">沒有更多資訊</div>'}</details>`).join('')}</div>`
       : `<div class="setlist"><div class="setkv"><span>${ic('check', 'ic-s')} 沒有問題紀錄</span></div></div>`}
-    <div class="setbtn"><button type="button" class="btn primary block" id="dgcopy">${ic('doc', 'ic-s')} 複製回報內容</button></div>
+    <div class="dgcopy"><button type="button" class="btn primary block" id="dgcopy">${ic('doc', 'ic-s')} 複製回報內容</button></div>
     <div class="sethd">工具</div>
     <div class="setlist">
       ${setRow({ href: '#/settings/ocrtest', icon: 'viewfinder', title: '辨識測試', sub: '用一張照片測試辨識，不會存成報告' })}

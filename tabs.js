@@ -8,9 +8,10 @@ function tabCharts(ctx, q) {
   const all = itemsWithData(ctx);
   const keep = { range, item: q.get('item'), items: q.get('items'), ev: q.get('ev') };
   const segH = seg([['single', '單項'], ['compare', '對照'], ['multi', '多項並列']], mode, v => catURL(id, { tab: 'charts', ...keep, mode: v }));
-  const rangeH = `<div class="chips-nav">${[['all', '全部'], ['3y', '近3年'], ['2y', '近2年'], ['1y', '近1年']]
+  const rangeH = `<div class="chips-nav">${[['all', '全部'], ['3y', '近 3 年'], ['2y', '近 2 年'], ['1y', '近 1 年']]
     .map(([k, l]) => `<a class="chipbtn ${k === range ? 'on' : ''}" href="${catURL(id, { tab: 'charts', ...keep, mode, range: k, abn: q.get('abn') })}">${l}</a>`).join('')}</div>`;
-  if (!all.length) return { html: segH + `<div class="empty">至少要有一份報告（或一筆體重）才能畫圖</div>` };
+  // v484 只有體重、沒有檢驗數值時不畫（原本會退回畫體重）；對照、多項並列仍可把體重和檢驗放在一起
+  if (!all.some(i => i.key !== 'WEIGHT')) return { html: segH + `<div class="empty">還沒有可以畫圖的檢驗數值</div>` };
   const evs = showEv ? ctx.events.filter(e => e.type !== 'weight' && (!from || (e.isRange ? (e.endDate || today()) >= from : e.date >= from))) : [];
   const evToggle = `<label class="check" style="margin:8px 0 0"><input type="checkbox" id="ev" ${showEv ? 'checked' : ''}> 在圖上標出日曆事件</label>`;
   const noRangeHint = '';
@@ -189,7 +190,8 @@ async function tabCalendar(ctx, q) {
   const dayList = dx.r.filter(r => showG('med') || (showG('abn') && abnormalKeys(r).length)).map(r => `<a class="evrow" href="${allCats ? `#/report/${r.id}?from=${encodeURIComponent(calHere)}` : catURL(id, { tab: 'reports', view: 'paged', i: desc.indexOf(r), from: calHere })}"><span class="evi">${icOf(repKind(r).icon)}</span>
       <div><b>${esc(repTitle(r))}</b>${chipFor(r.catId)}<div class="muted">${[esc(clinicOf(r)), reportSummary(r).txt].filter(Boolean).join(' · ')}</div></div></a>`).join('')
     + ctx.events.filter(e => (e.date === sel || (e.isRange && e.date <= sel && sel <= (e.endDate || t))) && showG(evCalG(e)))
-      .map(e => withChip(e.isRange && e.date !== sel ? eventRow(e).replace('</b>', `</b> <span class="badge muted">第 ${daysBetween(e.date, sel) + 1} 天</span>`) : eventRow(e), e.catId, e)).join('')
+      .sort((a, b) => (a.time || '').localeCompare(b.time || ''))
+      .map(e => withChip(e.isRange && e.date !== sel ? eventRow(e).replace('</b>', `</b> <span class="badge muted">第 ${daysBetween(e.date, sel) + 1} 天</span>`) : eventRow(e, { day: 1 }), e.catId, e)).join('')
     + (showG('plan') ? dueBy[sel] || [] : []).map(c => `<div class="evrow"><span class="evi">${ic('clock')}</span><div><b>建議血檢日</b>${chipFor(c.id)}<div class="muted">依每 ${c.recheckMonths} 個月計算</div></div></div>`).join('')
     + (showG('plan') ? ckBy[sel] || [] : []).map(c => `<div class="evrow"><span class="evi">${ic('stetho')}</span><div style="flex:1"><b>預定：定期健康檢查</b>${chipFor(c.id)}
         <div class="muted">${checkupTxt(c.checkupMonths)} · ${vaxDueTxt(checkupDue(c, ctx.events))}</div></div><a class="btn ${daysBetween(t, sel) <= 3 ? 'primary' : 'tint'} sm" href="${checkupURL(c.id)}">已完成</a></div>`).join('')
@@ -197,8 +199,8 @@ async function tabCalendar(ctx, q) {
         <div class="muted">自訂提醒 · ${vaxDueTxt(r.date)}</div></div><button type="button" class="btn ${daysBetween(t, sel) <= 3 ? 'primary' : 'tint'} sm" data-remdone="${c.id}|${r.id}">已完成</button></div>`).join('')
     + (showG('plan') ? vxBy[sel] || [] : []).map(x => `<div class="evrow"><span class="evi">${ic('bell')}</span><div style="flex:1"><b>預定：${esc(x.label)}</b>${chipFor(x.e.catId)}
         <div class="muted">${vaxDueTxt(x.date)}</div></div><a class="btn ${x.date <= t ? 'primary' : 'tint'} sm" href="${vaxDoneURL(x.e.catId || id, x.e)}">已完成</a></div>`).join('')
-    + (showG('plan') ? careBy[sel] || [] : []).map(s => `<div class="evrow"><span class="evi">${icOf(s.icon || 'cycle')}</span><div style="flex:1"><b>預定：${esc(s.name)}</b>
-        <div class="muted">定期事項 · ${vaxDueTxt(sel)}</div></div><button type="button" class="btn ${daysBetween(t, sel) <= 3 ? 'primary' : 'tint'} sm" data-caredone="${s.id}">已完成</button></div>`).join('')
+    + (showG('plan') ? careBy[sel] || [] : []).map(s => `<div class="evrow"><span class="evi">${icOf(s.icon || 'cycle')}</span><div style="flex:1"><b>預定：${esc(s.name)}</b>${!allCats ? '' : !(s.catIds || []).length || s.catIds.length >= allCats.length ? '<span class="ctag sh">共用</span>' : s.catIds.map(chipFor).join('')}
+        <div class="muted">定期事項 · ${vaxDueTxt(nextCycle(s))}</div></div><button type="button" class="btn ${daysBetween(t, sel) <= 3 ? 'primary' : 'tint'} sm" data-caredone="${s.id}">已完成</button></div>`).join('')
     + (showG('item') ? mvBy[sel] || [] : []).sort((a, b) => (a.m.time || '').localeCompare(b.m.time || '')).map(({ s, m }) => `<button type="button" class="evrow mvrow" data-mv="${s.id}|${m.id}"><span class="evi">${icOf(supplyCat(s.cat).icon)}</span>
         <div style="flex:1"><b>${esc(supName(s))}</b><div class="muted">${esc(moveTxt(m, s.unit || supplyCat(s.cat).unit))}${m.time && m.date === today() ? ' · ' + m.time : ''}</div></div>${ic('chevr', 'ic-s chevr')}</button>`).join('');
   const monthEvents = !cc.month ? [] : ctx.events.filter(e => showG(evCalG(e))).filter(e => e.date.startsWith(month) || (e.isRange && e.date <= `${month}-31` && (e.endDate || t) >= `${month}-01`));

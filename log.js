@@ -803,7 +803,7 @@ async function viewLog(q, wrap = {}) {
       <label><span>日期</span><select id="fr">${[['all', '全部'], ['7', '近 7 天'], ['30', '近 30 天'], ['90', '近 3 個月'], ['365', '近 1 年'], ['custom', '指定區間']].map(([v, l]) => `<option value="${v}" ${v === range ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     </div>
     ${custom ? `<div class="drange"><input type="date" id="fd1" value="${dFrom}" max="${dTo || ''}" aria-label="開始日期"><span>到</span><input type="date" id="fd2" value="${dTo}" min="${dFrom || ''}" aria-label="結束日期"></div>` : ''}`;
-  if (!list.length) h += `<div class="empty"><div class="big">${ic('list')}</div>${latest ? `這段期間沒有符合的紀錄<br><small>最近一筆是 ${fmtDate(latest)}</small><br><a class="btn sm tint" style="margin-top:12px" href="${url({ range: 'all', from: '', to: '' })}">顯示全部日期</a>` : events.length || reports.length ? '這段期間沒有符合的紀錄' : isAbn ? (labMode ? '沒有異常的檢驗結果' : '沒有異常紀錄<br><small>按右下角「＋ 新增異常紀錄」記下嘔吐、精神不佳等狀況；日常紀錄選了水便、血尿這類狀況，也會自動出現在這裡</small>') : '還沒有紀錄<br>按右下角的按鈕，快速記下今天的飲食、喝水、便便…'}</div>`;
+  if (!list.length) h += `<div class="empty"><div class="big">${ic('list')}</div>${latest ? `這段期間沒有符合的紀錄<br><small>最近一筆是 ${fmtDate(latest)}</small><br><a class="btn sm tint" style="margin-top:12px" href="${url({ range: 'all', from: '', to: '' })}">顯示全部日期</a>` : (range !== 'all' || custom) && (events.length || reports.length) ? '這段期間沒有符合的紀錄' : isAbn ? (labMode ? '沒有異常的檢驗結果' : '沒有異常紀錄<br><small>按右下角「＋ 新增異常紀錄」記下嘔吐、精神不佳等狀況；日常紀錄選了水便、血尿這類狀況，也會自動出現在這裡</small>') : '還沒有紀錄<br>按右下角的按鈕，快速記下今天的飲食、喝水、便便…'}</div>`;
   let lastDate = '';
   // v458 所有紀錄列表統一（lrowHTML）：日期標題在卡片外，同一天的紀錄放在同一張卡片、細線分隔
   for (const x of list) {

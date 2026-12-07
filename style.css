@@ -3200,3 +3200,23 @@ form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄�
 .otpick { margin-top: 12px; }
 .pedpick { margin-bottom: 8px; }
 .pedpick .btn { min-height: 44px; }
+
+/* v484 審查修正 */
+.chips[hidden] { display: none; }   /* 看診事由快選設了 hidden 仍顯示在疫苗等表單 */
+.srow.scard .sqty { min-width: 0; width: 72px; flex: none; box-sizing: border-box; }   /* 數量欄固定寬，分隔線對齊 */
+.upadd .btn { height: 44px; min-height: 44px; }
+.sheet.lpicker > .cbar { justify-content: stretch; }
+.sheet.lpicker > .cbar .btn { flex: 1; width: auto; }
+.scopen .frow:first-child { border-top: 0; }
+.usesheet .ushint { margin-left: 0; margin-right: 0; }
+.icpicker .flabel.row-between { line-height: 24px; min-height: 24px; }
+.stepper > b { min-width: 42px; text-align: center; font-size: 18px; font-variant-numeric: tabular-nums; }
+.lcount > span { font-size: 13px; color: var(--text-2); }
+.ordtpl { min-width: 0; }
+.ordtpl + .btn { flex: none; white-space: nowrap; }
+.dgcopy { margin: 16px 0; }
+.tplbar > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.catinfo .setkv.hist { grid-template-columns: minmax(0, 1fr) 20px; }
+.catinfo .setkv.hist .hcol { display: flex; flex-direction: column; gap: 2px; white-space: normal; text-align: left; word-break: break-word; }
+.catinfo .setkv.hist .hcol small { font-size: 13px; color: var(--text-2); }
+.sheet.cdone > .frow > .sdw { margin-right: 52px; }   /* v484 和補貨、開封面板的日期格同一位置（右邊保留清除欄） */

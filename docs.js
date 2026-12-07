@@ -60,7 +60,7 @@ async function viewDocForm(id, q) {
   const photos = id ? byOrder(await dbByIdx('photos', 'reportId', id)) : [];
   render(`<form id="docf" class="card" autocomplete="off">
       ${cats.length > 1 ? `<label class="field"><span>貓咪</span><select name="catId">${cats.map(c => `<option value="${esc(c.id)}" ${c.id === r.catId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>` : ''}
-      <label class="field"><span>文件名稱</span><input name="doc_ttl" data-hist="docTitle" value="${esc(r.title || '')}" placeholder="例如：晶片登記證明" required></label>
+      <label class="field"><span>文件名稱 *</span><input name="doc_ttl" data-hist="docTitle" value="${esc(r.title || '')}" placeholder="例如：晶片登記證明" required></label>
       <div class="chips vreason" id="docnm">${DOC_NAMES.map(n => `<button type="button" class="chipbtn" data-dn="${n}">${n}</button>`).join('')}</div>
       <label class="field"><span>日期<em class="opt">選填</em></span><input type="date" name="date" value="${esc(r.date || '')}"></label>
       <label class="field"><span>備註<em class="opt">選填</em></span><textarea name="note" class="autogrow" placeholder="金額、單位、號碼等">${esc(r.note || '')}</textarea></label>
@@ -75,7 +75,7 @@ async function viewDocForm(id, q) {
   f.addEventListener('input', mark); f.addEventListener('change', mark);
   const syncNm = () => { const v = el('doc_ttl').value.trim(); $$('#docnm [data-dn]').forEach(b => b.classList.toggle('on', b.dataset.dn === v)); };
   syncNm(); el('doc_ttl').addEventListener('input', syncNm);
-  $('#docnm').onclick = ev => { const b = ev.target.closest('[data-dn]'); if (!b) return; el('doc_ttl').value = b.dataset.dn; mark(); syncNm(); };
+  $('#docnm').onclick = ev => { const b = ev.target.closest('[data-dn]'); if (!b) return; if (b.dataset.dn === '其他') { el('doc_ttl').focus(); return; } el('doc_ttl').value = b.dataset.dn; mark(); syncNm(); };   // v484「其他」只把游標移到名稱
   const leave = () => { window._formDirty = false; location.hash = viewURL ? backTo(viewURL) : backTo(listURL); };
   const gone = () => { window._formDirty = false; location.hash = backTo(listURL, `/doc/${id}`); };
   $('#doccancel').onclick = async () => {

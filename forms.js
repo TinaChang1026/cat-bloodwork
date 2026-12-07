@@ -488,7 +488,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       ${id ? delBtnHTML('刪除這份報告', 'id="del"') : ''}
       <div class="savebar"><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary" id="savebtn">儲存</button></div></div>
     </section>
-  </form>`, { title: id ? '編輯檢查報告' : '新增檢查報告', back: id ? `#/report/${id}` : catURL(r.catId) });
+  </form>`, { title: id ? '補上數值' : '新增檢查報告', back: id ? `#/report/${id}` : catURL(r.catId) });
 
   // 血液檢查：數值項目在前、其他項目在後；其他類型：其他項目在前
   const placeExtras = () => {

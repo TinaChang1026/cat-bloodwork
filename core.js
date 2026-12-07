@@ -740,17 +740,18 @@ const noteLine = e => {
   const t = e.type === 'visit' && typeof visitSummary === 'function' ? visitSummary(e) || e.note : e.note;
   return t ? `<div class="muted clamp">${esc(t)}</div>` : '';
 };
-function eventRow(e) {
+function eventRow(e, o = {}) {   // v484 o.day：日曆當天列表只寫時間（日期在上方標題）
   const t = evType(e.type);
+  const dt = o.day && !e.isRange ? (e.time || '') : fmtDate(e.date) + (e.time ? ' ' + e.time : '');
   const attrs = `href="#/event/${e.id}"`;
   const sm = evSummary(e), abn = isAbnEvent(e);
-  if (isVaxType(e.type) && e.vaxItem) return eventRowVax(e, t, attrs, sm);
+  if (isVaxType(e.type) && e.vaxItem) return eventRowVax(e, t, attrs, sm, dt);
   // v279 看診：標題「看診紀錄」，第二行日期與醫院／事由，不列看診內容（和紀錄列表一致）
   if (e.type === 'visit') return `<a class="evrow" ${attrs}><span class="evi" aria-hidden="true">${evIconHTML(e)}</span>
-    <div><b>看診紀錄</b><div class="muted">${fmtDate(e.date)}${e.time ? ' ' + e.time : ''}${visitName(e) ? ` · ${esc(visitName(e))}` : ''}</div></div></a>`;
+    <div><b>看診紀錄</b><div class="muted">${[dt, esc(visitName(e) || '')].filter(Boolean).join(' · ')}</div></div></a>`;
   return `<a class="evrow" ${attrs}><span class="evi" aria-hidden="true">${evIconHTML(e)}</span>
     <div><b>${(hd => e.type === 'custom' && hd ? esc(hd) : `${t.label}紀錄${hd ? '：' + esc(hd) : ''}`)(evHead(e).head)}</b>
-    <div class="muted">${e.isRange ? `${fmtDate(e.date)} – ${e.endDate ? fmtDate(e.endDate) : '持續中'}` : fmtDate(e.date) + (e.time ? ' ' + e.time : '')}${(r2 => r2 ? ` · ${esc(r2)}` : '')(evHead(e).head ? evHead(e).rest : sm)}</div>
+    <div class="muted">${[e.isRange ? `${fmtDate(e.date)} – ${e.endDate ? fmtDate(e.endDate) : '持續中'}` : dt, esc((evHead(e).head ? evHead(e).rest : sm) || '')].filter(Boolean).join(' · ')}</div>
     ${noteLine(e)}</div>${abn && e.type !== 'symptom' ? '<span class="badge bad">異常</span>' : ''}</a>`;
 }
 
@@ -770,10 +771,10 @@ function eventRowMini(e) {
   return `<a class="evrow evmini" ${attrs}><span class="evi" aria-hidden="true">${evIconHTML(e)}</span>
     <div><b>${head}</b><div class="muted">${fmtMD(e.date)}${e.isRange ? ` – ${e.endDate ? fmtMD(e.endDate) : '持續中'}` : ''}${hd.rest ? ` · ${esc(hd.rest)}` : ''}</div></div>${abn && e.type !== 'symptom' ? '<span class="badge bad">異常</span>' : ''}</a>`;
 }
-function eventRowVax(e, t, attrs, sm) {
+function eventRowVax(e, t, attrs, sm, dt) {
   return `<a class="evrow" ${attrs}><span class="evi" aria-hidden="true">${icOf(t.icon)}</span>
     <div><b>${esc(vaxLabel(e))}</b>
-    <div class="muted">${fmtDate(e.date)}${e.time ? ' ' + e.time : ''} · ${t.label}${e.nextDate ? ` · 下次 ${fmtDate(e.nextDate)}` : ''}</div>
+    <div class="muted">${[dt ?? fmtDate(e.date) + (e.time ? ' ' + e.time : ''), t.label].filter(Boolean).join(' · ')}${e.nextDate ? ` · 下次 ${fmtDate(e.nextDate)}` : ''}</div>
     ${noteLine(e)}</div></a>`;
 }
 
@@ -997,7 +998,8 @@ function mediaField(box, existing, ownerId) {
       <div class="photos media">${st.list.map(p => attThumb(p, true)).join('')}
         ${st.busy ? '' : `<label class="ph addm">${ic('camera')}<small>${CAM_LABEL}</small>${camInput()}</label>`}
         <label class="ph addm">${st.busy ? '<span class="spin" aria-hidden="true"></span>' : ic('clip')}<small>${st.busy ? '處理中…' : '照片或檔案'}</small>
-          <input type="file" multiple hidden ${st.busy ? 'disabled' : ''}></label></div>`;
+          <input type="file" multiple hidden ${st.busy ? 'disabled' : ''}></label></div>
+      ${st.busy ? `<div class="note prog" id="mprog">${progInner(st.msg || '處理中…')}</div>` : ''}`;
   };
   box.addEventListener('click', async ev => {
     const ph = ev.target.closest('.ph[data-id]');
@@ -1016,9 +1018,10 @@ function mediaField(box, existing, ownerId) {
     if (!inp) return;
     const files = [...inp.files]; inp.value = '';
     if (!files.length) return;
-    st.busy = true; draw();
-    let skipped = 0;
+    st.busy = true; st.msg = files.length > 1 ? `處理附件 1 / ${files.length}` : '處理附件…'; draw();   // v481 處理中要有進度
+    let skipped = 0, i = 0;
     for (const f of files) {
+      if (files.length > 1) { st.msg = `處理附件 ${++i} / ${files.length}`; const pe = $('#mprog', box); if (pe) setProgress(pe, st.msg); }
       try { const m = await fileToMedia(f, ownerId); if (m) { st.list.push(m); st.added.push(m); } else skipped++; }
       catch { skipped++; }
     }
@@ -1204,7 +1207,7 @@ async function route() {
     if (p[0] === 'import') return await viewHospImport(q);
     if (p[0] === 'dups') return await viewDups();
     if (p[0] === 'search') return await viewSearch(q);
-    location.hash = '#/';
+    navReplace('#/');
   } catch (e) {
     console.error(e);
     render(`<p class="err">發生錯誤：${esc(e.message)}</p>`, { back: '#/' });
