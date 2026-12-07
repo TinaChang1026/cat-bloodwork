@@ -6,14 +6,18 @@
     ['0', '目前（所有日曆事件◆）'],
     ['L', 'L 選類別（可複選）＋分軌'],
     ['S', 'S 選一類（下拉）＋直線'],
+    ['M', 'M 下拉可複選＋彩色點與虛線'],
   ];
   const NOTE = {
     0: '目前：所有日曆事件都畫成灰色◆，看不出哪些是異常、也不能選類別',
     L: 'L：圖下方選要對照的異常類別（可複選），每一類一軌紅點；點紅點看那天記了什麼',
     S: 'S：下拉選一類異常，那類異常的日子畫淡紅直線穿過圖，對得到當時的數值；點紅點看內容',
+    M: 'M：下拉可複選，每一類一個顏色；點都在同一排，那天畫同色虛線穿過圖；點圓點看內容',
   };
-  let V = 'L', ROT = true, SEL = null, ONE = '';
+  let V = 'M', ROT = true, SEL = null, ONE = '';
   const orig = window.drawCompare;
+  // 每一類一個顏色（避開折線的藍色、超出範圍的紅色）
+  const COLS = ['#f47230', '#7b5ce6', '#00a884', '#e24d8b', '#c98a00', '#0aa5b8', '#8a8a8e'];
   const T = d => Date.parse(d);
   // 異常類別：症狀用標籤（嘔吐、食慾下降…），其他用類型名稱（便便、尿尿、體溫…）
   const catsOf = e => e.type === 'symptom' ? ((e.tags || []).length ? e.tags : [e.title || '其他症狀']) : [evType(e.type).label];
@@ -32,7 +36,8 @@
     if (!SEL && all.length) SEL = new Set(all);
     SEL ||= new Set();
     if (!all.includes(ONE)) ONE = all[0] || '';
-    const want = V === 'L' ? [...SEL].filter(k => all.includes(k)) : ONE ? [ONE] : [];
+    const colOf = k => COLS[Math.max(0, all.indexOf(k)) % COLS.length];
+    const want = V === 'L' || V === 'M' ? [...SEL].filter(k => all.includes(k)) : ONE ? [ONE] : [];
     const abn = ABN.filter(e => catsOf(e).some(k => want.includes(k)));
     orig(el, panels, [...ranges, ...abn], opts);
     const svg = el.querySelector('svg');
@@ -62,6 +67,24 @@
           [...new Set(vis.filter(e => catsOf(e).includes(k)).map(e => e.date))].forEach(d => { add += dot(d, yy, k); });
         });
         H = Math.max(H, y + want.length * 30 + 10);
+      } else if (V === 'M') {
+        // 同一排：同一天有好幾類時左右錯開一點；虛線和點同色、同位置
+        const days = {}; vis.forEach(e => catsOf(e).filter(k => want.includes(k)).forEach(k => { (days[e.date] ||= new Set()).add(k); }));
+        let dots = '';
+        // 虛線畫在真正的日期上（同一天好幾類時每條錯開 2px，顏色都看得到）；
+        // 點：日子很近會疊在一起的，整群以原本位置為中心左右排開（不會整群往右偏）
+        const pos = [];
+        Object.entries(days).forEach(([d, ks]) => { const list = want.filter(k => ks.has(k)), x0 = X(T(d)); list.forEach((k, i) => pos.push({ d, k, x0, lx: x0 + (i - (list.length - 1) / 2) * 2 })); });
+        pos.sort((a, b) => a.x0 - b.x0);
+        const groups = []; pos.forEach(o => { const g = groups[groups.length - 1]; if (g && o.x0 - g[g.length - 1].x0 < 10) g.push(o); else groups.push([o]); });
+        groups.forEach(g => { const mid = (g[0].x0 + g[g.length - 1].x0) / 2; g.forEach((o, i) => { o.x = mid + (i - (g.length - 1) / 2) * 10; }); });
+        pos.forEach(({ d, k, x, lx }) => {
+          const c = colOf(k);
+          add = `<line x1="${lx}" x2="${lx}" y1="${titleH - 4}" y2="${bandBottom}" class="pvmln" style="stroke:${c}"/>` + add;
+          dots += `<g class="pvab" data-d="${d}" data-k="${esc(k)}"><circle cx="${x}" cy="${y + 2}" r="12" fill="transparent"/><circle cx="${x}" cy="${y + 2}" r="4.5" style="fill:${c}" class="pvmd"/></g>`;
+        });
+        add += dots;
+        if (dots) H = Math.max(H, y + 14);
       } else {
         const days = [...new Set(vis.map(e => e.date))];
         days.forEach(d => { add = `<line x1="${X(T(d))}" x2="${X(T(d))}" y1="${titleH - 4}" y2="${bandBottom}" class="pvabl"/>` + add; });
@@ -70,13 +93,13 @@
       }
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.insertAdjacentHTML('beforeend', add);
-      svg.querySelectorAll('.pvabl').forEach(l => svg.insertBefore(l, svg.querySelector('.ln, .pt')));
+      svg.querySelectorAll('.pvabl, .pvmln').forEach(l => svg.insertBefore(l, svg.querySelector('.ln, .pt')));
       el.querySelector('.pvpop')?.remove();
       svg.querySelectorAll('.pvab').forEach(g => g.addEventListener('click', ev => {
         ev.stopPropagation();
-        const d = g.dataset.d, list = abn.filter(e => e.date === d && (V === 'S' || catsOf(e).includes(g.dataset.k)));
+        const d = g.dataset.d, list = abn.filter(e => e.date === d && (V === 'S' || V === 'M' || catsOf(e).includes(g.dataset.k)));
         el.querySelector('.pvpop')?.remove();
-        el.insertAdjacentHTML('beforeend', `<div class="pvpop"><b>${fmtDate(d)}</b>${list.map(e => `<div>${esc(abnText(e))}${e.note ? '：' + esc(e.note.split('\n')[0]) : ''}</div>`).join('')}</div>`);
+        el.insertAdjacentHTML('beforeend', `<div class="pvpop"><b>${fmtDate(d)}</b>${list.map(e => `<div>${V === 'M' ? catsOf(e).filter(k => want.includes(k)).map(k => `<i class="pvdot" style="background:${colOf(k)}"></i>`).join('') : ''}${esc(abnText(e))}${e.note ? '：' + esc(e.note.split('\n')[0]) : ''}</div>`).join('')}</div>`);
         svg.querySelectorAll('.pvab').forEach(x => x.classList.toggle('on', x === g));
       }));
     }
@@ -84,7 +107,9 @@
     let box = el.parentElement.querySelector('.pvsel');
     if (!box) { box = document.createElement('div'); box.className = 'pvsel'; el.after(box); }
     if (!all.length) { box.innerHTML = `<div class="pvselhd">對照異常紀錄</div><div class="muted small">這隻貓還沒有異常紀錄</div>`; return; }
-    box.innerHTML = V === 'L'
+    box.innerHTML = V === 'M'
+      ? `<div class="pvselrow"><span>對照異常紀錄</span><button type="button" class="pvmul">${want.length ? `<span>${want.map(k => `<i class="pvdot" style="background:${colOf(k)}"></i>${esc(k)}`).join('<em>、</em>')}</span>` : '<span class="ph">請選擇（可複選）</span>'}${ic('chev', 'ic-s')}</button></div>`
+      : V === 'L'
       ? `<div class="pvselhd">對照異常紀錄<small>可複選</small></div><div class="chips">${['全部', ...all].map(k => `<button type="button" class="chipbtn ${k === '全部' ? (want.length === all.length ? 'on' : '') : SEL.has(k) ? 'on' : ''}" data-ak="${esc(k)}">${esc(k)}</button>`).join('')}</div>`
       : `<div class="pvselrow"><span>對照異常紀錄</span><select id="pvone" aria-label="異常類別">${all.map(k => `<option ${k === ONE ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></div>`;
     box.querySelectorAll('[data-ak]').forEach(b => b.onclick = () => {
@@ -94,9 +119,22 @@
       const sl = box.querySelector('.chips')?.scrollLeft || 0;
       draw(...last); const g = box.querySelector('.chips'); if (g) g.scrollLeft = sl;
     });
+    const mb = box.querySelector('.pvmul'); if (mb) mb.onclick = () => openPick(all, colOf);
     const s1 = box.querySelector('#pvone'); if (s1) s1.onchange = () => { ONE = s1.value; draw(...last); };
   };
   window.drawCompare = draw;
+  // 可複選的清單面板（每一列有該類的顏色）
+  const openPick = (all, colOf) => {
+    const ov = document.createElement('div'); ov.className = 'sheet-ov';
+    const rows = () => all.map(k => `<div class="pvck${SEL.has(k) ? ' on' : ''}" data-k="${esc(k)}"><i><svg viewBox="0 0 24 24"><path d="M6.5 12.5l3.8 3.8 7.2-8"/></svg></i><b class="pvdot" style="background:${colOf(k)}"></b><span>${esc(k)}</span></div>`).join('');
+    ov.innerHTML = `<div class="sheet"><div class="grab"></div><h2 style="margin:0 0 8px">對照異常紀錄</h2><div class="card" style="padding:0 12px" id="pvcl">${rows()}</div>${cbarHTML(null, { cancel: '完成' })}</div>`;
+    document.body.append(ov); requestAnimationFrame(() => ov.classList.add('on'));
+    ov.addEventListener('click', e => {
+      const r = e.target.closest('.pvck');
+      if (r) { const k = r.dataset.k; SEL.has(k) ? SEL.delete(k) : SEL.add(k); ov.querySelector('#pvcl').innerHTML = rows(); if (last) draw(...last); return; }
+      if (e.target === ov || e.target.closest('[data-a="cancel"]')) { ov.classList.remove('on'); setTimeout(() => ov.remove(), 200); }
+    });
+  };
   const st = document.createElement('style');
   st.textContent = `.pvbar{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);z-index:100001;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:6px;padding:6px;border-radius:14px;background:rgba(30,30,32,.88);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
     .pvbar select{height:36px;border-radius:10px;border:0;background:#fff;color:#1b64be;font-size:14px;font-weight:500;padding:0 8px;min-width:0;width:100%}
@@ -116,7 +154,25 @@
     .pvsel .chips{margin-top:8px}
     .pvselrow{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px}
     .pvselrow > span{font-size:15px}
-    .pvselrow select{height:44px;width:100%}`;
+    .pvselrow select{height:44px;width:100%}
+    .chart-wrap .pvmln{stroke-width:1.5;stroke-dasharray:4 3;stroke-opacity:.6}
+    .chart-wrap .pvab.on .pvmd{stroke:currentColor;stroke-width:0}
+    .chart-wrap .pvab.on .pvmd{r:6}
+    .pvdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:1px;flex:none}
+    .pvmul{display:flex;align-items:center;gap:8px;height:44px;width:100%;min-width:0;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--text);font-size:15px;text-align:left}
+    .pvmul > span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .pvmul > span em{font-style:normal;margin-right:4px}
+    .pvmul .ph{color:var(--text-2)}
+    .pvmul .ic{width:16px;height:16px;color:var(--text-2);flex:none}
+    .pvpop .pvdot{margin-right:6px}
+    body.pvM .chart-wrap .pvpop{background:var(--surface-2)}
+    body.pvM .chart-wrap .pvpop b{color:var(--text)}
+    .pvck{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 4px;border-bottom:1px solid var(--line);font-size:16px}
+    .pvck:last-child{border-bottom:0}
+    .pvck i{width:22px;height:22px;border-radius:6px;border:2px solid var(--line);box-sizing:border-box;display:flex;align-items:center;justify-content:center;flex:none}
+    .pvck.on i{background:var(--accent);border-color:var(--accent)}
+    .pvck i svg{width:14px;height:14px;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;visibility:hidden}.pvck.on i svg{visibility:visible}
+    .pvck .pvdot{width:12px;height:12px;margin:0 -4px 0 0}`;
   document.head.append(st);
   // 橫放：畫面寬度變了就重畫（高度照舊，左右拉長）
   let lastW = innerWidth;
@@ -129,6 +185,8 @@
       const [type, tags, off] = pick[i % pick.length], id = 'pvab' + i;
       await dbPut('events', { id, catId: 'c1', type, date: addDays(reps[reps.length - 1 - i].date, off), time: '09:00', title: '', tags });
     }
+    const e0 = await dbGet('events', 'pvab0');   // 同一天兩類異常（看錯開的樣子）
+    if (e0) await dbPut('events', { ...e0, id: 'pvabx', type: 'stool', tags: ['水便'] });
     await loadAbn();
   };
   addEventListener('hashchange', () => { loadAbn(); });
@@ -139,7 +197,7 @@
   const note = document.createElement('div'); note.className = 'pvnote'; document.body.append(note);
   const q = new URLSearchParams(window.CATLAB_Q || location.search);
   if (VERS.some(x => x[0] === q.get('v'))) V = q.get('v');
-  const setV = () => { document.body.classList.toggle('pvon', V !== '0'); note.textContent = NOTE[V]; };
+  const setV = () => { document.body.classList.toggle('pvon', V !== '0'); document.body.classList.toggle('pvM', V === 'M'); note.textContent = NOTE[V]; };
   bar.querySelector('#pvv').value = V;
   bar.querySelector('#pvv').onchange = e => { V = e.target.value; setV(); if (last) draw(...last); };
   bar.querySelector('#pvr').onchange = e => { ROT = e.target.value === '1'; };
