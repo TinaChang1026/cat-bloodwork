@@ -3372,3 +3372,6 @@ form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄�
 .ccare .sheet.confirm .cbar .btn { background: var(--surface-2); color: var(--text); border-radius: 12px; min-height: 48px; font-size: 16px; }
 .ccare .sheet.confirm .cbar .btn.primary { background: var(--accent); color: #fff; flex: 2; }
 .ccare .sheet.confirm .cbar .btn[disabled] { opacity: .4; }
+/* v501 基本資料：沒有圖示的列不留 20px 空欄，值貼齊右邊（左右留白一樣 16px）；有複製／箭頭的列照舊 */
+.catinfo .setkv { grid-template-columns: auto minmax(0, 1fr); padding-right: 16px; }
+.catinfo .setkv.kvicr { grid-template-columns: auto minmax(0, 1fr) 20px; }

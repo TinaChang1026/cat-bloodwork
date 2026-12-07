@@ -266,37 +266,27 @@ async function viewCatInfo(id) {
   const c = await dbGet('cats', id);
   if (!c) return (location.hash = '#/');
   const sx = c.sex || '', gender = sx.startsWith('公') ? '公' : sx.startsWith('母') ? '母' : '';
-  // v479 基本資料：每列「名稱｜值靠右｜20px 圖示欄」，沒填的列不顯示，整段沒有列時連標題也不顯示
-  const kvi = (k, v, icon = '') => `<span>${k}</span><b>${v}</b><i class="kvic">${icon}</i>`;
+  // v479 基本資料：每列「名稱｜值靠右」，有圖示（複製、箭頭）的列最右邊多一欄 20px；沒填的列不顯示，整段沒有列時連標題也不顯示
+  // v501 沒有圖示的列不留空欄，值貼齊右邊（使用者：為什麼要全部左移）；不顯示疾病史（使用者要求）
+  const kvi = (k, v, icon = '') => `<span>${k}</span><b>${v}</b>${icon ? `<i class="kvic">${icon}</i>` : ''}`;
   const kv = (k, v) => v ? `<div class="setkv">${kvi(k, esc(v))}</div>` : '';
   const sec = (t, rows) => rows.trim() ? `<div class="sethd">${t}</div><div class="setlist">${rows}</div>` : '';
   const chevR = ic('chevr', 'ic-s');
   const rm = String(c.recheckMonths || '');
-  // v213 這隻貓的疾病史總表：所有看診的疾病史＋本次看診說明，同日期同內容去重（只整理顯示，不改資料）
-  const seen = new Set(), histAll = [];
-  for (const e of (await dbByIdx('events', 'catId', id)).filter(x => x.type === 'visit')) {
-    const v = visitParts(e);
-    for (const h of [...v.hist, ...(v.desc ? [{ date: e.date, text: v.desc }] : [])]) {
-      const k = (h.date || '') + '|' + String(h.text || '').replace(/\s+/g, '');
-      if (!h.text || seen.has(k)) continue;
-      seen.add(k); histAll.push({ ...h, id: e.id });
-    }
-  }
-  histAll.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const bd = c.birthday ? `${fmtDate(c.birthday)}${ageTxt(c.birthday) ? `（${ageTxt(c.birthday)}）` : ''}` : '';
   const rems = remsOf(c);
   render(`<div class="catinfo"><div class="infohero">${avatarHTML(c, 96)}<b>${esc(c.name)}</b></div>
     ${sec('基本資料', kv('生日', bd) + kv('性別', gender) + kv('結紮', gender ? (sx.includes('已結紮') ? '已結紮' : '未結紮') : '') + kv('品種', c.breed))}
-    ${sec('身分', (c.chip ? `<button type="button" class="setkv" id="chipcopy" aria-label="複製晶片號碼">${kvi('晶片號碼', esc(c.chip), ic('paste', 'ic-s'))}</button>` : '')
+    ${sec('身分', (c.chip ? `<button type="button" class="setkv kvicr" id="chipcopy" aria-label="複製晶片號碼">${kvi('晶片號碼', esc(c.chip), ic('paste', 'ic-s'))}</button>` : '')
       + kv('血統證明（綠單）', c.pedigree === 'yes' ? ['有', c.pedOrg].filter(Boolean).join(' · ') : c.pedigree === 'no' ? '沒有' : ''))}
     ${c.pedigree === 'yes' ? sec('血統證明', (c.pedNo ? kv('證明號碼', c.pedNo) : '')
       + PED_FIELDS.filter(([k]) => c[k]).map(([k, l]) => kv(l.replace(/（.*）/, ''), k === 'pedDate' ? fmtDate(c[k]) : c[k])).join('')
       + (c.pedPhoto instanceof Blob ? `<div class="setkv">${kvi(isVideoFile(c.pedPhoto) ? '證明影片' : '證明照片', isVideoFile(c.pedPhoto) ? '<video class="pedthumb" id="pedthumb" muted playsinline preload="metadata"></video>' : '<img class="pedthumb" id="pedthumb" alt="血統證明">')}</div>` : '')) : ''}
     ${sec('定期檢查', kv('血檢間隔', rm === '12' ? '每年' : rm ? `每 ${rm} 個月` : '不提醒')
       + kv('健康檢查間隔', checkupTxt(c.checkupMonths))
-      + `<a class="setkv" href="#/cat/${c.id}/reminders">${kvi('自訂提醒', rems.length ? esc(rems.map(r => r.name).join('、')) : '', chevR)}</a>`)}
+      + `<a class="setkv kvicr" href="#/cat/${c.id}/reminders">${kvi('自訂提醒', rems.length ? esc(rems.map(r => r.name).join('、')) : '', chevR)}</a>`)}
     ${c.note ? `<div class="sethd">備註</div><div class="setlist setpad infonote">${esc(c.note)}</div>` : ''}
-    ${sec('疾病史', histAll.map(h => `<a class="setkv hist" href="#/event/${h.id}?from=${encodeURIComponent(location.hash)}"><span class="hcol"><small>${h.date ? fmtDate(h.date) : '未填日期'}</small>${esc(h.text)}</span><i class="kvic">${chevR}</i></a>`).join(''))}</div>`,
+    </div>`,
     { title: '基本資料', back: catURL(c.id), action: { href: `#/cat/${c.id}/edit?from=info`, label: '編輯', icon: 'pencil' } });
   const cp = $('#chipcopy'); if (cp) cp.onclick = async () => {
     try { await navigator.clipboard.writeText(c.chip); toast('已複製晶片號碼'); } catch { prompt('長按複製晶片號碼', c.chip); }
