@@ -44,7 +44,7 @@ async function viewHome(q = new URLSearchParams()) {
   // 列表下方：編輯資料／完成；新增貓咪改成右下角的藍色浮動按鈕（和「新增報告」一樣）
   const srch = !editing && cats.length ? `<a class="srentry" href="#/search">${ic('search', 'ic-s')}<span>搜尋</span></a>` : '';   // v332 全 app 搜尋入口
   const top = editing ? '' : await draftBannerHTML() + dbxCard + alertCard;
-  render(srch + top + (cards.length ? `<div class="catlist${editing ? ' editlist' : ''}">${cards.join('')}</div>` : `<div class="empty"><div class="big">${ic('cat')}</div>還沒有貓咪資料<br>按右下角「新增貓咪」開始</div>`)
+  render(srch + top + (cards.length ? `<div class="catlist${editing ? ' editlist' : ''}">${cards.join('')}</div>` : `<div class="empty"><div class="big">${ic('cat')}</div>還沒有貓咪</div>`)
     + (pvFabOn() && cards.length && !editing ? `<div class="addrow"><a class="addcat" href="#" id="catedit">${ic('pencil', 'ic-s')} 編輯資料</a><a class="addcat addnew" href="#/cat/new">＋ 新增貓咪</a></div>`
       : (cards.length && !editing ? `<a class="addcat" href="#" id="catedit">${ic('pencil', 'ic-s')} 編輯資料</a>` : '') + `<a class="fab" href="#/cat/new">＋ 新增貓咪</a>`), { title: '貓咪', em: cards.length > 0 });
   // v477 右上角＝設定（設定不在底部選單了）；編輯模式中照原本，右上角按鈕結束編輯
@@ -356,7 +356,7 @@ async function tabOverview(ctx) {
       return `<span class="chip flag-${f}" data-gloss="${esc(i.key)}">${esc(i.abbr)} ${esc(last.values[i.key])}${flagMark(f)}${d ? `<small>${d}</small>` : ''}</span>`;
     }).join('')}</div></div>`;
     else h += ovLine('最近一次檢驗沒有需注意的項目');   // v410 打開了就一定看得到這一區
-  } else h += ovLine('還沒有檢查報告');
+  } else h += ovLine('還沒有紀錄');
   put('attn');
   // ② 今日紀錄：點一下直接開快速記錄
   const todays = events.filter(e => e.date === t0);
@@ -399,7 +399,7 @@ async function tabOverview(ctx) {
   // ⑤ 最近紀錄（今天的飲食、飲水、尿尿、便便已經在上面）
   const recent = events.filter(e => e.date <= t0 && !(e.date === t0 && !cfg.hidden.includes('today') && todayKeys(cfg.today).some(k => todayMatch(k, e)))).slice(-(cfg.recentN || 3)).reverse();
   h += `<div class="sec row-between"><span>最近紀錄</span><a href="#/rec?cat=${cat.id}">全部 ›</a></div>
-    ${recent.length ? `<div class="card ovlist">${recent.map(eventRow).join('')}</div>` : ovLine('還沒有其他紀錄')}`;
+    ${recent.length ? `<div class="card ovlist">${recent.map(eventRow).join('')}</div>` : ovLine('還沒有紀錄')}`;
   put('recent');
   const edit = emOn();
   // v463 編輯模式：所有區塊都列出（隱藏的變淡），每一區上方一條設定列：拖曳把手、名稱、顯示開關；今日紀錄可改類型、近期事項與最近紀錄可改筆數

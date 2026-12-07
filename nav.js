@@ -109,8 +109,8 @@ async function viewVisits(cats, cur, head, sec = 'visits') {
   if (all.length) h += `<div class="filters supfilt rfpills">${pRs + pCl}
       ${fpill('', `<select id="fr" aria-label="日期">${dateOptsHTML(range)}</select>`).replace('class="fpill', 'class="fpill fright')}</div>
     ${custom ? `<div class="drange"><input type="date" id="fd1" value="${dFrom}" max="${dTo || ''}" aria-label="開始日期"><span>～</span><input type="date" id="fd2" value="${dTo}" min="${dFrom || ''}" aria-label="結束日期"></div>` : ''}`;
-  if (all.length && !list.length) h += `<div class="empty"><div class="big">${icOf(evType(ty).icon)}</div>沒有符合的${M.name}<br><a class="btn sm tint" style="margin-top:12px" href="${url({ reason: '', clinic: '', range: 'all', from: '', to: '' })}">顯示全部</a></div>`;
-  else if (!list.length) h += `<div class="empty"><div class="big">${icOf(evType(ty).icon)}</div>還沒有${M.name}<small>${M.empty}</small></div>`;
+  if (all.length && !list.length) h += `<div class="empty"><div class="big">${icOf(evType(ty).icon)}</div>沒有符合的紀錄<br><a class="btn sm tint" style="margin-top:12px" href="${url({ reason: '', clinic: '', range: 'all', from: '', to: '' })}">顯示全部</a></div>`;
+  else if (!list.length) h += `<div class="empty"><div class="big">${icOf(evType(ty).icon)}</div>還沒有紀錄</div>`;
   for (const e of list) {
     const y = e.date.slice(0, 4);
     if (y !== year) { if (year) h += '</div>'; year = y; h += `<div class="logdate">${y} 年</div><div class="card listgrp">`; }
@@ -175,7 +175,7 @@ async function viewRecAll(cats, sec, q, head) {
   let h = head, after = null;
   if (sec === 'reports') {
     const reps = (await dbAll('reports')).filter(r => byId[r.catId] && r.date && r.kind !== 'doc').sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || '').localeCompare(a.createdAt || ''));
-    if (!reps.length) h += `<div class="empty">還沒有檢查報告<small>${EMPTY_REP}</small></div>`;
+    if (!reps.length) h += `<div class="empty">還沒有紀錄</div>`;
     else {
       const from = encodeURIComponent(location.hash);
       let year = '';
@@ -190,7 +190,7 @@ async function viewRecAll(cats, sec, q, head) {
         h += `<div class="rrow" data-kind="${kindsOf(r).join(' ')}" data-year="${y}" data-abn="${abnormalKeys(r).length ? 1 : 0}" data-date="${r.date}">${lrowHTML({ href: `#/report/${r.id}?from=${from}`, icon: icOf(repKind(r).icon), title: esc(repTitle(r)), chip: ctagOf(byId[r.catId]),
           sub: [fmtMD(r.date), n ? `${n} 項檢驗` : '', clinicOf(r)].filter(Boolean).map(esc).join(' · '), end: badgeHTML(r) })}</div>`;
       });
-      h += `</div></div><div class="empty" id="rnone" hidden style="padding:20px">沒有符合的報告</div>`;
+      h += `</div></div><div class="empty" id="rnone" hidden style="padding:20px">沒有符合的紀錄</div>`;
     }
     h += `<a class="fab" href="#" id="alladd">＋ 新增檢查報告</a>`;
     after = () => {
@@ -226,7 +226,7 @@ async function viewRecAll(cats, sec, q, head) {
       const data = ctxs.map(ctx => ({ ctx, pts: weightSeries(ctx).map(e => ({ date: e.date, raw: wFmt(e.value, u), num: +wFmt(e.value, u), range: null })) }));
       h += data.map(({ ctx, pts }, i) => { const last = pts[pts.length - 1];
         return `<div class="card allana"><div class="row-between"><b>${catChipOf(ctx.cat)}</b>${last ? `<span class="muted small">${fmtDate(last.date)} · <b class="wnow">${last.raw} ${U.label}</b></span>` : ''}</div>
-          ${pts.length ? `<div class="chart-wrap" id="allc${i}"></div>` : '<div class="muted small" style="padding:8px 0">還沒有體重紀錄</div>'}
+          ${pts.length ? `<div class="chart-wrap" id="allc${i}"></div>` : '<div class="muted small" style="padding:8px 0">還沒有紀錄</div>'}
           <a class="small" href="${catURL(ctx.cat.id, { tab: 'weight' })}">看${esc(ctx.cat.name)}的體重紀錄 ›</a></div>`; }).join('');
       h += `<button type="button" class="fab" id="alladd">＋ 記錄體重</button>`;
       after = () => { data.forEach(({ pts }, i) => { if (pts.length) drawChart($('#allc' + i), item, pts); }); $('#alladd').onclick = () => openWeightSheet(cats[0].id); };
@@ -235,7 +235,7 @@ async function viewRecAll(cats, sec, q, head) {
       const cnt = {};
       ctxs.forEach(ctx => ctx.items.forEach(it => { const n = seriesOf(ctx, it.key).length; if (n) cnt[it.key] = (cnt[it.key] || 0) + n; }));
       const items = (ctxs[0]?.items || []).filter(it => cnt[it.key]);
-      if (!items.length) h += `<div class="empty">還沒有檢驗數值<small>${EMPTY_CHART}</small></div>`;
+      if (!items.length) h += `<div class="empty">還沒有紀錄</div>`;
       else {
         const LK = 'catlab-chartitem-all';
         let key = q.get('item') || lsGet(LK);

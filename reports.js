@@ -160,7 +160,7 @@ async function tabReports(ctx, q) {
   // 列表是主頁；點報告進詳情、按「歷次比較」進比較表，兩者都是次頁面，左上角返回列表
   const listURL = catURL(id, { tab: 'reports' });
   const desc = [...ctx.reports].reverse();
-  if (!desc.length) return { html: `<div class="empty">還沒有檢查報告<small>${EMPTY_REP}</small></div>` };
+  if (!desc.length) return { html: `<div class="empty">還沒有紀錄</div>` };
 
   if (view === 'list') {
     // 年份分組＋類型篩選、搜尋、只看異常（在畫面上直接篩，不重新載入）
@@ -189,7 +189,7 @@ async function tabReports(ctx, q) {
           <div class="filters supfilt rfpills">${fpill('全部類型', `<select id="rk" aria-label="類型"><option value="">全部類型</option>${kinds.map(k => `<option value="${k.k}">${k.label}</option>`).join('')}</select>`)}${fpill('全部結果', `<select id="rabn" aria-label="結果"><option value="">全部結果</option>${desc.some(r => abnormalKeys(r).length) ? '<option value="1">只看異常</option>' : ''}</select>`)}${fpill('全部日期', `<select id="rdr" aria-label="日期">${dateOptsHTML('all')}</select>`).replace('class="fpill', 'class="fpill fright')}</div>
           <div class="drange" id="rdrange" hidden><input type="date" id="rd1" aria-label="開始日期"><span>～</span><input type="date" id="rd2" aria-label="結束日期"></div>
         </div>
-        <div class="rlist">${cards}</div>${desc.filter(hasData).length > 1 ? `<a class="cmplink" id="cmplink" href="${catURL(id, { tab: 'reports', view: 'all' })}">${ic('table', 'ic-s')}歷次比較 ›</a>` : ''}<div class="empty" id="rnone" hidden style="padding:20px">沒有符合的報告</div>`,
+        <div class="rlist">${cards}</div>${desc.filter(hasData).length > 1 ? `<a class="cmplink" id="cmplink" href="${catURL(id, { tab: 'reports', view: 'all' })}">${ic('table', 'ic-s')}歷次比較 ›</a>` : ''}<div class="empty" id="rnone" hidden style="padding:20px">沒有符合的紀錄</div>`,
       after() {
         let kind = '', abn = false, dFrom = '', dTo = '';   // v513 使用者要求加「全部日期」（和日常紀錄一樣的選項），結果靠右
         const apply = () => {

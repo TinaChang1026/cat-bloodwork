@@ -902,8 +902,8 @@ async function viewLog(q, wrap = {}) {
       ${fpill('', `<select id="fr" aria-label="日期">${dateOptsHTML(range)}</select>`).replace('class="fpill', 'class="fpill fright')}
     </div>
     ${custom ? `<div class="drange"><input type="date" id="fd1" value="${dFrom}" max="${dTo || ''}" aria-label="開始日期"><span>～</span><input type="date" id="fd2" value="${dTo}" min="${dFrom || ''}" aria-label="結束日期"></div>` : ''}`;
-  if (!list.length && type && !latest && (events.length || reports.length)) h += `<div class="empty"><div class="big">${ic('emptyrec')}</div>沒有${esc(isAbn ? type : [...EVENT_TYPES, { k: 'report', label: '檢查報告' }, { k: 'doc', label: '文件' }].find(t => t.k === type)?.label || '')}紀錄<br><a class="btn sm tint" style="margin-top:12px" href="${url({ type: '' })}">顯示全部類型</a></div>`;   // v528 選的類型沒有資料（例如舊網址）
-  else if (!list.length) h += `<div class="empty"><div class="big">${ic('emptyrec')}</div>${latest ?`這段期間沒有符合的紀錄<br><small>最近一筆是 ${fmtDate(latest)}</small><br><a class="btn sm tint" style="margin-top:12px" href="${url({ range: 'all', from: '', to: '' })}">顯示全部日期</a>` : (range !== 'all' || custom) && (events.length || reports.length) ? '這段期間沒有符合的紀錄' : isAbn ? '還沒有異常紀錄<small>按右下角「＋ 新增異常紀錄」記下嘔吐、精神不佳等狀況；日常紀錄選了水便、血尿等狀況也會出現在這裡</small>' : isAll ? '還沒有紀錄<small>到其他分頁按右下角「＋」新增</small>' : '還沒有日常紀錄<small>按右下角「＋ 新增日常紀錄」記下飲食、喝水、便便等</small>'}</div>`;
+  if (!list.length && type && !latest && (events.length || reports.length)) h += `<div class="empty"><div class="big">${ic('emptyrec')}</div>沒有符合的紀錄<br><a class="btn sm tint" style="margin-top:12px" href="${url({ type: '' })}">顯示全部類型</a></div>`;   // v528 選的類型沒有資料（例如舊網址）
+  else if (!list.length) h += `<div class="empty"><div class="big">${ic('emptyrec')}</div>${latest ?`沒有符合的紀錄<br><a class="btn sm tint" style="margin-top:12px" href="${url({ range: 'all', from: '', to: '' })}">顯示全部日期</a>` : (range !== 'all' || custom) && (events.length || reports.length) ? '沒有符合的紀錄' : '還沒有紀錄'}</div>`;
   let lastDate = '';
   // v458 所有紀錄列表統一（lrowHTML）：日期標題在卡片外，同一天的紀錄放在同一張卡片、細線分隔
   for (const x of list) {

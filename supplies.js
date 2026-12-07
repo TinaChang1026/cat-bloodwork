@@ -769,7 +769,7 @@ async function viewSupplies(q) {
       .sort((a, b) => SUPPLY_CATS.findIndex(c => c.k === catKeyOf(a)) - SUPPLY_CATS.findIndex(c => c.k === catKeyOf(b)) || supName(a).localeCompare(supName(b), 'zh-Hant'));
     if (doneList.length) groups += `<div class="card slist sgcard sgrp sgdone"><div class="sghd"><span class="sgl"><span class="sgname">已用完</span></span><span class="sgcnt">共 ${doneList.length} 項</span></div>
         ${doneList.map(s => stockRow(s, catsById, ttot, btot)).join('')}</div>`;
-    h += groups || `<div class="empty"><div class="big">${ic('box')}</div>${stockAll.length ? '沒有符合的品項' : '還沒有庫存紀錄<br>記下家裡有哪些貓砂、飼料、罐頭，<br>快用完時提醒補貨'}</div>`;
+    h += groups || `<div class="empty"><div class="big">${ic('box')}</div>${stockAll.length ? '沒有符合的紀錄' : '還沒有紀錄'}</div>`;
     if (nDone) h += `<label class="check showdone"><input type="checkbox" id="done" ${showDone ? 'checked' : ''}> 顯示已用完（${nDone}）</label>`;
     if (totalSpent) h += `<p class="muted small" style="text-align:center">${year} 年已記錄的花費：$${fmtNum(totalSpent)}</p>`;
     // v463 編輯類別、編輯名稱搬到右上角設定按鈕的編輯模式
@@ -777,7 +777,7 @@ async function viewSupplies(q) {
   } else {
     const all2 = careAll.filter(mine).sort((a, b) => (nextCycle(a) || (a.paused ? '9998' : '9999')).localeCompare(nextCycle(b) || (b.paused ? '9998' : '9999')) || a.name.localeCompare(b.name, 'zh-Hant'));
     const list = all2.filter(x => !careEnded(x)), ended = all2.filter(careEnded);
-    h += list.length ? careGroup('定期事項', list) + (ended.length ? `<details class="cended"><summary class="muted small">已結束（${ended.length}）</summary>${careGroup('已結束', ended)}</details>` : '') : ended.length ? `<details class="cended" open><summary class="muted small">已結束（${ended.length}）</summary>${careGroup('已結束', ended)}</details>` : forCat && careAll.length ? `<div class="empty"><div class="big">${ic('cycle')}</div>${esc(cats.find(c => c.id === forCat)?.name || '')}沒有專屬的定期事項</div>` : `<div class="empty"><div class="big">${ic('cycle')}</div>還沒有定期事項<br>例如全盆換砂、換飲水機濾心，<br>時間到了會提醒</div>`;
+    h += list.length ? careGroup('定期事項', list) + (ended.length ? `<details class="cended"><summary class="muted small">已結束（${ended.length}）</summary>${careGroup('已結束', ended)}</details>` : '') : ended.length ? `<details class="cended" open><summary class="muted small">已結束（${ended.length}）</summary>${careGroup('已結束', ended)}</details>` : forCat && careAll.length ? `<div class="empty"><div class="big">${ic('cycle')}</div>沒有符合的紀錄</div>` : `<div class="empty"><div class="big">${ic('cycle')}</div>還沒有紀錄</div>`;
     h += `<a class="fab" href="#/supply/new?t=care">＋ 新增事項</a>`;
   }
   render(h, { title: tab === 'care' ? '提醒' : '庫存', em: true });

@@ -1793,9 +1793,7 @@ document.addEventListener('visibilitychange', () => { if (_wakeN && !_wakeL && d
 
 // v530 預覽 pv=em（demo.html?pv=em 才有 pvEm）：表單、面板裡的藍色「編輯」小字收進右上角編輯模式
 const pvEmOn = () => true;   // v531 使用者確認：表單、面板的藍色「編輯」小字全部收進右上角編輯模式（原本只在預覽 pv=em 啟用）
-// v531 空白畫面統一（使用者：拿掉圖案、文字和位置一樣）：標題「還沒有○○」＋一行小字；紀錄頁各分頁的空白文字放在同一個高度（分頁列下面固定距離）
-const EMPTY_REP = '按右下角「＋ 新增檢查報告」，拍照或選 PDF 自動填入數值';
-const EMPTY_CHART = '新增有數值的檢查報告後，這裡會畫出變化';
+// v531 空白畫面統一（使用者：拿掉圖案、文字和位置一樣）：沒有資料一律「還沒有紀錄」、篩選後沒有一律「沒有符合的紀錄」，底下不放說明小字（使用者要求）；紀錄頁各分頁的空白文字放在同一個高度（分頁列下面固定距離）
 function emptyAlign() {
   const t = document.querySelector('.mtabs'); if (!t || !t.getClientRects().length) return;
   const e = [...document.querySelectorAll('.empty')].find(x => x.getClientRects().length && !x.closest('.card, .sheet-ov'));

@@ -142,7 +142,7 @@ async function viewSearch(q) {
       && (!st.c || (it.g !== 'set' && (st.c === '*' ? it.cat === '*' : it.cat === st.c || it.cat === '*' || (Array.isArray(it.cat) && it.cat.includes(st.c)))))
       && (!fd || !it.date || it.date >= fd)
       && srMatch(it, toks));
-    if (!hit.length) { res.innerHTML = `<div class="empty">找不到「${esc(st.q)}」<br><span class="small">換個關鍵字，或把篩選改成全部</span></div>`; return; }
+    if (!hit.length) { res.innerHTML = `<div class="empty">找不到「${esc(st.q)}」</div>`; return; }
     const here = encodeURIComponent(urlOf());
     const row = it => {
       const cn = it.g === 'cat' || it.g === 'set' ? '' : it.cat === '*' ? '共用' : Array.isArray(it.cat) ? it.cat.map(catName).join('、') : cats.length > 1 ? catName(it.cat) : '';
