@@ -1551,30 +1551,30 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   wirePhoto(() => photo, p => { photo = p; }, () => supplyCat(f.querySelector('input[name=cat]:checked').value).icon);
   sync();
 
-  // v494 開封清單（使用者選 B）：每包開封一列「2026/11/22 開封／備註｜剩下 N 天 ›」，點了往下展開改日期、備註或刪除；按儲存才生效
+  // v516 開封清單（使用者從 pv=opn 選 C）：不用點開，每一包直接是「第 N 包 · 剩下 N 天｜刪除」小標題＋開封日期、備註兩列；
+  // 原本展開後的「完成」和頁面最下面的「儲存」重複，拿掉。按儲存才生效。
   const eOpens = opensOf(s).map(o => ({ ...o }));
-  let opOpen = -1;
-  const opHead = (o, i) => `<button type="button" class="oprow ${i === opOpen ? 'on' : ''}" data-i="${i}" data-d="${esc(o.d)}"><span class="oprt"><b>${sDate(o.d)} 開封</b>${o.note ? `<small>${esc(o.note)}</small>` : ''}</span><span class="oprv"></span>${ic('chevr', 'chevr')}</button>`;
   const drawOpens = () => {
     const box = $('#oplist'); if (!box) return;
-    box.innerHTML = eOpens.map((o, i) => opHead(o, i) + (i === opOpen ? `<div class="opexp">
-      <div class="frow daterow"><span>開封日期</span><div class="dwrap"><input type="date" name="opd" value="${esc(o.d)}" max="${today()}" aria-label="開封日期"><button type="button" class="dclr" data-clr="opd" tabindex="-1">清除</button></div></div>
-      <div class="frow"><span>備註</span><input name="opn" class="wide" value="${esc(o.note || '')}" autocomplete="off" aria-label="備註"></div>
-      <div class="opbtns"><button type="button" class="btn opdel">刪除這筆開封</button><button type="button" class="btn tint opok">完成</button></div></div>` : '')).join('');
-    const first = eOpens.map(o => o.d).filter(Boolean).sort()[0] || '';
-    el('openedAt').value = first; f.dataset.nop = eOpens.length;
+    box.innerHTML = eOpens.map((o, i) => `<div class="opc" data-i="${i}">
+      <div class="oprow ophd" data-d="${esc(o.d)}"><span class="opht"><b>第 ${i + 1} 包</b><span class="oprv"></span></span><button type="button" class="opdel" aria-label="刪除第 ${i + 1} 包">刪除</button></div>
+      <div class="frow daterow"><span>開封日期</span><div class="dwrap"><input type="date" name="opd${i}" value="${esc(o.d)}" max="${today()}" required aria-label="開封日期"><button type="button" class="dclr" data-clr="opd${i}" tabindex="-1">清除</button></div></div>
+      <div class="frow"><span>備註</span><input name="opn${i}" class="wide" value="${esc(o.note || '')}" autocomplete="off" aria-label="備註"></div></div>`).join('');
+    el('openedAt').value = eOpens.map(o => o.d).filter(Boolean).sort()[0] || ''; f.dataset.nop = eOpens.length;
     if (typeof slashDates === 'function') slashDates(box);
     updSums(f);
   };
-  const opEdited = () => { const o = eOpens[opOpen]; if (!o) return; const d = el('opd')?.value; if (d) o.d = d; o.note = (el('opn')?.value || '').trim(); };
   $('#oplist').addEventListener('click', e => {
-    const h = e.target.closest('.oprow');
-    if (h) { opEdited(); const i = +h.dataset.i; opOpen = opOpen === i ? -1 : i; drawOpens(); return; }
-    if (e.target.closest('.opok')) { opEdited(); opOpen = -1; drawOpens(); return; }
-    if (e.target.closest('.opdel')) { eOpens.splice(opOpen, 1); opOpen = -1; drawOpens(); f.dispatchEvent(new Event('input', { bubbles: true })); }
+    const d = e.target.closest('.opdel'); if (!d) return;
+    eOpens.splice(+d.closest('.opc').dataset.i, 1); drawOpens(); f.dispatchEvent(new Event('input', { bubbles: true }));
   });
-  $('#oplist').addEventListener('change', e => { if (e.target.name === 'opd' || e.target.name === 'opn') { opEdited(); const i = opOpen, h = $(`#oplist .oprow[data-i="${i}"]`); if (h && eOpens[i]) { h.outerHTML = opHead(eOpens[i], i); el('openedAt').value = eOpens.map(o => o.d).sort()[0] || ''; updSums(f); } } });
-  $('#opadd').onclick = () => { opEdited(); eOpens.push({ id: uid(), d: today(), note: '', isNew: 1 }); opOpen = eOpens.length - 1; drawOpens(); f.dispatchEvent(new Event('input', { bubbles: true })); };
+  const opEdit = e => {
+    const c = e.target.closest('.opc'), o = c && eOpens[+c.dataset.i]; if (!o) return;
+    if (/^opd\d/.test(e.target.name) && e.target.value) { o.d = e.target.value; c.querySelector('.ophd').dataset.d = o.d; el('openedAt').value = eOpens.map(x => x.d).filter(Boolean).sort()[0] || ''; updSums(f); }
+    if (/^opn\d/.test(e.target.name)) o.note = e.target.value.trim();
+  };
+  $('#oplist').addEventListener('change', opEdit); $('#oplist').addEventListener('input', opEdit);
+  $('#opadd').onclick = () => { eOpens.push({ id: uid(), d: today(), note: '', isNew: 1 }); drawOpens(); f.dispatchEvent(new Event('input', { bubbles: true })); };
   drawOpens();
 
   const collect = () => {
@@ -1633,7 +1633,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     // v217 數量或開封日期有改：記一筆異動，日曆看得到
     const diff = batchDiff(isNew ? {} : s, o), dq = Math.round(diff.reduce((t, p) => t + p.qty, 0) * 100) / 100;
     if (diff.length && (isNew || dq !== 0)) addMove(o, { kind: isNew ? 'add' : 'adjust', qty: dq, parts: diff });   // 只改效期不記（v222）
-    { opEdited(); const old = opensOf(s), list = [];
+    { const old = opensOf(s), list = [];
       for (const x of eOpens) { if (!x.d) continue; const n = { id: x.id, d: x.d, note: x.note, exp: x.exp }; if (x.isNew || !old.some(y => y.id === x.id)) { n.exp = nextOpenExp(o, list); addMove(o, { kind: 'open', date: x.d, qty: 0, oid: x.id }); } list.push(n); }
       setOpens(o, list); }
     await dbPut('supplies', o); await saveCatLow(o); await saveTagLow(o); await saveBrandLow(o); await syncTwins(o);

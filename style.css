@@ -3448,3 +3448,16 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 
 /* v516 使用者要求：「全部日期」一律靠右（紀錄各分頁、檢查報告、搜尋）；指定區間中間的「到」改成「～」 */
 .srfilt .fpill.fright { margin-left: auto; }
+
+/* v516 開封清單 C（使用者從 pv=opn 選定）：每包一塊，小標題「第 N 包 · 剩下 N 天｜刪除」＋開封日期、備註；
+   刪除和清除同一個最右小欄（72px）、置中對齊；包和包之間一條線 */
+#optopen .opc + .opc { border-top: 1px solid var(--line); }
+#optopen .oprow.ophd { display: grid; grid-template-columns: minmax(0, 1fr) 72px; align-items: center; min-height: 44px; padding: 8px 0 0; margin: 0; width: 100%; background: none; }
+#optopen .ophd .opht { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#optopen .ophd b { font-weight: 500; -webkit-text-stroke-width: var(--fwb); font-size: 16px; }
+#optopen .ophd .oprv { color: var(--text-2); font-size: 15px; }
+#optopen .ophd .oprv:not(:empty)::before { content: ' · '; }
+#optopen .ophd .opdel { border: 0; background: none; color: var(--critical); font: inherit; font-size: 15px; height: 44px; padding: 0; margin: 0; text-align: center; cursor: pointer; }
+#optopen .opc > .frow { border-top: 1px solid var(--line); }
+#optopen .opc > .frow.daterow { border-top: 0; }
+#optopen #oplist:not(:empty) + .opadd { border-top: 1px solid var(--line); }
