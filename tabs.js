@@ -266,10 +266,10 @@ async function tabCalendar(ctx, q) {
   const dx = byDay[sel] || { r: [], e: [] };
   const dayList = dayRows(sel);
   const monthEvents = !cc.month ? [] : ctx.events.filter(e => showG(evCalG(e))).filter(e => e.date.startsWith(month) || (e.isRange && e.date <= `${month}-31` && (e.endDate || t) >= `${month}-01`));
-  // 預覽 pv=fix 第 4 項（v527 重新設計）：本月事件＝這個月日曆上所有圓點的內容，依日期分段，每一列和點那一天看到的完全一樣
-  // （報告直接打開那份報告、紀錄打開紀錄、預定有「已完成」）；正式 App 沒有 pvFix，照舊只列紀錄
+  // v528 本月事件＝這個月日曆上所有圓點的內容，依日期分段，每一列和點那一天看到的完全一樣
+  // （報告直接打開那份報告、紀錄打開紀錄、預定有「已完成」）；圖例放在日曆正下方
   const monthAll = monthEvents.map(e => ({ d: e.date, h: withChip(eventRowMini(e), e.catId, e) }));
-  const pv4 = cc.month && typeof pvFix === 'function' && pvFix(4);
+  const pv4 = cc.month;
   let monthHTML = '', monthN = monthAll.length;
   if (pv4) {
     monthN = 0;
@@ -312,11 +312,11 @@ async function tabCalendar(ctx, q) {
         <div class="grid7">${cells}</div>
         ${month !== t.slice(0, 7) ? `<div style="text-align:center;margin-top:8px"><a href="${catURL(id, { tab: 'calendar' })}">回到今天</a></div>` : ''}
       </div>
-      ${pv4 ? `${edLegend}<div class="muted small callegend lg-${cc.lgStyle === 'center4' ? 'center4' : 'grid4'}" style="--lggap:${typeof lgGapOf === 'function' ? lgGapOf(cc) : 14}px;--lgcols:${cc.lgCols === 3 ? 3 : 4}">${legend}</div>` : ''}
+      ${`${edLegend}<div class="muted small callegend lg-${cc.lgStyle === 'center4' ? 'center4' : 'grid4'}" style="--lggap:${typeof lgGapOf === 'function' ? lgGapOf(cc) : 14}px;--lgcols:${cc.lgCols === 3 ? 3 : 4}">${legend}</div>`}
       <div class="logdate">${fmtDate(sel)}</div>
       ${dayList ? `<div class="card ovlist">${dayList}</div>` : '<div class="card ovline ovlist">這天沒有紀錄</div>'}
-      ${edMonth}${cc.month ? `<div class="logdate">本月事件（${monthN}）</div>${monthN ? `<div class="card ovlist${pv4 ? ' mlist' : ''}">${pv4 ? monthHTML : monthAll.map(x => x.h).join('')}</div>` : '<div class="card ovline ovlist">這個月沒有紀錄</div>'}` : ''}
-      ${pv4 ? '' : `${edLegend}<div class="muted small callegend lg-${cc.lgStyle === 'center4' ? 'center4' : 'grid4'}" style="--lggap:${typeof lgGapOf === 'function' ? lgGapOf(cc) : 14}px;--lgcols:${cc.lgCols === 3 ? 3 : 4}">${legend}</div>`}${edit ? '<button type="button" class="ceReset" id="ceReset">恢復預設</button>' : ''}`,
+      ${edMonth}${cc.month ? `<div class="logdate">本月事件（${monthN}）</div>${monthN ? `<div class="card ovlist mlist">${monthHTML}</div>` : '<div class="card ovline ovlist">這個月沒有紀錄</div>'}` : ''}
+      ${edit ? '<button type="button" class="ceReset" id="ceReset">恢復預設</button>' : ''}`,
     after() {
       lgCenter($('.callegend'));
       document.fonts?.ready?.then(() => lgCenter($('.callegend')));
