@@ -39,7 +39,7 @@
   await dbPut('events', { id: 'w3', catId: 'c2', type: 'weight', date: D(0), time: '09:15', title: '', tags: [], note: '', value: 4.2 });
   await dbPut('events', { id: 'v2', catId: 'c2', type: 'visit', date: D(-4), time: '19:30', clinic: '成功動物醫院', title: '健康檢查', tags: [], note: '' });
   await E('dw', 'deworm', D(-20), { time: '10:00', vaxItem: 'dewormOut', route: '點在皮膚上', nextDate: D(10) });
-  await dbPut('supplies', { id: 'k1', name: '室內成貓配方', brand: 'Orijen', cat: 'dry', mode: 'stock', stock: 2, unit: '包', lowAt: 1, lowBy: 'item', spec: 1.8, specUnit: 'kg', moves: [{ id: 'mv1', date: D(-1), time: '10:00', kind: 'use', qty: 1, parts: [] }] });
+  await dbPut('supplies', { id: 'k1', name: '室內成貓配方', brand: 'Orijen', cat: 'dry', mode: 'stock', stock: 2, unit: '包', lowAt: 1, lowBy: 'item', spec: 1.8, specUnit: 'kg', openedAt: D(-15), opens: [{ id: 'op1', d: D(-15), note: '放冰箱上層' }, { id: 'op2', d: D(-4) }], moves: [{ id: 'mv1', date: D(-1), time: '10:00', kind: 'use', qty: 1, parts: [] }] });
   await dbPut('supplies', { id: 'k2', name: '雞肉主食罐', brand: 'Ziwi', cat: 'can', mode: 'stock', stock: 12, unit: '罐', lowAt: 6, lowBy: 'item', spec: 85, specUnit: 'g' });
   await dbPut('supplies', { id: 'k3', name: '豆腐砂 原味', brand: 'Pidan', cat: 'litter', mode: 'stock', stock: 1, unit: '包', lowAt: 2, lowBy: 'item' });
   await dbPut('supplies', { id: 'c1x', name: '飲水機濾心', icon: 'filter', mode: 'cycle', cycleDays: 30, lastDone: D(-34) });

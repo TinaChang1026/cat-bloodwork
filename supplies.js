@@ -53,6 +53,34 @@ const catOpenPeriod = k => { const c = supplyCat(k); return c.od > 0 ? { n: c.od
 const openPeriod = s => numOf(s.openDays) > 0 ? { n: +s.openDays, u: s.openUnit === 'm' ? 'm' : 'd', own: true } : catOpenPeriod(s.cat);
 const periodEnd = (from, p) => p.u === 'm' ? addMonths(from, p.n) : addDays(from, p.n);
 const openDue = s => { const p = s.openedAt && openPeriod(s); return p ? periodEnd(s.openedAt, p) : ''; };
+// v494 開封可以有好幾筆（使用者要求）：s.opens = [{ id, d 開封日, note 備註, exp 開封的那批效期 }]，依開封日排序；
+// s.openedAt／openedExp 一律同步成最早那一筆（舊資料只有這兩個欄位，當成一筆；提醒、篩選照舊用 openedAt）
+const opensOf = s => !s || !s.openedAt ? [] : Array.isArray(s.opens) && s.opens.some(o => o && o.d) ? s.opens.filter(o => o && o.d)
+  : [{ id: 'o-' + s.openedAt, d: s.openedAt, ...(s.openedExp != null ? { exp: s.openedExp } : {}) }];
+function setOpens(s, list) {
+  list = list.filter(o => o && o.d).map(o => ({ id: o.id || uid(), d: o.d, ...(o.note ? { note: o.note } : {}), ...(o.exp != null ? { exp: o.exp } : {}) }))
+    .sort((a, b) => a.d.localeCompare(b.d));
+  if (list.length) { s.opens = list; s.openedAt = list[0].d; if (list[0].exp != null) s.openedExp = list[0].exp; else delete s.openedExp; }
+  else { delete s.opens; s.openedAt = ''; delete s.openedExp; }
+}
+// 新開的這一包是哪一批：效期最早、還有沒開封的那一批
+function nextOpenExp(s, list) {
+  for (const b of batchesOf(s)) { const used = list.filter(o => (o.exp || '') === (b.expiry || '')).length; if (b.qty > used) return b.expiry || ''; }
+  return batchesOf(s)[0]?.expiry || '';
+}
+// 剩下幾天（沒有開封後效期就寫已開封幾天）
+function openLeftTxt(s, o) {
+  const p = openPeriod(s); if (!p) return `已開封 ${daysBetween(o.d, today()) + 1} 天`;
+  const n = daysBetween(today(), periodEnd(o.d, p));
+  return n < 0 ? `已超過 ${-n} 天` : n === 0 ? '今天要用完' : `剩下 ${n} 天`;
+}
+// 庫存列表：同樣到期日的合併一行，不同的分開（使用者 v494 指定）
+function openGroups(s) {
+  const p = openPeriod(s), m = new Map();
+  for (const o of opensOf(s)) { const k = p ? periodEnd(o.d, p) : o.d, g = m.get(k) || { k, n: 0, o }; g.n++; m.set(k, g); }
+  return [...m.values()].sort((a, b) => a.k.localeCompare(b.k));
+}
+const openMD = d => d === today() ? '今天' : d.slice(0, 4) !== today().slice(0, 4) ? sDate(d) : sDate(d).slice(5);
 async function loadSupCats() {
   SUPPLY_CATS = validSupCats(await dbGet('kv', 'supCats').catch(() => null)) || BASE_CATS.map(c => withOpenDef({ ...c }));
   const sp = SUPPLY_CATS.find(c => c.k === 'supplement'); if (sp && sp.unit === '瓶') sp.unit = '盒';   // v191 保健品預設單位瓶→盒（只影響之後新增的）
@@ -395,8 +423,12 @@ function undoMove(s, m) {
     }
     setBatches(s, list);
   }
-  if (m.kind === 'open' && s.openedAt === m.date) { s.openedAt = m.prevOpen || ''; if (m.prevExp != null) s.openedExp = m.prevExp; else delete s.openedExp; }
-  if (m.open && !s.openedAt) { s.openedAt = m.open; if (m.openExp != null) s.openedExp = m.openExp; }   // 用完的是開封的那份：改回開封中
+  if (m.kind === 'open') {
+    const list = opensOf(s);
+    if (m.oid) { if (list.some(o => o.id === m.oid)) setOpens(s, list.filter(o => o.id !== m.oid)); }
+    else { const i = list.findIndex(o => o.d === m.date); if (i >= 0) { list.splice(i, 1); if (m.prevOpen && !list.some(o => o.d === m.prevOpen)) list.push({ d: m.prevOpen, exp: m.prevExp }); setOpens(s, list); } }   // v494 以前的紀錄
+  }
+  if (m.open) { const list = opensOf(s); if (m.oid ? !list.some(o => o.id === m.oid) : !list.length) setOpens(s, [...list, { id: m.oid, d: m.open, exp: m.openExp, note: m.openNote }]); }   // 用完的是開封的那份：改回開封中
   if (m.kind === 'restock' && s.buys) { const i = s.buys.map(b => b.at === m.date && numOf(b.qty) === m.qty).lastIndexOf(true); if (i >= 0) s.buys = s.buys.filter((_, j) => j !== i); }
   s.moves = (s.moves || []).filter(x => x.id !== m.id);
 }
@@ -543,10 +575,10 @@ function stockRow(s, catsById, ttot = {}, btot = {}) {
     forCats.length ? forCats.map(esc).join('、') : '',
     lowByOf(s) === 'item' && s.lowAt != null && stock != null && !st.some(x => x.icon === 'warn') ? `補貨門檻 ${fmtNum(s.lowAt)}` : '',
   ].filter(Boolean).map(x => `<span class="mseg">${x}</span>`).join(' · ');   // v489 每一段不從中間斷開
-  const opened = s.openedAt && !isDone(s) ? `已開封 ${daysBetween(s.openedAt, today()) + 1} 天` : '';   // v489 已開封放第二行（使用者要求）
+  const opened = isDone(s) ? '' : openGroups(s).map(g => `<div class="muted small">開封中 ${fmtNum(g.n)} ${esc(unit)} · ${openLeftTxt(s, g.o)}</div>`).join('');   // v489 已開封放第二行；v494 每種到期日一行
   return `<div class="sup srow stk scard ${isDone(s) ? 'done' : ''}" data-id="${s.id}">
     <a class="supmain" href="#/supply/${s.id}/edit">${supIcon(s)}
-      <div class="supname">${(s.brand || '').trim() ? `<div class="sbrand">${esc(s.brand.trim())}</div>` : ''}<b>${esc((s.brand || '').trim() ? (s.name || '') : supName(s))}</b>${meta ? `<div class="muted small">${meta}</div>` : ''}${opened ? `<div class="muted small">${opened}</div>` : ''}
+      <div class="supname">${(s.brand || '').trim() ? `<div class="sbrand">${esc(s.brand.trim())}</div>` : ''}<b>${esc((s.brand || '').trim() ? (s.name || '') : supName(s))}</b>${meta ? `<div class="muted small">${meta}</div>` : ''}${opened}
         ${st.length ? `<div class="sbad">${badgesHTML(st)}</div>` : ''}
       </div></a>
     ${stock != null ? `<div class="sqty" aria-label="庫存"><b>${fmtNum(stock)}</b><span>${esc(unit)}</span></div>
@@ -696,7 +728,7 @@ async function viewSupplies(q) {
       await lowToast(s, { catLow, tagLow, brandLow });
       const y = window.scrollY; await viewSupplies(q); window.scrollTo(0, y); return;
     }
-    if (act === 'open') { addMove(s, { kind: 'open', qty: 0, prevOpen: s.openedAt || '', prevExp: s.openedExp }); s.openedAt = today(); s.openedExp = batchesOf(s)[0]?.expiry || ''; toast('已記錄開封日期'); }
+    if (act === 'open') { const list = opensOf(s), o = { id: uid(), d: today(), exp: nextOpenExp(s, list) }; addMove(s, { kind: 'open', qty: 0, oid: o.id }); setOpens(s, [...list, o]); toast('已記錄開封日期'); }
     await dbPut('supplies', s);
     const y = window.scrollY; await viewSupplies(q); window.scrollTo(0, y);
   });
@@ -705,8 +737,9 @@ async function viewSupplies(q) {
 /* v217 日曆點一筆物品異動：看內容、刪除記錯的（庫存改回去） */
 function openMoveSheet(s, m, after) {
   const unit = s.unit || supplyCat(s.cat).unit;
-  const undoTxt = m.kind === 'open' ? (s.openedAt === m.date ? `開封日期會改回${m.prevOpen ? ' ' + sDate(m.prevOpen) : '沒有開封'}。` : '目前的開封日期不是這一天，只刪除這筆紀錄。')
-    : m.qty < 0 ? `刪除後，庫存會加回 ${fmtNum(-m.qty)} ${unit}${m.open && !s.openedAt ? '，並改回開封中' : ''}`
+  const ops = opensOf(s);
+  const undoTxt = m.kind === 'open' ? ((m.oid ? ops.some(o => o.id === m.oid) : ops.some(o => o.d === m.date)) ? '刪除後，這一包會改回沒開封。' : '這一包已經不是開封中，只刪除這筆紀錄。')
+    : m.qty < 0 ? `刪除後，庫存會加回 ${fmtNum(-m.qty)} ${unit}${m.open && (m.oid ? !ops.some(o => o.id === m.oid) : !ops.length) ? '，並改回開封中' : ''}`
     : m.qty > 0 ? `刪除後，庫存會扣回 ${fmtNum(m.qty)} ${unit}` : '刪除後，各批效期會改回原本的';
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
@@ -737,29 +770,33 @@ function openMoveSheet(s, m, after) {
 /* v217「用掉 1」先問：開封了（記開封日期，數量不變）還是用完了（數量 −1）。
    有開封日期時，用完的是開封的那一份：從開封時那批扣、清除開封日期，還有剩再問要不要開下一個（v192）。 */
 function openUseSheet(s, after, lows = {}) {
-  const unit = s.unit || supplyCat(s.cat).unit, opened = !!s.openedAt;
+  const unit = s.unit || supplyCat(s.cat).unit, ops = opensOf(s), opened = ops.length > 0;
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
-  const n0 = numOf(s.stock) || 0, n1 = Math.max(0, n0 - 1), brand = (s.brand || '').trim();
-  const meta = [specTxt(s), opened ? `${sDate(s.openedAt)} 開封` : ''].filter(Boolean).join(' · ');
+  const n0 = numOf(s.stock) || 0, n1 = Math.max(0, n0 - 1), brand = (s.brand || '').trim(), full = opened && ops.length >= n0;
+  const meta = [specTxt(s), opened ? `開封中 ${ops.length} ${unit}` : ''].filter(Boolean).join(' · ');
+  const usev = `<span class="usv">${fmtNum(n0)} → <b>${fmtNum(n1)}</b> ${esc(unit)}</span>`;
+  // v494 開封可以有好幾筆（使用者選 A）：每一包開封各一個「用完：11/22 開的」，下面寫備註和剩下幾天；備註記在新開的那一包
   // v376 重新設計：上方物品資訊＋目前數量，日期一列，兩個選項像 iPhone 清單（圖示、說明、數量變化）
   ov.innerHTML = `<form class="sheet rstock usesheet" role="dialog" aria-label="使用 1"><div class="grab"></div>
     <div class="ushd">${supIcon(s)}
       <div class="usnm">${brand ? `<div class="sbrand">${esc(brand)}</div>` : ''}<b>${esc(brand ? (s.name || '') : supName(s))}</b>${meta ? `<div class="muted small">${esc(meta)}</div>` : ''}</div>
       <div class="sqty"><b>${fmtNum(n0)}</b><span>${esc(unit)}</span></div>
     </div>
-    <div class="uslist"><label class="usdate"><span>日期</span><input type="date" name="d" value="${today()}" required></label></div>
+    <div class="uslist"><label class="usdate"><span>日期</span><input type="date" name="d" value="${today()}" required></label>
+      <label class="usdate"><span>備註</span><input name="note" autocomplete="off" aria-label="備註"></label></div>
     <div class="ushint">這次是</div>
     <div class="uslist usechoice">
-      <button type="button" data-a="open"><span class="usic">${ic('box')}</span><span class="ust"><b>${opened ? '開封新品' : '開封了'}</b><small>${opened ? '開封日期改成這一天' : '記錄開封日期'}</small></span><span class="usv">數量不變</span></button>
-      <button type="button" data-a="use"><span class="usic">${ic('check')}</span><span class="ust"><b>已用完</b><small>${opened ? '開封的那一份用完' : '用掉 1 ' + esc(unit)}</small></span><span class="usv">${fmtNum(n0)} → <b>${fmtNum(n1)}</b> ${esc(unit)}</span></button>
+      <button type="button" data-a="open" ${full ? 'data-full="1"' : ''}><span class="usic">${ic('box')}</span><span class="ust"><b>${opened ? '開封新品' : '開封了'}</b><small>${full ? '沒有還沒開的了' : opened ? '再開一包，開著的保留' : '記錄開封日期'}</small></span><span class="usv">數量不變</span></button>
+      ${opened ? ops.map(o => `<button type="button" data-a="use" data-oid="${esc(o.id)}"><span class="usic">${ic('check')}</span><span class="ust"><b>用完：${o.d === today() ? '今天' : openMD(o.d) + ' '}開的</b><small>${o.note ? esc(o.note) + ' · ' : ''}${openLeftTxt(s, o)}</small></span>${usev}</button>`).join('')
+        : `<button type="button" data-a="use"><span class="usic">${ic('check')}</span><span class="ust"><b>已用完</b><small>用掉 1 ${esc(unit)}</small></span>${usev}</button>`}
     </div>
     ${cbarHTML(null)}
   </form>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
   const f = ov.querySelector('form'), el = n => f.elements.namedItem(n), close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
-  const sync = () => { $$('.dclr', f).forEach(b => { b.hidden = !el(b.dataset.clr).value; }); $$('.usechoice button', f).forEach(b => { b.disabled = !el('d').value; }); };
+  const sync = () => { $$('.dclr', f).forEach(b => { b.hidden = !el(b.dataset.clr).value; }); $$('.usechoice button', f).forEach(b => { b.disabled = !el('d').value || !!b.dataset.full; }); };
   $$('.dclr', f).forEach(b => b.onclick = () => { el(b.dataset.clr).value = ''; sync(); });
   f.addEventListener('input', sync); f.addEventListener('change', sync); sync();
   f.onsubmit = e => e.preventDefault();
@@ -772,23 +809,27 @@ function openUseSheet(s, after, lows = {}) {
     busy = true;
     const cur = await dbGet('supplies', s.id);
     if (!cur) return close();
-    const wasOpen = !!cur.openedAt;
+    const list = opensOf(cur), note = el('note').value.trim(), o = b.dataset.oid ? list.find(x => x.id === b.dataset.oid) : null;
+    let askNext = false;
     if (b.dataset.a === 'open') {
-      addMove(cur, { kind: 'open', date: d, qty: 0, prevOpen: cur.openedAt || '', prevExp: cur.openedExp });
-      cur.openedAt = d; cur.openedExp = batchesOf(cur)[0]?.expiry || '';
+      if (list.length >= (numOf(cur.stock) || 0)) { busy = false; return toast('沒有還沒開的了'); }
+      const n = { id: uid(), d, note, exp: nextOpenExp(cur, list) };
+      addMove(cur, { kind: 'open', date: d, qty: 0, oid: n.id });
+      setOpens(cur, [...list, n]);
       await dbPut('supplies', cur); toast(`已記錄開封日期 ${sDate(d)}`);
     } else {
       if (!(numOf(cur.stock) > 0)) { busy = false; return toast('已經沒有庫存了'); }
-      const parts = takeParts(cur, 1, wasOpen ? (cur.openedExp ?? null) : null);
-      addMove(cur, { kind: 'use', date: d, qty: -1, parts, ...(wasOpen ? { open: cur.openedAt, openExp: cur.openedExp } : {}) });
-      if (wasOpen) { cur.openedAt = ''; delete cur.openedExp; }
+      const parts = takeParts(cur, 1, o ? (o.exp ?? null) : null);
+      addMove(cur, { kind: 'use', date: d, qty: -1, parts, ...(note ? { note } : {}), ...(o ? { open: o.d, openExp: o.exp, openNote: o.note, oid: o.id } : {}) });
+      if (o) setOpens(cur, list.filter(x => x !== o));
+      askNext = !!o && cur.stock > 0 && !opensOf(cur).length;   // 開著的都用完了才問要不要開下一包
       await dbPut('supplies', cur);
-      if (!(wasOpen && cur.stock > 0)) toast(cur.stock > 0 ? `已使用 1 ${unit}，還剩 ${fmtNum(cur.stock)}` : `${supName(cur)} 已用完`);
+      if (!askNext) toast(cur.stock > 0 ? `已使用 1 ${unit}，還剩 ${fmtNum(cur.stock)}` : `${supName(cur)} 已用完`);
       await lowToast(cur, lows);
     }
     close();
     if (after) { const y = window.scrollY; await after(); window.scrollTo(0, y); }
-    if (b.dataset.a === 'use' && wasOpen && cur.stock > 0) openNextOpen(cur, after);
+    if (askNext) openNextOpen(cur, after);
   });
 }
 // 用掉之後合計不足的提示（類別、標籤、品牌）
@@ -832,8 +873,9 @@ function openNextOpen(s, after) {
     const d = el('openedAt').value; if (!d) return;
     const cur = await dbGet('supplies', s.id);
     if (!cur) return close();
-    addMove(cur, { kind: 'open', date: d, qty: 0, prevOpen: cur.openedAt || '', prevExp: cur.openedExp });
-    cur.openedAt = d; cur.openedExp = batchesOf(cur)[0]?.expiry || '';
+    const list = opensOf(cur), n = { id: uid(), d, exp: nextOpenExp(cur, list) };
+    addMove(cur, { kind: 'open', date: d, qty: 0, oid: n.id });
+    setOpens(cur, [...list, n]);
     await dbPut('supplies', cur);
     toast('已記錄開封日期');
     close();
@@ -1092,9 +1134,10 @@ function updSums(f) {
   if ($('#sum-exp')) {
     const ck = f.querySelector('input[name=cat]:checked')?.value, own = numOf(v('openDays')), cp = catOpenPeriod(ck);
     const p = own > 0 ? { n: own, u: v('openUnit') === 'm' ? 'm' : 'd' } : cp;
-    const x = expCalc('', v('openedAt'), p);
-    put('sum-exp', x ? `開封後 ${sDate(x[0])} 前用完` : v('openedAt') ? `開封 ${sDate(v('openedAt'))}` : p ? `開封後 ${periodTxt(p)}` : '未設定');
-    $('#expcalc').innerHTML = x ? `開封後要在 <b>${sDate(x[0])}</b> 前用完（${dueTxt(x[0])}）` : '';
+    const x = expCalc('', v('openedAt'), p), nOp = +(f.dataset.nop || 0), u = v('unit');
+    put('sum-exp', nOp > 1 ? `開封中 ${nOp} ${u}${x ? ` · 最早 ${sDate(x[0])} 前用完` : ''}` : x ? `開封後 ${sDate(x[0])} 前用完` : v('openedAt') ? `開封 ${sDate(v('openedAt'))}` : p ? `開封後 ${periodTxt(p)}` : '未設定');
+    $('#expcalc').innerHTML = x && nOp < 2 ? `開封後要在 <b>${sDate(x[0])}</b> 前用完（${dueTxt(x[0])}）` : '';
+    $$('#oplist .oprow', f).forEach(b => { const o = { d: b.dataset.d }, e = b.querySelector('.oprv'); if (e) e.textContent = !p ? `已開封 ${daysBetween(o.d, today()) + 1} 天` : (n => n < 0 ? `已超過 ${-n} 天` : n === 0 ? '今天要用完' : `剩下 ${n} 天`)(daysBetween(today(), periodEnd(o.d, p))); });
   }
   if ($('#sum-buy')) {
     const price = numOf(v('price')), qty = numOf(v('qtyBought')), u = v('unit');
@@ -1251,7 +1294,8 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
 
     <div class="flabel">選填</div>
     <details class="card opt" id="optopen" ${canOpenCat(s.cat) || s.openedAt || s.openDays ? '' : 'hidden'}><summary><span class="sumt">${ic('calendar')} 開封效期</span><small id="sum-exp"></small></summary>
-      ${dateRow('開封日期', 'openedAt', s.openedAt)}
+      <input type="hidden" name="openedAt" value="${esc(s.openedAt || '')}"><div id="oplist"></div>
+      <button type="button" class="linkbtn opadd" id="opadd">${ic('plus')} 記錄開封</button>
       <div class="frow"><span>開封後效期</span><span class="odset">${stepperHTML('openDays', odInit ? fmtNum(odInit.n) : '', '', { label: '開封後效期', ph: '未設定', fixed: 1 })}
         <select name="openUnit" class="odunit" aria-label="單位"><option value="d">天</option><option value="m" ${odInit && odInit.u === 'm' ? 'selected' : ''}>個月</option></select></span></div>
       <div class="preview" id="expcalc"></div>
@@ -1487,6 +1531,32 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   wirePhoto(() => photo, p => { photo = p; }, () => supplyCat(f.querySelector('input[name=cat]:checked').value).icon);
   sync();
 
+  // v494 開封清單（使用者選 B）：每包開封一列「2026/11/22 開封／備註｜剩下 N 天 ›」，點了往下展開改日期、備註或刪除；按儲存才生效
+  const eOpens = opensOf(s).map(o => ({ ...o }));
+  let opOpen = -1;
+  const opHead = (o, i) => `<button type="button" class="oprow ${i === opOpen ? 'on' : ''}" data-i="${i}" data-d="${esc(o.d)}"><span class="oprt"><b>${sDate(o.d)} 開封</b>${o.note ? `<small>${esc(o.note)}</small>` : ''}</span><span class="oprv"></span>${ic('chevr', 'chevr')}</button>`;
+  const drawOpens = () => {
+    const box = $('#oplist'); if (!box) return;
+    box.innerHTML = eOpens.map((o, i) => opHead(o, i) + (i === opOpen ? `<div class="opexp">
+      <div class="frow daterow"><span>開封日期</span><div class="dwrap"><input type="date" name="opd" value="${esc(o.d)}" max="${today()}" aria-label="開封日期"></div></div>
+      <div class="frow"><span>備註</span><input name="opn" class="wide" value="${esc(o.note || '')}" autocomplete="off" aria-label="備註"></div>
+      <div class="opbtns"><button type="button" class="btn opdel">刪除這筆開封</button><button type="button" class="btn tint opok">完成</button></div></div>` : '')).join('');
+    const first = eOpens.map(o => o.d).filter(Boolean).sort()[0] || '';
+    el('openedAt').value = first; f.dataset.nop = eOpens.length;
+    if (typeof slashDates === 'function') slashDates(box);
+    updSums(f);
+  };
+  const opEdited = () => { const o = eOpens[opOpen]; if (!o) return; const d = el('opd')?.value; if (d) o.d = d; o.note = (el('opn')?.value || '').trim(); };
+  $('#oplist').addEventListener('click', e => {
+    const h = e.target.closest('.oprow');
+    if (h) { opEdited(); const i = +h.dataset.i; opOpen = opOpen === i ? -1 : i; drawOpens(); return; }
+    if (e.target.closest('.opok')) { opEdited(); opOpen = -1; drawOpens(); return; }
+    if (e.target.closest('.opdel')) { eOpens.splice(opOpen, 1); opOpen = -1; drawOpens(); f.dispatchEvent(new Event('input', { bubbles: true })); }
+  });
+  $('#oplist').addEventListener('change', e => { if (e.target.name === 'opd' || e.target.name === 'opn') { opEdited(); const i = opOpen, h = $(`#oplist .oprow[data-i="${i}"]`); if (h && eOpens[i]) { h.outerHTML = opHead(eOpens[i], i); el('openedAt').value = eOpens.map(o => o.d).sort()[0] || ''; updSums(f); } } });
+  $('#opadd').onclick = () => { opEdited(); eOpens.push({ id: uid(), d: today(), note: '', isNew: 1 }); opOpen = eOpens.length - 1; drawOpens(); f.dispatchEvent(new Event('input', { bubbles: true })); };
+  drawOpens();
+
   const collect = () => {
     const fd = new FormData(f), o = { ...s }, str = k => String(fd.get(k) || '').trim();
     for (const k of ['cat', 'unit', 'date', 'store', 'expiry', 'openedAt', 'note']) o[k] = str(k);
@@ -1543,8 +1613,9 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     // v217 數量或開封日期有改：記一筆異動，日曆看得到
     const diff = batchDiff(isNew ? {} : s, o), dq = Math.round(diff.reduce((t, p) => t + p.qty, 0) * 100) / 100;
     if (diff.length && (isNew || dq !== 0)) addMove(o, { kind: isNew ? 'add' : 'adjust', qty: dq, parts: diff });   // 只改效期不記（v222）
-    if (o.openedAt && o.openedAt !== (s.openedAt || '')) { addMove(o, { kind: 'open', date: o.openedAt, qty: 0, prevOpen: s.openedAt || '', prevExp: s.openedExp }); o.openedExp = batchesOf(o)[0]?.expiry || ''; }
-    if (!o.openedAt) delete o.openedExp;
+    { opEdited(); const old = opensOf(s), list = [];
+      for (const x of eOpens) { if (!x.d) continue; const n = { id: x.id, d: x.d, note: x.note, exp: x.exp }; if (x.isNew || !old.some(y => y.id === x.id)) { n.exp = nextOpenExp(o, list); addMove(o, { kind: 'open', date: x.d, qty: 0, oid: x.id }); } list.push(n); }
+      setOpens(o, list); }
     await dbPut('supplies', o); await saveCatLow(o); await saveTagLow(o); await saveBrandLow(o); await syncTwins(o);
     if (isNew) { try { localStorage.setItem('catlab-lastsupcat', JSON.stringify({ k: o.cat, at: Date.now() })); } catch (e) {} }
     const ld = await getLowDef(), nd = { lowBy: o.lowBy, lowAt: o.lowAt ?? null };
