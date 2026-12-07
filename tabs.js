@@ -259,6 +259,21 @@ async function tabCalendar(ctx, q) {
     + (showG('item') ? mvBy[sel] || [] : []).sort((a, b) => (a.m.time || '').localeCompare(b.m.time || '')).map(({ s, m }) => `<button type="button" class="evrow mvrow" data-mv="${s.id}|${m.id}"><span class="evi">${icOf(supplyCat(s.cat).icon)}</span>
         <div style="flex:1"><b>${esc(supName(s))}</b><div class="muted">${esc(moveTxt(m, s.unit || supplyCat(s.cat).unit))}${m.time && m.date === today() ? ' · ' + m.time : ''}</div></div>${ic('chevr', 'ic-s chevr')}</button>`).join('');
   const monthEvents = !cc.month ? [] : ctx.events.filter(e => showG(evCalG(e))).filter(e => e.date.startsWith(month) || (e.isRange && e.date <= `${month}-31` && (e.endDate || t) >= `${month}-01`));
+  // 預覽 pv=fix 第 4 項：本月事件也列出檢查報告與預定事項（日曆上有圓點的都列出來）；正式 App 沒有 pvFix，照舊只列紀錄
+  const monthAll = monthEvents.map(e => ({ d: e.date, h: withChip(eventRowMini(e), e.catId, e) }));
+  if (cc.month && typeof pvFix === 'function' && pvFix(4)) {
+    const prow = (d, icon, ttl, chip, sub) => ({ d, h: `<a class="evrow" href="${catURL(id, { tab: 'calendar', month, day: d })}"><span class="evi">${icon}</span><div style="flex:1"><div class="vttl"><b>${ttl}</b>${chip}</div><div class="muted">${fmtMD(d)}${sub ? ' · ' + sub : ''}</div></div></a>` });
+    if (showG('med')) ctx.reports.filter(r => (r.date || '').startsWith(month)).forEach(r => monthAll.push(prow(r.date, icOf(repKind(r).icon), esc(repTitle(r)), chipFor(r.catId), esc(clinicOf(r)))));
+    if (showG('plan')) {
+      const inM = o => Object.entries(o).filter(([d]) => d.startsWith(month));
+      inM(dueBy).forEach(([d, l]) => l.forEach(c => monthAll.push(prow(d, ic('clock'), '建議血檢日', chipFor(c.id), ''))));
+      inM(ckBy).forEach(([d, l]) => l.forEach(c => monthAll.push(prow(d, ic('stetho'), '預定：定期健康檢查', chipFor(c.id), ''))));
+      inM(remBy).forEach(([d, l]) => l.forEach(({ c, r }) => monthAll.push(prow(d, ic('bell'), '預定：' + esc(r.name), chipFor(c.id), '自訂提醒'))));
+      inM(vxBy).forEach(([d, l]) => l.forEach(x => monthAll.push(prow(d, ic('bell'), '預定：' + esc(x.label), chipFor(x.e.catId), ''))));
+      inM(careBy).forEach(([d, l]) => l.forEach(c => monthAll.push(prow(d, icOf(c.icon || 'cycle'), '預定：' + esc(c.name), !allCats ? '' : !(c.catIds || []).length || c.catIds.length >= allCats.length ? '<span class="ctag sh">共用</span>' : c.catIds.map(chipFor).join(''), '定期事項'))));
+    }
+    monthAll.sort((x, y) => x.d.localeCompare(y.d));
+  }
   const legend = !cc.legend || cc.mark === 'icon' ? '' : CAL_GROUPS.filter(c => showG(c.k) && (c.k !== 'item' || Object.keys(mvBy).some(d => d.startsWith(month))))
     .map(c => `<span class="lg"><i class="cd d-${c.k}"></i>${c.s}</span>`).join('')
     + (monthEvents.some(e => e.isRange) ? '<span class="lg">▁ 期間進行中</span>' : '');
@@ -293,7 +308,7 @@ async function tabCalendar(ctx, q) {
       </div>
       <div class="logdate">${fmtDate(sel)}</div>
       ${dayList ? `<div class="card ovlist">${dayList}</div>` : '<div class="card ovline ovlist">這天沒有紀錄</div>'}
-      ${edMonth}${cc.month ? `<div class="logdate">本月事件（${monthEvents.length}）</div>${monthEvents.length ? `<div class="card ovlist">${monthEvents.map(e => withChip(eventRowMini(e), e.catId, e)).join('')}</div>` : '<div class="card ovline ovlist">這個月沒有紀錄</div>'}` : ''}
+      ${edMonth}${cc.month ? `<div class="logdate">本月事件（${monthAll.length}）</div>${monthAll.length ? `<div class="card ovlist">${monthAll.map(x => x.h).join('')}</div>` : '<div class="card ovline ovlist">這個月沒有紀錄</div>'}` : ''}
       ${edLegend}<div class="muted small callegend lg-${cc.lgStyle === 'center4' ? 'center4' : 'grid4'}" style="--lggap:${typeof lgGapOf === 'function' ? lgGapOf(cc) : 14}px;--lgcols:${cc.lgCols === 3 ? 3 : 4}">${legend}</div>${edit ? '<button type="button" class="ceReset" id="ceReset">恢復預設</button>' : ''}`,
     after() {
       lgCenter($('.callegend'));

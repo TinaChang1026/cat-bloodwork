@@ -29,7 +29,12 @@ async function viewHome(q = new URLSearchParams()) {
   const dbxMsg = !dbx.refresh ? '' : dbx.error ? (/授權/.test(dbx.error) ? '授權已失效，請重新連結' : '上次備份失敗') : dbx.notice ? '資料變少了，已另外保留一份備份'
     : stale ? `已經 ${Math.floor((Date.now() - since) / 864e5)} 天沒有備份` : '';
   const acard = (href, icon, t, sub) => `<a class="card alertcard alertrow" href="${href}"><div class="alertmain"><b>${ic(icon, 'ic-s')} ${t}</b><div class="muted">${sub}</div></div><span class="alertgo">查看 ›</span></a>`;
-  const dbxCard = dbxMsg ? acard('#/settings/backup', 'cloud', '備份', esc(dbxMsg)) : '';
+  let dbxCard = dbxMsg ? acard('#/settings/backup', 'cloud', '備份', esc(dbxMsg)) : '';
+  // 預覽 pv=fix 第 3 項：沒有連結 Dropbox 時，有變更且超過 14 天沒有下載備份檔就提醒（正式 App 沒有 pvFix，照舊）
+  if (!dbx.refresh && cats.length && typeof pvFix === 'function' && pvFix(3)) {
+    const le = +(await dbGet('kv', 'lastExport').catch(() => 0)) || 0, ch = +localStorage.getItem('catlab-changed') || 0;
+    if (!le || (Date.now() - le > 14 * 864e5 && ch > le)) dbxCard = acard('#/settings/backup', 'cloud', '備份', le ? `已經 ${Math.floor((Date.now() - le) / 864e5)} 天沒有備份` : '還沒有備份，資料只存在這支手機');
+  }
   const al = await supplyAlerts();
   // v486 庫存與定期事項分成兩張卡（使用者選 A），標題「庫存」「提醒」，各自連到自己的頁面
   const isC = x => !x.catLow && !!isCare(x);
