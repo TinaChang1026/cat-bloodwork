@@ -64,6 +64,7 @@ JS = r"""() => {
 src = open(T + '/align.py').read()
 PAGES = eval(src.split('PAGES = ', 1)[1].split('\nOPEN', 1)[0])
 OPEN = src.split('OPEN = ', 1)[1].split('\n', 1)[0].strip('"')
+OPEN += ";document.querySelector('#hdact.hdtune:not(.emon)')?.click()" if __import__('os').environ.get('TUNE') else ''   # v531 TUNE=1：右上角編輯模式打開後再檢查一次
 sheets = eval(open(T + '/scan475.py').read().split('SHEETS = ', 1)[1].split('\n]\n', 1)[0] + '\n]')
 with sync_playwright() as p:
     b = p.chromium.launch(**LAUNCH)

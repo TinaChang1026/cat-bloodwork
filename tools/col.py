@@ -36,6 +36,7 @@ JS = r"""() => {
 src = open(T + '/align.py').read()
 PAGES = eval(src.split('PAGES = ', 1)[1].split('\nOPEN', 1)[0])
 OPEN = "document.querySelectorAll('#app details').forEach(d=>d.open=true); document.querySelector('[data-other=manual]')?.click()"
+OPEN += ";document.querySelector('#hdact.hdtune:not(.emon)')?.click()" if __import__('os').environ.get('TUNE') else ''   # v531 TUNE=1：右上角編輯模式打開後再檢查一次
 with sync_playwright() as p:
     b = p.chromium.launch(**LAUNCH)
     c = b.new_context(**p.devices['iPhone 13'], service_workers='block', color_scheme=SCHEME); pg = c.new_page(); errs = []

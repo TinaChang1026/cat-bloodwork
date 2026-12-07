@@ -33,6 +33,7 @@ JS = r"""() => {
 src = open(T + '/align.py').read()
 PAGES = eval(src.split('PAGES = ', 1)[1].split('\nOPEN', 1)[0])
 OPEN = "document.querySelectorAll('#app details').forEach(d=>d.open=true); document.querySelector('[data-other=manual]')?.click()"
+OPEN += ";document.querySelector('#hdact.hdtune:not(.emon)')?.click()" if __import__('os').environ.get('TUNE') else ''   # v531 TUNE=1：右上角編輯模式打開後再檢查一次
 EXTRA = ['#/rec?sec=abn&range=custom', '#/rec?sec=daily&range=custom', '#/rec?range=custom']
 with sync_playwright() as p:
     b = p.chromium.launch(**LAUNCH)
