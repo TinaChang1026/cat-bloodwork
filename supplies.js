@@ -566,16 +566,15 @@ function stockRow(s, catsById, ttot = {}, btot = {}) {
   // v243：依品牌提醒的合計不足也顯示在物品卡片上（不再有另外一列品牌合計）
   const bv = btot[brandOf(s)];
   if (!isDone(s) && bv && bv.isLow) st.unshift({ lv: 'warn', icon: 'warn', text: esc(lowMsg(String(s.brand).trim(), bv)) });
-  const forCats = (s.catIds || []).map(id => catsById[id]?.name).filter(Boolean), nb = batchesOf(s).length, unit = s.unit || c.unit;
+  const forCats = (s.catIds || []).map(id => catsById[id]?.name).filter(Boolean), unit = s.unit || c.unit;
   const meta = [
     specTxt(s),
     tagsOf(s).map(t => `<span class="stag">${esc(t)}</span>`).join(' '),
-    s.expiry && !st.some(x => x.icon === 'alert' || x.icon === 'clock') ? `${nb > 1 ? '最早過期' : '效期'} ${sDate(s.expiry)}` : '',
-    nb > 1 ? `共 ${nb} 批` : '',
     forCats.length ? forCats.map(esc).join('、') : '',
-    lowByOf(s) === 'item' && s.lowAt != null && stock != null && !st.some(x => x.icon === 'warn') ? `補貨門檻 ${fmtNum(s.lowAt)}` : '',
   ].filter(Boolean).map(x => `<span class="mseg">${x}</span>`).join(' · ');   // v489 每一段不從中間斷開
-  const opened = isDone(s) ? '' : openGroups(s).map(g => `<div class="muted small">開封中 ${fmtNum(g.n)} ${esc(unit)} · ${openLeftTxt(s, g.o)}</div>`).join('');   // v489 已開封放第二行；v494 每種到期日一行
+  // v496 使用者選 F2：拿掉「補貨門檻」「共 N 批」「最早過期」；同一天到期的合併一行「2 包 · 效期 日期」，不同效期分開，
+  // 那一批開封的包放在它下面一行「• 開封中 1 包 · 剩下 N 天」（同一批剩下天數一樣的合併）。舊資料沒記是哪一批開的，放在最早到期那一批下面。
+  const opened = stockBatchLines(s, unit);
   return `<div class="sup srow stk scard ${isDone(s) ? 'done' : ''}" data-id="${s.id}">
     <a class="supmain" href="#/supply/${s.id}/edit">${supIcon(s)}
       <div class="supname">${(s.brand || '').trim() ? `<div class="sbrand">${esc(s.brand.trim())}</div>` : ''}<b>${esc((s.brand || '').trim() ? (s.name || '') : supName(s))}</b>${meta ? `<div class="muted small">${meta}</div>` : ''}${opened}
@@ -586,6 +585,18 @@ function stockRow(s, catsById, ttot = {}, btot = {}) {
   </div>`;
 }
 
+function stockBatchLines(s, unit) {
+  const m = new Map();
+  batchesOf(s).forEach(b => m.set(b.expiry || '', (m.get(b.expiry || '') || 0) + b.qty));
+  const gs = [...m.entries()].sort((a, b) => (a[0] || '9').localeCompare(b[0] || '9')), keys = gs.map(x => x[0]), per = {};
+  if (!isDone(s)) opensOf(s).forEach(o => { const k = keys.includes(o.exp) ? o.exp : keys[0] ?? ''; (per[k] = per[k] || []).push(o); });
+  const seg = a => a.map(x => `<span class="mseg">${x}</span>`).join(' · ');
+  const opensOfKey = (k, sub = true) => { const c = new Map(); (per[k] || []).sort((a, b) => a.d.localeCompare(b.d)).forEach(o => { const t = openLeftTxt(s, o); c.set(t, (c.get(t) || 0) + 1); });
+    return [...c.entries()].map(([t, n]) => `<div class="muted small${sub ? ' bopen' : ''}">${sub ? '<i>•</i>' : ''}${seg([`開封中 ${fmtNum(n)} ${esc(unit)}`, t])}</div>`).join(''); };
+  const showBatch = gs.length > 1 || (gs.length === 1 && gs[0][0]);   // 只有一批又沒有效期：不用寫數量（右邊就有）
+  if (!gs.length) return opensOfKey('', false);
+  return gs.map(([e, q]) => (showBatch ? `<div class="muted small bline">${seg([`${fmtNum(q)} ${esc(unit)}`, e ? `效期 ${sDate(e)}` : '沒有效期'])}</div>` : '') + opensOfKey(e, !!showBatch)).join('');
+}
 // v352 定期事項卡片標出是哪隻貓（使用者從預覽選 A：名稱後面頭像＋名字小標籤；共用寫灰色「共用」；只有一隻貓時不顯示）
 let CARE_CATS = [];
 function careTitle(s) {

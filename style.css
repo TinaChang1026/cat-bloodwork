@@ -3342,3 +3342,7 @@ form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄�
 .symed .symedhd { padding-right: 13px; }
 .kindrow .kindsel { width: 224px; flex: none; }
 .kindrow .kindsel select { width: 100%; }
+
+/* v496 庫存卡片 F2（使用者選定）：每種效期一行，那一批開封的包縮排、前面「•」 */
+.supname .bopen { padding-left: 14px; }
+.supname .bopen > i { font-style: normal; display: inline-block; width: 12px; margin-left: -2px; }
