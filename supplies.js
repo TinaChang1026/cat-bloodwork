@@ -12,7 +12,7 @@ function slashDates(root) {
     const w = document.createElement('span'); w.className = 'sdw';
     inp.parentNode.insertBefore(w, inp); w.appendChild(inp);
     const t = document.createElement('span'); t.className = 'sdv'; t.setAttribute('aria-hidden', 'true'); w.appendChild(t);
-    const upd = () => { const v = _dateValue.get.call(inp); t.textContent = v ? sDate(v) : '年/月/日'; t.classList.toggle('ph', !v); };
+    const upd = () => { const v = _dateValue.get.call(inp); t.textContent = v ? sDate(v) : '年 / 月 / 日'; t.classList.toggle('ph', !v); };   // v492 使用者選 D：年 / 月 / 日 置中
     // 程式改值（例如「清除」）時也要更新顯示的文字
     Object.defineProperty(inp, 'value', { configurable: true, get() { return _dateValue.get.call(this); }, set(v) { _dateValue.set.call(this, v); upd(); } });
     inp.addEventListener('input', upd); inp.addEventListener('change', upd); upd();

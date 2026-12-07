@@ -3244,3 +3244,8 @@ form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄�
 .daterow .dwrap input[type=date]::-webkit-calendar-picker-indicator { display: none; }
 .remlist .remctl > input[type=date] { min-height: 44px; padding: 0 12px; line-height: 44px; }
 .supname .mseg { white-space: nowrap; }
+
+/* v492 年月日格子：提示字「年 / 月 / 日」與日期一律置中（使用者選 D） */
+.sdw .sdv { justify-content: center; padding: 0 12px; text-align: center; }
+.usesheet .usdate .sdw .sdv { justify-content: center; padding: 0 10px; }
+.dwrap .sdw .sdv { padding: 0 52px; }
