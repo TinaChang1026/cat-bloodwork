@@ -124,6 +124,13 @@ const validPresets = v => Array.isArray(v) && v.every(x => x && typeof x.id === 
 let IC_FAV = null;
 async function loadCustomLists() {
   const [cp, et, fav, lo] = await Promise.all(['carePresets', 'evTypes', 'icFav', 'logOpts'].map(k => dbGet('kv', k).catch(() => null)));
+  // v530 使用者要求（只轉一次，記在 logOpts.fix530）：自己編輯過的清單也照新規則——尿尿「量少」不算異常、便便型態在「正常」後面加「乾硬」（算異常）
+  if (lo && typeof lo === 'object' && !Array.isArray(lo) && !lo.fix530) {
+    const u = lo['urine.tags'], st = lo['stool.tags'];
+    if (u && Array.isArray(u.abn)) u.abn = u.abn.filter(x => x !== '量少');
+    if (st && Array.isArray(st.opts) && !st.opts.includes('乾硬')) { const i = st.opts.indexOf('正常'); st.opts.splice(i < 0 ? 0 : i + 1, 0, '乾硬'); if (Array.isArray(st.abn)) st.abn.push('乾硬'); }
+    lo.fix530 = 1; await dbPut('kv', lo, 'logOpts').catch(() => {});
+  }
   applyLogOpts(lo);
   CARE_PRESETS = (validPresets(cp) || BASE_CARE_PRESETS).map(p => ({ ...p }));
   applyEvTypes(et);
