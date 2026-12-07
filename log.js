@@ -248,7 +248,7 @@ const usesSheet = e => !e.isRange && ['temp', 'bp', 'train', 'shave', 'diet', 'w
 /* ---------- 快速記錄面板 ---------- */
 async function openLogSheet({ catId, type = 'diet', date, existing, preset, instant, tabX } = {}) {
   let toilet = false; if (type === 'toilet') { type = 'stool'; toilet = true; }   // v385 上廁所：上方切換便便／尿尿   // instant、tabX：從體重面板換過來時不播放滑入動畫、標籤列停在同一個位置（v316）
-  if (type === 'weight') return openWeightSheet(catId, null, false, { date, instant, tabX });
+  if (type === 'weight') return openWeightSheet(catId, null, true, { date, instant, tabX });   // v528 和其他日常紀錄一樣，存完留在原頁（原本跳到分析 → 體重）
   const cats = sortCats(await dbAll('cats'));
   if (!cats.length) return alert('請先新增貓咪');
   const e = existing ? { ...existing } : { id: uid(), catId: catId || lastLogCat(cats), type, date: date || today(), time: nowTime(), title: '', tags: [], value: null, dose: '', note: '' };
@@ -459,7 +459,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     if (cb) { e.catId = cb.dataset.cat; $$('.sheetcats button', ov).forEach(b => b.classList.toggle('on', b === cb)); fillLists(); }
     if (t) {
       sync();
-      if (t.dataset.t === 'weight') { const x = $('.ltabs', ov).scrollLeft; ov.remove(); return openWeightSheet(e.catId, null, false, { date: el('date').value, instant: true, tabX: x }); }
+      if (t.dataset.t === 'weight') { const x = $('.ltabs', ov).scrollLeft; ov.remove(); return openWeightSheet(e.catId, null, true, { date: el('date').value, instant: true, tabX: x }); }
       // 看診、疫苗、驅蟲用完整表單
       if (FULL_TYPES.includes(t.dataset.t) && !existing) { close(); location.hash = `#/event/new?cat=${e.catId}&date=${el('date').value}&type=${t.dataset.t}`; return; }
       e.type = t.dataset.t; e.tags = [];
