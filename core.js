@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v547';
+const APP_VER = 'v549';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -229,6 +229,14 @@ function avatarHTML(c, size = 44, face = false) {
   return `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.45)}px;background:${AVATAR_COLORS[hsh % 8]}">${esc([...(c.name || '?')][0])}</span>`;
 }
 // 可以左右捲動的區塊（滑動翻頁時要避開）
+// v548 iPhone（加入主畫面）收起鍵盤後，固定在下面的儲存列、看大圖畫面有時停在鍵盤原本的高度（畫面只用到上面 2/3）：
+// 鍵盤收起時強制重新排版一次
+(() => {
+  const busy = () => { const a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !/^(checkbox|radio|button|file|range)$/.test(a.type || ''); };
+  const fix = () => { if (busy()) return; window.scrollTo(window.scrollX, window.scrollY); };
+  document.addEventListener('focusout', () => setTimeout(fix, 150));
+  if (window.visualViewport) visualViewport.addEventListener('resize', () => { if (visualViewport.height >= window.innerHeight - 60) fix(); });
+})();
 const HSCROLL = '.hsw, .matrix-wrap, .breedchips, .seg, .catstrip, .chips-nav, .sheetcats, .unitseg, .chart-wrap';
 // 選項按鈕一行左右滑動（v502 使用者選定 A3）：放不下時右邊漸淡＋小「›」，滑過之後左邊出現「‹」，滑到最後右邊的消失。
 // 每組 .chips 外面包一層 .hsw 放箭頭；箭頭的高度、位置跟著第一個選項量，和選項上下置中、貼齊選項區的右邊。
@@ -1313,7 +1321,7 @@ async function histVals(k) {
   const R = () => dbAll('reports'), E = () => dbAll('events');
   if (k === 'clinic') { const [r, e] = await Promise.all([R(), E()]); return pick([...r.filter(x => x.kind !== 'doc').map(x => ({ v: x.clinic, d: x.date })), ...e.filter(x => x.type === 'visit').map(x => ({ v: x.clinic, d: x.date }))]); }
   if (k === 'doctor') return pick((await E()).filter(x => x.type === 'visit').map(x => ({ v: x.doctor, d: x.date })));
-  if (k === 'reason') return pick((await E()).filter(x => x.type === 'visit').map(x => ({ v: x.title, d: x.date })));
+  if (k === 'reason') return [...pick((await E()).filter(x => x.type === 'visit').map(x => ({ v: x.title, d: x.date }))), ...(typeof VISIT_REASONS !== 'undefined' ? VISIT_REASONS : [])];   // v549 看診事由：用過的＋常用選項
   if (k === 'repTitle') return pick((await R()).filter(x => x.kind !== 'doc').map(x => ({ v: x.title, d: x.date })));
   if (k === 'imgType') return [...pick((await R()).filter(x => x.kind === 'imaging' && x.imgType).map(x => ({ v: x.imgType, d: x.date }))), ...IMG_TYPES];   // v542 影像種類：用過的＋預設
   if (k === 'kindName') return pick((await R()).filter(x => x.kind === 'other' && x.kindName).map(x => ({ v: x.kindName, d: x.date })));

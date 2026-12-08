@@ -3679,3 +3679,24 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .listgrp .lrow.vsub .lhd { font-size: 15px; font-weight: 400; }
 .listgrp .lrow.vsub .lsub { font-size: 13px; }
 .logdate .lgcmp { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-ink); font-size: 14px; font-weight: 400; text-decoration: none; }
+/* v548 看大圖：.viewer 原本是 grid 置中，後來改成 block 捲動，但留下的 place-items:center 在新版瀏覽器（block 也吃 justify-items）會把上方按鈕列縮到中間一小段、圖片也跟著縮 */
+.viewer { place-items: normal; }
+/* v548 收費卡片：.brow 是用品頁的列（有上框線），收費這裡不要框線 */
+#vbill .brow { border-top: 0; padding: 0; flex-wrap: nowrap; }
+
+/* v549 新增看診（使用者選 F）：上兩列左寬右窄（右欄 148px，和日期格同寬），體重／體溫／血壓單位放在格子裡；事由、醫院、醫師的選項清單浮在整列下面 */
+#vbox .vmain .vcd { grid-template-columns: minmax(0, 1fr) 148px; gap: 10px; position: relative; margin-bottom: 12px; }
+#vbox .vmain .vcd > .field { margin: 0; position: static; }
+#vbox .vmain .vcd .sugg { position: absolute; left: 0; right: 0; top: calc(100% + 4px); margin: 0; z-index: 30; max-height: 264px; box-shadow: 0 8px 24px rgba(0,0,0,.18); z-index: 20; }
+#vbox .vmain .vvit { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 148px; margin: 0 0 12px; }
+#vbox .vmain .vvit .field > span:first-child { font-size: 14px; }
+.uin input { display: block; width: 100%; }
+.uin { position: relative; display: block; }
+.uin small { position: absolute; right: 12px; top: 50%; transform: translateY(-40%); pointer-events: none; color: var(--text-2); font-size: 13px; }
+#vbox .vvit .uin input { text-align: right; padding-right: 34px; }
+#vbox .vvit .field:last-child .uin input { padding-right: 54px; }
+@media (max-width: 374px) { #vbox .vmain .vcd { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } #vbox .vmain .vvit { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+#vbox .vmain .field > span:first-child { display: block; height: 20px; line-height: 20px; margin: 0 0 4px; }
+#vbox .vmain #vdochome { display: flow-root; }
+#vbox .vmain .uin { height: 44px; }
+#vbox .vmain .uin { margin: 0; }
