@@ -25,7 +25,8 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   const back = fromView ? `#/event/${id}` : catURL(e.catId, { tab: 'calendar', day: e.date });
   // v213 編輯舊紀錄、或從特定入口（看診紀錄、日常紀錄的看診／疫苗／驅蟲）新增時，類型只顯示一行，要改再按「更改」
   const typeFixed = !!id || (evType(q.get('type')).k === q.get('type') && !['other', 'custom'].includes(q.get('type')));
-  render(`${doneFlow ? `` : ''}<form id="f"><div class="card">
+  // v538 匯入醫院 PDF 放在新增看診紀錄（使用者要求，原本在新增檢查報告）
+  render(`${doneFlow ? `` : ''}${id ? '' : `<div class="olist vimp" id="vimp" ${e.type === 'visit' ? '' : 'hidden'}><a class="orow" href="#/import?cat=${encodeURIComponent(e.catId)}">${ic('hospital')}<span><b>匯入醫院 PDF</b><small>門診病歷、檢驗報告一次匯入</small></span>${ic('chev', 'ochev')}</a></div>`}<form id="f"><div class="card">
     <div class="field" ${typeFixed ? 'hidden' : ''}><span class="muted small">類型</span><div class="typegrid">
       ${shownEvTypes(e.type).map(t => `<label class="typebtn"><input type="radio" name="type" value="${t.k}" ${t.k === e.type ? 'checked' : ''}><span>${icOf(t.icon)}<br>${t.label}</span></label>`).join('')}
     </div></div>
@@ -104,6 +105,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     vaxOpts(ty);
     $('#wf').hidden = !w; $('#rangebox').hidden = w || vx || !e.isRange; $('#rf').hidden = !r; $('#emedia').hidden = w;
     const vi = ty === 'visit';
+    if ($('#vimp')) $('#vimp').hidden = !vi;
     $('#vbox').hidden = !vi; $('#vdocw').hidden = !vi; $('#vreason').hidden = !vi;
     if (vi) $('#vbox').dataset.used = '1';
     // v298 看診：本次看診、疾病史、其他內容各一張卡片；其他類型照舊整張表單一張卡片
@@ -442,7 +444,6 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       <div id="prog" hidden></div>
       <div class="sethd">其他新增方式</div>
       <div class="olist">
-        ${orow('hospital', '匯入醫院 PDF', '檢驗報告、門診病歷', `href="#/import?cat=${encodeURIComponent(r.catId)}"`, 'a')}</a>
         ${orow('paste', '貼上報告文字', '照片的「原況文字」拷貝後貼上', 'data-other="paste"')}</button>
         <div class="opane" data-pane="paste" hidden>
           <div class="hint">照片 →「原況文字」→ 拷貝後貼上。</div>
@@ -573,10 +574,20 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   };
 
   // 兩個步驟：匯入 → 確認結果。只是切換顯示，已填的資料都留著
+  // v538 返回（左上角、左邊緣滑動）在不是起始步驟時先回到起始步驟（新增＝匯入、編輯＝確認結果），不離開這頁（使用者回報）
+  const baseStep = id ? 2 : 1; let curStep = baseStep;
+  const stepBack = ev => { if (ev) { ev.preventDefault(); ev.stopPropagation(); } goStep(baseStep); };
   const goStep = n => {
     $('#step1').hidden = n !== 1; $('#step2').hidden = n !== 2;
+    curStep = n; const bk = $('#back'); if (bk) bk.onclick = n !== baseStep ? stepBack : null;
     window.scrollTo(0, 0);
   };
+  const onStepBack = ev => {
+    if (!$('#f.rform')) return document.removeEventListener('click', onStepBack, true);
+    if (curStep === baseStep || !ev.target.closest('#back')) return;
+    ev.stopImmediatePropagation(); window._goBack = null; stepBack(ev);
+  };
+  document.addEventListener('click', onStepBack, true);
   $('#toimp').onclick = () => goStep(1);
   if ($('#tonext')) $('#tonext').onclick = () => goStep(2);
   if (id) $('#del').onclick = async () => {

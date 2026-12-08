@@ -3616,3 +3616,6 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .kicb .ic { width: 24px; height: 24px; }
 .kicb.on { border-color: var(--accent); color: var(--accent); background: var(--band); }
 @media (prefers-color-scheme: dark) { .kicb { background: #3a3a3c; } }
+/* v538 新增看診紀錄最上面的「匯入醫院 PDF」：一列，和下方卡片的欄位左邊對齊 */
+.olist.vimp { margin: 0 0 12px; }
+.olist.vimp[hidden] { display: none; }
