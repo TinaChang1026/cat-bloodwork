@@ -101,7 +101,6 @@ function openTplPicker(cur, onSave, perReport) {
   ov.className = 'sheet-ov';
   ov.innerHTML = `<div class="sheet pksheet" role="dialog" aria-label="報告格式"><div class="grab"></div>
     <h2 style="margin:0 0 4px">報告格式</h2>
-    <div class="muted small" style="margin:0 2px 10px">項目會照儀器報告的順序與名稱排列</div>
     <div class="pklist">
       <div class="pkgrp"><div class="pkhd"><span>血球（CBC）</span></div>${radio('cbc', '沒有血球')}</div>
       <div class="pkgrp"><div class="pkhd"><span>生化</span></div>${radio('chem', '沒有生化')}</div>
@@ -474,7 +473,7 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
       <div class="card"><div class="row-between"><h3 style="margin:0">數值項目</h3><span class="muted small">結果｜參考範圍</span></div>
         <div id="erows">${keys.map(vrow).join('') || '<div class="muted small" style="padding:10px 0">還沒有數值項目</div>'}</div>
         <button type="button" class="btn tint block" id="eadd" style="margin-top:12px">${ic('plus', 'ic-s')} 新增項目</button></div>
-      <div class="card"><h3>其他項目</h3><div class="muted small" style="margin:-4px 0 8px">陰性／陽性結果或上面沒有的項目</div>
+      <div class="card"><h3>其他項目</h3>
         <div id="exrows">${d.extras.map(xrow).join('')}</div>
         <button type="button" class="btn tint block" id="exadd" style="margin-top:10px">${ic('plus', 'ic-s')} 新增其他項目</button></div>
       <a class="linkrow" href="#/report/${encodeURIComponent(r.id)}/edit">${ic('viewfinder', 'ic-s')}<span>用照片辨識或貼上報告文字補上數值</span>›</a>

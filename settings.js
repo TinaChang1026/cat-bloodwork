@@ -500,8 +500,7 @@ async function viewOrderSettings(q) {
   const lbl = x => { if (x.startsWith('x:')) { const c = x.slice(2); return [c, (ORDER_X[c] || '') + '（其他項目）']; }
     const it = items.find(i => i.key === x); return [/^(NEU|LYM|MONO|EOS|BASO)P$/.test(x) ? '%' + x.slice(0, -1) : it.abbr, it.name]; };
   render(`
-    <div class="card"><div class="row-between"><div class="ordtpl"><b>預設報告格式</b><div class="muted small">${esc(tplLabel(TPL_NOW))}</div></div><button type="button" class="btn tint" id="tpldef">更改</button></div>
-      <div class="muted small" style="margin-top:8px">新報告照這幾台儀器的順序與名稱顯示。</div></div>
+    <div class="card"><div class="row-between"><div class="ordtpl"><b>預設報告格式</b><div class="muted small">${esc(tplLabel(TPL_NOW))}</div></div><button type="button" class="btn tint" id="tpldef">更改</button></div></div>
     <h3 class="sethd">IDEXX 格式的項目順序</h3>
     <p class="muted" style="margin:4px 2px 12px">長按拖曳調整順序</p>
     <div class="card ordlist" id="ordl">${order.map(x => x[0] === '#'

@@ -370,7 +370,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     if (!env.length) return;
     const cn = cats.find(c => c.id === e.catId)?.name || '';
     box.innerHTML = `<label class="check"><input type="checkbox" data-a="shared" ${sharedOn ? 'checked' : ''}> 記成共用（所有貓咪）</label>
-      <div class="muted small">${sharedOn ? (mine.length && !existing ? `${env.join('、')} 共用，${mine.join('、')} 記在${esc(cn)}` : '記成共用（所有貓咪）') : `只記在${esc(cn)}`}</div>`;
+      ${sharedOn && mine.length && !existing ? `<div class="muted small">${env.join('、')} 共用，${mine.join('、')} 記在${esc(cn)}</div>` : ''}`;   // v552 勾選框已經寫了，不再重複「記成共用／只記在」
   };
   const histOf = k => recent.filter(x => x.catId === e.catId && x.id !== e.id && x.type === e.type && (e.type !== 'med' || isFluid(x) === isFluid(e))).map(x => String(x[k] || '').trim()).filter(Boolean);
   const fillLists = () => { ['title', 'dose'].forEach(k => { const inp = el(k); if (inp) wireHist(inp, () => histOf(k)); }); };

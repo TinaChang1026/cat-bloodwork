@@ -1177,6 +1177,7 @@ function stepperHTML(name, val, unit, opts = {}) {   // v484 改用共用的 ste
   return stepHTML({ name, val, unit, label: opts.label, ph: opts.ph, attrs: `data-step="${opts.step || 1}"`, fixed: opts.fixed });
 }
 
+const LOWBY_OPTS = [['cat', '依類別合計'], ['brand', '依品牌合計'], ['item', '依單品'], ['tag', '依標籤合計'], ['none', '不提醒']];   // v552 補貨提醒方式改成下拉
 async function viewSupplyForm(id, q) {
   const [cats, catLow, all, tags, tagLow, brandLow, lowDef] = await Promise.all([dbAll('cats'), getCatLow(), dbAll('supplies'), getTags(), getTagLow(), getBrandLow(), getLowDef()]);
   let s = id ? await dbGet('supplies', id) : null;
@@ -1416,26 +1417,18 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
       <div id="blist"></div>
       <button type="button" class="linkbtn" id="badd">＋ 再加一批</button>
       <input type="hidden" name="expiry" value="${esc(s.expiry || '')}">
-      <div class="frow" id="btotal"><span>合計</span><b id="btot"></b></div>
+      <div class="frow" id="btotal"><span>合計</span><b id="btot"></b><span class="uslot" id="btotu"></span></div>
       <input type="hidden" name="unit" value="${esc(s.unit || '')}">
       <div hidden id="upark"><span class="uwrap" id="uwrap"><span class="ucust" id="ucust" hidden><input id="ucin" maxlength="6" autocomplete="off" aria-label="自訂單位"></span><label class="fpill upill"><span id="uval"></span>${ic('chev', 'ic-s')}<select id="usel" aria-label="庫存單位"></select></label></span></div>
     </div>
     <div class="flabel">補貨提醒</div>
     <div class="card lowpick">
-      <label class="lopt"><input type="radio" name="lowBy" value="cat" ${lowBy === 'cat' ? 'checked' : ''}><div><b>依類別提醒</b>
-        <div class="muted small"><span id="catlbl"></span>不分品牌加總</div>
-        <div class="frow lowset" data-for="cat"><span>提醒門檻</span>${stepperHTML('catLow', initCatLow, s.unit, { label: '類別提醒門檻', ph: '不提醒' })}</div></div></label>
-      <label class="lopt"><input type="radio" name="lowBy" value="brand" ${lowBy === 'brand' ? 'checked' : ''}><div><b>依品牌提醒</b>
-        <div class="muted small">同品牌的<span class="catlbl2"></span>加總</div>
-        <div class="frow lowset" data-for="brand"><span>提醒門檻</span>${stepperHTML('brandLow', s.brand && String(s.brand).trim() ? (lowBy === 'brand' ? brandLowFor(brandKey(s.cat, s.brand)) : brandLow[brandKey(s.cat, s.brand)] ?? null) : lowBy === 'brand' ? numOrNull(s.lowAt) : null, s.unit, { label: '品牌提醒門檻', ph: '不提醒' })}</div></div></label>
-      <label class="lopt"><input type="radio" name="lowBy" value="item" ${lowBy === 'item' ? 'checked' : ''}><div><b>依單品提醒</b>
-        <div class="muted small">只算這一款</div>
-        <div class="frow lowset" data-for="item"><span>提醒門檻</span>${stepperHTML('lowAt', lowBy === 'item' ? s.lowAt : null, s.unit, { label: '提醒門檻', ph: '不提醒' })}</div></div></label>
-      <label class="lopt"><input type="radio" name="lowBy" value="tag" ${lowBy === 'tag' ? 'checked' : ''}><div><b>依標籤提醒</b>
-        <div class="muted small">同標籤不分品牌加總</div>
-        <div class="lowset" data-for="tag"><div id="tagthr"></div></div></div></label>
-      <label class="lopt"><input type="radio" name="lowBy" value="none" ${lowBy === 'none' ? 'checked' : ''}><div><b>不提醒</b><div class="muted small">僅記錄庫存</div></div></label>
-      <div class="muted small" id="lownote" style="padding-top:8px"></div>
+      <div class="frow"><span>提醒方式</span><label class="fpill selbox"><span id="lowtxt"></span>${ic('chev', 'ic-s')}<select name="lowBy" aria-label="提醒方式">${LOWBY_OPTS.map(([k, l]) => `<option value="${k}" ${lowBy === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+      <div class="frow lowset" data-for="cat"><span>提醒門檻</span>${stepperHTML('catLow', initCatLow, s.unit, { label: '類別提醒門檻', ph: '不提醒' })}</div>
+      <div class="frow lowset" data-for="brand"><span>提醒門檻</span>${stepperHTML('brandLow', s.brand && String(s.brand).trim() ? (lowBy === 'brand' ? brandLowFor(brandKey(s.cat, s.brand)) : brandLow[brandKey(s.cat, s.brand)] ?? null) : lowBy === 'brand' ? numOrNull(s.lowAt) : null, s.unit, { label: '品牌提醒門檻', ph: '不提醒' })}</div>
+      <div class="frow lowset" data-for="item"><span>提醒門檻</span>${stepperHTML('lowAt', lowBy === 'item' ? s.lowAt : null, s.unit, { label: '提醒門檻', ph: '不提醒' })}</div>
+      <div class="lowset" data-for="tag"><div id="tagthr"></div></div>
+      <div class="muted small" id="lownote"></div>
     </div>
 
     <div class="flabel">其他設定</div>
@@ -1486,7 +1479,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     rows.forEach(x => { x.r.querySelector('.uslot').textContent = unit; });
     $('#badd').textContent = '＋ 再加一批';
     $('#btotal').hidden = rows.length < 2;
-    $('#btot').textContent = `${fmtNum(rows.reduce((n, x) => n + (x.qty > 0 ? x.qty : 0), 0))} ${unit}`;
+    $('#btot').textContent = fmtNum(rows.reduce((n, x) => n + (x.qty > 0 ? x.qty : 0), 0)); $('#btotu').textContent = unit;   // v552 數字對齊上面的數量、單位放最右欄
   };
   $('#blist').addEventListener('click', e => {
     const b = e.target.closest('button');
@@ -1500,12 +1493,11 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   $('#badd').onclick = () => { $('#blist').insertAdjacentHTML('beforeend', bRow({ qty: 1, expiry: '' })); sync(); };
   const sync = () => {
     syncBatches();
-    const c = supplyCat(f.querySelector('input[name=cat]:checked').value), unit = el('unit').value.trim(), by = f.querySelector('input[name=lowBy]:checked').value;
-    $('#catlbl').textContent = c.label;
+    const c = supplyCat(f.querySelector('input[name=cat]:checked').value), unit = el('unit').value.trim(), by = f.elements.namedItem('lowBy').value;
     $$('.fstep .u:not([data-fixed])', f).forEach(u => { u.textContent = unit; });
     $$('.lowset', f).forEach(x => { x.hidden = x.dataset.for !== by; });
+    $('#lowtxt').textContent = (LOWBY_OPTS.find(x => x[0] === by) || LOWBY_OPTS[2])[1];
     let note = '';
-    $$('.catlbl2', f).forEach(x => { x.textContent = c.label; });
     const bk = curBK(), bname = el('sup_brand').value.trim();
     // 品牌或類別換了：門檻沒動過就帶入這個品牌設定過的門檻
     if (bk !== prevBK) { if (bk && !brandLowTouched && (bk in brandLow || btots[bk] && lowBy === 'brand')) el('brandLow').value = brandLowFor(bk) ?? ''; prevBK = bk; }
@@ -1519,34 +1511,16 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     if (odTw && !odTwin) { el('openDays').value = fmtNum(+odTw.openDays); el('openUnit').value = odTw.openUnit === 'm' ? 'm' : 'd'; odTwin = true; }
     else if (!odTw && odTwin && !odTouched) { setOdCat(); odTwin = false; }
     drawThr();
-    if (by === 'tag' && !curTags.length) note = '請在上方「標籤」選一個或多個';
-    else if (by === 'brand' && !bk) note = '請在上方填品牌';
-    else if (by !== 'none') {
-      const n = by === 'tag' ? null : numOf(el(by === 'cat' ? 'catLow' : by === 'brand' ? 'brandLow' : 'lowAt').value);
-      note = by === 'tag' ? (curTags.length > 1 ? '每個標籤各自加總，剩下的數量到各自的門檻時提醒（同標籤共用門檻）' : '')
-        : n == null ? '門檻空白，不會提醒。' : `${by === 'cat' ? c.label + '合計' : by === 'brand' ? `${bname} ${c.label}合計` : '庫存'}剩 ${fmtNum(n)} ${unit || '個'}以下時提醒`;
-      if (by === 'tag' && curTags.length === 1) { const v = numOf(tlVals[curTags[0]]); note = v == null ? '門檻空白，不會提醒。' : `${curTags[0]}合計剩 ${fmtNum(v)} ${unit || '個'}以下時提醒（同標籤共用這個門檻）`; }
-    }
-    if (by === 'brand' && bk) {
-      const same = all.filter(x => x.id !== s.id && brandOf(x) === bk);
-      const units = new Set(same.map(x => (x.unit || c.unit).trim())); units.add(unit || c.unit);
-      note += '（同品牌同類別共用這個門檻）';
-      if (same.length) note += `\n這個品牌的${c.label}另外還有 ${same.length} 款`;
-      if (units.size > 1) note += `\n同品牌商品的單位不一致（${[...units].join('、')}），單位不同無法加總，請改成相同單位。`;
-    }
-    if (by === 'tag') curTags.forEach(t => {
-      const same = all.filter(x => x.id !== s.id && remTags(x).includes(t));
-      const units = new Set(same.map(x => (x.unit || supplyCat(x.cat).unit).trim())); units.add(unit || c.unit);
-      if (same.length) note += `\n「${t}」另外還有 ${same.length} 款`;
-      if (units.size > 1) note += `\n「${t}」的商品單位不一致（${[...units].join('、')}），單位不同無法加總，請改成相同單位。`;
-    });
-    if (by === 'cat') {
-      // 同類別「依類別提醒」的品項單位要一樣才能加總
-      const units = new Set(all.filter(x => x.id !== s.id && catKeyOf(x) === c.k && !isCare(x) && lowByOf(x) === 'cat').map(x => (x.unit || c.unit).trim()));
-      units.add(unit || c.unit);
-      note += '（同類共用這個門檻）';
-      if (units.size > 1) note += `\n同類商品的單位不一致（${[...units].join('、')}），單位不同無法加總，請改成相同單位。`;
-    }
+    // v552 只留要使用者處理的提醒（沒選標籤、沒填品牌、單位不一致）；「剩 N 以下時提醒」「共用這個門檻」「另外還有 N 款」這類重複說明拿掉（使用者：廢話小字）
+    const notes = [];
+    if (by === 'tag' && !curTags.length) notes.push('請在上方「標籤」選一個或多個');
+    else if (by === 'brand' && !bk) notes.push('請在上方填品牌');
+    const uWarn = (list, who) => { const units = new Set(list.map(x => (x.unit || supplyCat(x.cat).unit).trim())); units.add(unit || c.unit);
+      if (units.size > 1) notes.push(`${who}的單位不一致（${[...units].join('、')}），單位不同無法加總，請改成相同單位。`); };
+    if (by === 'brand' && bk) uWarn(all.filter(x => x.id !== s.id && brandOf(x) === bk), '同品牌商品');
+    if (by === 'tag') curTags.forEach(t => uWarn(all.filter(x => x.id !== s.id && remTags(x).includes(t)), `「${t}」的商品`));
+    if (by === 'cat') uWarn(all.filter(x => x.id !== s.id && catKeyOf(x) === c.k && !isCare(x) && lowByOf(x) === 'cat'), '同類商品');
+    note = notes.join('\n');
     $('#lownote').textContent = note;
     const okName = !!el('sup_item').value.trim(), okTag = by !== 'tag' || curTags.length > 0, okBrand = by !== 'brand' || !!bk;
     $('#savebtn').disabled = !(okName && okTag && okBrand);
@@ -1566,9 +1540,9 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     const key = curTags.join('\u0001') + '|' + unit;
     if (box.dataset.k === key) return;
     box.dataset.k = key;
-    box.innerHTML = curTags.length ? curTags.map(t => `<div class="frow"><span>${esc(t)}<small class="muted">合計門檻</small></span>
+    box.innerHTML = curTags.length ? curTags.map(t => `<div class="frow"><span>${esc(t)}</span>
       ${stepHTML({ val: tlVals[t], unit, ph: '不提醒', label: t + '提醒門檻', attrs: `data-b data-tl="${esc(t)}"` })}</div>`).join('')
-      : '<div class="muted small" style="padding:8px 0 2px">請先在上方「標籤」選一個或多個</div>';
+      : '';
   }
   $('#tagthr').addEventListener('click', e => {
     const b = e.target.closest('button[data-d]'); if (!b) return;
@@ -1596,8 +1570,8 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     if (!same.length) return;
     const ref = same.filter(x => lowByOf(x) === 'tag').pop() || same.filter(x => lowByOf(x) === 'item' && numOrNull(x.lowAt) != null).pop();
     if (!ref) return;
-    const by = lowByOf(ref), r = f.querySelector(`input[name=lowBy][value="${by}"]`);
-    if (r) r.checked = true;
+    const by = lowByOf(ref);
+    f.elements.namedItem('lowBy').value = by;
     if (by === 'tag') { if (!tlTouched.has(t)) tlVals[t] = tagLowFor(t) ?? ''; }
     else el('lowAt').value = fmtNum(numOrNull(ref.lowAt));
   }
@@ -1615,7 +1589,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   tagUI();
   wireForm(f, sync);
   el('brandLow').addEventListener('input', () => { brandLowTouched = true; });
-  $$('input[name=lowBy]', f).forEach(r => r.addEventListener('change', () => { lowByTouched = true; }));
+  f.elements.namedItem('lowBy').addEventListener('change', () => { lowByTouched = true; });
   prevBK = curBK();
   el('catLow').addEventListener('input', () => { catLowTouched = true; });
   // v373 換類別：效期還沒自己改過就換成新類別的預設
@@ -1638,11 +1612,11 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
       if (!lowByTouched) {
         const ld = lowDef[c.k], t = { lowAt: d.low }; applyLowDef(t, ld);
         const by = t.lowBy || (c.k === 'litter' ? 'cat' : 'item');
-        f.querySelector(`input[name=lowBy][value=${by}]`).checked = true;
+        f.elements.namedItem('lowBy').value = by;
         el('lowAt').value = by === 'item' ? t.lowAt ?? '' : '';
       }
     }
-    if (!catLowTouched) el('catLow').value = catShow(c.k, f.querySelector('input[name=lowBy]:checked')?.value) ?? '';
+    if (!catLowTouched) el('catLow').value = catShow(c.k, f.elements.namedItem('lowBy').value) ?? '';
     el('sup_item').placeholder = namePH(c.k);
     s.icon = null;
     if (!photo) $('#pv .supic').innerHTML = icOf(c.icon);
@@ -1858,7 +1832,7 @@ function careForm(s, isNew, cats, q) {
     $('#fqdays').hidden = fq !== 'days'; $('#fqday').hidden = fq !== 'day';
     if (fq === 'day' && $$('#ctimes [data-ti]').length !== Math.min(6, Math.max(2, numOf(el('perDay').value) || 2))) drawTimes();
     const d = draft(), nx = nextCycle(d);
-    $('#cycprev').textContent = d.paused ? '暫停中，不會提醒' : careEnded(d) ? '已過結束日期，不會提醒' : fq === 'day' ? `每天 ${times.slice().sort().join('、')}` : nx ? `下次：${sDate(nx)}（${dueTxt(nx)}）` : days > 0 && last ? '已到結束日期' : '';
+    $('#cycprev').textContent = d.paused || fq === 'day' ? '' : careEnded(d) ? '已過結束日期，不會提醒' : nx ? `下次：${sDate(nx)}（${dueTxt(nx)}）` : days > 0 && last ? '已到結束日期' : '';
     $$('[data-days]', f).forEach(b => b.classList.toggle('on', +b.dataset.days === days));
     // 備品欄位已拿掉（v112）；舊資料的 stock／lowAt／unit 保留不動
     $('#savehint').textContent = el('care_nm').value.trim() ? '' : '請輸入名稱'; $('#savebtn').disabled = !el('care_nm').value.trim();

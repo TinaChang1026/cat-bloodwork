@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v551';
+const APP_VER = 'v552';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -1783,7 +1783,11 @@ function openDatePicker(inp) {
         <div class="mgrid">${Array.from({ length: 12 }, (_, i) => { const k = `${y}-${p2(i + 1)}`;
           const dis = (min && k < min.slice(0, 7)) || (max && k > max.slice(0, 7));
           return `<button type="button" data-mon="${i + 1}" class="${i + 1 === m ? 'on' : ''} ${k === t.slice(0, 7) ? 'now' : ''}" ${dis ? 'disabled' : ''}>${i + 1} 月</button>`; }).join('')}</div>`;
-      requestAnimationFrame(() => $('.yrs .on', ov)?.scrollIntoView({ inline: 'center', block: 'nearest' }));
+      // v552 年份直接算 scrollLeft 置中（iOS 上 scrollIntoView 在面板動畫中常沒作用，停在最左邊 1996）
+      const ctr = () => { const w = $('.yrs', ov), o = $('.yrs .on', ov); if (!w || !o) return;
+        const wr = w.getBoundingClientRect(), orr = o.getBoundingClientRect();
+        w.scrollLeft += (orr.left + orr.width / 2) - (wr.left + wr.width / 2); };
+      ctr(); requestAnimationFrame(ctr); setTimeout(ctr, 260);
     }
   };
   const close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
