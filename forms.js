@@ -162,8 +162,9 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     // v298 看診：本次看診、疾病史、其他內容各一張卡片；其他類型照舊整張表單一張卡片
     const nHome = vi ? $('#vother') : $('#nhome');
     if (vi) nHome.append($('#nf'), $('#emedia')); else nHome.before($('#nf'), $('#emedia'));
-    if (vi && dateField.parentNode !== $('#vdate')) { $('#vdate').appendChild(dateField); $('#vdochome').append($('#vdocw')); $('#vtitlehome').append(titleField, $('#vreason')); }
-    if (!vi && dateField.parentNode === $('#vdate')) { dateHome.after(dateField); docHome.after($('#vdocw')); $('#nf').before(titleField); titleField.after($('#vreason')); }
+    const vrBox = () => { const g = $('#vreason'); return g.parentElement.classList.contains('hsw') ? g.parentElement : g; };   // v544 連同左右滑動的外框一起搬
+    if (vi && dateField.parentNode !== $('#vdate')) { $('#vdate').appendChild(dateField); $('#vdochome').append($('#vdocw')); $('#vtitlehome').append(titleField, vrBox()); }
+    if (!vi && dateField.parentNode === $('#vdate')) { dateHome.after(dateField); docHome.after($('#vdocw')); $('#nf').before(titleField); titleField.after(vrBox()); }
     drawVReps();
     const [tl, tp, nl, np] = evFields(ty);
     $('#tlabel').innerHTML = esc(tl); $('#nlabel').textContent = nl; $('#nlabel').style.display = vi ? 'none' : ''; f0.note.placeholder = np;
