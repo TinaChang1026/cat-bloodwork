@@ -134,6 +134,32 @@ async function deleteReport(id, opt = {}) {
   });
 }
 // 刪除紀錄（連同它的照片／影片，存在 photos、reportId＝紀錄 id）
+// v568 同一隻貓、同一天、數值一樣的體重／體溫／血壓只留一筆（使用者回報看診頁出現兩筆一樣的體重）：
+// 留連到看診的那筆（沒有就留最早的），另一筆缺的欄位（體溫、時間、備註）補進來，多的放進最近刪除（30 天內可還原）。回傳合併了幾筆
+const VITAL_KEY = { weight: o => o.value, temp: o => o.temp, bp: o => `${o.sys}/${o.dia ?? ''}` };
+async function mergeDupVitals() {
+  const all = await dbAll('events'), groups = new Map();
+  for (const o of all) {
+    const f = VITAL_KEY[o.type]; if (!f || o.isRange) continue;
+    const v = f(o); if (v == null || v === '' || /undefined/.test(String(v))) continue;
+    const k = [o.catId, o.type, o.date, typeof v === 'number' ? v.toFixed(3) : String(v)].join('|');
+    (groups.get(k) || groups.set(k, []).get(k)).push(o);
+  }
+  let n = 0;
+  for (const l of groups.values()) {
+    if (l.length < 2) continue;
+    l.sort((a, b) => (b.visitId ? 1 : 0) - (a.visitId ? 1 : 0) || String(a.createdAt || a.id).localeCompare(String(b.createdAt || b.id)));
+    const keep = { ...l[0] }; let changed = false;
+    for (const o of l.slice(1)) {
+      if (o.time && keep.time && o.time !== keep.time) continue;   // 不同時間量的：兩筆都留
+      if (o.visitId && keep.visitId && o.visitId !== keep.visitId) continue;   // 屬於不同看診：都留
+      for (const f of ['time', 'temp', 'note', 'visitId']) if ((keep[f] == null || keep[f] === '') && o[f] != null && o[f] !== '') { keep[f] = o[f]; changed = true; }
+      await deleteEvent(o.id); n++;
+    }
+    if (changed) await dbPut('events', keep);
+  }
+  return n;
+}
 async function deleteEvent(id, opt = {}) {
   const media = await dbByIdx('photos', 'reportId', id), ev = await dbGet('events', id);
   const te = !opt.purge && ev ? await trashEntry('event', ev, media) : null;

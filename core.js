@@ -391,7 +391,8 @@ const CHEM_G = ['腎臟', '肝膽', '蛋白質', '血糖血脂', '胰臟／肌�
 const repGroupName = g => CHEM_G.includes(g) ? '生化' : g === '血球' || g === '白血球比例' ? 'CBC' :   // v248 血球計數統稱 CBC
   g === '電解質／礦物質' ? '電解質' : g;
 const itemGroupOf = k => (ITEMS_NOW || DEFAULT_ITEMS).find(i => i.key === k)?.group || '';
-const exShort = n => { const s = String(n || '').trim(), z = s.replace(/\s*[A-Za-z][\s\S]*$/, '').trim(); return z || s; };
+// v568 有內建項目縮寫（FIV、FeLV、FPV…）的其他項目一律顯示縮寫，和內建項目一樣（使用者回報有的英文、有的中文）
+const exShort = n => { const s = String(n || '').trim(), it = (ITEMS_NOW || DEFAULT_ITEMS).find(i => i.qual && i.abbr && new RegExp('(^|[^A-Za-z])' + i.abbr.replace(/[^A-Za-z0-9]/g, '') + '($|[^A-Za-z])', 'i').test(s)); if (it) return it.abbr; const z = s.replace(/\s*[A-Za-z][\s\S]*$/, '').trim(); return z || s; };
 function repContent(r) {
   const gs = [];
   Object.keys(r.values || {}).forEach(k => { if (dupBlank(r.values[k])) return; const g = repGroupName(itemGroupOf(k)); if (g && g !== '其他' && !gs.includes(g)) gs.push(g); });

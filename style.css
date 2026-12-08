@@ -3812,3 +3812,12 @@ details.opt[open] > summary::after { margin-top: -2px; }
 #vbox .vmain .bpin input:nth-of-type(2) { width: 2em; }
 #vbox .vmain .bpin i { padding: 0 4px 0 0; }
 #vbox .vmain .bpin small { margin-left: auto; }
+/* v568 其他項目：新增與編輯同一種排版（名稱｜刪除、結果、說明各一列）；名稱的建議清單佔整列、接在名稱下面（使用者回報清單跑到旁邊、排版壞掉） */
+.exrow, #repedit .exrow { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); }
+.exrow:first-child { border-top: 0; }
+.exrow .exn, .exrow .xn { grid-column: 1; grid-row: 1; }
+.exrow .del, .exrow .ebdel { grid-column: 2; grid-row: 1; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; background: none; color: var(--critical); padding: 0; }
+.exrow > .sugg { grid-column:1; }
+.exrow .exr, .exrow .exd, .exrow .xr, .exrow .xd { grid-column: 1 / -1; }
+.exrow input { width: 100%; height: 44px; font-size: 16px; padding: 0 12px; box-sizing: border-box; }
+.exrow .exr { text-align: left; }

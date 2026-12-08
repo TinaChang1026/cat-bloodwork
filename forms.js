@@ -115,7 +115,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   bTot.addEventListener('change', () => { clearTimeout(bcT); bcT = setTimeout(() => { bcP = billCheck().finally(() => { bcP = null; }); }, 350); });
   // v385 看診的體重、體溫、血壓：存成各自的紀錄（visitId＝這筆看診），編輯時帶入
   const vkids = id ? (await dbByIdx('events', 'catId', e.catId)).filter(x => x.visitId === e.id) : [];
-  { const k = t => vkids.find(x => x.type === t), w = k('weight'), t = k('temp'), b = k('bp'), f0 = $('#f');
+  { const k = t => vkids.find(x => x.type === t), w = k('weight'), t = k('temp') || (w && w.temp != null ? w : null), b = k('bp'), f0 = $('#f');
     if (w && w.value != null) f0.elements.namedItem('vw').value = fmtNum(w.value);
     if (t && t.temp != null) f0.elements.namedItem('vt').value = fmtNum(t.temp);
     if (b && b.sys != null) { f0.elements.namedItem('vbps').value = fmtNum(b.sys); f0.elements.namedItem('vbpd').value = b.dia != null ? fmtNum(b.dia) : ''; } }
@@ -260,12 +260,14 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     }
     await saveEventMedia(e, e.type === 'weight' ? null : media, e.type === 'visit' ? rmedia : null);
     if (e.type === 'visit' && vit) {   // v385 體重、體溫、血壓寫成各自的紀錄；清空就刪掉那筆
+      const dayEv = (await dbByIdx('events', 'catId', e.catId)).filter(x => x.date === e.date && !x.visitId);
       const put = async (type, has, set) => {
-        const old = vkids.find(x => x.type === type);
-        if (has) { const o = old ? { ...old } : { id: uid(), type, tags: [], note: '', visitId: e.id }; o.catId = e.catId; o.date = e.date; o.time = o.time || e.time || ''; set(o); await dbPut('events', o); }
+        // v568 同一天已經有一筆（例如匯入醫院 PDF 時建的體重）：直接連到這次看診，不再另外新增一筆
+        const old = vkids.find(x => x.type === type) || (has ? dayEv.find(x => x.type === type) : null);
+        if (has) { const o = old ? { ...old } : { id: uid(), type, tags: [], note: '', visitId: e.id }; o.catId = e.catId; o.date = e.date; o.visitId = e.id; o.time = o.time || e.time || ''; set(o); await dbPut('events', o); }
         else if (old) await deleteEvent(old.id);
       };
-      await put('weight', vit.w != null, o => { o.value = vit.w; });
+      await put('weight', vit.w != null, o => { o.value = vit.w; Reflect.deleteProperty(o, 'temp'); });   // v568 體溫一律存在體溫那筆
       await put('temp', vit.t != null, o => { o.temp = vit.t; });
       await put('bp', vit.sys != null, o => { o.sys = vit.sys; if (vit.dia != null) o.dia = vit.dia; else Reflect.deleteProperty(o, 'dia'); });
     }
@@ -412,7 +414,7 @@ function visitDetailHTML(e, kids = [], receipts = []) {
     ${hist.length ? `<details class="card vhist"><summary><h3>疾病史<span class="muted small"> ${hist.length} 筆</span></h3>${ic('chev', 'ic-s vhchev')}</summary>
       <div class="vhbody">${hist.map(hrow).join('')}</div></details>`
       : `<div class="card"><h3>疾病史</h3>${none}</div>`}
-    ${(() => { const k = t => kids.find(x => x.type === t), w = k('weight'), t = k('temp'), b = k('bp');   // v385
+    ${(() => { const k = t => kids.find(x => x.type === t), w = k('weight'), t = k('temp') || (w && w.temp != null ? w : null), b = k('bp');   // v568 匯入時體溫記在體重那筆   // v385
       const it = [w && w.value != null ? ['體重', `${fmtNum(w.value)} kg`] : null, t && t.temp != null ? ['體溫', `${fmtNum(t.temp)} °C`] : null, b && b.sys != null ? ['血壓', `${fmtNum(b.sys)}${b.dia != null ? '/' + fmtNum(b.dia) : ''} mmHg`] : null].filter(Boolean);
       return it.length ? `<div class="card"><h3>體重、體溫、血壓</h3><div class="vmeta">${it.map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join('')}</div></div>` : ''; })()}
     ${e.cost != null || (e.billItems || []).length || receipts.length ? `<div class="card vbillv"><h3>收費</h3>
@@ -433,7 +435,7 @@ async function viewEventDetail(id, q = new URLSearchParams()) {
   const media0 = byOrder(await dbByIdx('photos', 'reportId', e.id));
   const receipts = e.type === 'visit' ? media0.filter(p => p.role === 'receipt') : [];
   const media = media0.filter(p => !receipts.includes(p));
-  const sameDay = (await dbByIdx('events', 'catId', e.catId)).filter(x => x.id !== e.id && x.date === e.date)
+  const sameDay = (await dbByIdx('events', 'catId', e.catId)).filter(x => x.id !== e.id && x.date === e.date && !(e.type === 'visit' && x.visitId === e.id && ['weight', 'temp', 'bp'].includes(x.type)))   // v568 看診的體重、體溫、血壓已經在上面，不再列一次
     .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
   const dayReps = (await dbByIdx('reports', 'catId', e.catId)).filter(r => r.kind !== 'doc' && (r.visitId === e.id || (!r.visitId && r.date === e.date)));
   const from = /^#\/(search|cal|cat\/|rec\?|report\/)/.test(q.get('from') || '') ? q.get('from') : '';
@@ -584,9 +586,9 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   };
   const exRow = (x, i) => `<div class="exrow ${x.auto ? 'auto' : ''}" data-i="${i}">
       <input class="exn" data-hist="exName" value="${esc(x.name)}" placeholder="項目名稱" aria-label="項目名稱">
-      <input class="exr" list="resopts" value="${esc(x.result)}" placeholder="結果" aria-label="結果">
-      <button type="button" class="del" aria-label="刪除">✕</button>
-      <input class="exd" value="${esc(x.detail || '')}" placeholder="說明" aria-label="說明">
+      <button type="button" class="del ebdel" aria-label="刪除">${ic('trash', 'ic-s')}</button>
+      <input class="exr" list="resopts" value="${esc(x.result)}" placeholder="結果（陰性、陽性、數值）" aria-label="結果">
+      <input class="exd" value="${esc(x.detail || '')}" placeholder="說明或參考範圍" aria-label="說明">
     </div>`;
   const drawExtras = () => {
     $('#exlist').innerHTML = extras.map(exRow).join('');
