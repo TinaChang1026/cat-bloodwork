@@ -1852,6 +1852,7 @@ function addDateClears(root) {
   const list = root.matches?.('input[type=date]') ? [root] : root.querySelectorAll('input[type=date]');
   list.forEach(inp => {
     if (inp.required) {
+      { const g = inp.closest('.grid2'); if (g && g.querySelector('.dcw')) g.classList.add('g1'); }   // 旁邊的時間格有「清除／現在」：並排放不下，照樣一列一個
       const p = inp.closest('.sdw') ? inp.closest('.sdw').parentElement : inp.parentElement;
       if (p && !p.classList.contains('nclr') && p.querySelector(':scope > .dclr, :scope > .xclr')) { p.querySelectorAll(':scope > .dclr, :scope > .xclr').forEach(b => b.remove()); p.classList.add('nclr'); }
       return;
