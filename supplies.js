@@ -810,7 +810,7 @@ async function viewSupplies(q) {
     h += groups || `<div class="empty"><div class="big">${ic('box')}</div>${stockAll.length ? '沒有符合的紀錄' : '還沒有紀錄'}</div>`;
     if (totalSpent) h += `<p class="muted small" style="text-align:center">${year} 年已記錄的花費：$${fmtNum(totalSpent)}</p>`;
     // v463 編輯類別、編輯名稱搬到右上角設定按鈕的編輯模式
-    h += `<a class="fab" href="#/supply/new">＋ 新增品項</a>`;
+    h += `<a class="fab" href="#/supply/new${forKind && SUPPLY_CATS.some(c => c.k === forKind) ? `?c=${encodeURIComponent(forKind)}` : ''}">＋ 新增品項</a>`;   // v561 選了類別時新增就預設那一類（使用者要求）
   } else {
     const all2 = careAll.filter(mine).sort((a, b) => (nextCycle(a) || (a.paused ? '9998' : '9999')).localeCompare(nextCycle(b) || (b.paused ? '9998' : '9999')) || a.name.localeCompare(b.name, 'zh-Hant'));
     const list = all2.filter(x => !careEnded(x)), ended = all2.filter(careEnded);
