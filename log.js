@@ -155,6 +155,32 @@ const QUICK_TYPES = ['diet', 'water', 'stool', 'urine', 'weight', 'symptom', 'me
 const FULL_TYPES = ['visit'];   // v314 疫苗、點藥改用快速面板（項目、方式、下次日期都在面板裡）
 const nowTime = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
+// v551 鏟屎紀錄也可以記便便、尿尿（使用者要求）：存在 e.stool {tags, color}、e.urine {tags, count, size, color}；選項和便便／尿尿紀錄共用（設定改過的選項一起套用）
+function scoopOpts(g, k) { const c = optGet(`${g}.${k}`); if (c) return c.opts; const L = LOG_CFG[g]; return k === 'tags' ? L.tags : (L.picks.find(p => p.k === k) || {}).opts || []; }
+function scoopTxt(e, g) {
+  const o = e[g]; if (!o) return '';
+  const v = g === 'stool' ? [(o.tags || []).join('、'), o.color] : [(o.tags || []).join('、'), o.count ? `${fmtNum(o.count)} 塊` : '', o.size, o.color];
+  const s = v.filter(Boolean).join(' · ');
+  return s ? `${evType(g).label}：${s}` : '';
+}
+// 有異常的是哪一類（'stool'／'urine'）
+function scoopAbn(e) {
+  return ['stool', 'urine'].filter(g => { const o = e[g]; if (!o) return false;
+    return (o.tags || []).some(t => abnOpt(g + '.tags', t)) || (LOG_CFG[g].picks || []).some(p => o[p.k] && abnOpt(`${g}.${p.k}`, o[p.k])); });
+}
+function scoopFieldsHTML(e) {
+  const chips = (g, k, sel, multi) => `<div class="chips">${optsWith(scoopOpts(g, k), sel).map(v => {
+    const on = multi ? (sel || []).includes(v) : sel === v;
+    return `<button type="button" class="chipbtn ${on ? 'on' : ''} ${abnOpt(`${g}.${k}`, v) ? 'abn' : ''} emchip" data-emi="og:${g}.${k}" data-sx="${g}" ${multi ? `data-sxt="${esc(v)}"` : `data-sxk="${k}" data-pv="${esc(v)}"`}>${esc(v)}</button>`; }).join('')}${emAddChip(`og:${g}.${k}`)}</div>`;
+  const pick = (g, k, label, multi) => `<div class="field lpick"><span class="muted small lphd">${label}</span>${chips(g, k, multi ? (e[g] || {}).tags : (e[g] || {})[k], multi)}</div>`;
+  const u = e.urine || {};
+  return `<div class="sxsec"><div class="sxhd">${icOf(evType('stool').icon, 'ic-s')}${esc(evType('stool').label)}</div>
+      ${pick('stool', 'tags', '型態（可複選）', true)}${pick('stool', 'color', '顏色')}</div>
+    <div class="sxsec"><div class="sxhd">${icOf(evType('urine').icon, 'ic-s')}${esc(evType('urine').label)}</div>
+      ${pick('urine', 'tags', '狀況（可複選）', true)}
+      <div class="frow lcount"><span>尿塊數量</span>${stepHTML({ edit: false, d: 'data-sx="urine" data-sxc', bId: 'sxcnt', val: u.count ?? 0, unit: '塊' })}</div>
+      ${pick('urine', 'size', '尿塊大小')}${pick('urine', 'color', '尿液顏色')}</div>`;
+}
 function evSummary(e) {
   switch (e.type) {
     case 'bath': return [e.place, e.cost != null ? `${fmtNum(e.cost)} 元` : '', e.title].filter(Boolean).join(' · ');
@@ -173,6 +199,7 @@ function evSummary(e) {
       : [e.title, e.route && e.route !== '口服' ? e.route : '', e.dose].filter(Boolean).join(' · ');
     case 'deworm': case 'vaccine': return e.vaxItem ? [vaxLabel(e), e.type === 'deworm' && e.route ? e.route : '', e.nextDate ? `下次 ${fmtDate(e.nextDate)}` : ''].filter(Boolean).join(' · ') : e.title || '';
     case 'visit': return visitName(e);
+    case 'scoop': return [scoopTxt(e, 'stool'), scoopTxt(e, 'urine'), e.title].filter(Boolean).join(' · ');
     default: return e.title || '';
   }
 }
@@ -203,6 +230,10 @@ function evRows(e) {
     case 'vaccine': case 'deworm': add('項目', e.vaxItem ? vaxLabel(e) : e.title); if (e.type === 'deworm') add('方式', e.route);
       add('下次日期', e.nextDate ? fmtDate(e.nextDate) : ''); break;
     case 'custom': add('項目', tags); break;
+    case 'scoop': { const s = e.stool || {}, u = e.urine || {};   // v551 鏟屎也可以記便便、尿尿
+      add('便便型態', (s.tags || []).join('、')); add('便便顏色', s.color);
+      add('尿尿狀況', (u.tags || []).join('、')); add('尿塊數量', num(u.count, '塊')); add('尿塊大小', u.size); add('尿液顏色', u.color);
+      add('項目', tags); add('說明', e.title); break; }
     default: add('項目', tags); add('說明', e.title);
   }
   return r;
@@ -221,16 +252,18 @@ function evHead(e) {
   if (e.type === 'treatment') return { head: [...(e.tags || []), e.tags?.length ? '' : e.title].filter(Boolean).join('、'), rest: e.tags?.length ? e.title || '' : '' };
   if (e.type === 'symptom') return { head: [...(e.tags || []), e.title].filter(Boolean).join('、'), rest: [symDetail(e), e.severity].filter(Boolean).join(' · ') };
   if (e.type === 'supp' || e.type === 'proc') return { head: e.title || e.kind || '', rest: [e.title ? e.kind : '', e.dose].filter(Boolean).join(' · ') };
+  if (e.type === 'scoop') return { head: e.title || '', rest: [scoopTxt(e, 'stool'), scoopTxt(e, 'urine')].filter(Boolean).join(' · ') };
   if (!OWN_SUM.includes(e.type) && e.type !== 'med' && e.title) return { head: e.title, rest: '' };
   return { head: '', rest: evSummary(e) };
 }
 const isAbnEvent = e => { if (e.type === 'symptom') return true;   // v321 異常紀錄本身就是異常
   if (e.type === 'temp') return e.temp != null && (e.temp >= 39.5 || e.temp < 37.5);
   if (e.type === 'bp') return e.sys != null && e.sys >= 160;   // v385 收縮壓 160 以上算異常（常見參考，判讀以獸醫為準）   // v383 體溫：偏高或偏低算異常（貓正常約 38–39.2 °C）
+  if (e.type === 'scoop') return scoopAbn(e).length > 0;
   const c = LOG_CFG[e.type]; if (!c) return false;
   return (c.tags ? (e.tags || []).some(t => abnOpt(e.type + '.tags', t)) : false) || (c.picks || []).some(p => e[p.k] && abnOpt(e.type + '.' + p.k, e[p.k])); };
 // v505 異常紀錄的類型（異常分頁篩選用）：異常紀錄＝選的異常項目（嘔吐、癲癇發作…），其他日常紀錄＝類型名稱（便便、尿尿、體溫…）
-const abnCats = e => e.type === 'symptom' ? ((e.tags || []).length ? e.tags : [e.title ? '其他異常' : evType('symptom').label]) : [evType(e.type).label];
+const abnCats = e => e.type === 'scoop' && scoopAbn(e).length ? scoopAbn(e).map(k => evType(k).label) : e.type === 'symptom' ? ((e.tags || []).length ? e.tags : [e.title ? '其他異常' : evType('symptom').label]) : [evType(e.type).label];
 // 「其他」類型可以自己選圖案（v120，選填欄位 icon）
 const evIcon = e => e.type === 'custom' && e.icon ? e.icon : evType(e.type).icon;
 // v268「其他」也可以用自己的圖片（選填欄位 iconImg：120×120 JPEG 的 dataURL 字串，備份還原照常；沒有就用圖案）
@@ -408,6 +441,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
       ${quick ? `<div class="chips" style="justify-content:center">${quick.map(n => `<button type="button" class="chipbtn" data-q="${n}">+${n}</button>`).join('')}</div>` : ''}</div>`;
     if (c.count) h += `<div class="frow lcount"><span>${c.count.label}</span>${stepHTML({ edit: false, d: 'data-cnt', bId: 'lcnt', val: e.count ?? '', unit: c.count.unit })}</div>`;
     picks.slice(e.type === 'med' ? 1 : 0).filter(p => !p.only || fluid).forEach(p => { h += pickHTML(p, e.type + '.' + p.k); });
+    if (e.type === 'scoop') h += scoopFieldsHTML(e);
     if (e.type === 'treatment' || e.type === 'scoop') h += `<div class="lshared" id="lshared" hidden></div>`;
     $('#lfields', ov).innerHTML = h;
     fillLists(); drawShared();
@@ -506,6 +540,19 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
       if (k === 'size' && v === '沒有尿塊' && e[k]) alert('一整天都沒有尿塊，或頻繁進出貓砂盆卻無法排尿，可能是尿道阻塞，請盡快就醫！');
     }
     if (cn) { const n = Math.max(0, (e.count ?? 0) + +cn.dataset.cnt); e.count = n; $('#lcnt', ov).textContent = n; }
+    // v551 鏟屎裡的便便、尿尿：標籤（data-sxt）、單選（data-sxk）、尿塊數量（data-sxc）
+    const sxt = ev.target.closest('[data-sxt]'), sxk = ev.target.closest('[data-sxk]'), sxc = ev.target.closest('[data-sxc]');
+    if (sxt || sxk || sxc) {
+      const b = sxt || sxk || sxc, g = b.dataset.sx, o = e[g] = { ...(e[g] || {}) };
+      if (sxt) { const v = sxt.dataset.sxt; let t = o.tags || [];
+        t = v === '正常' ? (t.includes('正常') ? [] : ['正常']) : (t.includes(v) ? t.filter(x => x !== v) : t.filter(x => x !== '正常').concat(v)); o.tags = t;
+        $$(`[data-sx="${g}"][data-sxt]`, ov).forEach(x => x.classList.toggle('on', t.includes(x.dataset.sxt)));
+        if (v === '無法排尿' && t.includes(v)) alert('貓（尤其公貓）頻繁進出貓砂盆卻無法排尿，可能是尿道阻塞，會在短時間內危及生命，請立即就醫！'); }
+      if (sxk) { const k = sxk.dataset.sxk, v = sxk.dataset.pv; o[k] = o[k] === v ? null : v;
+        $$(`[data-sx="${g}"][data-sxk="${k}"]`, ov).forEach(x => x.classList.toggle('on', x.dataset.pv === o[k]));
+        if (k === 'size' && v === '沒有尿塊' && o[k]) alert('一整天都沒有尿塊，或頻繁進出貓砂盆卻無法排尿，可能是尿道阻塞，請盡快就醫！'); }
+      if (sxc) { o.count = Math.max(0, (o.count ?? 0) + +sxc.dataset.sxc); $('#sxcnt', ov).textContent = o.count; }
+    }
     if (a === 'shared') { sharedOn = ev.target.checked; drawShared(); }
     if (a === 'icon') {
       const fi = $('#licfile', ov);

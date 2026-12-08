@@ -3721,3 +3721,8 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .vdel .vdl b { font-weight: 500; }
 .vdel .vdl small { color: var(--text-2); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vdel .ckrow { min-height: 56px; }
+
+/* v551 鏟屎紀錄裡的便便、尿尿區塊 */
+.sxsec { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.sxhd { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 500; -webkit-text-stroke-width: var(--fwb); }
+.sxhd .ic { width: 18px; height: 18px; }
