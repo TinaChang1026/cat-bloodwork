@@ -205,6 +205,11 @@ async function viewCatForm(id, q = new URLSearchParams()) {
       : await openPhotoCropper(photo, null, '這張大頭照是舊版存的，只保留了裁切後的範圍。想看完整照片重新調整，請按「選擇大頭照」再選一次原照片。').catch(() => null);
     if (out) { photo = out.blob; if (photoSrc) photoCrop = out.crop; drawAv(); }
   };
+  // v540 年月日：可以直接打字，點進去也有清單可以選（使用者要求）；年列今年到 1990、日依月份天數
+  { const ty = new Date().getFullYear(), g = n => $(`[name=${n}]`);
+    wireHist(g('bdY'), () => Array.from({ length: ty - 1989 }, (_, i) => String(ty - i)));
+    wireHist(g('bdM'), () => Array.from({ length: 12 }, (_, i) => String(i + 1)));
+    wireHist(g('bdD'), () => { const y = +g('bdY').value || 2000, m = +g('bdM').value; return Array.from({ length: m >= 1 && m <= 12 ? new Date(y, m, 0).getDate() : 31 }, (_, i) => String(i + 1)); }); }
   $('#bdclr').onclick = () => { ['bdY', 'bdM', 'bdD'].forEach(n => { $(`[name=${n}]`).value = ''; }); $('[name=bdEst]').checked = false; };   // v540 生日的清除：年月日一起清
   $('#avx').onclick = () => { photo = photoSrc = photoCrop = null; drawAv(); };
   $('#f').onsubmit = async e => {

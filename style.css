@@ -3634,3 +3634,8 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .bdrow .bdunit { color: var(--text); font-size: 15px; }
 .bdrow .gclr { width: 52px; height: 44px; padding: 0 0 0 8px; border: 0; background: none; color: var(--accent-ink); font: inherit; font-size: 14px; text-align: center; cursor: pointer; margin: 0 0 0 -6px; }
 .check.bdest { margin: 8px 0 0; }
+/* v540 生日年月日的清單：浮在格子下面（不推開下面的欄位），數字置中 */
+.bdrow .sgwrap { position: relative; min-width: 0; }
+.bdrow .sgwrap input { width: 100%; }
+.bdrow .sugg { position: absolute; left: 0; right: 0; top: calc(100% + 4px); margin: 0; z-index: 30; max-height: 220px; min-width: 64px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+.bdrow .sugg button { justify-content: center; text-align: center; padding: 10px 4px; }
