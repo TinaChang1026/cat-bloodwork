@@ -3805,3 +3805,10 @@ details.opt[open] > summary::after { margin-top: -2px; }
 .linkrow[hidden], .card[hidden] { display: none !important; }
 .grid2.evdt { margin-bottom: 14px; }
 .grid2.evdt > .field { margin: 0; }
+/* v568 體重｜體溫｜血壓：數字（提示字）一律靠左、和上面「看診醫院」「看診事由」的字同一個起點，單位在格子最右邊（使用者回報沒有對齊） */
+#vbox .vvit .uin input { text-align: left; padding-left: 12px; }
+#vbox .vmain .bpin { padding-left: 12px; }
+#vbox .vmain .bpin input:not([type=checkbox]) { flex: none; width: 2.2em; text-align: left !important; }
+#vbox .vmain .bpin input:nth-of-type(2) { width: 2em; }
+#vbox .vmain .bpin i { padding: 0 4px 0 0; }
+#vbox .vmain .bpin small { margin-left: auto; }
