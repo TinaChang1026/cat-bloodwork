@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v561';
+const APP_VER = 'v562';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -336,7 +336,7 @@ function hswApply() {
     if (g.closest('.pvbar') || !g.querySelector('button, a, label')) return;
     g.dataset.hsw = '1'; g.classList.add('hsg');
     let w = g.parentElement;
-    if (!w.classList.contains('hsw')) { w = document.createElement('div'); w.className = 'hsw'; g.before(w); w.append(g); }
+    if (!w.classList.contains('hsw')) { const sl = g.scrollLeft; w = document.createElement('div'); w.className = 'hsw'; g.before(w); w.append(g); if (sl) g.scrollLeft = sl; }   // v562 搬進外框會把捲動位置歸零（日期年份會先跳到 1997 再捲回來），搬完放回去
     w.querySelectorAll(':scope > .hswar').forEach(a => a.remove());
     w.insertAdjacentHTML('beforeend', `<span class="hswar l" aria-hidden="true">${HSW_CHEV(0)}</span><span class="hswar r" aria-hidden="true">${HSW_CHEV(1)}</span>`);
     g.addEventListener('scroll', () => hswUpd(w), { passive: true });
@@ -1778,12 +1778,14 @@ function openDatePicker(inp) {
         <div class="dpwk">${'日一二三四五六'.split('').map(w => `<span>${w}</span>`).join('')}</div><div class="dpgrid">${g}</div>`;
     } else {
       const yrs = []; for (let i = yLo; i <= yHi; i++) yrs.push(i);   // v218 小的年份在左、大的在右
+      const keep = $('.yrs', ov)?.scrollLeft;   // v562 點別的年份重畫時先記住捲動位置，不會先跳回最左邊（1997）再捲回來
       body.innerHTML = `<div class="dphd"><button type="button" class="dpym on" data-a="day">${y}年${m}月 ${ic('chev', 'ic-s flip')}</button></div>
         <div class="yrs">${yrs.map(i => `<button type="button" data-yr="${i}" class="${i === y ? 'on' : ''}">${i}</button>`).join('')}</div>
         <div class="mgrid">${Array.from({ length: 12 }, (_, i) => { const k = `${y}-${p2(i + 1)}`;
           const dis = (min && k < min.slice(0, 7)) || (max && k > max.slice(0, 7));
           return `<button type="button" data-mon="${i + 1}" class="${i + 1 === m ? 'on' : ''} ${k === t.slice(0, 7) ? 'now' : ''}" ${dis ? 'disabled' : ''}>${i + 1} 月</button>`; }).join('')}</div>`;
       // v552 年份直接算 scrollLeft 置中（iOS 上 scrollIntoView 在面板動畫中常沒作用，停在最左邊 1996）
+      if (keep != null) $('.yrs', ov).scrollLeft = keep;
       const ctr = () => { const w = $('.yrs', ov), o = $('.yrs .on', ov); if (!w || !o) return;
         const wr = w.getBoundingClientRect(), orr = o.getBoundingClientRect();
         w.scrollLeft += (orr.left + orr.width / 2) - (wr.left + wr.width / 2); };
