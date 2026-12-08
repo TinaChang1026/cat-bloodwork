@@ -3765,3 +3765,8 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .supf .card.bcard, .supf .card.lowpick { padding-top: 4px; padding-bottom: 4px; }
 .bcard #btotal { border-top: 6px solid var(--bg); margin: 0 -16px; padding-left: 16px; padding-right: 16px; }
 .flabel.flact #badd { border: 0; width: auto; padding: 4px 0; margin: 0; flex: none; display: inline-flex; line-height: 1.2; }
+/* v560 其他設定（使用者選 A）：一項一張卡，目前的值放在標題同一列右邊、箭頭前面 */
+details.opt > summary { flex-direction: row; align-items: center; padding-right: 26px; gap: 12px; }
+details.opt > summary small { margin-left: auto; text-align: right; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+details.opt > summary::after { top: 50%; margin-top: -6px; }
+details.opt[open] > summary::after { margin-top: -2px; }
