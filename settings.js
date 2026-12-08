@@ -580,7 +580,7 @@ const blobToDataURL = b => new Promise(res => { const fr = new FileReader(); fr.
 const dataURLToBlob = async u => (await fetch(u)).blob();
 // 備份資料：inlinePhotos = true 時把報告照片一起放進檔案（手動匯出用）；false 時只放照片清單（Dropbox 照片另外上傳）
 // 附件的排列順序（v58）與編輯版本（v73）也要備份
-const photoMeta = p => ({ ...(Number.isFinite(p.order) ? { order: p.order } : {}), ...(p.rev ? { rev: p.rev } : {}) });
+const photoMeta = p => ({ ...(Number.isFinite(p.order) ? { order: p.order } : {}), ...(p.rev ? { rev: p.rev } : {}), ...(p.role ? { role: p.role } : {}) });
 async function photoToJSON(p) {
   return { id: p.id, reportId: p.reportId, kind: p.kind || 'image', name: p.name || '', ...photoMeta(p),
     data: await blobToDataURL(p.blob), previews: p.previews ? await Promise.all(p.previews.map(blobToDataURL)) : undefined };

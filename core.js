@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v543';
+const APP_VER = 'v544';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -36,6 +36,7 @@ const fmtMD = s => { const m = String(s || '').match(/^\d{4}-(\d{1,2})-(\d{1,2})
 const numOf = raw => { const n = parseFloat(String(raw ?? '').replace(/[<>≤≥,\s]/g, '')); return Number.isFinite(n) ? n : null; };
 const numOrNull = v => (v === '' || v == null) ? null : (Number.isFinite(+v) ? +v : null);
 const fmtNum = n => n == null ? '' : String(+(+n).toFixed(3));
+const fmtMoney = n => n == null ? '' : (+n).toLocaleString('en-US', { maximumFractionDigits: 2 });   // v544 收費金額加千分位
 // 月底不溢位：1/31 加一個月是 2/28（或 2/29），不是 3/3
 function addMonths(s, n) {
   const [y, m, d] = s.split('-').map(Number);
@@ -1072,10 +1073,10 @@ async function fileToMedia(file, ownerId) {
   return { id: uid(), reportId: ownerId, kind: 'file', name: file.name || '檔案', blob };
 }
 // 附件欄位（照片、影片、PDF、其他文件）：box 會畫出縮圖與「加入」按鈕；回傳的 st 在儲存時用 st.added、st.removed
-function mediaField(box, existing, ownerId) {
+function mediaField(box, existing, ownerId, opt = {}) {
   const st = { list: byOrder([...existing]), added: [], removed: new Set(), busy: false, reordered: false };
   const draw = () => {
-    box.innerHTML = `<span class="muted small">照片／影片／文件</span>
+    box.innerHTML = `<span class="muted small">${opt.label || '照片／影片／文件'}</span>
       <div class="photos media">${st.list.map(p => attThumb(p, true)).join('')}
         ${st.busy ? '' : `<label class="ph addm">${ic('camera')}<small>${CAM_LABEL}</small>${camInput()}</label>`}
         <label class="ph addm">${st.busy ? '<span class="spin" aria-hidden="true"></span>' : ic('clip')}<small>${st.busy ? '處理中…' : '照片或檔案'}</small>
@@ -1103,7 +1104,7 @@ function mediaField(box, existing, ownerId) {
     let skipped = 0, i = 0;
     for (const f of files) {
       if (files.length > 1) { st.msg = `處理附件 ${++i} / ${files.length}`; const pe = $('#mprog', box); if (pe) setProgress(pe, st.msg); }
-      try { const m = await fileToMedia(f, ownerId); if (m) { st.list.push(m); st.added.push(m); } else skipped++; }
+      try { const m = await fileToMedia(f, ownerId); if (m) { if (opt.role) m.role = opt.role; st.list.push(m); st.added.push(m); } else skipped++; }
       catch { skipped++; }
     }
     st.busy = false; draw();

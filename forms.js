@@ -62,7 +62,11 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
         <label class="field"><span>說明</span><textarea name="vdesc" class="autogrow"></textarea></label></div>
       <div class="sethd">疾病史</div><div class="card vsec">
         <div id="vhist"></div><button type="button" class="btn tint sm" id="vhadd">${ic('plus', 'ic-s')} 新增疾病史</button></div>
-      <div class="card vsec vsep"><label class="field"><span>費用（元）</span><input name="vcost" inputmode="numeric" value="${e.cost ?? ''}"></label></div>
+      <div class="sethd">收費</div><div class="card vsec" id="vbill">
+        <div class="brow btot"><span>總共</span><input name="vcost" inputmode="numeric" autocomplete="off" value="${e.cost != null ? fmtMoney(e.cost) : ''}"><span class="bu">元</span><span class="bx" aria-hidden="true"></span></div>
+        <div id="bitems"></div>
+        <button type="button" class="badd" id="badd">${ic('plus')}<span>新增一筆明細</span></button>
+        <div class="field" id="rmedia"></div></div>
       <div class="card vsec vsep"><label class="field"><span>下次回診</span><input name="vnext" type="date" value="${esc(e.nextVisit || '')}"></label></div>
       <div class="sethd">其他內容</div><div class="card vsec" id="vother"></div>
     </div>
@@ -75,7 +79,42 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   $('#vreason').onclick = ev => { const b = ev.target.closest('[data-vr]'); if (!b) return; const t = f0.elements.namedItem('title'); t.value = b.dataset.vr; window._formDirty = true; syncVR(); };
   const syncVR = () => { const v = f0.elements.namedItem('title').value.trim(); $$('#vreason [data-vr]').forEach(b => b.classList.toggle('on', b.dataset.vr === v)); };
   f0.elements.namedItem('title').addEventListener('input', syncVR); syncVR();
-  const media = mediaField($('#emedia'), id ? await dbByIdx('photos', 'reportId', e.id) : [], e.id);
+  const allMedia = id ? await dbByIdx('photos', 'reportId', e.id) : [];
+  const media = mediaField($('#emedia'), allMedia.filter(p => p.role !== 'receipt'), e.id);
+  // v544 收費：總共＋明細（項目｜金額），收據照片另外存（photos.role = 'receipt'）
+  const rmedia = mediaField($('#rmedia'), allMedia.filter(p => p.role === 'receipt'), e.id, { label: '收據照片', role: 'receipt' });
+  const billNum = s => { const n = numOf(String(s || '').replace(/[,，元\s]/g, '')); return n == null || !Number.isFinite(n) ? null : n; };
+  const bRows = () => $$('#bitems .bit');
+  const bSum = () => bRows().reduce((a, r) => a + (billNum(r.querySelector('.ba').value) ?? 0), 0);
+  const bHasAmt = () => bRows().some(r => billNum(r.querySelector('.ba').value) != null);
+  const bTot = f0.elements.namedItem('vcost');
+  const addBill = (name = '', amt = '') => {
+    const d = document.createElement('div'); d.className = 'brow bit';
+    d.innerHTML = `<input class="bn" placeholder="項目" maxlength="30" autocomplete="off" value="${esc(name)}"><input class="ba" inputmode="numeric" placeholder="金額" autocomplete="off" value="${esc(amt)}"><span class="bu">元</span><button type="button" class="bx" aria-label="移除這筆明細">${ic('xmark')}</button>`;
+    $('#bitems').append(d); return d;
+  };
+  (e.billItems || []).forEach(b => addBill(b.name || '', b.amount != null ? fmtMoney(b.amount) : ''));
+  $('#bitems').addEventListener('input', ev => { if (ev.target.closest('.ba') && bHasAmt()) bTot.value = fmtMoney(bSum()); });   // 自動加總
+  $('#bitems').addEventListener('click', ev => {
+    const x = ev.target.closest('.bx'); if (!x) return;
+    x.closest('.bit').remove(); window._formDirty = true;
+    if (bHasAmt()) bTot.value = fmtMoney(bSum());
+  });
+  $('#badd').onclick = () => { addBill().querySelector('.bn').focus(); window._formDirty = true; };
+  // 改了總共、和明細合計不一樣：問要不要加一筆「其他」補差額（可以是負的）
+  const billCheck = async () => {
+    const t = billNum(bTot.value);
+    if (t == null || !bHasAmt()) return true;
+    const diff = Math.round((t - bSum()) * 100) / 100;
+    if (!diff) return true;
+    bAck = bTot.value;
+    const ok = await askConfirm(`總共 ${fmtMoney(t)} 元，明細合計 ${fmtMoney(bSum())} 元，差 ${fmtMoney(diff)} 元。\n要在明細加一筆「其他」補上 ${fmtMoney(diff)} 元嗎？`, { ok: '加「其他」', cancel: '不用' });
+    if (ok) addBill('其他', fmtMoney(diff));
+    return ok;
+  };
+  // 改完總共直接按儲存時（change 先發生），提示框改由儲存流程問，避免蓋住儲存按鈕；問過的數字不再問
+  let bcP = null, bcT = 0, bAck = bTot.value;
+  bTot.addEventListener('change', () => { clearTimeout(bcT); bcT = setTimeout(() => { bcP = billCheck().finally(() => { bcP = null; }); }, 350); });
   // v385 看診的體重、體溫、血壓：存成各自的紀錄（visitId＝這筆看診），編輯時帶入
   const vkids = id ? (await dbByIdx('events', 'catId', e.catId)).filter(x => x.visitId === e.id) : [];
   { const k = t => vkids.find(x => x.type === t), w = k('weight'), t = k('temp'), b = k('bp'), f0 = $('#f');
@@ -162,7 +201,9 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   $('#f').onsubmit = async ev => {
     ev.preventDefault();
     const vrAdd = window._vrAdd; window._vrAdd = false;
-    if (media.busy) return toast('附件還在處理中');
+    if (media.busy || rmedia.busy) return toast('附件還在處理中');
+    clearTimeout(bcT);
+    if (bcP) await bcP; else if (bTot.value !== bAck) await billCheck();
     const fd = new FormData(ev.target);
     e.date = fd.get('date'); e.type = fd.get('type');
     e.title = String(fd.get('title') || '').trim(); e.note = String(fd.get('note') || '').trim();
@@ -172,8 +213,20 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
       if (vhist.some(h => !h.text)) return alert('疾病史有一筆只有日期、沒有內容，請填寫內容或移除');
       e.doctor = vdoc; e.desc = vdesc; e.hist = vhist; e.clinic = vclinic;
       // v213 費用、下次回診（選填欄位，舊資料沒有）
-      const cost = numOf(String(fd.get('vcost') || '').replace(/[,，元\s]/g, '')), nv = String(fd.get('vnext') || '');
-      if (cost != null && cost >= 0) e.cost = cost; else delete e.cost;
+      const nv = String(fd.get('vnext') || '');
+      const bills = [];
+      for (const r of bRows()) {
+        const name = r.querySelector('.bn').value.trim(), raw = r.querySelector('.ba').value.trim(), amt = billNum(raw);
+        if (!name && !raw) continue;
+        if (raw && amt == null) return alert(`明細「${name || '未填項目'}」的金額請填數字`);
+        if (amt == null) return alert(`明細「${name}」還沒填金額`);
+        bills.push({ name: name || '未填項目', amount: amt });
+      }
+      let cost = billNum(fd.get('vcost'));
+      if (cost == null && bills.length) cost = bills.reduce((a, b) => a + b.amount, 0);
+      if (cost != null && cost < 0) return alert('總共不能是負的');
+      if (cost != null) e.cost = cost; else delete e.cost;
+      if (bills.length) e.billItems = bills; else delete e.billItems;
       if (nv && nv <= e.date) return alert('下次回診要晚於這次看診的日期');
       if (nv) e.nextVisit = nv; else delete e.nextVisit;
       var vit = { w: numOf(String(fd.get('vw') || '').replace(/kg/i, '')), t: numOf(String(fd.get('vt') || '').replace(/°?c/i, '')), bp: String(fd.get('vbp') || '').replace(/\s|mmhg/gi, '') };
@@ -185,7 +238,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
       const extra = [vdoc && `看診醫師：${vdoc}`, vdesc && `${fmtDate(e.date)}：${vdesc}`, ...vhist.map(h => `${h.date ? fmtDate(h.date) + '：' : ''}${h.text}`)].filter(Boolean);
       if (e.type !== 'weight' && extra.length && $('#vbox').dataset.used) e.note = [...extra, e.note].filter(Boolean).join('\n');
       if (vclinic && $('#vbox').dataset.used && e.type !== 'weight') e.title = [vclinic, e.title].filter(Boolean).join(' ');
-      delete e.doctor; delete e.desc; delete e.hist; delete e.cost; delete e.nextVisit; delete e.clinic;
+      delete e.doctor; delete e.desc; delete e.hist; delete e.cost; delete e.nextVisit; delete e.clinic; delete e.billItems;
     }
     e.value = e.type === 'weight' ? numOf(fd.get('value')) : null;
     e.isRange = !['weight', 'vaccine', 'deworm'].includes(e.type) && !!fd.get('isRange');
@@ -202,7 +255,11 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     if (e.type === 'weight' && e.value == null) return alert('請輸入體重');
     const dup = await checkDupEvent(e);
     if (!dup) return;
-    await saveEventMedia(e, e.type === 'weight' ? null : media);
+    if (e.type !== 'visit') {   // v544 不是看診了：收據照片併回一般附件
+      for (const p of rmedia.list) { const n = rmedia.added.includes(p) ? { ...p } : await freshBlobs({ ...p }); delete n.role; media.added.push(n); media.list.push(n); }
+      rmedia.list = []; rmedia.added = [];
+    }
+    await saveEventMedia(e, e.type === 'weight' ? null : media, e.type === 'visit' ? rmedia : null);
     if (e.type === 'visit' && vit) {   // v385 體重、體溫、血壓寫成各自的紀錄；清空就刪掉那筆
       const put = async (type, has, set) => {
         const old = vkids.find(x => x.type === type);
@@ -338,7 +395,7 @@ function visitNoteHTML(note, date, raw = true) {
   return h + (raw ? `<details class="vnraw"><summary>顯示原始文字</summary><div class="evnote">${esc(note)}</div></details>` : '');
 }
 // 看診詳情的格子（v208）：本次看診、看診醫師、疾病史、其他內容
-function visitDetailHTML(e, kids = []) {
+function visitDetailHTML(e, kids = [], receipts = []) {
   const v = visitParts(e);
   const hist = v.hist.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const hrow = h => `<div class="vhrow"><div class="vnd">${h.date ? fmtDate(h.date) : '未填日期'}</div><div class="vtext">${esc(h.text)}</div></div>`;
@@ -346,13 +403,17 @@ function visitDetailHTML(e, kids = []) {
   return `<div class="card"><h3>看診醫師</h3>${v.doctor ? `<div class="vtext">${esc(v.doctor)}</div>` : none}</div>
     <div class="card"><h3>本次看診</h3>
       ${v.desc ? `<div class="vtext">${esc(v.desc)}</div>` : '<div class="muted">無</div>'}
-      ${e.cost != null || e.nextVisit ? `<div class="vmeta">${e.cost != null ? `<div><small>費用</small><b>${fmtNum(e.cost)} 元</b></div>` : ''}${e.nextVisit ? `<div><small>下次回診</small><b>${fmtDate(e.nextVisit)}</b></div>` : ''}</div>` : ''}</div>
+      ${e.nextVisit ? `<div class="vmeta"><div><small>下次回診</small><b>${fmtDate(e.nextVisit)}</b></div></div>` : ''}</div>
     ${hist.length ? `<details class="card vhist"><summary><h3>疾病史<span class="muted small"> ${hist.length} 筆</span></h3>${ic('chev', 'ic-s vhchev')}</summary>
       <div class="vhbody">${hist.map(hrow).join('')}</div></details>`
       : `<div class="card"><h3>疾病史</h3>${none}</div>`}
     ${(() => { const k = t => kids.find(x => x.type === t), w = k('weight'), t = k('temp'), b = k('bp');   // v385
       const it = [w && w.value != null ? ['體重', `${fmtNum(w.value)} kg`] : null, t && t.temp != null ? ['體溫', `${fmtNum(t.temp)} °C`] : null, b && b.sys != null ? ['血壓', `${fmtNum(b.sys)}${b.dia != null ? '/' + fmtNum(b.dia) : ''} mmHg`] : null].filter(Boolean);
       return it.length ? `<div class="card"><h3>體重、體溫、血壓</h3><div class="vmeta">${it.map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join('')}</div></div>` : ''; })()}
+    ${e.cost != null || (e.billItems || []).length || receipts.length ? `<div class="card vbillv"><h3>收費</h3>
+      ${e.cost != null ? `<div class="bvtot"><span>總共</span><b>${fmtMoney(e.cost)}</b><span>元</span></div>` : ''}
+      ${(e.billItems || []).map(b => `<div class="bvit"><span>${esc(b.name)}</span><b>${fmtMoney(b.amount)}</b><span>元</span></div>`).join('')}
+      ${receipts.length ? `<div class="muted small bvrl">收據照片</div><div class="photos repph rcph">${receipts.map(p => attThumb(p)).join('')}</div>` : ''}</div>` : ''}
     ${v.rest || !v.saved ? `<div class="card"><h3>其他內容</h3>${v.rest ? visitNoteHTML(v.rest, e.date, false) : none}
       ${!v.saved && e.note ? `<details class="vnraw"><summary>顯示原始文字</summary><div class="evnote">${esc(e.note)}</div></details>` : ''}</div>` : ''}`;
 }
@@ -365,7 +426,9 @@ async function viewEventDetail(id, q = new URLSearchParams()) {
   const c = await dbGet('cats', e.catId);
   if (!c) return goReplace('#/');
   const t = evType(e.type), [, , nl] = evFields(e.type);
-  const media = byOrder(await dbByIdx('photos', 'reportId', e.id));
+  const media0 = byOrder(await dbByIdx('photos', 'reportId', e.id));
+  const receipts = e.type === 'visit' ? media0.filter(p => p.role === 'receipt') : [];
+  const media = media0.filter(p => !receipts.includes(p));
   const sameDay = (await dbByIdx('events', 'catId', e.catId)).filter(x => x.id !== e.id && x.date === e.date)
     .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
   const dayReps = (await dbByIdx('reports', 'catId', e.catId)).filter(r => r.kind !== 'doc' && (r.visitId === e.id || (!r.visitId && r.date === e.date)));
@@ -381,7 +444,7 @@ async function viewEventDetail(id, q = new URLSearchParams()) {
       ${sm && sm !== e.title && e.type !== 'visit' && !sheet ? `<div class="muted">${esc(sm)}</div>` : ''}</div></div>
     ${sheet && evRows(e).length ? `<div class="card"><h3>內容</h3><div class="evrows">${evRows(e).map(([k, v]) => `<div class="evk">${esc(k)}</div><div class="evv">${esc(v)}</div>`).join('')}</div></div>` : ''}
     ${e.type === 'visit' && dayReps.length ? `<div class="card linkcard ovlist"><h3>檢查報告</h3>${dayReps.map(r => repLinkRow(r, self)).join('')}</div>` : ''}
-    ${e.type === 'visit' ? visitDetailHTML(e, (await dbByIdx('events', 'catId', e.catId)).filter(x => x.visitId === e.id)) : `<div class="card"><h3>${sheet ? '備註' : esc(nl)}</h3>
+    ${e.type === 'visit' ? visitDetailHTML(e, (await dbByIdx('events', 'catId', e.catId)).filter(x => x.visitId === e.id), receipts) : `<div class="card"><h3>${sheet ? '備註' : esc(nl)}</h3>
       ${e.note ? `<div class="evnote">${esc(e.note)}</div>` : '<div class="muted">無</div>'}</div>`}
     ${media.length ? `<div class="card"><h3>附件</h3><div class="photos repph">${media.map(p => attThumb(p)).join('')}</div>
       </div>` : ''}
@@ -389,7 +452,8 @@ async function viewEventDetail(id, q = new URLSearchParams()) {
     ${sameDay.length ? `<div class="card ovlist"><h3>同一天的紀錄</h3>${sameDay.map(eventRow).join('')}</div>` : ''}`,
     { title: `${t.label}紀錄`, back: from || catURL(e.catId, { tab: 'calendar', day: e.date }), action: { href: sheet ? '#' : `#/event/${e.id}/edit?from=view`, label: '編輯', icon: 'pencil' } });
   if (sheet) $('#hdact').onclick = ev => { ev.preventDefault(); if (e.type === 'weight') openWeightSheet(e.catId, e, true); else openLogSheet({ existing: e }); };
-  $('#app').querySelectorAll('.repph .ph').forEach(el => el.onclick = () => openAttachment(media.find(p => p.id === el.dataset.id), media));
+  $('#app').querySelectorAll('.repph:not(.rcph) .ph').forEach(el => el.onclick = () => openAttachment(media.find(p => p.id === el.dataset.id), media));
+  $('#app').querySelectorAll('.rcph .ph').forEach(el => el.onclick = () => openAttachment(receipts.find(p => p.id === el.dataset.id), receipts));
 
 }
 

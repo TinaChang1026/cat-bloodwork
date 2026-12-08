@@ -214,12 +214,11 @@ async function careUndo(ev) {
   if (back && typeof toast === 'function') setTimeout(() => toast(`定期事項「${s.name}」的上次完成日期已改回 ${prev}`), 400);
 }
 // 儲存紀錄與照片／影片的增減（同一個交易，避免只存一半）
-async function saveEventMedia(e, st) {
-  const puts = await mediaPuts(st, e.id);   // v439 含調整過的順序
+async function saveEventMedia(e, st, st2) {
+  const puts = [...await mediaPuts(st, e.id), ...await mediaPuts(st2, e.id)];   // v439 含調整過的順序；v544 st2＝看診的收據照片
   await tx(['events', 'photos'], 'readwrite', t => {
     t.objectStore('events').put(e);
-    if (!st) return;
-    st.removed.forEach(pid => t.objectStore('photos').delete(pid));
+    [st, st2].forEach(s => s && s.removed.forEach(pid => t.objectStore('photos').delete(pid)));
     puts.forEach(p => t.objectStore('photos').put(p));
   });
 }
