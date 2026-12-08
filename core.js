@@ -1213,7 +1213,8 @@ function backTo(def, skip) {
   for (let i = _nav.length - 1; i >= 0; i--) {
     const h = _nav[i].hash;
     if (h === cur || ALIAS_URL.test(h)) continue;   // v216：只會轉址的舊網址（#/report/:id 等）跳過，否則返回會轉回同一頁、像按了沒反應
-    return FORMISH.test(h) || (skip && h.includes(skip)) ? def : h;
+    if (skip && h.includes(skip)) continue;   // v549 刪掉的那筆的詳情頁跳過，繼續往前找（使用者：刪除後要回到原本的紀錄列表，不是跳到日曆）
+    return FORMISH.test(h) ? def : h;
   }
   return def;
 }
