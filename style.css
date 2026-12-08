@@ -814,7 +814,7 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .draftcard .dbtns { display: flex; gap: 8px; flex: none; }
 
 /* ===== v53：紀錄的照片／影片 ===== */
-.photos.media { grid-template-columns: repeat(auto-fill, 78px); margin-top: 6px; }   /* v546 固定小方塊 */
+.photos.media { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 6px; }   /* v546 小方塊：一列固定 4 個，左右貼齊 */
 .photos.media .ph { aspect-ratio: 1; cursor: pointer; }
 .photos .addm { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 1.5px dashed var(--line); background: none; color: var(--accent); cursor: pointer; }
 .photos .addm .ic { width: 26px; height: 26px; }
