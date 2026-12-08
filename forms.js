@@ -26,7 +26,8 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   // v213 編輯舊紀錄、或從特定入口（看診紀錄、日常紀錄的看診／疫苗／驅蟲）新增時，類型只顯示一行，要改再按「更改」
   const typeFixed = !!id || (evType(q.get('type')).k === q.get('type') && !['other', 'custom'].includes(q.get('type')));
   // v538 匯入醫院 PDF 放在新增看診紀錄（使用者要求，原本在新增檢查報告）
-  render(`${doneFlow ? `` : ''}${id ? '' : `<div class="olist vimp" id="vimp" ${e.type === 'visit' ? '' : 'hidden'}><a class="orow" href="#/import?cat=${encodeURIComponent(e.catId)}">${ic('hospital')}<span><b>匯入醫院 PDF</b><small>門診病歷、檢驗報告一次匯入</small></span>${ic('chev', 'ochev')}</a></div>`}<form id="f"><div class="card">
+  // v543 看診紀錄最上面：匯入醫院 PDF（新增時）、檢查報告（這次看診的報告＋新增，新增會先存好看診再打開新增報告畫面）
+  render(`${doneFlow ? `` : ''}<div class="sethd" id="vrephd" ${e.type === 'visit' ? '' : 'hidden'}>檢查報告</div><div class="olist vimp" id="vimp" ${e.type === 'visit' ? '' : 'hidden'}>${id ? '' : `<a class="orow" href="#/import?cat=${encodeURIComponent(e.catId)}">${ic('hospital')}<span><b>匯入醫院 PDF</b><small>看診紀錄、檢查報告一次匯入</small></span>${ic('chev', 'ochev')}</a>`}<div id="vreps"></div><button type="button" class="orow vradd" id="vradd">${ic('plus')}<span><b>新增檢查報告</b></span></button></div><form id="f"><div class="card" id="evmain">
     <div class="field" ${typeFixed ? 'hidden' : ''}><span class="muted small">類型</span><div class="typegrid">
       ${shownEvTypes(e.type).map(t => `<label class="typebtn"><input type="radio" name="type" value="${t.k}" ${t.k === e.type ? 'checked' : ''}><span>${icOf(t.icon)}<br>${t.label}</span></label>`).join('')}
     </div></div>
@@ -52,16 +53,17 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     <div id="nhome" hidden></div>
     </div>
     <div id="vbox" hidden>
-      <div class="sethd">本次看診</div><div class="card vsec"><div id="vdate"></div>
-        <label class="field"><span>說明</span><textarea name="vdesc" class="autogrow"></textarea></label>
-        <div class="grid2"><label class="field"><span>費用（元）</span><input name="vcost" inputmode="numeric" value="${e.cost ?? ''}"></label>
-        <label class="field"><span>下次回診</span><input name="vnext" type="date" value="${esc(e.nextVisit || '')}"></label></div></div>
-      <div class="sethd">疾病史</div><div class="card vsec">
-        <div id="vhist"></div><button type="button" class="btn tint sm" id="vhadd">${ic('plus', 'ic-s')} 新增疾病史</button></div>
-      <div class="sethd">體重、體溫、血壓</div><div class="card vsec"><div class="muted small">會同步記到體重、體溫、血壓。</div>
+      <div class="sethd">本次看診</div><div class="card vsec"><div id="vdate"></div><div id="vdochome"></div>
+        <div class="muted small">體重、體溫、血壓會同步記到各自的紀錄。</div>
         <div class="vvit"><label class="field"><span>體重（kg）</span><input name="vw" inputmode="decimal" placeholder="4.5"></label>
         <label class="field"><span>體溫（°C）</span><input name="vt" inputmode="decimal" placeholder="38.5"></label>
-        <label class="field"><span>血壓（mmHg）</span><input name="vbp" inputmode="numeric" placeholder="150/90"></label></div></div>
+        <label class="field"><span>血壓（mmHg）</span><input name="vbp" inputmode="numeric" placeholder="150/90"></label></div>
+        <div id="vtitlehome"></div>
+        <label class="field"><span>說明</span><textarea name="vdesc" class="autogrow"></textarea></label></div>
+      <div class="sethd">疾病史</div><div class="card vsec">
+        <div id="vhist"></div><button type="button" class="btn tint sm" id="vhadd">${ic('plus', 'ic-s')} 新增疾病史</button></div>
+      <div class="card vsec vsep"><label class="field"><span>費用（元）</span><input name="vcost" inputmode="numeric" value="${e.cost ?? ''}"></label></div>
+      <div class="card vsec vsep"><label class="field"><span>下次回診</span><input name="vnext" type="date" value="${esc(e.nextVisit || '')}"></label></div>
       <div class="sethd">其他內容</div><div class="card vsec" id="vother"></div>
     </div>
     <div hidden><label class="field" id="nf"><span id="nlabel">備註</span><textarea name="note" class="autogrow">${esc(e.note)}</textarea></label>
@@ -100,19 +102,30 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   };
   const dateField = f0.date.closest('.field'), titleField = f0.elements.namedItem('title').closest('.field');
   const dateHome = document.createComment('date'); dateField.before(dateHome);
+  const docHome = document.createComment('doc'); $('#vdocw').before(docHome);
+  // v543 這次看診的檢查報告：連到這筆看診的（visitId），或同一天、還沒連到別的看診的
+  const allReps = (await dbByIdx('reports', 'catId', e.catId)).filter(r => r.kind !== 'doc');
+  const drawVReps = () => {
+    const d = f0.date.value, l = allReps.filter(r => r.visitId === e.id || (!r.visitId && d && r.date === d)).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    $('#vreps').innerHTML = l.map(r => { const fl = flagHTML(r); return `<a class="orow" href="#/report/${encodeURIComponent(r.id)}">${icOf(repKind(r).icon)}<span><b>${esc(repTitle(r))}</b><small>${fmtDate(r.date)}${fl ? ' · ' + fl : ''}</small></span>${ic('chev', 'ochev')}</a>`; }).join('');
+  };
+  // 新增檢查報告：先照「儲存」檢查並存好這筆看診，再打開新增報告畫面（存好報告回到這筆看診）
+  $('#vradd').onclick = () => { window._vrAdd = true; f0.requestSubmit(); };
   const syncW = () => {
     const ty = $('input[name=type]:checked').value, w = ty === 'weight', vx = isVaxType(ty), r = !w && !vx && f0.isRange.checked;
     vaxOpts(ty);
     $('#wf').hidden = !w; $('#rangebox').hidden = w || vx || !e.isRange; $('#rf').hidden = !r; $('#emedia').hidden = w;
     const vi = ty === 'visit';
-    if ($('#vimp')) $('#vimp').hidden = !vi;
+    $('#vimp').hidden = !vi; $('#vrephd').hidden = !vi;
+    $('#evmain').hidden = vi && typeFixed;   // v543 看診：類型固定時第一張卡片的東西都搬到「本次看診」，整張藏起來
     $('#vbox').hidden = !vi; $('#vdocw').hidden = !vi; $('#vreason').hidden = !vi;
     if (vi) $('#vbox').dataset.used = '1';
     // v298 看診：本次看診、疾病史、其他內容各一張卡片；其他類型照舊整張表單一張卡片
     const nHome = vi ? $('#vother') : $('#nhome');
     if (vi) nHome.append($('#nf'), $('#emedia')); else nHome.before($('#nf'), $('#emedia'));
-    if (vi && dateField.parentNode !== $('#vdate')) { $('#vdocw').after(titleField); titleField.after($('#vreason')); $('#vdate').appendChild(dateField); }
-    if (!vi && dateField.parentNode === $('#vdate')) { dateHome.after(dateField); $('#nf').before(titleField); }
+    if (vi && dateField.parentNode !== $('#vdate')) { $('#vdate').appendChild(dateField); $('#vdochome').append($('#vdocw')); $('#vtitlehome').append(titleField, $('#vreason')); }
+    if (!vi && dateField.parentNode === $('#vdate')) { dateHome.after(dateField); docHome.after($('#vdocw')); $('#nf').before(titleField); titleField.after($('#vreason')); }
+    drawVReps();
     const [tl, tp, nl, np] = evFields(ty);
     $('#tlabel').innerHTML = esc(tl); $('#nlabel').textContent = nl; $('#nlabel').style.display = vi ? 'none' : ''; f0.note.placeholder = np;
     $('#vaxbox').hidden = !vx; $('#routef').hidden = ty !== 'deworm';
@@ -148,6 +161,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   wirePills($('#routef'));
   $('#f').onsubmit = async ev => {
     ev.preventDefault();
+    const vrAdd = window._vrAdd; window._vrAdd = false;
     if (media.busy) return toast('附件還在處理中');
     const fd = new FormData(ev.target);
     e.date = fd.get('date'); e.type = fd.get('type');
@@ -202,6 +216,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     if (dup !== 'new') await replaceOldEvent(dup.id, e.id, !(e.type !== 'weight' && media.list.length));
     toast(dup !== 'new' ? '已取代舊紀錄' : '已儲存');
     if (!id && dup === 'new' && !e.care) await askCareDone(e);   // v219 記了點藥：定期事項的點藥快到期就問要不要一起標記已完成
+    if (vrAdd) { window._formDirty = false; navReplace(`#/event/${e.id}/edit${fromView ? '?from=view' : ''}`); location.hash = `#/report/new?cat=${encodeURIComponent(e.catId)}&date=${encodeURIComponent(e.date)}&visit=${encodeURIComponent(e.id)}`; return; }
     if (fromView && dup === 'new') return history.back();
     location.hash = dup === 'new' ? backTo(id ? `#/event/${e.id}` : catURL(e.catId, { tab: 'calendar', day: e.date })) : backTo(catURL(e.catId, { tab: 'calendar', day: e.date }), id);
   };
@@ -353,7 +368,7 @@ async function viewEventDetail(id, q = new URLSearchParams()) {
   const media = byOrder(await dbByIdx('photos', 'reportId', e.id));
   const sameDay = (await dbByIdx('events', 'catId', e.catId)).filter(x => x.id !== e.id && x.date === e.date)
     .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
-  const dayReps = (await dbByIdx('reports', 'catId', e.catId)).filter(r => r.date === e.date);
+  const dayReps = (await dbByIdx('reports', 'catId', e.catId)).filter(r => r.kind !== 'doc' && (r.visitId === e.id || (!r.visitId && r.date === e.date)));
   const from = /^#\/(search|cal|cat\/|rec\?|report\/)/.test(q.get('from') || '') ? q.get('from') : '';
   // 從報告詳情點進來時，再點報告不再帶上一層的來源，避免來回點網址越來越長
   const self = `#/event/${e.id}${from && !/view=paged/.test(from) ? '?from=' + encodeURIComponent(from) : ''}`;
@@ -365,11 +380,12 @@ async function viewEventDetail(id, q = new URLSearchParams()) {
       ${isVaxType(e.type) && e.nextDate ? `<div class="muted">下次 ${fmtDate(e.nextDate)}</div>` : ''}
       ${sm && sm !== e.title && e.type !== 'visit' && !sheet ? `<div class="muted">${esc(sm)}</div>` : ''}</div></div>
     ${sheet && evRows(e).length ? `<div class="card"><h3>內容</h3><div class="evrows">${evRows(e).map(([k, v]) => `<div class="evk">${esc(k)}</div><div class="evv">${esc(v)}</div>`).join('')}</div></div>` : ''}
+    ${e.type === 'visit' && dayReps.length ? `<div class="card linkcard ovlist"><h3>檢查報告</h3>${dayReps.map(r => repLinkRow(r, self)).join('')}</div>` : ''}
     ${e.type === 'visit' ? visitDetailHTML(e, (await dbByIdx('events', 'catId', e.catId)).filter(x => x.visitId === e.id)) : `<div class="card"><h3>${sheet ? '備註' : esc(nl)}</h3>
       ${e.note ? `<div class="evnote">${esc(e.note)}</div>` : '<div class="muted">無</div>'}</div>`}
     ${media.length ? `<div class="card"><h3>附件</h3><div class="photos repph">${media.map(p => attThumb(p)).join('')}</div>
       </div>` : ''}
-    ${dayReps.length ? `<div class="card linkcard ovlist"><h3>同一天的檢查報告</h3>${dayReps.map(r => repLinkRow(r, self)).join('')}</div>` : ''}
+    ${dayReps.length && e.type !== 'visit' ? `<div class="card linkcard ovlist"><h3>同一天的檢查報告</h3>${dayReps.map(r => repLinkRow(r, self)).join('')}</div>` : ''}
     ${sameDay.length ? `<div class="card ovlist"><h3>同一天的紀錄</h3>${sameDay.map(eventRow).join('')}</div>` : ''}`,
     { title: `${t.label}紀錄`, back: from || catURL(e.catId, { tab: 'calendar', day: e.date }), action: { href: sheet ? '#' : `#/event/${e.id}/edit?from=view`, label: '編輯', icon: 'pencil' } });
   if (sheet) $('#hdact').onclick = ev => { ev.preventDefault(); if (e.type === 'weight') openWeightSheet(e.catId, e, true); else openLogSheet({ existing: e }); };
@@ -381,6 +397,7 @@ async function viewEventDetail(id, q = new URLSearchParams()) {
 async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const r = id ? await dbGet('reports', id) : { id: uid(), catId, kind: REPORT_KINDS.some(k => k.k === q.get('kind')) ? q.get('kind') : 'blood', title: '', date: today(), clinic: '', note: '', values: {}, ranges: {}, extras: [], createdAt: new Date().toISOString() };
   if (!r) return (location.hash = '#/');
+  if (!id && q.get('visit')) { r.visitId = q.get('visit'); if (/^\d{4}-\d\d-\d\d$/.test(q.get('date') || '')) r.date = q.get('date'); }   // v543 從看診紀錄新增
   const ctx = await loadCat(r.catId);
   if (!ctx) return (location.hash = '#/');
   const items = ctx.items, archive = q.get('archive') === '1';
@@ -1145,6 +1162,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     }
     toast(replaceOld ? '已取代舊的報告' : id ? '已儲存' : '報告已儲存');
     if (id) location.hash = backTo(`#/report/${r.id}`);
+    else if (r.visitId) location.hash = backTo(`#/event/${r.visitId}/edit`);   // v543 回到看診紀錄
     else {
       window._hlReport = r.id;
       const list = catURL(r.catId, { tab: 'reports', view: 'list' }), b = backTo(list);
