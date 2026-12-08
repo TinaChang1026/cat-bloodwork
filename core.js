@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v533';
+const APP_VER = 'v534';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -1320,7 +1320,7 @@ function askChoice(title, msg, choices) {
     const ov = document.createElement('div');
     ov.className = 'sheet-ov';
     ov.innerHTML = `<div class="sheet choice" role="dialog" aria-label="${esc(title)}"><div class="grab"></div>
-      <h2>${esc(title)}</h2><p class="muted">${esc(msg)}</p>
+      <h2>${esc(title)}</h2>${msg ? `<p class="muted">${esc(msg)}</p>` : ''}
       <div class="choices">${choices.map(c => `<button type="button" class="btn block ${c.cls || ''}" data-k="${c.k}">${esc(c.label)}${c.sub ? `<small>${esc(c.sub)}</small>` : ''}</button>`).join('')}
         <button type="button" class="btn block" data-k="">取消</button></div></div>`;
     document.body.appendChild(ov);
@@ -1825,6 +1825,16 @@ function acWire(inp, list, all) {
   inp.addEventListener('blur', () => setTimeout(() => { if (!box.contains(document.activeElement)) list.hidden = true; }, 150));
   list.addEventListener('pointerdown', e => e.preventDefault());   // 點清單時輸入框不先失去焦點
   list.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; inp.value = b.dataset.v; inp.dispatchEvent(new Event('input', { bubbles: true })); list.hidden = true; inp.blur(); });
+}
+// v534 長按（0.5 秒、手指沒移動）：觸發後擋掉放開時的點擊，也擋掉 iOS 長按連結的預覽選單
+function onLongPress(el, fn, ms = 500) {
+  let t = 0, x = 0, y = 0, fired = 0;
+  const clear = () => { clearTimeout(t); t = 0; };
+  el.addEventListener('pointerdown', e => { if (e.button > 0 || e.target.closest('button, input, select')) return; x = e.clientX; y = e.clientY; clear(); t = setTimeout(() => { t = 0; fired = Date.now(); navigator.vibrate?.(10); fn(e); }, ms); });
+  el.addEventListener('pointermove', e => { if (t && Math.hypot(e.clientX - x, e.clientY - y) > 10) clear(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => el.addEventListener(n, clear));
+  el.addEventListener('contextmenu', e => e.preventDefault());
+  el.addEventListener('click', e => { if (Date.now() - fired < 700) { e.preventDefault(); e.stopPropagation(); } }, true);
 }
 // v532 後台式編輯模式：.optmode 裡有 data-emi 的項目點了直接編輯（宿主元素的 _emEdit(key, 元素)），不再用藍色小字
 document.addEventListener('click', e => {

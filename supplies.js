@@ -814,6 +814,14 @@ async function viewSupplies(q) {
   $('#forKind') && ($('#forKind').onchange = e => navReplace(url({ k: e.target.value })));
   $('#forBrand') && ($('#forBrand').onchange = e => navReplace(url({ b: e.target.value })));
   $('#forSt') && ($('#forSt').onchange = e => navReplace(url({ f: e.target.value })));
+  // v534 使用者選 C：長按庫存卡片跳出「複製／編輯／刪除」
+  $$('.srow.stk.scard').forEach(card => onLongPress(card, async () => {
+    const s = await dbGet('supplies', card.dataset.id); if (!s) return;
+    const k = await askChoice(supName(s), '', [{ k: 'copy', label: '複製' }, { k: 'edit', label: '編輯' }, { k: 'del', label: '刪除', cls: 'danger' }]);
+    if (k === 'copy') location.hash = `#/supply/new?copy=${s.id}`;
+    else if (k === 'edit') location.hash = `#/supply/${s.id}/edit`;
+    else if (k === 'del' && await askConfirm(`刪除「${supName(s)}」？\n${TRASH_NOTE}`, { ok: '刪除', danger: true })) { await deleteSupply(s.id); toast(TRASH_TOAST); viewSupplies(q); }
+  }));
   $$('.sup [data-act]').forEach(b => b.onclick = async ev => {
     ev.preventDefault(); ev.stopPropagation();
     const card = b.closest('.sup'), id = card.dataset.id, s = await dbGet('supplies', id), act = b.dataset.act, bexp = card.dataset.exp;   // v520 有 data-exp＝這張卡片是哪一批
@@ -1169,6 +1177,16 @@ async function viewSupplyForm(id, q) {
   let s = id ? await dbGet('supplies', id) : null;
   if (id && !s) return (location.hash = '#/supplies');
   const isNew = !id;
+  // v534 複製（長按卡片）：所有欄位一模一樣，只換新的 id；原本那筆的異動紀錄（日曆上的使用／補貨）不複製，儲存時記一筆「新增」
+  let copyOf = null;
+  if (isNew && q.get('copy')) {
+    const src = await dbGet('supplies', q.get('copy'));
+    if (src && !isCare(src)) {
+      copyOf = src; s = await freshBlobs({ ...src }); s.id = uid(); delete s.moves;
+      if (Array.isArray(s.opens)) s.opens = s.opens.map(o => ({ ...o, id: uid() }));
+      if (Array.isArray(s.batches)) s.batches = s.batches.map(b => ({ ...b, id: uid() }));
+    }
+  }
   // 舊網址 ?p=litter-change／filter／scratcher 也能開照護表單
   const care = s ? isCare(s) : (q.get('t') === 'care' || CARE_PRESETS.some(p => p.id === q.get('p')));
   if (!s) {
@@ -1187,6 +1205,7 @@ async function viewSupplyForm(id, q) {
     }
   }
   const ret = await (care ? careForm(s, isNew, cats, q) : stockForm(s, isNew, cats, catLow, all, tags, tagLow, brandLow, lowDef));
+  if (copyOf) { const h = $('.topbar h1'); if (h) h.textContent = '複製品項'; }
   if ($('#f [data-emi]')) formTune($('#f'));   // v532 有可以編輯的項目（類別、單位、標籤、常用）才顯示右上角編輯模式
   return ret;
 }

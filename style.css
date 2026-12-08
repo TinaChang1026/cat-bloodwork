@@ -3564,3 +3564,5 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .srow.scard .supname > .sline .stg > :last-child { flex: 0 1 auto; min-width: 2.2em; overflow: hidden; text-overflow: ellipsis; }
 .srow.scard .supname > .sline .ctag { display: inline-flex; }
 .srow.scard .supname > .sline .ctag { font-size: 12px; padding-top: 1px; padding-bottom: 1px; }
+/* v534 庫存卡片可以長按（複製／編輯／刪除）：不要跳出 iOS 連結預覽、不要選取文字 */
+.srow.stk.scard, .srow.stk.scard a { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
