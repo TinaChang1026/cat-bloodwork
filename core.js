@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v562';
+const APP_VER = 'v563';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -1093,11 +1093,12 @@ function cbarHTML(ok = '儲存', { cancel = '取消', cx = 'data-a="cancel"', ox
 // 刪除按鈕（灰底紅字、全寬；頁面裡的放在最下面卡片外，面板裡的放在按鈕列上面）
 const delBtnHTML = (label, attrs = '', style = '') => `<button type="button" class="btn danger block delbtn" ${attrs}${style ? ` style="${style}"` : ''}>${label}</button>`;
 // 加減格「− N ＋ 單位」：edit＝可以打字（.fstep，input），否則只顯示數字（.stepper，b）
-function stepHTML({ edit = true, name = '', val = '', unit = '', label = '', ph = '', attrs = 'data-step="1"', fixed = false, noUnit = false, d = 'data-d', bId = '', wrap = false } = {}) {
+function stepHTML({ edit = true, name = '', val = '', unit = '', label = '', ph = '',   // v563 ph 不再使用：加減格沒填就是空白，不顯示「不提醒、未設定、不記」等文字（使用者：只能是空白／0／1）
+   attrs = 'data-step="1"', fixed = false, noUnit = false, d = 'data-d', bId = '', wrap = false } = {}) {
   const btn = (n, t, l) => `<button type="button" ${d}="${n}" aria-label="${l}">${t}</button>`;
   const u = noUnit ? '' : `<span class="u"${fixed ? ' data-fixed' : ''}>${esc(unit || '')}</span>`;
   if (!edit) return `<div class="stepper">${btn(-1, '−', '減少')}${wrap ? '<span>' : ''}<b${bId ? ` id="${bId}"` : ''}>${val ?? ''}</b>${wrap ? '</span>' : ''}${btn(1, '＋', '增加')}${u}</div>`;
-  return `<div class="fstep"${attrs ? ' ' + attrs : ''}>${btn(-1, '−', '減少')}<input${name ? ` name="${name}"` : ''} inputmode="decimal" value="${esc(String(val ?? ''))}" placeholder="${esc(ph)}" aria-label="${esc(label || name)}">${u}${btn(1, '＋', '增加')}</div>`;
+  return `<div class="fstep"${attrs ? ' ' + attrs : ''}>${btn(-1, '−', '減少')}<input${name ? ` name="${name}"` : ''} inputmode="decimal" value="${esc(String(val ?? ''))}" aria-label="${esc(label || name)}">${u}${btn(1, '＋', '增加')}</div>`;
 }
 const isVideoFile = f => /^video\//.test(f.type || '') || /\.(mov|mp4|m4v|webm|3gp)$/i.test(f.name || '');
 // 影片封面：取 0.5 秒的畫面做縮圖；讀不到（格式不支援、逾時）就用影片圖示

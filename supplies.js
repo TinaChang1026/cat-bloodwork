@@ -217,7 +217,7 @@ function openNameIconSheet({ title, cur, days, del, show, onSave }) {
     <h2 style="margin:0 0 12px">${esc(title)}</h2>
     <div class="scg"><span class="scl">圖案</span><div class="scicrow"><button type="button" class="scic" id="scic" aria-label="更換圖案">${icOf(o.icon)}</button></div>
       <label class="scl" for="sc_lbl">名&#8203;稱</label><input id="sc_lbl" name="lbl_x" value="${esc(o.label)}" maxlength="12" required autocomplete="off" placeholder="例如：剪毛">
-      ${days ? `<label class="scl" for="sc_days">預設天數</label><div class="scunit"><input id="sc_days" name="days" type="number" inputmode="numeric" min="1" value="${esc(o.days ?? '')}" placeholder="未設定"><span>天</span></div>` : ''}</div>
+      ${days ? `<label class="scl" for="sc_days">預設天數</label><div class="scunit"><input id="sc_days" name="days" type="number" inputmode="numeric" min="1" value="${esc(o.days ?? '')}"><span>天</span></div>` : ''}</div>
     ${show != null ? `<div class="setrow scshow"><span class="settx"><b>在「新增日常紀錄」顯示</b><small>關閉＝隱藏，已記錄的紀錄照常顯示</small></span><label class="switch"><input type="checkbox" name="show_x" ${show ? 'checked' : ''} aria-label="顯示"><span></span></label></div>` : ''}
     ${o.note ? `<p class="muted small" style="margin:8px 0 0">${esc(o.note)}</p>` : ''}
     ${del ? delBtnHTML(esc(del), 'id="scdel"') : ''}
@@ -1428,9 +1428,9 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     <div class="flabel">補貨提醒</div>
     <div class="card lowpick">
       <div class="frow"><span>提醒方式</span><label class="fpill selbox"><span id="lowtxt"></span>${ic('chev', 'ic-s')}<select name="lowBy" aria-label="提醒方式">${LOWBY_OPTS.map(([k, l]) => `<option value="${k}" ${lowBy === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
-      <div class="frow lowset" data-for="cat"><span>提醒門檻</span>${stepperHTML('catLow', initCatLow, s.unit, { label: '類別提醒門檻', ph: '不提醒' })}</div>
-      <div class="frow lowset" data-for="brand"><span>提醒門檻</span>${stepperHTML('brandLow', s.brand && String(s.brand).trim() ? (lowBy === 'brand' ? brandLowFor(brandKey(s.cat, s.brand)) : brandLow[brandKey(s.cat, s.brand)] ?? null) : lowBy === 'brand' ? numOrNull(s.lowAt) : null, s.unit, { label: '品牌提醒門檻', ph: '不提醒' })}</div>
-      <div class="frow lowset" data-for="item"><span>提醒門檻</span>${stepperHTML('lowAt', lowBy === 'item' ? s.lowAt : null, s.unit, { label: '提醒門檻', ph: '不提醒' })}</div>
+      <div class="frow lowset" data-for="cat"><span>提醒門檻</span>${stepperHTML('catLow', initCatLow, s.unit, { label: '類別提醒門檻' })}</div>
+      <div class="frow lowset" data-for="brand"><span>提醒門檻</span>${stepperHTML('brandLow', s.brand && String(s.brand).trim() ? (lowBy === 'brand' ? brandLowFor(brandKey(s.cat, s.brand)) : brandLow[brandKey(s.cat, s.brand)] ?? null) : lowBy === 'brand' ? numOrNull(s.lowAt) : null, s.unit, { label: '品牌提醒門檻' })}</div>
+      <div class="frow lowset" data-for="item"><span>提醒門檻</span>${stepperHTML('lowAt', lowBy === 'item' ? s.lowAt : null, s.unit, { label: '提醒門檻' })}</div>
       <div class="lowset" data-for="tag"><div id="tagthr"></div></div>
       <div class="muted small" id="lownote"></div>
     </div>
@@ -1439,7 +1439,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     <details class="card opt" id="optopen" ${canOpenCat(s.cat) || s.openedAt || s.openDays ? '' : 'hidden'}><summary><span class="sumt">${ic('calendar')} 開封效期</span><small id="sum-exp"></small></summary>
       <input type="hidden" name="openedAt" value="${esc(s.openedAt || '')}"><div id="oplist"></div>
       <button type="button" class="linkbtn opadd" id="opadd">${ic('plus')} 記錄開封</button>
-      <div class="frow"><span>開封後效期</span><span class="odset">${stepperHTML('openDays', odInit ? fmtNum(odInit.n) : '', '', { label: '開封後效期', ph: '未設定', fixed: 1 })}
+      <div class="frow"><span>開封後效期</span><span class="odset">${stepperHTML('openDays', odInit ? fmtNum(odInit.n) : '', '', { label: '開封後效期', fixed: 1 })}
         <select name="openUnit" class="odunit" aria-label="單位"><option value="d">天</option><option value="m" ${odInit && odInit.u === 'm' ? 'selected' : ''}>個月</option></select></span></div>
       <div class="preview" id="expcalc"></div>
     </details>
@@ -1464,7 +1464,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   let prevCat = supplyCat(s.cat), catLowTouched = false, brandLowTouched = false, prevBK = '';
   // 分批列：數量＋有效期限；沒填數量的列不算（全部沒填＝不記庫存）
   // v367 每一批兩列：「數量　− N ＋　單位」、「有效期限」；單位選單在第一批，其他批顯示單位文字（同寬，加減按鈕對齊）
-  const bRow = b => `<div class="brow"><div class="bln"><span class="bk">數量</span><div class="bqr">${stepHTML({ name: 'bq', val: b.qty, ph: '不記', label: '數量', attrs: 'data-b', noUnit: true })}<span class="uslot"></span></div></div>
+  const bRow = b => `<div class="brow"><div class="bln"><span class="bk">數量</span><div class="bqr">${stepHTML({ name: 'bq', val: b.qty, label: '數量', attrs: 'data-b', noUnit: true })}<span class="uslot"></span></div></div>
     <div class="bln"><span class="bk">有效期限</span><div class="bexp"><input type="date" name="be" value="${esc(b.expiry || '')}" aria-label="有效期限"><button type="button" class="bclr" data-clr="be" tabindex="-1">清除</button></div></div>
     <div class="bln bft"><span></span><div class="bnote"></div><button type="button" class="bdel" aria-label="刪除這批">刪除</button></div></div>`;   // v537 有效期限後面一定有「清除」（使用者：要講幾次）；刪除這批改成文字放在下一列最右欄
   const bl0 = numOf(s.stock) == null ? [{ qty: '', expiry: s.expiry || '' }] : batchesOf(s).length ? batchesOf(s) : [{ qty: 0, expiry: '' }];
@@ -1544,7 +1544,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     if (box.dataset.k === key) return;
     box.dataset.k = key;
     box.innerHTML = curTags.length ? curTags.map(t => `<div class="frow"><span>${esc(t)}</span>
-      ${stepHTML({ val: tlVals[t], unit, ph: '不提醒', label: t + '提醒門檻', attrs: `data-b data-tl="${esc(t)}"` })}</div>`).join('')
+      ${stepHTML({ val: tlVals[t], unit, label: t + '提醒門檻', attrs: `data-b data-tl="${esc(t)}"` })}</div>`).join('')
       : '';
   }
   $('#tagthr').addEventListener('click', e => {
@@ -1795,7 +1795,7 @@ function careForm(s, isNew, cats, q) {
       ${photoPick(photo, tileIcon(), `<input name="care_nm" required value="${esc(s.name)}" placeholder="名\u200b稱，例如：全盆換砂" class="bigname" autocomplete="off" autocorrect="off" spellcheck="false">`)}
       <nav class="seg segc cfreq" style="margin-top:10px"><button type="button" data-fq="days">每隔幾天</button><button type="button" data-fq="day">每天多次</button></nav>
       <div id="fqdays">
-        <div class="frow" style="margin-top:8px"><span>多久一次</span>${stepperHTML('cycleDays', careTimes(s) ? '' : s.cycleDays ?? '', '天', { label: '週期天數', ph: '未設定', fixed: 1 })}</div>
+        <div class="frow" style="margin-top:8px"><span>多久一次</span>${stepperHTML('cycleDays', careTimes(s) ? '' : s.cycleDays ?? '', '天', { label: '週期天數', fixed: 1 })}</div>
         <div class="chips" style="margin:2px 0 10px">${[7, 14, 30, 35, 60, 90].map(n => `<button type="button" class="chipbtn" data-days="${n}">${n} 天</button>`).join('')}</div>
       </div>
       <div id="fqday" hidden>
@@ -1933,7 +1933,7 @@ function openSupCatSheet(c, cnt, after) {   // v532 after：在表單裡改完�
       <label class="scl" for="sc_unit">預設單位</label><input id="sc_unit" name="unit" value="${esc(cur.unit)}" maxlength="6" placeholder="個" autocomplete="off"></div>
     <p class="muted small" style="margin:8px 0 0">只影響之後新增的品項</p>
     <div class="scopen"><label class="frow"><span>記錄開封</span><span class="switch"><input type="checkbox" name="open" ${cur.open !== false ? 'checked' : ''}><span></span></span></label>
-      <div class="frow" id="scod" ${cur.open !== false ? '' : 'hidden'}><span>開封後效期</span><span class="odset"><input name="od" inputmode="decimal" value="${cur.od > 0 ? fmtNum(cur.od) : ''}" placeholder="不提醒" aria-label="開封後效期">
+      <div class="frow" id="scod" ${cur.open !== false ? '' : 'hidden'}><span>開封後效期</span><span class="odset"><input name="od" inputmode="decimal" value="${cur.od > 0 ? fmtNum(cur.od) : ''}" aria-label="開封後效期">
         <select name="ou" class="odunit" aria-label="單位"><option value="d">天</option><option value="m" ${cur.ou === 'm' ? 'selected' : ''}>個月</option></select></span></div></div>
     ${isNew ? '' : delBtnHTML('刪除這個類別', `id="scdel" ${last ? 'disabled' : ''}`)}
     ${cbarHTML(isNew ? '新增' : '儲存')}
