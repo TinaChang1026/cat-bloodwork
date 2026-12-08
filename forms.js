@@ -59,10 +59,9 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
         <label class="field"><span>說明</span><textarea name="vdesc" class="autogrow"></textarea></label></div>
       <div class="sethd">疾病史</div><div class="card vsec">
         <div id="vhist"></div><button type="button" class="btn tint sm" id="vhadd">${ic('plus', 'ic-s')} 新增疾病史</button></div>
-      <div class="sethd">收費</div><div class="card vsec" id="vbill">
+      <div class="sethd flact"><span>收費</span><button type="button" class="flbtn" id="badd">＋ 新增明細</button></div><div class="card vsec" id="vbill">
         <div class="brow btot"><span>總共</span><input name="vcost" inputmode="numeric" autocomplete="off" value="${e.cost != null ? fmtMoney(e.cost) : ''}"><span class="bu">元</span><span class="bx" aria-hidden="true"></span></div>
         <div id="bitems"></div>
-        <button type="button" class="badd" id="badd">${ic('plus')}<span>新增一筆明細</span></button>
         <div class="field" id="rmedia"></div></div>
       <div class="card vsec vsep"><label class="field"><span>下次回診</span><input name="vnext" type="date" value="${esc(e.nextVisit || '')}"></label></div>
       <div class="sethd">其他內容</div><div class="card vsec" id="vother"></div>
