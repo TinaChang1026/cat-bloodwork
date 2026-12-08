@@ -3553,3 +3553,6 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .optmode [data-emi].emnew { outline: none; }
 .optmode [data-emi].emnew::after { display: none; }
 .chipbtn.emnew, .specchips button.emnew { background: transparent; border: 1px dashed var(--accent-ink); color: var(--accent-ink); }
+/* v533 日期／年份標題全 App 同一個高度（使用者：看診紀錄和檢查報告的排版錯位）：檢查報告的年份列右邊有「歷次比較」(28px)，
+   看診紀錄、文件、日常的只有文字 (20px)，下面的卡片因此差 8px；一律 28px、文字上下置中 */
+.logdate, .yearhead.logdate { min-height: 28px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; }
