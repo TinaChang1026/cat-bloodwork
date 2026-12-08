@@ -55,7 +55,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
       <div class="sethd">本次看診</div><div class="card vsec vmain"><div id="vdochome"></div><div class="vcd" id="vrow2"></div>
         <div class="vvit"><label class="field"><span>體重</span><span class="uin"><input name="vw" inputmode="decimal" placeholder="4.5"><small>kg</small></span></label>
         <label class="field"><span>體溫</span><span class="uin"><input name="vt" inputmode="decimal" placeholder="38.5"><small>°C</small></span></label>
-        <label class="field"><span>血壓</span><span class="uin"><input name="vbp" inputmode="numeric" placeholder="150/90"><small>mmHg</small></span></label></div>
+        <label class="field"><span>血壓</span><span class="bpin"><input name="vbps" inputmode="numeric" placeholder="150" aria-label="收縮壓"><i>/</i><input name="vbpd" inputmode="numeric" placeholder="90" aria-label="舒張壓"><small>mmHg</small></span></label></div>
         <label class="field"><span>說明</span><textarea name="vdesc" class="autogrow"></textarea></label></div>
       <div class="sethd">疾病史</div><div class="card vsec">
         <div id="vhist"></div><button type="button" class="btn tint sm" id="vhadd">${ic('plus', 'ic-s')} 新增疾病史</button></div>
@@ -73,6 +73,10 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     <div class="savebar"><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary">儲存</button></div></div>
   </form>`, { title: `${id ? '編輯' : '新增'}${typeFixed ? evType(e.type).label + '紀錄' : '紀錄'}`, back });
   const f0 = $('#f');
+  // v549 血壓兩格（中間固定斜線）：收縮壓打滿 3 位數或打「/」就跳到舒張壓；舒張壓刪光再按刪除回到收縮壓
+  { const bs = f0.elements.namedItem('vbps'), bd = f0.elements.namedItem('vbpd');
+    bs.addEventListener('input', () => { if (/[\/\s]/.test(bs.value)) { bs.value = bs.value.replace(/[\/\s]/g, ''); bd.focus(); } else if (/^\d{3}$/.test(bs.value) && document.activeElement === bs) bd.focus(); });
+    bd.addEventListener('keydown', ev => { if (ev.key === 'Backspace' && !bd.value) { ev.preventDefault(); bs.focus(); } }); }
   const allMedia = id ? await dbByIdx('photos', 'reportId', e.id) : [];
   const media = mediaField($('#emedia'), allMedia.filter(p => p.role !== 'receipt'), e.id);
   // v544 收費：總共＋明細（項目｜金額），收據照片另外存（photos.role = 'receipt'）
@@ -114,7 +118,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   { const k = t => vkids.find(x => x.type === t), w = k('weight'), t = k('temp'), b = k('bp'), f0 = $('#f');
     if (w && w.value != null) f0.elements.namedItem('vw').value = fmtNum(w.value);
     if (t && t.temp != null) f0.elements.namedItem('vt').value = fmtNum(t.temp);
-    if (b && b.sys != null) f0.elements.namedItem('vbp').value = fmtNum(b.sys) + (b.dia != null ? '/' + fmtNum(b.dia) : ''); }
+    if (b && b.sys != null) { f0.elements.namedItem('vbps').value = fmtNum(b.sys); f0.elements.namedItem('vbpd').value = b.dia != null ? fmtNum(b.dia) : ''; } }
   // 內容欄依文字自動變高，不用在小框框裡捲
   const fit = (n, min) => { n.style.height = 'auto'; n.style.height = Math.max(n.scrollHeight + 2, min) + 'px'; };
   const grow = () => { fit(f0.note, 120); $$('#vbox textarea').forEach(t => fit(t, 80)); };
@@ -224,7 +228,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
       if (bills.length) e.billItems = bills; else delete e.billItems;
       if (nv && nv <= e.date) return alert('下次回診要晚於這次看診的日期');
       if (nv) e.nextVisit = nv; else delete e.nextVisit;
-      var vit = { w: numOf(String(fd.get('vw') || '').replace(/kg/i, '')), t: numOf(String(fd.get('vt') || '').replace(/°?c/i, '')), bp: String(fd.get('vbp') || '').replace(/\s|mmhg/gi, '') };
+      var vit = { w: numOf(String(fd.get('vw') || '').replace(/kg/i, '')), t: numOf(String(fd.get('vt') || '').replace(/°?c/i, '')), bp: (() => { const s = String(fd.get('vbps') || '').replace(/\D/g, ''), d = String(fd.get('vbpd') || '').replace(/\D/g, ''); return s ? s + (d ? '/' + d : '') : ''; })() };
       if (vit.w != null && !(vit.w > 0 && vit.w < 30)) return alert('體重請填公斤（kg），例如 4.5');
       if (vit.t != null && !(vit.t >= 30 && vit.t <= 45)) return alert('體溫請填攝氏（°C），例如 38.5');
       if (vit.bp) { const m = vit.bp.match(/^(\d{2,3})(?:[/／](\d{2,3}))?$/); if (!m) return alert('血壓請填收縮壓，例如 150，或 150/90'); vit.sys = +m[1]; vit.dia = m[2] ? +m[2] : null; }

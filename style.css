@@ -3700,3 +3700,12 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 #vbox .vmain #vdochome { display: flow-root; }
 #vbox .vmain .uin { height: 44px; }
 #vbox .vmain .uin { margin: 0; }
+
+/* v549 血壓一格裡分兩個輸入位置，中間固定斜線（使用者要求） */
+#vbox .vmain .bpin { display: flex; align-items: center; height: 44px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 0 12px 0 6px; cursor: text; }
+#vbox .vmain .bpin:focus-within { outline: 2px solid var(--accent); outline-offset: -1px; }
+#vbox .vmain .bpin input:not([type=checkbox]) { flex: 1 1 0; min-width: 0; width: auto; height: 42px; min-height: 0; border: 0; background: transparent; padding: 0; outline: none; }
+#vbox .vmain .bpin input:first-child { text-align: right; }
+#vbox .vmain .bpin input:nth-of-type(2) { text-align: left; }
+#vbox .vmain .bpin i { font-style: normal; color: var(--text-2); padding: 0 3px; }
+#vbox .vmain .bpin small { flex: none; margin-left: 4px; color: var(--text-2); font-size: 13px; }
