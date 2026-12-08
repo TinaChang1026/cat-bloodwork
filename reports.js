@@ -321,8 +321,6 @@ async function tabReports(ctx, q) {
     ${i > 0 ? `<a class="btn" href="${catURL(id, { tab: 'reports', view: 'paged', i: i - 1, from, style: q.get('style') === 'card' ? 'card' : '' })}">下一份 ›</a>` : '<span class="btn ghost">下一份 ›</span>'}
   </div>`;
   const photos = byOrder(await dbByIdx('photos', 'reportId', r.id));
-  const dayVisits = (await dbByIdx('events', 'catId', id)).filter(e => LINK_EV.includes(e.type) && e.date === r.date)
-    .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
   const style = q.get('style') === 'card' ? 'card' : 'table', onlyAbn = q.get('only') === '1';
   const cards = reportCardsHTML(ctx, r, onlyAbn);
   const pu = ch => catURL(id, { tab: 'reports', view: 'paged', i, style: style === 'card' ? 'card' : '', only: onlyAbn ? '1' : '', from, ...ch });
@@ -334,7 +332,6 @@ async function tabReports(ctx, q) {
       <div class="card rephd"><div class="evhead"><span class="evi" aria-hidden="true">${icOf(repKind(r).icon)}</span>
         <div><h2>${esc(repTitle(r))}</h2><div class="muted">${[fmtDate(r.date), clinicOf(r) ? esc(clinicOf(r)) : '', kindsTxt(r) ? `<span class="xktag">${esc(kindsTxt(r))}</span>` : '', flagHTML(r)].filter(Boolean).join(' · ')}</div></div></div>
       </div>
-      ${dayVisits.length ? `<div class="card linkcard ovlist"><h3>同一天的看診紀錄</h3>${dayVisits.map(e => evLinkRow(e, location.hash)).join('')}</div>` : ''}
       ${r.note ? `<div class="card"><h3>備註</h3><div class="evnote">${esc(r.note)}</div></div>` : ''}
       ${repPhotosView(photos, '原始報告')}
       ${cards.total ? `<div class="row-between" style="margin:4px 0 10px;gap:8px">
