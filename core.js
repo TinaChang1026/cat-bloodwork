@@ -1090,6 +1090,10 @@ function ocrPickHTML({ cls = '', attrs = '', multiple = true, files = 'applicati
     + `<label class="${btn}">${ic('photo', icCls)}相簿${inp(video ? CAM_ACCEPT : 'image/*', multiple ? 'multiple' : '')}</label>`
     + `<label class="${btn}">${ic('folder', icCls)}檔案${inp(files, multiple ? 'multiple' : '')}</label>`;
 }
+// v568 表單裡可以一筆一筆新增的項目（疾病史起，使用者選 D1）：每筆上面一行「第 N 筆」＋右邊紅色「刪除」（和日期「清除」同一欄），筆和筆之間灰色粗帶。
+// 外框（.rents 卡片）沒有任何一筆時藏起來；新增、刪除後呼叫 rentSync 重新編號
+const rentHTML = (inner, cls = '') => `<div class="rent${cls ? ' ' + cls : ''}"><div class="rent-hd"><small></small><button type="button" class="rent-del">刪除</button></div>${inner}</div>`;
+function rentSync(box) { const l = [...box.querySelectorAll(':scope > .rent')]; l.forEach((r, i) => { r.querySelector('.rent-hd small').textContent = `第 ${i + 1} 筆`; }); box.hidden = !l.length; }
 // v568 日期區間（篩選用）全 app 共用：a、b 是兩格的 id
 const dateRangeHTML = (a, b, { v1 = '', v2 = '', id = '', hidden = false, cls = 'drange', limit = false } = {}) => `<div class="${cls}"${id ? ` id="${id}"` : ''}${hidden ? ' hidden' : ''}><input type="date" id="${a}" value="${esc(v1)}"${limit ? ` max="${esc(v2)}"` : ''} aria-label="開始日期"><span>～</span><input type="date" id="${b}" value="${esc(v2)}"${limit ? ` min="${esc(v1)}"` : ''} aria-label="結束日期"></div>`;
 const camInput = (extra = '', video = true) => `<input type="file" accept="${video ? CAM_ACCEPT : 'image/*'}" capture="environment" hidden ${extra}>`;

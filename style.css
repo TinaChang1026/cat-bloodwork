@@ -3828,3 +3828,18 @@ details.opt[open] > summary::after { margin-top: -2px; }
 .sdv { overflow: hidden; }
 .field > span.sdw { margin: 0; font-size: inherit; color: inherit; }   /* 日期格的外框不是欄位名稱 */
 .sdw > input[type=date]::-webkit-calendar-picker-indicator { display: none; }
+
+/* v568 一筆一筆的項目（core.js rentHTML）：第 N 筆｜刪除、名稱｜格子（日期格後面的「清除」和「刪除」同一欄） */
+.card.rents { padding-top: 0; padding-bottom: 4px; }
+.card.rents[hidden] { display: none !important; }
+.rent + .rent { border-top: 6px solid var(--bg); margin: 0 -16px; padding: 0 16px; }
+.rent-hd { display: flex; justify-content: space-between; align-items: center; min-height: 44px; border-bottom: 1px solid var(--line); }
+.rent-hd small { color: var(--text-2); font-size: 14px; }
+.rent-del { flex: none; width: 52px; height: 44px; padding: 0 0 0 8px; border: 0; background: none; color: var(--critical); font: inherit; font-size: 14px; text-align: center; cursor: pointer; }
+.rent-row { display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 8px; align-items: center; padding: 8px 0; }
+.rent-row + .rent-row { border-top: 1px solid var(--line); }
+.rent-row > span:first-child { font-size: 16px; color: var(--text); }
+.rent-row.ta { align-items: start; }
+.rent-row.ta > span:first-child { padding-top: 12px; }
+.rent-row textarea { width: 100%; min-height: 88px; box-sizing: border-box; margin: 0; }
+.rent.vhedit { border: 0; border-radius: 0; margin: 0; display: block; }

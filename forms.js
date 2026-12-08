@@ -57,8 +57,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
         <label class="field"><span>體溫</span><span class="uin"><input name="vt" inputmode="decimal" placeholder="38.5"><small>°C</small></span></label>
         <label class="field"><span>血壓</span><span class="bpin"><input name="vbps" inputmode="numeric" placeholder="150" aria-label="收縮壓"><i>/</i><input name="vbpd" inputmode="numeric" placeholder="90" aria-label="舒張壓"><small>mmHg</small></span></label></div>
         <label class="field"><span>說明</span><textarea name="vdesc" class="autogrow"></textarea></label></div>
-      <div class="sethd">疾病史</div><div class="card vsec">
-        <div id="vhist"></div><button type="button" class="btn tint sm" id="vhadd">${ic('plus', 'ic-s')} 新增疾病史</button></div>
+      <div class="sethd flact"><span>疾病史</span><button type="button" class="flbtn" id="vhadd">＋ 新增疾病史</button></div><div class="card vsec rents" id="vhist"></div>
       <div class="sethd flact"><span>收費</span><button type="button" class="flbtn" id="badd">＋ 新增明細</button></div><div class="card vsec" id="vbill">
         <div class="brow btot"><span>總共</span><input name="vcost" inputmode="numeric" autocomplete="off" value="${e.cost != null ? fmtMoney(e.cost) : ''}"><span class="bu">元</span><span class="bx" aria-hidden="true"></span></div>
         <div id="bitems"></div>
@@ -127,15 +126,17 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   const vp = e.type === 'visit' ? visitParts(e) : { doctor: '', hist: [], desc: '', rest: e.note || '' };
   if (e.type === 'visit') f0.note.value = vp.rest;
   f0.vdesc.value = vp.desc; f0.vdoc.value = vp.doctor; f0.vclinic.value = e.type === 'visit' ? e.clinic || '' : '';
-  // v550 疾病史左滑刪除（拿掉原本的垃圾桶鍵）
-  const hrowHTML = (h = {}) => `<div class="rswipe lswp vhsw"><div class="vhedit sdrow"><input type="date" class="vhd" value="${esc(h.date || '')}">
-    <textarea class="autogrow vht" placeholder="內容">${esc(h.text || '')}</textarea></div>${sdelBtnHTML()}</div>`;
-  $('#vhist').innerHTML = vp.hist.map(hrowHTML).join('');
-  $('#vhadd').onclick = () => { $('#vhist').insertAdjacentHTML('beforeend', hrowHTML()); $('#vhist').lastElementChild.querySelector('textarea').focus(); };
-  $('#vhist').addEventListener('sdel', async ev => {
-    const w = ev.target.closest('.vhsw'); if (!w) return;
+  // v568 疾病史（使用者選 A＋D1）：一張卡片、每筆之間灰色粗帶；每筆上面一行「第 N 筆｜刪除」，日期｜格子＋清除、內容｜格子
+  const hrowHTML = (h = {}) => rentHTML(`<div class="rent-row"><span>日期</span><input type="date" class="vhd" value="${esc(h.date || '')}"></div>
+    <div class="rent-row ta"><span>內容</span><textarea class="autogrow vht">${esc(h.text || '')}</textarea></div>`, 'vhedit');
+  const vh = $('#vhist'), vhSync = () => rentSync(vh);
+  vh.innerHTML = vp.hist.map(hrowHTML).join(''); vhSync();
+  $('#vhadd').onclick = () => { vh.insertAdjacentHTML('beforeend', hrowHTML()); vhSync(); vh.lastElementChild.querySelector('textarea').focus(); };
+  vh.addEventListener('click', async ev => {
+    const b = ev.target.closest('.rent-del'); if (!b) return;
+    const w = b.closest('.rent');
     if (w.querySelector('textarea').value.trim() && !await askConfirm('刪除這筆疾病史？按「儲存」後才會生效。', { ok: '刪除', danger: true })) return;
-    w.remove(); window._formDirty = true;
+    w.remove(); vhSync(); window._formDirty = true;
   });
   const dateField = f0.date.closest('.field'), titleField = f0.elements.namedItem('title').closest('.field');
   const dateHome = document.createComment('date'); dateField.before(dateHome);
