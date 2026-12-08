@@ -444,7 +444,7 @@ async function viewEventDetail(id, q = new URLSearchParams()) {
     ${media.length ? `<div class="card"><h3>附件</h3><div class="photos repph">${media.map(p => attThumb(p)).join('')}</div>
       </div>` : ''}
     ${dayReps.length && e.type !== 'visit' ? `<div class="card linkcard ovlist"><h3>同一天的檢查報告</h3>${dayReps.map(r => repLinkRow(r, self)).join('')}</div>` : ''}
-    ${sameDay.length ? `<div class="card ovlist"><h3>同一天的紀錄</h3>${sameDay.map(eventRow).join('')}</div>` : ''}`,
+    ${sameDay.length ? `<div class="card ovlist"><h3>其他紀錄</h3>${sameDay.map(eventRow).join('')}</div>` : ''}`,
     { title: `${t.label}紀錄`, back: from || catURL(e.catId, { tab: 'calendar', day: e.date }), action: { href: sheet ? '#' : `#/event/${e.id}/edit?from=view`, label: '編輯', icon: 'pencil' } });
   if (sheet) $('#hdact').onclick = ev => { ev.preventDefault(); if (e.type === 'weight') openWeightSheet(e.catId, e, true); else openLogSheet({ existing: e }); };
   $('#app').querySelectorAll('.repph:not(.rcph) .ph').forEach(el => el.onclick = () => openAttachment(media.find(p => p.id === el.dataset.id), media));

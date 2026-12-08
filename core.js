@@ -233,8 +233,13 @@ function avatarHTML(c, size = 44, face = false) {
 // 鍵盤收起時強制重新排版一次
 (() => {
   const busy = () => { const a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !/^(checkbox|radio|button|file|range)$/.test(a.type || ''); };
-  const fix = () => { if (busy()) return; window.scrollTo(window.scrollX, window.scrollY); };
+  // v549 看完 PDF／從分享畫面回來後底部選單也會卡在中間（使用者截圖）：捲動一下再捲回來，逼 Safari 重新放好固定元素
+  const fix = () => { if (busy()) return; const x = window.scrollX, y = window.scrollY; window.scrollTo(x, y + 1); window.scrollTo(x, y); };
+  window._relayout = () => { fix(); setTimeout(fix, 300); };
   document.addEventListener('focusout', () => setTimeout(fix, 150));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) window._relayout(); });
+  window.addEventListener('pageshow', () => window._relayout());
+  window.addEventListener('orientationchange', () => setTimeout(window._relayout, 300));
   if (window.visualViewport) visualViewport.addEventListener('resize', () => { if (visualViewport.height >= window.innerHeight - 60) fix(); });
 })();
 const HSCROLL = '.hsw, .matrix-wrap, .breedchips, .seg, .catstrip, .chips-nav, .sheetcats, .unitseg, .chart-wrap';
@@ -907,7 +912,7 @@ function openAttachment(p, list, edit) {
   const go = d => { if (list.length < 2 || i + d < 0 || i + d >= list.length) return false; i += d; show(d); return true; };
   v.onclick = async e => {
     const a = e.target.closest('[data-a]')?.dataset.a, cur = list[i];
-    const closeV = () => { urls.forEach(u => URL.revokeObjectURL(u)); v.remove(); if (changed) edit?.done?.(); };
+    const closeV = () => { urls.forEach(u => URL.revokeObjectURL(u)); v.remove(); if (changed) edit?.done?.(); window._relayout?.(); };
     if (a === 'share') { await shareOrDownload(new File([cur.blob], cur.name || (cur.kind === 'video' ? 'video.mov' : 'report'), { type: cur.blob.type })); return; }
     if (a === 'crop' && edit) {
       const nb = await openImageEditor(cur.blob).catch(err => { alert('無法編輯這張照片：' + err.message); return null; });
