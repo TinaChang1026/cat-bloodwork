@@ -521,7 +521,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     <section id="step1" ${id ? 'hidden' : ''}>
       <div id="draftbar"></div>
       <div class="ipane autopane">
-        <div class="ptitle">自動辨識<small>照片或 PDF 在手機上辨識，不會上傳</small></div>
+        <div class="ptitle">OCR 自動辨識<small>照片或 PDF 在手機上辨識，不會上傳</small></div>
         <div class="btn3 pickrow">${ocrPickHTML({ cls: 'pick', attrs: 'data-auto="1"', files: 'application/pdf,.pdf,.txt,.csv,text/plain,text/csv' })}</div>
       </div>
       <div id="prog" hidden></div>
