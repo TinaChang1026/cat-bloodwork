@@ -995,7 +995,8 @@ async function viewLog(q, wrap = {}) {
   if (lastDate) h += '</div>';
   if (!isAll) h += `<button type="button" class="fab" id="logfab">＋ 新增${isAbn ? '異常' : '日常'}紀錄</button>`;
   render((wrap.head || '') + h, { title: '紀錄', em: !!wrap.head });
-  if (!isAll) $('#logfab').onclick = () => isAbn ? openLogSheet({ catId: qcat || undefined, type: 'symptom' }) : openLogPicker(qcat, cats);
+  if (!isAll) $('#logfab').onclick = () => isAbn ? openLogSheet({ catId: qcat || undefined, type: 'symptom' })
+    : type && EVENT_TYPES.some(t => t.k === type && t.g === 'daily') && !FULL_TYPES.includes(type) && type !== 'custom' ? openLogSheet({ catId: qcat || undefined, type }) : openLogPicker(qcat, cats);   // 選了類型時直接開那個類型
   $$('.rfpills select').forEach(sel => { const l = sel.closest('.fpill'); l.querySelector('span').textContent = sel.selectedOptions[0]?.text || ''; l.classList.toggle('on', sel.id === 'fr' ? sel.value !== 'all' : !!sel.value); });
   {   // v505 異常分頁也有篩選
   $('#ft').onchange = ev => navReplace(url({ type: ev.target.value }));

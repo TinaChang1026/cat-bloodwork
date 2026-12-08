@@ -815,7 +815,7 @@ async function viewSupplies(q) {
     const all2 = careAll.filter(mine).sort((a, b) => (nextCycle(a) || (a.paused ? '9998' : '9999')).localeCompare(nextCycle(b) || (b.paused ? '9998' : '9999')) || a.name.localeCompare(b.name, 'zh-Hant'));
     const list = all2.filter(x => !careEnded(x)), ended = all2.filter(careEnded);
     h += list.length ? careGroup('定期事項', list) + (ended.length ? `<details class="cended"><summary class="muted small">已結束（${ended.length}）</summary>${careGroup('已結束', ended)}</details>` : '') : ended.length ? `<details class="cended" open><summary class="muted small">已結束（${ended.length}）</summary>${careGroup('已結束', ended)}</details>` : forCat && careAll.length ? `<div class="empty"><div class="big">${ic('cycle')}</div>沒有符合的紀錄</div>` : `<div class="empty"><div class="big">${ic('cycle')}</div>還沒有紀錄</div>`;
-    h += `<a class="fab" href="#/supply/new?t=care">＋ 新增事項</a>`;
+    h += `<a class="fab" href="#/supply/new?t=care${forCat && cats.some(c => c.id === forCat) ? `&cat=${encodeURIComponent(forCat)}` : ''}">＋ 新增事項</a>`;   // 選了貓咪時新增事項預設那隻貓
   }
   render(h, { title: tab === 'care' ? '提醒' : '庫存', em: true });
 
@@ -1205,7 +1205,7 @@ async function viewSupplyForm(id, q) {
       const p = CARE_PRESETS.find(x => x.id === q.get('p')) || null;
       s = { id: uid(), mode: 'cycle', icon: p?.icon || null, name: p?.name || '', cat: p?.cat || 'other', unit: p?.unit || '', cycleDays: p?.cycleDays ?? null,
         lastDone: today(), stock: p?.stock ?? null, lowAt: p?.lowAt ?? null, useCat: p?.useCat || '', useQty: p?.useQty ?? null,
-        preset: p?.id || (q.get('p') === 'blank' || q.get('t') !== 'care' ? 'blank' : ''), catIds: cats.length === 1 ? [cats[0].id] : [], note: '', photo: null, date: today() };
+        preset: p?.id || (q.get('p') === 'blank' || q.get('t') !== 'care' ? 'blank' : ''), catIds: cats.length === 1 ? [cats[0].id] : cats.some(c => c.id === q.get('cat')) ? [q.get('cat')] : [], note: '', photo: null, date: today() };
     } else {
       // v368 沒指定類別時，3 分鐘內新增過用品就預設上次的類別，否則預設第一個（飼料）
       let lk = null; try { const v = JSON.parse(localStorage.getItem('catlab-lastsupcat') || 'null'); if (v && Date.now() - v.at < 3 * 60 * 1000) lk = v.k; } catch (e) {}

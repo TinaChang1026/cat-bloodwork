@@ -253,7 +253,7 @@ async function viewRecAll(cats, sec, q, head) {
           ${pts.length ? `<div class="chart-wrap" id="allc${i}"></div>` : '<div class="muted small" style="padding:8px 0">還沒有紀錄</div>'}
           <a class="small" href="${catURL(ctx.cat.id, { tab: 'weight' })}">看${esc(ctx.cat.name)}的體重紀錄 ›</a></div>`; }).join('');
       h += `<button type="button" class="fab" id="alladd">＋ 記錄體重</button>`;
-      after = () => { data.forEach(({ pts }, i) => { if (pts.length) drawChart($('#allc' + i), item, pts); }); $('#alladd').onclick = () => openWeightSheet(cats[0].id); };
+      after = () => { data.forEach(({ pts }, i) => { if (pts.length) drawChart($('#allc' + i), item, pts); }); $('#alladd').onclick = () => openWeightSheet(); };   // 全部貓咪時預設上次記錄的那隻（lastLogCat）
     } else {
       // 血檢：同一個項目，每隻貓一張圖
       const cnt = {};
