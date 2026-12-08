@@ -4,7 +4,7 @@
    loadCat 的 ctx.reports 不含文件（檢查報告、圖表、歷次比較、總覽都不會出現），文件另外在 ctx.docs。
    紀錄 → 文件 #/rec?sec=docs&cat=；新增 #/doc/new?cat=；v395 詳情 #/doc/:id（標題、附件、備註，右上編輯、最下方刪除）、編輯 #/doc/:id/edit */
 
-const DOC_NAMES = ['收據', '晶片登記', '疫苗證明', '健康證明', '保險', '領養合約', '血統證明', '其他'];
+const DOC_NAMES = ['收據', '晶片登記', '疫苗證明', '健康證明', '手術紀錄', '保險', '領養合約', '血統證明', '其他'];   // v542 加手術紀錄
 // v528 文件類型：名稱裡有哪個常用名稱就歸哪類（「晶片登記證明」→晶片登記、「寵物保險保單」→保險、「購買合約」→領養合約以外的合約歸其他）
 const docTypeOf = r => { const t = String(r.title || ''); return DOC_NAMES.find(n => n !== '其他' && t.includes(n)) || '其他'; };
 const isDocRep = r => r && r.kind === 'doc';
