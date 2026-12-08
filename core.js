@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v565';
+const APP_VER = 'v566';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -307,6 +307,12 @@ async function swipeDelete(k) {
   toast(TRASH_TOAST);
   const y = scrollY; await route(); window.scrollTo(0, y);
 }
+// v566 篩選按鈕（.fpill）上的「全部○○」只寫「○○」（使用者：選單改成 2 個字，拿掉「全部」）；選單裡的選項文字不變
+function fpillShort(root = document) {
+  root.querySelectorAll('.fpill > span:first-child').forEach(sp => { const m = /^全部(\S{2,})$/.exec(sp.textContent.trim()); if (m) sp.textContent = m[1]; });
+}
+new MutationObserver(ms => { if (ms.some(m => m.target.nodeType === 3 ? m.target.parentElement?.closest('.fpill') : m.target.closest?.('.fpill') || [...m.addedNodes].some(n => n.nodeType === 1 && (n.matches?.('.fpill') || n.querySelector?.('.fpill'))))) fpillShort(); })
+  .observe(document.documentElement, { subtree: true, childList: true, characterData: true });
 const HSCROLL = '.hsw, .matrix-wrap, .breedchips, .seg, .catstrip, .chips-nav, .sheetcats, .unitseg, .chart-wrap';
 // 選項按鈕一行左右滑動（v502 使用者選定 A3）：放不下時右邊漸淡＋小「›」，滑過之後左邊出現「‹」，滑到最後右邊的消失。
 // 每組 .chips 外面包一層 .hsw 放箭頭；箭頭的高度、位置跟著第一個選項量，和選項上下置中、貼齊選項區的右邊。
