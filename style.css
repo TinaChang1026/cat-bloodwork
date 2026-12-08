@@ -3747,3 +3747,5 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 #lownote { padding-top: 8px; white-space: pre-line; }
 #lownote:empty { display: none; }
 #cycprev:empty { display: none; }
+.lowpick .lowset[data-for=tag] { border-top: 0; }
+.lowpick #tagthr > .frow { border-top: 1px solid var(--line); }
