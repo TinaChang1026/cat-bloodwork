@@ -972,7 +972,7 @@ function openNextOpen(s, after) {
   ov.innerHTML = `<form class="sheet rstock" role="dialog" aria-label="開封下一個"><div class="grab"></div>
     <h2 style="margin:0 0 4px">開封下一個？</h2>
     <p class="muted small" style="margin:0 0 8px">開封的那一份已用完，還剩 ${fmtNum(s.stock)} ${esc(unit)}</p>
-    ${dateRow('開封日期', 'openedAt', today())}
+    ${dateRow('開封日期', 'openedAt', today(), '', true)}
     ${cbarHTML('記錄開封')}
   </form>`;
   document.body.appendChild(ov);
@@ -1253,8 +1253,8 @@ const catsNoteHTML = (s, cats) => {
 };
 const catIdsOf = (fd, s) => fd.get('catScope') == null ? (s.catIds || []) : fd.get('catScope') === 'some' ? fd.getAll('catIds') : [];
 // 日期欄：整列寬、可以清除（iPhone 的日期欄自己清不掉）
-const dateRow = (label, name, val, sub = '') => `<div class="frow daterow"><span>${label}${sub ? `<br><small class="muted">${sub}</small>` : ''}</span>
-  <div class="dwrap"><input type="date" name="${name}" value="${esc(val || '')}"><button type="button" class="dclr" data-clr="${name}" ${val ? '' : 'hidden'}>清除</button></div></div>`;
+const dateRow = (label, name, val, sub = '', req = false) => `<div class="frow daterow"><span>${label}${sub ? `<br><small class="muted">${sub}</small>` : ''}</span>
+  <div class="dwrap"><input type="date" name="${name}" value="${esc(val || '')}" ${req ? 'required' : ''}><button type="button" class="dclr" data-clr="${name}" ${val ? '' : 'hidden'}>清除</button></div></div>`;
 // 預計到期日＝有效期限與「開封日＋開封後效期」較早的那個
 function expCalc(exp, opened, p) {
   const c = [];

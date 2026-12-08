@@ -2,6 +2,7 @@
 掃全部頁面＋面板（編輯用品會把每一筆開封展開），列出有日期格卻沒有顯示「清除」的列（v514 使用者回報編輯用品的開封日期沒有清除；先用改壞前的版本跑過，抓得到）。
 v537 使用者回報庫存分批「有效期限」沒有清除：之前只找 .frow 等列，分批的 .bln 被跳過；改成任何日期格都檢查。
 v517 加：同卡片「清除」「刪除」文字中心一致、開封「剩下 N 天」和日期格置中對齊（比文字位置，不是只比按鈕外框）。
+v538 使用者：一定要填的日期旁邊不需要清除、輸入框向右延伸並對齊 → 必填日期改成檢查「沒有清除」且右邊緣和同卡片最右邊的控制項一致。
 用法：python3 clr.py [light|dark] [all]（all＝不限用品畫面，全部列出來看）"""
 import time, sys, os
 from playwright.sync_api import sync_playwright
@@ -21,7 +22,16 @@ JS = r"""(all) => {
     if (inp.classList.contains('remdate') || inp.closest('.drange, .cmpdates')) return;   // 提醒頁日期後面是「停止」（等於清除）；篩選用的日期區間不加清除
     const row = inp.closest('.frow, .xrow, .remrow, .usdate, .bln, .opc, label, .dwrap') || inp.parentElement;   // v537：庫存分批的有效期限（.bln）之前沒掃到，任何日期格都要找得到所在的列
     const lab = (row.querySelector(':scope > span, :scope > b, label')?.textContent || inp.getAttribute('aria-label') || inp.name || '').trim().slice(0, 10);
-    const clr = [...row.querySelectorAll('.dclr, .xclr, [data-clr]')].find(vis);
+    const clr = [...row.querySelectorAll('.dclr, .xclr, [data-clr], .gclr')].find(vis);
+    if (inp.required) {   // v538 必填日期：不要清除，格子延伸到同卡片最右邊（和其他格子、單位、按鈕的右邊緣對齊）
+      if (clr) out.push(`必填日期不該有清除：${lab}`);
+      if (inp.closest('.grid2:not(.g1)')) return;   // 同一行並排的欄位（日期｜時間）不比右邊緣
+      const box = vis(inp.closest('.sdw')) ? inp.closest('.sdw') : inp, card = inp.closest('.card, .sheet, form') || root, R = box.getBoundingClientRect().right;
+      const rs = [...card.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select, textarea, .fstep, .u, .dclr, .xclr, .gclr, .kindsel')].filter(vis).filter(e => e !== inp && !e.closest('.grid2:not(.g1) > *:not(:last-child)')).map(e => e.getBoundingClientRect().right);
+      const mx = rs.length ? Math.max(...rs) : R;
+      if (R < mx - 1) out.push(`必填日期沒有延伸到最右邊 差 ${Math.round(mx - R)}px：${lab}`);
+      return;
+    }
     if (!clr) out.push(`沒有清除：${lab}`);   // 清除和單位是否同一欄由 col.py 檢查
   });
   // v517：同一張卡片裡最右小欄的文字按鈕（清除、刪除）文字中心要一致——v516 只比了按鈕外框（一樣），文字因為清除多了左邊 8px 內距而差 4px；

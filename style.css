@@ -3619,3 +3619,12 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 /* v538 新增看診紀錄最上面的「匯入醫院 PDF」：一列，和下方卡片的欄位左邊對齊 */
 .olist.vimp { margin: 0 0 12px; }
 .olist.vimp[hidden] { display: none; }
+/* v538 必填日期沒有清除：日期格佔滿原本清除那一欄，右邊和同卡片其他列的最右邊對齊 */
+.daterow > .dwrap.nclr { grid-template-columns: minmax(0, 1fr) !important; }
+.daterow > .dwrap.nclr input[type=date], .daterow > .dwrap.nclr .sdw { width: 100% !important; max-width: none !important; }
+.dwrap.nclr .sdw .sdv { padding: 0 12px; }
+.usesheet .uslist .usdate.usd1.nclr { grid-template-columns: 64px minmax(0, 1fr); }
+.cd2 .xrow.xdate.nclr { grid-template-columns: 88px minmax(0, 1fr); }
+/* v538 開封日期是必填、沒有清除，日期格佔滿 148＋72：標題列的「剩下 N 天」也跨兩欄置中（和日期文字中心對齊），「刪除」疊在最右小欄 */
+#optopen .ophd > .dwrap > .oprv { grid-column: 1 / 3; grid-row: 1; }
+#optopen .ophd > .dwrap > .opdel { grid-column: 2; grid-row: 1; justify-self: stretch; position: relative; z-index: 1; }

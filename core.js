@@ -1844,12 +1844,18 @@ function onLongPress(el, fn, ms = 500) {
   el.addEventListener('click', e => { if (Date.now() - fired < 700) { e.preventDefault(); e.stopPropagation(); } }, true);
 }
 // v537 每個日期格後面都有「清除」（使用者：要講幾次）。iPhone 的日期格自己清不掉；用品畫面已經自己畫好清除（dwrap／bexp…），其他頁面在這裡統一補上。
-// 必填的日期照 v495：清除照樣顯示（保留位置、看起來一致），按了沒反應。篩選用的日期區間（drange）和提醒頁（旁邊有「停止」）不加。
+// v538 必填的日期（required）不要清除（使用者：一定要填的日期旁邊不需要清除），日期格延伸到這一列最右邊：用品畫面自己畫的清除（.dclr／.xclr）也在這裡拿掉，
+// 外層加 nclr（CSS 讓格子佔滿原本清除的那一欄）。篩選用的日期區間（drange）和提醒頁（旁邊有「停止」）不加。
 const DCLR_SKIP = '.dwrap, .bexp, .sdw, .usdate, .xrow, .uslist, .opc, .drange, .cmpdates, .dcw';
 function addDateClears(root) {
   if (!root || !root.querySelectorAll) return;
   const list = root.matches?.('input[type=date]') ? [root] : root.querySelectorAll('input[type=date]');
   list.forEach(inp => {
+    if (inp.required) {
+      const p = inp.closest('.sdw') ? inp.closest('.sdw').parentElement : inp.parentElement;
+      if (p && !p.classList.contains('nclr') && p.querySelector(':scope > .dclr, :scope > .xclr')) { p.querySelectorAll(':scope > .dclr, :scope > .xclr').forEach(b => b.remove()); p.classList.add('nclr'); }
+      return;
+    }
     if (inp.closest(DCLR_SKIP) || inp.classList.contains('remdate') || inp.dataset.noclr != null || inp.type !== 'date') return;
     const w = document.createElement('div'); w.className = 'dcw';
     if (inp.style.flex) { w.style.flex = inp.style.flex; inp.style.flex = ''; }
