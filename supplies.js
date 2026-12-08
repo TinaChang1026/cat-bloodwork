@@ -1463,8 +1463,8 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   // 分批列：數量＋有效期限；沒填數量的列不算（全部沒填＝不記庫存）
   // v367 每一批兩列：「數量　− N ＋　單位」、「有效期限」；單位選單在第一批，其他批顯示單位文字（同寬，加減按鈕對齊）
   const bRow = b => `<div class="brow"><div class="bln"><span class="bk">數量</span><div class="bqr">${stepHTML({ name: 'bq', val: b.qty, ph: '不記', label: '數量', attrs: 'data-b', noUnit: true })}<span class="uslot"></span></div></div>
-    <div class="bln"><span class="bk">有效期限</span><div class="bexp"><input type="date" name="be" value="${esc(b.expiry || '')}" aria-label="有效期限"><button type="button" class="bdel" aria-label="刪除這批">${ic('trash')}</button></div></div>
-    <div class="bnote"></div></div>`;
+    <div class="bln"><span class="bk">有效期限</span><div class="bexp"><input type="date" name="be" value="${esc(b.expiry || '')}" aria-label="有效期限"><button type="button" class="bclr" data-clr="be" tabindex="-1">清除</button></div></div>
+    <div class="bln bft"><span></span><div class="bnote"></div><button type="button" class="bdel" aria-label="刪除這批">刪除</button></div></div>`;   // v537 有效期限後面一定有「清除」（使用者：要講幾次）；刪除這批改成文字放在下一列最右欄
   const bl0 = numOf(s.stock) == null ? [{ qty: '', expiry: s.expiry || '' }] : batchesOf(s).length ? batchesOf(s) : [{ qty: 0, expiry: '' }];
   $('#blist').innerHTML = bl0.map(bRow).join('');
   const bRows = () => $$('#blist .brow', f).map(r => ({ r, qty: numOrNull(r.querySelector('[name=bq]').value.trim()), expiry: r.querySelector('[name=be]').value }));
@@ -1474,7 +1474,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     rows.forEach(x => {
       const t = x.qty > 0 ? expTag(x.expiry) : null, n = x.r.querySelector('.bnote');
       n.className = 'bnote' + (t ? ' ' + (t.cls || t.lv) : ''); n.textContent = t ? t.text : '';
-      x.r.querySelector('.bdel').hidden = rows.length < 2;
+      x.r.querySelector('.bdel').hidden = rows.length < 2; x.r.querySelector('.bft').hidden = !t && rows.length < 2;
     });
     // v377 單位選單固定在最上面一列（使用者從預覽選 A），每一批數量後面都顯示單位文字
     if (!$('#uhome').contains($('#uwrap'))) $('#uhome').appendChild($('#uwrap'));
@@ -1489,6 +1489,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     const row = b.closest('.brow');
     if (b.dataset.d) { const i = row.querySelector('[name=bq]'); i.value = fmtNum(Math.max(0, (numOf(i.value) ?? 0) + +b.dataset.d)); }
     if (b.classList.contains('bdel')) row.parentNode.removeChild(row);
+    if (b.classList.contains('bclr')) row.querySelector('[name=be]').value = '';
     sync();
   });
   $('#badd').onclick = () => { $('#blist').insertAdjacentHTML('beforeend', bRow({ qty: 1, expiry: '' })); sync(); };

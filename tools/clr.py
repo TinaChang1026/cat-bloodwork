@@ -1,5 +1,6 @@
 """用品相關畫面（v494 使用者選 B）：日期格旁邊的「清除」一律顯示在格子外面的最右小欄，和同卡片的單位（包／天／元）同一欄。
 掃全部頁面＋面板（編輯用品會把每一筆開封展開），列出有日期格卻沒有顯示「清除」的列（v514 使用者回報編輯用品的開封日期沒有清除；先用改壞前的版本跑過，抓得到）。
+v537 使用者回報庫存分批「有效期限」沒有清除：之前只找 .frow 等列，分批的 .bln 被跳過；改成任何日期格都檢查。
 v517 加：同卡片「清除」「刪除」文字中心一致、開封「剩下 N 天」和日期格置中對齊（比文字位置，不是只比按鈕外框）。
 用法：python3 clr.py [light|dark] [all]（all＝不限用品畫面，全部列出來看）"""
 import time, sys, os
@@ -17,7 +18,8 @@ JS = r"""(all) => {
   const out = [];
   root.querySelectorAll('input[type=date]').forEach(inp => {
     if (!vis(inp) && !vis(inp.closest('.sdw'))) return;
-    const row = inp.closest('.frow, .xrow, .remrow, .usdate'); if (!row) return;
+    if (inp.classList.contains('remdate') || inp.closest('.drange, .cmpdates')) return;   // 提醒頁日期後面是「停止」（等於清除）；篩選用的日期區間不加清除
+    const row = inp.closest('.frow, .xrow, .remrow, .usdate, .bln, .opc, label, .dwrap') || inp.parentElement;   // v537：庫存分批的有效期限（.bln）之前沒掃到，任何日期格都要找得到所在的列
     const lab = (row.querySelector(':scope > span, :scope > b, label')?.textContent || inp.getAttribute('aria-label') || inp.name || '').trim().slice(0, 10);
     const clr = [...row.querySelectorAll('.dclr, .xclr, [data-clr]')].find(vis);
     if (!clr) out.push(`沒有清除：${lab}`);   // 清除和單位是否同一欄由 col.py 檢查

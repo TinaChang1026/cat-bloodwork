@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v536';
+const APP_VER = 'v537';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -1836,6 +1836,29 @@ function onLongPress(el, fn, ms = 500) {
   el.addEventListener('contextmenu', e => e.preventDefault());
   el.addEventListener('click', e => { if (Date.now() - fired < 700) { e.preventDefault(); e.stopPropagation(); } }, true);
 }
+// v537 每個日期格後面都有「清除」（使用者：要講幾次）。iPhone 的日期格自己清不掉；用品畫面已經自己畫好清除（dwrap／bexp…），其他頁面在這裡統一補上。
+// 必填的日期照 v495：清除照樣顯示（保留位置、看起來一致），按了沒反應。篩選用的日期區間（drange）和提醒頁（旁邊有「停止」）不加。
+const DCLR_SKIP = '.dwrap, .bexp, .sdw, .usdate, .xrow, .uslist, .opc, .drange, .cmpdates, .dcw';
+function addDateClears(root) {
+  if (!root || !root.querySelectorAll) return;
+  const list = root.matches?.('input[type=date]') ? [root] : root.querySelectorAll('input[type=date]');
+  list.forEach(inp => {
+    if (inp.closest(DCLR_SKIP) || inp.classList.contains('remdate') || inp.dataset.noclr != null || inp.type !== 'date') return;
+    const w = document.createElement('div'); w.className = 'dcw';
+    if (inp.style.flex) { w.style.flex = inp.style.flex; inp.style.flex = ''; }
+    inp.closest('.grid2')?.classList.add('g1');   // 兩欄並排放不下「日期＋清除」：改成一列一個，清除都在最右欄
+    inp.replaceWith(w); w.appendChild(inp);
+    w.insertAdjacentHTML('beforeend', '<button type="button" class="gclr" data-clr tabindex="-1">清除</button>');
+  });
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('.dcw > .gclr'); if (!b || b.hasAttribute('data-tclr')) return;
+  e.preventDefault(); e.stopPropagation();
+  const inp = b.parentElement.querySelector('input[type=date]');
+  if (!inp || inp.required || inp.disabled || inp.readOnly || !inp.value) return;
+  inp.value = ''; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
+}, true);
+new MutationObserver(ms => { for (const m of ms) m.addedNodes.forEach(n => { if (n.nodeType === 1) addDateClears(n); }); }).observe(document.documentElement, { childList: true, subtree: true });
 // v536 長按就地選單（使用者選 F）：背景模糊、被按的卡片浮起來，選單出現在卡片下方（放不下就放上方）。items: [{k, label, icon, danger}]，回傳 k 或 null
 function openCtxMenu(card, items) {
   return new Promise(res => {

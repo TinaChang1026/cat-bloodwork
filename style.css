@@ -3584,3 +3584,23 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .ctx-menu button:active { background: var(--surface-2); }
 .ctx-menu button.red { color: var(--critical); }
 .ctx-menu button svg { width: 20px; height: 20px; flex: none; }
+
+/* v537 庫存分批：和同表單其他卡片一樣「名稱｜148｜72」，有效期限後面一定有「清除」（最右欄，和單位同一欄）；刪除這批改文字放下一列最右欄 */
+.bcard .bln { grid-template-columns: minmax(0, 1fr) 148px 72px; column-gap: 0; }
+.bcard .bln > .bk { padding-right: 10px; }
+.bcard .uslot, .bcard .bclr, .bcard .bdel { width: 72px; height: 44px; padding: 0 0 0 8px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; text-align: center; }
+.bcard .bclr { border: 0; background: none; color: var(--accent-ink); font: inherit; font-size: 14px; cursor: pointer; }
+.bcard .bdel { border: 0; border-radius: 0; background: none; color: var(--critical); font: inherit; font-size: 14px; }
+.bcard .bdel[hidden] { display: flex; visibility: hidden; }
+.bcard .bft[hidden] { display: none; }
+.bcard .bft { min-height: 0; }
+.bcard .bft .bnote { grid-column: 2; margin: 0; text-align: center; }
+.bcard .bft .bdel { grid-column: 3; }
+.bcard .bft .bnote:empty { display: block; }
+
+/* v537 日期格後面的「清除」（全 app 統一；用品畫面另有自己的排法） */
+.dcw { display: flex; align-items: center; width: 100%; min-width: 0; }
+.dcw > input[type=date] { flex: 1 1 auto; min-width: 0; width: auto; }
+.dcw > .gclr { flex: none; width: 52px; height: 44px; padding: 0 0 0 8px; border: 0; background: none; color: var(--accent-ink); font: inherit; font-size: 14px; text-align: center; cursor: pointer; }
+.grid2.g1 { grid-template-columns: minmax(0, 1fr); }
+.dcw > input[type=time] { flex: 1 1 auto; min-width: 0; width: auto; }

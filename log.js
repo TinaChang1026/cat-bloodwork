@@ -577,7 +577,8 @@ const optsWith = (opts, cur) => [...opts, ...[].concat(cur || []).filter(v => v 
 const optEditBtn = () => '';   // v532 不再有藍色「編輯」：編輯模式時選項本身有虛線框，點了直接編輯這一組
 const emAddChip = k => `<button type="button" class="chipbtn emchip emnew" data-emadd data-emi="${k}">＋ 新增</button>`;
 // 時間：預設現在，可以清除；清除後按「現在」再帶入
-const timeFieldHTML = v => `<div class="field" style="margin:0"><span class="lphd">時間<button type="button" class="optedit" data-tclr>${v ? '清除' : '現在'}</button></span><input type="time" name="time" value="${esc(v)}"></div>`;
+// v537 時間的「清除／現在」和日期的清除一樣放在格子後面（最右欄）
+const timeFieldHTML = v => `<div class="field" style="margin:0"><span>時間</span><div class="dcw"><input type="time" name="time" value="${esc(v)}" aria-label="時間"><button type="button" class="gclr" data-tclr tabindex="-1">${v ? '清除' : '現在'}</button></div></div>`;
 function wireTimeField(f) {
   const inp = f.elements.namedItem('time'), b = f.querySelector('[data-tclr]');
   if (!inp || !b) return;
