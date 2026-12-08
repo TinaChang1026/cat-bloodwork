@@ -1416,11 +1416,10 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
         <div class="tagadd" id="tagadd" hidden><input id="tagnew" maxlength="12" placeholder="新標籤名稱" autocomplete="off"><button type="button" class="btn sm" id="tagcancel">取消</button><button type="button" class="btn sm primary" id="tagok">加入</button></div>
       </div>
     </div>
-    <div class="flabel">庫存</div>
+    <div class="flabel flact"><span>庫存</span><button type="button" class="flbtn" id="badd">＋ 再加一批</button></div>
     <div class="card bcard">
       <div class="frow bunitrow"><span>庫存單位</span><span id="uhome"></span></div>
       <div id="blist"></div>
-      <button type="button" class="linkbtn" id="badd">＋ 再加一批</button>
       <input type="hidden" name="expiry" value="${esc(s.expiry || '')}">
       <div class="frow" id="btotal"><span>合計</span><b id="btot"></b><span class="uslot" id="btotu"></span></div>
       <input type="hidden" name="unit" value="${esc(s.unit || '')}">
@@ -1482,7 +1481,6 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     // v377 單位選單固定在最上面一列（使用者從預覽選 A），每一批數量後面都顯示單位文字
     if (!$('#uhome').contains($('#uwrap'))) $('#uhome').appendChild($('#uwrap'));
     rows.forEach(x => { x.r.querySelector('.uslot').textContent = unit; });
-    $('#badd').textContent = '＋ 再加一批';
     $('#btotal').hidden = rows.length < 2;
     $('#btot').textContent = fmtNum(rows.reduce((n, x) => n + (x.qty > 0 ? x.qty : 0), 0)); $('#btotu').textContent = unit;   // v552 數字對齊上面的數量、單位放最右欄
   };

@@ -3759,3 +3759,9 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .grid2.gdt > .field > span:first-child { margin-bottom: 6px; }
 /* v558 異常的選項（便便、尿尿、鏟屎的型態／顏色／大小）選了就是紅色，和異常標籤一致 */
 .chipbtn.abn.on { background: var(--critical); color: #fff; }
+/* v559 庫存卡片（使用者從預覽選 3 並把「再加一批」移到標題右邊）：卡片上下空白和中間每一列一樣；每一批上面、合計上面各一條灰色粗帶 */
+.flabel.flact { display: flex; align-items: center; justify-content: space-between; }
+.flabel .flbtn { border: 0; background: none; padding: 0; margin: 0; color: var(--accent-ink); font: inherit; font-size: 14px; font-weight: 400; -webkit-text-stroke-width: 0; cursor: pointer; }
+.supf .card.bcard, .supf .card.lowpick { padding-top: 4px; padding-bottom: 4px; }
+.bcard #btotal { border-top: 6px solid var(--bg); margin: 0 -16px; padding-left: 16px; padding-right: 16px; }
+.flabel.flact #badd { border: 0; width: auto; padding: 4px 0; margin: 0; flex: none; display: inline-flex; line-height: 1.2; }
