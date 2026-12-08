@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v544';
+const APP_VER = 'v545';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -274,16 +274,16 @@ document.addEventListener('toggle', hswSoon, true);   // details 打開時才量
 // num: true 的類型主要是數值項目（和血液檢查一樣先顯示數值欄、照片用血檢的辨識方式）
 const REPORT_KINDS = [
   { k: 'blood', label: '血液檢查', icon: 'drop', desc: 'CBC、血液生化、電解質、內分泌、心臟指標（NT-proBNP、fTnI）、SDMA、fPL、T4', num: true },
-  { k: 'urine', label: '尿液／糞便', icon: 'tube', desc: '尿液分析、UPC、糞便寄生蟲檢查' },
   { k: 'pcr', label: '傳染病', icon: 'virus', desc: '病原 PCR、FIV、FeLV、快篩、細菌培養' },
+  { k: 'urine', label: '尿液／糞便', icon: 'tube', desc: '尿液分析、UPC、糞便寄生蟲檢查' },
   { k: 'imaging', label: '影像檢查', icon: 'lungscan', desc: 'X 光、超音波、CT、MRI、內視鏡' },
-  { k: 'physio', label: '生理檢查', icon: 'pulse', desc: '血壓、心電圖、理學檢查' },
+  { k: 'physio', label: '理學檢查', icon: 'pulse', desc: '身體檢查、觸診、聽診' },
   { k: 'path', label: '病理／細胞學', icon: 'zoom', desc: '細針採樣、切片、胸腹水分析' },
   { k: 'eye', label: '眼科', icon: 'eye', desc: '淚液、眼壓、螢光染色、眼底' },
   { k: 'dental', label: '牙科', icon: 'tooth', desc: '牙周檢查、牙科 X 光' },
   { k: 'ortho', label: '骨科／神經', icon: 'bone', desc: '關節、步態、神經學檢查' },
   { k: 'gene', label: '基因檢測', icon: 'dna', desc: 'PKD、HCM、遺傳疾病基因檢測' },
-  { k: 'other', label: '其他', icon: 'shapes', desc: '其他未分類檢驗報告（可自己取名稱）' },
+  { k: 'other', label: '其他', icon: 'shapes', desc: '其他未分類檢驗報告' },
   { k: 'doc', label: '文件', icon: 'doc', desc: '收據、晶片登記、疫苗證明、保險、合約等', doc: true },   // v344 紀錄 → 文件（docs.js），不算檢查報告
 ];
 // v542 「心臟檢驗」併入血液檢查（舊資料 kind 'heart' 讀出時當成 blood，db.js normRep）；新增病理／細胞學、眼科、牙科、骨科／神經
@@ -353,8 +353,8 @@ function guessKind(r) {
 const kindsOf = r => { const m = (r && r.kind) || 'blood'; return [m, ...((r && r.extraKinds) || []).filter((k, i, a) => k !== m && a.indexOf(k) === i && REPORT_KINDS.some(x => x.k === k && !x.doc))]; };
 const kindsTxt = r => kindsOf(r).slice(1).map(k => '＋' + repKind({ kind: k }).label).join('');
 // 內容裡有哪些類型，依在報告上先出現的順序（報告原本的項目順序 rows ＞ 數值項目 ＞ 其他項目）
-const KIND_KW = [['gene', /基因|遺傳|HCM|PKD|MYBPC|DNA|GENE/i], ['path', /細胞學|病理|切片|細針|FNA|組織學/i], ['eye', /眼壓|淚液|STT|螢光染色|眼底|裂隙燈/i], ['dental', /牙周|牙齒|齒吸收|牙結石/], ['physio', /理學|血壓|心電圖|ECG|EKG|收縮壓|舒張壓|SBP|DBP|心跳|心率|聽診|觸診/i],
-  ['imaging', /X光|X-?RAY|超音波|ECHO|電腦斷層|\bCT\b|MRI|影像/i], ['urine', /尿|糞|USG|比重|寄生蟲/]];
+const KIND_KW = [['gene', /基因|遺傳|HCM|PKD|MYBPC|DNA|GENE/i], ['path', /細胞學|病理|切片|細針|FNA|組織學/i], ['eye', /眼壓|淚液|STT|螢光染色|眼底|裂隙燈/i], ['dental', /牙周|牙齒|齒吸收|牙結石/], ['physio', /理學|身體檢查|聽診|觸診/i],
+  ['imaging', /X光|X-?RAY|超音波|ECHO|電腦斷層|\bCT\b|MRI|影像|心電圖|ECG|EKG/i], ['urine', /尿|糞|USG|比重|寄生蟲/]];
 function guessKinds(r) {
   const items = ITEMS_NOW || DEFAULT_ITEMS, it = k => items.find(i => i.key === k);
   const seq = [], cnt = {}, seen = new Set();

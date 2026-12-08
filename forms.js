@@ -459,6 +459,7 @@ async function viewEventDetail(id, q = new URLSearchParams()) {
 }
 
 /* ================= 報告表單 ================= */
+const CUSTOM_DESC = '可以自己取名稱';
 async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const r = id ? await dbGet('reports', id) : { id: uid(), catId, kind: REPORT_KINDS.some(k => k.k === q.get('kind')) ? q.get('kind') : 'blood', title: '', date: today(), clinic: '', note: '', values: {}, ranges: {}, extras: [], createdAt: new Date().toISOString() };
   if (!r) return (location.hash = '#/');
@@ -472,7 +473,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const removed = new Set(), added = [];
   let extras = (r.extras || []).map(x => ({ ...x }));
   // v224 新增報告預設「自動判斷」：辨識或填完後依內容決定類型，存檔時存成實際類型
-  const selK = !id && q.get('kind') === '_custom' ? '_custom' : !id && !REPORT_KINDS.some(k => k.k === q.get('kind')) ? 'auto' : (r.kind || 'blood');
+  const selK = !id && q.get('kind') === '_custom' ? '_custom' : !id && !REPORT_KINDS.some(k => k.k === q.get('kind')) ? 'auto' : r.kind === 'other' && String(r.kindName || '').trim() ? '_custom' : (r.kind || 'blood');   // v545 有名稱的其他＝自訂
   // v538 下拉的「自訂」（_custom）存成 kind 'other'＋kindName
   const selKind = () => { const v = $('select[name=kind]').value; return v === '_custom' ? 'other' : v; };
   const formRep = () => ({ kind: selKind(),
@@ -513,8 +514,8 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const ACCEPT = 'image/*,video/*,application/pdf,.pdf,.txt,.csv,text/plain,text/csv';
   const orow = (icon, t, sub, attrs = '', tag = 'button') => `<${tag} ${tag === 'button' ? 'type="button" ' : ''}class="orow" ${attrs}>${ic(icon)}<span><b>${t}</b><small>${sub}</small></span>${ic('chev', 'ochev')}`;
   render(`<form id="f" class="rform">
-    <label class="kindrow"><span>報告類型<small id="kinddesc">${esc(selK === 'auto' ? '辨識或填寫後，依內容自動決定類型' : repKind(r).desc || '')}</small></span><span class="kindsel"><select name="kind">${id ? '' : `<option value="auto" ${selK === 'auto' ? 'selected' : ''}>自動判斷（依報告內容）</option>`}${LAB_KINDS().map(k => `<option value="${k.k}" ${k.k === selK ? 'selected' : ''}>${k.label}</option>`).join('')}<option value="_custom" ${selK === '_custom' ? 'selected' : ''}>自訂</option></select>${ic('chev')}</span></label>
-    <label class="kindrow knrow" id="knrow" ${selK === '_custom' || selK === 'other' ? '' : 'hidden'}><span>類型名稱</span><span class="kindsel"><input name="kindName" data-hist="kindName" maxlength="20" placeholder="例如：過敏原檢測" value="${esc(r.kindName || '')}"></span></label>
+    <label class="kindrow"><span>報告類型<small id="kinddesc">${esc(selK === 'auto' ? '辨識或填寫後，依內容自動決定類型' : selK === '_custom' ? CUSTOM_DESC : repKind(r).desc || '')}</small></span><span class="kindsel"><select name="kind">${id ? '' : `<option value="auto" ${selK === 'auto' ? 'selected' : ''}>自動判斷（依報告內容）</option>`}${LAB_KINDS().map(k => `<option value="${k.k}" ${k.k === selK ? 'selected' : ''}>${k.label}</option>`).join('')}<option value="_custom" ${selK === '_custom' ? 'selected' : ''}>自訂</option></select>${ic('chev')}</span></label>
+    <label class="kindrow knrow" id="knrow" ${selK === '_custom' ? '' : 'hidden'}><span>類型名稱</span><span class="kindsel"><input name="kindName" data-hist="kindName" maxlength="20" placeholder="例如：過敏原檢測" value="${esc(r.kindName || '')}"></span></label>
     <label class="kindrow knrow" id="imrow" ${selK === 'imaging' ? '' : 'hidden'}><span>影像種類</span><span class="kindsel"><input name="imgType" data-hist="imgType" maxlength="20" placeholder="例如：心臟超音波" value="${esc(r.imgType || IMG_KICON_TYPE[r.kicon] || '')}"></span></label>
     <div class="xkinds" id="xkinds" hidden></div>
     <section id="step1" ${id ? 'hidden' : ''}>
@@ -637,12 +638,12 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     } else {
       // 內容裡還有沒選到的類型：提示可以加為附加類型
       const miss = guessKinds(formRep()).filter(k => k !== v && !xk.has(k));
-      d.innerHTML = esc(repKind({ kind: v }).desc || '') + (miss.length ? `<span class="xkhint">內容也有「${esc(miss.map(k => repKind({ kind: k }).label).join('、'))}」<button type="button" class="linkbtn" id="xkadd">加為附加類型</button></span>` : '');
+      d.innerHTML = esc($('select[name=kind]').value === '_custom' ? CUSTOM_DESC : repKind({ kind: v }).desc || '') + (miss.length ? `<span class="xkhint">內容也有「${esc(miss.map(k => repKind({ kind: k }).label).join('、'))}」<button type="button" class="linkbtn" id="xkadd">加為附加類型</button></span>` : '');
       const xa = $('#xkadd'); if (xa) xa.onclick = ev => { ev.preventDefault(); miss.forEach(k => xk.add(k)); window._formDirty = true; drawXk(); updGuess(); };
     }
     const n = blood(); if (n !== lastNum) { lastNum = n; placeExtras(); }
   };
-  const onKind = () => { const cu = $('select[name=kind]').value === '_custom'; $('#knrow').hidden = !cu && selKind() !== 'other'; $('#imrow').hidden = selKind() !== 'imaging'; drawXk(); placeExtras(); lastNum = null; updGuess(); };
+  const onKind = () => { const cu = $('select[name=kind]').value === '_custom'; $('#knrow').hidden = !cu; $('#imrow').hidden = selKind() !== 'imaging'; drawXk(); placeExtras(); lastNum = null; updGuess(); };
   $('#f').addEventListener('input', updGuess); $('#f').addEventListener('change', ev => { if (ev.target.name !== 'kind') updGuess(); });
   $('select[name=kind]').onchange = () => {
     kindTouched = true; onKind();
@@ -1141,7 +1142,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     if (saving) return;
     const fd = new FormData(e.target);
     const autoT0 = id ? repName({ ...(await dbGet('reports', id) || r), title: '' }) : '';
-    const kn = ['_custom', 'other'].includes(fd.get('kind')) ? String(fd.get('kindName') || '').trim() : '';   // v542 選「其他」也可以取名稱（選填）
+    const kn = fd.get('kind') === '_custom' ? String(fd.get('kindName') || '').trim() : '';   // v545 只有「自訂」取名稱，「其他」直接顯示其他
     if (fd.get('kind') === '_custom' && !kn) { toast('請填寫類型名稱'); $('input[name=kindName]').focus(); return; }
     r.kind = fd.get('kind') === '_custom' ? 'other' : fd.get('kind'); if (kn) r.kindName = kn; else delete r.kindName; r.title = String(fd.get('title') || '').trim(); if (r.title && r.title === autoT0) r.title = '';   // v430 帶入的自動名稱沒改就不另外存
     r.date = fd.get('date'); r.clinic = String(fd.get('rep_lab') || '').trim(); r.note = String(fd.get('note') || '').trim();
@@ -1167,7 +1168,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     } else {
       r.extraKinds = [...xk];
       if (!await askKindFix(r)) return;
-      if (r.kind !== 'other') delete r.kindName; $('select[name=kind]').value = r.kind; onKind(); xk.clear(); (r.extraKinds || []).forEach(k => xk.add(k)); drawXk();
+      if (r.kind !== 'other') delete r.kindName; $('select[name=kind]').value = r.kind === 'other' && r.kindName ? '_custom' : r.kind; onKind(); xk.clear(); (r.extraKinds || []).forEach(k => xk.add(k)); drawXk();
     }
     if (r.extraKinds) { r.extraKinds = kindsOf(r).slice(1); if (!r.extraKinds.length) delete r.extraKinds; }
     { const it = String(fd.get('imgType') || '').trim(); if (r.kind === 'imaging' && it) { r.imgType = it; delete r.kicon; } else { delete r.imgType; if (r.kind !== 'imaging') delete r.kicon; } }   // v542 影像種類（舊資料的 kicon 沒填種類時保留）
