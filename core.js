@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v540';
+const APP_VER = 'v541';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -283,7 +283,7 @@ const REPORT_KINDS = [
   { k: 'doc', label: '文件', icon: 'doc', desc: '收據、晶片登記、疫苗證明、保險、合約等', doc: true },   // v344 紀錄 → 文件（docs.js），不算檢查報告
 ];
 // v538 影像檢查報告可選的圖示（第一個是預設；報告沒有 kicon 就用預設）
-const IMG_ICONS = [{ k: 'lungscan', label: '預設' }, { k: 'imchest', label: '胸腔 X 光' }, { k: 'imlung', label: '肺' }, { k: 'imecho', label: '超音波' },
+const IMG_ICONS = [{ k: 'lungscan', label: '預設' }, { k: 'imchest', label: '胸腔 X 光' }, { k: 'imecho', label: '超音波' },
   { k: 'imheart', label: '心臟超音波' }, { k: 'imheartecg', label: '心臟＋心電圖' }, { k: 'imhead', label: '頭部切面' }, { k: 'imct', label: 'CT' }, { k: 'immri', label: 'MRI' }, { k: 'imcross', label: '切面' }];
 const LAB_KINDS = () => REPORT_KINDS.filter(k => !k.doc);
 // v235 拿掉「特殊檢驗」：SDMA、fPL、T4、庫姆氏試驗都是血液檢查。舊資料的 kind 'special' 讀出來時當成 blood（db.js normRep），資料庫裡不改，下次儲存才寫成 blood
