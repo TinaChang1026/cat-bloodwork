@@ -46,7 +46,7 @@ function reportTablesHTML(ctx, r, onlyAbn = false) {
     const f = flagOf(x.result); if (onlyAbn && !f) continue;
     put('其他項目', rowHTML(x.name, '', '', x.result, f, '', '', esc(x.detail || ''), false));
   }
-  if (!secs.length) return onlyAbn && hasData(r) ? '<div class="empty" style="padding:20px">這份報告沒有需要注意的項目</div>' : '<div class="empty" style="padding:20px">這份報告僅儲存原始檔案，沒有輸入數值</div>';
+  if (!secs.length) return onlyAbn && hasData(r) ? '<div class="empty" style="padding:20px">這份報告沒有需要注意的項目</div>' : '';   // v568 只存檔案：不寫說明（使用者要求刪掉廢話）
   return secs.map(g => `<div class="card"><h3>${esc(g.name)}</h3><table class="rtable">
       ${g.dr ? '<colgroup><col style="width:36%"><col style="width:23%"><col style="width:17%"><col style="width:24%"></colgroup>' : '<colgroup><col style="width:64%"><col style="width:36%"></colgroup>'}
       <tr><th>項目</th><th class="ra">結果</th>${g.dr ? '<th class="ra">比上次</th><th class="ra">參考範圍</th>' : ''}</tr>${g.rows.map(x => x.h(g.dr)).join('')}</table></div>`).join('');
@@ -87,7 +87,7 @@ function reportCardsHTML(ctx, r, onlyAbn) {
       <div class="ic-abbr" style="font-size:16px">${esc(x.name)}</div><div class="ic-val ${f ? 'flag-' + f : ''}">${esc(x.result)}</div></div>
       <div class="row-between ic-meta"><span class="muted small">${esc(x.detail || '')}</span><span class="badge ${statusCls(statusOf(x.result))}">${FLAG_TXT[statusOf(x.result)]}</span></div>
       ${f ? `<div class="ic-care"><b>居家觀察重點</b><div>請帶著這份報告和獸醫討論治療方式，以及需不需要和其他貓隔離。</div></div>` : ''}</div>`; }).join('');
-  if (!total) return { html: '<div class="empty" style="padding:20px">這份報告僅儲存原始檔案，沒有輸入數值</div>', total, abnTotal };
+  if (!total) return { html: '', total, abnTotal };
   if (!body) body = '<div class="empty" style="padding:20px">這份報告沒有需要注意的項目</div>';
   return { html: body, total, abnTotal };
 }
@@ -329,7 +329,7 @@ async function tabReports(ctx, q) {
     sub: { title: '檢查報告', back: from || listURL, action: { href: pu({ edit: '1' }), label: '編輯', icon: 'pencil' } }, fab: '',
     html: nav + `<div id="page">
       <div class="card rephd"><div class="evhead"><span class="evi" aria-hidden="true">${icOf(repKind(r).icon)}</span>
-        <div><h2>${esc(repTitle(r))}</h2><div class="muted">${[fmtDate(r.date), clinicOf(r) ? esc(clinicOf(r)) : '', kindsTxt(r) ? `<span class="xktag">${esc(kindsTxt(r))}</span>` : '', flagHTML(r)].filter(Boolean).join(' · ')}</div></div></div>
+        <div><h2>${esc(repTitle(r))}</h2><div class="muted">${[fmtDate(r.date) + (r.time ? ' ' + esc(r.time) : ''), clinicOf(r) ? esc(clinicOf(r)) : '', kindsTxt(r) ? `<span class="xktag">${esc(kindsTxt(r))}</span>` : '', flagHTML(r)].filter(Boolean).join(' · ')}</div></div></div>
       </div>
       ${r.note ? `<div class="card"><h3>備註</h3><div class="evnote">${esc(r.note)}</div></div>` : ''}
       ${repPhotosView(photos, '原始報告')}
@@ -390,10 +390,43 @@ async function tabReports(ctx, q) {
 }
 
 
+// v568 報告的基本資料：新增與編輯共用同一張卡片（使用者要求兩個畫面一樣）
+// 沒有內建檢驗項目的類型（影像、病理…）不顯示數值項目與 PCR 快選
+const ITEMLESS_KINDS = ['imaging', 'path', 'eye', 'dental', 'ortho', 'gene', 'physio'];
+const kindHasItems = k => !ITEMLESS_KINDS.includes(k);
+function repHeadHTML(d, { auto = false } = {}) {
+  const sel = d.sel;
+  return `<div class="card rephd">
+    <div class="grid2"><label class="field" id="datef"><span>日期</span><input type="date" name="date" required value="${esc(d.date || '')}"></label>${timeFieldHTML(d.time || '')}</div>
+    <div class="dwarn" hidden>沒有讀到報告日期，請確認</div>
+    <label class="field" id="kindf"><span>報告類型</span><select name="kind">${auto ? `<option value="auto" ${sel === 'auto' ? 'selected' : ''}>自動判斷</option>` : ''}${LAB_KINDS().map(k => `<option value="${k.k}" ${k.k === sel ? 'selected' : ''}>${esc(k.label)}</option>`).join('')}<option value="_custom" ${sel === '_custom' ? 'selected' : ''}>自訂</option></select><small id="kinddesc" hidden></small></label>
+    <label class="field" id="knrow" ${sel === '_custom' ? '' : 'hidden'}><span>類型名稱</span><input name="kindName" data-hist="kindName" maxlength="20" value="${esc(d.kindName || '')}"></label>
+    <div class="field xkinds" id="exk" ${sel === 'auto' ? 'hidden' : ''}></div>
+    <label class="field" id="titlef"><span>名稱</span><input name="title" data-hist="${sel === 'imaging' ? 'imgType' : 'repTitle'}" value="${esc(d.title || '')}" placeholder="${esc(d.ph || '')}"></label>
+    <label class="field"><span>醫院</span><input name="rep_lab" data-hist="clinic" value="${esc(d.clinic || '')}"></label>
+    <label class="field"><span>備註</span><textarea name="note" class="autogrow">${esc(d.note || '')}</textarea></label>
+  </div>`;
+}
+// 附加類型（收起來，點了展開類型標籤）；xk＝已選的 Set
+function drawXkBox(box, main, xk) {
+  if (!box) return;
+  xk.delete(main); box.hidden = main === 'auto';
+  if (main === 'auto') return;
+  const open = box.querySelector('details')?.open || false, sel = LAB_KINDS().filter(k => xk.has(k.k)).map(k => k.label);
+  box.innerHTML = `<span>附加類型</span><details ${open ? 'open' : ''}><summary><em>${sel.length ? esc(sel.join('、')) : '無'}</em>${ic('chev')}</summary><div class="chips">${LAB_KINDS().filter(k => k.k !== main).map(k => `<button type="button" class="chipbtn ${xk.has(k.k) ? 'on' : ''}" data-xk="${k.k}">${esc(k.label)}</button>`).join('')}</div></details>`;
+}
+// 名稱的建議清單跟著類型換（影像檢查列出影像種類）
+function repTitleHist(root, main) { const t = root.querySelector('input[name=title]'); if (t) t.dataset.hist = main === 'imaging' ? 'imgType' : 'repTitle'; }
+// 存檔時：影像檢查的名稱就是影像種類（舊的 imgType／kicon 有名稱後就不用了）
+function repImgFix(r) {
+  if (r.kind === 'imaging') { if (String(r.title || '').trim()) { delete r.imgType; delete r.kicon; } }
+  else { delete r.imgType; delete r.kicon; }
+}
+
 // 原始報告卡片（檢視與編輯模式共用）：附件縮圖、加照片、長按排序；附件的修改直接存
 const repPhotosCard = photos => `<div class="card"><h3>原始報告</h3>
         <div class="photos media repph">${photos.map(p => attThumb(p)).join('')}<label class="ph addm">${ic('camera')}<small>${CAM_LABEL}</small>${camInput('id="addcam"')}</label><label class="ph addm">${ic('clip')}<small>照片或檔案</small><input type="file" accept="image/*,video/*,application/pdf" multiple hidden id="addph"></label></div>
-        ${photos.length ? '' : '<div class="muted small" style="margin-top:8px">還沒有原始報告</div>'}</div>`;
+        </div>`;
 // v397 檢視畫面用：只有縮圖，點了放大看（左右滑換張），沒有新增、編輯、刪除、排序；沒有附件就不顯示這張卡片
 const repPhotosView = (photos, title) => photos.length ? `<div class="card"><h3>${title}</h3><div class="photos repph">${photos.map(p => attThumb(p)).join('')}</div></div>` : '';
 function wireRepPhotosView(photos) { $$('.repph .ph[data-id]').forEach(el => el.onclick = () => openAttachment(photos.find(p => p.id === el.dataset.id), photos)); }
@@ -438,7 +471,7 @@ function wireRepPhotos(r, photos, refresh = route) {
 function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
   const st = window._repEditStash?.id === r.id ? window._repEditStash.data : null; window._repEditStash = null;
   const autoTtl = repName({ ...r, title: '' });   // v430 名稱直接帶入目前的自動名稱；沒改的話存檔時不另外存，之後內容改了名稱跟著變
-  const d = st || { date: r.date, kind: r.kind || 'blood', xk: kindsOf(r).slice(1), title: r.title ? repName(r) : '', clinic: r.clinic || '', note: r.note || '',
+  const d = st || { date: r.date, time: r.time || '', kind: r.kind === 'other' && String(r.kindName || '').trim() ? '_custom' : (r.kind || 'blood'), kindName: r.kindName || '', xk: kindsOf(r).slice(1), title: r.title || (r.kind === 'imaging' && autoTtl) ? repName(r) : '', clinic: r.clinic || '', note: r.note || '',
     vals: Object.fromEntries(Object.entries(r.values || {}).filter(([, v]) => v != null && v !== '').map(([k, v]) => {
       const it = ctx.items.find(i => i.key === k), g = r.ranges?.[k];
       const rg = hasRng(g) ? g : it && !otherUnit(r, it) ? [it.lo, it.hi] : [null, null];
@@ -460,23 +493,16 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
   return {
     sub: { title: '編輯檢查報告', back: viewURL }, fab: '',
     html: `<div id="repedit">
-      <div class="card repedhd">
-        <label class="field"><span>報告日期</span><input type="date" id="edate" value="${esc(d.date)}" required></label>
-        <label class="field"><span>報告類型</span><select id="ekind" class="kindsel">${LAB_KINDS().map(k => `<option value="${k.k}" ${k.k === d.kind ? 'selected' : ''}>${esc(k.label)}</option>`).join('')}</select></label>
-        <div class="field xkinds" id="exk"></div>
-        <label class="field"><span>名稱</span><input id="etitle" data-hist="repTitle" value="${esc(d.title || autoTtl)}" placeholder="${esc(autoTtl)}" autocomplete="off"></label>
-        <label class="field"><span>醫院</span><input id="eclinic" data-hist="clinic" value="${esc(d.clinic)}" autocomplete="off" placeholder="點一下可以選之前填過的"></label>
-        <label class="field"><span>備註</span><textarea id="enote" class="autogrow">${esc(d.note)}</textarea></label>
-        ${!r.rows?.length && Object.entries(r.values || {}).some(([k, v]) => v !== '' && v != null && ctx.items.some(i => i.key === k && !i.qual && !i.snap)) ? `<div class="tplbar"><span>報告格式：${esc(tplLabel(tplOf(r)) || '未指定')}</span><button type="button" class="linkbtn" id="tplch">更改</button></div>` : ''}
-      </div>
+      ${repHeadHTML({ ...d, sel: d.kind, title: d.title || autoTtl, ph: autoTtl })}
+      ${!r.rows?.length && Object.entries(r.values || {}).some(([k, v]) => v !== '' && v != null && ctx.items.some(i => i.key === k && !i.qual && !i.snap)) ? `<div class="tplbar"><span>報告格式：${esc(tplLabel(tplOf(r)) || '未指定')}</span><button type="button" class="linkbtn" id="tplch">更改</button></div>` : ''}
       ${repPhotosCard(photos)}
-      <div class="card"><div class="row-between"><h3 style="margin:0">數值項目</h3><span class="muted small">結果｜參考範圍</span></div>
-        <div id="erows">${keys.map(vrow).join('') || '<div class="muted small" style="padding:10px 0">還沒有數值項目</div>'}</div>
+      <div class="card" id="enum"><div class="row-between"><h3 style="margin:0">數值項目</h3><span class="muted small">結果｜參考範圍</span></div>
+        <div id="erows">${keys.map(vrow).join('')}</div>
         <button type="button" class="btn tint block" id="eadd" style="margin-top:12px">${ic('plus', 'ic-s')} 新增項目</button></div>
       <div class="card"><h3>其他項目</h3>
         <div id="exrows">${d.extras.map(xrow).join('')}</div>
         <button type="button" class="btn tint block" id="exadd" style="margin-top:10px">${ic('plus', 'ic-s')} 新增其他項目</button></div>
-      <a class="linkrow" href="#/report/${encodeURIComponent(r.id)}/edit">${ic('viewfinder', 'ic-s')}<span>用照片辨識或貼上報告文字補上數值</span>›</a>
+      <a class="linkrow" id="eocr" href="#/report/${encodeURIComponent(r.id)}/edit">${ic('viewfinder', 'ic-s')}<span>用照片辨識或貼上報告文字補上數值</span>›</a>
       ${delBtnHTML('刪除這份報告', 'id="repdel"')}
       <div class="savebar"><div class="sbbtns"><button type="button" class="btn" id="ecancel">取消</button><button type="button" class="btn primary" id="esave">儲存</button></div></div>
       </div>`,
@@ -485,20 +511,22 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
       const box = $('#repedit');
       const read = () => {
         const vals = {}; $$('#erows .erow').forEach(row => { vals[row.dataset.key] = { v: $('.val', row).value.trim(), lo: $('.lo', row).value.trim(), hi: $('.hi', row).value.trim() }; });
-        return { date: $('#edate').value, kind: $('#ekind').value, xk: $$('#exk [data-xk].on').map(b => b.dataset.xk), title: $('#etitle').value.trim(), clinic: $('#eclinic').value.trim(), note: $('#enote').value.trim(), vals,
+        const g = n => box.querySelector(`[name=${n}]`).value.trim();
+        return { date: g('date'), time: g('time'), kind: g('kind'), kindName: g('kindName'), xk: $$('#exk [data-xk].on').map(b => b.dataset.xk), title: g('title'), clinic: g('rep_lab'), note: g('note'), vals,
           extras: $$('#exrows .exrow').map(row => ({ name: $('.xn', row).value, result: $('.xr', row).value, detail: $('.xd', row).value })) };
       };
       const mark = () => { dirty = true; window._formDirty = true; };
       if (dirty) window._formDirty = true;
       // v345 附加類型
       const xk = new Set(d.xk || []);
-      const drawXk = () => { const v = $('#ekind').value; xk.delete(v);
-        // v433 和新增報告一樣平常收起來：一格顯示已選的（沒有寫「無」），點了才展開類型標籤
-        const open = $('#exk details')?.open || false, sel = LAB_KINDS().filter(k => xk.has(k.k) && k.k !== v).map(k => k.label);
-        $('#exk').innerHTML = `<span>附加類型</span><details ${open ? 'open' : ''}><summary><em>${sel.length ? esc(sel.join('、')) : '無'}</em>${ic('chev')}</summary><div class="chips">${LAB_KINDS().filter(k => k.k !== v).map(k => `<button type="button" class="chipbtn ${xk.has(k.k) ? 'on' : ''}" data-xk="${k.k}">${esc(k.label)}</button>`).join('')}</div></details>`; };
-      drawXk();
+      const kSel = box.querySelector('select[name=kind]'), mainK = () => kSel.value === '_custom' ? 'other' : kSel.value;
+      const drawXk = () => drawXkBox($('#exk'), mainK(), xk);
+      // v568 沒有內建項目的類型（影像檢查等）不顯示數值項目；已經有數值時照樣顯示
+      const onKind = () => { drawXk(); $('#knrow').hidden = kSel.value !== '_custom'; repTitleHist(box, mainK());
+        const show = kindHasItems(mainK()) || $$('#erows .erow').length > 0; $('#enum').hidden = !show; $('#eocr').hidden = !kindHasItems(mainK()); };
+      onKind(); wireTimeField(box);
       $('#exk').onclick = e => { const b = e.target.closest('[data-xk]'); if (!b) return; xk.has(b.dataset.xk) ? xk.delete(b.dataset.xk) : xk.add(b.dataset.xk); mark(); drawXk(); };
-      $('#ekind').addEventListener('change', drawXk);
+      kSel.addEventListener('change', onKind);
       box.addEventListener('input', e => { mark();
         const row = e.target.closest('.erow'); if (!row) return;
         const v = $('.val', row), f = flagOf(v.value.trim(), [numOrNull($('.lo', row).value.trim()), numOrNull($('.hi', row).value.trim())]);
@@ -551,7 +579,8 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
       $('#esave').onclick = async () => {
         if (saving) return;
         const x = read();
-        if (!x.date) { toast('請填報告日期'); $('#edate').focus(); return; }
+        if (!x.date) { toast('請填報告日期'); box.querySelector('[name=date]').focus(); return; }
+        if (x.kind === '_custom' && !x.kindName) { toast('請填寫類型名稱'); box.querySelector('[name=kindName]').focus(); return; }
         const cur = await dbGet('reports', r.id); if (!cur) { alert('找不到這份報告，可能已經被刪除'); return; }
         const values = {}, ranges = {}, bad = [];
         for (const [k, o] of Object.entries(x.vals)) {
@@ -559,8 +588,12 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
           if (!/^[<>≤≥]?\s*-?\d+(\.\d+)?$/.test(v) && !isQualText(v)) bad.push(itemOf(k)?.abbr || k);
           values[k] = v; ranges[k] = [numOrNull(o.lo), numOrNull(o.hi)];
         }
-        const nr = { ...cur, date: x.date, kind: x.kind, extraKinds: x.xk, title: x.title === autoTtl ? '' : x.title, clinic: x.clinic, note: x.note, values, ranges,
+        const kd = x.kind === '_custom' ? 'other' : x.kind;
+        const nr = { ...cur, date: x.date, time: x.time, kind: kd, extraKinds: x.xk, title: x.title === autoTtl && kd !== 'imaging' ? '' : x.title, clinic: x.clinic, note: x.note, values, ranges,
           extras: x.extras.map(e => ({ name: e.name.trim(), result: e.result.trim(), detail: e.detail.trim() })).filter(e => e.name) };
+        if (!nr.time) delete nr.time;
+        if (x.kind === '_custom') nr.kindName = x.kindName; else delete nr.kindName;
+        repImgFix(nr);
         if (nr.units) { const u = Object.fromEntries(Object.entries(nr.units).filter(([k]) => k in values)); if (Object.keys(u).length) nr.units = u; else delete nr.units; }
         if (bad.length && !await askConfirm(`這些項目不是單純的數字或陰性／陽性：${bad.join('、')}\n仍要儲存嗎？（不會畫進趨勢圖）`, { ok: '確認儲存' })) return;
         if (!await askKindFix(nr)) return;

@@ -3637,11 +3637,11 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 /* v540 生日年月日的清單：浮在格子下面（不推開下面的欄位），數字置中 */
 .bdrow .sgwrap { position: relative; min-width: 0; }
 .bdrow .sgwrap input { width: 100%; }
-.bdrow .sugg { position: absolute; left: 0; right: 0; top: calc(100% + 4px); margin: 0; z-index: 30; max-height: 220px; min-width: 64px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+.bdrow .sugg { position: absolute; left: 0; right: 0; top: calc(100% + 4px); margin: 0; z-index: 30; max-height: 220px; min-width: 64px; box-shadow: none; }
 .bdrow .sugg button { justify-content: center; text-align: center; padding: 10px 4px; }
 /* v542 類型名稱、影像種類：下拉清單浮在格子下面，不擠進同一列 */
 .knrow .kindsel { position: relative; }
-.knrow .kindsel > .sugg { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; margin: 0; max-height: 272px; overflow-y: auto; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+.knrow .kindsel > .sugg { box-shadow: none; }
 .knrow .kindsel > .sugg[hidden] { display: none; }
 /* v543 看診紀錄：「新增檢查報告」藍字；費用、下次回診各一張卡片（沒有卡片標題，和上一張卡片隔開） */
 .olist .vradd { color: var(--accent-ink); background: none; border-left: 0; border-right: 0; border-bottom: 0; font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
@@ -3687,7 +3687,7 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 /* v549 新增看診（使用者選 F）：上兩列左寬右窄（右欄 148px，和日期格同寬），體重／體溫／血壓單位放在格子裡；事由、醫院、醫師的選項清單浮在整列下面 */
 #vbox .vmain .vcd { grid-template-columns: minmax(0, 1fr) 148px; gap: 10px; position: relative; margin-bottom: 12px; }
 #vbox .vmain .vcd > .field { margin: 0; position: static; }
-#vbox .vmain .vcd .sugg { position: absolute; left: 0; right: 0; top: calc(100% + 4px); margin: 0; z-index: 30; max-height: 264px; box-shadow: 0 8px 24px rgba(0,0,0,.18); z-index: 20; }
+#vbox .vmain .vcd .sugg { box-shadow: none; }
 #vbox .vmain .vvit { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 148px; margin: 0 0 12px; }
 #vbox .vmain .vvit .field > span:first-child { font-size: 14px; }
 .uin input { display: block; width: 100%; }
@@ -3790,3 +3790,18 @@ details.opt[open] > summary::after { margin-top: -2px; }
 #vbill #bitems:not(:empty) { border-top: 6px solid var(--bg); margin: 0 -16px 8px; padding: 8px 16px 0; }
 #vbill #bitems .brow + .brow { border-top: 1px solid var(--line); padding-top: 8px; }
 #vbill #rmedia { border-top: 6px solid var(--bg); margin: 0 -16px; padding: 10px 16px 0; }
+
+/* v568 輸入建議清單全 app 統一：格子正下方、有框線、沒有陰影（使用者要求） */
+.sugg { box-shadow: none !important; }
+/* v568 報告基本資料卡片（新增、編輯共用）：日期｜時間一列、類型欄位第一步在最上面 */
+.orow[hidden] { display: none !important; }
+.rephd .grid2 { margin-bottom: 14px; }
+.rephd .grid2 > .field { margin: 0; }
+.rephd .dwarn { margin: -8px 0 12px; }
+.k1card { padding-bottom: 16px; }
+.k1card > .field { margin: 0; }
+.rform #phs .ph.addm { cursor: pointer; }
+.rform .olist > .orow[hidden] + .opane + .orow[hidden] + .opane + .orow { border-top: 0; }
+.linkrow[hidden], .card[hidden] { display: none !important; }
+.grid2.evdt { margin-bottom: 14px; }
+.grid2.evdt > .field { margin: 0; }

@@ -31,7 +31,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     <div class="field" ${typeFixed ? 'hidden' : ''}><span class="muted small">類型</span><div class="typegrid">
       ${shownEvTypes(e.type).map(t => `<label class="typebtn"><input type="radio" name="type" value="${t.k}" ${t.k === e.type ? 'checked' : ''}><span>${icOf(t.icon)}<br>${t.label}</span></label>`).join('')}
     </div></div>
-    <label class="field"><span id="dlabel">日期 *</span><input name="date" type="date" required value="${esc(e.date)}"></label>
+    <div class="grid2 evdt"><label class="field"><span id="dlabel">日期 *</span><input name="date" type="date" required value="${esc(e.date)}"></label>${timeFieldHTML(e.time || '')}</div>
     <div id="vaxbox">
       <label class="field"><span>項目</span><select name="vaxItem"><option value="">未指定（不提醒）</option>
         </select></label>
@@ -71,6 +71,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     ${id ? delBtnHTML('刪除這筆紀錄', 'id="del"') : ''}
     <div class="savebar"><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary">儲存</button></div></div>
   </form>`, { title: `${id ? '編輯' : '新增'}${typeFixed ? evType(e.type).label + '紀錄' : '紀錄'}`, back });
+  wireTimeField($('#f'));   // v568
   const f0 = $('#f');
   // v549 血壓兩格（中間固定斜線）：收縮壓打滿 3 位數或打「/」就跳到舒張壓；舒張壓刪光再按刪除回到收縮壓
   { const bs = f0.elements.namedItem('vbps'), bd = f0.elements.namedItem('vbpd');
@@ -203,7 +204,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     clearTimeout(bcT);
     if (bcP) await bcP; else if (bTot.value !== bAck) await billCheck();
     const fd = new FormData(ev.target);
-    e.date = fd.get('date'); e.type = fd.get('type');
+    e.date = fd.get('date'); e.type = fd.get('type'); if (!$('input[name=time]').closest('[hidden]')) e.time = String(fd.get('time') || '');   // v568（看診的日期和事由並排，沒有時間欄：保留原本的時間） 日期旁邊加時間（使用者要求日期不要自己一欄）
     e.title = String(fd.get('title') || '').trim(); e.note = String(fd.get('note') || '').trim();
     const vclinic = String(fd.get('vclinic') || '').trim(), vdoc = String(fd.get('vdoc') || '').trim(), vdesc = String(fd.get('vdesc') || '').trim();
     const vhist = $$('#vhist .vhedit').map(r => ({ date: r.querySelector('.vhd').value, text: r.querySelector('.vht').value.trim() })).filter(h => h.text || h.date);
@@ -461,7 +462,6 @@ async function viewEventDetail(id, q = new URLSearchParams()) {
 }
 
 /* ================= 報告表單 ================= */
-const CUSTOM_DESC = '可以自己取名稱';
 async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const r = id ? await dbGet('reports', id) : { id: uid(), catId, kind: REPORT_KINDS.some(k => k.k === q.get('kind')) ? q.get('kind') : 'blood', title: '', date: today(), clinic: '', note: '', values: {}, ranges: {}, extras: [], createdAt: new Date().toISOString() };
   if (!r) return (location.hash = '#/');
@@ -506,7 +506,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const extrasCard = `<div class="card" id="excard">
       <h3>其他項目</h3>
       <div id="exlist"></div>
-      <div class="btnrow" style="margin-top:8px"><button type="button" class="btn sm tint" id="exadd">＋ 新增一項</button></div>
+      <button type="button" class="btn tint block" id="exadd" style="margin-top:10px">${ic('plus', 'ic-s')} 新增其他項目</button>
       <details class="expick"><summary class="muted small">常見 PCR／快篩項目</summary>
         <div class="chips">${PATHOGENS.filter(p => !p.item).map(p => `<button type="button" class="chipbtn" data-pn="${esc(p.name)}">${esc(p.name)}</button>`).join('')}</div></details>
     </div>
@@ -514,43 +514,35 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     <datalist id="resopts"><option value="陰性"><option value="陽性"><option value="弱陽性"><option value="正常"><option value="異常"></datalist>`;
 
   const ACCEPT = 'image/*,video/*,application/pdf,.pdf,.txt,.csv,text/plain,text/csv';
-  const orow = (icon, t, sub, attrs = '', tag = 'button') => `<${tag} ${tag === 'button' ? 'type="button" ' : ''}class="orow" ${attrs}>${ic(icon)}<span><b>${t}</b><small>${sub}</small></span>${ic('chev', 'ochev')}`;
+  const orow = (icon, t, attrs = '') => `<button type="button" class="orow" ${attrs}>${ic(icon)}<span><b>${t}</b></span>${ic('chev', 'ochev')}</button>`;
+  const autoTtl0 = id ? repName({ ...r, title: '' }) : '';
+  // v568 新增和編輯同一張基本資料卡片（reports.js repHeadHTML）；新增時第一步先選類型和檔案來源，選完檔案再問要辨識還是只儲存（使用者要求）
+  const pick3 = `<label class="btn dpk">${ic('camera')}${CAM_LABEL}${camInput('class="pick"')}</label><label class="btn dpk">${ic('photo')}相簿<input type="file" accept="image/*,video/*" multiple hidden class="pick"></label><label class="btn dpk">${ic('folder')}檔案<input type="file" accept="${ACCEPT}" multiple hidden class="pick"></label>`;
   render(`<form id="f" class="rform">
-    <label class="kindrow"><span>報告類型<small id="kinddesc">${esc(selK === 'auto' ? '辨識或填寫後，依內容自動決定類型' : selK === '_custom' ? CUSTOM_DESC : repKind(r).desc || '')}</small></span><span class="kindsel"><select name="kind">${id ? '' : `<option value="auto" ${selK === 'auto' ? 'selected' : ''}>自動判斷（依報告內容）</option>`}${LAB_KINDS().map(k => `<option value="${k.k}" ${k.k === selK ? 'selected' : ''}>${k.label}</option>`).join('')}<option value="_custom" ${selK === '_custom' ? 'selected' : ''}>自訂</option></select>${ic('chev')}</span></label>
-    <label class="kindrow knrow" id="knrow" ${selK === '_custom' ? '' : 'hidden'}><span>類型名稱</span><span class="kindsel"><input name="kindName" data-hist="kindName" maxlength="20" placeholder="例如：過敏原檢測" value="${esc(r.kindName || '')}"></span></label>
-    <label class="kindrow knrow" id="imrow" ${selK === 'imaging' ? '' : 'hidden'}><span>影像種類</span><span class="kindsel"><input name="imgType" data-hist="imgType" maxlength="20" placeholder="例如：心臟超音波" value="${esc(r.imgType || IMG_KICON_TYPE[r.kicon] || '')}"></span></label>
-    <div class="xkinds" id="xkinds" hidden></div>
     <section id="step1" ${id ? 'hidden' : ''}>
       <div id="draftbar"></div>
-      <div class="ipane autopane">
-        <div class="ptitle">OCR 自動辨識<small>照片或 PDF 在手機上辨識，不會上傳</small></div>
-        <div class="btn3 pickrow">${ocrPickHTML({ cls: 'pick', attrs: 'data-auto="1"', files: 'application/pdf,.pdf,.txt,.csv,text/plain,text/csv' })}</div>
-      </div>
+      <div class="card k1card" id="k1slot"></div>
+      <div class="sethd">原始報告</div>
+      <div class="ipane autopane"><div class="btn3 pickrow">${pick3}</div></div>
       <div id="prog" hidden></div>
-      <div class="sethd">其他新增方式</div>
+      <div class="sethd" id="othd">其他新增方式</div>
       <div class="olist">
-        ${orow('paste', '貼上報告文字', '照片的「原況文字」拷貝後貼上', 'data-other="paste"')}</button>
+        ${orow('paste', '貼上報告文字', 'data-other="paste"')}
         <div class="opane" data-pane="paste" hidden>
-          <div class="hint">照片 →「原況文字」→ 拷貝後貼上。</div>
           <textarea id="pastetxt" placeholder="在這裡貼上報告文字" autocomplete="off"></textarea>
           <div class="two"><button type="button" class="btn" id="pasteclip">從剪貼簿貼上</button><button type="button" class="btn primary" id="pastego">辨識文字</button></div>
         </div>
-        ${orow('wand', 'iPhone 捷徑', '用 iPhone 內建的文字辨識，再匯入結果', 'data-other="sc"')}</button>
+        ${orow('wand', 'iPhone 捷徑', 'data-other="sc"')}
         <div class="opane" data-pane="sc" hidden>
           <div class="two"><a class="btn" id="runsc" href="shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}">${ic('photo')}① 選擇照片</a><button type="button" class="btn primary" id="pastenow">${ic('download')}② 匯入結果</button></div>
-          <div class="hint">捷徑跑完後按「匯入結果」。</div>
           <button type="button" class="btn tint block" id="scset" style="margin-top:10px">${ic('gear')}捷徑設定</button>
         </div>
-        ${orow('pencil', '手動輸入', '逐項輸入檢驗數值', 'data-other="manual"')}</button>
-        ${orow('folder', '僅儲存原始報告', '不辨識，只把照片或 PDF 附在報告裡', 'data-other="arch"')}</button>
-        <div class="opane" data-pane="arch" hidden>
-          <div class="btn3 btn2 pickrow"><label class="btn dpk">${ic('camera')}${CAM_LABEL}${camInput('class="pick" data-auto="0"')}</label><label class="btn dpk">${ic('clip')}照片或檔案<input type="file" accept="${ACCEPT}" multiple hidden class="pick" data-auto="0"></label></div>
-        </div>
+        ${orow('pencil', '手動輸入', 'data-other="manual"')}
       </div>
       ${id ? '<div class="savebar nextbar"><button type="button" class="btn primary" id="tonext">返回報告內容 ›</button></div>' : ''}
     </section>
     <section id="step2" ${id ? '' : 'hidden'}>
-      <div class="stephead"><h2>${id ? '報告內容' : '確認結果'}</h2><button type="button" class="linkbtn" id="toimp">${ic('plus')}繼續匯入</button></div>
+      <div class="sethd flact"><span>${id ? '報告內容' : '確認結果'}</span><button type="button" class="flbtn" id="toimp">＋ 繼續匯入</button></div>
       <div id="summary" hidden>
         <div class="sumhead">${ic('check')}<span id="sTitle">辨識完成</span></div>
         <div class="w" id="sEng" hidden>這次改用舊版辨識，準確度較低，所有讀到的數值都列在待核對，請逐項對照報告。</div>
@@ -558,19 +550,13 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       </div>
       <div id="review"></div>
       <div id="status" class="note" hidden></div>
-      <div class="card">
-        <label class="field" id="datef" style="margin-top:0"><span>檢驗日期 *</span><input name="date" type="date" required value="${esc(r.date)}"><small class="dwarn" hidden>沒有讀到報告日期，請確認</small></label>
-        <label class="field"><span>醫\u200b院／檢驗\u200b所</span><input name="rep_lab" data-hist="clinic" value="${esc(r.clinic)}"></label>
-        <label class="field" id="titlef"><span>報告名稱</span><input name="title" data-hist="repTitle" value="${esc(id ? repName(r) : (r.title || ''))}"></label>
-        <label class="field"><span>備註</span><textarea name="note" class="autogrow">${esc(r.note)}</textarea></label>
-      </div>
-      <div class="card"><h3>原始報告</h3><div class="photos media" id="phs"></div><div class="muted small" id="phnone">沒有附件</div></div>
+      ${repHeadHTML({ sel: selK, date: r.date, time: r.time || '', kindName: r.kindName || '', title: id ? repName(r) : (r.title || ''), ph: autoTtl0, clinic: r.clinic, note: r.note }, { auto: !id })}
+      <div class="card"><h3>原始報告</h3><div class="photos media repph" id="phs"></div></div>
       <div id="exTop"></div>
       <div id="numsec">
         <label class="check"><input type="checkbox" id="onlyFilled"> 只顯示已填的項目</label>
         <label class="check"><input type="checkbox" id="showR"> 顯示／修改這份報告的參考範圍</label>
-        <div class="muted small" style="margin-bottom:10px">藍色＝自動填入，黃色＝待核對。</div>
-        <button type="button" class="btn block tint" id="shownum">顯示血檢數值項目</button>
+        <button type="button" class="btn block tint" id="shownum">顯示數值項目</button>
         <div id="groups">${groupsHTML}</div>
         <datalist id="snapopts"><option value="Normal"><option value="Abnormal"></datalist>
       </div>
@@ -579,12 +565,22 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       <div class="savebar"><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary" id="savebtn">儲存</button></div></div>
     </section>
   </form>`, { title: id ? '補上數值' : '新增檢查報告', back: id ? `#/report/${id}` : catURL(r.catId) });
+  // 類型欄位：第一步放在最上面，第二步放回基本資料卡片（同一個欄位搬過去，選的值不會變）
+  const kindF = $('#kindf'), kindHome = () => $('#knrow');
+  const placeKind = n => { if (n === 1) $('#k1slot').append(kindF); else kindHome().before(kindF); };
+  placeKind(id ? 2 : 1);
+  wireTimeField($('#f'));
 
   // 血液檢查：數值項目在前、其他項目在後；其他類型：其他項目在前
   const placeExtras = () => {
-    const card = $('#excard');
+    const card = $('#excard'), k = effKind(), has = !!$('#groups .irow.filled');
     (blood() ? $('#exBottom') : $('#exTop')).appendChild(card);
-    $('#numsec').classList.toggle('dim', !blood() && !$('#groups .irow.filled') && !shownum);
+    $('#numsec').classList.toggle('dim', !blood() && !has && !shownum);
+    // v568 影像檢查等沒有內建項目的類型：不顯示數值項目（已經有數值時照樣顯示）；常見 PCR 只在傳染病、自動判斷、其他顯示
+    $('#numsec').hidden = !kindHasItems(k) && !has;
+    $('.expick', card).hidden = !['pcr', 'other'].includes(k) && selKind() !== 'auto';
+    const ocrOk = kindHasItems(k);
+    $$('[data-other=paste], [data-other=sc]').forEach(b => { b.hidden = !ocrOk; if (!ocrOk) { b.classList.remove('on'); $(`.opane[data-pane=${b.dataset.other}]`).hidden = true; } });
   };
   const exRow = (x, i) => `<div class="exrow ${x.auto ? 'auto' : ''}" data-i="${i}">
       <input class="exn" data-hist="exName" value="${esc(x.name)}" placeholder="項目名稱" aria-label="項目名稱">
@@ -593,7 +589,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       <input class="exd" value="${esc(x.detail || '')}" placeholder="說明" aria-label="說明">
     </div>`;
   const drawExtras = () => {
-    $('#exlist').innerHTML = extras.length ? extras.map(exRow).join('') : '<div class="muted small">還沒有項目</div>';
+    $('#exlist').innerHTML = extras.map(exRow).join('');
     $$('.exrow').forEach(row => {
       const x = extras[+row.dataset.i];
       row.querySelector('.exn').oninput = e => { x.name = e.target.value; x.auto = false; row.classList.remove('auto'); };
@@ -620,16 +616,8 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   let lastNum = null;
   // v345 附加類型（一份報告同時有兩種檢查）：手動選類型時顯示，自動判斷時由系統決定
   const xk = new Set(kindsOf(r).slice(1));
-  const drawXk = () => {
-    const v = selKind(), box = $('#xkinds');
-    xk.delete(v);
-    box.hidden = v === 'auto';
-    if (v === 'auto') return;
-    // v429 平常收起來，點「附加類型」才展開；收起時右邊列出已選的
-    const open = box.querySelector('details')?.open || false, sel = LAB_KINDS().filter(k => xk.has(k.k)).map(k => k.label);
-    box.innerHTML = `<details ${open ? 'open' : ''}><summary><span>附加類型</span><em>${sel.length ? esc(sel.join('、')) : '無'}</em>${ic('chev')}</summary><div class="chips">${LAB_KINDS().filter(k => k.k !== v).map(k => `<button type="button" class="chipbtn ${xk.has(k.k) ? 'on' : ''}" data-xk="${k.k}">${k.label}</button>`).join('')}</div></details>`;
-  };
-  $('#xkinds').onclick = ev => { const b = ev.target.closest('[data-xk]'); if (!b) return; const k = b.dataset.xk; xk.has(k) ? xk.delete(k) : xk.add(k); window._formDirty = true; drawXk(); updGuess(); };
+  const drawXk = () => drawXkBox($('#exk'), selKind(), xk);
+  $('#exk').onclick = ev => { const b = ev.target.closest('[data-xk]'); if (!b) return; const k = b.dataset.xk; xk.has(k) ? xk.delete(k) : xk.add(k); window._formDirty = true; drawXk(); updGuess(); };
   drawXk();
   const updGuess = () => {
     const v = selKind(), d = $('#kinddesc');
@@ -640,12 +628,12 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     } else {
       // 內容裡還有沒選到的類型：提示可以加為附加類型
       const miss = guessKinds(formRep()).filter(k => k !== v && !xk.has(k));
-      d.innerHTML = esc($('select[name=kind]').value === '_custom' ? CUSTOM_DESC : repKind({ kind: v }).desc || '') + (miss.length ? `<span class="xkhint">內容也有「${esc(miss.map(k => repKind({ kind: k }).label).join('、'))}」<button type="button" class="linkbtn" id="xkadd">加為附加類型</button></span>` : '');
+      d.innerHTML = (miss.length ? `<span class="xkhint">內容也有「${esc(miss.map(k => repKind({ kind: k }).label).join('、'))}」<button type="button" class="linkbtn" id="xkadd">加為附加類型</button></span>` : '');
       const xa = $('#xkadd'); if (xa) xa.onclick = ev => { ev.preventDefault(); miss.forEach(k => xk.add(k)); window._formDirty = true; drawXk(); updGuess(); };
     }
     const n = blood(); if (n !== lastNum) { lastNum = n; placeExtras(); }
   };
-  const onKind = () => { const cu = $('select[name=kind]').value === '_custom'; $('#knrow').hidden = !cu; $('#imrow').hidden = selKind() !== 'imaging'; drawXk(); placeExtras(); lastNum = null; updGuess(); };
+  const onKind = () => { const cu = $('select[name=kind]').value === '_custom'; $('#knrow').hidden = !cu; repTitleHist($('#f'), selKind()); drawXk(); placeExtras(); lastNum = null; updGuess(); };
   $('#f').addEventListener('input', updGuess); $('#f').addEventListener('change', ev => { if (ev.target.name !== 'kind') updGuess(); });
   $('select[name=kind]').onchange = () => {
     kindTouched = true; onKind();
@@ -662,9 +650,9 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const baseStep = id ? 2 : 1; let curStep = baseStep;
   const stepBack = ev => { if (ev) { ev.preventDefault(); ev.stopPropagation(); } goStep(baseStep); };
   const goStep = n => {
-    $('#step1').hidden = n !== 1; $('#step2').hidden = n !== 2;
+    const same = curStep === n && !$('#step' + n).hidden; $('#step1').hidden = n !== 1; $('#step2').hidden = n !== 2; placeKind(n);
     curStep = n; const bk = $('#back'); if (bk) bk.onclick = n !== baseStep ? stepBack : null;
-    window.scrollTo(0, 0);
+    if (!same) window.scrollTo(0, 0);
   };
   const onStepBack = ev => {
     if (!$('#f.rform')) return document.removeEventListener('click', onStepBack, true);
@@ -738,10 +726,9 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const editedOld = new Set();   // 在檢視器裡編輯過的舊照片
   const drawPhotos = () => {
     const list = attList();
-    phs.innerHTML = list.map(p => attThumb(p, true)).join('');
-    $('#phnone').hidden = list.length > 0;
+    phs.innerHTML = list.map(p => attThumb(p, true)).join('') + `<label class="ph addm">${ic('camera')}<small>${CAM_LABEL}</small>${camInput('class="pick2"')}</label><label class="ph addm">${ic('clip')}<small>照片或檔案</small><input type="file" accept="${ACCEPT}" multiple hidden class="pick2"></label>`;   // v568 和編輯報告一樣，附件後面直接加
     $('#sA').textContent = list.length;
-    $$('.ph', phs).forEach(el => {
+    $$('.ph[data-id]', phs).forEach(el => {
       const p = list.find(x => x.id === el.dataset.id);
       const drop = x => { if (oldPhotos.includes(x)) removed.add(x.id); else added.splice(added.indexOf(x), 1); };
       // 檢視器裡可以編輯（裁切、旋轉、放大縮小）或刪除；按「儲存」才寫進資料庫
@@ -873,7 +860,8 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const runImport = async (files, auto, tries = 0, low = false) => {
     if (!files.length || busy) return;
     setBusy(true);
-    goStep(1); progStart(files.length);
+    // v568 只儲存檔案：不換到第一步（不會先閃過匯入畫面），進度用浮動提示
+    if (auto) { goStep(1); progStart(files.length); } else progToast(files.length > 1 ? `處理中 1 / ${files.length}…` : '處理中…');
     // 醫院系統匯出的 PDF（一個檔案有很多次檢驗、或門診病歷）：建議改用「匯入醫院 PDF」一次拆好
     if (auto && !id && !tries && files.some(isPdf)) {
       progMsg('檢查 PDF 格式…');
@@ -899,7 +887,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     try {
       for (const [fi, f] of files.entries()) {
         try {
-          progFile(fi);
+          progFile(fi); if (!auto && files.length > 1) progToast(`處理中 ${fi + 1} / ${files.length}…`);
           const res = await processFile(f, auto, progMsg, mode, 'auto', low);
           added.push({ id: uid(), ...res.att });
           drawPhotos();
@@ -942,7 +930,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
         }
         if (pending) { pending.files.shift(); if (!pending.files.length) pending = null; await saveNow(); }
       }
-    } finally { if (auto) releaseOcr(); setBusy(false); progEnd(); keepAwake(false); lsDel(OCR_RUN); if (pending) { pending = null; saveNow(); } }
+    } finally { if (auto) releaseOcr(); else progToast(''); setBusy(false); progEnd(); keepAwake(false); lsDel(OCR_RUN); if (pending) { pending = null; saveNow(); } }
     if (vids && vids === files.length) toast('影片無法辨識，已存成附件');
     // v476 只選了影片：不能辨識，照「僅儲存原始報告」一樣直接到下一步，不顯示「辨識完成」
     if (!auto || (vids && vids === files.length)) { setStatus(failed.length ? `<div class="w">失敗：${failed.map(esc).join('、')}</div>` : auto ? '影片無法辨識，已存成附件。可手動輸入，或直接儲存原始檔案。' : ''); drawReview(); goStep(2); saveDraft(); return; }
@@ -962,10 +950,24 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     setStatus(msg);
     finishImport((srcEngine === 'tess' && ocrEngine !== 'tess' ? 'Tesseract（改用舊版）' : { p6s: 'PaddleOCR', p6t: 'PaddleOCR（快速）', tess: 'Tesseract' }[srcEngine] || 'OCR') + (low ? ' · 省記憶體模式' : ''), found.length);
   };
-  $$('.pick').forEach(inp => inp.onchange = e => {
+  // v568 選完檔案再問：自動辨識或僅儲存（只有影片時不能辨識，直接儲存）
+  const onPick = async e => {
     const files = [...e.target.files]; e.target.value = '';
-    runImport(files, inp.dataset.auto === '1');
-  });
+    if (!files.length) return;
+    const vidOnly = files.every(f => /^video\//.test(f.type || ''));
+    let auto = false;
+    if (!vidOnly) {
+      const hasItems = kindHasItems(effKind());
+      const k = await askChoice(`已選 ${files.length} 個檔案`, '', [
+        { k: 'ocr', label: '自動辨識（OCR）', cls: hasItems ? 'primary' : '' },
+        { k: 'save', label: '僅儲存原始檔案', cls: hasItems ? '' : 'primary' }]);
+      if (!k) return;
+      auto = k === 'ocr';
+    }
+    runImport(files, auto);
+  };
+  $$('.pick').forEach(inp => inp.onchange = onPick);
+  phs.addEventListener('change', e => { if (e.target.classList.contains('pick2')) onPick(e); });
   // 貼上的文字（iPhone 原況文字）：先用「一格一行」規則，再用一般規則補沒抓到的項目
   $('#pasteclip').onclick = async () => {
     try { const t = await navigator.clipboard.readText(), ta = $('#pastetxt'); ta.value = ta.value.trim() ? ta.value + '\n' + t : t; }
@@ -1033,7 +1035,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   let dirty = false, draftTimer = 0;
   const collectDraft = () => ({
     catId: r.catId, id: r.id, at: Date.now(),
-    kind: $('select[name=kind]').value, kindName: $('input[name=kindName]').value, imgType: $('input[name=imgType]').value, date: $('input[name=date]').value, clinic: $('input[name=rep_lab]').value,
+    kind: $('select[name=kind]').value, kindName: $('input[name=kindName]').value, time: $('input[name=time]').value, date: $('input[name=date]').value, clinic: $('input[name=rep_lab]').value,
     title: $('input[name=title]').value, note: $('textarea[name=note]').value,
     rows: $$('.irow').filter(row => $('.val', row).value.trim() || row.dataset.rtouched).map(row => ({
       k: row.dataset.key, v: $('.val', row).value, lo: $('.lo', row).value, hi: $('.hi', row).value,
@@ -1079,7 +1081,8 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     await freshP;
     if (!kindTouched && !q.get('kind') && (d.kind === '_custom' || REPORT_KINDS.some(k => k.k === d.kind))) $('select[name=kind]').value = d.kind;
     if (d.kindName) $('input[name=kindName]').value = d.kindName;
-    if (d.imgType) $('input[name=imgType]').value = d.imgType;
+    if (d.imgType && !d.title) d.title = d.imgType;
+    $('input[name=time]').value = d.time || ''; $('input[name=time]').dispatchEvent(new Event('input'));
     onKind();
     $('input[name=date]').value = d.date || r.date; $('input[name=rep_lab]').value = d.clinic || '';
     $('input[name=title]').value = d.title || ''; $('textarea[name=note]').value = d.note || '';
@@ -1146,7 +1149,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     const autoT0 = id ? repName({ ...(await dbGet('reports', id) || r), title: '' }) : '';
     const kn = fd.get('kind') === '_custom' ? String(fd.get('kindName') || '').trim() : '';   // v545 只有「自訂」取名稱，「其他」直接顯示其他
     if (fd.get('kind') === '_custom' && !kn) { toast('請填寫類型名稱'); $('input[name=kindName]').focus(); return; }
-    r.kind = fd.get('kind') === '_custom' ? 'other' : fd.get('kind'); if (kn) r.kindName = kn; else delete r.kindName; r.title = String(fd.get('title') || '').trim(); if (r.title && r.title === autoT0) r.title = '';   // v430 帶入的自動名稱沒改就不另外存
+    r.kind = fd.get('kind') === '_custom' ? 'other' : fd.get('kind'); if (kn) r.kindName = kn; else delete r.kindName; r.title = String(fd.get('title') || '').trim(); if (r.title && r.title === autoT0 && r.kind !== 'imaging') r.title = '';   // v430 帶入的自動名稱沒改就不另外存
     r.date = fd.get('date'); r.clinic = String(fd.get('rep_lab') || '').trim(); r.note = String(fd.get('note') || '').trim();
     r.values = {}; r.ranges = {};
     const bad = [], units = {};
@@ -1173,7 +1176,8 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       if (r.kind !== 'other') delete r.kindName; $('select[name=kind]').value = r.kind === 'other' && r.kindName ? '_custom' : r.kind; onKind(); xk.clear(); (r.extraKinds || []).forEach(k => xk.add(k)); drawXk();
     }
     if (r.extraKinds) { r.extraKinds = kindsOf(r).slice(1); if (!r.extraKinds.length) delete r.extraKinds; }
-    { const it = String(fd.get('imgType') || '').trim(); if (r.kind === 'imaging' && it) { r.imgType = it; delete r.kicon; } else { delete r.imgType; if (r.kind !== 'imaging') delete r.kicon; } }   // v542 影像種類（舊資料的 kicon 沒填種類時保留）
+    repImgFix(r);   // v568 影像檢查的名稱＝影像種類
+    r.time = String(fd.get('time') || ''); if (!r.time) delete r.time;
     if (!hasData(r) && !hasFile && !await askConfirm('沒有填任何內容，也沒有附檔，仍要儲存嗎？', { ok: '確認儲存' })) return;
     if (dateNeedsCheck && !await askConfirm(`沒有從報告讀到檢驗日期，目前是 ${fmtDate(r.date)}。\n日期正確嗎？`, { ok: '確認無誤', cancel: '取消' })) { $('input[name=date]').focus(); return; }
     if (review.size && !await askConfirm(`還有 ${review.size} 項待核對，確定要儲存嗎？`, { ok: '確認儲存' })) { window.scrollTo(0, 0); return; }

@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v567';
+const APP_VER = 'v568';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -375,15 +375,15 @@ const REPORT_KINDS = [
 const IMG_ICONS = [{ k: 'lungscan', label: '預設' }, { k: 'imchest', label: '胸腔 X 光' }, { k: 'imecho', label: '超音波' },
   { k: 'imheart', label: '心臟超音波' }, { k: 'imheartecg', label: '心臟＋心電圖' }, { k: 'imhead', label: '頭部切面' }, { k: 'imct', label: 'CT' }, { k: 'immri', label: 'MRI' }, { k: 'imcross', label: '切面' }];
 // v542 影像種類（選填欄位 imgType，可以自己打字或從下拉選）：名稱決定圖示
-const IMG_TYPES = ['胸腔 X 光', '腹腔 X 光', '骨骼／脊椎 X 光', '腹腔超音波', '心臟超音波（含心電圖）', 'CT', 'MRI', '內視鏡'];
+const IMG_TYPES = ['胸腔 X 光', '腹腔 X 光', '骨骼／脊椎 X 光', '腹腔超音波', '心臟超音波', '心電圖', 'CT', 'MRI', '內視鏡'];
 const IMG_TYPE_IC = [[/心/, 'imheart'], [/超音波|echo/i, 'imecho'], [/內視鏡|胃鏡|腸鏡|氣管鏡|耳鏡|鼻鏡|膀胱鏡|腹腔鏡/, 'imendo'], [/MRI|核磁|磁振/i, 'immri'], [/\bCT\b|斷層/i, 'imct'], [/胸/, 'imchest'], [/骨|脊|關節/, 'imbone'], [/X ?光|X-?ray/i, 'imxray']];
-const IMG_KICON_TYPE = { imchest: '胸腔 X 光', imecho: '腹腔超音波', imheart: '心臟超音波（含心電圖）', imheartecg: '心臟超音波（含心電圖）', imct: 'CT', immri: 'MRI' };
+const IMG_KICON_TYPE = { imchest: '胸腔 X 光', imecho: '腹腔超音波', imheart: '心臟超音波', imheartecg: '心臟超音波＋心電圖', imct: 'CT', immri: 'MRI' };
 const imgTypeIc = t => { const m = IMG_TYPE_IC.find(([re]) => re.test(String(t || ''))); return m ? m[1] : 'lungscan'; };
 const LAB_KINDS = () => REPORT_KINDS.filter(k => !k.doc);
 // v235 拿掉「特殊檢驗」：SDMA、fPL、T4、庫姆氏試驗都是血液檢查。舊資料的 kind 'special' 讀出來時當成 blood（db.js normRep），資料庫裡不改，下次儲存才寫成 blood
 const repKind = r => { const k = REPORT_KINDS.find(k => k.k === (r.kind || 'blood')) || REPORT_KINDS.find(k => k.k === 'blood');
   // v538 報告類型「自訂」：存成 kind 'other'＋kindName（選填，舊資料沒有），畫面上的類型名稱用自訂的
-  if (k.k === 'imaging' && r.imgType && String(r.imgType).trim()) return { ...k, label: String(r.imgType).trim(), icon: imgTypeIc(r.imgType) };   // v542 影像種類
+  if (k.k === 'imaging' && String(r.imgType || r.title || '').trim()) return { ...k, icon: imgTypeIc(r.imgType || r.title) };   // v568 影像種類只決定圖示，名稱是「影像檢查（種類）」（使用者要求）
   if (k.k === 'imaging' && r.kicon && IMG_ICONS.some(x => x.k === r.kicon)) return { ...k, icon: r.kicon };   // v538 影像檢查自選圖示（選填欄位 kicon，舊資料）
   return k.k === 'other' && r.kindName && String(r.kindName).trim() ? { ...k, label: String(r.kindName).trim() } : k; };
 // 報告名稱：自己填的標題優先；沒填時「類型（內容）」，內容由項目自動產生、不另外存（v224）
@@ -414,8 +414,10 @@ function repName(r) {
   const L = repKind(r).label;
   if (t === L) t = '';
   else if (t.startsWith(L + '（') && t.endsWith('）')) t = t.slice(L.length + 1, -1).trim();
+  if (!t && r.kind === 'imaging') t = imgTypeTxt(r.imgType || IMG_KICON_TYPE[r.kicon]);   // v568 影像檢查沒填名稱：名稱＝影像種類
   return t || repContent(r);
 }
+const imgTypeTxt = t => String(t || '').trim().replace(/（含心電圖）$/, '＋心電圖');
 const repTitle = r => (n => repKind(r).label + (n ? `（${n}）` : ''))(repName(r));
 // 依內容判斷報告類型（v224）：回傳 { k, why, strong }；看不出來回傳 null。strong＝很明顯，用在選錯提醒
 function guessKind(r) {
@@ -1401,7 +1403,7 @@ async function histVals(k) {
   if (k === 'doctor') return pick((await E()).filter(x => x.type === 'visit').map(x => ({ v: x.doctor, d: x.date })));
   if (k === 'reason') return [...pick((await E()).filter(x => x.type === 'visit').map(x => ({ v: x.title, d: x.date }))), ...(typeof VISIT_REASONS !== 'undefined' ? VISIT_REASONS : [])];   // v549 看診事由：用過的＋常用選項
   if (k === 'repTitle') return pick((await R()).filter(x => x.kind !== 'doc').map(x => ({ v: x.title, d: x.date })));
-  if (k === 'imgType') return [...pick((await R()).filter(x => x.kind === 'imaging' && x.imgType).map(x => ({ v: x.imgType, d: x.date }))), ...IMG_TYPES];   // v542 影像種類：用過的＋預設
+  if (k === 'imgType') return [...new Set([...pick((await R()).filter(x => x.kind === 'imaging').map(x => ({ v: x.title || imgTypeTxt(x.imgType), d: x.date }))), ...IMG_TYPES])];   // v568 影像檢查的名稱：用過的＋預設
   if (k === 'kindName') return pick((await R()).filter(x => x.kind === 'other' && x.kindName).map(x => ({ v: x.kindName, d: x.date })));
   if (k === 'docTitle') return pick((await R()).filter(x => x.kind === 'doc').map(x => ({ v: x.title, d: x.date })));
   if (k === 'exName') return [...pick((await R()).flatMap(x => (x.extras || []).map(e => ({ v: e.name, d: x.date })))), ...(typeof PATHOGENS !== 'undefined' ? PATHOGENS.map(p => p.name) : [])];
@@ -1413,11 +1415,11 @@ async function histVals(k) {
 }
 document.addEventListener('focusin', async e => {
   const inp = e.target && e.target.closest ? e.target.closest('input[data-hist]') : null;
-  if (!inp || inp._hist) return;
-  inp._hist = true;
-  const list = await histVals(inp.dataset.hist).catch(() => []);
-  const w = wireHist(inp, () => list, { nowrap: true });
-  if (document.activeElement === inp) w.show(true);
+  if (!inp || (inp._hist && inp._hk === inp.dataset.hist)) return;
+  const first = !inp._hist; inp._hist = true; inp._hk = inp.dataset.hist;   // v568 同一格依報告類型換清單（影像檢查列出影像種類）
+  inp._hl = await histVals(inp._hk).catch(() => []);
+  if (first) inp._hw = wireHist(inp, () => inp._hl, { nowrap: true });
+  if (document.activeElement === inp) inp._hw.show(true);
 });
 // 文字欄位一律關掉瀏覽器的自動填寫（iPhone 會把「醫院」「名稱」這類欄位當成聯絡人，跳出「自動填寫聯絡人」）
 const AC_SKIP = /^(date|time|checkbox|radio|file|range|hidden|color|button|submit)$/;

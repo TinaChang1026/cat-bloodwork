@@ -626,7 +626,7 @@ const emAddChip = k => `<button type="button" class="chipbtn emchip emnew" data-
 // v537 時間的「清除／現在」和日期的清除一樣放在格子後面（最右欄）
 const timeFieldHTML = v => `<div class="field" style="margin:0"><span>時間</span><div class="dcw"><input type="time" name="time" value="${esc(v)}" aria-label="時間"><button type="button" class="gclr" data-tclr tabindex="-1">${v ? '清除' : '現在'}</button></div></div>`;
 function wireTimeField(f) {
-  const inp = f.elements.namedItem('time'), b = f.querySelector('[data-tclr]');
+  const inp = f.elements ? f.elements.namedItem('time') : f.querySelector('input[name=time]'), b = f.querySelector('[data-tclr]');
   if (!inp || !b) return;
   const upd = () => { b.textContent = inp.value ? '清除' : '現在'; };
   b.addEventListener('click', ev => { ev.stopPropagation(); inp.value = inp.value ? '' : nowTime(); upd(); });
@@ -979,7 +979,7 @@ async function viewLog(q, wrap = {}) {
       const r = x.r, n = Object.keys(r.values || {}).length + (r.extras || []).length, isDoc = r.kind === 'doc';
       h += lrowHTML({ href: `${isDoc ? '#/doc/' : '#/report/'}${r.id}?from=${encodeURIComponent(location.hash)}`, icon: icOf(repKind(r).icon), data: `data-sdel="r:${esc(r.id)}"`,
         title: esc(isDoc ? '文件：' + (r.title || '文件') : repTitle(r)), chip,
-        sub: esc(isDoc ? (r.note || '').split('\n')[0] || (mediaOf[r.id] ? `附件 ${mediaOf[r.id].length} 個` : '') : n ? `${n} 項檢驗` : '僅儲存原始檔案'),
+        sub: esc(isDoc ? (r.note || '').split('\n')[0] || (mediaOf[r.id] ? `附件 ${mediaOf[r.id].length} 個` : '') : n ? `${n} 項檢驗` : mediaOf[r.id] ? `附件 ${mediaOf[r.id].length} 個` : ''),
         end: isDoc ? listThumb(mediaOf[r.id]) : badgeHTML(r) });
     } else {
       const e = x.e, t = evType(e.type), abn = isAbnEvent(e);
