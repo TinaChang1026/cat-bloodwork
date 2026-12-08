@@ -177,9 +177,8 @@ function scoopFieldsHTML(e) {
   return `<div class="sxsec"><div class="sxhd">${icOf(evType('stool').icon, 'ic-s')}${esc(evType('stool').label)}</div>
       ${pick('stool', 'tags', '型態（可複選）', true)}${pick('stool', 'color', '顏色')}</div>
     <div class="sxsec"><div class="sxhd">${icOf(evType('urine').icon, 'ic-s')}${esc(evType('urine').label)}</div>
-      ${pick('urine', 'tags', '狀況（可複選）', true)}
-      <div class="frow lcount"><span>尿塊數量</span>${stepHTML({ edit: false, d: 'data-sx="urine" data-sxc', bId: 'sxcnt', val: u.count ?? 0, unit: '塊' })}</div>
-      ${pick('urine', 'size', '尿塊大小')}${pick('urine', 'color', '尿液顏色')}</div>`;
+      ${pick('urine', 'tags', '狀況（可複選）', true)}${pick('urine', 'size', '尿塊大小')}${pick('urine', 'color', '尿液顏色')}
+      <div class="frow lcount"><span>尿塊數量</span>${stepHTML({ edit: false, d: 'data-sx="urine" data-sxc', bId: 'sxcnt', val: u.count ?? 0, unit: '塊' })}</div></div>`;   // v555 尿塊數量放在尿尿的最後面（使用者：放中間很突兀）
 }
 function evSummary(e) {
   switch (e.type) {
@@ -439,8 +438,8 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     if (amt) h += `<div class="field" style="margin-top:10px"><span class="muted small">${e.type === 'water' ? '喝水量' : fluid ? '輸液量' : '份量'}</span>
       <div class="wentry small"><input name="value" inputmode="decimal" value="${e.value ?? ''}" placeholder="0"><span>${amt}</span></div>
       ${quick ? `<div class="chips" style="justify-content:center">${quick.map(n => `<button type="button" class="chipbtn" data-q="${n}">+${n}</button>`).join('')}</div>` : ''}</div>`;
-    if (c.count) h += `<div class="frow lcount"><span>${c.count.label}</span>${stepHTML({ edit: false, d: 'data-cnt', bId: 'lcnt', val: e.count ?? '', unit: c.count.unit })}</div>`;
     picks.slice(e.type === 'med' ? 1 : 0).filter(p => !p.only || fluid).forEach(p => { h += pickHTML(p, e.type + '.' + p.k); });
+    if (c.count) h += `<div class="frow lcount"><span>${c.count.label}</span>${stepHTML({ edit: false, d: 'data-cnt', bId: 'lcnt', val: e.count ?? '', unit: c.count.unit })}</div>`;   // v555 尿尿面板的尿塊數量也放最後
     if (e.type === 'scoop') h += scoopFieldsHTML(e);
     if (e.type === 'treatment' || e.type === 'scoop') h += `<div class="lshared" id="lshared" hidden></div>`;
     $('#lfields', ov).innerHTML = h;
