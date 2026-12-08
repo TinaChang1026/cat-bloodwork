@@ -600,6 +600,15 @@ const supIcon = s => s.photo ? `<img class="supimg" src="${blobURL(s.photo)}" al
 
 // 篩選膠囊（v238）：顯示目前選的文字，原生下拉疊在上面（透明），點了照常開系統選單
 const fpill = (txt, sel, on) => `<label class="fpill${on ? ' on' : ''}"><span>${esc(txt)}</span>${ic('chev', 'ic-s')}${sel}</label>`;
+// v534 庫存卡片的品牌／名稱兩行：品牌後面接貓咪標籤（不是共用才有）、名稱後面接標籤；文字太長用「…」，標籤不換行
+function supNameLines(s, catsById) {
+  const all = Object.values(catsById || {}), ids = (s.catIds || []).filter(id => catsById?.[id]);
+  const ctags = ids.length && ids.length < all.length ? ids.map(id => `<span class="ctag">${avatarHTML(catsById[id], 18)}${esc(catsById[id].name)}</span>`).join('') : '';
+  const stags = tagsOf(s).map(t => `<span class="stag">${esc(t)}</span>`).join('');
+  const line = (cls, txt, tg) => `<${cls === 'sbrand' ? 'div' : 'b'} class="${cls} sline"><span class="st">${esc(txt)}</span>${tg ? `<span class="stg">${tg}</span>` : ''}</${cls === 'sbrand' ? 'div' : 'b'}>`;
+  const brand = (s.brand || '').trim();
+  return brand ? line('sbrand', brand, ctags) + line('snm', s.name || '', stags) : line('snm', supName(s), ctags + stags);
+}
 function stockRow(s, catsById, ttot = {}, btot = {}) {
   const c = supplyCat(s.cat), stock = numOf(s.stock), st = supplyStatus(s).filter(x => x.lv !== 'muted');
   // v171：依標籤提醒、這個標籤合計已到門檻時，卡片上也顯示（原本只在最上方「標籤合計」卡，看物品時看不到）
@@ -608,11 +617,9 @@ function stockRow(s, catsById, ttot = {}, btot = {}) {
   const bv = btot[brandOf(s)];
   if (!isDone(s) && bv && bv.isLow) st.unshift({ lv: 'warn', icon: 'warn', text: esc(lowMsg(String(s.brand).trim(), bv)) });
   const forCats = (s.catIds || []).map(id => catsById[id]?.name).filter(Boolean), unit = s.unit || c.unit;
-  const meta = [
-    specTxt(s),
-    tagsOf(s).map(t => `<span class="stag">${esc(t)}</span>`).join(' '),
-    forCats.length ? forCats.map(esc).join('、') : '',
-  ].filter(Boolean).map(x => `<span class="mseg">${x}</span>`).join(' · ');   // v489 每一段不從中間斷開
+  // v534 使用者要求：標籤放在商品名稱後面、不是共用的品項在品牌後面放貓咪標籤；每一行只能一行，名稱太長用「…」
+  const meta = [specTxt(s)].filter(Boolean).map(x => `<span class="mseg">${x}</span>`).join(' · ');   // v489 每一段不從中間斷開
+  const nameHTML = supNameLines(s, catsById);
   // v496 使用者選 F2：拿掉「補貨門檻」「共 N 批」「最早過期」；同一天到期的合併一行「2 包 · 效期 日期」，不同效期分開，
   // 那一批開封的包放在它下面一行「• 開封中 1 包 · 剩下 N 天」（同一批剩下天數一樣的合併）。舊資料沒記是哪一批開的，放在最早到期那一批下面。
   // v520 使用者選 A：同一款不同效期，每個效期各一張卡片（資料還是同一筆）。第三行「規格 · 效期」，下面「開封中 N 包 · 剩下 N 天」；
@@ -631,7 +638,7 @@ function stockRow(s, catsById, ttot = {}, btot = {}) {
       const m2 = seg([meta, e ? `效期 ${sDate(e)}` : '']);
       return `<div class="sup srow stk scard" data-id="${s.id}" data-exp="${esc(e)}">
     <a class="supmain" href="#/supply/${s.id}/edit">${supIcon(s)}
-      <div class="supname">${(s.brand || '').trim() ? `<div class="sbrand">${esc(s.brand.trim())}</div>` : ''}<b>${esc((s.brand || '').trim() ? (s.name || '') : supName(s))}</b>${m2 ? `<div class="muted small">${m2}</div>` : ''}${opn}
+      <div class="supname">${nameHTML}${m2 ? `<div class="muted small">${m2}</div>` : ''}${opn}
         ${stOf(e, i).length ? `<div class="sbad">${badgesHTML(stOf(e, i))}</div>` : ''}
       </div></a>
     <div class="sqty" aria-label="庫存"><b>${fmtNum(q)}</b><span>${esc(unit)}</span></div>
@@ -642,7 +649,7 @@ function stockRow(s, catsById, ttot = {}, btot = {}) {
   const opened = stockBatchLines(s, unit);
   return `<div class="sup srow stk scard ${isDone(s) ? 'done' : ''}" data-id="${s.id}">
     <a class="supmain" href="#/supply/${s.id}/edit">${supIcon(s)}
-      <div class="supname">${(s.brand || '').trim() ? `<div class="sbrand">${esc(s.brand.trim())}</div>` : ''}<b>${esc((s.brand || '').trim() ? (s.name || '') : supName(s))}</b>${meta ? `<div class="muted small">${meta}</div>` : ''}${opened}
+      <div class="supname">${nameHTML}${meta ? `<div class="muted small">${meta}</div>` : ''}${opened}
         ${st.length ? `<div class="sbad">${badgesHTML(st)}</div>` : ''}
       </div></a>
     ${stock != null ? `<div class="sqty" aria-label="庫存"><b>${fmtNum(stock)}</b><span>${esc(unit)}</span></div>

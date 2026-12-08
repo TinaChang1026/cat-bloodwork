@@ -3556,3 +3556,11 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 /* v533 日期／年份標題全 App 同一個高度（使用者：看診紀錄和檢查報告的排版錯位）：檢查報告的年份列右邊有「歷次比較」(28px)，
    看診紀錄、文件、日常的只有文字 (20px)，下面的卡片因此差 8px；一律 28px、文字上下置中 */
 .logdate, .yearhead.logdate { min-height: 28px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; }
+/* v534 庫存卡片：品牌＋貓咪標籤、名稱＋標籤各一行，文字太長用「…」，標籤不換行（使用者要求） */
+.srow.scard .supname > .sline { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; overflow: visible; }
+.srow.scard .supname > .sline > .st { flex: 0 1 auto; min-width: 2.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.srow.scard .supname > .sline > .stg { flex: 0 0 auto; max-width: calc(100% - 2.5em - 6px); display: flex; gap: 4px; min-width: 0; }   /* 名稱先用「…」，最短留 2.5 字；標籤太多時最後一個標籤才用「…」 */
+.srow.scard .supname > .sline .stag, .srow.scard .supname > .sline .ctag { flex: none; white-space: nowrap; font-weight: 400; -webkit-text-stroke-width: 0; }
+.srow.scard .supname > .sline .stg > :last-child { flex: 0 1 auto; min-width: 2.2em; overflow: hidden; text-overflow: ellipsis; }
+.srow.scard .supname > .sline .ctag { display: inline-flex; }
+.srow.scard .supname > .sline .ctag { font-size: 12px; padding-top: 1px; padding-bottom: 1px; }
