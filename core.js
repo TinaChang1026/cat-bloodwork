@@ -273,11 +273,11 @@ document.addEventListener('toggle', hswSoon, true);   // details 打開時才量
 // 報告類型：舊資料只有 blood／pcr／urine／imaging／other，新增的類型放在後面也不影響舊資料
 // num: true 的類型主要是數值項目（和血液檢查一樣先顯示數值欄、照片用血檢的辨識方式）
 const REPORT_KINDS = [
+  { k: 'physio', label: '理學檢查', icon: 'pulse', desc: '身體檢查、觸診、聽診' },
   { k: 'blood', label: '血液檢查', icon: 'drop', desc: 'CBC、血液生化、電解質、內分泌、心臟指標（NT-proBNP、fTnI）、SDMA、fPL、T4', num: true },
   { k: 'pcr', label: '傳染病', icon: 'virus', desc: '病原 PCR、FIV、FeLV、快篩、細菌培養' },
   { k: 'urine', label: '尿液／糞便', icon: 'tube', desc: '尿液分析、UPC、糞便寄生蟲檢查' },
   { k: 'imaging', label: '影像檢查', icon: 'lungscan', desc: 'X 光、超音波、CT、MRI、內視鏡' },
-  { k: 'physio', label: '理學檢查', icon: 'pulse', desc: '身體檢查、觸診、聽診' },
   { k: 'path', label: '病理／細胞學', icon: 'zoom', desc: '細針採樣、切片、胸腹水分析' },
   { k: 'eye', label: '眼科', icon: 'eye', desc: '淚液、眼壓、螢光染色、眼底' },
   { k: 'dental', label: '牙科', icon: 'tooth', desc: '牙周檢查、牙科 X 光' },
@@ -297,7 +297,7 @@ const IMG_KICON_TYPE = { imchest: '胸腔 X 光', imecho: '腹腔超音波', imh
 const imgTypeIc = t => { const m = IMG_TYPE_IC.find(([re]) => re.test(String(t || ''))); return m ? m[1] : 'lungscan'; };
 const LAB_KINDS = () => REPORT_KINDS.filter(k => !k.doc);
 // v235 拿掉「特殊檢驗」：SDMA、fPL、T4、庫姆氏試驗都是血液檢查。舊資料的 kind 'special' 讀出來時當成 blood（db.js normRep），資料庫裡不改，下次儲存才寫成 blood
-const repKind = r => { const k = REPORT_KINDS.find(k => k.k === (r.kind || 'blood')) || REPORT_KINDS[0];
+const repKind = r => { const k = REPORT_KINDS.find(k => k.k === (r.kind || 'blood')) || REPORT_KINDS.find(k => k.k === 'blood');
   // v538 報告類型「自訂」：存成 kind 'other'＋kindName（選填，舊資料沒有），畫面上的類型名稱用自訂的
   if (k.k === 'imaging' && r.imgType && String(r.imgType).trim()) return { ...k, label: String(r.imgType).trim(), icon: imgTypeIc(r.imgType) };   // v542 影像種類
   if (k.k === 'imaging' && r.kicon && IMG_ICONS.some(x => x.k === r.kicon)) return { ...k, icon: r.kicon };   // v538 影像檢查自選圖示（選填欄位 kicon，舊資料）
