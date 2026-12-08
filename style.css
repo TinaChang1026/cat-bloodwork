@@ -3709,3 +3709,15 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 #vbox .vmain .bpin input:nth-of-type(2) { text-align: left; }
 #vbox .vmain .bpin i { font-style: normal; color: var(--text-2); padding: 0 3px; }
 #vbox .vmain .bpin small { flex: none; margin-left: 4px; color: var(--text-2); font-size: 13px; }
+
+/* v550 左滑刪除：紀錄頁、看診列表的列、表單裡的疾病史 */
+.listgrp > .lswp { overflow: hidden; }
+.lswp > .lrow, .lswp > .sdrow { position: relative; z-index: 1; touch-action: pan-y; background: var(--surface); }
+.rswipe.lswp .rsdel { border-radius: 0; }
+.rswipe.vhsw { margin: 8px 0; border-radius: 12px; }
+.rswipe.vhsw .rsdel { border-radius: 0 12px 12px 0; }
+.rswipe.vhsw .vhedit { margin: 0; }
+.vdel .vdl { display: flex; flex-direction: column; min-width: 0; }
+.vdel .vdl b { font-weight: 500; }
+.vdel .vdl small { color: var(--text-2); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vdel .ckrow { min-height: 56px; }

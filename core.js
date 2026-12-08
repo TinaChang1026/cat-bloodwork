@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v549';
+const APP_VER = 'v550';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -242,6 +242,71 @@ function avatarHTML(c, size = 44, face = false) {
   window.addEventListener('orientationchange', () => setTimeout(window._relayout, 300));
   if (window.visualViewport) visualViewport.addEventListener('resize', () => { if (visualViewport.height >= window.innerHeight - 60) fix(); });
 })();
+// v550 左滑刪除（使用者選：紀錄頁、看診列表、表單裡的疾病史）
+// 列表的列加 data-sdel="e:紀錄id" 或 "r:報告id"，畫出來時自動包成 .rswipe.lswp（後面藏一個紅色「刪除」）；
+// 自己畫的（疾病史）直接寫 <div class="rswipe lswp"><div class="sdrow">…</div><button class="rsdel">…</button></div>，按刪除時在外框發出 sdel 事件
+const sdelBtnHTML = () => `<button type="button" class="rsdel" tabindex="-1">${ic('trash')}刪除</button>`;
+(() => {
+  const W = 88;
+  const wrapRows = root => (root.querySelectorAll ? root.querySelectorAll('.lrow[data-sdel]') : []).forEach(a => {
+    if (a.parentElement?.classList.contains('lswp')) return;
+    const w = document.createElement('div'); w.className = 'rswipe lswp'; a.before(w); w.append(a); w.insertAdjacentHTML('beforeend', sdelBtnHTML());
+  });
+  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType !== 1) return; if (n.matches?.('.lrow[data-sdel]')) wrapRows(n.parentElement || n); else wrapRows(n); }))).observe(document.documentElement, { childList: true, subtree: true });
+  let open = null, cur = null, x0 = 0, y0 = 0, dx = 0, dir = '', base = 0, moved = false;
+  const rowOf = w => w.querySelector(':scope > .lrow, :scope > .sdrow');
+  const set = (w, x, anim) => { const a = rowOf(w); if (!a) return; a.style.transition = anim ? 'transform .2s' : 'none'; a.style.transform = x ? `translateX(${x}px)` : ''; w.classList.toggle('open', x < 0); };
+  const close = (anim = true) => { if (open) set(open, 0, anim); open = null; };
+  window._sdelClose = close;
+  document.addEventListener('touchstart', e => {
+    const w = e.target.closest?.('.lswp');
+    if (open && open !== w) close();
+    if (!w || e.touches.length > 1 || e.target.closest('.rsdel')) { cur = null; return; }
+    cur = w; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; dir = ''; moved = false; base = open === w ? -W : 0;
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!cur) return;
+    const t = e.touches[0], mx = t.clientX - x0, my = t.clientY - y0;
+    if (!dir) { if (Math.abs(mx) < 8 && Math.abs(my) < 8) return; dir = Math.abs(mx) > Math.abs(my) * 1.2 ? 'h' : 'v'; }
+    if (dir !== 'h') { cur = null; return; }
+    moved = true; e.preventDefault();
+    dx = Math.min(0, Math.max(-W - 30, base + mx)); set(cur, dx, false);
+  }, { passive: false });
+  document.addEventListener('touchend', () => {
+    if (!cur) return;
+    const w = cur; cur = null; if (!moved) return;
+    if (dx < -W / 2) { set(w, -W, true); open = w; } else { set(w, 0, true); if (open === w) open = null; }
+    setTimeout(() => { moved = false; }, 350);
+  });
+  document.addEventListener('click', async e => {
+    const w = e.target.closest?.('.lswp');
+    const b = e.target.closest?.('.rsdel');
+    if (w && b) {
+      e.preventDefault(); e.stopPropagation();
+      const k = rowOf(w)?.dataset.sdel;
+      if (k) await swipeDelete(k); else w.dispatchEvent(new CustomEvent('sdel', { bubbles: true }));
+      close(); return;
+    }
+    // 剛滑過、或有一列開著時點列：只收回，不打開
+    if (w && (moved || open)) { e.preventDefault(); e.stopPropagation(); moved = false; close(); }
+  }, true);
+})();
+// 列表左滑按「刪除」：看診跳出勾選面板（看診紀錄、報告、體重、體溫、血壓），其他的問一次最後確認；刪完重畫這一頁、停在原本的位置
+async function swipeDelete(k) {
+  const [t, id] = [k.slice(0, 1), k.slice(2)];
+  let done = false;
+  if (t === 'r') {
+    const r = await dbGet('reports', id); if (!r) return;
+    if (await askConfirm(`刪除${r.kind === 'doc' ? '這份文件' : '這份報告'}？\n${TRASH_NOTE}`, { ok: '刪除', danger: true })) { await deleteReport(id); done = true; }
+  } else {
+    const e = await dbGet('events', id); if (!e) return;
+    if (e.type === 'visit') done = (await openVisitDel(e)).any;
+    else if (await askConfirm(`刪除這筆紀錄？\n${TRASH_NOTE}`, { ok: '刪除', danger: true })) { await deleteEvent(id); done = true; }
+  }
+  if (!done) return;
+  toast(TRASH_TOAST);
+  const y = scrollY; await route(); window.scrollTo(0, y);
+}
 const HSCROLL = '.hsw, .matrix-wrap, .breedchips, .seg, .catstrip, .chips-nav, .sheetcats, .unitseg, .chart-wrap';
 // 選項按鈕一行左右滑動（v502 使用者選定 A3）：放不下時右邊漸淡＋小「›」，滑過之後左邊出現「‹」，滑到最後右邊的消失。
 // 每組 .chips 外面包一層 .hsw 放箭頭；箭頭的高度、位置跟著第一個選項量，和選項上下置中、貼齊選項區的右邊。

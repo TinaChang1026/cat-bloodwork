@@ -115,7 +115,7 @@ async function viewVisits(cats, cur, head, sec = 'visits') {
   const self = location.hash;
   const repMeta = (r, withDate) => { const n = Object.keys(r.values || {}).length + (r.extras || []).length, np = (mediaOf[r.id] || []).length;
     return [withDate ? `${fmtMD(r.date)}（${'日一二三四五六'[new Date(r.date + 'T00:00').getDay()]}）` : '', withDate ? '沒有看診紀錄' : '', n ? `${n} 項檢驗` : '', np ? `${np} 個附件` : ''].filter(Boolean).join(' · '); };
-  const repRow = (r, nested) => lrowHTML({ cls: nested ? 'vsub' : 'vsolo', href: `#/report/${encodeURIComponent(r.id)}?from=${encodeURIComponent(self)}`, icon: icOf(repKind(r).icon),
+  const repRow = (r, nested) => lrowHTML({ cls: nested ? 'vsub' : 'vsolo', data: `data-sdel="r:${esc(r.id)}"`, href: `#/report/${encodeURIComponent(r.id)}?from=${encodeURIComponent(self)}`, icon: icOf(repKind(r).icon),
     title: esc(repTitle(r)), chip: !nested && cur === 'all' ? ctagOf(byId[r.catId]) : '', sub: esc(repMeta(r, !nested)), end: badgeHTML(r) });
   let h = head, year = '';
   const rsHave = new Set(all.map(visitReasonOf)), clHave = [...new Set([...all.map(visitClinicOf), ...solo.map(r => String(r.clinic || '').trim())].filter(Boolean))].sort((x, y) => x.localeCompare(y, 'zh-Hant'));
@@ -140,7 +140,7 @@ async function viewVisits(cats, cur, head, sec = 'visits') {
     const c = byId[e.catId], first = e.type === 'visit' ? visitSummary(e) : e.type === 'vaccine' ? [e.vaxItem && e.title ? e.title : '', e.nextDate ? `下次 ${fmtDate(e.nextDate)}` : ''].filter(Boolean).join(' · ') : [e.title ? e.kind : '', e.note].filter(Boolean).join(' · ');
     // v458 和其他紀錄列表同一種列：日期放在第二行開頭（12月2日（三）· 摘要），不再有左邊日期欄與 ›
     const nm = (e.type === 'visit' ? visitName(e) : isVaxType(e.type) && e.vaxItem ? vaxLabel(e) : e.title || e.kind) || evType(e.type).label;
-    h += lrowHTML({ href: `#/event/${e.id}`, icon: evIconHTML(e), title: esc(e.type !== 'visit' ? `${evType(e.type).label}：${nm}` : nm),
+    h += lrowHTML({ href: `#/event/${e.id}`, data: `data-sdel="e:${esc(e.id)}"`, icon: evIconHTML(e), title: esc(e.type !== 'visit' ? `${evType(e.type).label}：${nm}` : nm),
       chip: cur === 'all' ? ctagOf(c) : '', sub: esc([`${fmtMD(e.date)}（${'日一二三四五六'[new Date(e.date + 'T00:00').getDay()]}）`, first].filter(Boolean).join(' · ')),
       end: listThumb(mediaOf[e.id]) });
     (repsOf[e.id] || []).forEach(r => { h += repRow(r, true); });

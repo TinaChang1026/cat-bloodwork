@@ -114,6 +114,7 @@
 - 字型：粗字 `font-weight: 500`、一般字 400；字級盡量用 11／12／13／14／15／16／18；不要把 "PingFang TC" 排在 -apple-system 前面（v207）。深色樣式寫在 `@media (prefers-color-scheme: dark)` 裡（v196 外觀切換會改寫它）。
 - 圖示換新圖一律換新檔名，不要覆蓋同名檔案（v132）。不要用 Emoji 當圖示（App 圖示與名稱畫面的寵物類型是使用者指定的例外）。
 - **所有「處理中」一律顯示進度（v481，使用者要求）**：不能只寫「…中…」文字。用 core.js 共用的 `setProgress(元素, 訊息, 進度)`（旋轉圓圈＋文字＋長條；訊息有「i / n」＝正在做第 i 個、或百分比就畫實際進度，沒有就是流動條）、寫在畫面 HTML 裡的用 `progInner(訊息)`、按鈕上用 `btnBusy(按鈕, 訊息)`、沒有固定位置的用 `progToast(訊息)`（不會自動消失，`progToast('')` 收起）。新增會跑一段時間的流程一律照這個做。
+- **左滑刪除（v550）**：列表的列（lrowHTML）加 `data: 'data-sdel="e:id"'`（紀錄）或 `"r:id"`（報告）就會自動有左滑刪除（core.js，刪除看診會跳 `openVisitDel` 勾選面板）；表單裡自己畫的列用 `<div class="rswipe lswp"><div class="sdrow">…</div>${sdelBtnHTML()}</div>`，按刪除時外框收到 `sdel` 事件。不要用 `.sdw`（用品日期元件的 class）。
 - 會寫很多資料、不能被打斷的流程用 `withTask` 包起來（v217）；值得記的失敗呼叫 `logIssue`（v225）；需要歷史清單的文字欄位加 `data-hist` 並在 `histVals` 加來源（v346）。
 - `APP_VER`（core.js）每次改版和 sw.js 的 `CACHE` 一起改。
 - 個資：使用者的報告照片、醫院 PDF、備份檔、證明照片只放暫存資料夾，絕不能放進專案或上傳；Dropbox App secret 絕不能放進專案；參考圖只用來描線或產生圖示，不存進專案。

@@ -127,16 +127,16 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   const vp = e.type === 'visit' ? visitParts(e) : { doctor: '', hist: [], desc: '', rest: e.note || '' };
   if (e.type === 'visit') f0.note.value = vp.rest;
   f0.vdesc.value = vp.desc; f0.vdoc.value = vp.doctor; f0.vclinic.value = e.type === 'visit' ? e.clinic || '' : '';
-  const hrowHTML = (h = {}) => `<div class="vhedit"><div class="row-between"><input type="date" class="vhd" value="${esc(h.date || '')}"><button type="button" class="btn sm vhdel" aria-label="移除">${ic('trash', 'ic-s')}</button></div>
-    <textarea class="autogrow vht" placeholder="內容">${esc(h.text || '')}</textarea></div>`;
+  // v550 疾病史左滑刪除（拿掉原本的垃圾桶鍵）
+  const hrowHTML = (h = {}) => `<div class="rswipe lswp vhsw"><div class="vhedit sdrow"><input type="date" class="vhd" value="${esc(h.date || '')}">
+    <textarea class="autogrow vht" placeholder="內容">${esc(h.text || '')}</textarea></div>${sdelBtnHTML()}</div>`;
   $('#vhist').innerHTML = vp.hist.map(hrowHTML).join('');
   $('#vhadd').onclick = () => { $('#vhist').insertAdjacentHTML('beforeend', hrowHTML()); $('#vhist').lastElementChild.querySelector('textarea').focus(); };
-  $('#vhist').onclick = async ev => {
-    const b = ev.target.closest('.vhdel'); if (!b) return;
-    const row = b.closest('.vhedit');
-    if (row.querySelector('textarea').value.trim() && !await askConfirm('移除這筆疾病史？', { ok: '移除', danger: true })) return;
-    row.remove();
-  };
+  $('#vhist').addEventListener('sdel', async ev => {
+    const w = ev.target.closest('.vhsw'); if (!w) return;
+    if (w.querySelector('textarea').value.trim() && !await askConfirm('刪除這筆疾病史？按「儲存」後才會生效。', { ok: '刪除', danger: true })) return;
+    w.remove(); window._formDirty = true;
+  });
   const dateField = f0.date.closest('.field'), titleField = f0.elements.namedItem('title').closest('.field');
   const dateHome = document.createComment('date'); dateField.before(dateHome);
   const docHome = document.createComment('doc'); $('#vdocw').before(docHome);
@@ -277,6 +277,12 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     location.hash = dup === 'new' ? backTo(id ? `#/event/${e.id}` : catURL(e.catId, { tab: 'calendar', day: e.date })) : backTo(catURL(e.catId, { tab: 'calendar', day: e.date }), id);
   };
   if (id) $('#del').onclick = async () => {
+    if (e.type === 'visit') {   // v550 看診：勾選要一起刪的（報告、體重、體溫、血壓）
+      const r = await openVisitDel(e); if (!r.any) return;
+      window._formDirty = false; toast(TRASH_TOAST);
+      if (!r.visit) return goReplace(location.hash);
+      location.hash = backTo(`#/rec?cat=${encodeURIComponent(e.catId)}`, id); return;
+    }
     if (!await askConfirm((media.list.length ? `刪除這筆紀錄和它的 ${media.list.length} 個附件？` : '刪除這筆紀錄？') + '\n' + TRASH_NOTE, { ok: '刪除', danger: true })) return;
     await deleteEvent(id); toast(TRASH_TOAST); location.hash = backTo(`#/rec?cat=${encodeURIComponent(e.catId)}`, id);
   };
@@ -1233,4 +1239,43 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       location.hash = /^#\/(rec\?|cat\/|cal)/.test(b) && !/view=paged/.test(b) ? b : list;
     }
   };
+}
+
+// v550 刪除看診：勾選要刪的東西（看診紀錄、這次看診的報告、體重、體溫、血壓），按刪除再最後確認一次
+// 回傳 { any: 有沒有刪東西, visit: 看診紀錄本身有沒有刪 }
+async function openVisitDel(e) {
+  const [evs, reps] = await Promise.all([dbByIdx('events', 'catId', e.catId), dbByIdx('reports', 'catId', e.catId)]);
+  const visits = evs.filter(x => x.type === 'visit');
+  const repOf = r => r.visitId ? r.visitId === e.id : visits.filter(v => v.date === r.date).sort((a, b) => (a.time || '').localeCompare(b.time || ''))[0]?.id === e.id;
+  const VT = { weight: '體重紀錄', temp: '體溫紀錄', bp: '血壓紀錄' };
+  const kids = evs.filter(x => x.visitId === e.id && VT[x.type]).sort((a, b) => Object.keys(VT).indexOf(a.type) - Object.keys(VT).indexOf(b.type));
+  const kidVal = x => x.type === 'weight' ? (x.value != null ? `${fmtNum(x.value)} kg` : '') : x.type === 'temp' ? (x.temp != null ? `${fmtNum(x.temp)} °C` : '') : x.sys != null ? `${fmtNum(x.sys)}${x.dia != null ? '/' + fmtNum(x.dia) : ''} mmHg` : '';
+  const items = [{ k: 'v', label: '看診紀錄', sub: visitName(e) || '', on: true },
+    ...reps.filter(r => r.kind !== 'doc' && repOf(r)).map(r => ({ k: 'r:' + r.id, label: '報告', sub: repTitle(r), on: false })),
+    ...kids.map(x => ({ k: 'e:' + x.id, label: VT[x.type], sub: kidVal(x), on: true }))];
+  return new Promise(res => {
+    const ov = document.createElement('div'); ov.className = 'sheet-ov';
+    const draw = () => {
+      ov.innerHTML = `<div class="sheet vdel" role="dialog" aria-label="刪除看診"><div class="grab"></div><h2 style="margin:0 0 4px">要刪除哪些？</h2>
+        <p class="muted small" style="margin:0 0 12px">${TRASH_NOTE}</p>
+        <div class="card ckcard">${items.map((it, i) => `<button type="button" class="ckrow${it.on ? ' on' : ''}" data-i="${i}"><i class="ckbox">${ic('check')}</i><span class="vdl"><b>${esc(it.label)}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</span></button>`).join('')}</div>
+        ${cbarHTML('刪除', { cls: 'danger', ox: `type="button" data-a="ok"${items.some(x => x.on) ? '' : ' disabled'}` })}</div>`;
+    };
+    draw(); document.body.append(ov); requestAnimationFrame(() => ov.classList.add('on'));
+    const close = r => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 200); res(r); };
+    ov.addEventListener('click', async ev => {
+      if (ev.target === ov || ev.target.closest('[data-a="cancel"]')) return close({ any: false, visit: false });
+      const row = ev.target.closest('[data-i]');
+      if (row) { const it = items[+row.dataset.i]; it.on = !it.on; draw(); return; }
+      if (!ev.target.closest('[data-a="ok"]')) return;
+      const sel = items.filter(x => x.on); if (!sel.length) return;
+      if (!await askConfirm('', { ok: '刪除', danger: true })) return;
+      for (const it of sel) {
+        if (it.k === 'v') await deleteEvent(e.id);
+        else if (it.k.startsWith('r:')) await deleteReport(it.k.slice(2));
+        else await deleteEvent(it.k.slice(2));
+      }
+      close({ any: true, visit: sel.some(x => x.k === 'v') });
+    });
+  });
 }

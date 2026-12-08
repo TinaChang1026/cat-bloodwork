@@ -931,7 +931,7 @@ async function viewLog(q, wrap = {}) {
       `<span class="ctag">${avatarHTML(c, 18)}${esc(c.name)}</span>` : '';
     if (x.kind === 'r') {
       const r = x.r, n = Object.keys(r.values || {}).length + (r.extras || []).length, isDoc = r.kind === 'doc';
-      h += lrowHTML({ href: `${isDoc ? '#/doc/' : '#/report/'}${r.id}?from=${encodeURIComponent(location.hash)}`, icon: icOf(repKind(r).icon),
+      h += lrowHTML({ href: `${isDoc ? '#/doc/' : '#/report/'}${r.id}?from=${encodeURIComponent(location.hash)}`, icon: icOf(repKind(r).icon), data: `data-sdel="r:${esc(r.id)}"`,
         title: esc(isDoc ? '文件：' + (r.title || '文件') : repTitle(r)), chip,
         sub: esc(isDoc ? (r.note || '').split('\n')[0] || (mediaOf[r.id] ? `附件 ${mediaOf[r.id].length} 個` : '') : n ? `${n} 項檢驗` : '僅儲存原始檔案'),
         end: isDoc ? listThumb(mediaOf[r.id]) : badgeHTML(r) });
@@ -942,7 +942,7 @@ async function viewLog(q, wrap = {}) {
       // 第二行只有一行：時間（設定打開時）· 內容（體重、狀況…），沒有內容時用備註第一行，再沒有就寫附件數；沒有任何東西時只有標題
       const sub = [showTime() ? e.time || '' : '', hd.rest || (e.type === 'visit' ? '' : (e.note || '').split('\n')[0]) || (md && !showThumbs() ? `附件 ${md.length} 個` : ''),
         e.isRange ? `到 ${e.endDate ? fmtDate(e.endDate) : '持續中'}` : ''].filter(Boolean).join(' · ');
-      h += lrowHTML({ attrs, icon: evIconHTML(e), title: e.type === 'custom' && hd.head ? esc(hd.head) : `${t.label}紀錄${hd.head ? `：${esc(hd.head)}` : ''}`, chip, sub: esc(sub),
+      h += lrowHTML({ attrs, data: `data-sdel="e:${esc(e.id)}"`, icon: evIconHTML(e), title: e.type === 'custom' && hd.head ? esc(hd.head) : `${t.label}紀錄${hd.head ? `：${esc(hd.head)}` : ''}`, chip, sub: esc(sub),
         end: (abn && !isAbn && e.type !== 'symptom' ? '<span class="badge bad">異常</span>' : '') + (e.type === 'visit' ? '' : listThumb(md)) });
     }
   }
