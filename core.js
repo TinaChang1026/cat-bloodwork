@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v553';
+const APP_VER = 'v554';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -1959,7 +1959,7 @@ function addDateClears(root) {
   const list = root.matches?.('input[type=date]') ? [root] : root.querySelectorAll('input[type=date]');
   list.forEach(inp => {
     if (inp.required) {
-      { const g = inp.closest('.grid2'); if (g && g.querySelector('.dcw')) g.classList.add('g1'); }   // 旁邊的時間格有「清除／現在」：並排放不下，照樣一列一個
+      { const g = inp.closest('.grid2'); if (g && g.querySelector('.dcw')) g.classList.add('gdt'); }   // v554 日期｜時間並排：時間格短一點、「清除／現在」在時間格後面（使用者從預覽改）
       const p = inp.closest('.sdw') ? inp.closest('.sdw').parentElement : inp.parentElement;
       if (p && !p.classList.contains('nclr') && p.querySelector(':scope > .dclr, :scope > .xclr')) { p.querySelectorAll(':scope > .dclr, :scope > .xclr').forEach(b => b.remove()); p.classList.add('nclr'); }
       return;

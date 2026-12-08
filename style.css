@@ -3751,3 +3751,9 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .lowpick #tagthr > .frow { border-top: 1px solid var(--line); }
 /* v553 貓咪頁「編輯資料」：藍字、不加圖示（使用者） */
 .addcat#catedit { color: var(--accent-ink); }
+/* v554 日常紀錄、體重面板：日期在左、時間在右；時間格短一點，「清除／現在」放在時間格後面（使用者看了預覽 C 後指定） */
+.grid2.gdt { grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: end; }
+.grid2.gdt .dcw > input[type=time] { flex: none; width: 104px; padding-left: 8px; padding-right: 8px; }
+.grid2.gdt .dcw > .gclr { width: 44px; padding-left: 6px; }
+.grid2.gdt input[type=date] { padding-left: 8px; padding-right: 8px; }
+.grid2.gdt > .field > span:first-child { margin-bottom: 6px; }
