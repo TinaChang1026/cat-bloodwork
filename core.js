@@ -1165,7 +1165,7 @@ function mediaField(box, existing, ownerId, opt = {}) {
   const draw = () => {
     box.innerHTML = `<span class="muted small">${opt.label || '照片／影片／文件'}</span>
       <div class="photos media">${st.list.map(p => attThumb(p, true)).join('')}
-        ${st.busy ? '' : `<label class="ph addm">${ic('camera')}<small>${CAM_LABEL}</small>${camInput()}</label>`}
+        ${st.busy ? '' : `<label class="ph addm">${ic('camera')}<small>${opt.photo ? '拍照' : CAM_LABEL}</small>${opt.photo ? '<input type="file" accept="image/*" capture="environment" hidden>' : camInput()}</label>`}
         <label class="ph addm">${st.busy ? '<span class="spin" aria-hidden="true"></span>' : ic('clip')}<small>${st.busy ? '處理中…' : '照片或檔案'}</small>
           <input type="file" multiple hidden ${st.busy ? 'disabled' : ''}></label></div>
       ${st.busy ? `<div class="note prog" id="mprog">${progInner(st.msg || '處理中…')}</div>` : ''}`;

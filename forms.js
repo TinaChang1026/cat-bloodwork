@@ -80,7 +80,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   const allMedia = id ? await dbByIdx('photos', 'reportId', e.id) : [];
   const media = mediaField($('#emedia'), allMedia.filter(p => p.role !== 'receipt'), e.id);
   // v544 收費：總共＋明細（項目｜金額），收據照片另外存（photos.role = 'receipt'）
-  const rmedia = mediaField($('#rmedia'), allMedia.filter(p => p.role === 'receipt'), e.id, { label: '收據照片', role: 'receipt' });
+  const rmedia = mediaField($('#rmedia'), allMedia.filter(p => p.role === 'receipt'), e.id, { label: '收據照片', role: 'receipt', photo: true }   /* v568 收據只拍照（使用者要求） */);
   const billNum = s => { const n = numOf(String(s || '').replace(/[,，元\s]/g, '')); return n == null || !Number.isFinite(n) ? null : n; };
   const bRows = () => $$('#bitems .bit');
   const bSum = () => bRows().reduce((a, r) => a + (billNum(r.querySelector('.ba').value) ?? 0), 0);
