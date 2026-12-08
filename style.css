@@ -3757,3 +3757,5 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .grid2.gdt .dcw > .gclr { width: 44px; padding-left: 6px; }
 .grid2.gdt input[type=date] { padding-left: 8px; padding-right: 8px; }
 .grid2.gdt > .field > span:first-child { margin-bottom: 6px; }
+/* v558 異常的選項（便便、尿尿、鏟屎的型態／顏色／大小）選了就是紅色，和異常標籤一致 */
+.chipbtn.abn.on { background: var(--critical); color: #fff; }

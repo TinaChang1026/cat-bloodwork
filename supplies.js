@@ -131,6 +131,14 @@ async function loadCustomLists() {
     if (st && Array.isArray(st.opts) && !st.opts.includes('乾硬')) { const i = st.opts.indexOf('正常'); st.opts.splice(i < 0 ? 0 : i + 1, 0, '乾硬'); if (Array.isArray(st.abn)) st.abn.push('乾硬'); }
     lo.fix530 = 1; await dbPut('kv', lo, 'logOpts').catch(() => {});
   }
+  // v558 使用者指定便便、尿尿哪些算異常（其他都不算）、便便顏色黑色排在黃色前面；自己編輯過的清單也照這個改（只轉一次，記在 logOpts.fix558）
+  if (lo && typeof lo === 'object' && !Array.isArray(lo) && !lo.fix558) {
+    const ABN = { 'stool.tags': ['水便', '腹瀉', '便秘', '帶血', '黏液', '有毛球'], 'stool.color': ['黃色', '紅色', '綠色'], 'urine.tags': ['頻尿', '努責', '盆外排尿', '血尿', '無法排尿'], 'urine.size': ['沒有尿塊'], 'urine.color': ['粉紅', '紅色'] };
+    for (const [g, a] of Object.entries(ABN)) { const o = lo[g]; if (o && Array.isArray(o.opts)) o.abn = o.opts.filter(x => a.includes(x)); }
+    const sc = lo['stool.color'];
+    if (sc && Array.isArray(sc.opts)) { const i = sc.opts.indexOf('黃色'), j = sc.opts.indexOf('黑色'); if (i >= 0 && j > i) { sc.opts[i] = '黑色'; sc.opts[j] = '黃色'; } }
+    lo.fix558 = 1; await dbPut('kv', lo, 'logOpts').catch(() => {});
+  }
   applyLogOpts(lo);
   CARE_PRESETS = (validPresets(cp) || BASE_CARE_PRESETS).map(p => ({ ...p }));
   applyEvTypes(et);
