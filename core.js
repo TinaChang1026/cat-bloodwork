@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v534';
+const APP_VER = 'v535';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -1315,11 +1315,11 @@ new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nod
   if (l.length) requestAnimationFrame(() => l.forEach(growTA)); }))).observe(document.documentElement, { childList: true, subtree: true });
 
 // 選擇面板（取代 confirm 的兩個選項不夠時用）：回傳按下的 key；按取消或點背景回傳 null
-function askChoice(title, msg, choices) {
+function askChoice(title, msg, choices, opts = {}) {
   return new Promise(res => {
     const ov = document.createElement('div');
     ov.className = 'sheet-ov';
-    ov.innerHTML = `<div class="sheet choice" role="dialog" aria-label="${esc(title)}"><div class="grab"></div>
+    ov.innerHTML = `<div class="sheet choice ${opts.cls || ''}" role="dialog" aria-label="${esc(title)}"><div class="grab"></div>
       <h2>${esc(title)}</h2>${msg ? `<p class="muted">${esc(msg)}</p>` : ''}
       <div class="choices">${choices.map(c => `<button type="button" class="btn block ${c.cls || ''}" data-k="${c.k}">${esc(c.label)}${c.sub ? `<small>${esc(c.sub)}</small>` : ''}</button>`).join('')}
         <button type="button" class="btn block" data-k="">取消</button></div></div>`;

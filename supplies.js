@@ -817,7 +817,7 @@ async function viewSupplies(q) {
   // v534 使用者選 C：長按庫存卡片跳出「複製／編輯／刪除」
   $$('.srow.stk.scard').forEach(card => onLongPress(card, async () => {
     const s = await dbGet('supplies', card.dataset.id); if (!s) return;
-    const k = await askChoice(supName(s), '', [{ k: 'copy', label: '複製' }, { k: 'edit', label: '編輯' }, { k: 'del', label: '刪除', cls: 'danger' }]);
+    const k = await askChoice(supName(s), '', [{ k: 'copy', label: '複製' }, { k: 'edit', label: '編輯' }, { k: 'del', label: '刪除', cls: 'danger' }], { cls: 'lpm' });
     if (k === 'copy') location.hash = `#/supply/new?copy=${s.id}`;
     else if (k === 'edit') location.hash = `#/supply/${s.id}/edit`;
     else if (k === 'del' && await askConfirm(`刪除「${supName(s)}」？\n${TRASH_NOTE}`, { ok: '刪除', danger: true })) { await deleteSupply(s.id); toast(TRASH_TOAST); viewSupplies(q); }
