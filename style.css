@@ -3821,3 +3821,10 @@ details.opt[open] > summary::after { margin-top: -2px; }
 .exrow .exr, .exrow .exd, .exrow .xr, .exrow .xd { grid-column: 1 / -1; }
 .exrow input { width: 100%; height: 44px; font-size: 16px; padding: 0 12px; box-sizing: border-box; }
 .exrow .exr { text-align: left; }
+
+/* v568 日期格共用 dateFace（core.js）：.sdw 外框＋.sdv 文字；在清除（.dcw）裡面時佔滿剩下的寬度 */
+.dcw > .sdw { flex: 1 1 auto; min-width: 0; }
+.sdw > input[type=date] { width: 100%; max-width: none; box-sizing: border-box; }
+.sdv { overflow: hidden; }
+.field > span.sdw { margin: 0; font-size: inherit; color: inherit; }   /* 日期格的外框不是欄位名稱 */
+.sdw > input[type=date]::-webkit-calendar-picker-indicator { display: none; }

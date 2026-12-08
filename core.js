@@ -1083,13 +1083,23 @@ const VIDEO_MAX_MB = 50, FILE_MAX_MB = 30;
 // v476 所有「拍照」按鈕共用：可以拍照或錄影（使用者要求每個拍照都能自由選），改這裡就全部一起改
 const CAM_ACCEPT = 'image/*,video/*', CAM_LABEL = '拍照或錄影';
 // v484 要辨識（OCR）的地方：拍照｜相簿｜檔案 三個按鈕，不能錄影（使用者要求）；一般附件才用「拍照或錄影」
-function ocrPickHTML({ cls = '', attrs = '', multiple = true, files = 'application/pdf,.pdf', btn = 'btn dpk', icCls = '' } = {}) {
+// v568 video=true：新增報告的「拍照或錄影｜相簿｜檔案」也用這個（相簿可選影片）
+function ocrPickHTML({ cls = '', attrs = '', multiple = true, files = 'application/pdf,.pdf', btn = 'btn dpk', icCls = '', video = false } = {}) {
   const inp = (acc, extra = '') => `<input type="file" accept="${acc}" hidden${cls ? ` class="${cls}"` : ''} ${attrs} ${extra}>`;
-  return `<label class="${btn}">${ic('camera', icCls)}拍照${inp('image/*', 'capture="environment"')}</label>`
-    + `<label class="${btn}">${ic('photo', icCls)}相簿${inp('image/*', multiple ? 'multiple' : '')}</label>`
+  return `<label class="${btn} cam">${ic('camera', icCls)}<span class="camt">${video ? CAM_LABEL : '拍照'}</span>${inp(video ? CAM_ACCEPT : 'image/*', 'capture="environment"')}</label>`
+    + `<label class="${btn}">${ic('photo', icCls)}相簿${inp(video ? CAM_ACCEPT : 'image/*', multiple ? 'multiple' : '')}</label>`
     + `<label class="${btn}">${ic('folder', icCls)}檔案${inp(files, multiple ? 'multiple' : '')}</label>`;
 }
-const camInput = (extra = '') => `<input type="file" accept="${CAM_ACCEPT}" capture="environment" hidden ${extra}>`;
+// v568 日期區間（篩選用）全 app 共用：a、b 是兩格的 id
+const dateRangeHTML = (a, b, { v1 = '', v2 = '', id = '', hidden = false, cls = 'drange', limit = false } = {}) => `<div class="${cls}"${id ? ` id="${id}"` : ''}${hidden ? ' hidden' : ''}><input type="date" id="${a}" value="${esc(v1)}"${limit ? ` max="${esc(v2)}"` : ''} aria-label="開始日期"><span>～</span><input type="date" id="${b}" value="${esc(v2)}"${limit ? ` min="${esc(v1)}"` : ''} aria-label="結束日期"></div>`;
+const camInput = (extra = '', video = true) => `<input type="file" accept="${video ? CAM_ACCEPT : 'image/*'}" capture="environment" hidden ${extra}>`;
+// v568 附件的「加入」小格子全 app 共用（改這裡就全部一起改）：video=false 只能拍照（文件、收據、紙本報告；使用者指定），true 可以拍照或錄影
+const camTile = (video = true, extra = '') => `<label class="ph addm cam">${ic('camera')}<small class="camt">${video ? CAM_LABEL : '拍照'}</small>${camInput(extra, video)}</label>`;
+const fileTile = (extra = '', accept = '') => `<label class="ph addm">${ic('clip')}<small>照片或檔案</small><input type="file"${accept ? ` accept="${accept}"` : ''} multiple hidden ${extra}></label>`;
+// 已經畫好的拍照按鈕改成可不可以錄影（例如報告類型改成影像檢查）
+function camVideo(root, video) { (root || document).querySelectorAll('.cam').forEach(l => { const t = l.querySelector('.camt'), i = l.querySelector('input[type=file]'); if (t) t.textContent = video ? CAM_LABEL : '拍照'; if (i) i.accept = video ? CAM_ACCEPT : 'image/*'; }); }
+// 報告：只有影像檢查可以錄影（超音波常錄一段），其他紙本報告只拍照（使用者指定）
+const repVideo = k => k === 'imaging' || k === 'auto';   // 自動判斷時還不知道是不是影像，先都可以
 
 /* ---------- v484 共用按鈕（使用者同意統一寫法：改這裡就全部一起改） ---------- */
 // 面板底部按鈕列：左＝取消（灰）、右＝主要（藍）；ok 為 null 時只有一個全寬的取消／關閉。
@@ -1166,7 +1176,7 @@ function mediaField(box, existing, ownerId, opt = {}) {
   const draw = () => {
     box.innerHTML = `<span class="muted small">${opt.label || '照片／影片／文件'}</span>
       <div class="photos media">${st.list.map(p => attThumb(p, true)).join('')}
-        ${st.busy ? '' : `<label class="ph addm">${ic('camera')}<small>${opt.photo ? '拍照' : CAM_LABEL}</small>${opt.photo ? '<input type="file" accept="image/*" capture="environment" hidden>' : camInput()}</label>`}
+        ${st.busy ? '' : camTile(!opt.photo)}
         <label class="ph addm">${st.busy ? '<span class="spin" aria-hidden="true"></span>' : ic('clip')}<small>${st.busy ? '處理中…' : '照片或檔案'}</small>
           <input type="file" multiple hidden ${st.busy ? 'disabled' : ''}></label></div>
       ${st.busy ? `<div class="note prog" id="mprog">${progInner(st.msg || '處理中…')}</div>` : ''}`;
@@ -1965,22 +1975,51 @@ function onLongPress(el, fn, ms = 500) {
 // v537 每個日期格後面都有「清除」（使用者：要講幾次）。iPhone 的日期格自己清不掉；用品畫面已經自己畫好清除（dwrap／bexp…），其他頁面在這裡統一補上。
 // v538 必填的日期（required）不要清除（使用者：一定要填的日期旁邊不需要清除），日期格延伸到這一列最右邊：用品畫面自己畫的清除（.dclr／.xclr）也在這裡拿掉，
 // 外層加 nclr（CSS 讓格子佔滿原本清除的那一欄）。篩選用的日期區間（drange）和提醒頁（旁邊有「停止」）不加。
-const DCLR_SKIP = '.dwrap, .bexp, .sdw, .usdate, .xrow, .uslist, .opc, .drange, .cmpdates, .dcw';
+const DCLR_SKIP = '.dwrap, .bexp, .sdm, .usdate, .xrow, .uslist, .opc, .drange, .cmpdates, .dcw';
+// v568 全 app 的日期格共用同一個顯示（使用者：一樣的排版寫在一起，改一個就是改全部）：iPhone 原生日期格會顯示「2027年10月26日」，
+// 在上面蓋一層自己的文字：放得下就寫 2027/10/26（二）（使用者指定，多了星期幾比較好對行程），放不下（和時間並排、用品的 148 格）就寫 2027/10/26；
+// 沒填寫「年 / 月 / 日」。點了照常開日期選擇。用品畫面（v117 起就這樣顯示）的日期格加 sdm（清除由用品畫面自己畫）
+const _dateValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+const dateFaceTxt = (v, wk) => { const m = String(v || '').match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/); if (!m) return v || '';
+  const s = `${m[1]}/${m[2].padStart(2, '0')}/${m[3].padStart(2, '0')}`; return wk ? `${s}（${'日一二三四五六'[new Date(+m[1], m[2] - 1, +m[3]).getDay()]}）` : s; };
+const _dfRO = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(es => es.forEach(e => e.target._dfUpd?.())) : null;
+function dateFace(inp) {
+  if (inp.dataset.sd || inp.type !== 'date') return inp.closest('.sdw') || inp;
+  inp.dataset.sd = '1';
+  const w = document.createElement('span'); w.className = 'sdw';
+  if (inp.closest('.supf, .cdone, .rstock, .usesheet') || /^#\/suppl/.test(location.hash)) w.classList.add('sdm');
+  inp.parentNode.insertBefore(w, inp); w.appendChild(inp);
+  const t = document.createElement('span'); t.className = 'sdv'; t.setAttribute('aria-hidden', 'true'); w.appendChild(t);
+  const upd = () => { const v = _dateValue.get.call(inp), cs = getComputedStyle(inp);
+    t.style.paddingLeft = cs.paddingLeft; t.style.paddingRight = cs.paddingRight; t.style.fontSize = cs.fontSize;
+    t.style.justifyContent = cs.textAlign === 'center' ? 'center' : 'flex-start';
+    t.classList.toggle('ph', !v);
+    if (!v) { t.textContent = '年 / 月 / 日'; return; }
+    t.textContent = dateFaceTxt(v, true);
+    if (t.clientWidth && t.scrollWidth > t.clientWidth + 1) t.textContent = dateFaceTxt(v, false); };
+  w._dfUpd = upd;
+  // 程式改值（例如「清除」、帶入草稿）時也要更新顯示的文字
+  Object.defineProperty(inp, 'value', { configurable: true, get() { return _dateValue.get.call(this); }, set(v) { _dateValue.set.call(this, v); upd(); } });
+  inp.addEventListener('input', upd); inp.addEventListener('change', upd); upd();
+  _dfRO?.observe(w);
+  return w;
+}
 function addDateClears(root) {
   if (!root || !root.querySelectorAll) return;
   const list = root.matches?.('input[type=date]') ? [root] : root.querySelectorAll('input[type=date]');
   list.forEach(inp => {
+    const node = dateFace(inp);
     if (inp.required) {
       { const g = inp.closest('.grid2'); if (g && g.querySelector('.dcw')) g.classList.add('gdt'); }   // v554 日期｜時間並排：時間格短一點、「清除／現在」在時間格後面（使用者從預覽改）
-      const p = inp.closest('.sdw') ? inp.closest('.sdw').parentElement : inp.parentElement;
+      const p = node.parentElement;
       if (p && !p.classList.contains('nclr') && p.querySelector(':scope > .dclr, :scope > .xclr')) { p.querySelectorAll(':scope > .dclr, :scope > .xclr').forEach(b => b.remove()); p.classList.add('nclr'); }
       return;
     }
-    if (inp.closest(DCLR_SKIP) || inp.classList.contains('remdate') || inp.dataset.noclr != null || inp.type !== 'date') return;
+    if (node.matches('.sdm') || node.parentElement?.closest(DCLR_SKIP) || inp.classList.contains('remdate') || inp.dataset.noclr != null || inp.type !== 'date') return;
     const w = document.createElement('div'); w.className = 'dcw';
     if (inp.style.flex) { w.style.flex = inp.style.flex; inp.style.flex = ''; }
     inp.closest('.grid2')?.classList.add('g1');   // 兩欄並排放不下「日期＋清除」：改成一列一個，清除都在最右欄
-    inp.replaceWith(w); w.appendChild(inp);
+    node.replaceWith(w); w.appendChild(node);
     w.insertAdjacentHTML('beforeend', '<button type="button" class="gclr" data-clr tabindex="-1">清除</button>');
   });
 }

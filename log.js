@@ -960,7 +960,7 @@ async function viewLog(q, wrap = {}) {
   let h = `<div class="filters supfilt rfpills">${fpill('', `<select id="ft" aria-label="類型">${typeOpts}</select>`)}
       ${fpill('', `<select id="fr" aria-label="日期">${dateOptsHTML(range)}</select>`).replace('class="fpill', 'class="fpill fright')}
     </div>
-    ${custom ? `<div class="drange"><input type="date" id="fd1" value="${dFrom}" max="${dTo || ''}" aria-label="開始日期"><span>～</span><input type="date" id="fd2" value="${dTo}" min="${dFrom || ''}" aria-label="結束日期"></div>` : ''}`;
+    ${custom ? dateRangeHTML('fd1', 'fd2', { v1: dFrom, v2: dTo, limit: true }) : ''}`;
   if (!list.length && type && !latest && (events.length || reports.length)) h += `<div class="empty"><div class="big">${ic('emptyrec')}</div>沒有符合的紀錄<br><a class="btn sm tint" style="margin-top:12px" href="${url({ type: '' })}">顯示全部類型</a></div>`;   // v528 選的類型沒有資料（例如舊網址）
   else if (!list.length) h += `<div class="empty"><div class="big">${ic('emptyrec')}</div>${latest ?`沒有符合的紀錄<br><a class="btn sm tint" style="margin-top:12px" href="${url({ range: 'all', from: '', to: '' })}">顯示全部日期</a>` : (range !== 'all' || custom) && (events.length || reports.length) ? '沒有符合的紀錄' : '還沒有紀錄'}</div>`;
   let lastDate = '';

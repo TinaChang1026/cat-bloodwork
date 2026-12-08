@@ -4,24 +4,7 @@
 // 「管理」頁裡的日期一律顯示成 2026/12/04（使用者指定，v117；其他頁仍用 fmtDate 的年月日）
 const sDate = d => { const m = String(d || '').match(/^(\d{4})-(\d{1,2})-(\d{1,2})(.*)$/);
   return m ? `${m[1]}/${m[2].padStart(2, '0')}/${m[3].padStart(2, '0')}${m[4]}` : fmtDate(d); };
-// 日期欄位：iPhone 原生的日期欄位會依語言顯示「2026年12月4日」，在上面蓋一層自己的文字改成斜線格式；點了照常開系統的日期選擇
-const _dateValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
-function slashDates(root) {
-  root.querySelectorAll('input[type=date]:not([data-sd])').forEach(inp => {
-    inp.dataset.sd = '1';
-    const w = document.createElement('span'); w.className = 'sdw';
-    inp.parentNode.insertBefore(w, inp); w.appendChild(inp);
-    const t = document.createElement('span'); t.className = 'sdv'; t.setAttribute('aria-hidden', 'true'); w.appendChild(t);
-    const upd = () => { const v = _dateValue.get.call(inp); t.textContent = v ? sDate(v) : '年 / 月 / 日'; t.classList.toggle('ph', !v); };   // v492 使用者選 D：年 / 月 / 日 置中
-    // 程式改值（例如「清除」）時也要更新顯示的文字
-    Object.defineProperty(inp, 'value', { configurable: true, get() { return _dateValue.get.call(this); }, set(v) { _dateValue.set.call(this, v); upd(); } });
-    inp.addEventListener('input', upd); inp.addEventListener('change', upd); upd();
-  });
-}
-new MutationObserver(() => {
-  if (/^#\/suppl/.test(location.hash)) slashDates(document.getElementById('app'));
-  document.querySelectorAll('.cdone, .rstock').forEach(slashDates);
-}).observe(document.body, { childList: true, subtree: true });
+// 日期欄位的顯示（2026/12/04）改由 core.js dateFace 全 app 共用（v568）
 
 // v147 類別可自己編輯（名稱、圖案、預設單位、順序、新增、刪除），存在 kv supCats（完整清單、依順序）；沒改過就用內建的 BASE_CATS
 const BASE_CATS = [

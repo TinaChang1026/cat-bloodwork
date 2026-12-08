@@ -186,7 +186,7 @@ async function tabReports(ctx, q) {
         })()}<div class="rfilter">
           <input type="hidden" id="rq" value="">
           <div class="filters supfilt rfpills">${fpill('全部類型', `<select id="rk" aria-label="類型"><option value="">全部類型</option>${kinds.map(k => `<option value="${k.k}">${k.label}</option>`).join('')}</select>`)}${fpill('全部結果', `<select id="rabn" aria-label="結果"><option value="">全部結果</option>${desc.some(r => abnormalKeys(r).length) ? '<option value="1">只看異常</option>' : ''}</select>`)}${fpill('全部日期', `<select id="rdr" aria-label="日期">${dateOptsHTML('all')}</select>`).replace('class="fpill', 'class="fpill fright')}</div>
-          <div class="drange" id="rdrange" hidden><input type="date" id="rd1" aria-label="開始日期"><span>～</span><input type="date" id="rd2" aria-label="結束日期"></div>
+          ${dateRangeHTML('rd1', 'rd2', { id: 'rdrange', hidden: true })}
         </div>
         <div class="rlist">${cards}</div>${desc.filter(hasData).length > 1 ? `<a class="cmplink" id="cmplink" href="${catURL(id, { tab: 'reports', view: 'all' })}">${ic('table', 'ic-s')}歷次比較 ›</a>` : ''}<div class="empty" id="rnone" hidden style="padding:20px">沒有符合的紀錄</div>`,
       after() {
@@ -277,7 +277,7 @@ async function tabReports(ctx, q) {
       html: `<div class="cmptop">
           <div class="row-between"><span class="muted small">${span}</span><button type="button" class="linkbtn" id="csv">${ic('download', 'ic-s')} 匯出</button></div>
           <div class="chips-nav scroll cmprng"><span class="lbl">期間</span>${[['all', '全部'], ['1m', '近 1 個月'], ['6m', '近半年'], ['1y', '近 1 年'], ['3y', '近 3 年']].map(([k, l]) => `<a class="chipbtn ${k === rng ? 'on' : ''}" href="${cu({ rng: k === 'all' ? '' : k, rf: '', rt: '' })}">${l}</a>`).join('')}</div>
-          ${rng === 'custom' ? `<div class="cmpdates"><input type="date" id="rf" value="${esc(rf)}" aria-label="開始日期"><span>～</span><input type="date" id="rt" value="${esc(rt)}" aria-label="結束日期"></div>` : ''}
+          ${rng === 'custom' ? dateRangeHTML('rf', 'rt', { v1: rf, v2: rt, cls: 'cmpdates' }) : ''}
           <div class="unitseg cmpabn"><a class="${show === 'all' ? 'on' : ''}" href="${cu({ show: '', grp: '' })}">全部項目</a><a class="${show === 'abn' ? 'on' : ''}" href="${cu({ show: 'abn' })}">曾經異常</a><a class="${show === 'pick' ? 'on' : ''}" href="${cu({ show: 'pick', grp: '' })}" id="pickseg">指定項目</a></div>
           ${show === 'pick' ? `<button type="button" class="pickbar" id="pickedit"><span>${picked.length ? `已指定 ${picked.length} 項${nPick < picked.length ? `（這段期間有 ${nPick} 項）` : ''}` : '還沒有指定項目'}</span><b>${picked.length ? '修改' : '選擇項目'} ›</b></button>` : ''}
           ${show !== 'pick' && grpsHave.length > 1 ? `<div class="chips-nav scroll cmpgrp">${[['', '全部分類'], ...grpsHave.map(g => [g, g])].map(([g, l]) => `<a class="chipbtn ${g === grp ? 'on' : ''}" href="${cu({ grp: g })}">${l}</a>`).join('')}</div>` : ''}
@@ -424,8 +424,8 @@ function repImgFix(r) {
 }
 
 // 原始報告卡片（檢視與編輯模式共用）：附件縮圖、加照片、長按排序；附件的修改直接存
-const repPhotosCard = photos => `<div class="card"><h3>原始報告</h3>
-        <div class="photos media repph">${photos.map(p => attThumb(p)).join('')}<label class="ph addm">${ic('camera')}<small>${CAM_LABEL}</small>${camInput('id="addcam"')}</label><label class="ph addm">${ic('clip')}<small>照片或檔案</small><input type="file" accept="image/*,video/*,application/pdf" multiple hidden id="addph"></label></div>
+const repPhotosCard = (photos, kind) => `<div class="card"><h3>原始報告</h3>
+        <div class="photos media repph">${photos.map(p => attThumb(p)).join('')}${camTile(repVideo(kind), 'id="addcam"')}${fileTile('id="addph"', 'image/*,video/*,application/pdf')}</div>
         </div>`;
 // v397 檢視畫面用：只有縮圖，點了放大看（左右滑換張），沒有新增、編輯、刪除、排序；沒有附件就不顯示這張卡片
 const repPhotosView = (photos, title) => photos.length ? `<div class="card"><h3>${title}</h3><div class="photos repph">${photos.map(p => attThumb(p)).join('')}</div></div>` : '';
@@ -522,7 +522,7 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
       const kSel = box.querySelector('select[name=kind]'), mainK = () => kSel.value === '_custom' ? 'other' : kSel.value;
       const drawXk = () => drawXkBox($('#exk'), mainK(), xk);
       // v568 沒有內建項目的類型（影像檢查等）不顯示數值項目；已經有數值時照樣顯示
-      const onKind = () => { drawXk(); $('#knrow').hidden = kSel.value !== '_custom'; repTitleHist(box, mainK());
+      const onKind = () => { drawXk(); $('#knrow').hidden = kSel.value !== '_custom'; repTitleHist(box, mainK()); camVideo(box, repVideo(mainK()));
         const show = kindHasItems(mainK()) || $$('#erows .erow').length > 0; $('#enum').hidden = !show; $('#eocr').hidden = !kindHasItems(mainK()); };
       onKind(); wireTimeField(box);
       $('#exk').onclick = e => { const b = e.target.closest('[data-xk]'); if (!b) return; xk.has(b.dataset.xk) ? xk.delete(b.dataset.xk) : xk.add(b.dataset.xk); mark(); drawXk(); };

@@ -129,7 +129,7 @@ async function viewVisits(cats, cur, head, sec = 'visits') {
   }
   if (total) h += `<div class="filters supfilt rfpills">${pRs + pCl}
       ${fpill('', `<select id="fr" aria-label="日期">${dateOptsHTML(range)}</select>`).replace('class="fpill', 'class="fpill fright')}</div>
-    ${custom ? `<div class="drange"><input type="date" id="fd1" value="${dFrom}" max="${dTo || ''}" aria-label="開始日期"><span>～</span><input type="date" id="fd2" value="${dTo}" min="${dFrom || ''}" aria-label="結束日期"></div>` : ''}`;
+    ${custom ? dateRangeHTML('fd1', 'fd2', { v1: dFrom, v2: dTo, limit: true }) : ''}`;
   if (total && !list.length) h += `<div class="empty"><div class="big">${icOf(evType(ty).icon)}</div>沒有符合的紀錄<br><a class="btn sm tint" style="margin-top:12px" href="${url({ reason: '', clinic: '', range: 'all', from: '', to: '' })}">顯示全部</a></div>`;
   else if (!list.length) h += `<div class="empty"><div class="big">${icOf(evType(ty).icon)}</div>還沒有紀錄</div>`;
   const cmp = cur !== 'all' && reps.filter(hasData).length > 1 ? `<a class="lgcmp" href="${catURL(cur, { tab: 'reports', view: 'all' })}">${ic('table', 'ic-s')}歷次比較 ›</a>` : '';
@@ -206,7 +206,7 @@ async function viewRecAll(cats, sec, q, head) {
       // v528 全部貓咪也有和單隻貓一樣的篩選（類型｜結果｜日期，只列有資料的選項）
       const kinds = REPORT_KINDS.filter(k => reps.some(r => kindsOf(r).includes(k.k)));
       h += `<div class="rfilter"><div class="filters supfilt rfpills">${fpill('全部類型', `<select id="rk" aria-label="類型"><option value="">全部類型</option>${kinds.map(k => `<option value="${k.k}">${k.label}</option>`).join('')}</select>`)}${reps.some(r => abnormalKeys(r).length) ? fpill('全部結果', `<select id="rabn" aria-label="結果"><option value="">全部結果</option><option value="1">只看異常</option></select>`) : ''}${fpill('全部日期', `<select id="rdr" aria-label="日期">${dateOptsHTML('all')}</select>`).replace('class="fpill', 'class="fpill fright')}</div>
-        <div class="drange" id="rdrange" hidden><input type="date" id="rd1" aria-label="開始日期"><span>～</span><input type="date" id="rd2" aria-label="結束日期"></div></div><div class="rlist">`;
+        ${dateRangeHTML('rd1', 'rd2', { id: 'rdrange', hidden: true })}</div><div class="rlist">`;
       reps.forEach(r => {
         const y = r.date.slice(0, 4);
         if (y !== year) { if (year) h += '</div>'; year = y; h += `<div class="yearhead logdate" data-year="${y}"><span>${y} 年</span></div><div class="card listgrp" data-year="${y}">`; }

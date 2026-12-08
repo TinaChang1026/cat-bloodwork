@@ -32,7 +32,7 @@ async function viewDocs(cats, cur, head) {
   const dtList = DOC_NAMES;   // v531 使用者選的 C：有文件就一直顯示全部類型（原本要兩種以上才出現，手機上看不到）
   const pDt = all.length ? fpill('', `<select id="fdt" aria-label="文件類型"><option value="">全部類型</option>${dtList.map(n => `<option value="${n}" ${n === dtype ? 'selected' : ''}>${n}</option>`).join('')}</select>`) : '';
   if (all.length) h += `<div class="filters supfilt rfpills">${pDt}${fpill('', `<select id="fr" aria-label="日期">${dateOptsHTML(range)}</select>`, range !== 'all').replace('class="fpill', 'class="fpill fright')}</div>
-    ${custom ? `<div class="drange"><input type="date" id="fd1" value="${dFrom}" max="${dTo || ''}" aria-label="開始日期"><span>～</span><input type="date" id="fd2" value="${dTo}" min="${dFrom || ''}" aria-label="結束日期"></div>` : ''}`;
+    ${custom ? dateRangeHTML('fd1', 'fd2', { v1: dFrom, v2: dTo, limit: true }) : ''}`;
   if (all.length && !list.length) h += `<div class="empty"><div class="big">${ic('folder')}</div>沒有符合的紀錄<br><a class="btn sm tint" style="margin-top:12px" href="${url({ dtype: '', range: 'all', from: '', to: '' })}">顯示全部</a></div>`;
   else if (!list.length) h += `<div class="empty"><div class="big">${ic('folder')}</div>還沒有紀錄</div>`;
   let year = '';
@@ -90,7 +90,7 @@ async function viewDocForm(id, q) {
     <div class="savebar"><div class="sbbtns"><button type="button" class="btn" id="doccancel">取消</button><button type="button" class="btn primary" id="docsave">儲存</button></div></div>`,
     { title: id ? '編輯文件' : '新增文件', back: viewURL || listURL });
   const f = $('#docf'), el = n => f.elements.namedItem(n);
-  const media = mediaField($('#docmedia'), photos, r.id);
+  const media = mediaField($('#docmedia'), photos, r.id, { photo: true });   // v568 文件都是紙本：只拍照（使用者指定）
   let dirty = false; const mark = () => { dirty = true; window._formDirty = true; };
   f.addEventListener('input', mark); f.addEventListener('change', mark);
   const syncNm = () => { const v = el('doc_ttl').value.trim(); $$('#docnm [data-dn]').forEach(b => b.classList.toggle('on', b.dataset.dn === v)); };

@@ -519,7 +519,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const orow = (icon, t, attrs = '') => `<button type="button" class="orow" ${attrs}>${ic(icon)}<span><b>${t}</b></span>${ic('chev', 'ochev')}</button>`;
   const autoTtl0 = id ? repName({ ...r, title: '' }) : '';
   // v568 新增和編輯同一張基本資料卡片（reports.js repHeadHTML）；新增時第一步先選類型和檔案來源，選完檔案再問要辨識還是只儲存（使用者要求）
-  const pick3 = `<label class="btn dpk">${ic('camera')}${CAM_LABEL}${camInput('class="pick"')}</label><label class="btn dpk">${ic('photo')}相簿<input type="file" accept="image/*,video/*" multiple hidden class="pick"></label><label class="btn dpk">${ic('folder')}檔案<input type="file" accept="${ACCEPT}" multiple hidden class="pick"></label>`;
+  const pick3 = ocrPickHTML({ cls: 'pick', files: ACCEPT, video: true });
   render(`<form id="f" class="rform">
     <section id="step1" ${id ? 'hidden' : ''}>
       <div id="draftbar"></div>
@@ -635,7 +635,8 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     }
     const n = blood(); if (n !== lastNum) { lastNum = n; placeExtras(); }
   };
-  const onKind = () => { const cu = $('select[name=kind]').value === '_custom'; $('#knrow').hidden = !cu; repTitleHist($('#f'), selKind()); drawXk(); placeExtras(); lastNum = null; updGuess(); };
+  const onKind = () => { const cu = $('select[name=kind]').value === '_custom'; $('#knrow').hidden = !cu; repTitleHist($('#f'), selKind()); camVideo($('#app'), repVideo(selKind())); drawXk(); placeExtras(); lastNum = null; updGuess(); };
+  camVideo($('#app'), repVideo(selKind()));   // v568 紙本報告只拍照、影像可以錄影
   $('#f').addEventListener('input', updGuess); $('#f').addEventListener('change', ev => { if (ev.target.name !== 'kind') updGuess(); });
   $('select[name=kind]').onchange = () => {
     kindTouched = true; onKind();
@@ -728,7 +729,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const editedOld = new Set();   // 在檢視器裡編輯過的舊照片
   const drawPhotos = () => {
     const list = attList();
-    phs.innerHTML = list.map(p => attThumb(p, true)).join('') + `<label class="ph addm">${ic('camera')}<small>${CAM_LABEL}</small>${camInput('class="pick2"')}</label><label class="ph addm">${ic('clip')}<small>照片或檔案</small><input type="file" accept="${ACCEPT}" multiple hidden class="pick2"></label>`;   // v568 和編輯報告一樣，附件後面直接加
+    phs.innerHTML = list.map(p => attThumb(p, true)).join('') + camTile(repVideo(selKind()), 'class="pick2"') + fileTile('class="pick2"', ACCEPT);   // v568 和編輯報告一樣，附件後面直接加
     $('#sA').textContent = list.length;
     $$('.ph[data-id]', phs).forEach(el => {
       const p = list.find(x => x.id === el.dataset.id);
