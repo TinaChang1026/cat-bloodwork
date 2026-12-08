@@ -562,7 +562,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
         <label class="field" id="titlef"><span>報告名稱</span><input name="title" data-hist="repTitle" value="${esc(id ? repName(r) : (r.title || ''))}"></label>
         <label class="field"><span>備註</span><textarea name="note" class="autogrow">${esc(r.note)}</textarea></label>
       </div>
-      <div class="card"><h3>原始報告</h3><div class="photos" id="phs"></div><div class="muted small" id="phnone">沒有附件</div></div>
+      <div class="card"><h3>原始報告</h3><div class="photos media" id="phs"></div><div class="muted small" id="phnone">沒有附件</div></div>
       <div id="exTop"></div>
       <div id="numsec">
         <label class="check"><input type="checkbox" id="onlyFilled"> 只顯示已填的項目</label>

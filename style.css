@@ -814,7 +814,7 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .draftcard .dbtns { display: flex; gap: 8px; flex: none; }
 
 /* ===== v53：紀錄的照片／影片 ===== */
-.photos.media { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); margin-top: 6px; }
+.photos.media { grid-template-columns: repeat(auto-fill, 78px); margin-top: 6px; }   /* v546 固定小方塊 */
 .photos.media .ph { aspect-ratio: 1; cursor: pointer; }
 .photos .addm { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 1.5px dashed var(--line); background: none; color: var(--accent); cursor: pointer; }
 .photos .addm .ic { width: 26px; height: 26px; }
@@ -3669,3 +3669,13 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .vbillv .bvit span:first-child { overflow-wrap: anywhere; }
 .vbillv .bvtot span:last-child, .vbillv .bvit span:last-child { color: var(--text-2); text-align: center; }
 .vbillv .bvrl { margin-top: 10px; }
+/* v546 編輯時附件一律小方塊（看診、檢查報告新增／編輯、文件、日常紀錄同一種）；白底的 PDF 縮圖加外框才看得出邊界 */
+.photos.media .ph:not(.addm) { border: 1px solid var(--line); }
+
+/* v546 看診紀錄和檢查報告合併（使用者選 A）：這次看診的報告縮排列在看診下面；沒有看診紀錄的報告單獨一列 */
+.listgrp .lrow.vsub { min-height: 56px; padding: 8px 16px 8px 68px; }
+.listgrp .lrow.vsub .evi { width: 28px; height: 28px; border-radius: 8px; }
+.listgrp .lrow.vsub .evi .ic { width: 18px; height: 18px; }
+.listgrp .lrow.vsub .lhd { font-size: 15px; font-weight: 400; }
+.listgrp .lrow.vsub .lsub { font-size: 13px; }
+.logdate .lgcmp { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-ink); font-size: 14px; font-weight: 400; text-decoration: none; }

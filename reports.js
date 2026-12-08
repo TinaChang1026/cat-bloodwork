@@ -396,7 +396,7 @@ async function tabReports(ctx, q) {
 
 // 原始報告卡片（檢視與編輯模式共用）：附件縮圖、加照片、長按排序；附件的修改直接存
 const repPhotosCard = photos => `<div class="card"><h3>原始報告</h3>
-        <div class="photos repph">${photos.map(p => attThumb(p)).join('')}<label class="ph addph">${ic('camera')}${CAM_LABEL}${camInput('id="addcam"')}</label><label class="ph addph">${ic('clip')}照片或檔案<input type="file" accept="image/*,video/*,application/pdf" multiple hidden id="addph"></label></div>
+        <div class="photos media repph">${photos.map(p => attThumb(p)).join('')}<label class="ph addm">${ic('camera')}<small>${CAM_LABEL}</small>${camInput('id="addcam"')}</label><label class="ph addm">${ic('clip')}<small>照片或檔案</small><input type="file" accept="image/*,video/*,application/pdf" multiple hidden id="addph"></label></div>
         ${photos.length ? '' : '<div class="muted small" style="margin-top:8px">還沒有原始報告</div>'}</div>`;
 // v397 檢視畫面用：只有縮圖，點了放大看（左右滑換張），沒有新增、編輯、刪除、排序；沒有附件就不顯示這張卡片
 const repPhotosView = (photos, title) => photos.length ? `<div class="card"><h3>${title}</h3><div class="photos repph">${photos.map(p => attThumb(p)).join('')}</div></div>` : '';
