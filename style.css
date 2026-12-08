@@ -3572,3 +3572,15 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .sheet.choice.lpm h2 { margin: 0 2px 18px; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sheet.choice.lpm .choices .btn:not(.danger):not([data-k=""]) { color: var(--accent-ink); }
 .sheet.choice.lpm .choices .btn[data-k=""] { margin-top: 8px; }
+
+/* v536 長按就地選單（F） */
+.sheet-ov.ctx-ov { display: block; background: rgba(0,0,0,0); -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); transition: background .18s, backdrop-filter .18s, -webkit-backdrop-filter .18s; }
+.sheet-ov.ctx-ov.on { background: rgba(0,0,0,.22); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.ctx-card { position: fixed; box-sizing: border-box; margin: 0 !important; background: var(--surface); border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.22); pointer-events: none; transition: top .2s ease-out, transform .2s ease-out; }
+.ctx-menu { position: fixed; width: 240px; background: var(--surface); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.22); overflow: hidden; opacity: 0; transform: scale(.92); transform-origin: top right; transition: opacity .18s, transform .18s ease-out; }
+.ctx-ov.on .ctx-menu { opacity: 1; transform: none; }
+.ctx-menu button { display: flex; width: 100%; height: 44px; align-items: center; justify-content: space-between; padding: 0 16px; border: 0; border-bottom: 1px solid var(--line); background: none; font: inherit; font-size: 16px; color: var(--text); cursor: pointer; }
+.ctx-menu button:last-child { border-bottom: 0; }
+.ctx-menu button:active { background: var(--surface-2); }
+.ctx-menu button.red { color: var(--critical); }
+.ctx-menu button svg { width: 20px; height: 20px; flex: none; }

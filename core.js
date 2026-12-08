@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v535';
+const APP_VER = 'v536';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -1835,6 +1835,26 @@ function onLongPress(el, fn, ms = 500) {
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => el.addEventListener(n, clear));
   el.addEventListener('contextmenu', e => e.preventDefault());
   el.addEventListener('click', e => { if (Date.now() - fired < 700) { e.preventDefault(); e.stopPropagation(); } }, true);
+}
+// v536 長按就地選單（使用者選 F）：背景模糊、被按的卡片浮起來，選單出現在卡片下方（放不下就放上方）。items: [{k, label, icon, danger}]，回傳 k 或 null
+function openCtxMenu(card, items) {
+  return new Promise(res => {
+    const r = card.getBoundingClientRect(), vh = window.innerHeight, gap = 10, mh = items.length * 44, top0 = (document.querySelector('.topbar')?.getBoundingClientRect().bottom || 0) + 8;
+    const ov = document.createElement('div'); ov.className = 'sheet-ov ctx-ov';
+    const cl = card.cloneNode(true); cl.classList.add('ctx-card'); cl.removeAttribute('id');
+    const m = document.createElement('div'); m.className = 'ctx-menu'; m.setAttribute('role', 'menu');
+    m.innerHTML = items.map(it => `<button type="button" role="menuitem" data-k="${it.k}" class="${it.danger ? 'red' : ''}"><span>${esc(it.label)}</span>${it.icon ? ic(it.icon) : ''}</button>`).join('');
+    // 卡片位置：下方放得下選單就原地；放不下時放卡片上方；兩邊都放不下就把卡片往上移
+    let ct = Math.max(top0, r.top), mt = ct + r.height + gap;
+    if (mt + mh > vh - 12) { if (ct - gap - mh >= top0) mt = ct - gap - mh; else { ct = Math.max(top0, vh - 12 - mh - gap - r.height); mt = ct + r.height + gap; } }
+    const cs = getComputedStyle(card), pl = parseFloat(cs.paddingLeft) || 0, pr = parseFloat(cs.paddingRight) || 0, ex = Math.max(0, 14 - Math.min(pl, pr));   // 清單裡的卡片左右沒有內距，浮起來時往外多 14px 當卡片邊
+    Object.assign(cl.style, { top: r.top + 'px', left: (r.left - ex) + 'px', width: (r.width + ex * 2) + 'px', paddingLeft: (pl + ex) + 'px', paddingRight: (pr + ex) + 'px' });
+    Object.assign(m.style, { top: mt + 'px', right: (window.innerWidth - r.right - ex) + 'px', transformOrigin: mt < ct ? 'bottom right' : 'top right' });
+    ov.append(cl, m); document.body.appendChild(ov);
+    requestAnimationFrame(() => { ov.classList.add('on'); cl.style.top = ct + 'px'; });
+    const done = k => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 180); res(k || null); };
+    ov.addEventListener('click', e => { const b = e.target.closest('.ctx-menu [data-k]'); done(b ? b.dataset.k : null); });
+  });
 }
 // v532 後台式編輯模式：.optmode 裡有 data-emi 的項目點了直接編輯（宿主元素的 _emEdit(key, 元素)），不再用藍色小字
 document.addEventListener('click', e => {
