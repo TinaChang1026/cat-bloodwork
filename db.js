@@ -83,7 +83,8 @@ async function migrateEvText() {
 // v235 特殊檢驗併入血液檢查；v342 其他項目裡的 FIV、FeLV、貓瘟、心絲蟲、proBNP 快篩（陰性／陽性、沒有 Ct 等說明）讀出時放進內建項目（資料庫不改，下次儲存才寫入）
 const normRep = r => {
   if (!r) return r;
-  if (r.kind === 'special') r.kind = 'blood';
+  if (r.kind === 'special' || r.kind === 'heart') r.kind = 'blood';   // v542 心臟檢驗併入血液檢查
+  if (Array.isArray(r.extraKinds)) r.extraKinds = r.extraKinds.map(k => k === 'heart' ? 'blood' : k);
   if (Array.isArray(r.extras) && r.extras.length && typeof PATHOGENS !== 'undefined') {
     const ex0 = r.extras, moved = [];
     r.extras = r.extras.filter(x => {

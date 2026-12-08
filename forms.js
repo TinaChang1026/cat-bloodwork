@@ -390,7 +390,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const removed = new Set(), added = [];
   let extras = (r.extras || []).map(x => ({ ...x }));
   // v224 新增報告預設「自動判斷」：辨識或填完後依內容決定類型，存檔時存成實際類型
-  const selK = !id && q.get('kind') === '_custom' ? '_custom' : !id && !REPORT_KINDS.some(k => k.k === q.get('kind')) ? 'auto' : r.kind === 'other' && r.kindName ? '_custom' : (r.kind || 'blood');
+  const selK = !id && q.get('kind') === '_custom' ? '_custom' : !id && !REPORT_KINDS.some(k => k.k === q.get('kind')) ? 'auto' : (r.kind || 'blood');
   // v538 下拉的「自訂」（_custom）存成 kind 'other'＋kindName
   const selKind = () => { const v = $('select[name=kind]').value; return v === '_custom' ? 'other' : v; };
   const formRep = () => ({ kind: selKind(),
@@ -432,8 +432,8 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const orow = (icon, t, sub, attrs = '', tag = 'button') => `<${tag} ${tag === 'button' ? 'type="button" ' : ''}class="orow" ${attrs}>${ic(icon)}<span><b>${t}</b><small>${sub}</small></span>${ic('chev', 'ochev')}`;
   render(`<form id="f" class="rform">
     <label class="kindrow"><span>報告類型<small id="kinddesc">${esc(selK === 'auto' ? '辨識或填寫後，依內容自動決定類型' : repKind(r).desc || '')}</small></span><span class="kindsel"><select name="kind">${id ? '' : `<option value="auto" ${selK === 'auto' ? 'selected' : ''}>自動判斷（依報告內容）</option>`}${LAB_KINDS().map(k => `<option value="${k.k}" ${k.k === selK ? 'selected' : ''}>${k.label}</option>`).join('')}<option value="_custom" ${selK === '_custom' ? 'selected' : ''}>自訂</option></select>${ic('chev')}</span></label>
-    <label class="kindrow knrow" id="knrow" ${selK === '_custom' ? '' : 'hidden'}><span>類型名稱</span><span class="kindsel"><input name="kindName" data-hist="kindName" maxlength="20" placeholder="例如：過敏原檢測" value="${esc(r.kindName || '')}"></span></label>
-    <div class="kicard" id="kicrow" ${selK === 'imaging' ? '' : 'hidden'}><div class="kichd">圖示</div><input type="hidden" name="kicon" value="${esc(r.kicon || 'lungscan')}"><div class="kicgrid">${IMG_ICONS.map(x => `<button type="button" class="kicb ${(r.kicon || 'lungscan') === x.k ? 'on' : ''}" data-kic="${x.k}" aria-label="${x.label}">${ic(x.k)}</button>`).join('')}</div></div>
+    <label class="kindrow knrow" id="knrow" ${selK === '_custom' || selK === 'other' ? '' : 'hidden'}><span>類型名稱</span><span class="kindsel"><input name="kindName" data-hist="kindName" maxlength="20" placeholder="例如：過敏原檢測" value="${esc(r.kindName || '')}"></span></label>
+    <label class="kindrow knrow" id="imrow" ${selK === 'imaging' ? '' : 'hidden'}><span>影像種類</span><span class="kindsel"><input name="imgType" data-hist="imgType" maxlength="20" placeholder="例如：心臟超音波" value="${esc(r.imgType || IMG_KICON_TYPE[r.kicon] || '')}"></span></label>
     <div class="xkinds" id="xkinds" hidden></div>
     <section id="step1" ${id ? 'hidden' : ''}>
       <div id="draftbar"></div>
@@ -544,7 +544,6 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     const open = box.querySelector('details')?.open || false, sel = LAB_KINDS().filter(k => xk.has(k.k)).map(k => k.label);
     box.innerHTML = `<details ${open ? 'open' : ''}><summary><span>附加類型</span><em>${sel.length ? esc(sel.join('、')) : '無'}</em>${ic('chev')}</summary><div class="chips">${LAB_KINDS().filter(k => k.k !== v).map(k => `<button type="button" class="chipbtn ${xk.has(k.k) ? 'on' : ''}" data-xk="${k.k}">${k.label}</button>`).join('')}</div></details>`;
   };
-  $('#kicrow').onclick = ev => { const b = ev.target.closest('[data-kic]'); if (!b) return; $('input[name=kicon]').value = b.dataset.kic; $$('#kicrow .kicb').forEach(x => x.classList.toggle('on', x === b)); window._formDirty = true; saveDraft(); };
   $('#xkinds').onclick = ev => { const b = ev.target.closest('[data-xk]'); if (!b) return; const k = b.dataset.xk; xk.has(k) ? xk.delete(k) : xk.add(k); window._formDirty = true; drawXk(); updGuess(); };
   drawXk();
   const updGuess = () => {
@@ -561,7 +560,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     }
     const n = blood(); if (n !== lastNum) { lastNum = n; placeExtras(); }
   };
-  const onKind = () => { const cu = $('select[name=kind]').value === '_custom'; $('#knrow').hidden = !cu; $('#kicrow').hidden = selKind() !== 'imaging'; drawXk(); placeExtras(); lastNum = null; updGuess(); };
+  const onKind = () => { const cu = $('select[name=kind]').value === '_custom'; $('#knrow').hidden = !cu && selKind() !== 'other'; $('#imrow').hidden = selKind() !== 'imaging'; drawXk(); placeExtras(); lastNum = null; updGuess(); };
   $('#f').addEventListener('input', updGuess); $('#f').addEventListener('change', ev => { if (ev.target.name !== 'kind') updGuess(); });
   $('select[name=kind]').onchange = () => {
     kindTouched = true; onKind();
@@ -870,7 +869,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     let msg = total ? '' : '找不到可辨識的內容，檔案已附上。可手動輸入，或直接儲存原始檔案。';
     if (vids) { msg += '<div>影片無法辨識，已存成附件。</div>'; toast('影片無法辨識，已存成附件'); }
     if (failed.length) msg += `<div class="w">失敗：${failed.map(esc).join('、')}。可以再選一次重新辨識。</div>`;
-    if (toPcr && $('select[name=kind]').value !== 'auto') { $('select[name=kind]').value = 'pcr'; onKind(); msg += '<div>內容像 PCR／傳染病檢驗，類型已改成「PCR／傳染病」，如有錯誤，可於上方修改。</div>'; }
+    if (toPcr && $('select[name=kind]').value !== 'auto') { $('select[name=kind]').value = 'pcr'; onKind(); msg += `<div>內容像${repKind({ kind: 'pcr' }).label}檢驗，類型已改成「${repKind({ kind: 'pcr' }).label}」，如有錯誤，可於上方修改。</div>`; }
     const fellBack = srcEngine === 'tess' && ocrEngine !== 'tess';
     if (failed.length || errs.length) logIssue('ocr', failed.length ? `辨識失敗：${failed.join('、')}` : '快速辨識引擎沒有成功，改用舊版', [...new Set(errs)].join('\n'));
     if (errs.length && fellBack) msg += `<details class="ocrerr"><summary>快速辨識引擎沒有成功，已改用舊版（點開看詳細）</summary><div class="muted small">${[...new Set(errs)].map(esc).join('<br>')}</div><div class="muted small">回報問題時請截圖這段。</div></details>`;
@@ -949,7 +948,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   let dirty = false, draftTimer = 0;
   const collectDraft = () => ({
     catId: r.catId, id: r.id, at: Date.now(),
-    kind: $('select[name=kind]').value, kindName: $('input[name=kindName]').value, kicon: $('input[name=kicon]').value, date: $('input[name=date]').value, clinic: $('input[name=rep_lab]').value,
+    kind: $('select[name=kind]').value, kindName: $('input[name=kindName]').value, imgType: $('input[name=imgType]').value, date: $('input[name=date]').value, clinic: $('input[name=rep_lab]').value,
     title: $('input[name=title]').value, note: $('textarea[name=note]').value,
     rows: $$('.irow').filter(row => $('.val', row).value.trim() || row.dataset.rtouched).map(row => ({
       k: row.dataset.key, v: $('.val', row).value, lo: $('.lo', row).value, hi: $('.hi', row).value,
@@ -995,7 +994,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     await freshP;
     if (!kindTouched && !q.get('kind') && (d.kind === '_custom' || REPORT_KINDS.some(k => k.k === d.kind))) $('select[name=kind]').value = d.kind;
     if (d.kindName) $('input[name=kindName]').value = d.kindName;
-    if (d.kicon) { $('input[name=kicon]').value = d.kicon; $$('#kicrow .kicb').forEach(x => x.classList.toggle('on', x.dataset.kic === d.kicon)); }
+    if (d.imgType) $('input[name=imgType]').value = d.imgType;
     onKind();
     $('input[name=date]').value = d.date || r.date; $('input[name=rep_lab]').value = d.clinic || '';
     $('input[name=title]').value = d.title || ''; $('textarea[name=note]').value = d.note || '';
@@ -1060,7 +1059,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     if (saving) return;
     const fd = new FormData(e.target);
     const autoT0 = id ? repName({ ...(await dbGet('reports', id) || r), title: '' }) : '';
-    const kn = fd.get('kind') === '_custom' ? String(fd.get('kindName') || '').trim() : '';
+    const kn = ['_custom', 'other'].includes(fd.get('kind')) ? String(fd.get('kindName') || '').trim() : '';   // v542 選「其他」也可以取名稱（選填）
     if (fd.get('kind') === '_custom' && !kn) { toast('請填寫類型名稱'); $('input[name=kindName]').focus(); return; }
     r.kind = fd.get('kind') === '_custom' ? 'other' : fd.get('kind'); if (kn) r.kindName = kn; else delete r.kindName; r.title = String(fd.get('title') || '').trim(); if (r.title && r.title === autoT0) r.title = '';   // v430 帶入的自動名稱沒改就不另外存
     r.date = fd.get('date'); r.clinic = String(fd.get('rep_lab') || '').trim(); r.note = String(fd.get('note') || '').trim();
@@ -1086,10 +1085,10 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     } else {
       r.extraKinds = [...xk];
       if (!await askKindFix(r)) return;
-      if (r.kind !== 'other') delete r.kindName; $('select[name=kind]').value = r.kind === 'other' && r.kindName ? '_custom' : r.kind; onKind(); xk.clear(); (r.extraKinds || []).forEach(k => xk.add(k)); drawXk();
+      if (r.kind !== 'other') delete r.kindName; $('select[name=kind]').value = r.kind; onKind(); xk.clear(); (r.extraKinds || []).forEach(k => xk.add(k)); drawXk();
     }
     if (r.extraKinds) { r.extraKinds = kindsOf(r).slice(1); if (!r.extraKinds.length) delete r.extraKinds; }
-    { const kc = fd.get('kicon'); if (r.kind === 'imaging' && kc && kc !== 'lungscan') r.kicon = kc; else delete r.kicon; }   // v538 影像檢查自選圖示
+    { const it = String(fd.get('imgType') || '').trim(); if (r.kind === 'imaging' && it) { r.imgType = it; delete r.kicon; } else { delete r.imgType; if (r.kind !== 'imaging') delete r.kicon; } }   // v542 影像種類（舊資料的 kicon 沒填種類時保留）
     if (!hasData(r) && !hasFile && !await askConfirm('沒有填任何內容，也沒有附檔，仍要儲存嗎？', { ok: '確認儲存' })) return;
     if (dateNeedsCheck && !await askConfirm(`沒有從報告讀到檢驗日期，目前是 ${fmtDate(r.date)}。\n日期正確嗎？`, { ok: '確認無誤', cancel: '取消' })) { $('input[name=date]').focus(); return; }
     if (review.size && !await askConfirm(`還有 ${review.size} 項待核對，確定要儲存嗎？`, { ok: '確認儲存' })) { window.scrollTo(0, 0); return; }

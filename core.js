@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v541';
+const APP_VER = 'v542';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -272,24 +272,34 @@ document.addEventListener('toggle', hswSoon, true);   // details 打開時才量
 // 報告類型：舊資料只有 blood／pcr／urine／imaging／other，新增的類型放在後面也不影響舊資料
 // num: true 的類型主要是數值項目（和血液檢查一樣先顯示數值欄、照片用血檢的辨識方式）
 const REPORT_KINDS = [
-  { k: 'blood', label: '血液檢查', icon: 'drop', desc: 'CBC、血液生化、電解質、SDMA、fPL、T4、庫姆氏試驗', num: true },
-  { k: 'heart', label: '心臟檢驗', icon: 'heart', desc: 'NT-proBNP、fTnI、心臟快篩', num: true },
-  { k: 'pcr', label: 'PCR／傳染病', icon: 'virus', desc: '病原 PCR、FIV、FeLV、快篩（混有庫姆氏等少數項目也選這個）' },
+  { k: 'blood', label: '血液檢查', icon: 'drop', desc: 'CBC、血液生化、電解質、內分泌、心臟指標（NT-proBNP、fTnI）、SDMA、fPL、T4', num: true },
+  { k: 'urine', label: '尿液／糞便', icon: 'tube', desc: '尿液分析、UPC、糞便寄生蟲檢查' },
+  { k: 'pcr', label: '傳染病', icon: 'virus', desc: '病原 PCR、FIV、FeLV、快篩、細菌培養' },
+  { k: 'imaging', label: '影像檢查', icon: 'lungscan', desc: 'X 光、超音波、CT、MRI、內視鏡' },
+  { k: 'physio', label: '生理檢查', icon: 'pulse', desc: '血壓、心電圖、理學檢查' },
+  { k: 'path', label: '病理／細胞學', icon: 'zoom', desc: '細針採樣、切片、胸腹水分析' },
+  { k: 'eye', label: '眼科', icon: 'eye', desc: '淚液、眼壓、螢光染色、眼底' },
+  { k: 'dental', label: '牙科', icon: 'tooth', desc: '牙周檢查、牙科 X 光' },
+  { k: 'ortho', label: '骨科／神經', icon: 'bone', desc: '關節、步態、神經學檢查' },
   { k: 'gene', label: '基因檢測', icon: 'dna', desc: 'PKD、HCM、遺傳疾病基因檢測' },
-  { k: 'urine', label: '尿液／糞便', icon: 'tube', desc: '尿液分析、UPC、寄生蟲檢查' },
-  { k: 'imaging', label: '影像檢查', icon: 'lungscan', desc: 'X 光、超音波、心臟超音波、CT、MRI' },
-  { k: 'physio', label: '生理檢查', icon: 'pulse', desc: '生理檢查、血壓、心電圖' },
-  { k: 'other', label: '其他', icon: 'shapes', desc: '其他未分類檢驗報告' },
+  { k: 'other', label: '其他', icon: 'shapes', desc: '其他未分類檢驗報告（可自己取名稱）' },
   { k: 'doc', label: '文件', icon: 'doc', desc: '收據、晶片登記、疫苗證明、保險、合約等', doc: true },   // v344 紀錄 → 文件（docs.js），不算檢查報告
 ];
-// v538 影像檢查報告可選的圖示（第一個是預設；報告沒有 kicon 就用預設）
+// v542 「心臟檢驗」併入血液檢查（舊資料 kind 'heart' 讀出時當成 blood，db.js normRep）；新增病理／細胞學、眼科、牙科、骨科／神經
+// v538 影像檢查報告可選的圖示（舊資料的 kicon；v542 起改用影像種類 imgType，圖示依種類名稱自動決定）
 const IMG_ICONS = [{ k: 'lungscan', label: '預設' }, { k: 'imchest', label: '胸腔 X 光' }, { k: 'imecho', label: '超音波' },
   { k: 'imheart', label: '心臟超音波' }, { k: 'imheartecg', label: '心臟＋心電圖' }, { k: 'imhead', label: '頭部切面' }, { k: 'imct', label: 'CT' }, { k: 'immri', label: 'MRI' }, { k: 'imcross', label: '切面' }];
+// v542 影像種類（選填欄位 imgType，可以自己打字或從下拉選）：名稱決定圖示
+const IMG_TYPES = ['胸腔 X 光', '腹腔 X 光', '骨骼／脊椎 X 光', '腹腔超音波', '心臟超音波（含心電圖）', 'CT', 'MRI', '內視鏡'];
+const IMG_TYPE_IC = [[/心/, 'imheart'], [/超音波|echo/i, 'imecho'], [/內視鏡|胃鏡|腸鏡|氣管鏡|耳鏡|鼻鏡|膀胱鏡|腹腔鏡/, 'imendo'], [/MRI|核磁|磁振/i, 'immri'], [/\bCT\b|斷層/i, 'imct'], [/胸/, 'imchest'], [/骨|脊|關節/, 'imbone'], [/X ?光|X-?ray/i, 'imxray']];
+const IMG_KICON_TYPE = { imchest: '胸腔 X 光', imecho: '腹腔超音波', imheart: '心臟超音波（含心電圖）', imheartecg: '心臟超音波（含心電圖）', imct: 'CT', immri: 'MRI' };
+const imgTypeIc = t => { const m = IMG_TYPE_IC.find(([re]) => re.test(String(t || ''))); return m ? m[1] : 'lungscan'; };
 const LAB_KINDS = () => REPORT_KINDS.filter(k => !k.doc);
 // v235 拿掉「特殊檢驗」：SDMA、fPL、T4、庫姆氏試驗都是血液檢查。舊資料的 kind 'special' 讀出來時當成 blood（db.js normRep），資料庫裡不改，下次儲存才寫成 blood
 const repKind = r => { const k = REPORT_KINDS.find(k => k.k === (r.kind || 'blood')) || REPORT_KINDS[0];
   // v538 報告類型「自訂」：存成 kind 'other'＋kindName（選填，舊資料沒有），畫面上的類型名稱用自訂的
-  if (k.k === 'imaging' && r.kicon && IMG_ICONS.some(x => x.k === r.kicon)) return { ...k, icon: r.kicon };   // v538 影像檢查自選圖示（選填欄位 kicon）
+  if (k.k === 'imaging' && r.imgType && String(r.imgType).trim()) return { ...k, label: String(r.imgType).trim(), icon: imgTypeIc(r.imgType) };   // v542 影像種類
+  if (k.k === 'imaging' && r.kicon && IMG_ICONS.some(x => x.k === r.kicon)) return { ...k, icon: r.kicon };   // v538 影像檢查自選圖示（選填欄位 kicon，舊資料）
   return k.k === 'other' && r.kindName && String(r.kindName).trim() ? { ...k, label: String(r.kindName).trim() } : k; };
 // 報告名稱：自己填的標題優先；沒填時「類型（內容）」，內容由項目自動產生、不另外存（v224）
 const CHEM_G = ['腎臟', '肝膽', '蛋白質', '血糖血脂', '胰臟／肌肉'];
@@ -332,7 +342,6 @@ function guessKind(r) {
   const exTxt = ex.map(x => x.name).join(' ');
   const grp = new Set(num.map(k => it(k)?.group));
   if (/基因|遺傳|HCM|PKD|MYBPC|DNA|GENE/i.test(exTxt)) return { k: 'gene', why: '有基因檢測項目', strong: num.length === 0 };
-  if (num.length && num.every(k => ['PROBNP', 'FTNI'].includes(k) || it(k)?.group === '心臟')) return { k: 'heart', why: '心臟指標（NT-proBNP、fTnI）', strong: false };
   if ((qual || ex.length) && num.length < 3) return { k: 'pcr', why: `${ex.length || qual} 項病原或陰性陽性結果，沒有血球數值`, strong: num.length === 0 && (qual >= 2 || ex.length >= 2) };
   if (/尿|糞|USG|比重|寄生蟲/.test(exTxt) && num.length < 3) return { k: 'urine', why: '有尿液或糞便項目', strong: false };
   if (num.length && num.every(k => it(k)?.key === 'UPC')) return { k: 'urine', why: '尿蛋白／肌酸酐比', strong: false };
@@ -343,7 +352,7 @@ function guessKind(r) {
 const kindsOf = r => { const m = (r && r.kind) || 'blood'; return [m, ...((r && r.extraKinds) || []).filter((k, i, a) => k !== m && a.indexOf(k) === i && REPORT_KINDS.some(x => x.k === k && !x.doc))]; };
 const kindsTxt = r => kindsOf(r).slice(1).map(k => '＋' + repKind({ kind: k }).label).join('');
 // 內容裡有哪些類型，依在報告上先出現的順序（報告原本的項目順序 rows ＞ 數值項目 ＞ 其他項目）
-const KIND_KW = [['gene', /基因|遺傳|HCM|PKD|MYBPC|DNA|GENE/i], ['physio', /理學|血壓|心電圖|ECG|EKG|收縮壓|舒張壓|SBP|DBP|心跳|心率|聽診|觸診/i],
+const KIND_KW = [['gene', /基因|遺傳|HCM|PKD|MYBPC|DNA|GENE/i], ['path', /細胞學|病理|切片|細針|FNA|組織學/i], ['eye', /眼壓|淚液|STT|螢光染色|眼底|裂隙燈/i], ['dental', /牙周|牙齒|齒吸收|牙結石/], ['physio', /理學|血壓|心電圖|ECG|EKG|收縮壓|舒張壓|SBP|DBP|心跳|心率|聽診|觸診/i],
   ['imaging', /X光|X-?RAY|超音波|ECHO|電腦斷層|\bCT\b|MRI|影像/i], ['urine', /尿|糞|USG|比重|寄生蟲/]];
 function guessKinds(r) {
   const items = ITEMS_NOW || DEFAULT_ITEMS, it = k => items.find(i => i.key === k);
@@ -353,7 +362,7 @@ function guessKinds(r) {
     if (seen.has(k)) return null; seen.add(k);
     const v = r.values?.[k]; if (k === 'WEIGHT' || v == null || dupBlank(v)) return null;
     const i = it(k);
-    if (['PROBNP', 'FTNI'].includes(k) || i?.group === '心臟') return isQualText(v) ? 'pcr' : 'heart';   // 快篩的 proBNP 陰性算快篩
+    if (['PROBNP', 'FTNI'].includes(k) || i?.group === '心臟') return isQualText(v) ? 'pcr' : 'blood';   // 快篩的 proBNP 陰性算快篩
     if (k === 'UPC') return 'urine';
     return i?.qual || isQualText(v) ? 'pcr' : 'blood';
   };
@@ -383,7 +392,7 @@ function kindMismatch(r) {
   const g = guessKind(r), k = r.kind || 'blood';
   if (!g || !g.strong || kindsOf(r).includes(g.k) || r.kindAck === g.k) return null;
   if (g.k === 'pcr' && isNumKind(k)) return g;
-  if (g.k === 'blood' && ['pcr', 'gene', 'imaging', 'physio'].includes(k)) return g;
+  if (g.k === 'blood' && ['pcr', 'gene', 'imaging', 'physio', 'path', 'eye', 'dental', 'ortho'].includes(k)) return g;
   if (g.k === 'gene' && k !== 'gene' && k !== 'other') return g;
   return null;
 }
@@ -1305,6 +1314,7 @@ async function histVals(k) {
   if (k === 'doctor') return pick((await E()).filter(x => x.type === 'visit').map(x => ({ v: x.doctor, d: x.date })));
   if (k === 'reason') return pick((await E()).filter(x => x.type === 'visit').map(x => ({ v: x.title, d: x.date })));
   if (k === 'repTitle') return pick((await R()).filter(x => x.kind !== 'doc').map(x => ({ v: x.title, d: x.date })));
+  if (k === 'imgType') return [...pick((await R()).filter(x => x.kind === 'imaging' && x.imgType).map(x => ({ v: x.imgType, d: x.date }))), ...IMG_TYPES];   // v542 影像種類：用過的＋預設
   if (k === 'kindName') return pick((await R()).filter(x => x.kind === 'other' && x.kindName).map(x => ({ v: x.kindName, d: x.date })));
   if (k === 'docTitle') return pick((await R()).filter(x => x.kind === 'doc').map(x => ({ v: x.title, d: x.date })));
   if (k === 'exName') return [...pick((await R()).flatMap(x => (x.extras || []).map(e => ({ v: e.name, d: x.date })))), ...(typeof PATHOGENS !== 'undefined' ? PATHOGENS.map(p => p.name) : [])];
