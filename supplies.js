@@ -522,7 +522,7 @@ function tagTotals(all, tagLow) {
     const fb = items.map(s => numOrNull(s.lowAt)).filter(v => v != null);
     const low = t in tagLow ? numOrNull(tagLow[t]) : fb.length ? Math.max(...fb) : null;
     const mixed = units.length > 1;
-    out[t] = { total, unit: units[0], mixed, low, isLow: !mixed && low != null && total <= low, n: items.length };
+    out[t] = { total, unit: mixed ? '' : units[0], mixed, low, isLow: low != null && total <= low, n: items.length };
   }
   return out;
 }
@@ -539,11 +539,11 @@ function brandTotals(all, brandLow) {
     const fb = items.map(s => numOrNull(s.lowAt)).filter(v => v != null);
     const low = k in brandLow ? numOrNull(brandLow[k]) : fb.length ? Math.max(...fb) : null;
     const mixed = units.length > 1;
-    out[k] = { total, unit: units[0], mixed, low, isLow: !mixed && low != null && total <= low, n: items.length, key: k, cat: c.k, name: String(items[0].brand).trim() + ' ' + c.label };
+    out[k] = { total, unit: mixed ? '' : units[0], mixed, low, isLow: low != null && total <= low, n: items.length, key: k, cat: c.k, name: String(items[0].brand).trim() + ' ' + c.label };
   }
   return out;
 }
-const lowMsg = (name, t) => `${name}合計剩 ${fmtNum(t.total)} ${t.unit}，該補貨`;
+const lowMsg = (name, t) => `${name}合計剩 ${fmtNum(t.total)}${t.unit ? ' ' + t.unit : ''}，該補貨`;   // v565 單位不一樣時只算數量、不寫單位（使用者：只要計算數量）
 // 警告一律用同一種小標籤（v159）：該補貨＝黃色＋警示圖示、快到期與過期＝紅色＋時鐘／警示（v162 快到期改紅色）
 const lowBadge = (name, t) => `<span class="badge warn">${icOf('warn', 'ic-s')} ${esc(lowMsg(name, t))}</span>`;
 function catTotals(all, catLow) {
@@ -556,7 +556,7 @@ function catTotals(all, catLow) {
     const fb = items.map(s => numOrNull(s.lowAt)).filter(v => v != null);
     const low = c.k in catLow ? numOrNull(catLow[c.k]) : fb.length ? Math.max(...fb) : null;
     const mixed = units.length > 1;
-    out[c.k] = { total, unit: units[0], mixed, low, isLow: !mixed && low != null && total <= low, n: items.length };
+    out[c.k] = { total, unit: mixed ? '' : units[0], mixed, low, isLow: low != null && total <= low, n: items.length };
   }
   return out;
 }
@@ -962,7 +962,7 @@ async function lowToast(s, { catLow, tagLow, brandLow } = {}) {
   const all = await dbAll('supplies');
   if (lowByOf(s) === 'cat') {
     const t = catTotals(all, catLow || await getCatLow())[s.cat];
-    if (t && t.isLow) toast(`${supplyCat(s.cat).label}合計剩 ${fmtNum(t.total)} ${t.unit}，該補貨`);
+    if (t && t.isLow) toast(`${supplyCat(s.cat).label}合計剩 ${fmtNum(t.total)}${t.unit ? ' ' + t.unit : ''}，該補貨`);
   }
   if (remTags(s).length) {
     const tt = tagTotals(all, tagLow || await getTagLow()), lows = remTags(s).filter(k => tt[k]?.isLow);
@@ -1118,7 +1118,7 @@ async function openCareDone(s, after) {
     if (useOwn) msg += `，備品剩 ${fmtNum(cur.stock)} ${cur.unit || ''}`;
     if (ck && used.length) {
       const t = catTotals(await dbAll('supplies'), catLow)[ck];
-      if (t && t.isLow) msg += `；${supplyCat(ck).label}合計剩 ${fmtNum(t.total)} ${t.unit}，該補貨`;
+      if (t && t.isLow) msg += `；${supplyCat(ck).label}合計剩 ${fmtNum(t.total)}${t.unit ? ' ' + t.unit : ''}，該補貨`;
       const after2 = await dbAll('supplies'), tt = tagTotals(after2, await getTagLow());
       [...new Set(used.flatMap(u => remTags(after2.find(x => x.id === u.id) || {})))].forEach(k => { if (tt[k]?.isLow) msg += '；' + lowMsg(k, tt[k]); });
       const bt = brandTotals(after2, await getBrandLow());
@@ -1229,6 +1229,17 @@ const applyLowDef = (s, d) => {
 // 共用：步進鈕、照片
 function wireForm(f, sync0) {
   const sync = () => { sync0(); updSums(f); };
+  // v565 使用對象一排選項「共用｜貓咪…」（使用者要求）：點共用＝所有貓咪共用；點貓咪可以多選，全部取消時回到共用
+  f.addEventListener('click', e => {
+    const b = e.target.closest('.whochips [data-who]'); if (!b) return;
+    const id = b.dataset.who, box = $$('input[name=catIds]', f);
+    if (!id) box.forEach(x => { x.checked = false; });
+    else { const x = box.find(x => x.value === id); if (x) x.checked = !x.checked; }
+    const some = box.some(x => x.checked);
+    f.elements.namedItem('catScope').value = some ? 'some' : 'all';
+    $$('.whochips [data-who]', f).forEach(c => c.classList.toggle('on', c.dataset.who ? !!box.find(x => x.value === c.dataset.who)?.checked : !some));
+    sync();
+  });
   f.addEventListener('input', sync); f.addEventListener('change', sync);
   $$('.fstep:not([data-b]) button', f).forEach(b => b.onclick = () => {
     const inp = b.parentElement.querySelector('input'), step = +b.parentElement.dataset.step;
@@ -1255,9 +1266,8 @@ const photoPick = (photo, icon, inner) => `<div class="supphoto">
 const catsNoteHTML = (s, cats) => {
   const ids = s.catIds || [], some = cats.length > 1 && ids.some(i => cats.some(c => c.id === i));
   return `${cats.length > 1 ? `<details class="card opt"><summary><span class="sumt">${ic('cat')} 使用對象</span><small id="sum-who"></small></summary>
-      <div class="scope"><label class="check"><input type="radio" name="catScope" value="all" ${some ? '' : 'checked'}> 所有貓咪共用</label>
-        <label class="check"><input type="radio" name="catScope" value="some" ${some ? 'checked' : ''}> 指定貓咪</label></div>
-      <div class="catpick" id="catpick">${cats.map(c => `<label class="check"><input type="checkbox" name="catIds" value="${c.id}" ${ids.includes(c.id) ? 'checked' : ''}> ${esc(c.name)}</label>`).join('')}</div>
+      <div class="chips whochips">${`<button type="button" class="chipbtn${some ? '' : ' on'}" data-who="">共用</button>` + cats.map(c => `<button type="button" class="chipbtn${some && ids.includes(c.id) ? ' on' : ''}" data-who="${esc(c.id)}">${esc(c.name)}</button>`).join('')}</div>
+      <input type="hidden" name="catScope" value="${some ? 'some' : 'all'}">${cats.map(c => `<input type="checkbox" name="catIds" value="${esc(c.id)}" hidden ${some && ids.includes(c.id) ? 'checked' : ''}>`).join('')}
     </details>` : ''}
     <details class="card opt"><summary><span class="sumt">${ic('note')} 備註</span><small id="sum-note"></small></summary>
       <textarea name="note" class="autogrow">${esc(s.note || '')}</textarea></details>`;
@@ -1282,8 +1292,7 @@ function updSums(f) {
     const ck = f.querySelector('input[name=cat]:checked')?.value, own = numOf(v('openDays')), cp = catOpenPeriod(ck);
     const p = own > 0 ? { n: own, u: v('openUnit') === 'm' ? 'm' : 'd' } : cp;
     const x = expCalc('', v('openedAt'), p), nOp = +(f.dataset.nop || 0), u = v('unit');
-    put('sum-exp', nOp > 1 ? `開封中 ${nOp} ${u}${x ? ` · 最早 ${sDate(x[0])} 前用完` : ''}` : x ? `開封後 ${sDate(x[0])} 前用完` : v('openedAt') ? `開封 ${sDate(v('openedAt'))}` : p ? `開封後 ${periodTxt(p)}` : '未設定');
-    $('#expcalc').innerHTML = x && nOp < 2 ? `開封後要在 <b>${sDate(x[0])}</b> 前用完（${dueTxt(x[0])}）` : '';
+    put('sum-exp', p ? `開封後 ${periodTxt(p)}` : '未設定');   // v565 只寫設定；「開封中 N 包 · 最早…」與下方藍色「開封後要在…前用完」拿掉（使用者要求）
     $$('#oplist .oprow', f).forEach(b => { const o = { d: b.dataset.d }, e = b.querySelector('.oprv'); if (e) e.textContent = !p ? `已開封 ${daysBetween(o.d, today()) + 1} 天` : (n => n < 0 ? `已超過 ${-n} 天` : n === 0 ? '今天要用完' : `剩下 ${n} 天`)(daysBetween(today(), periodEnd(o.d, p))); });
   }
   if ($('#sum-buy')) {
@@ -1292,10 +1301,9 @@ function updSums(f) {
     $('#unitp').textContent = price != null && qty > 0 ? fmtNum(Math.round(price / qty * 10) / 10) : '';   // v495 對齊 B：框＋元，算不出來留空白（使用者要求）
   }
   if ($('#sum-who')) {
-    const some = f.querySelector('input[name=catScope]:checked')?.value === 'some';
-    $('#catpick').hidden = !some;
-    const names = $$('input[name=catIds]:checked', f).map(i => i.parentElement.textContent.trim());
-    put('sum-who', some && names.length ? names.join('、') : '所有貓咪共用');
+    const some = f.elements.namedItem('catScope')?.value === 'some';
+    const names = $$('.whochips [data-who].on', f).filter(b => b.dataset.who).map(b => b.textContent.trim());
+    put('sum-who', some && names.length ? names.join('、') : '共用');
   }
   if ($('#sum-note')) { const n = v('note'); put('sum-note', n ? (n.length > 16 ? n.slice(0, 16) + '…' : n) : '無'); }
 }
@@ -1436,12 +1444,11 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     </div>
 
     <div class="flabel">其他設定</div>
-    <details class="card opt" id="optopen" ${canOpenCat(s.cat) || s.openedAt || s.openDays ? '' : 'hidden'}><summary><span class="sumt">${ic('calendar')} 開封效期</span><small id="sum-exp"></small></summary>
-      <input type="hidden" name="openedAt" value="${esc(s.openedAt || '')}"><div id="oplist"></div>
-      <button type="button" class="linkbtn opadd" id="opadd">${ic('plus')} 記錄開封</button>
-      <div class="frow"><span>開封後效期</span><span class="odset">${stepperHTML('openDays', odInit ? fmtNum(odInit.n) : '', '', { label: '開封後效期', fixed: 1 })}
+    <details class="card opt" id="optopen" ${canOpenCat(s.cat) || s.openedAt || s.openDays ? '' : 'hidden'}><summary><span class="sumt">${ic('calendar')} 開封效期</span><small id="sum-exp"></small><button type="button" class="flbtn" id="opadd">＋ 記錄開封</button></summary>
+      <input type="hidden" name="openedAt" value="${esc(s.openedAt || '')}">
+      <div class="frow odrow"><span>開封後效期</span><span class="odset">${stepperHTML('openDays', odInit ? fmtNum(odInit.n) : '', '', { label: '開封後效期', fixed: 1 })}
         <select name="openUnit" class="odunit" aria-label="單位"><option value="d">天</option><option value="m" ${odInit && odInit.u === 'm' ? 'selected' : ''}>個月</option></select></span></div>
-      <div class="preview" id="expcalc"></div>
+      <div id="oplist"></div>
     </details>
     <details class="card opt"><summary><span class="sumt">${ic('cart')} 購買資訊</span><small id="sum-buy"></small></summary>
       ${dateRow('購買日期', 'date', s.date)}
@@ -1518,11 +1525,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     const notes = [];
     if (by === 'tag' && !curTags.length) notes.push('請在上方「標籤」選一個或多個');
     else if (by === 'brand' && !bk) notes.push('請在上方填品牌');
-    const uWarn = (list, who) => { const units = new Set(list.map(x => (x.unit || supplyCat(x.cat).unit).trim())); units.add(unit || c.unit);
-      if (units.size > 1) notes.push(`${who}的單位不一致（${[...units].join('、')}），單位不同無法加總，請改成相同單位。`); };
-    if (by === 'brand' && bk) uWarn(all.filter(x => x.id !== s.id && brandOf(x) === bk), '同品牌商品');
-    if (by === 'tag') curTags.forEach(t => uWarn(all.filter(x => x.id !== s.id && remTags(x).includes(t)), `「${t}」的商品`));
-    if (by === 'cat') uWarn(all.filter(x => x.id !== s.id && catKeyOf(x) === c.k && !isCare(x) && lowByOf(x) === 'cat'), '同類商品');
+    // v565 拿掉「單位不一致」警告：合計只算數量，不管單位（使用者要求）
     note = notes.join('\n');
     $('#lownote').textContent = note;
     const okName = !!el('sup_item').value.trim(), okTag = by !== 'tag' || curTags.length > 0, okBrand = by !== 'brand' || !!bk;
@@ -1704,7 +1707,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     if (/^opn\d/.test(e.target.name)) o.note = e.target.value.trim();
   };
   $('#oplist').addEventListener('change', opEdit); $('#oplist').addEventListener('input', opEdit);
-  $('#opadd').onclick = () => { eOpens.push({ id: uid(), d: today(), note: '', isNew: 1 }); drawOpens(); f.dispatchEvent(new Event('input', { bubbles: true })); };
+  $('#opadd').onclick = ev => { ev.preventDefault(); ev.stopPropagation(); eOpens.push({ id: uid(), d: today(), note: '', isNew: 1 }); drawOpens(); f.dispatchEvent(new Event('input', { bubbles: true })); };
   drawOpens();
 
   const collect = () => {

@@ -3770,3 +3770,12 @@ details.opt > summary { flex-direction: row; align-items: center; padding-right:
 details.opt > summary small { margin-left: auto; text-align: right; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 details.opt > summary::after { top: 50%; margin-top: -6px; }
 details.opt[open] > summary::after { margin-top: -2px; }
+/* v565 開封效期統一成庫存卡片的樣子（使用者要求）：「＋ 記錄開封」在標題列右邊（展開時取代摘要文字），
+   開封後效期放第一列，每一包上面一條灰色粗帶，卡片下方不多留空白 */
+#optopen > summary #opadd { display: none; margin-left: auto; height: 24px; }
+#optopen[open] > summary #sum-exp { display: none; }
+#optopen[open] > summary #opadd { display: inline-flex; align-items: center; }
+#optopen[open] { padding-bottom: 4px; }
+#optopen .odrow { border-top: 0; }
+#optopen #oplist .opc, #optopen #oplist .opc + .opc { border-top: 6px solid var(--bg); margin: 0 -16px; padding: 0 16px; }
+#optopen > summary .flbtn { border: 0; background: none; padding: 0; color: var(--accent-ink); font: inherit; font-size: 14px; font-weight: 400; -webkit-text-stroke-width: 0; cursor: pointer; white-space: nowrap; }
