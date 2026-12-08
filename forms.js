@@ -384,7 +384,7 @@ function visitSummary(e) {
   const h = v.hist.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0];
   return h ? first(h.text) : '';
 }
-function visitNoteHTML(note, date, raw = true) {
+function visitNoteHTML(note, date) {
   const { info, secs } = parseVisitNote(note, date);
   const row = r => `<div class="vnrow${r.now ? ' now' : ''}">${r.d ? `<span class="vnd">${fmtDate(r.d)}${r.now ? ' <b>本次</b>' : ''}</span>` : ''}<div>${esc(r.txt)}</div></div>`;
   let h = info.length ? `<div class="vninfo">${info.map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('')}</div>` : '';
@@ -397,7 +397,7 @@ function visitNoteHTML(note, date, raw = true) {
     h += `<section class="vnsec">${x.title ? `<h4>${esc(x.title)}</h4>` : ''}${shown.map(row).join('')}
       ${older.length ? `<details class="vnold"><summary>${hasNow ? '先前的紀錄' : '更早的紀錄'} ${older.length} 筆</summary>${older.map(row).join('')}</details>` : ''}</section>`;
   }
-  return h + (raw ? `<details class="vnraw"><summary>顯示原始文字</summary><div class="evnote">${esc(note)}</div></details>` : '');
+  return h;   // v556 拿掉「顯示原始文字」（使用者同意：內容已經整理顯示在上面）
 }
 // 看診詳情的格子（v208）：本次看診、看診醫師、疾病史、其他內容
 function visitDetailHTML(e, kids = [], receipts = []) {
@@ -419,8 +419,7 @@ function visitDetailHTML(e, kids = [], receipts = []) {
       ${e.cost != null ? `<div class="bvtot"><span>總共</span><b>${fmtMoney(e.cost)}</b><span>元</span></div>` : ''}
       ${(e.billItems || []).map(b => `<div class="bvit"><span>${esc(b.name)}</span><b>${fmtMoney(b.amount)}</b><span>元</span></div>`).join('')}
       ${receipts.length ? `<div class="muted small bvrl">收據照片</div><div class="photos repph rcph">${receipts.map(p => attThumb(p)).join('')}</div>` : ''}</div>` : ''}
-    ${v.rest || !v.saved ? `<div class="card"><h3>其他內容</h3>${v.rest ? visitNoteHTML(v.rest, e.date, false) : none}
-      ${!v.saved && e.note ? `<details class="vnraw"><summary>顯示原始文字</summary><div class="evnote">${esc(e.note)}</div></details>` : ''}</div>` : ''}`;
+    ${v.rest || !v.saved ? `<div class="card"><h3>其他內容</h3>${v.rest ? visitNoteHTML(v.rest, e.date) : none}</div>` : ''}`;
 }
 
 /* ================= 事件詳情（看診、治療等，像報告一樣先看內容，按編輯才改） ================= */
