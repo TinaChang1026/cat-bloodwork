@@ -3749,3 +3749,5 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 #cycprev:empty { display: none; }
 .lowpick .lowset[data-for=tag] { border-top: 0; }
 .lowpick #tagthr > .frow { border-top: 1px solid var(--line); }
+/* v553 貓咪頁「編輯資料」：藍字、不加圖示（使用者） */
+.addcat#catedit { color: var(--accent-ink); }

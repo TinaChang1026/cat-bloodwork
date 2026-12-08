@@ -45,7 +45,7 @@ async function viewHome(q = new URLSearchParams()) {
   const srch = !editing && cats.length ? `<a class="srentry" href="#/search">${ic('search', 'ic-s')}<span>搜尋</span></a>` : '';   // v332 全 app 搜尋入口
   const top = editing ? '' : await draftBannerHTML() + dbxCard + alertCard;
   render(srch + top + (cards.length ? `<div class="catlist${editing ? ' editlist' : ''}">${cards.join('')}</div>` : `<div class="empty"><div class="big">${ic('cat')}</div>還沒有貓咪</div>`)
-    + (cards.length && !editing ? `<a class="addcat" href="#" id="catedit">${ic('pencil', 'ic-s')} 編輯資料</a>` : '') + `<a class="fab" href="#/cat/new">＋ 新增貓咪</a>`, { title: '貓咪', em: cards.length > 0 });
+    + (cards.length && !editing ? `<a class="addcat" href="#" id="catedit">編輯資料</a>` : '') + `<a class="fab" href="#/cat/new">＋ 新增貓咪</a>`, { title: '貓咪', em: cards.length > 0 });
   // v477 右上角＝設定（設定不在底部選單了）；編輯模式中照原本，右上角按鈕結束編輯
   if (!editing) {
     const ha = $('#hdact');
