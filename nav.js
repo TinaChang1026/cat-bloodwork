@@ -32,7 +32,7 @@ function catStripHTML(cats, cur, hrefOf, allowAll) {
 /* ================= 紀錄 ================= */
 // v150 全部紀錄（日常＋就醫＋檢查報告依時間）｜日常紀錄（快速紀錄的類型）｜醫療紀錄（檢查報告、就醫）｜分析
 // v321 全部｜日常｜異常｜醫療｜分析（頁面已叫「紀錄」，分頁不再重複「紀錄」）；醫療再分 檢查報告｜看診｜疫苗｜處置
-const REC_MAIN = [['all', '全部', 'all'], ['daily', '日常', 'daily'], ['abn', '異常', 'abn'], ['med', '醫療', 'visits'], ['docs', '文件', 'docs'], ['ana', '分析', 'charts']];   // v344 加文件
+const REC_MAIN = [['all', '全部', 'all'], ['daily', '日常', 'daily'], ['abn', '異常', 'abn'], ['med', '看診', 'visits'], ['docs', '文件', 'docs'], ['ana', '分析', 'charts']];   // v344 加文件
 const MED_SECS = ['reports', 'visits', 'vaccines', 'procs'];
 const secMain = s => MED_SECS.includes(s) ? 'med' : s === 'daily' ? 'daily' : s === 'abn' ? 'abn' : s === 'all' ? 'all' : s === 'docs' ? 'docs' : 'ana';
 function recURL(params) {

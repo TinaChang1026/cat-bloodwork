@@ -10,8 +10,8 @@ const SRCH_SYN = [
   ['嘔吐', '吐'], ['異常', '症狀'], ['疫苗', '預防針'], ['體重', '公斤', 'kg'], ['保健品', '營養品'], ['清潔', '洗'],
   ['acana', '愛肯拿'], ['orijen', '渴望'], ['ziwi', '巔峰'], ['royalcanin', '皇家'], ['hills', '希爾思'], ['purina', '普瑞納'],
 ];
-const SRCH_GROUPS = [['all', '全部'], ['cat', '貓咪'], ['daily', '日常'], ['abn', '異常'], ['med', '醫療'], ['doc', '文件'], ['sup', '庫存'], ['care', '提醒']];
-const SRCH_SECT = { cat: '貓咪', med: '醫療紀錄與檢查報告', doc: '文件', abn: '異常紀錄', daily: '日常紀錄', sup: '庫存', care: '提醒', set: '設定' };
+const SRCH_GROUPS = [['all', '全部'], ['cat', '貓咪'], ['daily', '日常'], ['abn', '異常'], ['med', '看診'], ['doc', '文件'], ['sup', '庫存'], ['care', '提醒']];
+const SRCH_SECT = { cat: '貓咪', med: '看診紀錄與檢查報告', doc: '文件', abn: '異常紀錄', daily: '日常紀錄', sup: '庫存', care: '提醒', set: '設定' };
 const SRCH_SET = [
   ['自動備份', '#/settings/backup', 'dropbox 備份 雲端'], ['還原資料', '#/restore', '備份 還原'], ['資料管理', '#/settings/data', '下載備份檔 匯出'], ['清除所有資料', '#/settings', '清除 刪除全部 重置'],
   ['通知', '#/settings/reminders', '提醒 行事曆 圖示數字'], ['顯示與外觀', '#/settings/display', '深色 淺色 文字大小'],

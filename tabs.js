@@ -174,7 +174,7 @@ function tabCharts(ctx, q) {
 // v325 日曆格子的分類（只用圓點，圖例只有這幾個）
 const evCalG = e => isAbnEvent(e) ? 'abn' : evGroup(e.type) === 'med' ? 'med' : 'daily';
 // v403 圖例用一樣長的短名稱 s（格子對齊），完整說明 label 留給設定頁
-const CAL_GROUPS = [{ k: 'abn', label: '異常', s: '異常紀錄' }, { k: 'med', label: '醫療（看診、檢查報告）', s: '看診報告' }, { k: 'plan', label: '預定（血檢、疫苗、點藥、定期事項）', s: '預定提醒' }, { k: 'daily', label: '日常紀錄', s: '日常紀錄' }, { k: 'item', label: '庫存增減', s: '庫存增減' }];
+const CAL_GROUPS = [{ k: 'abn', label: '異常', s: '異常紀錄' }, { k: 'med', label: '看診（看診紀錄、檢查報告）', s: '看診紀錄' }, { k: 'plan', label: '預定（血檢、疫苗、點藥、定期事項）', s: '預定提醒' }, { k: 'daily', label: '日常紀錄', s: '日常紀錄' }, { k: 'item', label: '庫存增減', s: '庫存增減' }];
 async function tabCalendar(ctx, q) {
   const id = ctx.cat.id, t = today();
   // v244 All：ctx.all＝所有貓咪，紀錄與預定都列出，每筆標出是哪隻貓

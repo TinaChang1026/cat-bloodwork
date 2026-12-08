@@ -52,7 +52,7 @@
 | `hospital.js` | 匯入醫院匯出的 PDF（`#/import`）：檢驗紀錄依日期拆成報告、門診病歷變成看診紀錄＋體重；直接讀 PDF 文字層，不用 OCR |
 | `docs.js` | 文件（v344）：紀錄 → 文件 `#/rec?sec=docs`、新增／查看編輯 `#/doc/new?cat=`、`#/doc/:id`；存成報告 kind `doc`（附件在 photos），`loadCat` 的 ctx.reports 不含文件（另有 ctx.docs），`gotoReport` 遇到文件轉到 `#/doc/:id`。在 search.js 之後載入 |
 | `brand.js` | App 圖示與名稱（v387）：第一次打開（沒有設定、手機上沒有貓咪資料）跳出「家裡是貓貓還是狗狗呢」選擇畫面 `openBrandSheet`，選圖示（貓貓／狗狗 `BRAND_ICONS`、自訂照片）與名稱（萌寵日記、貓咪日記、狗狗日記、自訂），存 localStorage `catlab-brand`（不備份）；`applyBrand` 改 title、apple-mobile-web-app-title、apple-touch-icon、manifest（data URL），並把選擇寫進網址 `?pet=&ic=&nm=`，主畫面 app 第一次打開時 `brandFromURL` 讀回來；app 裡顯示名稱用 `brandName()`。在 docs.js 之後、app.js 之前載入 |
-| `nav.js` | 導覽（v86）：紀錄頁 `viewRecords`（`#/rec?sec=reports|visits|daily|charts|weight&cat=`，v150 起：全部紀錄（預設）、日常紀錄、醫療紀錄＝報告｜看診（v213 只列看診）；v546 醫療只有一個列表：看診下面縮排列出這次的檢查報告，沒有看診的報告單獨一列，sec=reports 沒有 view 時也到這裡、分析＝血檢｜體重）、就醫列表 `viewVisits`、日曆頁 `viewCalendarPage`（`#/cal?cat=`）；上方貓咪頭像列 `catStripHTML`，目前的貓存 localStorage `catlab-cur`／`catlab-cur1`（`curCatOf`、`rememberCat`）。在 restore.js 之後載入 |
+| `nav.js` | 導覽（v86）：紀錄頁 `viewRecords`（`#/rec?sec=reports|visits|daily|charts|weight&cat=`，v150 起：全部紀錄（預設）、日常紀錄、醫療紀錄＝報告｜看診（v213 只列看診）；v546 醫療只有一個列表（v547 分頁名稱改成「看診」）：看診下面縮排列出這次的檢查報告，沒有看診的報告單獨一列，sec=reports 沒有 view 時也到這裡、分析＝血檢｜體重）、就醫列表 `viewVisits`、日曆頁 `viewCalendarPage`（`#/cal?cat=`）；上方貓咪頭像列 `catStripHTML`，目前的貓存 localStorage `catlab-cur`／`catlab-cur1`（`curCatOf`、`rememberCat`）。在 restore.js 之後載入 |
 | `app.js` | 啟動：Service Worker 註冊與更新提示、`route()`（必須是最後載入的檔案） |
 | `sw.js` | 快取優先、背景更新；辨識元件放獨立快取 `catlab-libs-v1`（改版不刪） |
 | `style.css` | 依版本往下附加的樣式；深色模式用 CSS 變數 |
