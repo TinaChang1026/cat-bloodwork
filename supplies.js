@@ -735,8 +735,8 @@ async function viewSupplies(q) {
   const [all, cats, catLow, tagLow, brandLow] = await Promise.all([dbAll('supplies'), dbAll('cats'), getCatLow(), getTagLow(), getBrandLow()]);
   const catsById = Object.fromEntries(cats.map(c => [c.id, c]));
   CARE_CATS = sortCats(cats);
-  const tab = q.get('tab') === 'care' ? 'care' : 'stock', showDone = q.get('done') === '1', forCat = q.get('cat') || '', forKind = q.get('k') || '', forBrand = q.get('b') || '', forSt = ['low', 'exp', 'open'].includes(q.get('f')) ? q.get('f') : '';
-  const url = ch => '#/supplies?' + new URLSearchParams(Object.entries({ tab, done: showDone ? '1' : '', cat: forCat, k: forKind, b: forBrand, f: forSt, ...ch }).filter(([, v]) => v && v !== 'stock')).toString();
+  const tab = q.get('tab') === 'care' ? 'care' : 'stock', forCat = q.get('cat') || '', forKind = q.get('k') || '', forBrand = q.get('b') || '', forSt = ['low', 'exp', 'open', 'done'].includes(q.get('f')) ? q.get('f') : (q.get('done') === '1' ? 'done' : ''), showDone = forSt === 'done';   // v557 已用完改成狀態選單的一項（使用者：只在選擇時出現），舊網址 done=1 當成已用完
+  const url = ch => '#/supplies?' + new URLSearchParams(Object.entries({ tab, cat: forCat, k: forKind, b: forBrand, f: forSt, ...ch }).filter(([, v]) => v && v !== 'stock')).toString();
   const mine = s => !forCat || (s.catIds || []).includes(forCat);   // v470 選了某隻貓時只列那隻貓的事項，不列共用的（使用者選 1）
   const stockAll = all.filter(s => !isCare(s)), careAll = all.filter(isCare);
   const totals = catTotals(all, catLow);
@@ -758,7 +758,7 @@ async function viewSupplies(q) {
   const isLowS = s => isDone(s) || supplyStatus(s).some(x => x.icon === 'warn') || lowByOf(s) === 'cat' && totals[catKeyOf(s)]?.isLow
     || remTags(s).some(t => ttot[t]?.isLow) || btot[brandOf(s)]?.isLow;
   const isExpS = s => supplyStatus(s).some(x => x.icon === 'clock' || x.icon === 'alert');
-  const okSt = s => !forSt || (forSt === 'low' ? isLowS(s) : forSt === 'open' ? !!s.openedAt && !isDone(s) : isExpS(s));
+  const okSt = s => !forSt || (forSt === 'done' ? isDone(s) : forSt === 'low' ? isLowS(s) : forSt === 'open' ? !!s.openedAt && !isDone(s) : isExpS(s));
   const bmap = new Map();
   stockAll.filter(s => (!forKind || catKeyOf(s) === forKind) && (showDone || !isDone(s))).forEach(s => {
     const k = brandKeyOf(s), b = bmap.get(k) || { n: 0, name: k === '-' ? '未填品牌' : String(s.brand).trim() }; b.n++; if (k !== '-' && b.name === b.name.toLowerCase() && String(s.brand).trim() !== b.name) b.name = String(s.brand).trim(); bmap.set(k, b);
@@ -766,14 +766,13 @@ async function viewSupplies(q) {
   if (forBrand && !bmap.has(forBrand)) bmap.set(forBrand, { n: 0, name: forBrand === '-' ? '未填品牌' : (stockAll.find(s => brandKeyOf(s) === forBrand)?.brand || forBrand) });
   const brands = [...bmap.entries()].sort((a, b) => (a[0] === '-') - (b[0] === '-') || a[1].name.localeCompare(b[1].name, 'zh-Hant'));
   // v528 使用者要求：狀態選單只列有資料的狀態（目前選的一定保留）；「全部」改「全部狀態」，和全部類別、全部品牌一致
-  const stOpts = [['low', '需補貨', isLowS], ['exp', '快過期', isExpS], ['open', '已開封', s => !!s.openedAt && !isDone(s)]].filter(([k, , f]) => k === forSt || stockAll.some(s => (showDone || !isDone(s)) && f(s)));
+  const stOpts = [['low', '需補貨', isLowS], ['exp', '快過期', isExpS], ['open', '已開封', s => !!s.openedAt && !isDone(s)], ['done', '已用完', isDone]].filter(([k, , f]) => k === forSt || stockAll.some(s => (k === 'done' || !isDone(s)) && f(s)));
   if (tab === 'stock' && stockAll.length) h += `<div class="filters supfilt">${fpill(kinds.find(([c]) => c.k === forKind)?.[0].label || '全部類別', `<select id="forKind" aria-label="類別"><option value="">全部類別</option>${kinds.map(([c, n]) => `<option value="${c.k}" ${c.k === forKind ? 'selected' : ''}>${esc(c.label)}（${n}）</option>`).join('')}</select>`, !!forKind)}
     ${fpill(bmap.get(forBrand)?.name || '全部品牌', `<select id="forBrand" aria-label="品牌"><option value="">全部品牌</option>${brands.map(([k, b]) => `<option value="${esc(k)}" ${k === forBrand ? 'selected' : ''}>${esc(b.name)}（${b.n}）</option>`).join('')}</select>`, !!forBrand)}
     ${stOpts.length ? fpill(stOpts.find(x => x[0] === forSt)?.[1] || '全部狀態', `<select id="forSt" aria-label="狀態"><option value="">全部狀態</option>${stOpts.map(([k, l]) => `<option value="${k}" ${k === forSt ? 'selected' : ''}>${l}</option>`).join('')}</select>`, !!forSt).replace('class="fpill', 'class="fpill fright') : ''}</div>`;
   if (tab === 'care' && cats.length > 1 && careAll.length) h += `<div class="filters supfilt">${fpill(cats.find(c => c.id === forCat)?.name || '全部貓咪', `<select id="forCat"><option value="">全部貓咪</option>${cats.map(c => `<option value="${c.id}" ${c.id === forCat ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`, !!forCat)}</div>`;
 
   if (tab === 'stock') {
-    const nDone = forSt ? 0 : stockAll.filter(s => isDone(s) && (!forKind || catKeyOf(s) === forKind) && okBrand(s)).length;
     // v173：不再顯示最上方的「標籤合計」卡（使用者要求只顯示各類別）；標籤合計不足時，物品卡片上有警告（v171）
     let groups = SUPPLY_CATS.filter(c => !forKind || c.k === forKind).map(c => {
       const items = stockAll.filter(s => catKeyOf(s) === c.k && okBrand(s) && okSt(s) && !isDone(s));   // v372 已用完的另外放最下面「已用完」一組
@@ -796,12 +795,11 @@ async function viewSupplies(q) {
         ${items.map(s => stockRow(s, catsById, ttot, btot)).join('') || `<div class="muted small" style="padding:12px 0">目前沒有庫存</div>`}</div>`;
     }).join('');
     // v372 已用完的物品歸成另外一組（使用者要求），放在各類別後面；依類別順序、名稱排列
-    const doneList = stockAll.filter(s => isDone(s) && (!forKind || catKeyOf(s) === forKind) && okBrand(s) && okSt(s) && (showDone || forSt === 'low'))
+    const doneList = stockAll.filter(s => isDone(s) && (!forKind || catKeyOf(s) === forKind) && okBrand(s) && forSt === 'done')
       .sort((a, b) => SUPPLY_CATS.findIndex(c => c.k === catKeyOf(a)) - SUPPLY_CATS.findIndex(c => c.k === catKeyOf(b)) || supName(a).localeCompare(supName(b), 'zh-Hant'));
     if (doneList.length) groups += `<div class="card slist sgcard sgrp sgdone"><div class="sghd"><span class="sgl"><span class="sgname">已用完</span></span><span class="sgcnt">共 ${doneList.length} 項</span></div>
         ${doneList.map(s => stockRow(s, catsById, ttot, btot)).join('')}</div>`;
     h += groups || `<div class="empty"><div class="big">${ic('box')}</div>${stockAll.length ? '沒有符合的紀錄' : '還沒有紀錄'}</div>`;
-    if (nDone) h += `<label class="check showdone"><input type="checkbox" id="done" ${showDone ? 'checked' : ''}> 顯示已用完（${nDone}）</label>`;
     if (totalSpent) h += `<p class="muted small" style="text-align:center">${year} 年已記錄的花費：$${fmtNum(totalSpent)}</p>`;
     // v463 編輯類別、編輯名稱搬到右上角設定按鈕的編輯模式
     h += `<a class="fab" href="#/supply/new">＋ 新增品項</a>`;
@@ -813,8 +811,7 @@ async function viewSupplies(q) {
   }
   render(h, { title: tab === 'care' ? '提醒' : '庫存', em: true });
 
-  $$('.suptabs [data-tab]').forEach(b => b.onclick = () => navReplace(url({ tab: b.dataset.tab, done: '' })));
-  $('#done') && ($('#done').onchange = e => navReplace(url({ done: e.target.checked ? '1' : '' })));
+  $$('.suptabs [data-tab]').forEach(b => b.onclick = () => navReplace(url({ tab: b.dataset.tab })));
   $('#forCat') && ($('#forCat').onchange = e => navReplace(url({ cat: e.target.value })));
   $('#forKind') && ($('#forKind').onchange = e => navReplace(url({ k: e.target.value })));
   $('#forBrand') && ($('#forBrand').onchange = e => navReplace(url({ b: e.target.value })));
