@@ -269,10 +269,14 @@ const REPORT_KINDS = [
   { k: 'other', label: '其他', icon: 'shapes', desc: '其他未分類檢驗報告' },
   { k: 'doc', label: '文件', icon: 'doc', desc: '收據、晶片登記、疫苗證明、保險、合約等', doc: true },   // v344 紀錄 → 文件（docs.js），不算檢查報告
 ];
+// v538 影像檢查報告可選的圖示（第一個是預設；報告沒有 kicon 就用預設）
+const IMG_ICONS = [{ k: 'lungscan', label: '預設' }, { k: 'imchest', label: '胸腔 X 光' }, { k: 'imlung', label: '肺' }, { k: 'imecho', label: '超音波' },
+  { k: 'imheart', label: '心臟超音波' }, { k: 'imheartecg', label: '心臟＋心電圖' }, { k: 'imhead', label: '頭部切面' }, { k: 'imct', label: 'CT' }, { k: 'immri', label: 'MRI' }, { k: 'imcross', label: '切面' }];
 const LAB_KINDS = () => REPORT_KINDS.filter(k => !k.doc);
 // v235 拿掉「特殊檢驗」：SDMA、fPL、T4、庫姆氏試驗都是血液檢查。舊資料的 kind 'special' 讀出來時當成 blood（db.js normRep），資料庫裡不改，下次儲存才寫成 blood
 const repKind = r => { const k = REPORT_KINDS.find(k => k.k === (r.kind || 'blood')) || REPORT_KINDS[0];
   // v538 報告類型「自訂」：存成 kind 'other'＋kindName（選填，舊資料沒有），畫面上的類型名稱用自訂的
+  if (k.k === 'imaging' && r.kicon && IMG_ICONS.some(x => x.k === r.kicon)) return { ...k, icon: r.kicon };   // v538 影像檢查自選圖示（選填欄位 kicon）
   return k.k === 'other' && r.kindName && String(r.kindName).trim() ? { ...k, label: String(r.kindName).trim() } : k; };
 // 報告名稱：自己填的標題優先；沒填時「類型（內容）」，內容由項目自動產生、不另外存（v224）
 const CHEM_G = ['腎臟', '肝膽', '蛋白質', '血糖血脂', '胰臟／肌肉'];

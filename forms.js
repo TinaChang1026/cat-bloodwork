@@ -431,6 +431,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   render(`<form id="f" class="rform">
     <label class="kindrow"><span>報告類型<small id="kinddesc">${esc(selK === 'auto' ? '辨識或填寫後，依內容自動決定類型' : repKind(r).desc || '')}</small></span><span class="kindsel"><select name="kind">${id ? '' : `<option value="auto" ${selK === 'auto' ? 'selected' : ''}>自動判斷（依報告內容）</option>`}${LAB_KINDS().map(k => `<option value="${k.k}" ${k.k === selK ? 'selected' : ''}>${k.label}</option>`).join('')}<option value="_custom" ${selK === '_custom' ? 'selected' : ''}>自訂</option></select>${ic('chev')}</span></label>
     <label class="kindrow knrow" id="knrow" ${selK === '_custom' ? '' : 'hidden'}><span>類型名稱</span><span class="kindsel"><input name="kindName" data-hist="kindName" maxlength="20" placeholder="例如：過敏原檢測" value="${esc(r.kindName || '')}"></span></label>
+    <div class="kicard" id="kicrow" ${selK === 'imaging' ? '' : 'hidden'}><div class="kichd">圖示</div><input type="hidden" name="kicon" value="${esc(r.kicon || 'lungscan')}"><div class="kicgrid">${IMG_ICONS.map(x => `<button type="button" class="kicb ${(r.kicon || 'lungscan') === x.k ? 'on' : ''}" data-kic="${x.k}" aria-label="${x.label}">${ic(x.k)}</button>`).join('')}</div></div>
     <div class="xkinds" id="xkinds" hidden></div>
     <section id="step1" ${id ? 'hidden' : ''}>
       <div id="draftbar"></div>
@@ -542,6 +543,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     const open = box.querySelector('details')?.open || false, sel = LAB_KINDS().filter(k => xk.has(k.k)).map(k => k.label);
     box.innerHTML = `<details ${open ? 'open' : ''}><summary><span>附加類型</span><em>${sel.length ? esc(sel.join('、')) : '無'}</em>${ic('chev')}</summary><div class="chips">${LAB_KINDS().filter(k => k.k !== v).map(k => `<button type="button" class="chipbtn ${xk.has(k.k) ? 'on' : ''}" data-xk="${k.k}">${k.label}</button>`).join('')}</div></details>`;
   };
+  $('#kicrow').onclick = ev => { const b = ev.target.closest('[data-kic]'); if (!b) return; $('input[name=kicon]').value = b.dataset.kic; $$('#kicrow .kicb').forEach(x => x.classList.toggle('on', x === b)); window._formDirty = true; saveDraft(); };
   $('#xkinds').onclick = ev => { const b = ev.target.closest('[data-xk]'); if (!b) return; const k = b.dataset.xk; xk.has(k) ? xk.delete(k) : xk.add(k); window._formDirty = true; drawXk(); updGuess(); };
   drawXk();
   const updGuess = () => {
@@ -558,7 +560,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     }
     const n = blood(); if (n !== lastNum) { lastNum = n; placeExtras(); }
   };
-  const onKind = () => { const cu = $('select[name=kind]').value === '_custom'; $('#knrow').hidden = !cu; drawXk(); placeExtras(); lastNum = null; updGuess(); };
+  const onKind = () => { const cu = $('select[name=kind]').value === '_custom'; $('#knrow').hidden = !cu; $('#kicrow').hidden = selKind() !== 'imaging'; drawXk(); placeExtras(); lastNum = null; updGuess(); };
   $('#f').addEventListener('input', updGuess); $('#f').addEventListener('change', ev => { if (ev.target.name !== 'kind') updGuess(); });
   $('select[name=kind]').onchange = () => {
     kindTouched = true; onKind();
@@ -936,7 +938,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   let dirty = false, draftTimer = 0;
   const collectDraft = () => ({
     catId: r.catId, id: r.id, at: Date.now(),
-    kind: $('select[name=kind]').value, kindName: $('input[name=kindName]').value, date: $('input[name=date]').value, clinic: $('input[name=rep_lab]').value,
+    kind: $('select[name=kind]').value, kindName: $('input[name=kindName]').value, kicon: $('input[name=kicon]').value, date: $('input[name=date]').value, clinic: $('input[name=rep_lab]').value,
     title: $('input[name=title]').value, note: $('textarea[name=note]').value,
     rows: $$('.irow').filter(row => $('.val', row).value.trim() || row.dataset.rtouched).map(row => ({
       k: row.dataset.key, v: $('.val', row).value, lo: $('.lo', row).value, hi: $('.hi', row).value,
@@ -982,6 +984,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     await freshP;
     if (!kindTouched && !q.get('kind') && (d.kind === '_custom' || REPORT_KINDS.some(k => k.k === d.kind))) $('select[name=kind]').value = d.kind;
     if (d.kindName) $('input[name=kindName]').value = d.kindName;
+    if (d.kicon) { $('input[name=kicon]').value = d.kicon; $$('#kicrow .kicb').forEach(x => x.classList.toggle('on', x.dataset.kic === d.kicon)); }
     onKind();
     $('input[name=date]').value = d.date || r.date; $('input[name=rep_lab]').value = d.clinic || '';
     $('input[name=title]').value = d.title || ''; $('textarea[name=note]').value = d.note || '';
@@ -1075,6 +1078,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       if (r.kind !== 'other') delete r.kindName; $('select[name=kind]').value = r.kind === 'other' && r.kindName ? '_custom' : r.kind; onKind(); xk.clear(); (r.extraKinds || []).forEach(k => xk.add(k)); drawXk();
     }
     if (r.extraKinds) { r.extraKinds = kindsOf(r).slice(1); if (!r.extraKinds.length) delete r.extraKinds; }
+    { const kc = fd.get('kicon'); if (r.kind === 'imaging' && kc && kc !== 'lungscan') r.kicon = kc; else delete r.kicon; }   // v538 影像檢查自選圖示
     if (!hasData(r) && !hasFile && !await askConfirm('沒有填任何內容，也沒有附檔，仍要儲存嗎？', { ok: '確認儲存' })) return;
     if (dateNeedsCheck && !await askConfirm(`沒有從報告讀到檢驗日期，目前是 ${fmtDate(r.date)}。\n日期正確嗎？`, { ok: '確認無誤', cancel: '取消' })) { $('input[name=date]').focus(); return; }
     if (review.size && !await askConfirm(`還有 ${review.size} 項待核對，確定要儲存嗎？`, { ok: '確認儲存' })) { window.scrollTo(0, 0); return; }
