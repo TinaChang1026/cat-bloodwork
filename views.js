@@ -11,7 +11,7 @@ async function viewHome(q = new URLSearchParams()) {
   for (const c of cats) {
     const ctx = await loadCat(c.id);
     const w = ctx.events.filter(e => e.type === 'weight' && e.value != null && !isNaN(+e.value)).pop();
-    const sub = [c.breed, ageTxt(c.birthday)].filter(Boolean).join(' · ');
+    const sub = [c.breed, catAge(c)].filter(Boolean).join(' · ');
     // 首頁只放基本資料：照片、名字、性別、品種・年齡、最新體重（日期在貓咪頁的體重分頁）
     // 編輯模式不用連結：iPhone 長按連結會跳出網址預覽（會看到網站網址），改成一般區塊、點了再換頁
     cards.push(`${editing ? `<div class="catrow editing" role="button" tabindex="0" data-id="${c.id}" data-href="#/cat/${c.id}/edit?from=home">${cats.length > 1 ? `<span class="grip" aria-hidden="true">${ic('grip')}</span>` : ''}` : `<a class="catrow" href="${catURL(c.id)}">`}${avatarHTML(c, 64, true)}<div class="cr-main">
@@ -77,7 +77,8 @@ async function viewCatForm(id, q = new URLSearchParams()) {
       <button type="button" class="btn sm tint" id="avx">移除照片</button></div></div>
     <div class="w small" id="avbad" hidden></div>
     <label class="field"><span>名&#8203;字 *</span><input name="pet_nm" required value="${esc(c.name)}" autocomplete="off" autocorrect="off" spellcheck="false"></label>
-    <label class="field"><span>生日</span><input name="birthday" type="date" value="${esc(c.birthday)}"></label>
+    <div class="field"><span>生日</span><div class="bdrow">${(([y, m, d]) => `<input name="bdY" inputmode="numeric" maxlength="4" aria-label="出生年" autocomplete="off" value="${esc(y || '')}"><span class="bdunit">年</span><input name="bdM" inputmode="numeric" maxlength="2" aria-label="出生月" autocomplete="off" value="${esc(m ? String(+m) : '')}"><span class="bdunit">月</span><input name="bdD" inputmode="numeric" maxlength="2" aria-label="出生日" autocomplete="off" value="${esc(d ? String(+d) : '')}"><span class="bdunit">日</span>`)(bdPrec(c.birthday) ? c.birthday.split('-') : [])}<button type="button" class="gclr" id="bdclr" tabindex="-1">清除</button></div>
+      <label class="check bdest"><input type="checkbox" name="bdEst" ${c.birthdayEst ? 'checked' : ''}> 預估（流浪貓、不確定）</label></div>
     <div class="field"><span>性別</span>${pillsHTML('gender', [['公', '公'], ['母', '母'], ['unk', '不確定'], ['other', '其他']], sx0.g)}
       <input name="sexTxt" class="othtxt" autocomplete="off" placeholder="請輸入性別" value="${esc(c.sexTxt || '')}" ${sx0.g === 'other' ? '' : 'hidden'}></div>
     <div class="field"><span>結紮</span>${pillsHTML('neut', [['yes', '已結紮'], ['no', '未結紮'], ['unk', '不確定'], ['other', '其他']], sx0.n)}
@@ -204,10 +205,23 @@ async function viewCatForm(id, q = new URLSearchParams()) {
       : await openPhotoCropper(photo, null, '這張大頭照是舊版存的，只保留了裁切後的範圍。想看完整照片重新調整，請按「選擇大頭照」再選一次原照片。').catch(() => null);
     if (out) { photo = out.blob; if (photoSrc) photoCrop = out.crop; drawAv(); }
   };
+  $('#bdclr').onclick = () => { ['bdY', 'bdM', 'bdD'].forEach(n => { $(`[name=${n}]`).value = ''; }); $('[name=bdEst]').checked = false; };   // v540 生日的清除：年月日一起清
   $('#avx').onclick = () => { photo = photoSrc = photoCrop = null; drawAv(); };
   $('#f').onsubmit = async e => {
     e.preventDefault();
     const fd = new FormData(e.target);
+    // v540 生日：年｜月｜日三格，可以只填年或年月
+    { const t = k => String(fd.get(k) || '').replace(/[^\d]/g, ''), y = t('bdY'), m = t('bdM'), d = t('bdD'), ty = new Date().getFullYear();
+      const bad = msg => { toast(msg); $('input[name=bdY]').focus(); return true; };
+      if (!y && (m || d)) { if (bad('請填出生年')) return; }
+      if (y && (y.length !== 4 || +y < 1980 || +y > ty)) { if (bad('出生年請填 4 位數，例如 2023')) return; }
+      if (d && !m) { if (bad('有填日期時請也填月份')) return; }
+      if (m && (+m < 1 || +m > 12)) { if (bad('月份請填 1 到 12')) return; }
+      if (d && (+d < 1 || +d > new Date(+y, +m, 0).getDate())) { if (bad(`${+m} 月沒有 ${+d} 日`)) return; }
+      const bd = !y ? '' : !m ? y : `${y}-${m.padStart(2, '0')}` + (d ? `-${d.padStart(2, '0')}` : '');
+      if (bd && bdFull(bd) > today() && bdPrec(bd) === 'd') { if (bad('生日不能是未來的日期')) return; }
+      fd.set('birthday', bd);
+      if (bd && fd.get('bdEst')) c.birthdayEst = true; else delete c.birthdayEst; }
     for (const k of ['name', 'birthday', 'breed', 'note', 'recheckMonths', 'checkupMonths', 'chip']) c[k] = String(fd.get(k === 'name' ? 'pet_nm' : k) || '').trim();   // v180：欄位不叫 name，iPhone 才不會跳出自動填寫聯絡人
     const g = String(fd.get('gender') || ''), n = String(fd.get('neut') || '');
     const gt = String(fd.get('sexTxt') || '').trim(), nt = String(fd.get('neutTxt') || '').trim();
@@ -253,7 +267,7 @@ async function viewCat(id, q) {
     `<a href="${catURL(o.id, { tab })}" class="${o.id === id ? 'on' : ''}">${avatarHTML(o, 44)}<span>${esc(o.name)}</span></a>`).join('')}</nav>` : '';
   // 上方一行摘要，點了進「基本資料」（名字、生日、性別、結紮、品種、晶片…）
   const head = strip + `<a class="cathead infolink" href="#/cat/${c.id}/info">${allCats.length > 1 ? '' : avatarHTML(c, 44)}
-      <div style="flex:1;min-width:0"><div class="muted ell">${[sexLine(c), ageTxt(c.birthday), c.breed].filter(Boolean).map(esc).join(' · ') || '還沒填基本資料'}</div></div>
+      <div style="flex:1;min-width:0"><div class="muted ell">${[sexLine(c), catAge(c), c.breed].filter(Boolean).map(esc).join(' · ') || '還沒填基本資料'}</div></div>
       <span class="infomore">基本資料 ›</span></a>
     `;
   const body = await tabOverview(ctx, q);
@@ -291,7 +305,7 @@ async function viewCatInfo(id) {
   const sec = (t, rows) => rows.trim() ? `<div class="sethd">${t}</div><div class="setlist">${rows}</div>` : '';
   const chevR = ic('chevr', 'ic-s');
   const rm = String(c.recheckMonths || '');
-  const bd = c.birthday ? `${fmtDate(c.birthday)}${ageTxt(c.birthday) ? `（${ageTxt(c.birthday)}）` : ''}` : '';
+  const bd = bdPrec(c.birthday) ? `${bdTxt(c)}${catAge(c) ? `（${catAge(c)}）` : ''}` : '';
   const rems = remsOf(c);
   render(`<div class="catinfo"><div class="infohero">${avatarHTML(c, 96)}<b>${esc(c.name)}</b></div>
     ${sec('基本資料', kv('生日', bd) + kv('性別', sxo.gl) + kv('結紮', sxo.nl) + kv('品種', c.breed))}
@@ -671,7 +685,8 @@ const PED_FILL = [['pedOrg', '登記協會'], ['pedNo', '證明號碼'], ['pedNa
   ['pedBreeder', '繁殖者／貓舍'], ['pedDate', '登記日期'], ['birthday', '生日'], ['gender', '性別'], ['neut', '結紮'], ['breed', '品種'], ['chip', '晶片號碼']];
 // 列出讀到的資料：表單空白或相同的預先勾選，和表單不同的不勾（顯示目前的值），按「填入」才改表單（還要按儲存才會存）
 function openPedFill(found, f) {
-  const cur = k => k === 'gender' || k === 'neut' ? (f.querySelector(`input[name=${k}]:checked`)?.value || '') : String(f.elements.namedItem(k)?.value || '').trim();
+  const bdCur = () => { const g = n => String(f.elements.namedItem(n)?.value || '').trim(), y = g('bdY'), m = g('bdM'), d = g('bdD'); return !y ? '' : !m ? y : `${y}-${m.padStart(2, '0')}` + (d ? `-${d.padStart(2, '0')}` : ''); };   // v540 生日是三格
+  const cur = k => k === 'birthday' ? bdCur() : k === 'gender' || k === 'neut' ? (f.querySelector(`input[name=${k}]:checked`)?.value || '') : String(f.elements.namedItem(k)?.value || '').trim();
   const show = (k, v) => !v ? '' : k === 'pedDate' || k === 'birthday' ? fmtDate(v) : k === 'neut' ? (v === 'yes' ? '已結紮' : '未結紮') : v;
   const rows = PED_FILL.filter(([k]) => found[k]);
   const ov = document.createElement('div');
@@ -701,6 +716,8 @@ function openPedFill(found, f) {
         if (r && !r.disabled) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }
       } else if (k === 'pedOrg') {
         const s = f.elements.namedItem('pedOrg'); s.value = [...s.options].some(o => o.value === v) ? v : '其他';
+      } else if (k === 'birthday') {
+        const [y, m, d] = String(v).split('-'); [['bdY', y], ['bdM', m], ['bdD', d]].forEach(([n, x]) => { const el = f.elements.namedItem(n); if (el) el.value = x ? String(n === 'bdY' ? x : +x) : ''; });
       } else {
         const el = f.elements.namedItem(k); if (!el) continue;
         el.value = v; el.dispatchEvent(new Event('input', { bubbles: true }));

@@ -17,8 +17,15 @@ async function saveWeightUnit(u) {
 const wFmt = (kg, u) => W_UNITS[u].from(+kg).toFixed(W_UNITS[u].dp);
 
 // 指定日期時的年齡：1 歲 4 個月；未滿一歲顯示到天
-function ageAt(bd, date) {
-  if (!bd || !date || date < bd) return '';
+function ageAt(bd, date, est) {
+  const p = bdPrec(bd); if (!p || !date) return '';
+  const f = bdFull(bd); if (date < f) return '';
+  if (p !== 'd' || est) {   // v540 生日只有年／年月或預估：只講到月（只有年只講到歲），前面加「約」
+    const [a, b] = [f, date].map(x => x.split('-').map(Number)); let mo = (b[0] - a[0]) * 12 + b[1] - a[1]; if (b[2] < a[2]) mo--;
+    const yy = Math.floor(mo / 12), mm = mo % 12;
+    if (p === 'y') return yy ? `約 ${yy} 歲` : '未滿 1 歲';
+    return '約 ' + (yy ? `${yy} 歲${mm ? ` ${mm} 個月` : ''}` : `${mm} 個月`);
+  }
   const [y1, m1, d1] = bd.split('-').map(Number), [y2, m2, d2] = date.split('-').map(Number);
   let months = (y2 - y1) * 12 + (m2 - m1), days = d2 - d1;
   if (days < 0) { months--; days += new Date(Date.UTC(y2, m2 - 1, 0)).getUTCDate(); }
@@ -54,7 +61,7 @@ async function tabWeight(ctx, q) {
     const pc = f => { if (!f) return '<b>—</b>'; const v = pct(last.value, f.value);
       return `<b class="${v <= -5 ? 'wdrop' : ''}">${sign(v)} ${Math.abs(v).toFixed(1)}%</b>`; };
     summary = `<div class="card wsum">
-      <div class="muted small">${fmtDate(last.date)}${ageAt(ctx.cat.birthday, last.date) ? ` · ${ageAt(ctx.cat.birthday, last.date)}` : ''}</div>
+      <div class="muted small">${fmtDate(last.date)}${ageAt(ctx.cat.birthday, last.date, ctx.cat.birthdayEst) ? ` · ${ageAt(ctx.cat.birthday, last.date, ctx.cat.birthdayEst)}` : ''}</div>
       <div class="wbig">${wFmt(last.value, u)}<span>${U.label}</span></div>
       <div class="wstats">
         <div><span class="muted small">比上次</span><b>${d1 == null ? '—' : `${sign(d1)} ${W_UNITS[u].from(Math.abs(d1)).toFixed(U.dp)} ${U.label}`}</b></div>
@@ -74,7 +81,7 @@ async function tabWeight(ctx, q) {
     return `<button type="button" class="wrow" data-id="${e.id}">
       <div><div class="wval">${wFmt(e.value, u)}<small>${U.label}</small></div>
         <div class="muted small">${fmtDate(e.date)}${e.temp ? ` · 體溫 ${e.temp} °C` : ''}${e.note ? ` · ${esc(e.note)}` : ''}</div></div>
-      <div class="wright">${ageAt(ctx.cat.birthday, e.date) ? `<span class="agepill">${ageAt(ctx.cat.birthday, e.date)}</span>` : ''}
+      <div class="wright">${ageAt(ctx.cat.birthday, e.date, ctx.cat.birthdayEst) ? `<span class="agepill">${ageAt(ctx.cat.birthday, e.date, ctx.cat.birthdayEst)}</span>` : ''}
         ${d != null ? `<span class="muted small">${d > 0 ? '↑' : d < 0 ? '↓' : '＝'} ${W_UNITS[u].from(Math.abs(d)).toFixed(U.dp)}</span>` : ''}</div>
     </button>`;
   }).join('');

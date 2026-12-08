@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v539';
+const APP_VER = 'v540';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -113,14 +113,27 @@ function sexOf(c) {
 }
 // 列表上的一行（「公 · 已結紮」）；不確定要寫清楚是哪一項
 const sexLine = c => { const x = sexOf(c); return [x.g === 'unk' ? '性別不確定' : x.gl, x.n === 'unk' ? '結紮不確定' : x.nl].filter(Boolean).join(' · '); };
-function ageTxt(bd) {
-  if (!bd) return '';
-  const b = new Date(bd), n = new Date();
-  let m = (n.getFullYear() - b.getFullYear()) * 12 + n.getMonth() - b.getMonth();
-  if (n.getDate() < b.getDate()) m--;
+// v540 生日可以只填年（'2023'）或年月（'2023-05'）（使用者：流浪貓只能預估），另有選填欄位 birthdayEst（預估）。舊資料都是完整日期
+const bdPrec = bd => /^\d{4}-\d\d-\d\d$/.test(bd || '') ? 'd' : /^\d{4}-\d\d$/.test(bd || '') ? 'm' : /^\d{4}$/.test(bd || '') ? 'y' : '';
+// 算年齡用的日期：只有年當成 7 月 1 日、只有年月當成 15 日（只用來算，顯示時只到年或月）
+const bdFull = bd => { const p = bdPrec(bd); return p === 'd' ? bd : p === 'm' ? bd + '-15' : p === 'y' ? bd + '-07-01' : ''; };
+const bdApprox = c => !!c && (bdPrec(c.birthday) === 'y' || bdPrec(c.birthday) === 'm' || !!c.birthdayEst);
+function ageTxt(bd, est) {
+  const p = bdPrec(bd); if (!p) return '';
+  const [by, bm, bdd] = bdFull(bd).split('-').map(Number), n = new Date();
+  let m = (n.getFullYear() - by) * 12 + n.getMonth() + 1 - bm;
+  if (n.getDate() < bdd) m--;
   if (m < 0) return '';
-  const y = Math.floor(m / 12); m %= 12;
-  return y ? `${y} 歲${m ? ` ${m} 個月` : ''}` : `${m} 個月`;
+  const y = Math.floor(m / 12), pre = p !== 'd' || est ? '約 ' : ''; m %= 12;
+  if (p === 'y') return y ? `約 ${y} 歲` : '未滿 1 歲';   // 只有年：只講到歲
+  return pre + (y ? `${y} 歲${m ? ` ${m} 個月` : ''}` : `${m} 個月`);
+}
+const catAge = c => c ? ageTxt(c.birthday, c.birthdayEst) : '';
+// 生日的顯示：完整日期用 fmtDate；只有年月「2023 年 5 月」；只有年「2023 年」；不是完整日期或勾了預估時前面加「約」
+function bdTxt(c) {
+  const bd = c && c.birthday, p = bdPrec(bd); if (!p) return '';
+  const t = p === 'd' ? fmtDate(bd) : p === 'm' ? `${+bd.slice(0, 4)} 年 ${+bd.slice(5, 7)} 月` : `${bd} 年`;
+  return (bdApprox(c) ? '約 ' : '') + t;
 }
 // 外觀設定（v196，index.html applyTheme）：'light'｜'dark'｜''（自動）
 const curTheme = () => { try { const t = localStorage.getItem('catlab-theme'); return t === 'light' || t === 'dark' ? t : ''; } catch { return ''; } };

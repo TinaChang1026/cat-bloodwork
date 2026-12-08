@@ -45,7 +45,7 @@ async function srIndex() {
   // 各儀器報告上的中文名（例如 HCT＝血容比＝血球容積比），讓不同寫法都找得到
   const zhAlt = {};
   Object.values(typeof REP_TPLS === 'object' ? REP_TPLS : {}).forEach(t => (t.rows || []).forEach(([code, k, zh]) => { if (k && zh) (zhAlt[k] = zhAlt[k] || new Set()).add(zh); }));
-  cats.forEach(c => out.push({ g: 'cat', cat: c.id, icon: avatarHTML(c, 40), title: c.name, sub: [c.breed, ageTxt(c.birthday)].filter(Boolean).join(' · '), href: `#/cat/${c.id}/info`,
+  cats.forEach(c => out.push({ g: 'cat', cat: c.id, icon: avatarHTML(c, 40), title: c.name, sub: [c.breed, catAge(c)].filter(Boolean).join(' · '), href: `#/cat/${c.id}/info`,
     f: [['名字', c.name], ['品種', c.breed], ['晶片號碼', c.chip], ['備註', c.note], ['血統證明', [c.pedName, c.pedNo, c.pedOrg].filter(Boolean).join(' ')], ['自訂提醒', remsOf(c).map(r => r.name).join(' ')]] }));
   events.forEach(e => {
     const t = evType(e.type), med = ['visit', 'vaccine', 'proc'].includes(e.type);

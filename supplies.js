@@ -492,6 +492,11 @@ const expTag = exp => {
 async function getCatLow() { return (await dbGet('kv', 'supCatLow')) || {}; }
 // 標籤（v151）：kv supTags（字串陣列，沒有就用預設）、門檻 kv supTagLow { 標籤: 數字或 null }。標籤沒有圖案
 const DEF_TAGS = ['豆腐砂', '礦砂', '木薯砂', '台罐', '德罐', '紐西蘭罐', '幼貓飼料', '幼貓罐頭', '牙刷', '罐頭勺', '牙膏', '心臟保健品', '魚油'];
+// v540 標籤跟著類別顯示（使用者：這些標籤要根據不同的類別顯示）：預設標籤有固定的類別；其他標籤看「哪些類別的物品用過」，
+// 都沒人用過的新標籤每個類別都顯示。不另外存資料（舊資料、備份都不用改）
+const DEF_TAG_CAT = { 豆腐砂: ['litter'], 礦砂: ['litter'], 木薯砂: ['litter'], 台罐: ['can'], 德罐: ['can'], 紐西蘭罐: ['can'], 幼貓飼料: ['dry'], 幼貓罐頭: ['can'],
+  牙刷: ['goods'], 罐頭勺: ['goods'], 牙膏: ['goods'], 心臟保健品: ['supplement'], 魚油: ['supplement'] };
+const tagCatsOf = (t, all) => new Set([...(DEF_TAG_CAT[t] || []), ...all.filter(x => !isCare(x) && tagsOf(x).includes(t)).map(catKeyOf)]);
 async function getTags() { const v = await dbGet('kv', 'supTags'); return Array.isArray(v) ? v.filter(x => typeof x === 'string' && x.trim()) : DEF_TAGS.slice(); }
 async function getTagLow() { return (await dbGet('kv', 'supTagLow')) || {}; }
 // v159：每個物品都可以有標籤（可多選，選填欄位 tags）；v151 的舊資料只有 tag（單一、只在依標籤提醒時）
@@ -1549,7 +1554,9 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   };
   // 標籤：點一下選、再點取消（可多選），「＋ 新增」加自己的；改名、刪除在「管理」頁
   function tagUI() {
-    $('#tagpick').innerHTML = tags.map(t => `<button type="button" class="tagbtn emchip ${curTags.includes(t) ? 'on' : ''}" data-t="${esc(t)}" data-emi="tag">${esc(t)}</button>`).join('')
+    const k = f.querySelector('input[name=cat]:checked')?.value;
+    const shown = tags.filter(t => curTags.includes(t) || (cs => !cs.size || cs.has(k))(tagCatsOf(t, all.filter(x => x.id !== s.id))));   // 已選的一定顯示
+    $('#tagpick').innerHTML = shown.map(t => `<button type="button" class="tagbtn emchip ${curTags.includes(t) ? 'on' : ''}" data-t="${esc(t)}" data-emi="tag">${esc(t)}</button>`).join('')
       + `<button type="button" class="tagbtn add" data-add>＋ 新增</button>`;
   }
   // 依標籤提醒：每個選到的標籤一個門檻
@@ -1617,6 +1624,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   el('openDays').addEventListener('input', () => { odTouched = true; }); el('openUnit').addEventListener('change', () => { odTouched = true; });
   $$('#optopen .fstep button', f).forEach(b => b.addEventListener('click', () => { odTouched = true; }));
   $$('.fstep button', f).forEach(b => b.addEventListener('click', () => { const n = b.closest('.fstep').querySelector('input').name; if (n === 'catLow') catLowTouched = true; if (n === 'brandLow') brandLowTouched = true; }));
+  f.addEventListener('change', e => { if (e.target.name === 'cat') tagUI(); });   // v540 換類別時標籤跟著換
   f.addEventListener('change', e => { const r = e.target; if (r.name !== 'cat') return;
     const c = supplyCat(r.value), d = catDef(c.k), pd = catDef(prevCat.k);
     $('#optopen').hidden = !canOpenCat(c.k) && !el('openedAt').value && !(numOf(s.openDays) > 0);
