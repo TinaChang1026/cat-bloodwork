@@ -93,6 +93,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     rentSync(box); return box.lastElementChild;
   };
   (e.billItems || []).forEach(b => addBill(b.name || '', b.amount != null ? fmtMoney(b.amount) : ''));
+  rentSync($('#bitems'));   // v571 沒有明細時藏起來（原本新增看診會多一條灰帶）
   $('#bitems').addEventListener('input', ev => { if (ev.target.closest('.ba') && bHasAmt()) bTot.value = fmtMoney(bSum()); });   // 自動加總
   $('#bitems').addEventListener('click', async ev => {
     const x = ev.target.closest('.rent-del'); if (!x) return;
