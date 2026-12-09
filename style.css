@@ -3873,3 +3873,5 @@ details.card.expick { margin-top: 0; }
 .scsheet .scg { grid-template-columns: minmax(0, 1fr) 220px; column-gap: 0; }
 .scsheet .scg > .scl { min-width: 0; padding-right: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .scsheet #scod:not([hidden]) { grid-template-columns: minmax(0, 1fr) 148px 72px; column-gap: 0; }
+/* v571 列表的標題與說明小字一律一行，太長用「…」（使用者：換行會影響排版） */
+.settx > b, .settx > small { display: block; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
