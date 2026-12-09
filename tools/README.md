@@ -23,3 +23,6 @@ App 不會載入這個資料夾（沒有列在 `index.html`、`sw.js`），裡�
 規則（CLAUDE.md）：改到畫面就要跑 align／col／fill（淺色＋深色）、dcenter、clr、tline、wrap、scan475、bkall／bkflow，改到按鈕或面板再跑 btnaudit；掃描程式改過要先用「改壞前的版本」跑一次，確認抓得到使用者回報的問題才算有效。新增頁面或面板時，把網址加進各程式的 `PAGES`、面板加進 `scan475.py` 的 `SHEETS`（其他程式共用這份清單）。
 
 - **TUNE=1**（v531）：align、col、fill、clr、dcenter、wrap 加上環境變數 `TUNE=1` 時，每一頁先按右上角編輯模式（`#hdact.hdtune`）再檢查，確認藍色編輯字出現後排版也整齊。每次改到編輯模式要兩種都跑。
+
+## wk.py（v572）
+全 app 每個日期格：自己一列（同一高度左右沒有別的輸入框）一定要顯示星期幾、和別的格子並排的不能有星期、文字不能超出格子。`python3 tools/wk.py`，最後一行 `BAD 0` 才算通過。

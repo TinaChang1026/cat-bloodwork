@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v571';
+const APP_VER = 'v572';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -2014,8 +2014,15 @@ function dateFace(inp) {
     t.style.justifyContent = cs.textAlign === 'center' ? 'center' : 'flex-start';
     t.classList.toggle('ph', !v);
     if (!v) { t.textContent = '年 / 月 / 日'; return; }
-    t.textContent = dateFaceTxt(v, dfAlone(inp));
-    if (t.clientWidth && t.scrollWidth > t.clientWidth + 1) t.textContent = dateFaceTxt(v, false); };
+    t.style.letterSpacing = '';
+    const al = dfAlone(inp); t.textContent = dateFaceTxt(v, al);
+    const over = () => t.clientWidth && t.scrollWidth > t.clientWidth + 1;
+    if (!over()) return;
+    if (!al) { t.textContent = dateFaceTxt(v, false); return; }
+    // v572 日期自己一列一定要有星期幾（使用者：只有日期自己一列才放星期幾）：放不下就縮小左右留白、字距、字級，不拿掉星期
+    if (cs.textAlign === 'center') { t.style.paddingLeft = t.style.paddingRight = '4px'; }
+    if (over()) t.style.letterSpacing = '-0.02em';
+    for (let fs = parseFloat(cs.fontSize) - 1; over() && fs >= 12; fs--) t.style.fontSize = fs + 'px'; };
   w._dfUpd = upd;
   // 程式改值（例如「清除」、帶入草稿）時也要更新顯示的文字
   Object.defineProperty(inp, 'value', { configurable: true, get() { return _dateValue.get.call(this); }, set(v) { _dateValue.set.call(this, v); upd(); } });
