@@ -71,17 +71,24 @@
   ];
   let ci = 0, si = 0, pi = 0;
   const st = document.createElement('style');
-  st.textContent = `.pvbar{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 6px);z-index:100001;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:6px;border-radius:14px;background:rgba(30,30,32,.9);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+  st.textContent = `.pvbar{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 6px);z-index:100001;display:grid;grid-template-columns:1fr 1fr 96px;gap:6px;padding:6px;border-radius:14px;background:rgba(30,30,32,.9);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
     .pvbar select{height:36px;border-radius:10px;border:0;background:#fff;color:#1b64be;font-size:14px;font-weight:500;padding:0 8px;min-width:0;width:100%}
-    .pvbar #pvc,.pvbar #pvv{grid-column:1/-1}.pvbar #pvv:disabled{opacity:.6}
-    .pvnote{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 140px);z-index:100002;padding:8px 12px;border-radius:12px;background:rgba(30,30,32,.9);color:#fff;font-size:13px;line-height:1.45;pointer-events:none}
+    .pvbar #pvc{grid-column:1/-1}.pvbar #pvp{grid-column:2/4}.pvbar #pvv{grid-column:1/3}.pvbar #pvv:disabled{opacity:.6}
+    .pvnote{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 140px);z-index:100002;padding:8px 12px;border-radius:12px;background:rgba(30,30,32,.9);color:#fff;font-size:13px;line-height:1.45}.pvnote.min{width:auto;right:auto}.pvnote.min .pvtx{display:none}.pvnote i{font-style:normal;color:#8ab4ff;margin-left:6px}
     .pvnote b{color:#ffd60a;font-weight:500}
-    .pvhl{outline:3px solid #ff9f0a !important;outline-offset:3px}`;
+    .pvhl{position:relative;z-index:5;box-shadow:0 0 0 100vmax rgba(0,0,0,.45) !important}
+    #app{padding-bottom:75vh !important;padding-top:var(--pvtop, 0px) !important}`;
   document.head.append(st);
   const bar = document.createElement('div'); bar.className = 'pvbar';
-  bar.innerHTML = `<select id="pvc" aria-label="分類">${C.map((c, i) => `<option value="${i}">${c.name}（${c.styles.length} 種）</option>`).join('')}</select><select id="pvs" aria-label="樣式"></select><select id="pvp" aria-label="畫面"></select><select id="pvv" aria-label="版本"></select>`;
+  bar.innerHTML = `<select id="pvc" aria-label="分類">${C.map((c, i) => `<option value="${i}">${c.name}（${c.styles.length} 種）</option>`).join('')}</select><select id="pvs" aria-label="樣式"></select><select id="pvp" aria-label="畫面"></select><select id="pvv" aria-label="版本"></select><select id="pvt" aria-label="外觀"><option value="light">淺色</option><option value="dark">深色</option></select>`;
   document.body.append(bar);
   const note = document.createElement('div'); note.className = 'pvnote'; document.body.append(note);
+  const $t = bar.querySelector('#pvt');
+  const sysDark = matchMedia('(prefers-color-scheme: dark)').matches;
+  $t.value = curTheme() || (sysDark ? 'dark' : 'light');
+  $t.onchange = () => { try { localStorage.setItem('catlab-theme', $t.value); } catch (e) {} window.applyTheme?.(); };
+  const padTop = () => requestAnimationFrame(() => document.documentElement.style.setProperty('--pvtop', Math.max(0, note.getBoundingClientRect().bottom - 40) + 'px'));
+  note.onclick = () => { note.classList.toggle('min'); padTop(); };
   const $c = bar.querySelector('#pvc'), $s = bar.querySelector('#pvs'), $p = bar.querySelector('#pvp'), $v = bar.querySelector('#pvv');
   const vcss = document.createElement('style'); document.head.append(vcss); let vi = 0;
   const vers = () => C[ci].vers || [['只有目前的樣子（這一類不用選）', '']];
@@ -94,13 +101,13 @@
   let seq = 0;
   const go = async () => { const my = ++seq, s = C[ci].styles[si], p = s[2][pi];
     window._formDirty = false; document.querySelectorAll('.sheet-ov').forEach(x => x.remove());
-    note.innerHTML = `<b>${s[0]}</b>：${s[1]}<br>出現在：${s[2].map(x => x[0]).join('、')}`;
+    note.innerHTML = `<b>${s[0]}</b><span class="pvtx">：${s[1]}<br>出現在：${s[2].map(x => x[0]).join('、')}</span><i>（點一下收起／展開）</i>`; padTop();
     if (location.hash !== p[1]) { location.hash = p[1]; await wait(900); } else { await route(); await wait(300); }
     if (my !== seq) return;
     if (p[3]) await p[3]();
     await wait(500); if (my !== seq) return;
     document.querySelectorAll('.pvhl').forEach(x => x.classList.remove('pvhl'));
-    const t = p[2](); if (t) { t.classList.add('pvhl'); t.scrollIntoView({ block: 'start' }); window.scrollBy(0, -(note.getBoundingClientRect().bottom + 16)); }
+    const t = p[2](); if (t) { t.classList.add('pvhl'); window.scrollTo(0, Math.max(0, t.getBoundingClientRect().top + scrollY - note.getBoundingClientRect().bottom - 12)); }
   };
   $c.onchange = () => { ci = +$c.value; si = 0; pi = 0; vi = 0; fill(); go(); };
   $v.onchange = () => { vi = +$v.value; applyV(); };
