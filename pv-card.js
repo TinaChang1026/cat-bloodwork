@@ -10,32 +10,29 @@
   const openFold = (...ids) => () => { ids.forEach(id => { const f = document.querySelector(id); if (f && !f.classList.contains('open')) f.querySelector('.vfhd')?.click(); }); };
   const C = [
     { name: '① 輸入資料的卡片', styles: [
-      ['A 名稱在上、格子在下', '名稱一行、格子在下一行，可以兩欄並排；卡片裡沒有分隔線。', [
+      ['A 名稱在上、格子在下', '名稱一行、格子在下一行，可以兩欄並排；卡片裡沒有分隔線。（看診「本次看診」你在 pv=fix 選了調整前，維持這樣）', [
         ['看診：本次看診', '#/event/v1/edit', q('#vbox .vmain')],
         ['編輯貓咪', '#/cat/c1/edit', q('#app form .card')],
         ['新增疫苗紀錄', '#/event/new?cat=c1&type=vaccine', q('#evmain')],
         ['新增文件', '#/doc/new?cat=c1', q('#docf')]]],
-      ['B 名稱｜格子同一列（細線分隔）', '名稱在左、格子在右同一列，每列 64 高，列之間細線（v570 A：格子 148＋小欄 72）。補貨面板沒有卡片，列直接放在面板上。', [
+      ['B 名稱｜格子同一列（v579～v581 已改成這種的）', '名稱在左、格子在右同一列，每列 64 高、列之間細線；格子跟著卡片最長的名稱調整；面板是灰底＋白色卡片。', [
         ['編輯品項：名稱、單位', '#/supply/k1/edit', q('#app form > .card:not(.bcard):not(.lowpick)')],
         ['編輯品項：補貨提醒', '#/supply/k1/edit', q('.lowpick')],
-        ['補貨面板', '#/supplies', q('.sheet.rstock'), sheet(() => dbGet('supplies', 'k1').then(s => openRestock(s, () => {})))]]],
-      ['C 面板裡的灰底卡', '面板裡用灰底卡片包住「名稱｜格子」列，沒有外框。', [
-        ['使用面板', '#/supplies', q('.usesheet .uslist'), sheet(() => dbGet('supplies', 'k1').then(s => openUseSheet(s, () => {})))]]],
-      ['D 面板裡沒有卡片', '直接放在面板上，列之間沒有分隔線，用空白隔開。', [
-        ['定期事項完成', '#/supplies?tab=care', q('.sheet.cd2'), sheet(() => dbGet('supplies', 'c1x').then(s => openCareDone(s, () => {})))]]]
+        ['補貨面板', '#/supplies', () => [...document.querySelectorAll('.sheet .card')].find(vis), sheet(() => dbGet('supplies', 'k1').then(s => openRestock(s, () => {})))],
+        ['使用面板', '#/supplies', () => [...document.querySelectorAll('.usesheet .card, .usesheet .uslist')].find(vis), sheet(() => dbGet('supplies', 'k1').then(s => openUseSheet(s, () => {})))],
+        ['定期事項完成', '#/supplies?tab=care', () => [...document.querySelectorAll('.sheet.cd2 .card, .sheet.cd2')].find(vis), sheet(() => dbGet('supplies', 'c1x').then(s => openCareDone(s, () => {})))],
+        ['提醒設定（v581 C）', '#/cat/c1/reminders', q('.remcard')]]]
     ] },
     { name: '② 可以新增好幾筆的卡片', styles: [
-      ['A 第 N 筆＋刪除在上、每筆灰帶（D1）', '每一筆最上面一行「第 N 筆」和紅色刪除，筆和筆之間灰帶，最下面一列「＋ 新增」。', [
+      ['A 第 N 筆＋刪除在上、每筆灰帶、最下面新增（G）', '每一筆最上面一行「第 N 筆（批）」和紅色刪除，筆和筆之間灰帶，最下面一列淺藍底整條「＋ 新增」。庫存分批 v579 起也是這種。', [
         ['看診：疾病史', '#/event/v1/edit', q('#vhf'), () => { openFold('#vhf')(); document.querySelector('#vhadd')?.click(); }],
         ['看診：收費', '#/event/v1/edit', q('#vbf'), () => { openFold('#vbf')(); document.querySelector('#badd')?.click(); }],
-        ['新增報告：其他項目', '#/report/new?cat=c1&kind=blood', q('#exlist'), () => wait(200).then(() => document.querySelector('[data-other=manual]')?.click()).then(() => wait(300)).then(() => document.querySelector('#exadd')?.click())]]],
-      ['B 庫存分批', '每一批之間灰帶，刪除在每一批最下面，新增在區塊標題右邊、合計在最下面。', [
-        ['編輯品項：庫存', '#/supply/k1/edit', q('.bcard'), () => document.querySelector('#badd')?.click()]]],
-      ['C 清單：一列一筆＋最下面一列新增', '每一筆是一列（點進去編輯），列之間細線，最下面一列「＋ 新增…」（淺藍方形圖示）。', [
-        ['看診：檢查報告', '#/event/v1/edit', q('#vimp')],
-        ['提醒設定', '#/cat/c1/reminders', q('.remlist')],
+        ['新增報告：其他項目', '#/report/new?cat=c1&kind=blood', q('#excard .card'), () => wait(200).then(() => document.querySelector('[data-other=manual]')?.click()).then(() => wait(300)).then(() => document.querySelector('#exadd')?.click())],
+        ['編輯品項：庫存分批', '#/supply/k1/edit', q('.bcard'), () => document.querySelector('#badd')?.click()]]],
+      ['B 清單：一列一筆＋最下面新增（G）', '每一筆是一列（點進去看），列之間細線，最下面一列淺藍底整條「＋ 新增…」。', [
+        ['看診：檢查報告', '#/event/v1/edit', q('#vimpc')],
         ['庫存標籤', '#/supplies/names', () => document.querySelector('#nmadd')?.closest('.setlist, .card, .olist')]]],
-      ['D 標籤（膠囊）＋虛線新增', '每一筆是一個膠囊標籤，後面虛線框「＋ 新增」。', [
+      ['C 標籤（膠囊）＋虛線新增', '每一筆是一個膠囊標籤，後面虛線框「＋ 新增」。', [
         ['編輯品項：標籤', '#/supply/k1/edit', () => document.querySelector('.tagbtn.add')?.closest('.card, .frow')]]]
     ] },
     { name: '③ 可以收合的卡片', styles: [
@@ -52,15 +49,16 @@
         ['新增文件：名稱建議', '#/doc/new?cat=c1', q('.chips.vreason')]]],
       ['B 左滑刪除的清單', '每一列往左滑出現刪除。', [
         ['紀錄（全部）', '#/rec', q('.card.listgrp')]]],
-      ['C 上方分頁切換', '一排分頁，選中的有底線或底色。', [
+      ['C 上方分頁＋分段切換（v581 已定）', '紀錄頁最上面的主分頁是大字＋底線；其他一次選一個的一排按鈕都是灰底白滑塊（pv=seg X）。', [
         ['紀錄：全部｜日常｜醫療…', '#/rec', q('.mtabs')],
+        ['分析：血檢｜體重、單項｜對照｜多項並列', '#/rec?sec=charts&cat=c1', q('.subtabs')],
         ['紀錄：篩選', '#/rec', q('.filters')]]]
     ] },
     { name: '⑤ 只顯示資料的卡片', styles: [
       ['A 設定清單：圖示＋名稱＋小字＋›', '一列一項，前面淺藍方形圖示，後面 ›。', [
         ['設定', '#/settings', q('.setlist')]]],
-      ['B 資訊卡：標題在卡片裡', '卡片第一行是灰色小標題，下面是內容。', [
-        ['檢查報告：備註、原始報告', '#/report/r1', () => [...document.querySelectorAll('#page .card')].find(e => /原始報告|備註/.test(e.textContent) && vis(e))]]],
+      ['B 資訊卡：標題在卡片外（v579 改）', '灰色區塊標題在卡片外面，卡片裡只有內容（pv=fix 12）。', [
+        ['檢查報告：備註、原始報告', '#/report/r1', () => { const h = [...document.querySelectorAll('.sethd, .flabel, h3, h2')].find(e => /備註|原始報告/.test(e.textContent) && vis(e)); return h && (h.closest('.card') || h.nextElementSibling); }]]],
       ['C 提醒小卡（黃底）', '黃色底，一行標題＋小字＋「查看 ›」。', [
         ['貓咪首頁', '#/', q('.alertcard')]]],
       ['D 定期事項卡', '圓角 18，左邊圖示、右邊剩下天數與進度條。', [
