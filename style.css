@@ -4035,3 +4035,7 @@ details.card.opt[open] > summary + * , details.card.opt[open] > summary + input[
 .remcard > .remc > .settx > b { line-height: 22px; }
 .remcard > .remc > .settx > small { line-height: 18px; }
 .remcard > .remc .sdw, .remcard > .remc .sdw input[type=date] { height: 44px !important; min-height: 44px !important; box-sizing: border-box; }
+/* v581 日期｜時間並排（使用者指定）：日期格寬度改成原本的 0.9 倍，多出來的寬度給時間格（原本：日期＝整列−時間 104−清除 44−間距 10）。全 app 的 .grid2.gdt 一起 */
+.grid2.gdt { grid-template-columns: calc((100% - 158px) * 0.9) minmax(0, 1fr); }
+.grid2.gdt > .field:last-child .dcw { display: flex; width: 100%; }
+.grid2.gdt .dcw > input[type=time] { flex: 1 1 auto; width: auto; min-width: 0; }
