@@ -3926,3 +3926,9 @@ details.card.expick { margin-top: 0; }
 .vfold > .vfbody { border-top: 6px solid var(--bg); }
 .vfold > .vfbody > .vfadd { border-top: 6px solid var(--bg); }
 .vfold > .vfbody > #vhist:empty + .vfadd { border-top: 0; }
+/* v577 卡片間距全 App 統一（使用者：卡片之間的空間每一個都不一樣）：卡片 → 卡片 12、卡片 → 區塊標題 22、區塊標題 → 卡片 8；
+   區塊標題（.sethd、.flabel）字級 14 一樣。檢查 tools/gap.py */
+.flabel, .sform .flabel { font-size: 14px; margin: 22px 4px 8px; }
+.flabel:first-child, .sform .flabel:first-child { margin-top: 6px; }
+.card.slist { margin-bottom: 12px; }
+#vbox > .sethd:first-child { margin-top: 22px; }
