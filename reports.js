@@ -487,9 +487,7 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
       <div class="ev"><input class="val ${f ? 'flag-' + f : ''}" value="${esc(x.v)}" autocomplete="off" aria-label="結果"></div>
       <div class="erg"><input class="lo" value="${esc(x.lo)}" inputmode="decimal" placeholder="下限" aria-label="下限"><span>–</span><input class="hi" value="${esc(x.hi)}" inputmode="decimal" placeholder="上限" aria-label="上限"></div>
       <button type="button" class="ebdel" data-del="${esc(k)}" aria-label="移除">${ic('trash', 'ic-s')}</button></div>`; };
-  const xrow = (x, n) => `<div class="exrow" data-n="${n}"><input class="xn" data-hist="exName" value="${esc(x.name)}" placeholder="項目名稱" autocomplete="off">
-      <input class="xr" value="${esc(x.result)}" placeholder="結果（陰性、陽性、數值）" autocomplete="off"><input class="xd" value="${esc(x.detail)}" placeholder="說明或參考範圍" autocomplete="off">
-      <button type="button" class="ebdel" data-xdel="${n}" aria-label="移除">${ic('trash', 'ic-s')}</button></div>`;
+  const xrow = (x, n) => exEntHTML(x, `exent" data-n="${n}`);   // v569 其他項目 D1，和新增報告共用
   return {
     sub: { title: '編輯檢查報告', back: viewURL }, fab: '',
     html: `<div id="repedit">
@@ -499,9 +497,8 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
       <div class="card" id="enum"><div class="row-between"><h3 style="margin:0">數值項目</h3><span class="muted small">結果｜參考範圍</span></div>
         <div id="erows">${keys.map(vrow).join('')}</div>
         <button type="button" class="btn tint block" id="eadd" style="margin-top:12px">${ic('plus', 'ic-s')} 新增項目</button></div>
-      <div class="card"><h3>其他項目</h3>
-        <div id="exrows">${d.extras.map(xrow).join('')}</div>
-        <button type="button" class="btn tint block" id="exadd" style="margin-top:10px">${ic('plus', 'ic-s')} 新增其他項目</button></div>
+      <div class="sethd flact"><span>其他項目</span><button type="button" class="flbtn" id="exadd">＋ 新增其他項目</button></div>
+      <div class="card rents" id="exrows">${d.extras.map(xrow).join('')}</div>
       <a class="linkrow" id="eocr" href="#/report/${encodeURIComponent(r.id)}/edit">${ic('viewfinder', 'ic-s')}<span>用照片辨識或貼上報告文字補上數值</span>›</a>
       ${delBtnHTML('刪除這份報告', 'id="repdel"')}
       <div class="savebar"><div class="sbbtns"><button type="button" class="btn" id="ecancel">取消</button><button type="button" class="btn primary" id="esave">儲存</button></div></div>
@@ -513,7 +510,7 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
         const vals = {}; $$('#erows .erow').forEach(row => { vals[row.dataset.key] = { v: $('.val', row).value.trim(), lo: $('.lo', row).value.trim(), hi: $('.hi', row).value.trim() }; });
         const g = n => box.querySelector(`[name=${n}]`).value.trim();
         return { date: g('date'), time: g('time'), kind: g('kind'), kindName: g('kindName'), xk: $$('#exk [data-xk].on').map(b => b.dataset.xk), title: g('title'), clinic: g('rep_lab'), note: g('note'), vals,
-          extras: $$('#exrows .exrow').map(row => ({ name: $('.xn', row).value, result: $('.xr', row).value, detail: $('.xd', row).value })) };
+          extras: $$('#exrows .exent').map(row => ({ name: $('.exn', row).value, result: $('.exr', row).value, detail: $('.exd', row).value })) };
       };
       const mark = () => { dirty = true; window._formDirty = true; };
       if (dirty) window._formDirty = true;
@@ -543,8 +540,11 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
         toast(def ? '已套用，之後的報告也會用這個格式' : '已套用'); keep();
       }, true);
       $('#erows').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (!b) return; b.closest('.erow').remove(); mark(); });
-      $('#exrows').addEventListener('click', e => { const b = e.target.closest('[data-xdel]'); if (!b) return; b.closest('.exrow').remove(); mark(); });
-      $('#exadd').onclick = () => { $('#exrows').insertAdjacentHTML('beforeend', xrow({ name: '', result: '', detail: '' }, Date.now())); $('#exrows .exrow:last-child .xn').focus(); mark(); };
+      rentSync($('#exrows'));
+      $('#exrows').addEventListener('click', async e => { const b = e.target.closest('.rent-del'); if (!b) return; const w = b.closest('.exent');
+        if ([...w.querySelectorAll('input')].some(i => i.value.trim()) && !await askConfirm('刪除這個其他項目？按「儲存」後才會生效。', { ok: '刪除', danger: true })) return;
+        w.remove(); rentSync($('#exrows')); mark(); });
+      $('#exadd').onclick = () => { $('#exrows').insertAdjacentHTML('beforeend', xrow({ name: '', result: '', detail: '' }, Date.now())); rentSync($('#exrows')); $('#exrows .exent:last-child .exn').focus(); mark(); };
       $('#eadd').onclick = () => {
         const have = new Set($$('#erows .erow').map(x => x.dataset.key));
         const groups = orderSecs().map(sec => [sec.name, sec.keys.map(itemOf).filter(it => it && !have.has(it.key) && it.key !== 'WEIGHT')]).filter(g => g[1].length);

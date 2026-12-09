@@ -59,8 +59,8 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
         <label class="field"><span>說明</span><textarea name="vdesc" class="autogrow"></textarea></label></div>
       <div class="sethd flact"><span>疾病史</span><button type="button" class="flbtn" id="vhadd">＋ 新增疾病史</button></div><div class="card vsec rents" id="vhist"></div>
       <div class="sethd flact"><span>收費</span><button type="button" class="flbtn" id="badd">＋ 新增明細</button></div><div class="card vsec" id="vbill">
-        <div class="brow btot"><span>總共</span><input name="vcost" inputmode="numeric" autocomplete="off" value="${e.cost != null ? fmtMoney(e.cost) : ''}"><span class="bu">元</span><span class="bx" aria-hidden="true"></span></div>
-        <div id="bitems"></div>
+        <div class="rent-row u3 btot"><span>總共</span><input name="vcost" inputmode="numeric" autocomplete="off" value="${e.cost != null ? fmtMoney(e.cost) : ''}"><span class="bu">元</span></div>
+        <div id="bitems" class="rents"></div>
         <div class="field" id="rmedia"></div></div>
       <div class="card vsec vsep"><label class="field"><span>下次回診</span><input name="vnext" type="date" value="${esc(e.nextVisit || '')}"></label></div>
       <div class="sethd">其他內容</div><div class="card vsec" id="vother"></div>
@@ -86,15 +86,19 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   const bHasAmt = () => bRows().some(r => billNum(r.querySelector('.ba').value) != null);
   const bTot = f0.elements.namedItem('vcost');
   const addBill = (name = '', amt = '') => {
-    const d = document.createElement('div'); d.className = 'brow bit';
-    d.innerHTML = `<input class="bn" placeholder="項目" maxlength="30" autocomplete="off" value="${esc(name)}"><input class="ba" inputmode="numeric" placeholder="金額" autocomplete="off" value="${esc(amt)}"><span class="bu">元</span><button type="button" class="bx" aria-label="移除這筆明細">${ic('xmark')}</button>`;
-    $('#bitems').append(d); return d;
+    // v569 收費明細改 D1（使用者選定）：每筆「第 N 筆｜刪除」＋項目｜格子、金額｜格子｜元
+    const box = $('#bitems');
+    box.insertAdjacentHTML('beforeend', rentHTML(`<div class="rent-row"><span>項目</span><input class="bn" maxlength="30" autocomplete="off" value="${esc(name)}" aria-label="項目"></div>
+      <div class="rent-row u3"><span>金額</span><input class="ba" inputmode="numeric" autocomplete="off" value="${esc(amt)}" aria-label="金額"><span class="bu">元</span></div>`, 'bit'));
+    rentSync(box); return box.lastElementChild;
   };
   (e.billItems || []).forEach(b => addBill(b.name || '', b.amount != null ? fmtMoney(b.amount) : ''));
   $('#bitems').addEventListener('input', ev => { if (ev.target.closest('.ba') && bHasAmt()) bTot.value = fmtMoney(bSum()); });   // 自動加總
-  $('#bitems').addEventListener('click', ev => {
-    const x = ev.target.closest('.bx'); if (!x) return;
-    x.closest('.bit').remove(); window._formDirty = true;
+  $('#bitems').addEventListener('click', async ev => {
+    const x = ev.target.closest('.rent-del'); if (!x) return;
+    const w = x.closest('.bit');
+    if ((w.querySelector('.bn').value.trim() || w.querySelector('.ba').value.trim()) && !await askConfirm('刪除這筆明細？按「儲存」後才會生效。', { ok: '刪除', danger: true })) return;
+    w.remove(); rentSync($('#bitems')); window._formDirty = true;
     if (bHasAmt()) bTot.value = fmtMoney(bSum());
   });
   $('#badd').onclick = () => { addBill().querySelector('.bn').focus(); window._formDirty = true; };
@@ -506,11 +510,11 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     </div></details>`;
   }).join('');
 
-  const extrasCard = `<div class="card" id="excard">
-      <h3>其他項目</h3>
-      <div id="exlist"></div>
-      <button type="button" class="btn tint block" id="exadd" style="margin-top:10px">${ic('plus', 'ic-s')} 新增其他項目</button>
-      <details class="expick"><summary class="muted small">常見 PCR／快篩項目</summary>
+  // v569 其他項目改 D1（使用者選定）：標題右邊「＋ 新增其他項目」，每筆「第 N 筆｜刪除」＋名稱／結果／說明三列
+  const extrasCard = `<div id="excard">
+      <div class="sethd flact"><span>其他項目</span><button type="button" class="flbtn" id="exadd">＋ 新增其他項目</button></div>
+      <div class="card rents" id="exlist"></div>
+      <details class="card expick"><summary class="muted small">常見 PCR／快篩項目</summary>
         <div class="chips">${PATHOGENS.filter(p => !p.item).map(p => `<button type="button" class="chipbtn" data-pn="${esc(p.name)}">${esc(p.name)}</button>`).join('')}</div></details>
     </div>
     <datalist id="pathlist">${PATHOGENS.map(p => `<option value="${esc(p.name)}">`).join('')}</datalist>
@@ -585,20 +589,15 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     const ocrOk = kindHasItems(k);
     $$('[data-other=paste], [data-other=sc]').forEach(b => { b.hidden = !ocrOk; if (!ocrOk) { b.classList.remove('on'); $(`.opane[data-pane=${b.dataset.other}]`).hidden = true; } });
   };
-  const exRow = (x, i) => `<div class="exrow ${x.auto ? 'auto' : ''}" data-i="${i}">
-      <input class="exn" data-hist="exName" value="${esc(x.name)}" placeholder="項目名稱" aria-label="項目名稱">
-      <button type="button" class="del ebdel" aria-label="刪除">${ic('trash', 'ic-s')}</button>
-      <input class="exr" list="resopts" value="${esc(x.result)}" placeholder="結果（陰性、陽性、數值）" aria-label="結果">
-      <input class="exd" value="${esc(x.detail || '')}" placeholder="說明或參考範圍" aria-label="說明">
-    </div>`;
+  const exRow = (x, i) => exEntHTML(x, `exent${x.auto ? ' auto' : ''}" data-i="${i}`);
   const drawExtras = () => {
-    $('#exlist').innerHTML = extras.map(exRow).join('');
-    $$('.exrow').forEach(row => {
+    $('#exlist').innerHTML = extras.map(exRow).join(''); rentSync($('#exlist'));
+    $$('#exlist .exent').forEach(row => {
       const x = extras[+row.dataset.i];
       row.querySelector('.exn').oninput = e => { x.name = e.target.value; x.auto = false; row.classList.remove('auto'); };
       row.querySelector('.exr').oninput = e => { x.result = e.target.value; x.auto = false; row.classList.remove('auto'); paintRes(row, x); };
       row.querySelector('.exd').oninput = e => { x.detail = e.target.value; };
-      row.querySelector('.del').onclick = () => { extras.splice(+row.dataset.i, 1); drawExtras(); saveDraft(); };
+      row.querySelector('.rent-del').onclick = async () => { const x = extras[+row.dataset.i]; if ((x.name || x.result || x.detail) && !await askConfirm('刪除這個其他項目？', { ok: '刪除', danger: true })) return; extras.splice(+row.dataset.i, 1); drawExtras(); saveDraft(); };
       paintRes(row, x);
     });
     try { updGuess(); } catch {}   // 第一次畫的時候 updGuess 還沒定義
@@ -608,7 +607,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     const i = extras.findIndex(e => e.name === x.name && x.name);
     if (i >= 0) Object.assign(extras[i], x); else extras.push(x);
     drawExtras();
-    if (focus) $$('.exrow').pop()?.querySelector(x.name ? '.exr' : '.exn').focus();
+    if (focus) $$('#exlist .exent').pop()?.querySelector(x.name ? '.exr' : '.exn').focus();
   };
   $('#exadd').onclick = () => addExtra({ name: '', result: '', detail: '' }, true);
   $$('[data-pn]').forEach(b => b.onclick = () => addExtra({ name: b.dataset.pn, result: '', detail: '' }, true));   // 結果留空，不預設陰性

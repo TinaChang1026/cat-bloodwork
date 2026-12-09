@@ -3843,3 +3843,16 @@ details.opt[open] > summary::after { margin-top: -2px; }
 .rent-row.ta > span:first-child { padding-top: 12px; }
 .rent-row textarea { width: 100%; min-height: 88px; box-sizing: border-box; margin: 0; }
 .rent.vhedit { border: 0; border-radius: 0; margin: 0; display: block; }
+/* v569 收費明細、其他項目改 D1（rentHTML）：金額｜格子｜元（元和「刪除」同一欄 52px）；建議清單接在格子下面 */
+.rent-row.u3 { grid-template-columns: 44px minmax(0, 1fr) 52px; }
+.rent-row.u3 > .bu { text-align: center; color: var(--text-2); font-size: 14px; padding-left: 8px; }
+.rent-row input { width: 100%; min-width: 0; height: 44px; box-sizing: border-box; margin: 0; }
+.rent-row > .sugg { grid-column: 2 / -1; }
+#vbill .rent-row.btot { padding-top: 0; }
+#vbill .rent-row .ba, #vbill .btot input { text-align: right; }
+#vbill #bitems.rents:not([hidden]) { border-top: 6px solid var(--bg); margin: 0 -16px 8px; padding: 0 16px; }
+#vbill #bitems .rent + .rent { margin: 0 -16px; padding: 0 16px; }
+.exent .exr { text-align: left; font-weight: 500; -webkit-text-stroke-width: var(--fwb); }
+.exent .exr.pos { color: var(--critical); border-color: var(--critical); }
+.exent.auto .exn, .exent.auto .exr { background: #fff6cc; color: #191919; border-color: #f2c200; }
+details.card.expick { margin-top: 0; }

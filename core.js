@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v568';
+const APP_VER = 'v569';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -1093,6 +1093,10 @@ function ocrPickHTML({ cls = '', attrs = '', multiple = true, files = 'applicati
 // v568 表單裡可以一筆一筆新增的項目（疾病史起，使用者選 D1）：每筆上面一行「第 N 筆」＋右邊紅色「刪除」（和日期「清除」同一欄），筆和筆之間灰色粗帶。
 // 外框（.rents 卡片）沒有任何一筆時藏起來；新增、刪除後呼叫 rentSync 重新編號
 const rentHTML = (inner, cls = '') => `<div class="rent${cls ? ' ' + cls : ''}"><div class="rent-hd"><small></small><button type="button" class="rent-del">刪除</button></div>${inner}</div>`;
+// v569 其他項目（新增報告、編輯報告共用）：名稱／結果／說明三列
+const exEntHTML = (x, cls) => rentHTML(`<div class="rent-row"><span>名稱</span><input class="exn" data-hist="exName" value="${esc(x.name)}" autocomplete="off" aria-label="名稱"></div>
+    <div class="rent-row"><span>結果</span><input class="exr" list="resopts" value="${esc(x.result)}" placeholder="陰性、陽性、數值" autocomplete="off" aria-label="結果"></div>
+    <div class="rent-row"><span>說明</span><input class="exd" value="${esc(x.detail || '')}" placeholder="參考範圍" autocomplete="off" aria-label="說明"></div>`, cls);
 function rentSync(box) { const l = [...box.querySelectorAll(':scope > .rent')]; l.forEach((r, i) => { r.querySelector('.rent-hd small').textContent = `第 ${i + 1} 筆`; }); box.hidden = !l.length; }
 // v568 日期區間（篩選用）全 app 共用：a、b 是兩格的 id
 const dateRangeHTML = (a, b, { v1 = '', v2 = '', id = '', hidden = false, cls = 'drange', limit = false } = {}) => `<div class="${cls}"${id ? ` id="${id}"` : ''}${hidden ? ' hidden' : ''}><input type="date" id="${a}" value="${esc(v1)}"${limit ? ` max="${esc(v2)}"` : ''} aria-label="開始日期"><span>～</span><input type="date" id="${b}" value="${esc(v2)}"${limit ? ` min="${esc(v1)}"` : ''} aria-label="結束日期"></div>`;
