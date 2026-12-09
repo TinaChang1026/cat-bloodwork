@@ -331,7 +331,7 @@ async function tabReports(ctx, q) {
       <div class="card rephd"><div class="evhead"><span class="evi" aria-hidden="true">${icOf(repKind(r).icon)}</span>
         <div><h2>${esc(repTitle(r))}</h2><div class="muted">${[fmtDate(r.date) + (r.time ? ' ' + esc(r.time) : ''), clinicOf(r) ? esc(clinicOf(r)) : '', kindsTxt(r) ? `<span class="xktag">${esc(kindsTxt(r))}</span>` : '', flagHTML(r)].filter(Boolean).join(' · ')}</div></div></div>
       </div>
-      ${r.note ? `<div class="card"><h3>備註</h3><div class="evnote">${esc(r.note)}</div></div>` : ''}
+      ${r.note ? `<div class="sethd">備註</div><div class="card"><div class="evnote">${esc(r.note)}</div></div>` : ''}
       ${repPhotosView(photos, '原始報告')}
       ${cards.total ? `<div class="row-between" style="margin:4px 0 10px;gap:8px">
         <div class="unitseg"><a class="${style === 'table' ? 'on' : ''}" href="${pu({ style: '' })}">表格</a><a class="${style === 'card' ? 'on' : ''}" href="${pu({ style: 'card' })}">卡片</a></div>
@@ -424,11 +424,11 @@ function repImgFix(r) {
 }
 
 // 原始報告卡片（檢視與編輯模式共用）：附件縮圖、加照片、長按排序；附件的修改直接存
-const repPhotosCard = (photos, kind) => `<div class="card"><h3>原始報告</h3>
+const repPhotosCard = (photos, kind) => `<div class="sethd">原始報告</div><div class="card">
         <div class="photos media repph">${photos.map(p => attThumb(p)).join('')}${camTile(repVideo(kind), 'id="addcam"')}${fileTile('id="addph"', 'image/*,video/*,application/pdf')}</div>
         </div>`;
 // v397 檢視畫面用：只有縮圖，點了放大看（左右滑換張），沒有新增、編輯、刪除、排序；沒有附件就不顯示這張卡片
-const repPhotosView = (photos, title) => photos.length ? `<div class="card"><h3>${title}</h3><div class="photos repph">${photos.map(p => attThumb(p)).join('')}</div></div>` : '';
+const repPhotosView = (photos, title) => photos.length ? `<div class="sethd">${title}</div><div class="card"><div class="photos repph">${photos.map(p => attThumb(p)).join('')}</div></div>` : '';
 function wireRepPhotosView(photos) { $$('.repph .ph[data-id]').forEach(el => el.onclick = () => openAttachment(photos.find(p => p.id === el.dataset.id), photos)); }
 function wireRepPhotos(r, photos, refresh = route) {
   // 檢視器裡可以編輯（裁切、旋轉、放大縮小）或刪除，改完直接存

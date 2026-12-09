@@ -890,7 +890,7 @@ function openUseSheet(s, after, lows = {}, bexp) {
   const usev = `<span class="usv">${fmtNum(n0)} → <b>${fmtNum(n1)}</b> ${esc(unit)}</span>`;
   // v494 開封可以有好幾筆（使用者選 A）：每一包開封各一個「用完：11/22 開的」，下面寫備註和剩下幾天；備註記在新開的那一包
   // v376 重新設計：上方物品資訊＋目前數量，日期一列，兩個選項像 iPhone 清單（圖示、說明、數量變化）
-  ov.innerHTML = `<form class="sheet rstock usesheet" role="dialog" aria-label="使用 1"><div class="grab"></div>
+  ov.innerHTML = `<form class="sheet rstock usesheet shgray" role="dialog" aria-label="使用 1"><div class="grab"></div>
     <div class="ushd">${supIcon(s)}
       <div class="usnm">${brand ? `<div class="sbrand">${esc(brand)}</div>` : ''}<b>${esc(brand ? (s.name || '') : supName(s))}</b>${meta ? `<div class="muted small">${esc(meta)}</div>` : ''}</div>
       <div class="sqty"><b>${fmtNum(n0)}</b><span>${esc(unit)}</span></div>
@@ -968,10 +968,10 @@ function openNextOpen(s, after) {
   const unit = s.unit || supplyCat(s.cat).unit;
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
-  ov.innerHTML = `<form class="sheet rstock" role="dialog" aria-label="開封下一個"><div class="grab"></div>
+  ov.innerHTML = `<form class="sheet rstock shgray" role="dialog" aria-label="開封下一個"><div class="grab"></div>
     <h2 style="margin:0 0 4px">開封下一個？</h2>
     <p class="muted small" style="margin:0 0 8px">開封的那一份已用完，還剩 ${fmtNum(s.stock)} ${esc(unit)}</p>
-    ${dateRow('開封日期', 'openedAt', today(), '', true)}
+    <div class="card shcard">${dateRow('開封日期', 'openedAt', today(), '', true)}</div>
     ${cbarHTML('記錄開封')}
   </form>`;
   document.body.appendChild(ov);
@@ -1020,23 +1020,23 @@ async function openCareDone(s, after) {
   const bsel = {};   // 每個品項扣哪一批（效期），預設最早
   const recInit = !recSel.size ? 'none' : recSel.size === 1 && cats.length > 1 ? [...recSel][0] : '';
   const recOpts = cats.length > 1 ? [['', '全部貓咪'], ...cats.map(c => [c.id, c.name]), ['none', '不記到紀錄']] : cats.length ? [[cats[0].id, cats[0].name], ['none', '不記到紀錄']] : [];
-  const pill = (id, opts, val, label) => `<label class="xpill"><span>${esc((opts.find(o => o[0] === val) || opts[0])[1])}</span>${ic('chev', 'ic-s')}<select id="${id}" aria-label="${label}">${opts.map(([k, l]) => `<option value="${esc(k)}" ${k === val ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+  const pill = (id, opts, val, label) => `<div class="xrow arow"><span>${label}</span><select id="${id}" aria-label="${label}">${opts.map(([k, l]) => `<option value="${esc(k)}" ${k === val ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
-  ov.innerHTML = `<form class="sheet cdone cd2" role="dialog" aria-label="${esc(s.name)}完成"><div class="grab"></div>
+  ov.innerHTML = `<form class="sheet cdone cd2 shgray" role="dialog" aria-label="${esc(s.name)}完成"><div class="grab"></div>
     <h2 style="margin:0 0 4px">${esc(s.name)} · 完成</h2>
     ${careTimes(s) ? `<p class="muted small" style="margin:0 0 12px">今天已完成 ${careDoneOn(s, today())} / ${careTimes(s).length} 次</p>` : ''}
-    <div class="xrow xdate"><span>日期</span><input type="date" name="date" value="${today()}" max="${today()}" required aria-label="日期"><button type="button" class="xclr" tabindex="-1">清除</button></div>
-    ${recOpts.length || ucats.length ? `<div class="xpills">${recOpts.length ? pill('cdrec', recOpts, cats.length > 1 ? recInit : (recSel.size ? cats[0].id : 'none'), '記到哪隻貓咪的紀錄') : ''}${ucats.length ? pill('cduc', [['', '不扣除庫存'], ...ucats.map(c => [c.k, c.label])], ck, '本次使用的品項類別') : ''}</div>` : ''}
+    <div class="card shcard"><div class="xrow xdate"><span>日期</span><input type="date" name="date" value="${today()}" max="${today()}" required aria-label="日期"><button type="button" class="xclr" tabindex="-1">清除</button></div>
+    ${recOpts.length ? pill('cdrec', recOpts, cats.length > 1 ? recInit : (recSel.size ? cats[0].id : 'none'), '記到') : ''}${ucats.length ? pill('cduc', [['', '不扣除庫存'], ...ucats.map(c => [c.k, c.label])], ck, '扣除庫存') : ''}
+    <div class="xrow arow"><span>備註</span><input name="note" autocomplete="off" aria-label="備註"></div></div>
     <div id="usebox"></div><div class="muted small" id="usehint"></div>
     ${own != null && own > 0 ? `<label class="check" style="margin-top:12px"><input type="checkbox" name="own" checked> 使用一份備品（目前 ${fmtNum(own)} ${esc(s.unit || '')}）</label>` : ''}
-    <label class="field" style="margin-top:12px"><span>備註</span><textarea name="note" class="autogrow note1" rows="1"></textarea></label>
     ${cbarHTML()}
   </form>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
   const f = ov.querySelector('form'), close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
-  const pillTxt = sel => { sel.previousElementSibling.previousElementSibling.textContent = sel.selectedOptions[0]?.text || ''; };
+  const pillTxt = () => {};   // v579 改成一般下拉（名稱｜下拉），不用再改膠囊文字
   const rs = $('#cdrec', ov);
   if (rs) rs.onchange = () => { recSel.clear(); if (rs.value === '') cats.forEach(c => recSel.add(c.id)); else if (rs.value !== 'none') recSel.add(rs.value); pillTxt(rs); };
   const sync = () => {
@@ -1124,11 +1124,11 @@ async function openRestock(s, after) {
   const defExp = s.lastExp || (bl.length ? bl[bl.length - 1].expiry : s.expiry) || '';
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
-  ov.innerHTML = `<form class="sheet rstock" role="dialog" aria-label="補貨"><div class="grab"></div>
+  ov.innerHTML = `<form class="sheet rstock shgray" role="dialog" aria-label="補貨"><div class="grab"></div>
     <h2 style="margin:0 0 4px">補貨 · ${esc(supName(s))}</h2>
     <p class="muted small" style="margin:0 0 8px">目前 ${fmtNum(numOf(s.stock) || 0)} ${esc(unit)}${bl.length > 1 ? `，分 ${bl.length} 批` : ''}</p>
-    <div class="frow" style="border-top:0"><span>數量</span>${stepperHTML('qty', 1, unit, { label: '補貨數量' })}</div>
-    ${dateRow('有效期限', 'expiry', defExp)}
+    <div class="card shcard"><div class="frow"><span>數量</span>${stepperHTML('qty', 1, unit, { label: '補貨數量' })}</div>
+    ${dateRow('有效期限', 'expiry', defExp)}</div>
     ${cbarHTML('補貨')}
   </form>`;
   document.body.appendChild(ov);
@@ -1408,11 +1408,12 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
         <div class="tagadd" id="tagadd" hidden><input id="tagnew" maxlength="12" placeholder="新標籤名稱" autocomplete="off"><button type="button" class="btn sm" id="tagcancel">取消</button><button type="button" class="btn sm primary" id="tagok">加入</button></div>
       </div>
     </div>
-    <div class="flabel flact"><span>庫存</span><button type="button" class="flbtn" id="badd">＋ 再加一批</button></div>
+    <div class="flabel">庫存</div>
     <div class="card bcard">
       <div class="frow bunitrow"><span>庫存單位</span><span id="uhome"></span></div>
       <div id="blist"></div>
       <input type="hidden" name="expiry" value="${esc(s.expiry || '')}">
+      <button type="button" class="addli cdadd" id="badd"><span class="seti">${ic('plus')}</span><b>再加一批</b></button>
       <div class="frow" id="btotal"><span>合計</span><b id="btot"></b><span class="uslot" id="btotu"></span></div>
       <input type="hidden" name="unit" value="${esc(s.unit || '')}">
       <div hidden id="upark"><span class="uwrap" id="uwrap"><span class="ucust" id="ucust" hidden><input id="ucin" maxlength="6" autocomplete="off" aria-label="自訂單位"></span><label class="fpill upill"><span id="uval"></span>${ic('chev', 'ic-s')}<select id="usel" aria-label="庫存單位"></select></label></span></div>
@@ -1428,11 +1429,12 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     </div>
 
     <div class="flabel">其他設定</div>
-    <details class="card opt" id="optopen" ${canOpenCat(s.cat) || s.openedAt || s.openDays ? '' : 'hidden'}><summary><span class="sumt">${ic('calendar')} 開封效期</span><small id="sum-exp"></small><button type="button" class="flbtn" id="opadd">＋ 記錄開封</button></summary>
+    <details class="card opt" id="optopen" ${canOpenCat(s.cat) || s.openedAt || s.openDays ? '' : 'hidden'}><summary><span class="sumt">${ic('calendar')} 開封效期</span><small id="sum-exp"></small></summary>
       <input type="hidden" name="openedAt" value="${esc(s.openedAt || '')}">
       <div class="frow odrow"><span>開封後效期</span><span class="odset">${stepperHTML('openDays', odInit ? fmtNum(odInit.n) : '', '', { label: '開封後效期', fixed: 1 })}
         <select name="openUnit" class="odunit" aria-label="單位"><option value="d">天</option><option value="m" ${odInit && odInit.u === 'm' ? 'selected' : ''}>個月</option></select></span></div>
       <div id="oplist"></div>
+      <button type="button" class="addli cdadd" id="opadd"><span class="seti">${ic('plus')}</span><b>記錄開封</b></button>
     </details>
     <details class="card opt"><summary><span class="sumt">${ic('cart')} 購買資訊</span><small id="sum-buy"></small></summary>
       ${dateRow('購買日期', 'date', s.date)}
@@ -1455,16 +1457,16 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   let prevCat = supplyCat(s.cat), catLowTouched = false, brandLowTouched = false, prevBK = '';
   // 分批列：數量＋有效期限；沒填數量的列不算（全部沒填＝不記庫存）
   // v367 每一批兩列：「數量　− N ＋　單位」、「有效期限」；單位選單在第一批，其他批顯示單位文字（同寬，加減按鈕對齊）
-  const bRow = b => `<div class="brow"><div class="bln"><span class="bk">數量</span><div class="bqr">${stepHTML({ name: 'bq', val: b.qty, label: '數量', attrs: 'data-b', noUnit: true })}<span class="uslot"></span></div></div>
-    <div class="bln"><span class="bk">有效期限</span><div class="bexp"><input type="date" name="be" value="${esc(b.expiry || '')}" aria-label="有效期限"><button type="button" class="bclr" data-clr="be" tabindex="-1">清除</button></div></div>
-    <div class="bln bft"><span></span><div class="bnote"></div><button type="button" class="bdel" aria-label="刪除這批">刪除</button></div></div>`;   // v537 有效期限後面一定有「清除」（使用者：要講幾次）；刪除這批改成文字放在下一列最右欄
+  const bRow = b => `<div class="brow"><div class="bln bft bhd"><small class="bk">第 1 批</small><div class="bnote"></div><button type="button" class="bdel" aria-label="刪除這批">刪除</button></div><div class="bln"><span class="bk">數量</span><div class="bqr">${stepHTML({ name: 'bq', val: b.qty, label: '數量', attrs: 'data-b', noUnit: true })}<span class="uslot"></span></div></div>
+    <div class="bln"><span class="bk">有效期限</span><div class="bexp"><input type="date" name="be" value="${esc(b.expiry || '')}" aria-label="有效期限"><button type="button" class="bclr" data-clr="be" tabindex="-1">清除</button></div></div></div>`;   // v579 每一批最上面一行「第 N 批｜效期提醒｜刪除」（使用者選 pv=fix 10，和疾病史同一種）   // v537 有效期限後面一定有「清除」（使用者：要講幾次）；刪除這批改成文字放在下一列最右欄
   const bl0 = numOf(s.stock) == null ? [{ qty: '', expiry: s.expiry || '' }] : batchesOf(s).length ? batchesOf(s) : [{ qty: 0, expiry: '' }];
   $('#blist').innerHTML = bl0.map(bRow).join('');
   const bRows = () => $$('#blist .brow', f).map(r => ({ r, qty: numOrNull(r.querySelector('[name=bq]').value.trim()), expiry: r.querySelector('[name=be]').value }));
   const syncBatches = () => {
     const rows = bRows(), has = rows.filter(x => x.qty > 0).sort(byExp), unit = el('unit').value.trim();
     el('expiry').value = has.find(x => x.expiry)?.expiry || (has.length ? '' : rows[0]?.expiry || '');
-    rows.forEach(x => {
+    rows.forEach((x, i) => {
+      x.r.querySelector('.bhd .bk').textContent = `第 ${i + 1} 批`;
       const t = x.qty > 0 ? expTag(x.expiry) : null, n = x.r.querySelector('.bnote');
       n.className = 'bnote' + (t ? ' ' + (t.cls || t.lv) : ''); n.textContent = t ? t.text : '';
       x.r.querySelector('.bdel').hidden = rows.length < 2; x.r.querySelector('.bft').hidden = !t && rows.length < 2;

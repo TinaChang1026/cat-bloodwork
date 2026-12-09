@@ -2465,14 +2465,14 @@ textarea.note1 { min-height: 0; }
 .bcard .bexp input[type=date]::-webkit-calendar-picker-indicator { display: none; }
 
 /* v380 庫存排版 A（整齊版）：每列固定三欄「名稱｜148px｜28px」，加減按鈕與日期格同寬、左右對齊，右欄上「盒」下刪除，格子都 44px 高 */
-.bcard .bln { display: grid; grid-template-columns: minmax(0, 1fr) 148px 28px; gap: 10px; align-items: center; justify-content: stretch; min-height: 56px; }
+.bcard .bln { display: grid; grid-template-columns: minmax(0, 1fr) var(--cw, 148px) 28px; gap: 10px; align-items: center; justify-content: stretch; min-height: 56px; }
 .bcard .bqr, .bcard .bln .bexp { display: contents; }
-.bcard .fstep { width: 148px; justify-content: space-between; gap: 0; }
+.bcard .fstep { width: var(--cw, 148px); justify-content: space-between; gap: 0; }
 .bcard .fstep button { width: 36px; height: 36px; flex: none; }
 .bcard .fstep input { width: 60px; padding: 0; height: 44px; font-size: 17px; font-weight: 400; -webkit-text-stroke-width: 0; }
 .bcard .uslot { width: 28px; padding: 0; justify-content: center; font-size: 16px; color: var(--text); }
-.bcard .bexp .sdw { width: 148px; max-width: 148px; height: 44px; flex: none; }
-.bcard .bexp input[type=date] { display: block; width: 148px; max-width: 148px; height: 44px; min-height: 44px; max-height: 44px; padding: 0; margin: 0; line-height: 44px; border-radius: 10px; box-sizing: border-box; }
+.bcard .bexp .sdw { width: var(--cw, 148px); max-width: var(--cw, 148px); height: 44px; flex: none; }
+.bcard .bexp input[type=date] { display: block; width: var(--cw, 148px); max-width: var(--cw, 148px); height: 44px; min-height: 44px; max-height: 44px; padding: 0; margin: 0; line-height: 44px; border-radius: 10px; box-sizing: border-box; }
 .bcard .bexp .sdw .sdv { justify-content: center; padding: 0; }
 .bcard .bdel { width: 28px; height: 28px; }
 .bcard .bdel[hidden] { display: flex; visibility: hidden; }
@@ -2559,14 +2559,14 @@ img.ic.icimg { object-fit: cover; border-radius: 22%; stroke: none; }
 .icpicker .icgrid button.icupload .ic { width: 24px; height: 24px; }
 .icpicker .icgrid button.icupload small { font-size: 10.5px; color: var(--accent); white-space: nowrap; }
 /* v388 補貨面板照「像 A 一樣」：三欄「名稱｜148px｜44px」，數量的 − N ＋ 與日期格同寬、單位與「清除」在同一欄 */
-.rstock .frow { display: grid; grid-template-columns: minmax(0, 1fr) 148px 44px; column-gap: 8px; align-items: center; }
+.rstock .frow { display: grid; grid-template-columns: minmax(0, 1fr) var(--cw, 148px) 44px; column-gap: 8px; align-items: center; }
 .rstock .frow > .fstep { grid-column: 2 / 4; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px 52px; align-items: center; gap: 0; width: 100%; margin: 0; padding: 0; background: none; }
 .rstock .frow > .fstep > button[data-d="-1"] { order: 1; }
 .rstock .frow > .fstep > input { order: 2; height: 44px; width: 100%; min-width: 0; text-align: center; }
 .rstock .frow > .fstep > button[data-d="1"] { order: 3; }
 .rstock .frow > .fstep > .u { order: 4; text-align: center; padding-left: 8px; }
 .rstock .frow > .fstep > button { width: 44px; height: 44px; }
-.rstock .daterow > .dwrap { grid-column: 2 / 4; display: grid; grid-template-columns: 148px 44px; column-gap: 8px; align-items: center; width: 100%; }
+.rstock .daterow > .dwrap { grid-column: 2 / 4; display: grid; grid-template-columns: var(--cw, 148px) 44px; column-gap: 8px; align-items: center; width: 100%; }
 .rstock .daterow > .dwrap input[type=date] { height: 44px; width: 100%; min-width: 0; box-sizing: border-box; text-align: center; margin: 0; }
 .rstock .daterow > .dwrap .dclr { display: block; padding: 0; text-align: center; }
 .rstock .daterow > .dwrap .dclr[hidden] { display: block; visibility: hidden; }
@@ -2815,8 +2815,8 @@ main .btn.danger.delbtn { border: 1px solid var(--line); border-radius: 14px; bo
 .frow > .fstep > button[data-d="1"] { order: 3; width: 36px; height: 36px; }
 .frow > .fstep > .u { order: 4; width: 28px; margin-left: 0; padding-left: 0; text-align: center; font-size: 16px; color: var(--text); }
 /* v424 管理頁單獨一列的日期格（例如上次執行的日期）和加減按鈕整組同寬 148px、左右邊緣對齊，右邊保留單位欄的位置 */
-.frow > .sdw { width: 148px; max-width: 148px; flex: none; margin-right: 38px; }
-.frow > .sdw input[type=date] { width: 148px; height: 44px; min-height: 44px; box-sizing: border-box; }
+.frow > .sdw { width: var(--cw, 148px); max-width: var(--cw, 148px); flex: none; margin-right: 38px; }
+.frow > .sdw input[type=date] { width: var(--cw, 148px); height: 44px; min-height: 44px; box-sizing: border-box; }
 .frow > .sdw .sdv { justify-content: center; padding: 0; }
 .frow > .sdw input[type=date]::-webkit-calendar-picker-indicator { display: none; }
 
@@ -3154,22 +3154,22 @@ form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄�
 
 /* v480 編輯用品：同一頁的「名稱｜控制項」列一律 名稱｜148px｜64px（像 A）：日期格、− N ＋、開封後效期、金額同寬同左右邊緣；
    最右欄放 清除／單位／天・個月，上下對齊；清除沒顯示時保留位置。批次卡片（.bcard）有自己的格線，不套用 */
-.supf .card:not(.bcard) .frow { display: grid; grid-template-columns: minmax(0, 1fr) 148px 64px; column-gap: 8px; align-items: center; }
+.supf .card:not(.bcard) .frow { display: grid; grid-template-columns: minmax(0, 1fr) var(--cw, 148px) 64px; column-gap: 8px; align-items: center; }
 .supf .card:not(.bcard) .frow > :first-child { grid-column: 1; min-width: 0; }
 .supf .card:not(.bcard) .frow > .fstep { grid-column: 2 / 4; display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px 72px; width: 100%; margin: 0; }
 .supf .card:not(.bcard) .frow > .fstep > input { width: 100%; }
 .supf .card:not(.bcard) .frow > .fstep > .u { width: auto; padding-left: 8px; text-align: center; }
-.supf .card:not(.bcard) .daterow > .dwrap { grid-column: 2 / 4; display: grid; grid-template-columns: 148px 64px; column-gap: 8px; width: 100%; max-width: none; }
-.supf .card:not(.bcard) .daterow > .dwrap .sdw { width: 148px; min-width: 0; max-width: 148px; margin: 0; }
-.supf .card:not(.bcard) .daterow > .dwrap input[type=date] { width: 148px; min-width: 0; max-width: 148px; height: 44px; box-sizing: border-box; }
+.supf .card:not(.bcard) .daterow > .dwrap { grid-column: 2 / 4; display: grid; grid-template-columns: var(--cw, 148px) 64px; column-gap: 8px; width: 100%; max-width: none; }
+.supf .card:not(.bcard) .daterow > .dwrap .sdw { width: var(--cw, 148px); min-width: 0; max-width: var(--cw, 148px); margin: 0; }
+.supf .card:not(.bcard) .daterow > .dwrap input[type=date] { width: var(--cw, 148px); min-width: 0; max-width: var(--cw, 148px); height: 44px; box-sizing: border-box; }
 .supf .card:not(.bcard) .daterow > .dwrap .dclr { padding: 0; text-align: center; }
 .supf .card:not(.bcard) .daterow > .dwrap .dclr[hidden] { display: block; visibility: hidden; }
-.supf .card:not(.bcard) .frow > .odset { grid-column: 2 / 4; display: grid; grid-template-columns: 148px 64px; column-gap: 8px; width: 100%; }
-.supf .card:not(.bcard) .odset > .fstep { display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px; gap: 0; width: 148px; margin: 0; }
+.supf .card:not(.bcard) .frow > .odset { grid-column: 2 / 4; display: grid; grid-template-columns: var(--cw, 148px) 64px; column-gap: 8px; width: 100%; }
+.supf .card:not(.bcard) .odset > .fstep { display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px; gap: 0; width: var(--cw, 148px); margin: 0; }
 .supf .card:not(.bcard) .odset > .fstep > input { width: 100%; }
 .supf .card:not(.bcard) .odset > .fstep > .u { display: none; }
 .supf .card:not(.bcard) .odset > .odunit { width: 100%; height: 44px; min-height: 44px; box-sizing: border-box; padding: 0 6px; text-align: center; text-align-last: center; }
-.supf .card:not(.bcard) .frow > input.short { grid-column: 2; width: 148px; height: 44px; box-sizing: border-box; }
+.supf .card:not(.bcard) .frow > input.short { grid-column: 2; width: var(--cw, 148px); height: 44px; box-sizing: border-box; }
 .supf .card:not(.bcard) .frow > #unitp { grid-column: 2; text-align: center; }
 .supf .card:not(.bcard) .frow > .pru { grid-column: 3; text-align: center; font-size: 16px; color: var(--text); }
 
@@ -3307,27 +3307,27 @@ form.sheet[aria-label="新增紀錄"] > .delbtn, form.sheet[aria-label="記錄�
 
 /* v495 對齊 B（使用者從 pv=row 選 B）：用品相關的「名稱｜控制項」列控制項欄一律 220px＝格子 148＋最右小欄 72（左邊留 8）；
    最右小欄上下同一欄放 包／天／元／清除；清除一律顯示（沒填時按了沒反應）；平均單價改成框＋元，算不出來留空白 */
-.rstock .frow { grid-template-columns: minmax(0, 1fr) 148px 64px; }
+.rstock .frow { grid-template-columns: minmax(0, 1fr) var(--cw, 148px) 64px; }
 .rstock .frow > .fstep { grid-template-columns: 36px minmax(0, 1fr) 36px 72px; }
 .rstock .frow > .fstep > button { width: 36px; height: 36px; }
-.rstock .daterow > .dwrap, .supf .card:not(.bcard) .daterow > .dwrap { grid-column: 2 / 4; display: grid; grid-template-columns: 148px 72px; column-gap: 0; width: 100%; max-width: none; position: static; }
+.rstock .daterow > .dwrap, .supf .card:not(.bcard) .daterow > .dwrap { grid-column: 2 / 4; display: grid; grid-template-columns: var(--cw, 148px) 72px; column-gap: 0; width: 100%; max-width: none; position: static; }
 .rstock .daterow > .dwrap .sdw, .rstock .daterow > .dwrap input[type=date],
-.supf .card:not(.bcard) .daterow > .dwrap .sdw, .supf .card:not(.bcard) .daterow > .dwrap input[type=date] { width: 148px; max-width: 148px; min-width: 0; height: 44px; box-sizing: border-box; margin: 0; }
+.supf .card:not(.bcard) .daterow > .dwrap .sdw, .supf .card:not(.bcard) .daterow > .dwrap input[type=date] { width: var(--cw, 148px); max-width: var(--cw, 148px); min-width: 0; height: 44px; box-sizing: border-box; margin: 0; }
 .rstock .daterow .dwrap .dclr, .rstock .daterow .dwrap .dclr[hidden],
 .supf .card:not(.bcard) .daterow .dwrap .dclr, .supf .card:not(.bcard) .daterow .dwrap .dclr[hidden] { position: static; display: block !important; visibility: visible !important; width: auto; height: 44px; padding: 0 0 0 8px; text-align: center; font-size: 14px; }
 .rstock .daterow .dwrap .sdw .sdv, .supf .card:not(.bcard) .daterow .dwrap .sdw .sdv { padding: 0 12px; }
 .supf .card:not(.bcard) .frow > #unitp.ubox { grid-column: 2; display: flex; align-items: center; justify-content: center; height: 44px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 12px; font-size: 16px; color: var(--text); font-variant-numeric: tabular-nums; }
 .rstock .frow > .fstep > .u { width: 100%; box-sizing: border-box; }
 /* v495 定期事項表單（多久一次、上次執行的日期、結束日期）也照 B：格子 148＋最右小欄 72 */
-.sform:not(.supf) .card .frow { display: grid; grid-template-columns: minmax(0, 1fr) 148px 64px; column-gap: 8px; align-items: center; }
+.sform:not(.supf) .card .frow { display: grid; grid-template-columns: minmax(0, 1fr) var(--cw, 148px) 64px; column-gap: 8px; align-items: center; }
 .sform:not(.supf) .card .frow > :first-child { grid-column: 1; min-width: 0; }
 .sform:not(.supf) .card .frow > .fstep { grid-column: 2 / 4; display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px 72px; align-items: center; width: 100%; max-width: none; margin: 0; gap: 0; }
 .sform:not(.supf) .card .frow > .fstep > button[data-d="-1"] { order: 1; width: 36px; height: 36px; }
 .sform:not(.supf) .card .frow > .fstep > input { order: 2; width: 100%; min-width: 0; height: 44px; text-align: center; }
 .sform:not(.supf) .card .frow > .fstep > button[data-d="1"] { order: 3; width: 36px; height: 36px; }
 .sform:not(.supf) .card .frow > .fstep > .u { order: 4; width: 100%; box-sizing: border-box; padding-left: 8px; margin: 0; text-align: center; }
-.sform:not(.supf) .card .daterow > .dwrap { grid-column: 2 / 4; display: grid; grid-template-columns: 148px 72px; column-gap: 0; width: 100%; max-width: none; position: static; }
-.sform:not(.supf) .card .daterow > .dwrap .sdw, .sform:not(.supf) .card .daterow > .dwrap input[type=date] { width: 148px; max-width: 148px; min-width: 0; height: 44px; box-sizing: border-box; margin: 0; flex: none; }
+.sform:not(.supf) .card .daterow > .dwrap { grid-column: 2 / 4; display: grid; grid-template-columns: var(--cw, 148px) 72px; column-gap: 0; width: 100%; max-width: none; position: static; }
+.sform:not(.supf) .card .daterow > .dwrap .sdw, .sform:not(.supf) .card .daterow > .dwrap input[type=date] { width: var(--cw, 148px); max-width: var(--cw, 148px); min-width: 0; height: 44px; box-sizing: border-box; margin: 0; flex: none; }
 .sform:not(.supf) .card .daterow .dwrap .dclr, .sform:not(.supf) .card .daterow .dwrap .dclr[hidden] { position: static; display: block !important; visibility: visible !important; width: auto; height: 44px; padding: 0 0 0 8px; text-align: center; font-size: 14px; }
 .sform:not(.supf) .card .daterow .dwrap .sdw .sdv { padding: 0 12px; }
 
@@ -3586,7 +3586,7 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .ctx-menu button svg { width: 20px; height: 20px; flex: none; }
 
 /* v537 庫存分批：和同表單其他卡片一樣「名稱｜148｜72」，有效期限後面一定有「清除」（最右欄，和單位同一欄）；刪除這批改文字放下一列最右欄 */
-.bcard .bln { grid-template-columns: minmax(0, 1fr) 148px 72px; column-gap: 0; }
+.bcard .bln { grid-template-columns: minmax(0, 1fr) var(--cw, 148px) 72px; column-gap: 0; }
 .bcard .bln > .bk { padding-right: 10px; }
 .bcard .uslot, .bcard .bclr, .bcard .bdel { width: 72px; height: 44px; padding: 0 0 0 8px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; text-align: center; }
 .bcard .bclr { border: 0; background: none; color: var(--accent-ink); font: inherit; font-size: 14px; cursor: pointer; }
@@ -3728,14 +3728,14 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .sxhd .ic { width: 18px; height: 18px; }
 
 /* v552 用品表單：庫存單位下拉占滿控制欄（44px 框）、合計的數字對齊數量、單位在最右欄；補貨提醒改成「提醒方式」下拉＋門檻一列 */
-.bcard .bunitrow { display: grid; grid-template-columns: minmax(0, 1fr) 220px; column-gap: 0; align-items: center; }
+.bcard .bunitrow { display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--cw, var(--cw, 148px)) + 72px); column-gap: 0; align-items: center; }
 .bcard .bunitrow > span:first-child { padding-right: 10px; }
 .bcard #uhome, .bcard #uhome .uwrap { display: flex; width: 100%; gap: 8px; }
 .bcard #uhome .upill { flex: 1; min-width: 0; height: 44px; border-radius: 10px; justify-content: space-between; padding: 0 12px; font-size: 16px; box-sizing: border-box; }
 .bcard #uhome .upill.uonly { flex: none; width: 44px; justify-content: center; padding: 0; }
 .bcard #uhome .ucust { flex: 1; min-width: 0; }
 .bcard #uhome .ucust input { width: 100%; height: 44px; box-sizing: border-box; text-align: left; }
-.bcard #btotal { display: grid; grid-template-columns: minmax(0, 1fr) 148px 72px; column-gap: 0; align-items: center; min-height: 56px; }
+.bcard #btotal { display: grid; grid-template-columns: minmax(0, 1fr) var(--cw, 148px) 72px; column-gap: 0; align-items: center; min-height: 56px; }
 .bcard #btotal[hidden] { display: none; }
 .bcard #btotal > #btot { text-align: center; font-size: 17px; }
 .supf .lowpick .frow > .selbox { grid-column: 2 / 4; width: 100%; }
@@ -3860,25 +3860,25 @@ details.card.expick { margin-top: 0; }
 /* v570 「名稱｜格子｜最右小欄」統一用 A（使用者選定，和用品編輯一樣）：名稱用剩下的寬度（一行，太長用…），
    控制項欄固定 220＝格子 148＋最右小欄 72；後面沒有東西的控制項延伸到最右邊。新增這種列加 class arow 即可 */
 .arow, .cd2 .xrow, .cd2 .xrow.xdate, .cd2 .xrow.xdate.nclr, .usesheet .uslist .usdate, .usesheet .uslist .usdate.usd1, .usesheet .uslist .usdate.usd1.nclr, .sheet .frow.lcount, .lgrow {
-  display: grid; grid-template-columns: minmax(0, 1fr) 148px 72px; column-gap: 0; align-items: center; }
+  display: grid; grid-template-columns: minmax(0, 1fr) var(--cw, 148px) 72px; column-gap: 0; align-items: center; }
 :is(.arow, .cd2 .xrow, .usesheet .uslist .usdate, .sheet .frow.lcount, .lgrow) > :first-child { min-width: 0; padding-right: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :is(.arow, .cd2 .xrow, .usesheet .uslist .usdate, .sheet .frow.lcount, .lgrow) > :nth-child(2):last-child { grid-column: 2 / 4; }
 .sheet .frow.lcount > .fstep { grid-column: 2 / 4; display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px 72px; width: 100%; margin: 0; }
 .sheet .frow.lcount > .fstep > input { width: 100%; }
 .sheet .frow.lcount > .fstep > .u { width: auto; padding-left: 8px; text-align: center; }
-.scsheet #scod.frow { display: grid; grid-template-columns: minmax(0, 1fr) 148px 72px; column-gap: 0; }
+.scsheet #scod.frow { display: grid; grid-template-columns: minmax(0, 1fr) var(--cw, 148px) 72px; column-gap: 0; }
 .scsheet #scod.frow[hidden] { display: none; }
 .scsheet #scod > span:first-child { min-width: 0; padding-right: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.scsheet #scod .odset { grid-column: 2 / 4; grid-template-columns: 148px 64px; column-gap: 8px; }
-.scsheet .scg { grid-template-columns: minmax(0, 1fr) 220px; column-gap: 0; }
+.scsheet #scod .odset { grid-column: 2 / 4; grid-template-columns: var(--cw, 148px) 64px; column-gap: 8px; }
+.scsheet .scg { grid-template-columns: minmax(0, 1fr) calc(var(--cw, var(--cw, 148px)) + 72px); column-gap: 0; }
 .scsheet .scg > .scl { min-width: 0; padding-right: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.scsheet #scod:not([hidden]) { grid-template-columns: minmax(0, 1fr) 148px 72px; column-gap: 0; }
+.scsheet #scod:not([hidden]) { grid-template-columns: minmax(0, 1fr) var(--cw, 148px) 72px; column-gap: 0; }
 /* v571 列表的標題與說明小字一律一行，太長用「…」（使用者：換行會影響排版） */
 .settx > b, .settx > small { display: block; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* v574 加減格一律 A（使用者選定）：「− N ＋ 單位」＝格子 148（按鈕 36 圓形）＋單位 72；定期事項完成的扣庫存、庫存分批的數量也一樣 */
-.cd2 .xr2 .stepper { grid-template-columns: 36px minmax(0, 1fr) 36px 72px; width: 220px; }
+.cd2 .xr2 .stepper { grid-template-columns: 36px minmax(0, 1fr) 36px 72px; width: calc(var(--cw, var(--cw, 148px)) + 72px); }
 .cd2 .xr2 .stepper .u { width: auto; padding-left: 8px; }
-.bcard .bqr > .fstep { display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px; width: 148px; gap: 0; }
+.bcard .bqr > .fstep { display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px; width: var(--cw, 148px); gap: 0; }
 .bcard .bqr > .fstep > input { width: 100%; min-width: 0; }
 .bcard .bqr > .fstep > button { width: 36px; height: 36px; }
 /* v575 疾病史、收費可以收起來（1A 各自一張卡片、2A、3A、4A、5B） */
@@ -3945,13 +3945,13 @@ details.opt > summary { min-height: 64px; padding-top: 0; padding-bottom: 0; box
 #optopen .ophd .oprv { font-size: 14px; }
 #vbox .vmain { display: block; padding-top: 0; padding-bottom: 0; }
 #vbox .vmain .vcd, #vbox .vmain .vvit, #vbox .vmain #vdochome, #vbox .vmain #vrow2 { display: block; margin: 0; padding: 0; border: 0; }
-#vbox .vmain .field, #vbox .vsep .field { display: grid; grid-template-columns: minmax(0, 1fr) 220px; align-items: center; column-gap: 8px; margin: 0; padding: 10px 0; min-height: 44px; box-sizing: content-box; border-top: 1px solid var(--line); }
+#vbox .vmain .field, #vbox .vsep .field { display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--cw, var(--cw, 148px)) + 72px); align-items: center; column-gap: 8px; margin: 0; padding: 10px 0; min-height: 44px; box-sizing: content-box; border-top: 1px solid var(--line); }
 #vbox .vmain #vdochome .field:first-child, #vbox .vmain #vdochome:empty + #vrow2 .field:first-child, #vbox .vsep .field { border-top: 0; }
 #vbox .vmain .field > span:first-child, #vbox .vsep .field > span:first-child { font-size: 16px; color: var(--text); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #vbox .vmain .field > :not(span:first-child), #vbox .vsep .field > :not(span:first-child) { width: 100%; min-width: 0; margin: 0; }
 #vbox .vmain .field:has(textarea) { display: block; padding-bottom: 16px; }
 #vbox .vmain .field:has(textarea) > span:first-child { display: block; margin: 0 0 8px; }
-#vbox .vsep .dcw { display: grid; grid-template-columns: 148px 72px; width: 220px; }
+#vbox .vsep .dcw { display: grid; grid-template-columns: var(--cw, 148px) 72px; width: calc(var(--cw, 148px) + 72px); }
 #vbox .vsep .dcw > .sdw, #vbox .vsep .dcw > input { width: 100%; }
 #vbox .vsep .dcw > .gclr { width: 72px; padding: 0; margin: 0; text-align: center; justify-content: center; }
 /* v578 血壓「150 / 90」：兩格同寬（3 個數字）、斜線左右留白一樣（原本 150 後面空、90 前面貼著斜線） */
@@ -3964,3 +3964,42 @@ details.opt > summary { min-height: 64px; padding-top: 0; padding-bottom: 0; box
 .vfold #vbill > .rent-row.btot, #vbill .rent-row.btot { padding: 10px 0; }
 #vbox .vmain .vvit .field > span:first-child { font-size: 16px; color: var(--text); }
 #vbox .vmain .bpin i { font-size: 16px; line-height: 1; }
+/* v579 面板一律「灰底＋白色卡片」（使用者選 pv=fix 1、2、3）：補貨、開封下一個、使用、定期事項完成 */
+.sheet.shgray, .sheet.shgray:not(.confirm) > .cbar, .sheet.shgray:not(.confirm) form > .cbar { background: var(--bg); }
+.shcard { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 0 16px; margin: 8px 0 12px; }
+.shcard > :is(.frow, .daterow, .xrow, .arow) { border-top: 1px solid var(--line); border-bottom: 0; min-height: 44px; padding: 10px 0; margin: 0; box-sizing: content-box; }
+.shcard > :first-child { border-top: 0; }
+.shcard > .xrow > select, .shcard > .xrow > input:not([type=date]) { grid-column: 2 / 4; width: 100%; height: 44px; margin: 0; box-sizing: border-box; font-size: 16px; }
+.shcard > .xrow > input:not([type=date]) { padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); }
+.shcard > .xrow > span:first-child { font-size: 16px; color: var(--text); }
+.usesheet.shgray .uslist { background: var(--surface); border: 1px solid var(--line); }
+.usesheet.shgray .ushint { font-size: 14px; color: var(--text-2); margin: 22px 0 8px; }
+.shcard > .xrow > select { -webkit-appearance: none; appearance: none; padding: 0 36px 0 12px; border: 1px solid var(--line); border-radius: 10px; background-color: var(--surface); color: var(--text);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; background-size: 18px; }
+/* v579 庫存分批：每一批最上面「第 N 批｜效期提醒｜刪除」小標題列（44 高、灰字 14，和疾病史「第 N 筆」同一種） */
+.bcard .bhd { min-height: 44px; padding: 0; }
+.bcard .bhd .bk { font-size: 14px; color: var(--text-2); }
+/* v579 ③D 卡片最下面的新增（使用者選 pv=fix 7–11）：淺藍方形圖示＋藍字靠左，整列寬、64 高，上面接灰帶 */
+.cdadd { display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: calc(100% + 32px); margin: 0 -16px; padding: 10px 16px; min-height: 44px; box-sizing: content-box;
+  border: 0; border-top: 6px solid var(--bg); border-radius: 0; background: none; font: inherit; font-size: 16px; text-align: left; cursor: pointer; }
+.cdadd[hidden] { display: none; }
+/* v579 開封效期：「＋ 記錄開封」移到卡片最下面（③D）；收合卡打開後標題和下面的列之間有分隔線（使用者要求） */
+.card > .cdadd, details.card > .cdadd { margin: 0 -16px; width: calc(100% + 32px); border-top: 6px solid var(--bg); }
+details.card.opt[open] > summary { border-bottom: 1px solid var(--line); }
+details.card.opt[open] > summary + * , details.card.opt[open] > summary + input[type=hidden] + * { border-top: 0; }
+#optopen[open] { padding-bottom: 0; }
+.cdadd, .card > .cdadd, details.card > .cdadd { box-sizing: border-box; width: calc(100% + 32px); min-height: 70px; }
+.cdadd { border-top: 6px solid var(--bg) !important; }
+#optopen .opc > .frow.daterow:not(.ophd) { border-top: 1px solid var(--line); }
+/* v579 收費明細：一筆一列「項目｜金額｜元」（使用者：項目和金額並列在同一行） */
+.rent-row.bil { grid-template-columns: minmax(0, 1fr) 112px 52px; column-gap: 8px; }
+.rent-row.bil > .bu { text-align: center; color: var(--text-2); font-size: 14px; padding-left: 8px; }
+#vbill > .cdadd + #rmedia { border-top: 6px solid var(--bg); margin: 0 -16px; padding: 12px 16px 16px; }
+.vfold > .vfbody > .rents:empty + .cdadd, .vfold > .vfbody > .rents[hidden] + .cdadd { border-top: 1px solid var(--line) !important; }
+.card.exc { padding-top: 0; padding-bottom: 0; }
+.card.exc > .rents[hidden] + .cdadd { border-top: 0 !important; }
+#vbill #bitems.rents:not([hidden]) { margin-bottom: 0; }
+/* v579 備註內文：正常內文的字級與字重（使用者：備註裡的字小一點、正常內文字重） */
+.evnote { font-size: 15px; font-weight: 400; -webkit-text-stroke-width: 0; line-height: 1.6; }
+.vfold .vfadd.cdadd, .cdadd { justify-content: flex-start; color: var(--accent-ink); }
+#vbill > .cdadd { margin: 0 -16px !important; width: calc(100% + 32px) !important; }

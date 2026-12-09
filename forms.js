@@ -61,7 +61,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
       <div class="card vsec vfold" id="vbf">${foldHdHTML('收費')}<div class="vfbody" id="vbill">
         <div class="rent-row u3 btot"><span>總共</span><input name="vcost" inputmode="numeric" autocomplete="off" value="${e.cost != null ? fmtMoney(e.cost) : ''}"><span class="bu">元</span></div>
         <div id="bitems" class="rents"></div>
-        <div class="field" id="rmedia"></div>${foldAddHTML('＋ 新增明細', 'badd')}</div></div>
+        ${foldAddHTML('＋ 新增明細', 'badd')}<div class="field" id="rmedia"></div></div></div>
       <div class="card vsec vsep"><label class="field"><span>下次回診</span><input name="vnext" type="date" value="${esc(e.nextVisit || '')}"></label></div>
       <div class="sethd">其他內容</div><div class="card vsec" id="vother"></div>
     </div>
@@ -88,8 +88,8 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   const addBill = (name = '', amt = '') => {
     // v569 收費明細改 D1（使用者選定）：每筆「第 N 筆｜刪除」＋項目｜格子、金額｜格子｜元
     const box = $('#bitems');
-    box.insertAdjacentHTML('beforeend', rentHTML(`<div class="rent-row"><span>項目</span><input class="bn" maxlength="30" autocomplete="off" value="${esc(name)}" aria-label="項目"></div>
-      <div class="rent-row u3"><span>金額</span><input class="ba" inputmode="numeric" autocomplete="off" value="${esc(amt)}" aria-label="金額"><span class="bu">元</span></div>`, 'bit'));
+    // v579 項目和金額同一列（使用者要求）：「項目｜金額｜元」，元和上面「總共」的元同一欄
+    box.insertAdjacentHTML('beforeend', rentHTML(`<div class="rent-row bil"><input class="bn" maxlength="30" autocomplete="off" value="${esc(name)}" placeholder="項目" aria-label="項目"><input class="ba" inputmode="numeric" autocomplete="off" value="${esc(amt)}" placeholder="金額" aria-label="金額"><span class="bu">元</span></div>`, 'bit'));
     rentSync(box); return box.lastElementChild;
   };
   (e.billItems || []).forEach(b => addBill(b.name || '', b.amount != null ? fmtMoney(b.amount) : ''));
@@ -527,10 +527,10 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     </div></details>`;
   }).join('');
 
-  // v569 其他項目改 D1（使用者選定）：標題右邊「＋ 新增其他項目」，每筆「第 N 筆｜刪除」＋名稱／結果／說明三列
+  // v569 其他項目改 D1（使用者選定）；v579 新增移到卡片最下面一列（③D），每筆「第 N 筆｜刪除」＋名稱／結果／說明三列
   const extrasCard = `<div id="excard">
-      <div class="sethd flact"><span>其他項目</span><button type="button" class="flbtn" id="exadd">＋ 新增其他項目</button></div>
-      <div class="card rents" id="exlist"></div>
+      <div class="sethd">其他項目</div>
+      <div class="card exc"><div class="rents" id="exlist"></div>${foldAddHTML('新增其他項目', 'exadd')}</div>
       <details class="card expick"><summary class="muted small">常見 PCR／快篩項目</summary>
         <div class="chips">${PATHOGENS.filter(p => !p.item).map(p => `<button type="button" class="chipbtn" data-pn="${esc(p.name)}">${esc(p.name)}</button>`).join('')}</div></details>
     </div>

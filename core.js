@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v578';
+const APP_VER = 'v579';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -1098,7 +1098,7 @@ const exEntHTML = (x, cls) => rentHTML(`<div class="rent-row"><span>名稱</span
     <div class="rent-row"><span>說明</span><input class="exd" value="${esc(x.detail || '')}" placeholder="參考範圍" autocomplete="off" aria-label="說明"></div>`, cls);
 // v575 可以收起來的卡片（看診的疾病史、收費）：一列「名稱｜摘要｜⌄」，點一下展開／收起；新增按鈕在卡片最下面一列
 const foldHdHTML = name => `<button type="button" class="vfhd" aria-expanded="false"><span class="vfl">${esc(name)}</span><span class="vfs"></span>${ic('chev', 'vfchev')}</button>`;
-const foldAddHTML = (label, id) => `<button type="button" class="vfadd" id="${id}">${esc(label)}</button>`;
+const foldAddHTML = (label, id) => `<button type="button" class="vfadd addli cdadd" id="${id}"><span class="seti">${ic('plus')}</span><b>${esc(label.replace(/^＋\s*/, ''))}</b></button>`;   // v579 ③D（使用者選 pv=fix 7、8）
 function foldWire(card, { sum, open = false, onOpen } = {}) {
   const hd = card.querySelector('.vfhd'), s = hd.querySelector('.vfs');
   card._fsum = () => { s.textContent = sum(); };
@@ -2125,3 +2125,28 @@ function dateOptsHTML(cur, { noCustom = false, allVal = 'all' } = {}) {
 }
 // 近 N 天的起始日（今天算第 1 天）；全部、指定區間回傳空字串
 const dateSince = v => /^\d+$/.test(String(v || '')) ? addDays(today(), -(+v) + 1) : '';
+
+/* v579 名稱欄跟著這張卡片最長的名稱走（使用者：左邊明明沒幾個字，右邊的格子不往左延伸一點，中間不需要空這麼大格）：
+   每張卡片（或沒有卡片的面板）量「名稱｜格子｜最右小欄」列的名稱實際寬度，取最長的＋16 當名稱欄，
+   剩下的給格子：設 CSS 變數 --cw（格子欄寬，原本固定 148），最右小欄照舊 72。同一張卡片裡上下仍然對齊。 */
+const CW_ROWS = '.arow, .frow, .xrow, .usdate, .lgrow, .bln, .bunitrow, #btotal, .scg, #vbox .vmain .field, #vbox .vsep .field, .daterow';
+function fitCw() {
+  const rg = document.createRange(), boxes = new Map();
+  document.querySelectorAll(CW_ROWS).forEach(r => {
+    if (!r.getClientRects().length || getComputedStyle(r).display !== 'grid') return;
+    const l = r.firstElementChild; if (!l || l.matches('input, select, textarea, button, .fstep, .sdw, .dcw') || l.querySelector('input, select, textarea')) return;
+    const box = r.closest('.card, .vfold, .sheet, .uslist') || r.parentElement;
+    rg.selectNodeContents(l); const w = rg.getBoundingClientRect().width;
+    const cs = getComputedStyle(r), W = r.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const b = boxes.get(box) || { w: 0, W }; b.w = Math.max(b.w, w); b.W = Math.min(b.W, W); boxes.set(box, b);
+  });
+  boxes.forEach(({ w, W }, box) => {
+    const cw = Math.round(Math.max(148, Math.min(W - 72 - 40, W - 72 - Math.ceil(w) - 16)));
+    const v = cw + 'px'; if (box.style.getPropertyValue('--cw') !== v) box.style.setProperty('--cw', v);
+  });
+}
+let cwT = 0;
+const cwSoon = () => { if (!cwT) cwT = requestAnimationFrame(() => { cwT = 0; fitCw(); }); };
+new MutationObserver(ms => { if (ms.some(m => m.type === 'childList' || m.attributeName === 'open' || m.attributeName === 'class' || m.attributeName === 'hidden')) cwSoon(); })
+  .observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'class', 'hidden'] });
+addEventListener('resize', cwSoon);
