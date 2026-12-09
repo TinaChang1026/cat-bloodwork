@@ -4006,3 +4006,32 @@ details.card.opt[open] > summary + * , details.card.opt[open] > summary + input[
 .card.exc > .rents[hidden] + .cdadd { min-height: 64px !important; }
 /* v580 收費「＋ 新增明細」的圖示貼著卡片左邊（左右內距被舊規則歸 0），補回 16，和疾病史一樣 */
 #vbill > .cdadd { padding: 0 16px !important; }
+/* v581 新增按鈕一律 G（使用者選定 pv=add2 ③④）：淺藍底整條（高 44、圓角 10），「＋ 文字」置中。
+   ③卡片最下面一列（.cdadd，上面灰帶）、④清單裡的一列（.gadd）列高 64＝按鈕 44＋上下 10；獨立的按鈕（.gbtn）只有按鈕本身 */
+.gbar { display: flex; align-items: center; justify-content: center; gap: 6px; flex: 1; width: 100%; height: 44px; box-sizing: border-box; border-radius: 10px; background: var(--icon-bg); color: var(--accent-ink) !important; font-size: 16px; font-weight: 400 !important; -webkit-text-stroke-width: 0 !important; }
+.gbar .ic { width: 18px; height: 18px; color: var(--accent-ink); flex: none; }
+.gbar > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cdadd, .vfold .vfadd.cdadd, .bcard #badd.cdadd, #vbill > .cdadd { justify-content: stretch !important; padding: 10px 16px !important; }
+.gadd { display: flex !important; align-items: center; min-height: 64px; padding: 10px 16px !important; box-sizing: border-box; width: 100%; border-left: 0; border-right: 0; border-bottom: 0; background: none; font: inherit; cursor: pointer; }
+.olist .vradd.gadd { padding: 10px 14px !important; }
+.gbtn { display: flex; width: 100%; margin: 12px 0 0; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+.gbtn:active .gbar, .gadd:active .gbar, .cdadd:active .gbar { opacity: .7; }
+.symed .gbtn { margin-top: 8px; }
+/* v581 提醒設定 C（使用者選定 pv=rem）：三張卡「定期檢查｜下次日期｜自訂提醒」，每列「名稱（小字一行）｜格子｜最右小欄」64 高 */
+.card.remcard { padding-top: 0; padding-bottom: 0; }
+.remcard > .remc { min-height: 64px; padding: 10px 0; box-sizing: border-box; }
+.remcard > .remc + .remc { border-top: 1px solid var(--line); }
+.remcard > .remc > .settx { display: flex; flex-direction: column; justify-content: center; }
+.remcard > .remc > .settx > b { font-size: 16px; font-weight: 400; }
+.remcard > .remc > .settx > small { font-size: 13px; color: var(--text-2); margin-top: 2px; }
+.remcard > .remc > .settx small .warn { color: #c27c0e; }
+.remcard > .remc > .settx small .bad { color: var(--critical); }
+.remcard > .remc > select { width: 100%; height: 44px; box-sizing: border-box; font-size: 16px; border-radius: 10px; margin: 0; }
+.remcard > .remc input[type=date], .remcard > .remc > :nth-child(2):not(select):not(.remtwo) { width: 100%; height: 44px; box-sizing: border-box; margin: 0; }
+.remcard > .remc > .remclr { grid-column: 3; justify-self: stretch; height: 44px; border: 0; background: none; color: var(--accent-ink); font: inherit; font-size: 15px; padding: 0; cursor: pointer; }
+.remcard > .remc > .remtwo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+.remcard > .remc > .remtwo .btn { height: 44px; min-height: 44px; margin: 0; padding: 0; }
+.remcard > .cdadd:first-child { border-top: 0 !important; min-height: 64px !important; }
+.remcard > .remc > .settx > b { line-height: 22px; }
+.remcard > .remc > .settx > small { line-height: 18px; }
+.remcard > .remc .sdw, .remcard > .remc .sdw input[type=date] { height: 44px !important; min-height: 44px !important; box-sizing: border-box; }

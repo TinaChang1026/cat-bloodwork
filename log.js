@@ -747,7 +747,7 @@ function openSymEditor(done) {
   ov.innerHTML = `<form class="sheet optsheet symed" role="dialog" aria-label="編輯異常項目"><div class="grab"></div>
     <h2 style="margin:0 0 6px">編輯異常項目</h2>
     <div id="sel"></div>
-    <button type="button" class="btn tint" data-x="addcat" style="width:100%;margin-top:4px">＋ 新增分類</button>
+    ${gAddBtn('新增分類', 'data-x="addcat"')}
     <div class="embtn"><button type="button" class="btn sm" data-x="reset">還原預設</button></div>
     ${cbarHTML('儲存', { cx: 'data-x="cancel"' })}
   </form>`;
@@ -765,7 +765,7 @@ function openSymEditor(done) {
       <div class="card optlist">${c.items.map(r => { const lk = !!SYM_TO[r.orig] && r.v === r.orig;
         return `<div class="optrow" data-id="${r.id}"><span class="grip" aria-hidden="true">${ic('grip')}</span><input value="${esc(r.v)}" maxlength="16" placeholder="項目名稱" autocomplete="off" ${lk ? 'readonly' : ''}>
           ${lk ? `<span class="muted small optfix">${evType(SYM_TO[r.orig][0]).label}</span>` : ''}<button type="button" class="optdel" data-x="del" aria-label="刪除">${ic('trash')}</button></div>`; }).join('')}</div>
-      <button type="button" class="linkbtn symedadd" data-x="add">＋ 新增項目</button></div>`).join('');
+      ${gAddBtn('新增項目', 'data-x="add"')}</div>`).join('');
     $$('input, button', box).forEach(x => x.addEventListener('touchstart', ev => ev.stopPropagation(), { passive: true }));
     $$('.optlist', box).forEach(l => enableReorder(l, () => readDom(), '.optrow'));
   };

@@ -496,9 +496,9 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
       ${repPhotosCard(photos)}
       <div class="card" id="enum"><div class="row-between"><h3 style="margin:0">數值項目</h3><span class="muted small">結果｜參考範圍</span></div>
         <div id="erows">${keys.map(vrow).join('')}</div>
-        <button type="button" class="btn tint block" id="eadd" style="margin-top:12px">${ic('plus', 'ic-s')} 新增項目</button></div>
-      <div class="sethd flact"><span>其他項目</span><button type="button" class="flbtn" id="exadd">＋ 新增其他項目</button></div>
-      <div class="card rents" id="exrows">${d.extras.map(xrow).join('')}</div>
+        ${gAddBtn('新增項目', 'id="eadd"')}</div>
+      <div class="sethd">其他項目</div>
+      <div class="card exc"><div class="rents" id="exrows">${d.extras.map(xrow).join('')}</div>${foldAddHTML('新增其他項目', 'exadd')}</div>
       <a class="linkrow" id="eocr" href="#/report/${encodeURIComponent(r.id)}/edit">${ic('viewfinder', 'ic-s')}<span>用照片辨識或貼上報告文字補上數值</span>›</a>
       ${delBtnHTML('刪除這份報告', 'id="repdel"')}
       <div class="savebar"><div class="sbbtns"><button type="button" class="btn" id="ecancel">取消</button><button type="button" class="btn primary" id="esave">儲存</button></div></div>

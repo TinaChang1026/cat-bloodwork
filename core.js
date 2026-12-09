@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v580';
+const APP_VER = 'v581';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -1098,7 +1098,10 @@ const exEntHTML = (x, cls) => rentHTML(`<div class="rent-row"><span>名稱</span
     <div class="rent-row"><span>說明</span><input class="exd" value="${esc(x.detail || '')}" placeholder="參考範圍" autocomplete="off" aria-label="說明"></div>`, cls);
 // v575 可以收起來的卡片（看診的疾病史、收費）：一列「名稱｜摘要｜⌄」，點一下展開／收起；新增按鈕在卡片最下面一列
 const foldHdHTML = name => `<button type="button" class="vfhd" aria-expanded="false"><span class="vfl">${esc(name)}</span><span class="vfs"></span>${ic('chev', 'vfchev')}</button>`;
-const foldAddHTML = (label, id) => `<button type="button" class="vfadd addli cdadd" id="${id}"><span class="seti">${ic('plus')}</span><b>${esc(label.replace(/^＋\s*/, ''))}</b></button>`;   // v579 ③D（使用者選 pv=fix 7、8）
+// v581 新增按鈕一律 G（使用者選定 pv=add2）：淺藍底整條（高 44、圓角 10），「＋ 文字」置中。卡片最下面一列用 foldAddHTML，清單裡用 gAddInner 放進列裡、獨立的用 gAddBtn
+const gAddInner = label => `<b class="gbar">${ic('plus', 'ic-s')}<span>${esc(String(label).replace(/^＋\s*/, ''))}</span></b>`;
+const gAddBtn = (label, attrs = '') => `<button type="button" class="gbtn" ${attrs}>${gAddInner(label)}</button>`;
+const foldAddHTML = (label, id) => `<button type="button" class="vfadd cdadd" id="${id}">${gAddInner(label)}</button>`;   // v579 ③D（使用者選 pv=fix 7、8）
 function foldWire(card, { sum, open = false, onOpen } = {}) {
   const hd = card.querySelector('.vfhd'), s = hd.querySelector('.vfs');
   card._fsum = () => { s.textContent = sum(); };

@@ -188,7 +188,7 @@ function listEditHTML(rows, note, addLabel, reset) {
       <span class="supic" aria-hidden="true">${icOf(r.icon)}</span>
       <span class="scname"><b>${esc(r.label)}</b><small class="muted">${esc(r.sub || '')}</small></span>
       ${r.toggle != null ? `<label class="switch" data-sw="${esc(r.id)}"><input type="checkbox" ${r.toggle ? 'checked' : ''} aria-label="顯示"><span></span></label>` : `<span class="chev">${ic('chevr')}</span>`}</div>`).join('')}</div>
-    ${addLabel ? `<button type="button" class="btn tint" id="scadd" style="width:100%;margin-top:12px">${addLabel}</button>` : ''}
+    ${addLabel ? gAddBtn(addLabel, 'id="scadd"') : ''}
     ${reset ? `<div class="embtn" style="margin-top:18px"><button type="button" class="btn sm" id="screset">${reset}</button></div>` : ''}`;
 }
 // 名稱＋圖案（＋天數）的編輯面板
@@ -1413,7 +1413,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
       <div class="frow bunitrow"><span>庫存單位</span><span id="uhome"></span></div>
       <div id="blist"></div>
       <input type="hidden" name="expiry" value="${esc(s.expiry || '')}">
-      <button type="button" class="addli cdadd" id="badd"><span class="seti">${ic('plus')}</span><b>再加一批</b></button>
+      ${foldAddHTML('再加一批', 'badd')}
       <div class="frow" id="btotal"><span>合計</span><b id="btot"></b><span class="uslot" id="btotu"></span></div>
       <input type="hidden" name="unit" value="${esc(s.unit || '')}">
       <div hidden id="upark"><span class="uwrap" id="uwrap"><span class="ucust" id="ucust" hidden><input id="ucin" maxlength="6" autocomplete="off" aria-label="自訂單位"></span><label class="fpill upill"><span id="uval"></span>${ic('chev', 'ic-s')}<select id="usel" aria-label="庫存單位"></select></label></span></div>
@@ -1434,7 +1434,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
       <div class="frow odrow"><span>開封後效期</span><span class="odset">${stepperHTML('openDays', odInit ? fmtNum(odInit.n) : '', '', { label: '開封後效期', fixed: 1 })}
         <select name="openUnit" class="odunit" aria-label="單位"><option value="d">天</option><option value="m" ${odInit && odInit.u === 'm' ? 'selected' : ''}>個月</option></select></span></div>
       <div id="oplist"></div>
-      <button type="button" class="addli cdadd" id="opadd"><span class="seti">${ic('plus')}</span><b>記錄開封</b></button>
+      ${foldAddHTML('記錄開封', 'opadd')}
     </details>
     <details class="card opt"><summary><span class="sumt">${ic('cart')} 購買資訊</span><small id="sum-buy"></small></summary>
       ${dateRow('購買日期', 'date', s.date)}
@@ -1890,7 +1890,7 @@ async function viewSupCats(q) {
       <span class="supic" aria-hidden="true">${icOf(c.icon)}</span>
       <span class="scname"><b>${esc(c.label)}</b><small class="muted">預設單位 ${esc(c.unit)} · ${c.open === false ? '不記開封' : c.od > 0 ? `開封 ${periodTxt({ n: c.od, u: c.ou })}` : '記開封'}${cnt(c.k) ? ` · ${cnt(c.k)} 個品項` : ''}</small></span>
       <span class="chev">${ic('chevr')}</span></div>`).join('')}</div>
-    <button type="button" class="btn tint" id="scadd" style="width:100%;margin-top:12px">＋ 新增類別</button>
+    ${gAddBtn('新增類別', 'id="scadd"')}
     ${custom ? `<div class="embtn" style="margin-top:18px"><button type="button" class="btn sm" id="screset">還原預設類別</button></div>` : ''}`,
     { title: '編輯類別', back });
   const box = $('#scl');
@@ -2049,7 +2049,7 @@ async function viewSupNames(q) {
     }).join('')}</div>` : '<div class="setlist setpad muted small">還沒有品項</div>'}
     <div class="sethd">標籤</div>
     <div class="setlist" id="nmt">${tags.map(t => `<button type="button" class="setrow" data-tag="${esc(t)}"><span class="settx"><b>${esc(t)}</b><small>${tagCnt(t) ? `${tagCnt(t)} 個品項` : '還沒有品項'}</small></span>${setChev()}</button>`).join('')}
-      <button type="button" class="setrow addli" id="nmadd"><span class="seti">${ic('plus')}</span><span class="settx"><b>新增標籤</b></span></button></div>`,
+      <button type="button" class="setrow gadd" id="nmadd">${gAddInner('新增標籤')}</button></div>`,
     { title: '編輯名稱', back });
   const reload = extra => { const u = new URLSearchParams(q); if (extra != null) u.set('open', extra); goReplace('#/supplies/names?' + u.toString()); };
   $('#nmb')?.addEventListener('click', e => {

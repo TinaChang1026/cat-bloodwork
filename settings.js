@@ -543,7 +543,7 @@ async function viewRangeSettings(q) {
         <div class="row-between"><label class="field" style="flex:1"><span>下限</span><input name="lo" inputmode="decimal"></label>
         <label class="field" style="flex:1"><span>上限</span><input name="hi" inputmode="decimal"></label></div>
         <label class="field"><span>分類</span><select name="group">${GROUPS.map(g => `<option ${g === '其他' ? 'selected' : ''}>${g}</option>`).join('')}</select></label>
-        <button class="btn block tint">新增項目</button>
+        <button class="gbtn">${gAddInner('新增項目')}</button>
       </form></div>
     <p class="muted small" style="text-align:center;margin-top:24px">預設範圍僅供參考，請以檢驗報告與獸醫判讀為準。</p>
   `, { title: '預設參考範圍', back: labBack(q) });
@@ -818,22 +818,25 @@ async function viewCatReminders(id) {
     const evs = events.map(e => ch.ev[e.id] ? { ...e, ...ch.ev[e.id] } : e);
     const t = today();
     const left = d => { const n = daysBetween(t, d); return `<span class="${n < 0 ? 'bad' : n <= 3 ? 'warn' : ''}">${vaxDueTxt(d)}</span>`; };
-    const row = (icon, title, sub, ctl) => `<div class="remrow"><span class="seti">${icOf(icon)}</span><span class="settx"><b>${esc(title)}</b>${sub ? `<small>${sub}</small>` : ''}</span><span class="remctl">${ctl}</span></div>`;   // v486 不提醒時不重複寫（下拉已經寫了）
-    const dateCtl = (eid, f, v) => `<input type="date" class="remdate" data-ev="${esc(eid)}" data-f="${f}" value="${esc(v)}"><button type="button" class="btn sm" data-stop="${esc(eid)}" data-f="${f}">清除</button>`;   // v580 使用者：為何是停止，應該是清除
+    // v581 提醒設定改成 C（使用者選定）：分成「定期檢查｜下次日期｜自訂提醒」三張卡，區塊標題在卡片外面；每列「名稱｜格子｜最右小欄」64 高、不放圖示
+    const row = (icon, title, sub, ctl) => `<div class="arow remc"><span class="settx"><b>${esc(title)}</b>${sub ? `<small>${sub}</small>` : ''}</span>${ctl}</div>`;   // v486 不提醒時不重複寫（下拉已經寫了）
+    const dateCtl = (eid, f, v) => `<input type="date" class="remdate" data-ev="${esc(eid)}" data-f="${f}" value="${esc(v)}"><button type="button" class="gclr remclr" data-stop="${esc(eid)}" data-f="${f}">清除</button>`;   // v580 使用者：為何是停止，應該是清除
     const due = nextDue({ cat: cv, reports }), rm = String(cv.recheckMonths || '');
-    let rows = row('drop', '定期血檢', due ? `下次 ${fmtDate(due)} · ${left(due)}` : rm ? '存第一份血液檢查後開始算' : '',
+    let rows = '', rows2 = '', rows3 = '';
+    rows += row('drop', '定期血檢', due ? `下次 ${fmtDate(due)} · ${left(due)}` : rm ? '存第一份血液檢查後開始算' : '',
       `<select class="remsel" data-rm>${[['', '不提醒'], ['1', '每 1 個月'], ['2', '每 2 個月'], ['3', '每 3 個月'], ['6', '每 6 個月'], ['12', '每年']]
         .map(([v, l]) => `<option value="${v}" ${rm === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`);
     const ck = checkupDue(cv, evs), cm = String(cv.checkupMonths || '');
     rows += row('stetho', '定期健康檢查', ck ? `下次 ${fmtDate(ck)} · ${left(ck)}` : cm ? '記一筆事由「健康檢查」的看診後開始算' : '',
       `<select class="remsel" data-cm>${CHECKUP_OPTS.map(([v, l]) => `<option value="${v}" ${cm === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`);
-    vaxDue(evs).forEach(x => { rows += row(evType(x.e.type).icon, x.label, `${evType(x.e.type).label} · 下次 ${fmtDate(x.date)} · ${left(x.date)}`, dateCtl(x.e.id, 'nextDate', x.date)); });
-    visitDue(evs).forEach(x => { rows += row('hospital', x.label, `${esc(visitName(x.e) || '看診')} · ${fmtDate(x.date)} · ${left(x.date)}`, dateCtl(x.e.id, 'nextVisit', x.date)); });
-    remsOf(c).sort((a, b) => a.date.localeCompare(b.date)).forEach(r => { rows += row('bell', r.name, `${remEveryTxt(r)} · 下次 ${fmtDate(r.date)} · ${left(r.date)}`,
-      `<button type="button" class="btn sm tint" data-rmedit="${esc(r.id)}">編輯</button><button type="button" class="btn sm primary" data-rmdone="${esc(r.id)}">已完成</button>`); });
+    vaxDue(evs).forEach(x => { rows2 += row(evType(x.e.type).icon, x.label, `${evType(x.e.type).label} · 下次 ${fmtDate(x.date)} · ${left(x.date)}`, dateCtl(x.e.id, 'nextDate', x.date)); });
+    visitDue(evs).forEach(x => { rows2 += row('hospital', x.label, `${esc(visitName(x.e) || '看診')} · ${fmtDate(x.date)} · ${left(x.date)}`, dateCtl(x.e.id, 'nextVisit', x.date)); });
+    remsOf(c).sort((a, b) => a.date.localeCompare(b.date)).forEach(r => { rows3 += row('bell', r.name, `${remEveryTxt(r)} · 下次 ${fmtDate(r.date)} · ${left(r.date)}`,
+      `<span class="remtwo"><button type="button" class="btn sm tint" data-rmedit="${esc(r.id)}">編輯</button><button type="button" class="btn sm primary" data-rmdone="${esc(r.id)}">已完成</button></span>`); });
     render(`
-      <div class="setlist remlist">${rows}
-        <button type="button" class="setrow addli" id="remadd"><span class="seti">${ic('plus')}</span><span class="settx"><b>新增提醒</b></span></button></div>
+      <div class="sethd">定期檢查</div><div class="card remcard">${rows}</div>
+      ${rows2 ? `<div class="sethd">下次日期</div><div class="card remcard">${rows2}</div>` : ''}
+      <div class="sethd">自訂提醒</div><div class="card remcard">${rows3}${foldAddHTML('新增提醒', 'remadd')}</div>
       <div class="savebar"><span id="savehint">${dirty ? '' : ''}</span><div class="sbbtns"><button type="button" class="btn" id="remcancel">取消</button><button type="button" class="btn primary" id="remsave"${dirty ? '' : ' disabled'}>儲存</button></div></div>`,
       { title: '提醒設定', back });
     scrollTo(0, y);
