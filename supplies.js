@@ -92,7 +92,8 @@ const canOpenCat = k => supplyCat(k).open !== false;
 // 新增庫存品項時帶入的預設：數量、補貨門檻、開封後使用期限（天）
 // 新增物品的數量一律預設 1（v159）；low 是單品提醒門檻的預設
 const CAT_DEF = {};   // v523 使用者要求：要填的數字預設一律空白、0 或 1（原本貓砂 2、罐頭／餐包 6）
-const catDef = k => ({ stock: 1, low: 1, openDays: null, ...(CAT_DEF[k] || {}) });
+// v584 使用者要求：補貨門檻預設一律 3（原本 1），新增品項預設「依類別合計」；這一類存過品項後照舊帶入上次的設定（supLowDef）
+const catDef = k => ({ stock: 1, low: 3, openDays: null, ...(CAT_DEF[k] || {}) });
 
 // 定期照護的常用項目（疫苗、驅蟲在各隻貓咪的「疫苗／驅蟲」管理，不放在這裡）
 const BASE_CARE_PRESETS = [
@@ -1203,7 +1204,7 @@ async function viewSupplyForm(id, q) {
       // v368 沒指定類別時，3 分鐘內新增過用品就預設上次的類別，否則預設第一個（飼料）
       let lk = null; try { const v = JSON.parse(localStorage.getItem('catlab-lastsupcat') || 'null'); if (v && Date.now() - v.at < 3 * 60 * 1000) lk = v.k; } catch (e) {}
       const k = SUPPLY_CATS.some(c => c.k === q.get('c')) ? q.get('c') : SUPPLY_CATS.some(c => c.k === lk) ? lk : SUPPLY_CATS[0].k, d = catDef(k);
-      s = { id: uid(), mode: 'stock', icon: null, name: '', brand: '', cat: k, unit: supplyCat(k).unit, stock: d.stock, lowAt: d.low, lowBy: k === 'litter' ? 'cat' : 'item',
+      s = { id: uid(), mode: 'stock', icon: null, name: '', brand: '', cat: k, unit: supplyCat(k).unit, stock: d.stock, lowAt: d.low, lowBy: 'cat',
         openDays: null, date: '', price: null, store: '', expiry: '', openedAt: '', catIds: cats.length === 1 ? [cats[0].id] : [], note: '', photo: null };
       applyLowDef(s, lowDef[k]);
     }
@@ -1609,10 +1610,10 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
       if (numOrNull(el('lowAt').value) === pd.low) el('lowAt').value = d.low;
       const q0 = f.querySelector('input[name=bq]');
       if (q0 && numOrNull(q0.value) === pd.stock) q0.value = d.stock;
-      // 補貨提醒：還沒自己改過就換成這一類上次存的設定（沒有的話貓砂依類別、其他依單品）
+      // 補貨提醒：還沒自己改過就換成這一類上次存的設定（沒有的話一律依類別合計，v584）
       if (!lowByTouched) {
         const ld = lowDef[c.k], t = { lowAt: d.low }; applyLowDef(t, ld);
-        const by = t.lowBy || (c.k === 'litter' ? 'cat' : 'item');
+        const by = t.lowBy || 'cat';
         f.elements.namedItem('lowBy').value = by;
         el('lowAt').value = by === 'item' ? t.lowAt ?? '' : '';
       }

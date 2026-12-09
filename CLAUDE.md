@@ -68,7 +68,7 @@
 - `reports`（索引 catId）：`{ id, catId, kind('blood'|'urine'|'pcr'|'imaging'|'physio'（理學檢查）|'path'|'eye'|'dental'|'ortho'|'gene'|'other'，見 core.js `REPORT_KINDS`；`num: true` 的血液以數值項目為主；舊的 'special'、'heart'（v542 心臟檢驗併入）讀取時當成 blood，`isNumKind`；影像檢查選填 `imgType`（影像種類，v542）、舊資料可能有 `kicon`；其他／自訂選填 `kindName`), title, date, clinic, note, values{KEY: 原始字串}, ranges{KEY:[lo,hi]}, extras[{name,result,detail}] }`。舊資料沒有 kind 時視為血液檢查。
 - `photos`（索引 reportId）：報告附件與紀錄的照片／影片 `{ id, reportId, kind('image'|'pdf'|'file'|'video'), name, blob, previews[] }`。**紀錄（events）的照片／影片也存在這裡，reportId 放紀錄的 id**（沒有升級資料庫）；影片的 previews[0] 是封面縮圖。刪紀錄要用 `deleteEvent`、存紀錄＋附件用 `saveEventMedia`（db.js），不要直接 `dbDel('events')`，否則照片會留在資料庫裡。
 - `events`（索引 catId）：日曆／日常紀錄 `{ id, catId, type, date, time, title, value, tags[], dose, temp, note, isRange, endDate }`。疫苗／驅蟲（type `vaccine`）另有 `vaxItem`（`VAX_ITEMS` 的 key：fvrcp／rabies／dewormIn／dewormOut／dewormAll／other）與 `nextDate`；舊資料沒有這兩個欄位，視為不提醒。體重 = `type:'weight'`，value 單位 kg。看診（type `visit`）另有選填 `cost`（總共）、`billItems[{name, amount}]`（v544 收費明細，amount 可負）；收據照片是 photos 加 `role:'receipt'`，一般附件要過濾掉。
-- 庫存合計（v583，使用者要求）：類別／品牌／標籤合計一律算這一組全部品項（不管各自的提醒方式），和類別標題「共 N 包」一致；提醒方式只決定要不要提醒與門檻。
+- 庫存合計（v583，使用者要求）：類別／品牌／標籤合計一律算這一組全部品項（不管各自的提醒方式），和類別標題「共 N 包」一致；提醒方式只決定要不要提醒與門檻。新增品項預設「依類別合計」、門檻 3（v584），這一類存過後帶入上次的設定。
 - `supplies`：用品 `{ id, name, cat, mode('stock'|'cycle'|'record'), stock, lowAt, unit, cycleDays, lastDone, expiry, openedAt, openDays, … }`
 - `kv`：`items`（使用者改過的參考範圍與自訂項目）、`weightUnit`、`dbx`（Dropbox 狀態）
 - `trash`（v227，版本 4）：最近刪除 `{ id, kind(report|event|cat|supply), at, catId, data, photos[], extra{reports,events} }`，保留 30 天，不備份。刪除一律用 `deleteReport`／`deleteEvent`／`deleteCat`／`deleteSupply`（會先放進 trash，`{ purge: true }` 才直接永久刪）。
