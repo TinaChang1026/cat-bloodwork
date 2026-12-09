@@ -1,0 +1,107 @@
+'use strict';
+/* v577 預覽：卡片分類（只在 demo.html?pv=card 載入，正式 App 不載入）
+   使用者：把全 app 的卡片分類（輸入、多筆、收合、左右滑、顯示），每一類看目前有哪些排版，選一個當範本。
+   上面三個選單：分類｜目前的樣式｜出現在哪個畫面。選了就跳到那個畫面、用橘框標出那張卡片。 */
+(() => {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const vis = e => e && e.getClientRects().length && e.getBoundingClientRect().height > 0;
+  const q = s => () => [...document.querySelectorAll(s)].find(vis);
+  const sheet = js => () => wait(300).then(js).then(() => wait(500));
+  const openFold = (...ids) => () => { ids.forEach(id => { const f = document.querySelector(id); if (f && !f.classList.contains('open')) f.querySelector('.vfhd')?.click(); }); };
+  const C = [
+    { name: '① 輸入資料的卡片', styles: [
+      ['A 名稱在上、格子在下', '名稱一行、格子在下一行，可以兩欄並排；卡片裡沒有分隔線。', [
+        ['看診：本次看診', '#/event/v1/edit', q('#vbox .vmain')],
+        ['編輯貓咪', '#/cat/c1/edit', q('#app form .card')],
+        ['新增疫苗紀錄', '#/event/new?cat=c1&type=vaccine', q('#evmain')],
+        ['新增文件', '#/doc/new?cat=c1', q('#docf')]]],
+      ['B 名稱｜格子同一列（細線分隔）', '名稱在左、格子在右同一列，每列 64 高，列之間細線（v570 A：格子 148＋小欄 72）。補貨面板沒有卡片，列直接放在面板上。', [
+        ['編輯品項：名稱、單位', '#/supply/k1/edit', q('#app form > .card:not(.bcard):not(.lowpick)')],
+        ['編輯品項：補貨提醒', '#/supply/k1/edit', q('.lowpick')],
+        ['補貨面板', '#/supplies', q('.sheet.rstock'), sheet(() => dbGet('supplies', 'k1').then(s => openRestock(s, () => {})))]]],
+      ['C 面板裡的灰底卡', '面板裡用灰底卡片包住「名稱｜格子」列，沒有外框。', [
+        ['使用面板', '#/supplies', q('.usesheet .uslist'), sheet(() => dbGet('supplies', 'k1').then(s => openUseSheet(s, () => {})))]]],
+      ['D 面板裡沒有卡片', '直接放在面板上，列之間沒有分隔線，用空白隔開。', [
+        ['定期事項完成', '#/supplies?tab=care', q('.sheet.cd2'), sheet(() => dbGet('supplies', 'c1x').then(s => openCareDone(s, () => {})))]]]
+    ] },
+    { name: '② 可以新增好幾筆的卡片', styles: [
+      ['A 第 N 筆＋刪除在上、每筆灰帶（D1）', '每一筆最上面一行「第 N 筆」和紅色刪除，筆和筆之間灰帶，最下面一列「＋ 新增」。', [
+        ['看診：疾病史', '#/event/v1/edit', q('#vhf'), () => { openFold('#vhf')(); document.querySelector('#vhadd')?.click(); }],
+        ['看診：收費', '#/event/v1/edit', q('#vbf'), () => { openFold('#vbf')(); document.querySelector('#badd')?.click(); }],
+        ['新增報告：其他項目', '#/report/new?cat=c1&kind=blood', q('#exlist'), () => wait(200).then(() => document.querySelector('[data-other=manual]')?.click()).then(() => wait(300)).then(() => document.querySelector('#exadd')?.click())]]],
+      ['B 庫存分批', '每一批之間灰帶，刪除在每一批最下面，新增在區塊標題右邊、合計在最下面。', [
+        ['編輯品項：庫存', '#/supply/k1/edit', q('.bcard'), () => document.querySelector('#badd')?.click()]]],
+      ['C 清單：一列一筆＋最下面一列新增', '每一筆是一列（點進去編輯），列之間細線，最下面一列「＋ 新增…」（淺藍方形圖示）。', [
+        ['看診：檢查報告', '#/event/v1/edit', q('#vimp')],
+        ['提醒設定', '#/cat/c1/reminders', q('.remlist')],
+        ['庫存標籤', '#/supplies/names', () => document.querySelector('#nmadd')?.closest('.setlist, .card, .olist')]]],
+      ['D 標籤（膠囊）＋虛線新增', '每一筆是一個膠囊標籤，後面虛線框「＋ 新增」。', [
+        ['編輯品項：標籤', '#/supply/k1/edit', () => document.querySelector('.tagbtn.add')?.closest('.card, .frow')]]]
+    ] },
+    { name: '③ 可以收合的卡片', styles: [
+      ['A 整張卡收起：名稱｜摘要｜⌄', '收起來一列（名稱、右邊摘要「1 筆」「1,200 元」、⌄），打開後內容在同一張卡片裡。', [
+        ['看診：疾病史、收費', '#/event/v1/edit', q('#vhf'), () => document.querySelectorAll('.vfold.open .vfhd').forEach(b => b.click())]]],
+      ['B 圖示＋名稱｜摘要｜⌄，一項一張小卡', '每一項一張小卡，前面有圖示。', [
+        ['編輯品項：其他設定', '#/supply/k1/edit', q('#optopen')]]],
+      ['C 分類列：名稱（數量）｜⌄', '一個分類一張卡，名稱後面括號數量，打開是項目清單。', [
+        ['設定 → 參考範圍', '#/settings/ranges', q('details.group')],
+        ['新增報告：數值分類', '#/report/new?cat=c1&kind=blood', () => [...document.querySelectorAll('#app details')].find(e => vis(e) && /血球/.test(e.querySelector('summary')?.textContent || '')), () => wait(200).then(() => document.querySelector('[data-other=manual]')?.click())]]]
+    ] },
+    { name: '④ 可以左右滑的', styles: [
+      ['A 可左右滑的建議標籤', '一排灰色小標籤，放不下可以左右滑，點了填進格子。', [
+        ['新增文件：名稱建議', '#/doc/new?cat=c1', q('.chips.vreason')]]],
+      ['B 左滑刪除的清單', '每一列往左滑出現刪除。', [
+        ['紀錄（全部）', '#/rec', q('.card.listgrp')]]],
+      ['C 上方分頁切換', '一排分頁，選中的有底線或底色。', [
+        ['紀錄：全部｜日常｜醫療…', '#/rec', q('.mtabs')],
+        ['紀錄：篩選', '#/rec', q('.filters')]]]
+    ] },
+    { name: '⑤ 只顯示資料的卡片', styles: [
+      ['A 設定清單：圖示＋名稱＋小字＋›', '一列一項，前面淺藍方形圖示，後面 ›。', [
+        ['設定', '#/settings', q('.setlist')]]],
+      ['B 資訊卡：標題在卡片裡', '卡片第一行是灰色小標題，下面是內容。', [
+        ['檢查報告：備註、原始報告', '#/report/r1', () => [...document.querySelectorAll('#page .card')].find(e => /原始報告|備註/.test(e.textContent) && vis(e))]]],
+      ['C 提醒小卡（黃底）', '黃色底，一行標題＋小字＋「查看 ›」。', [
+        ['貓咪首頁', '#/', q('.alertcard')]]],
+      ['D 定期事項卡', '圓角 18，左邊圖示、右邊剩下天數與進度條。', [
+        ['提醒', '#/supplies?tab=care', q('.caregrp')]]],
+      ['E 並排小卡', '兩張小卡左右並排（最新體重、異常項目）。', [
+        ['貓咪總覽', '#/cat/c1', q('.card.stat')]]],
+      ['F 貓咪卡片', '大頭照＋名字＋資料，一隻一張。', [
+        ['貓咪首頁', '#/', q('.catlist')]]]
+    ] }
+  ];
+  let ci = 0, si = 0, pi = 0;
+  const st = document.createElement('style');
+  st.textContent = `.pvbar{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 6px);z-index:100001;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:6px;border-radius:14px;background:rgba(30,30,32,.9);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+    .pvbar select{height:36px;border-radius:10px;border:0;background:#fff;color:#1b64be;font-size:14px;font-weight:500;padding:0 8px;min-width:0;width:100%}
+    .pvbar #pvc{grid-column:1/-1}
+    .pvnote{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 98px);z-index:100002;padding:8px 12px;border-radius:12px;background:rgba(30,30,32,.9);color:#fff;font-size:13px;line-height:1.45;pointer-events:none}
+    .pvnote b{color:#ffd60a;font-weight:500}
+    .pvhl{outline:3px solid #ff9f0a !important;outline-offset:3px}`;
+  document.head.append(st);
+  const bar = document.createElement('div'); bar.className = 'pvbar';
+  bar.innerHTML = `<select id="pvc" aria-label="分類">${C.map((c, i) => `<option value="${i}">${c.name}（${c.styles.length} 種）</option>`).join('')}</select><select id="pvs" aria-label="樣式"></select><select id="pvp" aria-label="畫面"></select>`;
+  document.body.append(bar);
+  const note = document.createElement('div'); note.className = 'pvnote'; document.body.append(note);
+  const $c = bar.querySelector('#pvc'), $s = bar.querySelector('#pvs'), $p = bar.querySelector('#pvp');
+  const fill = () => { const c = C[ci], s = c.styles[si];
+    $s.innerHTML = c.styles.map((x, i) => `<option value="${i}">${x[0]}</option>`).join('');
+    $p.innerHTML = s[2].map((x, i) => `<option value="${i}">${x[0]}</option>`).join('');
+    $s.value = si; $p.value = pi; };
+  let seq = 0;
+  const go = async () => { const my = ++seq, s = C[ci].styles[si], p = s[2][pi];
+    window._formDirty = false; document.querySelectorAll('.sheet-ov').forEach(x => x.remove());
+    note.innerHTML = `<b>${s[0]}</b>：${s[1]}<br>出現在：${s[2].map(x => x[0]).join('、')}`;
+    if (location.hash !== p[1]) { location.hash = p[1]; await wait(900); } else { await route(); await wait(300); }
+    if (my !== seq) return;
+    if (p[3]) await p[3]();
+    await wait(500); if (my !== seq) return;
+    document.querySelectorAll('.pvhl').forEach(x => x.classList.remove('pvhl'));
+    const t = p[2](); if (t) { t.classList.add('pvhl'); t.scrollIntoView({ block: 'start' }); window.scrollBy(0, -(note.getBoundingClientRect().bottom + 16)); }
+  };
+  $c.onchange = () => { ci = +$c.value; si = 0; pi = 0; fill(); go(); };
+  $s.onchange = () => { si = +$s.value; pi = 0; fill(); go(); };
+  $p.onchange = () => { pi = +$p.value; go(); };
+  $c.value = ci; fill(); setTimeout(go, 1200);
+})();
