@@ -833,7 +833,7 @@ async function viewCatReminders(id) {
       `<button type="button" class="btn sm tint" data-rmedit="${esc(r.id)}">編輯</button><button type="button" class="btn sm primary" data-rmdone="${esc(r.id)}">已完成</button>`); });
     render(`
       <div class="setlist remlist">${rows}
-        <button type="button" class="setrow" id="remadd"><span class="seti">${ic('plus')}</span><span class="settx"><b>新增提醒</b></span></button></div>
+        <button type="button" class="setrow addli" id="remadd"><span class="seti">${ic('plus')}</span><span class="settx"><b>新增提醒</b></span></button></div>
       <div class="savebar"><span id="savehint">${dirty ? '' : ''}</span><div class="sbbtns"><button type="button" class="btn" id="remcancel">取消</button><button type="button" class="btn primary" id="remsave"${dirty ? '' : ' disabled'}>儲存</button></div></div>`,
       { title: '提醒設定', back });
     scrollTo(0, y);

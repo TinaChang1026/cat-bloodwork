@@ -2047,7 +2047,7 @@ async function viewSupNames(q) {
     }).join('')}</div>` : '<div class="setlist setpad muted small">還沒有品項</div>'}
     <div class="sethd">標籤</div>
     <div class="setlist" id="nmt">${tags.map(t => `<button type="button" class="setrow" data-tag="${esc(t)}"><span class="settx"><b>${esc(t)}</b><small>${tagCnt(t) ? `${tagCnt(t)} 個品項` : '還沒有品項'}</small></span>${setChev()}</button>`).join('')}
-      <button type="button" class="setrow" id="nmadd"><span class="settx"><b class="accent">＋ 新增標籤</b></span></button></div>`,
+      <button type="button" class="setrow addli" id="nmadd"><span class="seti">${ic('plus')}</span><span class="settx"><b>新增標籤</b></span></button></div>`,
     { title: '編輯名稱', back });
   const reload = extra => { const u = new URLSearchParams(q); if (extra != null) u.set('open', extra); goReplace('#/supplies/names?' + u.toString()); };
   $('#nmb')?.addEventListener('click', e => {

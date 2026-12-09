@@ -3896,3 +3896,13 @@ details.card.expick { margin-top: 0; }
 .vfold .rent.vhedit { padding: 0; }
 .vfold .rent.vhedit + .rent.vhedit { padding: 0 16px; margin: 0 -16px; border-top: 6px solid var(--bg); }
 .vfold #vbill > .rent-row.btot { padding-top: 8px; }
+/* v576 新增按鈕統一（使用者選定）：②區塊標題右邊＝淺藍小膠囊（高 32）；④清單裡的一列＝淺藍方形圖示＋藍字（.addli）；⑤選項標籤裡的新增＝藍色虛線框膠囊；①右下角照舊 */
+.sethd .flbtn, .flabel .flbtn, .sethd.flact #badd, #optopen > summary .flbtn { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 999px; background: var(--icon-bg); color: var(--accent-ink); }
+.addli b, .addli > span > b { color: var(--accent-ink) !important; font-weight: 400; }
+.addli .seti { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 9px; background: var(--icon-bg); color: var(--accent-ink); }
+.olist .vradd.addli .seti .ic { color: var(--accent-ink); }
+.tagbtn.add, .chipbtn.addchip, .chipbtn.emnew, .specchips button.emnew, .symed .symedadd { border: 1.5px dashed var(--accent) !important; background: transparent !important; color: var(--accent-ink) !important; border-radius: 999px; }
+.symed .symedadd { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; font-size: 13px; }
+.olist .vradd.addli > .seti { flex: 0 0 28px; width: 28px; height: 28px; margin: 0 -4px; padding: 0; display: grid; place-items: center; border-radius: 8px; }   /* 文字和上面報告列的文字對齊（圖示欄 20） */
+.olist .vradd.addli > .seti .ic { width: 18px; height: 18px; }
+.olist .vradd.addli > span:not(.seti) { flex: 1; }
