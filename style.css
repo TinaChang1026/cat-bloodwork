@@ -3922,3 +3922,7 @@ details.card.expick { margin-top: 0; }
 .bcard .bft { min-height: 44px; }
 .lowpick .lowset:not([data-for=tag]) { min-height: 44px; padding: 10px 0; box-sizing: content-box; }
 .usesheet .uslist .usdate { min-height: 44px; padding: 10px 16px; box-sizing: content-box; }
+/* v577 疾病史、收費打開後和庫存分批一樣：標題列和第一筆之間、每一筆之間、最下面「＋ 新增」上面都是灰帶（6，使用者截圖要求） */
+.vfold > .vfbody { border-top: 6px solid var(--bg); }
+.vfold > .vfbody > .vfadd { border-top: 6px solid var(--bg); }
+.vfold > .vfbody > #vhist:empty + .vfadd { border-top: 0; }
