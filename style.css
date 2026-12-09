@@ -4064,3 +4064,6 @@ details.card.opt[open] > summary + * , details.card.opt[open] > summary + input[
 /* v586 ⑤ 只顯示資料的卡片統一（使用者選 pv=card ⑤ 統一）：圓角 14、白底、細框線；黃底提醒保留黃色。實際改到的是貓咪首頁的貓咪卡片（原本圓角 16、沒有框線） */
 .setlist, .catrow, .caregrp, .card.stat, .alertcard, .catlist > * { border-radius: 14px !important; }
 .setlist, .catrow, .caregrp, .card.stat { border: 1px solid var(--line) !important; background: var(--surface) !important; }
+/* v587 白色區塊一律有細框（使用者：都加細框；尚未設定自動備份沒有細框？）：貓咪首頁「編輯資料」、貓咪總覽「基本資料」、設定頁備份狀態卡；border.py 另外找到的：新增報告的匯入區（拍照／貼上文字）、看診的匯入 PDF 與檢查報告、紀錄類型清單。檢查用 tools/border.py */
+.addcat, .cathead.infolink, .bkstat { border: 1px solid var(--line); }
+.olist:not(:is(.card, .sheet, .setlist) .olist), .ipane, .quickrow.logpick { border: 1px solid var(--line); }
