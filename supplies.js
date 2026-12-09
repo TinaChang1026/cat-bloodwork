@@ -492,7 +492,9 @@ async function getTagLow() { return (await dbGet('kv', 'supTagLow')) || {}; }
 // v159：每個物品都可以有標籤（可多選，選填欄位 tags）；v151 的舊資料只有 tag（單一、只在依標籤提醒時）
 const tagsOf = s => [...new Set((Array.isArray(s.tags) ? s.tags : s.tag ? [s.tag] : []).map(t => String(t).trim()).filter(Boolean))];
 // 依標籤提醒時算進哪些標籤的合計
-const remTags = s => lowByOf(s) === 'tag' && !isCare(s) ? tagsOf(s) : [];
+// v583 合計一律算這一組的全部品項（使用者：零食合計就是所有零食加起來）：有這個標籤的品項都算，不管各自的提醒方式；
+// 要不要提醒（門檻）照舊：有品項選「依標籤合計」或存過這個標籤的門檻才提醒
+const remTags = s => !isCare(s) ? tagsOf(s) : [];
 const normName = v => String(v || '').trim().replace(/\s+/g, ' ').toLowerCase();
 const sameProduct = (a, b) => normName(a.brand) === normName(b.brand) && normName(a.name) === normName(b.name);
 function tagTotals(all, tagLow) {
@@ -501,7 +503,9 @@ function tagTotals(all, tagLow) {
   for (const [t, items] of by) {
     const units = [...new Set(items.map(s => s.unit || supplyCat(s.cat).unit))];
     const total = items.reduce((n, s) => n + (numOf(s.stock) || 0), 0);
-    const fb = items.map(s => numOrNull(s.lowAt)).filter(v => v != null);
+    const own = items.filter(s => lowByOf(s) === 'tag');
+    if (!own.length) continue;   // 沒有品項選依標籤合計：這個標籤不提醒
+    const fb = own.map(s => numOrNull(s.lowAt)).filter(v => v != null);
     const low = t in tagLow ? numOrNull(tagLow[t]) : fb.length ? Math.max(...fb) : null;
     const mixed = units.length > 1;
     out[t] = { total, unit: mixed ? '' : units[0], mixed, low, isLow: low != null && total <= low, n: items.length };
@@ -511,14 +515,16 @@ function tagTotals(all, tagLow) {
 // 依品牌（v152）：同類別、同品牌（不分大小寫）加起來算，不同類別分開；門檻存在 kv supBrandLow { '類別|品牌小寫': 數字或 null }
 async function getBrandLow() { return (await dbGet('kv', 'supBrandLow')) || {}; }
 const brandKey = (cat, brand) => cat + '|' + String(brand || '').trim().replace(/\s+/g, ' ').toLowerCase();
-const brandOf = s => lowByOf(s) === 'brand' && !isCare(s) && String(s.brand || '').trim() ? brandKey(catKeyOf(s), s.brand) : '';
+const brandOf = s => !isCare(s) && String(s.brand || '').trim() ? brandKey(catKeyOf(s), s.brand) : '';   // v583 同類別同品牌的全部品項
 function brandTotals(all, brandLow) {
   const out = {}, by = new Map();
   all.forEach(s => { const k = brandOf(s); if (k) { if (!by.has(k)) by.set(k, []); by.get(k).push(s); } });
   for (const [k, items] of by) {
     const c = supplyCat(items[0].cat), units = [...new Set(items.map(s => s.unit || c.unit))];
     const total = items.reduce((n, s) => n + (numOf(s.stock) || 0), 0);
-    const fb = items.map(s => numOrNull(s.lowAt)).filter(v => v != null);
+    const own = items.filter(s => lowByOf(s) === 'brand');
+    if (!own.length) continue;   // 沒有品項選依品牌合計：這個品牌不提醒
+    const fb = own.map(s => numOrNull(s.lowAt)).filter(v => v != null);
     const low = k in brandLow ? numOrNull(brandLow[k]) : fb.length ? Math.max(...fb) : null;
     const mixed = units.length > 1;
     out[k] = { total, unit: mixed ? '' : units[0], mixed, low, isLow: low != null && total <= low, n: items.length, key: k, cat: c.k, name: String(items[0].brand).trim() + ' ' + c.label };
@@ -531,11 +537,14 @@ const lowBadge = (name, t) => `<span class="badge warn">${icOf('warn', 'ic-s')} 
 function catTotals(all, catLow) {
   const out = {};
   for (const c of SUPPLY_CATS) {
-    const items = all.filter(s => catKeyOf(s) === c.k && !isCare(s) && lowByOf(s) === 'cat');
-    if (!items.length) continue;
+    // v583 類別合計＝這一類全部品項加起來（原本只算提醒方式是「依類別合計」的，和「共 N 包」對不起來）；
+    // 要不要提醒照舊：這一類有品項選「依類別合計」才提醒，門檻照舊
+    const items = all.filter(s => catKeyOf(s) === c.k && !isCare(s));
+    const own = items.filter(s => lowByOf(s) === 'cat');
+    if (!own.length) continue;   // 沒有品項選依類別合計：這一類不提醒（和原本一樣）
     const units = [...new Set(items.map(s => s.unit || c.unit))];
     const total = items.reduce((t, s) => t + (numOf(s.stock) || 0), 0);
-    const fb = items.map(s => numOrNull(s.lowAt)).filter(v => v != null);
+    const fb = own.map(s => numOrNull(s.lowAt)).filter(v => v != null);
     const low = c.k in catLow ? numOrNull(catLow[c.k]) : fb.length ? Math.max(...fb) : null;
     const mixed = units.length > 1;
     out[c.k] = { total, unit: mixed ? '' : units[0], mixed, low, isLow: low != null && total <= low, n: items.length };
@@ -607,10 +616,10 @@ function supNameLines(s, catsById) {
 function stockRow(s, catsById, ttot = {}, btot = {}) {
   const c = supplyCat(s.cat), stock = numOf(s.stock), st = supplyStatus(s).filter(x => x.lv !== 'muted');
   // v171：依標籤提醒、這個標籤合計已到門檻時，卡片上也顯示（原本只在最上方「標籤合計」卡，看物品時看不到）
-  if (!isDone(s)) remTags(s).forEach(t => { const v = ttot[t]; if (v && v.isLow) st.unshift({ lv: 'warn', icon: 'warn', text: esc(lowMsg(t, v)) }); });
+  if (!isDone(s) && lowByOf(s) === 'tag') remTags(s).forEach(t => { const v = ttot[t]; if (v && v.isLow) st.unshift({ lv: 'warn', icon: 'warn', text: esc(lowMsg(t, v)) }); });
   // v243：依品牌提醒的合計不足也顯示在物品卡片上（不再有另外一列品牌合計）
   const bv = btot[brandOf(s)];
-  if (!isDone(s) && bv && bv.isLow) st.unshift({ lv: 'warn', icon: 'warn', text: esc(lowMsg(String(s.brand).trim(), bv)) });
+  if (!isDone(s) && lowByOf(s) === 'brand' && bv && bv.isLow) st.unshift({ lv: 'warn', icon: 'warn', text: esc(lowMsg(String(s.brand).trim(), bv)) });
   const forCats = (s.catIds || []).map(id => catsById[id]?.name).filter(Boolean), unit = s.unit || c.unit;
   // v534 使用者要求：標籤放在商品名稱後面、不是共用的品項在品牌後面放貓咪標籤；每一行只能一行，名稱太長用「…」
   const meta = [specTxt(s)].filter(Boolean).map(x => `<span class="mseg">${x}</span>`).join(' · ');   // v489 每一段不從中間斷開
@@ -747,7 +756,7 @@ async function viewSupplies(q) {
   const okTag = s => !forTag || tagsOf(s).includes(forTag);   // v566 標籤篩選（網址 tg，使用者選 C）
   // v369 狀態篩選（網址 f）：需補貨＝已用完、單品／類別／標籤／品牌合計到門檻；快過期＝有效期限或開封效期快到或已過
   const isLowS = s => isDone(s) || supplyStatus(s).some(x => x.icon === 'warn') || lowByOf(s) === 'cat' && totals[catKeyOf(s)]?.isLow
-    || remTags(s).some(t => ttot[t]?.isLow) || btot[brandOf(s)]?.isLow;
+    || lowByOf(s) === 'tag' && remTags(s).some(t => ttot[t]?.isLow) || lowByOf(s) === 'brand' && btot[brandOf(s)]?.isLow;
   const isExpS = s => supplyStatus(s).some(x => x.icon === 'clock' || x.icon === 'alert');
   const okSt = s => !forSt || (forSt === 'done' ? isDone(s) : forSt === 'low' ? isLowS(s) : forSt === 'open' ? !!s.openedAt && !isDone(s) : isExpS(s));
   const bmap = new Map();
@@ -784,7 +793,7 @@ async function viewSupplies(q) {
       const us = new Set(items.map(s => s.unit || c.unit)), allNum = items.every(s => numOf(s.stock) != null);
       const head = !items.length ? '' : us.size === 1 && allNum ? `共 ${fmtNum(items.reduce((n, s) => n + numOf(s.stock), 0))} ${[...us][0]}` : `共 ${items.length} 項`;  // v243：都用完時不寫「共 0 項」
       // v243：拿掉品牌合計列（看起來像另一個分類、數字和類別重複）；品牌合計不足時顯示在該品牌的物品卡片上，那個品牌沒有顯示中的物品（都用完了）才放在類別名稱後面
-      const bHead = bl.filter(b => b.isLow && !items.some(s => !isDone(s) && brandOf(s) === b.key)).map(b => `<span class="sgwarn">${lowBadge(b.name.slice(0, -c.label.length - 1), b)}</span>`).join('');
+      const bHead = bl.filter(b => b.isLow && !items.some(s => !isDone(s) && lowByOf(s) === 'brand' && brandOf(s) === b.key)).map(b => `<span class="sgwarn">${lowBadge(b.name.slice(0, -c.label.length - 1), b)}</span>`).join('');
       // v252：類別名稱回到卡片外（「飼料（共 6 項）」），每個物品各自一張卡片（使用者給的目標圖）
       // v254：改回每一類一大張卡片（使用者要求），字型、字重沿用 v252
       return `<div class="card slist sgcard sgrp"><div class="sghd"><span class="sgl"><span class="sgname">${esc(c.label)}</span>${t && t.isLow ? `<span class="sgwarn">${lowBadge(c.label, t)}</span>` : ''}${bHead}</span>${head ? `<span class="sgcnt">${head}</span>` : ''}</div>
@@ -949,7 +958,7 @@ function openUseSheet(s, after, lows = {}, bexp) {
 async function lowToast(s, { catLow, tagLow, brandLow } = {}) {
   if (!(s.stock > 0)) return;
   const all = await dbAll('supplies');
-  if (lowByOf(s) === 'cat') {
+  {   // v583 任何提醒方式的品項用掉都會讓類別合計變少
     const t = catTotals(all, catLow || await getCatLow())[s.cat];
     if (t && t.isLow) toast(`${supplyCat(s.cat).label}合計剩 ${fmtNum(t.total)}${t.unit ? ' ' + t.unit : ''}，該補貨`);
   }
