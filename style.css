@@ -4047,3 +4047,9 @@ details.card.opt[open] > summary + * , details.card.opt[open] > summary + input[
 @media (prefers-color-scheme: dark) {
   .seg.segc > a.on { background: #3A3A3C; }
 }
+/* v581 格子裡的文字（使用者選 pv=align C）：只有一個「值」的格子置中（日期、時間、下拉、數字、金額）；要打句子的格子靠左（名稱、備註、說明）。
+   報告數值列（.irow、編輯報告 .erow）另外在 pv=num 選，這裡不動 */
+:is(input[type=date], input[type=time], input[type=number], input[inputmode=decimal], input[inputmode=numeric], select):not(:is(.irow *, .erow *, #erows *, .sheetrow *, .bisub *, .pvbar *)) { text-align: center !important; text-align-last: center !important; }
+:is(input[type=date], input[type=time]):not(:is(.irow *, .erow *))::-webkit-date-and-time-value { text-align: center; }
+:is(input[type=text], input:not([type]), input[type=search], input[type=email], input[type=url], textarea):not([inputmode=decimal]):not([inputmode=numeric]):not(:is(.irow *, .erow *, .sheetrow *, .bisub *, .fstep *, .stepper *, .pvbar *)) { text-align: left !important; }
+.sdw .sdv { justify-content: center; }
