@@ -269,7 +269,7 @@ const REP_TPLS = {
     ['AMY', 'AMYL', '澱粉酶'], ['TBIL', 'TBIL', '總膽紅素'], ['DBIL', 'DBIL', '直接膽紅素'], ['IBIL', '', '間接膽紅素'], ['BUN', 'BUN', '血中尿素氮'], ['CA', 'CA', '血鈣'],
     ['PHOS', 'PHOS', '血磷'], ['CRE', 'CREA', '肌酸酐'], ['GLU', 'GLU', '血糖'], ['NA+', 'NA', '鈉離子'], ['K+', 'K', '鉀離子'], ['CL-', 'CL', '氯離子'],
     ['CHOL', 'CHOL', '膽固醇'], ['TP', 'TP', '總蛋白'], ['GLOB', 'GLOB', '球蛋白'], ['A/G', 'AG', '白蛋白/球蛋白'], ['B/C', '', '尿素氮/肌酸酐', ['BUN/CREA', 'BUN/CRE']]] },
-  fuji: { fam: 'chem', label: 'Fujifilm DRI-CHEM／Heska Element DC', sec: '生化', note: '這台儀器的列印順序依醫院放試片的順序，這是常見的排法', rows: [
+  fuji: { fam: 'chem', label: 'Fujifilm DRI-CHEM／Heska Element DC', sec: '生化', rows: [
     ['TP', 'TP', '總蛋白'], ['ALB', 'ALB', '白蛋白'], ['GLOB', 'GLOB', '球蛋白'], ['A/G', 'AG', '白蛋白/球蛋白'], ['TBIL', 'TBIL', '總膽紅素'], ['GOT', 'AST', '天門冬胺酸轉胺酶'],
     ['GPT', 'ALT', '丙胺酸轉胺酶'], ['ALP', 'ALKP', '鹼性磷酸酶'], ['GGT', 'GGT', 'γ-麩胺醯轉移酶'], ['BUN', 'BUN', '血中尿素氮'], ['CRE', 'CREA', '肌酸酐'], ['GLU', 'GLU', '血糖'],
     ['TCHO', 'CHOL', '總膽固醇'], ['TG', 'TRIG', '三酸甘油酯'], ['Ca', 'CA', '血鈣'], ['IP', 'PHOS', '無機磷'], ['AMYL', 'AMYL', '澱粉酶'], ['v-LIP', 'LIPA', '脂肪酶'],

@@ -3856,3 +3856,4 @@ details.opt[open] > summary::after { margin-top: -2px; }
 .exent .exr.pos { color: var(--critical); border-color: var(--critical); }
 .exent.auto .exn, .exent.auto .exr { background: #fff6cc; color: #191919; border-color: #f2c200; }
 details.card.expick { margin-top: 0; }
+#usehint:empty { display: none; }   /* v569 不扣庫存時不顯示說明 */

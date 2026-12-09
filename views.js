@@ -97,7 +97,7 @@ async function viewCatForm(id, q = new URLSearchParams()) {
     <label class="field"><span>血檢間隔</span><select name="recheckMonths">
       ${[['', '不提醒'], ['1', '每 1 個月'], ['2', '每 2 個月'], ['3', '每 3 個月'], ['6', '每 6 個月'], ['12', '每年']]
         .map(([v, l]) => `<option value="${v}" ${String(c.recheckMonths || '') === v ? 'selected' : ''}>${l}</option>`).join('')}
-    </select><small class="muted">請依獸醫建議</small></label>
+    </select></label>
     <label class="field"><span>健康檢查間隔</span><select name="checkupMonths">
       ${CHECKUP_OPTS.map(([v, l]) => `<option value="${v}" ${String(c.checkupMonths || '') === v ? 'selected' : ''}>${l}</option>`).join('')}
     </select></label>

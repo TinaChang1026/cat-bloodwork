@@ -341,7 +341,7 @@ async function viewEvTypes(q) {
   const leave = async () => { if (ctl.dirty && !await askConfirm('放棄這次的修改？', { ok: '放棄修改', cancel: '取消', danger: true })) return; ctl.dirty = false; window._formDirty = false; location.hash = backTo(back); };
   const draw = () => {
     const y = scrollY;
-    render(`<p class="muted small" style="margin:4px 2px 12px">長按拖曳排序，點一格可修改</p>
+    render(`<p class="muted small" style="margin:4px 2px 12px">長按拖曳排序</p>
     <div class="quickrow logpick evgrid" id="evg">${ctl.gridHTML()}</div>
     ${ctl.canReset() ? `<div class="embtn" style="margin-top:18px"><button type="button" class="btn sm" id="screset">還原預設類型</button></div>` : ''}
     <div class="savebar"><span id="savehint"></span><div class="sbbtns"><button type="button" class="btn" id="evcancel">取消</button><button type="button" class="btn primary" id="evsave"${ctl.dirty ? '' : ' disabled'}>儲存</button></div></div>`,
@@ -1043,7 +1043,7 @@ async function openCareDone(s, after) {
   const sync = () => {
     const hint = $('#usehint', ov);
     if (!hint || !ucats.length) return;
-    if (!ck) { hint.textContent = '本次不扣除庫存'; return; }
+    if (!ck) { hint.textContent = ''; return; }
     const uc = supplyCat(ck), used = Object.values(qty).reduce((t, v) => t + v, 0);
     const t = catTotals(all.map(x => { if (!qty[x.id]) return x; const y = { ...x }; useStock(y, qty[x.id]); return y; }), catLow)[ck];
     hint.textContent = !used ? '沒有勾選，不扣除庫存'

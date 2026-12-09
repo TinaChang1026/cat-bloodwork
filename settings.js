@@ -686,8 +686,7 @@ async function wipeAllData() {
 
 /* ---------- v213 辨識測試：用 app 本身的辨識程式跑一張照片，看引擎、時間、錯誤與讀到的文字；不存任何資料、照片不上傳 ---------- */
 async function viewOcrTest() {
-  render(`<div class="note">照片只在手機上辨識，不會上傳或存檔。</div>
-    <div class="card">
+  render(`    <div class="card">
       <label class="field" style="margin-top:0"><span>引擎</span><select id="otEng" class="kindsel" style="width:100%">
         <option value="auto">和新增報告一樣（設定的引擎，失敗時改用備援）</option>
         ${Object.entries(OCR_ENGINES).map(([k, l]) => `<option value="${k}">只用：${l}</option>`).join('')}</select></label>
@@ -753,8 +752,7 @@ async function viewDiag() {
     ['照片辨識引擎', OCR_ENGINES[(await dbGet('kv', 'ocrEngine').catch(() => null)) || 'p6s'] || ''],
   ];
   const when = t => { const d = new Date(t), p2 = n => String(n).padStart(2, '0'); return `${fmtDate(`${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
-  render(`<div class="note">只存在這支手機，不會自動上傳。</div>
-    <div class="sethd">這支手機</div>
+  render(`    <div class="sethd">這支手機</div>
     <div class="setlist">${info.map(([k, v]) => `<div class="setkv"><span>${k}</span><b class="selectable">${esc(v)}</b></div>`).join('')}</div>
     <div class="sethd">問題紀錄（${list.length}）</div>
     ${list.length ? `<div class="setlist diaglist">${list.map((x, i) => `<details class="diagrow"><summary><span class="diagk ${x.kind}">${esc(DIAG_KINDS[x.kind] || x.kind)}</span><span class="diagm"><b>${esc(x.msg)}</b><small>${when(x.at)}${x.n > 1 ? ` · ${x.n} 次` : ''} · ${esc(x.page)} · ${esc(x.ver || '')}</small></span></summary>${x.detail ? `<pre class="diagd selectable">${esc(x.detail)}</pre>` : '<div class="muted small diagd">沒有更多資訊</div>'}</details>`).join('')}</div>`
@@ -788,7 +786,7 @@ async function viewReminders() {
         <label class="switch"><input type="checkbox" id="badge" ${bOn ? 'checked' : ''} ${badgeSupported() ? '' : 'disabled'} aria-label="App 圖示數字"><span></span></label></div>
       ${setRow({ id: 'remics', icon: 'calendar', title: '加入 iPhone 行事曆', sub: '下次日期與定期事項，前一天與當天提醒' })}
     </div>
-    <p class="muted small setfoot">各貓咪的提醒在貓咪頁的「提醒設定」；定期事項在下方選單的「提醒」。這一頁只設定怎麼通知你。</p>`;
+    <p class="muted small setfoot">各貓咪的提醒在貓咪頁的「提醒設定」；定期事項在下方選單的「提醒」。</p>`;
   render(h + pdBar(), { title: '通知', back: '#/settings' });
   pdWire();
   $('#remics').onclick = exportReminderICS;

@@ -758,8 +758,7 @@ function openRemAdd(catId, after) {
 async function openCheckupSheet(catId, after) {
   const c = await dbGet('cats', catId); if (!c) return;
   remSheet(`<div class="grab"></div><h2 style="margin:0 0 10px">定期健康檢查</h2>
-    <label class="field"><span>間隔</span><select name="cm">${CHECKUP_OPTS.map(([v, l]) => `<option value="${v}" ${String(c.checkupMonths || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
-    <small class="muted">依最近一次健康檢查的看診計算</small></label>
+    <label class="field"><span>間隔</span><select name="cm">${CHECKUP_OPTS.map(([v, l]) => `<option value="${v}" ${String(c.checkupMonths || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     ${cbarHTML('儲存', { cx: 'data-x="cancel"' })}`,
   async (f, close) => { const c2 = await dbGet('cats', catId); if (!c2) return; c2.checkupMonths = f.elements.namedItem('cm').value; await dbPut('cats', c2); updateBadge(); close(); toast('已儲存'); after && after(); });
 }
