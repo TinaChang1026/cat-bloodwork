@@ -4061,3 +4061,6 @@ details.card.opt[open] > summary + * , details.card.opt[open] > summary + input[
 .items > .irow > select.val { grid-column: 2; padding-right: 12px; }
 .items > .irow:has(select.val) > .unit { display: none; }
 .items > .irow > .unit { max-width: 52px; overflow: hidden; text-overflow: ellipsis; }
+/* v586 ⑤ 只顯示資料的卡片統一（使用者選 pv=card ⑤ 統一）：圓角 14、白底、細框線；黃底提醒保留黃色。實際改到的是貓咪首頁的貓咪卡片（原本圓角 16、沒有框線） */
+.setlist, .catrow, .caregrp, .card.stat, .alertcard, .catlist > * { border-radius: 14px !important; }
+.setlist, .catrow, .caregrp, .card.stat { border: 1px solid var(--line) !important; background: var(--surface) !important; }
