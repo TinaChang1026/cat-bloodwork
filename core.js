@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v573';
+const APP_VER = 'v574';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -1322,6 +1322,18 @@ function backTo(def, skip) {
   }
   return def;
 }
+// v572 上一頁的網址（符合 re 才回傳）：表單接表單時（看診 → 新增報告、新增看診 → 匯入醫院 PDF）backTo 會改用預設網址，這裡用來找回來的那個表單
+function prevNav(re) {
+  const cur = location.hash || '#/';
+  for (let i = _nav.length - 1; i >= 0; i--) {
+    const h = _nav[i].hash;
+    if (h === cur || ALIAS_URL.test(h)) continue;
+    return re.test(h) ? h : null;
+  }
+  return null;
+}
+// v572 用「返回」的方式回到上一頁的表單（目標已在紀錄裡就回到那一筆，不會多一層）
+function goBackTo(h) { window._goBack = h; location.hash = h; }
 try { history.scrollRestoration = 'manual'; } catch {}   // 不讓瀏覽器自己還原位置（iOS 會和這裡的處理打架）
 const toY = y => { const go = () => { window.scrollTo(0, y); if (document.scrollingElement) document.scrollingElement.scrollTop = y; }; go(); requestAnimationFrame(go); setTimeout(go, 60); };
 window.addEventListener('hashchange', async e => {
