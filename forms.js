@@ -27,7 +27,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   const typeFixed = !!id || (evType(q.get('type')).k === q.get('type') && !['other', 'custom'].includes(q.get('type')));
   // v538 匯入醫院 PDF 放在新增看診紀錄（使用者要求，原本在新增檢查報告）
   // v543 看診紀錄最上面：匯入醫院 PDF（新增時）、檢查報告（這次看診的報告＋新增，新增會先存好看診再打開新增報告畫面）
-  render(`${doneFlow ? `` : ''}<div class="sethd" id="vrephd" ${e.type === 'visit' ? '' : 'hidden'}>檢查報告</div><div class="olist vimp" id="vimp" ${e.type === 'visit' ? '' : 'hidden'}>${id ? '' : `<a class="orow" href="#/import?cat=${encodeURIComponent(e.catId)}">${ic('hospital')}<span><b>匯入醫院 PDF</b><small>直接匯入診所病歷紀錄</small></span>${ic('chev', 'ochev')}</a>`}<div id="vreps"></div><button type="button" class="orow vradd addli" id="vradd"><span class="seti">${ic('plus')}</span><span><b>新增檢查報告</b></span></button></div><form id="f"><div class="card" id="evmain">
+  render(`${doneFlow ? `` : ''}<div class="olist vimp" id="vimpc" ${e.type === 'visit' ? '' : 'hidden'}><a class="orow" href="#/import?cat=${encodeURIComponent(e.catId)}">${ic('hospital')}<span><b>匯入醫院 PDF</b><small>直接匯入診所病歷紀錄</small></span>${ic('chev', 'ochev')}</a></div><div class="sethd" id="vrephd" ${e.type === 'visit' ? '' : 'hidden'}>檢查報告</div><div class="olist vimp" id="vimp" ${e.type === 'visit' ? '' : 'hidden'}><div id="vreps"></div><button type="button" class="orow vradd addli" id="vradd"><span class="seti">${ic('plus')}</span><span><b>新增檢查報告</b></span></button></div><form id="f"><div class="card" id="evmain">
     <div class="field" ${typeFixed ? 'hidden' : ''}><span class="muted small">類型</span><div class="typegrid">
       ${shownEvTypes(e.type).map(t => `<label class="typebtn"><input type="radio" name="type" value="${t.k}" ${t.k === e.type ? 'checked' : ''}><span>${icOf(t.icon)}<br>${t.label}</span></label>`).join('')}
     </div></div>
@@ -167,7 +167,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     vaxOpts(ty);
     $('#wf').hidden = !w; $('#rangebox').hidden = w || vx || !e.isRange; $('#rf').hidden = !r; $('#emedia').hidden = w;
     const vi = ty === 'visit';
-    $('#vimp').hidden = !vi; $('#vrephd').hidden = !vi;
+    $('#vimp').hidden = !vi; $('#vrephd').hidden = !vi; $('#vimpc').hidden = !vi;
     $('#evmain').hidden = vi && typeFixed;   // v543 看診：類型固定時第一張卡片的東西都搬到「本次看診」，整張藏起來
     $('#vbox').hidden = !vi; $('#vdocw').hidden = !vi;
     if (vi) $('#vbox').dataset.used = '1';

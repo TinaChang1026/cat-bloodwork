@@ -3906,3 +3906,13 @@ details.card.expick { margin-top: 0; }
 .olist .vradd.addli > .seti { flex: 0 0 28px; width: 28px; height: 28px; margin: 0 -4px; padding: 0; display: grid; place-items: center; border-radius: 8px; }   /* 文字和上面報告列的文字對齊（圖示欄 20） */
 .olist .vradd.addli > .seti .ic { width: 18px; height: 18px; }
 .olist .vradd.addli > span:not(.seti) { flex: 1; }
+/* v577 看診表單（使用者截圖：匯入 PDF 編輯時不見、檢查報告沒有自己一張卡片、卡片黏在一起）：
+   匯入醫院 PDF 一律在最上面自己一張卡片；檢查報告清單沒有報告時新增列上面不畫線；卡片之間 12 */
+#vreps:empty { display: none; }
+.olist.vimp > #vreps { display: contents; }
+.olist.vimp > #vreps > .orow:first-child { border-top: 0; }
+.olist.vimp > #vreps:empty + .vradd, .olist.vimp > #vreps:empty ~ .orow.vradd { border-top: 0; }
+#vbox .card.vsec + .card.vsec { margin-top: 12px; }
+/* 體重／體溫／血壓：單位和數字同一條中線，「/」淡一點 */
+#vbox .vvit .uin small { transform: translateY(-50%); }
+#vbox .vmain .bpin i { color: var(--text-3, var(--text-2)); }
