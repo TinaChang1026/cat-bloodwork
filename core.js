@@ -745,7 +745,7 @@ function openRemDone(catId, r, after) {
 function openRemAdd(catId, after) {
   const opt = (k, icon, t, s) => `<button type="button" class="setrow" data-k="${k}"><span class="seti">${icOf(icon)}</span><span class="settx"><b>${t}</b>${s ? `<small>${s}</small>` : ''}</span>${ic('chevr', 'ic-s chevr')}</button>`;
   remSheet(`<div class="grab"></div><h2 style="margin:0 0 10px">新增提醒</h2>
-    <div class="setlist">${opt('rem', 'bell', '自訂提醒', '')}${opt('vaccine', evType('vaccine').icon, '疫苗', '記一筆疫苗並填「下次日期」')}${opt('deworm', evType('deworm').icon, '點藥', '記一筆點藥並填「下次日期」')}${opt('visit', 'hospital', '回診', '記一筆看診並填「下次回診」')}${opt('checkup', 'stetho', '定期健康檢查', '')}</div>
+    <div class="setlist">${opt('rem', 'bell', '自訂提醒', '')}${opt('vaccine', evType('vaccine').icon, '疫苗', '')}${opt('deworm', evType('deworm').icon, '點藥', '')}${opt('visit', 'hospital', '回診', '')}${opt('checkup', 'stetho', '定期健康檢查', '')}</div>
     ${cbarHTML(null, { cx: 'data-x="cancel"' })}`, () => {},
   (ev, close) => {
     const k = ev.target.closest('[data-k]')?.dataset.k; if (!k) return;

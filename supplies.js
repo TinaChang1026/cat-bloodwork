@@ -145,7 +145,7 @@ function openIconPicker(cur, pick, extra, onPhoto) {   // v266 onPhoto：列表�
     // v532 編輯常用圖案改成在同一個面板裡切換（標題、右上角按鈕都留著，按鈕變實心＝編輯中）
     const hd = `<div class="sheethd"><h2>選擇圖案</h2><button type="button" class="sheettune${editing ? ' emon' : ''}" data-a="${editing ? 'ecancel' : 'edit'}" aria-label="${editing ? '結束編輯' : '編輯常用圖案'}">${ic('tune')}</button></div>`;
     ov.innerHTML = `<div class="sheet icpicker emlinks${editing ? ' optmode' : ''}" role="dialog" aria-label="選擇圖案"><div class="grab"></div>${hd}
-    ${editing ? `${emBannerHTML('點圖案加入或移出常用，長按拖曳排序')}
+    ${editing ? `${emBannerHTML('點圖案加入或移出常用')}
       <div class="flabel">常用（${fav.length}）</div><div class="icgrid" id="icfav">${fav.map(n => `<button type="button" class="on icb-rm" data-fav="${n}" data-id="${n}" aria-label="移出常用 ${n}">${ic(n)}</button>`).join('') || '<span class="muted small">還沒有常用圖案</span>'}</div>
       <div class="flabel">全部圖案</div><div class="icgrid">${allIcons().map(n => `<button type="button" class="${fav.includes(n) ? 'sel icb-on' : 'icb-add'}" data-fav="${n}" aria-label="${fav.includes(n) ? '移出' : '加入'}常用 ${n}">${ic(n)}</button>`).join('')}</div>
       ${IC_FAV || fav.join() !== CARE_ICONS[0][1].join() ? '<div class="embtn"><button type="button" class="btn sm" data-a="ereset">還原預設常用</button></div>' : ''}
@@ -242,7 +242,7 @@ async function viewCarePresets(q) {
   const from = q.get('from') || '', back = /^#\/(suppl|settings)/.test(from) ? from : '#/supplies?tab=care';
   const custom = !!validPresets(await dbGet('kv', 'carePresets').catch(() => null));
   render(listEditHTML(CARE_PRESETS.map(p => ({ id: p.id, icon: p.icon, label: p.name, sub: p.cycleDays ? `每 ${p.cycleDays} 天一次` : '未設定天數' })),
-    '新增定期事項時上方的「常用」。點一列修改名稱、圖案、預設天數；長按拖曳調整順序。已經建立的事項不受影響。', '＋ 新增常用項目', custom ? '還原預設常用項目' : ''),
+    '新增定期事項時上方的「常用」。點一列修改名稱、圖案、預設天數。已經建立的事項不受影響。', '＋ 新增常用項目', custom ? '還原預設常用項目' : ''),
     { title: '編輯常用項目', back });
   const save = async list => { await dbPut('kv', list, 'carePresets'); CARE_PRESETS = list.map(p => ({ ...p })); goReplace(location.hash); };
   enableReorder($('#scl'), async ids => { await save(ids.map(k => CARE_PRESETS.find(p => p.id === k))); toast('已調整順序'); }, '.scrow');
@@ -341,8 +341,7 @@ async function viewEvTypes(q) {
   const leave = async () => { if (ctl.dirty && !await askConfirm('放棄這次的修改？', { ok: '放棄修改', cancel: '取消', danger: true })) return; ctl.dirty = false; window._formDirty = false; location.hash = backTo(back); };
   const draw = () => {
     const y = scrollY;
-    render(`<p class="muted small" style="margin:4px 2px 12px">長按拖曳排序</p>
-    <div class="quickrow logpick evgrid" id="evg">${ctl.gridHTML()}</div>
+    render(`    <div class="quickrow logpick evgrid" id="evg">${ctl.gridHTML()}</div>
     ${ctl.canReset() ? `<div class="embtn" style="margin-top:18px"><button type="button" class="btn sm" id="screset">還原預設類型</button></div>` : ''}
     <div class="savebar"><span id="savehint"></span><div class="sbbtns"><button type="button" class="btn" id="evcancel">取消</button><button type="button" class="btn primary" id="evsave"${ctl.dirty ? '' : ' disabled'}>儲存</button></div></div>`,
       { title: '日常紀錄類型', back });
@@ -1130,19 +1129,14 @@ async function openRestock(s, after) {
     <p class="muted small" style="margin:0 0 8px">目前 ${fmtNum(numOf(s.stock) || 0)} ${esc(unit)}${bl.length > 1 ? `，分 ${bl.length} 批` : ''}</p>
     <div class="frow" style="border-top:0"><span>數量</span>${stepperHTML('qty', 1, unit, { label: '補貨數量' })}</div>
     ${dateRow('有效期限', 'expiry', defExp)}
-    <div class="muted small" id="rshint" style="margin:4px 0 8px"></div>
     ${cbarHTML('補貨')}
   </form>`;
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('on'));
   const f = ov.querySelector('form'), el = n => f.elements.namedItem(n), close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
   const sync = () => {
-    const q = numOf(el('qty').value) || 0, exp = el('expiry').value, same = bl.find(b => (b.expiry || '') === exp);
+    const q = numOf(el('qty').value) || 0;
     $$('.dclr', f).forEach(b => { b.hidden = !el(b.dataset.clr).value; });
-    const total = fmtNum((numOf(s.stock) || 0) + q);
-    $('#rshint', ov).textContent = !q ? '請填數量'
-      : same ? `和現有${exp ? ` ${sDate(exp)} 過期` : '沒填效期'}的那批（${fmtNum(same.qty)} ${unit}）合併，補完共 ${total} ${unit}`
-      : bl.length ? `新增一批${exp ? `（${sDate(exp)} 過期）` : ''}，補完共 ${total} ${unit}、分 ${bl.length + 1} 批` : `補完共 ${total} ${unit}`;
     f.querySelector('.cbar .primary').disabled = !q;
   };
   $$('.fstep button', f).forEach(b => b.onclick = () => { const i = b.parentElement.querySelector('input'); i.value = fmtNum(Math.max(0, (numOf(i.value) ?? 0) + +b.dataset.d)); sync(); });
@@ -1890,8 +1884,7 @@ async function viewSupCats(q) {
   const all = (await dbAll('supplies')).filter(s => !isCare(s));
   const cnt = k => all.filter(s => catKeyOf(s) === k).length;
   const custom = !!validSupCats(await dbGet('kv', 'supCats').catch(() => null));
-  render(`<p class="muted small" style="margin:4px 2px 10px">長按拖曳排序</p>
-    <div class="card scatlist" id="scl">${SUPPLY_CATS.map(c => `<div class="scrow" role="button" tabindex="0" data-id="${esc(c.k)}">
+  render(`    <div class="card scatlist" id="scl">${SUPPLY_CATS.map(c => `<div class="scrow" role="button" tabindex="0" data-id="${esc(c.k)}">
       <span class="supic" aria-hidden="true">${icOf(c.icon)}</span>
       <span class="scname"><b>${esc(c.label)}</b><small class="muted">預設單位 ${esc(c.unit)} · ${c.open === false ? '不記開封' : c.od > 0 ? `開封 ${periodTxt({ n: c.od, u: c.ou })}` : '記開封'}${cnt(c.k) ? ` · ${cnt(c.k)} 個品項` : ''}</small></span>
       <span class="chev">${ic('chevr')}</span></div>`).join('')}</div>
@@ -1924,7 +1917,6 @@ function openSupCatSheet(c, cnt, after) {   // v532 after：在表單裡改完�
     <div class="scg"><span class="scl">圖案</span><div class="scicrow"><button type="button" class="scic" id="scic" aria-label="更換圖案">${icOf(cur.icon)}</button></div>
       <label class="scl" for="sc_lbl">名&#8203;稱</label><input id="sc_lbl" name="label" value="${esc(cur.label)}" maxlength="12" placeholder="例如：玩具" required autocomplete="off">
       <label class="scl" for="sc_unit">預設單位</label><input id="sc_unit" name="unit" value="${esc(cur.unit)}" maxlength="6" placeholder="個" autocomplete="off"></div>
-    <p class="muted small" style="margin:8px 0 0">只影響之後新增的品項</p>
     <div class="scopen"><label class="frow"><span>記錄開封</span><span class="switch"><input type="checkbox" name="open" ${cur.open !== false ? 'checked' : ''}><span></span></span></label>
       <div class="frow" id="scod" ${cur.open !== false ? '' : 'hidden'}><span>開封後效期</span><span class="odset"><input name="od" inputmode="decimal" value="${cur.od > 0 ? fmtNum(cur.od) : ''}" aria-label="開封後效期">
         <select name="ou" class="odunit" aria-label="單位"><option value="d">天</option><option value="m" ${cur.ou === 'm' ? 'selected' : ''}>個月</option></select></span></div></div>

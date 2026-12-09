@@ -261,9 +261,6 @@ async function viewHospImport(q) {
   const fromQ = q && q.get ? q.get('from') || '' : '';
   const back = /^#\/rec\?/.test(fromQ) ? fromQ : catId0 ? `#/report/new?cat=${encodeURIComponent(catId0)}` : '#/rec?sec=reports';
   render(`<div class="card">
-      <ul class="hosp-how muted small"><li>檢驗報告依日期拆成一份一份，同一天的合成一份</li>
-        <li>門診病歷變成看診紀錄，有量體重的另存一筆體重</li>
-        <li>已經有同一天的報告時，加入原報告</li></ul>
       <label class="btn primary block hosp-pick">${ic('clip', 'ic-s')} 選擇 PDF 檔案<input type="file" accept="application/pdf,.pdf" multiple hidden></label>
     </div>
     <div id="hprog" class="note" hidden></div>

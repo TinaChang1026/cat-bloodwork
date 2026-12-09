@@ -690,7 +690,6 @@ function openOptEditor(g, label, done) {
   ov.className = 'sheet-ov';
   ov.innerHTML = `<form class="sheet optsheet" role="dialog" aria-label="編輯選項"><div class="grab"></div>
     <h2 style="margin:0 0 6px">編輯「${esc(label)}」</h2>
-    <p class="muted small" style="margin:0 0 10px">長按拖曳排序</p>
     <div class="card optlist" id="ol"></div>
     <button type="button" class="btn tint" data-x="add" style="width:100%;margin-top:10px">＋ 新增選項</button>
     <div class="embtn"><button type="button" class="btn sm" data-x="reset">還原預設</button></div>
@@ -747,7 +746,6 @@ function openSymEditor(done) {
   ov.className = 'sheet-ov';
   ov.innerHTML = `<form class="sheet optsheet symed" role="dialog" aria-label="編輯異常項目"><div class="grab"></div>
     <h2 style="margin:0 0 6px">編輯異常項目</h2>
-    <p class="muted small" style="margin:0 0 10px">長按拖曳排序</p>
     <div id="sel"></div>
     <button type="button" class="btn tint" data-x="addcat" style="width:100%;margin-top:4px">＋ 新增分類</button>
     <div class="embtn"><button type="button" class="btn sm" data-x="reset">還原預設</button></div>
@@ -1018,7 +1016,7 @@ function openLogPicker(qcat, cats) {
     const y = ov.querySelector('.sheet')?.scrollTop || 0, ed = !!ctl;
     ov.innerHTML = `<div class="sheet lpicker emlinks${ed ? ' optmode' : ''}" role="dialog" aria-label="新增日常紀錄"><div class="grab"></div>
     <div class="sheethd"><h2>新增日常紀錄</h2><button type="button" class="sheettune${ed ? ' emon' : ''}" data-a="tune" aria-label="${ed ? '結束編輯' : '編輯類型'}">${ic('tune')}</button></div>
-    ${ed ? emBannerHTML('點格子修改，長按拖曳排序') : ''}
+    ${ed ? emBannerHTML('點格子修改') : ''}
     <div class="quickrow logpick${ed ? ' evgrid' : ''}" id="lpg">${ed ? ctl.gridHTML() : pickTypes().filter(t => !t.hidden && t.k !== 'visit').map(t => `<button type="button" data-t="${t.k}"><span>${icOf(t.icon)}</span>${t.label}</button>`).join('')}</div>
     ${ed && ctl.canReset() ? '<div class="embtn"><button type="button" class="btn sm" data-a="reset">還原預設類型</button></div>' : ''}
     ${ed ? cbarHTML('儲存', { ox: ctl.dirty ? '' : 'disabled' }) : cbarHTML(null)}</div>`;

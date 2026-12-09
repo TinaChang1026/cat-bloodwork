@@ -451,8 +451,7 @@ async function viewBackupSettings() {
   const s = await dbxState();
   if (!s.refresh) {
     render(`<div class="sethd">連結 Dropbox</div>
-      <div class="setlist setpad">${dbxConnectHTML(s)}</div>
-      <p class="muted small setfoot">只會上傳到 Dropbox 裡本 app 的資料夾。</p>`,
+      <div class="setlist setpad">${dbxConnectHTML(s)}</div>`,
       { title: '自動備份', back: '#/settings' });
     return bindDropboxCard();
   }
@@ -502,7 +501,6 @@ async function viewOrderSettings(q) {
   render(`
     <div class="card"><div class="row-between"><div class="ordtpl"><b>預設報告格式</b><div class="muted small">${esc(tplLabel(TPL_NOW))}</div></div><button type="button" class="btn tint" id="tpldef">更改</button></div></div>
     <h3 class="sethd">IDEXX 格式的項目順序</h3>
-    <p class="muted" style="margin:4px 2px 12px">長按拖曳調整順序</p>
     <div class="card ordlist" id="ordl">${order.map(x => x[0] === '#'
       ? `<div class="ordrow ordhd" data-id="${esc(x)}">${esc(x.slice(1))}</div>`
       : (([a, b]) => `<div class="ordrow" data-id="${esc(x)}"><b>${esc(a)}</b><small class="muted">${esc(b)}</small><span class="ordgrip"></span></div>`)(lbl(x))).join('')}</div>
@@ -532,7 +530,6 @@ async function viewRangeSettings(q) {
       </div>`).join('')}</div></details>`;
   }).join('');
   render(`
-    <p class="muted" style="margin:4px 2px 12px">只影響新報告；留空的以報告上的範圍為準</p>
     ${rows}
     <div class="btnrow" style="margin-bottom:16px"><button id="reset" class="btn tint">還原預設範圍</button></div>
     ${pdBar()}
