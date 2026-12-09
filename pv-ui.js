@@ -14,46 +14,44 @@
   const COLORS = [['--bg', '頁面底色'], ['--surface', '卡片'], ['--surface-2', '次要區塊、未選取'], ['--icon-bg', '淺藍：圖示底、選取'], ['--accent', '主要藍：主要按鈕'], ['--accent-ink', '藍字：操作文字'],
     ['--text', '主要文字'], ['--text-2', '次要文字、單位、說明'], ['--line', '框線、分隔線'], ['--critical', '異常、刪除'], ['--good', '正常'], ['--low', '偏低']];
   const TYPE = [['頁面標題', 'ui-t1', '20 / 500', '貓咪日記'], ['區塊標題（卡片外）', 'ui-t2', '14 / 500 灰', '本次看診'], ['卡片內標題、列名稱', 'ui-t3', '16 / 500', 'Orijen 室內成貓配方'],
-    ['一般內容', 'ui-t4', '16 / 400', '成功動物醫院'], ['次要資訊', 'ui-t5', '14 / 400 灰', '1.8 kg · 開封中 2 包'], ['小字、單位', 'ui-t6', '13 / 400 灰', '剩餘 10 天'], ['最小（標籤、角標）', 'ui-t7', '12 / 400', '共用']];
-  const SIZES = [['頁面左右留白', '16'], ['卡片圓角', '14'], ['卡片內距（左右）', '16'], ['卡片 → 卡片', '12（v577）'], ['卡片 → 區塊標題', '22（v577）'], ['區塊標題 → 卡片', '8（v577）'],
-    ['格子（輸入框、下拉、日期、加減格）高', '44'], ['格子圓角', '10'], ['名稱｜格子 列高', '64（v577）'], ['名稱｜格子｜小欄', '名稱自動｜148｜72（v570）'], ['列表列高（一行／兩行字）', '待選：52／64'], ['圖示底框', '34（清單）／36（紀錄）／40（快捷）'], ['分隔線', '1；多筆之間灰帶 6（v577）']];
+    ['一般內容', 'ui-t4', '16 / 400', '成功動物醫院'], ['備註內文（v579）', 'ui-t4b', '15 / 400', '從醫院 PDF 匯入'], ['次要資訊', 'ui-t5', '14 / 400 灰', '1.8 kg · 開封中 2 包'], ['小字、單位', 'ui-t6', '13 / 400 灰', '剩餘 10 天'], ['最小（標籤、角標）', 'ui-t7', '12 / 400', '共用']];
+  const SIZES = [['頁面左右留白', '16'], ['卡片圓角', '14'], ['卡片內距（左右）', '16'], ['卡片 → 卡片', '12（v577）'], ['卡片 → 區塊標題', '22（v577）'], ['區塊標題 → 卡片', '8（v577）'], ['面板', '灰底＋白色卡片（v579）'],
+    ['格子（輸入框、下拉、日期、加減格）高', '44'], ['格子圓角', '10'], ['名稱｜格子 列高', '64（v577）'], ['名稱｜格子｜小欄', '名稱＝這張卡片最長的名稱＋16｜格子用剩下的｜72（v579）'], ['列表列高（一行／兩行字）', '待選：52／64'], ['圖示底框', '34（清單）／36（紀錄）／40（快捷）'], ['分隔線', '1；多筆之間灰帶 6（v577）']];
   let _di = 0;
   const body = () => `
-    <div class="ui-top"><b>UI 元件總表（設計系統草稿）</b><small>用 App 現在的樣式畫的。${DONE}＝你已經選過的規則；${TODO}＝還沒定，要你選；${tag('目前 N 種', 'many')}＝全 App 現在有幾種寫法。</small></div>
+    <div class="ui-top"><b>UI 元件總表（v579 更新）</b><small>用 App 現在（v579）的樣式畫的，你這次選的都已經放進來。${DONE}＝你已經選過的規則；${TODO}＝還沒定，要你選；${tag('目前 N 種', 'many')}＝全 App 現在有幾種寫法。</small></div>
     ${sec('c', '01 色彩', '只用這幾個顏色（深色模式自動換）。style.css 裡另外還寫死了 92 個色碼，之後要全部換成這些變數。')}
     <div class="card ui-pad"><div class="ui-sw">${COLORS.map(([k, n]) => `<div><i style="background:var(${k})"></i><b>${n}</b><small>${k} ${v(k)}</small></div>`).join('')}</div></div>
     ${sec('t', '02 字級與粗細', '粗字只用 500、一般 400（v207、v250）。style.css 現在用了 14 種字級，要收斂成下面 7 種。' + ' ' + MANY(14))}
     <div class="card ui-pad">${TYPE.map(([n, c, s, x]) => `<div class="ui-ty"><span class="${c}">${x}</span><small>${n}　${s}</small></div>`).join('')}</div>
-    ${sec('s', '03 尺寸與間距', '實際畫出來量給你看：橘色＝距離，藍色＝格子欄，綠色＝最右小欄。')}
+    ${sec('s', '03 尺寸與間距', '實際畫出來量給你看：橘色＝距離，藍色＝格子欄，綠色＝最右小欄。格子欄跟著這張卡片最長的名稱走，名稱短的卡片格子比較寬。')}
     <div class="ui-dg" id="dg1">${hd('區塊標題')}<div class="card ui-dgc" data-n="1"><div class="frow arow"><span>名字</span><input value="摩卡"></div></div><div class="card ui-dgc" data-n="2">${dateRow('生日', 'uibd' + (++_di), '2024-08-01')}</div>${hd('下一個區塊標題')}<div class="card ui-dgc"><div class="frow arow lcount ui-stepc"><span>數量</span>${stepHTML({ name: 'uiq0', val: 2, unit: '包', label: '數量' })}</div><div class="frow arow"><span>類別</span><select><option>飼料</option></select></div></div></div>
-    ${note('卡片之間 12 · 卡片到下一個區塊標題 22 · 區塊標題到卡片 8 · 每列 64（格子 44＋上下 10）· 格子欄 148＋小欄 72 · 卡片圓角 14、格子圓角 10 · 頁面左右留白 16' + DONE)}
+    ${note('卡片之間 12 · 卡片到下一個區塊標題 22 · 區塊標題到卡片 8 · 每列 64（格子 44＋上下 10）· 名稱欄＝最長名稱＋16、格子用剩下的、小欄 72（v579）· 卡片圓角 14、格子圓角 10 · 頁面左右留白 16' + DONE)}
     ${sec('k', '04 六種卡片', '每個功能從這六種選一種，不能自己發明。標題位置依卡片種類決定。')}
     ${hd('A 設定卡片：名稱｜內容同一列')}
-    <div class="ui-opt"><b>A1 現在：格子欄固定 220</b><small>每張卡片的格子都從同一個位置開始，上下頁面對齊；名稱很短時左邊空比較多。</small></div>
+    <div class="ui-opt"><b>名稱短的卡片</b><small>名稱只有兩個字，格子往左延伸。</small></div>
     <div class="card ui-a"><div class="frow arow"><span>名字</span><input value="摩卡"></div>
       <div class="frow arow"><span>性別</span><select><option>公</option></select></div>
-      ${dateRow('生日', 'uibd' + (++_di), '2024-08-01')}
+      ${dateRow('生日', 'uibd' + (++_di), '2024-08-01')}</div>
+    <div class="ui-opt"><b>名稱長的卡片</b><small>最長的「開封後效期」決定名稱欄，同一張卡片其他列跟著對齊。</small></div>
+    <div class="card ui-a"><div class="frow arow lcount ui-stepc"><span>開封後效期</span>${stepHTML({ name: 'uiod', val: 30, unit: '天', label: '開封後效期' })}</div>
+      <div class="frow arow"><span>備註</span><input></div>
       <div class="frow arow"><span>到期提醒</span><span class="ui-sw2"><label class="switch"><input type="checkbox" checked><span></span></label></span></div></div>
-    <div class="ui-opt"><b>A2 名稱欄跟著這張卡片最長的名稱</b><small>名稱短的卡片，格子往左延伸；同一張卡片裡還是對齊，但不同卡片的格子起點不一樣。</small></div>
-    <div class="card ui-a ui-a2"><div class="frow arow"><span>名字</span><input value="摩卡"></div>
-      <div class="frow arow"><span>性別</span><select><option>公</option></select></div>
-      ${dateRow('生日', 'uibd' + (++_di), '2024-08-01')}
-      <div class="frow arow"><span>到期提醒</span><span class="ui-sw2"><label class="switch"><input type="checkbox" checked><span></span></label></span></div></div>
-    <div class="card ui-a ui-a2"><div class="frow arow"><span>開封後效期</span><input value="30 天"></div><div class="frow arow"><span>備註</span><input></div></div>
-    ${note('標題在卡片外 · 每列 64 · 列之間細線 · 格子欄寬度' + TODO + '（A1 或 A2）')}
+    ${note('標題在卡片外 · 每列 64 · 列之間細線 · 名稱欄跟著最長的名稱（v579）' + DONE)}
     ${hd('B 表單卡片：名稱在上、格子在下')}<div class="card">
       <div class="grid2"><label class="field"><span>看診醫院</span><input placeholder="例如：〇〇動物醫院"></label><label class="field"><span>看診醫師</span><input placeholder="例如：王醫師"></label></div>
       <label class="field"><span>說明</span><textarea rows="3"></textarea></label></div>
     ${note('適合長文字、兩欄並排、多行說明 · 卡片裡沒有分隔線' + DONE)}
     ${hd('C 多筆資料卡片')}
-    <div class="ui-opt"><b>C1 現在：全部放同一張卡片，筆和筆之間灰帶</b></div>
+    <div class="ui-opt"><b>同一張卡片，筆和筆之間灰帶</b><small>每筆最上面「第 N 筆（批、包）｜刪除」；新增在卡片最下面一列（③D）。疾病史、其他項目、庫存分批、開封效期都這樣。</small></div>
     <div class="card vfold open ui-c"><div class="vfbody" style="display:block;border-top:0"><div class="rents">
       ${[1, 2].map(n => rentHTML(`<div class="rent-row u3"><span>日期</span><input type="date" value="${n === 1 ? '2026-10-30' : ''}"><span></span></div><div class="rent-row"><span>內容</span><input value="眼睛分泌物多"></div>`, 'vhedit').replace('<small></small>', `<small>第 ${n} 筆</small>`)).join('')}
-      </div><button type="button" class="vfadd">＋ 新增疾病史</button></div></div>
-    <div class="ui-opt"><b>C2 一筆一張卡片</b><small>每一筆自己一張白卡（上面「第 N 筆｜刪除」），卡片之間 12；新增是最下面一張淺藍虛線卡。</small></div>
-    ${[1, 2].map(n => `<div class="card ui-c2">${rentHTML(`<div class="rent-row u3"><span>日期</span><input type="date" value="${n === 1 ? '2026-10-30' : ''}"><span></span></div><div class="rent-row"><span>內容</span><input value="眼睛分泌物多"></div>`, 'vhedit').replace('<small></small>', `<small>第 ${n} 筆</small>`)}</div>`).join('')}
-    <button type="button" class="ui-c2add">${ic('plus')}新增疾病史</button>
-    ${note('每筆「第 N 筆｜刪除」· C1 或 C2' + TODO)}
+      </div>${foldAddHTML('新增疾病史', 'uiadd1')}</div></div>
+    <div class="ui-opt"><b>一筆只有一列時：收費明細</b><small>「項目｜金額｜元」同一列，元和上面「總共」的元同一欄（v579）。</small></div>
+    <div class="card vfold open ui-c"><div class="vfbody" id="uibill" style="display:block;border-top:0"><div class="rent-row u3 btot"><span>總共</span><input value="1,200" style="text-align:right"><span class="bu">元</span></div>
+      <div class="rents ui-bills">${rentHTML(`<div class="rent-row bil"><input value="血液檢查"><input value="1,200" style="text-align:right"><span class="bu">元</span></div>`, 'vhedit').replace('<small></small>', '<small>第 1 筆</small>')}</div>
+      ${foldAddHTML('新增明細', 'uiadd2')}</div></div>
+    ${note('同一張卡片＋灰帶、每筆「第 N 筆｜刪除」、新增在最下面（v579）' + DONE)}
     ${hd('D 列表卡片：一列一筆')}<div class="card listgrp">
       ${lrowHTML({ href: '#', icon: ic('scale'), title: '體重紀錄', chip: '<span class="ctag">暖暖</span>', sub: '4.2 kg' })}
       ${lrowHTML({ href: '#', icon: ic('bowl'), title: '飲食紀錄', chip: '<span class="ctag">摩卡</span>', sub: '罐頭 · 吃完' })}</div>
@@ -62,7 +60,10 @@
     ${note('標題在卡片裡 · 只有重點數字放大，其他一律小字')}
     ${hd('F 收合卡片')}<div class="card vfold ui-f"><button type="button" class="vfhd"><span class="vfl">購買資訊</span><span class="vfs">無</span>${ic('chev', 'vfchev')}</button></div>
       <div class="card vfold ui-f"><button type="button" class="vfhd"><span class="vfl">收費</span><span class="vfs">1,200 元</span>${ic('chev', 'vfchev')}</button></div>
-    ${note('收起來一列：名稱｜摘要｜⌄ · 打開後用 A 或 C 的列 · 前面要不要圖示' + TODO + '（看診沒有圖示、編輯品項有）')}
+    ${note('收起來一列：名稱｜摘要｜⌄ · 打開後標題下面有分隔線（v579）· 看診的疾病史、收費不加圖示（v579）' + DONE)}
+    ${hd('G 面板（從下面拉上來）')}<div class="ui-sheet rstock"><b class="ui-shh">補貨 · Orijen 室內成貓配方</b><div class="card shcard"><div class="frow"><span>數量</span>${stepHTML({ name: 'uirq', val: 1, unit: '包', label: '數量' })}</div>${dateRow('有效期限', 'uirx' + (++_di), '')}</div>
+      <div class="cbar ui-cbar"><button type="button" class="btn">取消</button><button type="button" class="btn primary">補貨</button></div></div>
+    ${note('面板灰底＋白色卡片、列一律「名稱｜格子」、下拉用一般下拉（v579）' + DONE)}
 
     ${sec('i', '05 輸入元件', '平常是好幾列放在同一張卡片裡，這裡也照這樣放。上面可以切換列高比較。')}
     <div class="seg segc ui-rh"><button type="button" data-rh="64" class="on">64（現在）</button><button type="button" data-rh="56">56</button><button type="button" data-rh="52">52</button></div>
@@ -85,7 +86,7 @@
         ['新增整筆紀錄 ①', '列表頁右下角', `<span class="ui-x ui-fab">${ic('plus')}新增紀錄</span>`],
         ['區塊標題右邊的新增 ②', '標題右邊', `<button type="button" class="flbtn ui-x2">＋ 再加一批</button>`],
         ['清單裡的新增 ④', '清單最後一列', `<span class="ui-x addli ui-li"><span class="seti">${ic('plus')}</span><b>新增檢查報告</b></span>`],
-        ['卡片最下面一列 ③', '待選', `<span class="ui-x ui-ctr">＋ 新增疾病史</span>`],
+        ['卡片最下面一列 ③', '卡片最下面（v579 D）', `<span class="ui-x addli ui-li"><span class="seti">${ic('plus')}</span><b>新增疾病史</b></span>`],
         ['標籤裡的新增 ⑤', '標籤最後', `<button type="button" class="tagbtn add">＋ 新增</button>`],
         ['清除', '格子右邊小欄', `<span class="ui-x ui-clr">清除</span>`],
         ['刪除一筆', '那一筆右上方', `<span class="ui-x ui-del">刪除</span>`]]
@@ -94,7 +95,7 @@
     ${hd('取消｜儲存（畫面最下面固定）')}<div class="ui-btns2"><button type="button" class="btn">取消</button><button type="button" class="btn primary">儲存</button></div>
     ${hd('刪除整份資料（頁面最下面、卡片外）')}<button type="button" class="btn danger block delbtn">刪除這個品項</button>
 
-    ${sec('n', '07 新增按鈕重新設計', '你說新增的按鈕還不夠好。下面三套各自把 ②③④ 統一成同一種長相，選一套全 App 一起換。')}
+    ${sec('n', '07 新增按鈕重新設計', '③ 已經照 pv=fix 改成 D（淺藍方形圖示＋藍字）。下面三套是之前做的其他長相，要不要再換，或維持現在。')}
     ${['N1', 'N2', 'N3'].map((k, i) => `<div class="ui-opt"><b>${k} ${['藍色實心小圓＋白色加號＋藍字', '淺藍底整條按鈕（圓角 10）', '藍字＋右邊圓形加號'][i]}</b><small>${['小而清楚，加號一眼看得到；三個地方都是「圓＋字」。', '像一顆真的按鈕，點的範圍最大；區塊標題右邊用同樣的淺藍小膠囊。', '字在左、加號在右，和「›」進入下一頁的列對稱。'][i]}</small></div>
       <div class="ui-n-set ui-${k}">${hd(`<span>庫存</span><button type="button" class="ui-nadd ui-nhd"><i>${ic('plus')}</i>再加一批</button>`)}
         <div class="card"><div class="frow arow"><span>數量</span><input value="2 包"></div><button type="button" class="ui-nadd ui-nrow"><i>${ic('plus')}</i>新增疾病史</button></div>
@@ -106,6 +107,11 @@
     .pvbar select{height:36px;width:100%;border-radius:10px;border:0;background:#fff;color:#1b64be;font-size:14px;font-weight:500;padding:0 8px}
     #app.ui-on{padding-top:56px}
     .ui-top{padding:12px 4px 0}.ui-top b{display:block;font-size:18px;font-weight:500}.ui-top small{display:block;margin-top:6px;font-size:13px;color:var(--text-2);line-height:1.6}
+    .ui-sheet{background:var(--bg);border-radius:20px 20px 0 0;padding:14px 18px 0;margin:0 0 4px;border:1px solid var(--line)}.ui-shh{display:block;font-size:18px;font-weight:500;margin:4px 0 4px}
+    .ui-sheet .cbar.ui-cbar{position:static;display:flex;gap:10px;margin:0 -18px;padding:10px 18px 16px;background:var(--bg)}
+    .ui-sheet .shcard > * > span:first-child{white-space:nowrap}
+    .ui-t4b{font-size:15px;font-weight:400}
+    #uibill .ui-bills{border-top:6px solid var(--bg);margin:0 -16px;padding:0 16px}
     .ui-sec{margin:34px 4px 0;scroll-margin-top:70px}.ui-sec h2{margin:0;font-size:18px;font-weight:500}.ui-d{margin:4px 0 0;font-size:13px;color:var(--text-2);line-height:1.5}
     .ui-n{margin:6px 4px 0;font-size:12px;color:var(--text-2);line-height:1.6}
     .ui-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:11px;background:var(--good-bg);color:var(--good);vertical-align:1px;white-space:nowrap}
@@ -123,13 +129,6 @@
     .ui-kv{display:flex;flex-direction:column;padding:8px 0}.ui-kv+.ui-kv{border-top:1px solid var(--line)}.ui-kv b{font-weight:500;font-size:15px}.ui-kv small{font-size:13px;color:var(--text-2);margin-top:2px}
     .ui-c .vfadd{margin:0 -16px;width:calc(100% + 32px)}
     .ui-opt{margin:14px 4px 8px}.ui-opt b{display:block;font-size:15px;font-weight:500}.ui-opt small{display:block;font-size:13px;color:var(--text-2);margin-top:2px;line-height:1.5}
-    .ui-a2 .frow.arow{grid-template-columns:auto minmax(0,1fr) 72px !important}
-    .ui-a2 .frow.arow > span:first-child{min-width:var(--nw,0px)}
-    .ui-a2 .frow.arow > input:not([type=date]), .ui-a2 .frow.arow > select{grid-column:2/4 !important;width:100% !important}
-    .ui-a2 .frow.arow > .dcw{grid-column:2/4 !important;display:grid;grid-template-columns:minmax(0,1fr) 72px;width:100%}
-    .ui-c2{padding:0 16px}.ui-c2 .rent{border:0;margin:0;padding:0}
-    .ui-c2add{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;height:52px;border:1.5px dashed var(--accent-ink);border-radius:14px;background:var(--icon-bg);color:var(--accent-ink);font:inherit;font-size:16px;margin:0 0 12px}
-    .ui-c2add .ic{width:20px;height:20px}
     #app.ui-on .ui-rh{margin:0 0 12px}
     #app.rh56 .ui-in .frow{padding-top:6px !important;padding-bottom:6px !important}
     #app.rh52 .ui-in .frow{padding-top:4px !important;padding-bottom:4px !important}
@@ -182,7 +181,7 @@
         const rr = r.getBoundingClientRect(), kids = [...r.children].filter(x => x.getClientRects().length);
         box('o v', cr.left + 1, rr.top, 14, rr.height, String(Math.round(rr.height)));
         const ctl = kids[1]; if (!ctl) return; const k = ctl.getBoundingClientRect();
-        if (ctl.classList.contains('fstep')) { box('b', k.left, k.top, 148, k.height, '148'); box('g', k.left + 148, k.top, k.width - 148, k.height, String(Math.round(k.width - 148))); }
+        if (ctl.classList.contains('fstep')) { const u = ctl.querySelector('.u') || ctl.lastElementChild, ur = u.getBoundingClientRect(), bw = ur.left - k.left; box('b', k.left, k.top, bw, k.height, String(Math.round(bw))); box('g', ur.left, k.top, k.right - ur.left, k.height, String(Math.round(k.right - ur.left))); }
         else if (ctl.classList.contains('dcw')) { const d = ctl.firstElementChild.getBoundingClientRect(), c2 = ctl.lastElementChild.getBoundingClientRect(); box('b', d.left, d.top, d.width, d.height, `${Math.round(d.width)}×${Math.round(d.height)}`); box('g', c2.left, d.top, c2.width, d.height, String(Math.round(c2.width))); }
         else box('b', k.left, k.top, k.width, k.height, `${Math.round(k.width)}×${Math.round(k.height)}`);
       });
@@ -195,7 +194,6 @@
     document.querySelector('#hdtitle, .hdtitle, header h1')?.replaceChildren(document.createTextNode('UI 元件總表'));
     app.querySelectorAll('.ui-f').forEach(f => f.querySelector('.vfhd').onclick = () => f.classList.toggle('open'));
     app.querySelectorAll('.ui-rh button').forEach(b => b.onclick = () => { app.classList.remove('rh56', 'rh52'); if (b.dataset.rh !== '64') app.classList.add('rh' + b.dataset.rh); app.querySelectorAll('.ui-rh button').forEach(x => x.classList.toggle('on', x === b)); });
-    app.querySelectorAll('.ui-a2').forEach(c => { const w = Math.max(...[...c.querySelectorAll('.frow > span:first-child')].map(x => { x.style.whiteSpace = 'nowrap'; return x.scrollWidth; })); c.style.setProperty('--nw', (w + 16) + 'px'); });
     await wait(300); mark();
   };
   bar.querySelector('#pvj').onchange = e => { const t = document.getElementById(e.target.value); if (t) t.scrollIntoView({ block: 'start' }); e.target.value = ''; };

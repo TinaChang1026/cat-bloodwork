@@ -13,7 +13,7 @@ SCHEME = sys.argv[1] if len(sys.argv) > 1 else 'light'
 JS = r"""() => {
   const vis = e => { if (!e || !e.getClientRects().length) return false; const s = getComputedStyle(e); if (s.visibility === 'hidden' || s.display === 'none' || +s.opacity === 0) return false; const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2; };
   const root = [...document.querySelectorAll('.sheet-ov .sheet')].pop() || document.getElementById('app');
-  const CTRL = 'input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea, button, a.btn, .stepper, .fstep, .switch, svg.chevr, .chevr, .kvic, .seg, .segc, .lgslide, .frow > .u';   // 列尾的單位（例如「元」）也算這一列最右邊的東西
+  const CTRL = 'input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea, button, a.btn, .stepper, .fstep, .bpin, .uin, .switch, svg.chevr, .chevr, .kvic, .seg, .segc, .lgslide, .frow > .u';   // 列尾的單位（例如「元」）也算這一列最右邊的東西
   const keyOf = e => (e.parentElement?.className || e.parentElement?.tagName) + ' > ' + e.tagName + '.' + (e.className || '');
   const groups = {};
   root.querySelectorAll('*').forEach(e => {
