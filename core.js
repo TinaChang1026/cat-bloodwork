@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v572';
+const APP_VER = 'v573';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -1096,6 +1096,18 @@ const rentHTML = (inner, cls = '') => `<div class="rent${cls ? ' ' + cls : ''}">
 const exEntHTML = (x, cls) => rentHTML(`<div class="rent-row"><span>名稱</span><input class="exn" data-hist="exName" value="${esc(x.name)}" autocomplete="off" aria-label="名稱"></div>
     <div class="rent-row"><span>結果</span><input class="exr" list="resopts" value="${esc(x.result)}" placeholder="陰性、陽性、數值" autocomplete="off" aria-label="結果"></div>
     <div class="rent-row"><span>說明</span><input class="exd" value="${esc(x.detail || '')}" placeholder="參考範圍" autocomplete="off" aria-label="說明"></div>`, cls);
+// v573 可以收起來的卡片（看診的疾病史、收費）：一列「名稱｜摘要｜⌄」，點一下展開／收起；新增按鈕在卡片最下面一列
+const foldHdHTML = name => `<button type="button" class="vfhd" aria-expanded="false"><span class="vfl">${esc(name)}</span><span class="vfs"></span>${ic('chev', 'vfchev')}</button>`;
+const foldAddHTML = (label, id) => `<button type="button" class="vfadd" id="${id}">${esc(label)}</button>`;
+function foldWire(card, { sum, open = false, onOpen } = {}) {
+  const hd = card.querySelector('.vfhd'), s = hd.querySelector('.vfs');
+  card._fsum = () => { s.textContent = sum(); };
+  const set = o => { card.classList.toggle('open', o); hd.setAttribute('aria-expanded', o ? 'true' : 'false'); if (o && onOpen) onOpen(); card._fsum(); };
+  hd.addEventListener('click', () => set(!card.classList.contains('open')));
+  card.addEventListener('input', () => card._fsum()); card.addEventListener('change', () => card._fsum());
+  new MutationObserver(() => card._fsum()).observe(card.querySelector('.vfbody'), { childList: true, subtree: true });
+  set(open);
+}
 function rentSync(box) { const l = [...box.querySelectorAll(':scope > .rent')]; l.forEach((r, i) => { r.querySelector('.rent-hd small').textContent = `第 ${i + 1} 筆`; }); box.hidden = !l.length; }
 // v568 日期區間（篩選用）全 app 共用：a、b 是兩格的 id
 const dateRangeHTML = (a, b, { v1 = '', v2 = '', id = '', hidden = false, cls = 'drange', limit = false } = {}) => `<div class="${cls}"${id ? ` id="${id}"` : ''}${hidden ? ' hidden' : ''}><input type="date" id="${a}" value="${esc(v1)}"${limit ? ` max="${esc(v2)}"` : ''} aria-label="開始日期"><span>～</span><input type="date" id="${b}" value="${esc(v2)}"${limit ? ` min="${esc(v1)}"` : ''} aria-label="結束日期"></div>`;

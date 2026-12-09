@@ -57,11 +57,11 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
         <label class="field"><span>體溫</span><span class="uin"><input name="vt" inputmode="decimal" placeholder="38.5"><small>°C</small></span></label>
         <label class="field"><span>血壓</span><span class="bpin"><input name="vbps" inputmode="numeric" placeholder="150" aria-label="收縮壓"><i>/</i><input name="vbpd" inputmode="numeric" placeholder="90" aria-label="舒張壓"><small>mmHg</small></span></label></div>
         <label class="field"><span>說明</span><textarea name="vdesc" class="autogrow"></textarea></label></div>
-      <div class="sethd flact"><span>疾病史</span><button type="button" class="flbtn" id="vhadd">＋ 新增疾病史</button></div><div class="card vsec rents" id="vhist"></div>
-      <div class="sethd flact"><span>收費</span><button type="button" class="flbtn" id="badd">＋ 新增明細</button></div><div class="card vsec" id="vbill">
+      <div class="card vsec vfold" id="vhf">${foldHdHTML('疾病史')}<div class="vfbody"><div class="rents" id="vhist"></div>${foldAddHTML('＋ 新增疾病史', 'vhadd')}</div></div>
+      <div class="card vsec vfold" id="vbf">${foldHdHTML('收費')}<div class="vfbody" id="vbill">
         <div class="rent-row u3 btot"><span>總共</span><input name="vcost" inputmode="numeric" autocomplete="off" value="${e.cost != null ? fmtMoney(e.cost) : ''}"><span class="bu">元</span></div>
         <div id="bitems" class="rents"></div>
-        <div class="field" id="rmedia"></div></div>
+        <div class="field" id="rmedia"></div>${foldAddHTML('＋ 新增明細', 'badd')}</div></div>
       <div class="card vsec vsep"><label class="field"><span>下次回診</span><input name="vnext" type="date" value="${esc(e.nextVisit || '')}"></label></div>
       <div class="sethd">其他內容</div><div class="card vsec" id="vother"></div>
     </div>
@@ -101,8 +101,12 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     if ((w.querySelector('.bn').value.trim() || w.querySelector('.ba').value.trim()) && !await askConfirm('刪除這筆明細？按「儲存」後才會生效。', { ok: '刪除', danger: true })) return;
     w.remove(); rentSync($('#bitems')); window._formDirty = true;
     if (bHasAmt()) bTot.value = fmtMoney(bSum());
+    $('#vbf')._fsum();
   });
   $('#badd').onclick = () => { addBill().querySelector('.bn').focus(); window._formDirty = true; };
+  const bfSum = () => { const t = billNum(bTot.value), n = bRows().length, r = $$('#rmedia .ph:not(.addm)').length;
+    return t != null ? `${fmtMoney(t)} 元` : n ? `${n} 筆` : r ? `收據 ${r} 張` : '無'; };
+  foldWire($('#vbf'), { sum: bfSum, open: e.cost != null || !!(e.billItems || []).length || allMedia.some(p => p.role === 'receipt') });
   // 改了總共、和明細合計不一樣：問要不要加一筆「其他」補差額（可以是負的）
   const billCheck = async () => {
     const t = billNum(bTot.value);
@@ -136,12 +140,16 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     <div class="rent-row ta"><span>內容</span><textarea class="autogrow vht">${esc(h.text || '')}</textarea></div>`, 'vhedit');
   const vh = $('#vhist'), vhSync = () => rentSync(vh);
   vh.innerHTML = vp.hist.map(hrowHTML).join(''); vhSync();
-  $('#vhadd').onclick = () => { vh.insertAdjacentHTML('beforeend', hrowHTML()); vhSync(); vh.lastElementChild.querySelector('textarea').focus(); };
+  const vhAdd = () => { vh.insertAdjacentHTML('beforeend', hrowHTML()); vhSync(); };
+  $('#vhadd').onclick = () => { vhAdd(); vh.lastElementChild.querySelector('textarea').focus(); };
+  // v573 疾病史、收費可以收起來（使用者選 1A 各自一張卡片｜2A 只寫筆數／金額｜3A 沒有寫「無」、點開出現第一筆空白｜4A 新增在卡片最下面｜5B 新增時收起、有資料時打開）
+  const vhSum = () => { const n = [...vh.querySelectorAll('.rent')].filter(r => r.querySelector('textarea').value.trim() || r.querySelector('.vhd').value).length; return n ? `${n} 筆` : '無'; };
+  foldWire($('#vhf'), { sum: vhSum, open: !!vp.hist.length, onOpen: () => { if (!vh.querySelector('.rent')) vhAdd(); } });
   vh.addEventListener('click', async ev => {
     const b = ev.target.closest('.rent-del'); if (!b) return;
     const w = b.closest('.rent');
     if (w.querySelector('textarea').value.trim() && !await askConfirm('刪除這筆疾病史？按「儲存」後才會生效。', { ok: '刪除', danger: true })) return;
-    w.remove(); vhSync(); window._formDirty = true;
+    w.remove(); vhSync(); window._formDirty = true; $('#vhf')._fsum();
   });
   const dateField = f0.date.closest('.field'), titleField = f0.elements.namedItem('title').closest('.field');
   const dateHome = document.createComment('date'); dateField.before(dateHome);
