@@ -4039,3 +4039,11 @@ details.card.opt[open] > summary + * , details.card.opt[open] > summary + input[
 .grid2.gdt { grid-template-columns: calc((100% - 158px) * 0.9) minmax(0, 1fr); }
 .grid2.gdt > .field:last-child .dcw { display: flex; width: 100%; }
 .grid2.gdt .dcw > input[type=time] { flex: 1 1 auto; width: auto; min-width: 0; }
+/* v581 分段切換統一成灰底白滑塊（使用者選 pv=seg X）：分析「單項｜對照｜多項並列」原本是藍字底線，改成和「血檢｜體重」、設定外觀等一樣；全部高 44 */
+.seg.segc > a { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; border: 0; border-radius: 8px; background: transparent; color: var(--text); font-size: 15px; font-weight: 400; -webkit-text-stroke-width: 0; padding: 0 8px; margin: 0; white-space: nowrap; }
+.seg.segc > a.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); font-weight: 500; -webkit-text-stroke-width: var(--fwb); }
+.seg.segc, .tabs.subtabs { height: 44px; box-sizing: border-box; align-items: stretch; overflow: hidden; }
+.seg.segc > button, .tabs.subtabs > a { display: flex; align-items: center; justify-content: center; padding-top: 0; padding-bottom: 0; }
+@media (prefers-color-scheme: dark) {
+  .seg.segc > a.on { background: #3A3A3C; }
+}

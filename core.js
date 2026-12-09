@@ -552,7 +552,7 @@ function catURL(id, params = {}) {
   return `#/cat/${id}${String(q) ? '?' + q : ''}`;
 }
 function seg(options, cur, hrefOf) {
-  return `<nav class="seg">${options.map(([k, l]) => `<a href="${hrefOf(k)}" class="${k === cur ? 'on' : ''}">${l}</a>`).join('')}</nav>`;
+  return `<nav class="seg segc">${options.map(([k, l]) => `<a href="${hrefOf(k)}" class="${k === cur ? 'on' : ''}">${l}</a>`).join('')}</nav>`;
 }
 async function shareOrDownload(file) {
   if (navigator.canShare?.({ files: [file] })) {
