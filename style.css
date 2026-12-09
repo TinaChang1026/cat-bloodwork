@@ -3857,3 +3857,19 @@ details.opt[open] > summary::after { margin-top: -2px; }
 .exent.auto .exn, .exent.auto .exr { background: #fff6cc; color: #191919; border-color: #f2c200; }
 details.card.expick { margin-top: 0; }
 #usehint:empty { display: none; }   /* v569 不扣庫存時不顯示說明 */
+/* v570 「名稱｜格子｜最右小欄」統一用 A（使用者選定，和用品編輯一樣）：名稱用剩下的寬度（一行，太長用…），
+   控制項欄固定 220＝格子 148＋最右小欄 72；後面沒有東西的控制項延伸到最右邊。新增這種列加 class arow 即可 */
+.arow, .cd2 .xrow, .cd2 .xrow.xdate, .cd2 .xrow.xdate.nclr, .usesheet .uslist .usdate, .usesheet .uslist .usdate.usd1, .usesheet .uslist .usdate.usd1.nclr, .sheet .frow.lcount, .lgrow {
+  display: grid; grid-template-columns: minmax(0, 1fr) 148px 72px; column-gap: 0; align-items: center; }
+:is(.arow, .cd2 .xrow, .usesheet .uslist .usdate, .sheet .frow.lcount, .lgrow) > :first-child { min-width: 0; padding-right: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:is(.arow, .cd2 .xrow, .usesheet .uslist .usdate, .sheet .frow.lcount, .lgrow) > :nth-child(2):last-child { grid-column: 2 / 4; }
+.sheet .frow.lcount > .fstep { grid-column: 2 / 4; display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px 72px; width: 100%; margin: 0; }
+.sheet .frow.lcount > .fstep > input { width: 100%; }
+.sheet .frow.lcount > .fstep > .u { width: auto; padding-left: 8px; text-align: center; }
+.scsheet #scod.frow { display: grid; grid-template-columns: minmax(0, 1fr) 148px 72px; column-gap: 0; }
+.scsheet #scod.frow[hidden] { display: none; }
+.scsheet #scod > span:first-child { min-width: 0; padding-right: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scsheet #scod .odset { grid-column: 2 / 4; grid-template-columns: 148px 64px; column-gap: 8px; }
+.scsheet .scg { grid-template-columns: minmax(0, 1fr) 220px; column-gap: 0; }
+.scsheet .scg > .scl { min-width: 0; padding-right: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scsheet #scod:not([hidden]) { grid-template-columns: minmax(0, 1fr) 148px 72px; column-gap: 0; }
