@@ -447,12 +447,14 @@ async function settingsWireRest() {
 }
 
 // 雲端備份次頁面：連結、備份紀錄、保留方式、解除連結
+// v573 從「還原資料」按「連結 Dropbox」進來：返回到還原資料（原本因為還原算流程頁被略過，回到設定）
+const backupBack = () => prevNav(/^#\/restore(\?|$)/) || '#/settings';
 async function viewBackupSettings() {
   const s = await dbxState();
   if (!s.refresh) {
     render(`<div class="sethd">連結 Dropbox</div>
       <div class="setlist setpad">${dbxConnectHTML(s)}</div>`,
-      { title: '自動備份', back: '#/settings' });
+      { title: '自動備份', back: backupBack() });
     return bindDropboxCard();
   }
   render(`<div class="setlist" style="margin-top:14px">
@@ -475,7 +477,7 @@ async function viewBackupSettings() {
 
     <div class="setlist" style="margin-top:22px"><button type="button" class="setrow danger" id="dbxoff"><span class="settx"><b>解除連結</b></span></button></div>
     `,
-    { title: '自動備份', back: '#/settings' });
+    { title: '自動備份', back: backupBack() });
   bindDropboxCard();
   if (s.notice) setTimeout(() => dbxSave({ notice: null }), 1000);
   const el = $('#bklist');

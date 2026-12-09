@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v572';
+const APP_VER = 'v573';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -1298,7 +1298,8 @@ const pageKey = h => {
   return path + '?' + keys.map(k => k + '=' + (q.get(k) || '')).join('&');
 };
 // v193 返回／儲存後回到「來的那一頁」（含篩選、分頁）：上一頁不是表單、匯入或還原流程，也不是剛刪掉的那筆（skip）時用上一頁，否則用預設網址
-const FORMISH = /\/(new|edit)\b|[?&]edit=1\b|^#\/supply\/|^#\/restore|^#\/import/;
+// v573 貓咪頁的編輯模式（#/cat/:id?edit=1）不是表單：編輯模式切換貓咪後返回要回到原本那隻貓（原本被當成表單略過、直接回首頁）
+const FORMISH = /\/(new|edit)\b|^(?!#\/cat\/[^/?]+\?)[^]*[?&]edit=1\b|^#\/supply\/|^#\/restore|^#\/import/;
 const ALIAS_URL = /^#\/(report\/(?!new\b)[^/?]+(\?|$)|log(\?|$)|cat\/[^/?]+\?(.*&)?tab=(reports|charts|weight|calendar))/;
 function backTo(def, skip) {
   const cur = location.hash || '#/';
