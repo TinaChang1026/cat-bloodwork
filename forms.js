@@ -142,7 +142,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   vh.innerHTML = vp.hist.map(hrowHTML).join(''); vhSync();
   const vhAdd = () => { vh.insertAdjacentHTML('beforeend', hrowHTML()); vhSync(); };
   $('#vhadd').onclick = () => { vhAdd(); vh.lastElementChild.querySelector('textarea').focus(); };
-  // v573 疾病史、收費可以收起來（使用者選 1A 各自一張卡片｜2A 只寫筆數／金額｜3A 沒有寫「無」、點開出現第一筆空白｜4A 新增在卡片最下面｜5B 新增時收起、有資料時打開）
+  // v575 疾病史、收費可以收起來（使用者選 1A 各自一張卡片｜2A 只寫筆數／金額｜3A 沒有寫「無」、點開出現第一筆空白｜4A 新增在卡片最下面｜5B 新增時收起、有資料時打開）
   const vhSum = () => { const n = [...vh.querySelectorAll('.rent')].filter(r => r.querySelector('textarea').value.trim() || r.querySelector('.vhd').value).length; return n ? `${n} 筆` : '無'; };
   foldWire($('#vhf'), { sum: vhSum, open: !!vp.hist.length, onOpen: () => { if (!vh.querySelector('.rent')) vhAdd(); } });
   vh.addEventListener('click', async ev => {

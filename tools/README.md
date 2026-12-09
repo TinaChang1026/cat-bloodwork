@@ -25,5 +25,5 @@ App 不會載入這個資料夾（沒有列在 `index.html`、`sw.js`），裡�
 
 - **TUNE=1**（v531）：align、col、fill、clr、dcenter、wrap 加上環境變數 `TUNE=1` 時，每一頁先按右上角編輯模式（`#hdact.hdtune`）再檢查，確認藍色編輯字出現後排版也整齊。每次改到編輯模式要兩種都跑。
 
-## wk.py（v572）
+## wk.py（v574）
 全 app 每個日期格：自己一列（同一高度左右沒有別的輸入框）一定要顯示星期幾、和別的格子並排的不能有星期、文字不能超出格子。`python3 tools/wk.py`，最後一行 `BAD 0` 才算通過。

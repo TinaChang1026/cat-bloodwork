@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v574';
+const APP_VER = 'v575';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -1096,7 +1096,7 @@ const rentHTML = (inner, cls = '') => `<div class="rent${cls ? ' ' + cls : ''}">
 const exEntHTML = (x, cls) => rentHTML(`<div class="rent-row"><span>名稱</span><input class="exn" data-hist="exName" value="${esc(x.name)}" autocomplete="off" aria-label="名稱"></div>
     <div class="rent-row"><span>結果</span><input class="exr" list="resopts" value="${esc(x.result)}" placeholder="陰性、陽性、數值" autocomplete="off" aria-label="結果"></div>
     <div class="rent-row"><span>說明</span><input class="exd" value="${esc(x.detail || '')}" placeholder="參考範圍" autocomplete="off" aria-label="說明"></div>`, cls);
-// v573 可以收起來的卡片（看診的疾病史、收費）：一列「名稱｜摘要｜⌄」，點一下展開／收起；新增按鈕在卡片最下面一列
+// v575 可以收起來的卡片（看診的疾病史、收費）：一列「名稱｜摘要｜⌄」，點一下展開／收起；新增按鈕在卡片最下面一列
 const foldHdHTML = name => `<button type="button" class="vfhd" aria-expanded="false"><span class="vfl">${esc(name)}</span><span class="vfs"></span>${ic('chev', 'vfchev')}</button>`;
 const foldAddHTML = (label, id) => `<button type="button" class="vfadd" id="${id}">${esc(label)}</button>`;
 function foldWire(card, { sum, open = false, onOpen } = {}) {
@@ -1310,7 +1310,8 @@ const pageKey = h => {
   return path + '?' + keys.map(k => k + '=' + (q.get(k) || '')).join('&');
 };
 // v193 返回／儲存後回到「來的那一頁」（含篩選、分頁）：上一頁不是表單、匯入或還原流程，也不是剛刪掉的那筆（skip）時用上一頁，否則用預設網址
-const FORMISH = /\/(new|edit)\b|[?&]edit=1\b|^#\/supply\/|^#\/restore|^#\/import/;
+// v573 貓咪頁的編輯模式（#/cat/:id?edit=1）不是表單：編輯模式切換貓咪後返回要回到原本那隻貓（原本被當成表單略過、直接回首頁）
+const FORMISH = /\/(new|edit)\b|^(?!#\/cat\/[^/?]+\?)[^]*[?&]edit=1\b|^#\/supply\/|^#\/restore|^#\/import/;
 const ALIAS_URL = /^#\/(report\/(?!new\b)[^/?]+(\?|$)|log(\?|$)|cat\/[^/?]+\?(.*&)?tab=(reports|charts|weight|calendar))/;
 function backTo(def, skip) {
   const cur = location.hash || '#/';
@@ -2015,7 +2016,7 @@ const dateFaceTxt = (v, wk) => { const m = String(v || '').match(/^(\d{4})-(\d{1
   const s = `${m[1]}/${m[2].padStart(2, '0')}/${m[3].padStart(2, '0')}`; return wk ? `${s}（${'日一二三四五六'[new Date(+m[1], m[2] - 1, +m[3]).getDay()]}）` : s; };
 const _dfRO = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(es => es.forEach(e => e.target._dfUpd?.())) : null;
 // v571 星期幾只在日期自己一列時顯示（使用者：和別的格子並排時不需要）：同一高度、左右有別的輸入框／下拉＝並排
-// v572 自己一列＝這一列只有這個日期格：旁邊有別的格子或按鈕（清除、停止、現在）都不算（使用者：不是自己一列的不要放星期幾）
+// v574 自己一列＝這一列只有這個日期格：旁邊有別的格子或按鈕（清除、停止、現在）都不算（使用者：不是自己一列的不要放星期幾）
 const dfAlone = inp => { const r = inp.getBoundingClientRect(); if (!r.width) return true;
   const root = inp.closest('form, .sheet, #app') || document;
   return ![...root.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea, button')].some(o => { if (o === inp) return false;
@@ -2044,7 +2045,7 @@ function dateFace(inp) {
     const over = () => t.clientWidth && t.scrollWidth > t.clientWidth + 1;
     if (!over()) return;
     if (!al) { t.textContent = dateFaceTxt(v, false); return; }
-    // v572 日期自己一列一定要有星期幾（使用者：只有日期自己一列才放星期幾）：放不下就縮小左右留白、字距、字級，不拿掉星期
+    // v574 日期自己一列一定要有星期幾（使用者：只有日期自己一列才放星期幾）：放不下就縮小左右留白、字距、字級，不拿掉星期
     if (cs.textAlign === 'center') { t.style.paddingLeft = t.style.paddingRight = '4px'; }
     if (over()) t.style.letterSpacing = '-0.02em';
     for (let fs = parseFloat(cs.fontSize) - 1; over() && fs >= 12; fs--) t.style.fontSize = fs + 'px'; };
