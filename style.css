@@ -4004,3 +4004,5 @@ details.card.opt[open] > summary + * , details.card.opt[open] > summary + input[
 .cdadd, .vfold .vfadd.cdadd, .bcard #badd.cdadd { min-height: 70px !important; }
 .vfold > .vfbody > .rents:empty + .cdadd, .vfold > .vfbody > .rents[hidden] + .cdadd { min-height: 65px !important; }
 .card.exc > .rents[hidden] + .cdadd { min-height: 64px !important; }
+/* v580 收費「＋ 新增明細」的圖示貼著卡片左邊（左右內距被舊規則歸 0），補回 16，和疾病史一樣 */
+#vbill > .cdadd { padding: 0 16px !important; }

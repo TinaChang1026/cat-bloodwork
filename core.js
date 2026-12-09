@@ -2141,7 +2141,9 @@ function fitCw() {
     const b = boxes.get(box) || { w: 0, W }; b.w = Math.max(b.w, w); b.W = Math.min(b.W, W); boxes.set(box, b);
   });
   boxes.forEach(({ w, W }, box) => {
-    const cw = Math.round(Math.max(148, Math.min(W - 72 - 40, W - 72 - Math.ceil(w) - 16)));
+    // v580 使用者：原本（格子固定 148）太鬆散、v579（名稱＋16）太緊湊，取兩者平均
+    const tight = W - 72 - Math.ceil(w) - 16;
+    const cw = Math.round(Math.max(148, Math.min(W - 72 - 40, (148 + tight) / 2)));
     const v = cw + 'px'; if (box.style.getPropertyValue('--cw') !== v) box.style.setProperty('--cw', v);
   });
 }
