@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v579';
+const APP_VER = 'v580';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -2006,7 +2006,7 @@ function onLongPress(el, fn, ms = 500) {
 }
 // v537 每個日期格後面都有「清除」（使用者：要講幾次）。iPhone 的日期格自己清不掉；用品畫面已經自己畫好清除（dwrap／bexp…），其他頁面在這裡統一補上。
 // v538 必填的日期（required）不要清除（使用者：一定要填的日期旁邊不需要清除），日期格延伸到這一列最右邊：用品畫面自己畫的清除（.dclr／.xclr）也在這裡拿掉，
-// 外層加 nclr（CSS 讓格子佔滿原本清除的那一欄）。篩選用的日期區間（drange）和提醒頁（旁邊有「停止」）不加。
+// 外層加 nclr（CSS 讓格子佔滿原本清除的那一欄）。篩選用的日期區間（drange）和提醒頁（旁邊的「清除」是一般按鈕）不加。
 const DCLR_SKIP = '.dwrap, .bexp, .sdm, .usdate, .xrow, .uslist, .opc, .drange, .cmpdates, .dcw';
 // v568 全 app 的日期格共用同一個顯示（使用者：一樣的排版寫在一起，改一個就是改全部）：iPhone 原生日期格會顯示「2027年10月26日」，
 // 在上面蓋一層自己的文字：放得下就寫 2027/10/26（二）（使用者指定，多了星期幾比較好對行程），放不下（和時間並排、用品的 148 格）就寫 2027/10/26；
@@ -2129,7 +2129,7 @@ const dateSince = v => /^\d+$/.test(String(v || '')) ? addDays(today(), -(+v) + 
 /* v579 名稱欄跟著這張卡片最長的名稱走（使用者：左邊明明沒幾個字，右邊的格子不往左延伸一點，中間不需要空這麼大格）：
    每張卡片（或沒有卡片的面板）量「名稱｜格子｜最右小欄」列的名稱實際寬度，取最長的＋16 當名稱欄，
    剩下的給格子：設 CSS 變數 --cw（格子欄寬，原本固定 148），最右小欄照舊 72。同一張卡片裡上下仍然對齊。 */
-const CW_ROWS = '.arow, .frow, .xrow, .usdate, .lgrow, .bln, .bunitrow, #btotal, .scg, #vbox .vmain .field, #vbox .vsep .field, .daterow';
+const CW_ROWS = '.arow, .frow, .xrow, .usdate, .lgrow, .bln, .bunitrow, #btotal, .scg, #vbox .vsep .field, .daterow';
 function fitCw() {
   const rg = document.createRange(), boxes = new Map();
   document.querySelectorAll(CW_ROWS).forEach(r => {

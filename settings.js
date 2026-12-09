@@ -819,7 +819,7 @@ async function viewCatReminders(id) {
     const t = today();
     const left = d => { const n = daysBetween(t, d); return `<span class="${n < 0 ? 'bad' : n <= 3 ? 'warn' : ''}">${vaxDueTxt(d)}</span>`; };
     const row = (icon, title, sub, ctl) => `<div class="remrow"><span class="seti">${icOf(icon)}</span><span class="settx"><b>${esc(title)}</b>${sub ? `<small>${sub}</small>` : ''}</span><span class="remctl">${ctl}</span></div>`;   // v486 不提醒時不重複寫（下拉已經寫了）
-    const dateCtl = (eid, f, v) => `<input type="date" class="remdate" data-ev="${esc(eid)}" data-f="${f}" value="${esc(v)}"><button type="button" class="btn sm" data-stop="${esc(eid)}" data-f="${f}">停止</button>`;
+    const dateCtl = (eid, f, v) => `<input type="date" class="remdate" data-ev="${esc(eid)}" data-f="${f}" value="${esc(v)}"><button type="button" class="btn sm" data-stop="${esc(eid)}" data-f="${f}">清除</button>`;   // v580 使用者：為何是停止，應該是清除
     const due = nextDue({ cat: cv, reports }), rm = String(cv.recheckMonths || '');
     let rows = row('drop', '定期血檢', due ? `下次 ${fmtDate(due)} · ${left(due)}` : rm ? '存第一份血液檢查後開始算' : '',
       `<select class="remsel" data-rm>${[['', '不提醒'], ['1', '每 1 個月'], ['2', '每 2 個月'], ['3', '每 3 個月'], ['6', '每 6 個月'], ['12', '每年']]
@@ -844,7 +844,7 @@ async function viewCatReminders(id) {
     $('[data-rm]').onchange = e => { ch.rm = e.target.value; mark(); draw(); };
     $('[data-cm]').onchange = e => { ch.cm = e.target.value; mark(); draw(); };
     $$('.remdate').forEach(el => el.onchange = () => { if (!el.value) return; (ch.ev[el.dataset.ev] ||= {})[el.dataset.f] = el.value; mark(); draw(); });
-    $$('[data-stop]').forEach(b => b.onclick = () => { (ch.ev[b.dataset.stop] ||= {})[b.dataset.f] = ''; mark(); toast('按「儲存」後停止這個提醒'); draw(); });
+    $$('[data-stop]').forEach(b => b.onclick = () => { (ch.ev[b.dataset.stop] ||= {})[b.dataset.f] = ''; mark(); toast('按「儲存」後就不再提醒'); draw(); });
     $('#remadd').onclick = async () => { if (await first()) openRemAdd(id, draw); };
     $$('[data-rmedit]').forEach(b => b.onclick = async () => { if (!await first()) return; const cc = await dbGet('cats', id); const r = remsOf(cc).find(x => x.id === b.dataset.rmedit); if (r) openRemSheet(id, r, draw); });
     $$('[data-rmdone]').forEach(b => b.onclick = async () => { if (!await first()) return; const cc = await dbGet('cats', id); const r = remsOf(cc).find(x => x.id === b.dataset.rmdone); if (r) openRemDone(id, r, draw); });

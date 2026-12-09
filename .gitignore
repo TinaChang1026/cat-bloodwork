@@ -1,2 +1,6 @@
 .claude/
 tagcmp/
+# 測試截圖不放進專案（v580）
+/*.png
+/*.jpg
+/$S/
