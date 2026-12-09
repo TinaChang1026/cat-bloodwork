@@ -3875,3 +3875,9 @@ details.card.expick { margin-top: 0; }
 .scsheet #scod:not([hidden]) { grid-template-columns: minmax(0, 1fr) 148px 72px; column-gap: 0; }
 /* v571 列表的標題與說明小字一律一行，太長用「…」（使用者：換行會影響排版） */
 .settx > b, .settx > small { display: block; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* v572 加減格一律 A（使用者選定）：「− N ＋ 單位」＝格子 148（按鈕 36 圓形）＋單位 72；定期事項完成的扣庫存、庫存分批的數量也一樣 */
+.cd2 .xr2 .stepper { grid-template-columns: 36px minmax(0, 1fr) 36px 72px; width: 220px; }
+.cd2 .xr2 .stepper .u { width: auto; padding-left: 8px; }
+.bcard .bqr > .fstep { display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px; width: 148px; gap: 0; }
+.bcard .bqr > .fstep > input { width: 100%; min-width: 0; }
+.bcard .bqr > .fstep > button { width: 36px; height: 36px; }

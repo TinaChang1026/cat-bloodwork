@@ -1991,9 +1991,10 @@ const dateFaceTxt = (v, wk) => { const m = String(v || '').match(/^(\d{4})-(\d{1
   const s = `${m[1]}/${m[2].padStart(2, '0')}/${m[3].padStart(2, '0')}`; return wk ? `${s}（${'日一二三四五六'[new Date(+m[1], m[2] - 1, +m[3]).getDay()]}）` : s; };
 const _dfRO = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(es => es.forEach(e => e.target._dfUpd?.())) : null;
 // v571 星期幾只在日期自己一列時顯示（使用者：和別的格子並排時不需要）：同一高度、左右有別的輸入框／下拉＝並排
+// v572 自己一列＝這一列只有這個日期格：旁邊有別的格子或按鈕（清除、停止、現在）都不算（使用者：不是自己一列的不要放星期幾）
 const dfAlone = inp => { const r = inp.getBoundingClientRect(); if (!r.width) return true;
   const root = inp.closest('form, .sheet, #app') || document;
-  return ![...root.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea')].some(o => { if (o === inp) return false;
+  return ![...root.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea, button')].some(o => { if (o === inp) return false;
     const q = o.getBoundingClientRect(); if (!q.width || !q.height) return false;
     const ov = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top);
     return ov > Math.min(r.height, q.height) / 2 && (q.right <= r.left + 1 || q.left >= r.right - 1); }); };
