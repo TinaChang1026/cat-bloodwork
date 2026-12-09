@@ -6,13 +6,14 @@
   const open = sel => () => new Promise(r => setTimeout(r, 400)).then(() => { document.querySelectorAll(sel).forEach(x => x.click()); });
   // 每個「＋ 新增」字樣前面的＋換成圓形圖示用
   const PLUS = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M12 6v12M6 12h12'/%3E%3C/svg%3E")`;
+  const PLUSB = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231b64be' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E")`;
   const S1 = '.fab';
   const S2 = '.sethd .flbtn, .flabel .flbtn, .sethd.flact #badd';
   const S3 = '.vfadd, #scadd, #eadd, .rngadd, [data-x=addcat], [data-x=add].btn';
   const S4 = '#remadd, #nmadd, .vradd';
   const S5 = '.tagbtn.add, .addchip, .emnew, .symedadd';
   const C = [
-    { k: 's1', name: '① 整頁的主要新增（右下角）', sel: S1,
+    { k: 's1', name: '① 整頁的主要新增（不變）', sel: S1,
       pages: [['日常紀錄', '#/rec?sec=daily'], ['庫存', '#/supplies'], ['貓咪首頁', '#/'], ['文件', '#/rec?sec=docs'], ['體重', '#/rec?sec=weight&cat=c1']],
       opts: [
         ['目前', '藍色實心膠囊「＋ 新增日常紀錄」，浮在右下角，有陰影。目前每個列表頁都一樣。', ''],
@@ -21,7 +22,7 @@
         ['B 整列按鈕', '畫面最下面一整列藍色按鈕（像儲存列），字完整、最好按；但會一直佔一列。', `${S1} { left: 16px; right: 16px !important; border-radius: 12px !important; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,.12) !important; }`],
         ['C 淺藍膠囊', '形狀和目前一樣，但改成淺藍底藍字（像次要按鈕），比較不搶眼。', `${S1} { background: var(--icon-bg) !important; color: var(--accent-ink) !important; box-shadow: 0 4px 14px rgba(0,0,0,.14) !important; }`],
       ] },
-    { k: 's2', name: '② 區塊標題右邊', sel: S2,
+    { k: 's2', name: '② 區塊標題右邊（已改成 A）', sel: S2,
       pages: [['新增報告（其他項目、繼續匯入）', '#/report/new?cat=c1&kind=blood', open('[data-other=manual]')], ['新增庫存（再加一批、記錄開封）', '#/supply/new']],
       opts: [
         ['目前', '灰色標題右邊一行藍色小字（14），例如「＋ 新增其他項目」「＋ 再加一批」。', ''],
@@ -29,19 +30,20 @@
         ['B 藍色圓形＋', '小字前面加藍色圓形＋（20），文字 15，和 iOS「加入」一樣的感覺。', `${S2} { font-size: 15px !important; align-items: center; gap: 6px; display: inline-flex !important; }
           :is(${S2})::before { content: ''; width: 20px; height: 20px; border-radius: 50%; background: var(--accent) ${PLUS} center / 14px no-repeat; flex: none; }`, 1],
       ] },
-    { k: 's3', name: '③ 卡片最下面一列', sel: S3,
+    { k: 's3', name: '③ 卡片最下面一列（重新設計）', sel: S3,
       pages: [['看診：疾病史、收費', '#/event/v1/edit'], ['設定 → 參考範圍（新增項目）', '#/settings/ranges'], ['庫存類別（新增類別）', '#/supplies/cats'], ['症狀編輯（新增分類）', '#/rec?sec=daily', sh(() => openSymEditor(() => {}))]],
       opts: [
-        ['目前', '兩種混在一起：疾病史、收費是「卡片最下面一列置中藍字」；參考範圍、類別、症狀分類是「淺藍整寬按鈕」。', ''],
-        ['A 置中藍字一列', '全部改成卡片最下面一列置中藍字（高 48、上面一條線），和疾病史一樣。', `${S3} { display: flex !important; align-items: center; justify-content: center; width: 100%; min-height: 48px; border: 0 !important; border-top: 1px solid var(--line) !important; border-radius: 0 !important; background: none !important; color: var(--accent) !important; font-size: 16px !important; font-weight: 400 !important; -webkit-text-stroke-width: 0 !important; margin-top: 0 !important; box-shadow: none !important; }`],
-        ['B 淺藍整寬按鈕', '全部改成淺藍底整寬按鈕（高 44、圓角 12），比較像按鈕。', `${S3} { display: flex !important; align-items: center; justify-content: center; gap: 6px; min-height: 44px; border: 0 !important; border-radius: 12px !important; background: var(--icon-bg) !important; color: var(--accent-ink) !important; font-size: 16px !important; font-weight: 500 !important; }
-          .vfold .vfbody > .vfadd { margin: 8px 0 12px !important; width: 100% !important; }`],
-        ['C 靠左＋圓形圖示', '卡片最下面一列，靠左、前面藍色圓形＋（像 iPhone「加入」），和上面每一列的名稱對齊。', `${S3} { display: flex !important; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; min-height: 48px; padding: 0 16px !important; border: 0 !important; border-top: 1px solid var(--line) !important; border-radius: 0 !important; background: none !important; color: var(--accent) !important; font-size: 16px !important; font-weight: 400 !important; margin-top: 0 !important; }
-          :is(${S3})::before { content: ''; width: 22px; height: 22px; border-radius: 50%; background: var(--accent) ${PLUS} center / 15px no-repeat; flex: none; }
+        ['目前', '兩種混在一起：疾病史、收費是「置中藍字一列」；參考範圍、類別、症狀分類是「淺藍整寬按鈕」。', ''],
+        ['D 方形圖示＋藍字', '和 ④ 清單裡的新增一樣：卡片最下面一列，靠左淺藍方形＋圖示＋藍字，和上面每一列的名稱對齊。全 app 的「新增一筆」長得一樣。', `${S3} { display: flex !important; align-items: center; justify-content: flex-start !important; gap: 12px; width: 100% !important; min-height: 56px; padding: 0 16px !important; margin: 0 !important; border: 0 !important; border-top: 1px solid var(--line) !important; border-radius: 0 !important; background: none !important; color: var(--accent-ink) !important; font-size: 16px !important; font-weight: 400 !important; -webkit-text-stroke-width: 0 !important; box-shadow: none !important; }
+          :is(${S3})::before { content: ''; width: 34px; height: 34px; border-radius: 9px; flex: none; background: var(--icon-bg) ${PLUSB} center / 20px no-repeat; }
           :is(${S3}) .ic { display: none; }
-          ${S3} { justify-content: flex-start !important; }`, 1],
+          .vfold .vfbody > .vfadd { margin: 0 -16px !important; width: calc(100% + 32px) !important; }
+          #scadd, .symed [data-x=addcat] { background: var(--surface) !important; border: 1px solid var(--line) !important; border-radius: 14px !important; margin-top: 12px !important; }   /* 不在卡片裡的（類別、症狀分類）自己是一張卡片 */`, 1],
+        ['E 淺藍小膠囊置中', '和 ② 區塊標題右邊一樣的淺藍小膠囊（高 36），放在卡片最下面置中，不佔整列。', `${S3} { display: flex !important; align-items: center; justify-content: center !important; width: fit-content !important; height: 36px; min-height: 0 !important; padding: 0 16px !important; margin: 10px auto 14px !important; border: 0 !important; border-radius: 999px !important; background: var(--icon-bg) !important; color: var(--accent-ink) !important; font-size: 15px !important; font-weight: 400 !important; -webkit-text-stroke-width: 0 !important; box-shadow: none !important; }`],
+        ['F 虛線框整寬', '和 ⑤ 標籤裡的新增一樣的藍色虛線框，做成整寬（高 44），看起來像「一個空位，點了放進一筆」。', `${S3} { display: flex !important; align-items: center; justify-content: center !important; width: 100% !important; min-height: 44px; padding: 0 !important; margin: 10px 0 14px !important; border: 1.5px dashed var(--accent) !important; border-radius: 12px !important; background: none !important; color: var(--accent-ink) !important; font-size: 15px !important; font-weight: 400 !important; -webkit-text-stroke-width: 0 !important; box-shadow: none !important; }`],
+        ['G 白底藍框按鈕', '整寬（高 44）白底、藍色細框、藍字，像一般次要按鈕但比淺藍底輕。', `${S3} { display: flex !important; align-items: center; justify-content: center !important; width: 100% !important; min-height: 44px; padding: 0 !important; margin: 10px 0 14px !important; border: 1px solid var(--accent) !important; border-radius: 12px !important; background: var(--surface) !important; color: var(--accent-ink) !important; font-size: 15px !important; font-weight: 400 !important; -webkit-text-stroke-width: 0 !important; box-shadow: none !important; }`],
       ] },
-    { k: 's4', name: '④ 清單裡的一列', sel: S4,
+    { k: 's4', name: '④ 清單裡的一列（已改成 B）', sel: S4,
       pages: [['提醒設定（新增提醒）', '#/cat/c1/reminders'], ['看診（新增檢查報告）', '#/event/v1/edit'], ['庫存標籤（新增標籤）', '#/supplies/names']],
       opts: [
         ['目前', '三種寫法：新增提醒＝淺藍方形圖示＋黑字；新增標籤＝藍字沒圖示；新增檢查報告＝藍字＋小圖示。', ''],
@@ -61,7 +63,7 @@
           :is(${S4}) b { color: var(--accent) !important; font-weight: 400 !important; }
           #remadd b::before { content: '＋ '; }`],
       ] },
-    { k: 's5', name: '⑤ 選項標籤裡的新增', sel: S5,
+    { k: 's5', name: '⑤ 選項標籤裡的新增（已改成 A）', sel: S5,
       pages: [['新增庫存（標籤）', '#/supply/new'], null],
       opts: [
         ['目前', '藍字「＋ 新增」膠囊，沒有底色（有的有框、有的沒有）。', ''],
@@ -71,7 +73,7 @@
   ];
   C[4].pages[1] = ['日常紀錄 症狀（編輯模式）', '#/rec?sec=daily', () => new Promise(r => setTimeout(r, 300)).then(() => openLogSheet({ catId: 'c1', type: 'symptom' })).then(() => new Promise(r => setTimeout(r, 400))).then(() => document.querySelector('.sheet .sheettune, .sheet .fptune')?.click())];
   const pick = {}; C.forEach(c => { pick[c.k] = 0; });
-  let ci = 0, pi = 0;
+  let ci = 2, pi = 0;
   const st = document.createElement('style'), dyn = document.createElement('style');
   st.textContent = `.pvbar{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 6px);z-index:100001;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:6px;border-radius:14px;background:rgba(30,30,32,.9);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
     .pvbar select{height:36px;border-radius:10px;border:0;background:#fff;color:#1b64be;font-size:14px;font-weight:500;padding:0 8px;min-width:0;width:100%}
@@ -111,5 +113,5 @@
   $c.onchange = () => { ci = +$c.value; pi = 0; fill(); go(); };
   $p.onchange = () => { pi = +$p.value; go(); };
   $v.onchange = () => { pick[C[ci].k] = +$v.value; css(); note.textContent = C[ci].opts[pick[C[ci].k]][1]; setTimeout(hl, 100); };
-  fill(); setTimeout(go, 1200);
+  $c.value = ci; fill(); setTimeout(go, 1200);
 })();
