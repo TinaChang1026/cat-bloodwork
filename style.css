@@ -4053,3 +4053,11 @@ details.card.opt[open] > summary + * , details.card.opt[open] > summary + input[
 :is(input[type=date], input[type=time]):not(:is(.irow *, .erow *))::-webkit-date-and-time-value { text-align: center; }
 :is(input[type=text], input:not([type]), input[type=search], input[type=email], input[type=url], textarea):not([inputmode=decimal]):not([inputmode=numeric]):not(:is(.irow *, .erow *, .sheetrow *, .bisub *, .fstep *, .stepper *, .pvbar *)) { text-align: left !important; }
 .sdw .sdv { justify-content: center; }
+/* v585 報告數值列 B（使用者選 pv=num B）：數值格延伸到這一列最右邊，單位用灰色小字寫在格子裡右側，數字靠右停在單位前面（原本：數值格 96｜單位 58，單位後面空一大格）。陰性／陽性下拉照舊整格 */
+.items > .irow { grid-template-columns: minmax(0, 1fr) 184px; column-gap: 8px; }
+.items > .irow > input.val { grid-column: 2; grid-row: 1; width: 100%; padding-right: 64px; text-align: right; }
+.items > .irow > .unit { grid-column: 2; grid-row: 1; justify-self: end; margin-right: 12px; pointer-events: none; z-index: 1; white-space: nowrap; }
+.items > .irow:has(.unit:empty) > input.val { padding-right: 12px; }
+.items > .irow > select.val { grid-column: 2; padding-right: 12px; }
+.items > .irow:has(select.val) > .unit { display: none; }
+.items > .irow > .unit { max-width: 52px; overflow: hidden; text-overflow: ellipsis; }
