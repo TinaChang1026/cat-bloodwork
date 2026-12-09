@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v570';
+const APP_VER = 'v571';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -1990,6 +1990,18 @@ const _dateValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, '
 const dateFaceTxt = (v, wk) => { const m = String(v || '').match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/); if (!m) return v || '';
   const s = `${m[1]}/${m[2].padStart(2, '0')}/${m[3].padStart(2, '0')}`; return wk ? `${s}（${'日一二三四五六'[new Date(+m[1], m[2] - 1, +m[3]).getDay()]}）` : s; };
 const _dfRO = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(es => es.forEach(e => e.target._dfUpd?.())) : null;
+// v571 星期幾只在日期自己一列時顯示（使用者：和別的格子並排時不需要）：同一高度、左右有別的輸入框／下拉＝並排
+const dfAlone = inp => { const r = inp.getBoundingClientRect(); if (!r.width) return true;
+  const root = inp.closest('form, .sheet, #app') || document;
+  return ![...root.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea')].some(o => { if (o === inp) return false;
+    const q = o.getBoundingClientRect(); if (!q.width || !q.height) return false;
+    const ov = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top);
+    return ov > Math.min(r.height, q.height) / 2 && (q.right <= r.left + 1 || q.left >= r.right - 1); }); };
+// 畫面排好之後（換頁、面板打開、欄位顯示／隱藏）重新判斷一次：第一次畫的時候還沒排版，並排與否會算錯
+let _dfT = 0; const dfAll = () => { clearTimeout(_dfT); _dfT = setTimeout(() => document.querySelectorAll('.sdw').forEach(w => w._dfUpd?.()), 80); };
+new MutationObserver(ms => { if (ms.some(m => m.type === 'attributes' || [...m.addedNodes, ...m.removedNodes].some(n => n.nodeType === 1 && !n.matches?.('.sdv, .sugg')))) dfAll(); })
+  .observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+addEventListener('resize', dfAll);
 function dateFace(inp) {
   if (inp.dataset.sd || inp.type !== 'date') return inp.closest('.sdw') || inp;
   inp.dataset.sd = '1';
@@ -2002,7 +2014,7 @@ function dateFace(inp) {
     t.style.justifyContent = cs.textAlign === 'center' ? 'center' : 'flex-start';
     t.classList.toggle('ph', !v);
     if (!v) { t.textContent = '年 / 月 / 日'; return; }
-    t.textContent = dateFaceTxt(v, true);
+    t.textContent = dateFaceTxt(v, dfAlone(inp));
     if (t.clientWidth && t.scrollWidth > t.clientWidth + 1) t.textContent = dateFaceTxt(v, false); };
   w._dfUpd = upd;
   // 程式改值（例如「清除」、帶入草稿）時也要更新顯示的文字
