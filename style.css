@@ -3916,3 +3916,9 @@ details.card.expick { margin-top: 0; }
 /* 體重／體溫／血壓：單位和數字同一條中線，「/」淡一點 */
 #vbox .vvit .uin small { transform: translateY(-50%); }
 #vbox .vmain .bpin i { color: var(--text-3, var(--text-2)); }
+/* v577 列高統一（使用者：同樣是 − N ＋，為什麼列高差這麼多）：有分隔線的「名稱｜控制項」列一律 64（格子 44＋上下 10），
+   庫存分批的數量、有效期限、刪除列，補貨提醒的提醒門檻，使用面板的日期、備註都照一般 .frow。檢查 tools/rowh.py */
+.bcard .bln, .bcard .bft { min-height: 44px; padding: 10px 0; box-sizing: content-box; }
+.bcard .bft { min-height: 44px; }
+.lowpick .lowset:not([data-for=tag]) { min-height: 44px; padding: 10px 0; box-sizing: content-box; }
+.usesheet .uslist .usdate { min-height: 44px; padding: 10px 16px; box-sizing: content-box; }
