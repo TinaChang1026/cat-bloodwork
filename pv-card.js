@@ -35,7 +35,7 @@
       ['C 標籤（膠囊）＋虛線新增', '每一筆是一個膠囊標籤，後面虛線框「＋ 新增」。', [
         ['編輯品項：標籤', '#/supply/k1/edit', () => document.querySelector('.tagbtn.add')?.closest('.card, .frow')]]]
     ] },
-    { name: '③ 可以收合的卡片', styles: [
+    { name: '③ 可以收合的卡片', vers: [['目前（A 沒有圖示、B 有圖示）', ''], ['統一：都不放圖示（疾病史、收費你說過不要圖示）', '.card.opt > summary .sumt > .ic, .card.opt > summary .sumt > svg { display: none !important; }']], styles: [
       ['A 整張卡收起：名稱｜摘要｜⌄', '收起來一列（名稱、右邊摘要「1 筆」「1,200 元」、⌄），打開後內容在同一張卡片裡。', [
         ['看診：疾病史、收費', '#/event/v1/edit', q('#vhf'), () => document.querySelectorAll('.vfold.open .vfhd').forEach(b => b.click())]]],
       ['B 圖示＋名稱｜摘要｜⌄，一項一張小卡', '每一項一張小卡，前面有圖示。', [
@@ -54,7 +54,7 @@
         ['分析：血檢｜體重、單項｜對照｜多項並列', '#/rec?sec=charts&cat=c1', q('.subtabs')],
         ['紀錄：篩選', '#/rec', q('.filters')]]]
     ] },
-    { name: '⑤ 只顯示資料的卡片', styles: [
+    { name: '⑤ 只顯示資料的卡片', vers: [['目前（圓角 14／16／18，有的有框線、有的沒有）', ''], ['統一：圓角 14、白底、細框線（黃底提醒保留黃色）', '.setlist, .catrow, .caregrp, .card.stat, .alertcard, .catlist > *, #page .card { border-radius: 14px !important; } .setlist, .catrow, .caregrp, .card.stat { border: 1px solid var(--line) !important; background: var(--surface) !important; }']], styles: [
       ['A 設定清單：圖示＋名稱＋小字＋›', '一列一項，前面淺藍方形圖示，後面 ›。', [
         ['設定', '#/settings', q('.setlist')]]],
       ['B 資訊卡：標題在卡片外（v579 改）', '灰色區塊標題在卡片外面，卡片裡只有內容（pv=fix 12）。', [
@@ -73,20 +73,24 @@
   const st = document.createElement('style');
   st.textContent = `.pvbar{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 6px);z-index:100001;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:6px;border-radius:14px;background:rgba(30,30,32,.9);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
     .pvbar select{height:36px;border-radius:10px;border:0;background:#fff;color:#1b64be;font-size:14px;font-weight:500;padding:0 8px;min-width:0;width:100%}
-    .pvbar #pvc{grid-column:1/-1}
-    .pvnote{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 98px);z-index:100002;padding:8px 12px;border-radius:12px;background:rgba(30,30,32,.9);color:#fff;font-size:13px;line-height:1.45;pointer-events:none}
+    .pvbar #pvc,.pvbar #pvv{grid-column:1/-1}.pvbar #pvv:disabled{opacity:.6}
+    .pvnote{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 140px);z-index:100002;padding:8px 12px;border-radius:12px;background:rgba(30,30,32,.9);color:#fff;font-size:13px;line-height:1.45;pointer-events:none}
     .pvnote b{color:#ffd60a;font-weight:500}
     .pvhl{outline:3px solid #ff9f0a !important;outline-offset:3px}`;
   document.head.append(st);
   const bar = document.createElement('div'); bar.className = 'pvbar';
-  bar.innerHTML = `<select id="pvc" aria-label="分類">${C.map((c, i) => `<option value="${i}">${c.name}（${c.styles.length} 種）</option>`).join('')}</select><select id="pvs" aria-label="樣式"></select><select id="pvp" aria-label="畫面"></select>`;
+  bar.innerHTML = `<select id="pvc" aria-label="分類">${C.map((c, i) => `<option value="${i}">${c.name}（${c.styles.length} 種）</option>`).join('')}</select><select id="pvs" aria-label="樣式"></select><select id="pvp" aria-label="畫面"></select><select id="pvv" aria-label="版本"></select>`;
   document.body.append(bar);
   const note = document.createElement('div'); note.className = 'pvnote'; document.body.append(note);
-  const $c = bar.querySelector('#pvc'), $s = bar.querySelector('#pvs'), $p = bar.querySelector('#pvp');
+  const $c = bar.querySelector('#pvc'), $s = bar.querySelector('#pvs'), $p = bar.querySelector('#pvp'), $v = bar.querySelector('#pvv');
+  const vcss = document.createElement('style'); document.head.append(vcss); let vi = 0;
+  const vers = () => C[ci].vers || [['只有目前的樣子（這一類不用選）', '']];
+  const applyV = () => { vcss.textContent = vers()[vi][1]; };
   const fill = () => { const c = C[ci], s = c.styles[si];
     $s.innerHTML = c.styles.map((x, i) => `<option value="${i}">${x[0]}</option>`).join('');
     $p.innerHTML = s[2].map((x, i) => `<option value="${i}">${x[0]}</option>`).join('');
-    $s.value = si; $p.value = pi; };
+    $v.innerHTML = vers().map((x, i) => `<option value="${i}">版本：${x[0]}</option>`).join('');
+    $s.value = si; $p.value = pi; $v.value = vi; $v.disabled = !C[ci].vers; applyV(); };
   let seq = 0;
   const go = async () => { const my = ++seq, s = C[ci].styles[si], p = s[2][pi];
     window._formDirty = false; document.querySelectorAll('.sheet-ov').forEach(x => x.remove());
@@ -98,7 +102,8 @@
     document.querySelectorAll('.pvhl').forEach(x => x.classList.remove('pvhl'));
     const t = p[2](); if (t) { t.classList.add('pvhl'); t.scrollIntoView({ block: 'start' }); window.scrollBy(0, -(note.getBoundingClientRect().bottom + 16)); }
   };
-  $c.onchange = () => { ci = +$c.value; si = 0; pi = 0; fill(); go(); };
+  $c.onchange = () => { ci = +$c.value; si = 0; pi = 0; vi = 0; fill(); go(); };
+  $v.onchange = () => { vi = +$v.value; applyV(); };
   $s.onchange = () => { si = +$s.value; pi = 0; fill(); go(); };
   $p.onchange = () => { pi = +$p.value; go(); };
   $c.value = ci; fill(); setTimeout(go, 1200);
