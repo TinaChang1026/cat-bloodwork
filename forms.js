@@ -280,8 +280,14 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     if (dup !== 'new') await replaceOldEvent(dup.id, e.id, !(e.type !== 'weight' && media.list.length));
     toast(dup !== 'new' ? '已取代舊紀錄' : '已儲存');
     if (!id && dup === 'new' && !e.care) await askCareDone(e);   // v219 記了點藥：定期事項的點藥快到期就問要不要一起標記已完成
-    if (vrAdd) { window._formDirty = false; navReplace(`#/event/${e.id}/edit${fromView ? '?from=view' : ''}`); location.hash = `#/report/new?cat=${encodeURIComponent(e.catId)}&date=${encodeURIComponent(e.date)}&visit=${encodeURIComponent(e.id)}`; return; }
-    if (fromView && dup === 'new') return history.back();
+    if (vrAdd) {
+      window._formDirty = false;
+      // v572 這一頁改成這筆看診的編輯頁（原本 navReplace 後馬上換頁，換頁紀錄裡沒有編輯頁：新建看診時報告的返回到不了看診）
+      const ed = `#/event/${e.id}/edit${fromView ? '?from=view' : ''}`, cur = location.hash;
+      try { history.replaceState(history.state, '', ed); } catch {}
+      if (_nav.length && _nav[_nav.length - 1].hash === cur) _nav[_nav.length - 1] = { key: pageKey(ed), hash: ed, y: 0 }; else _nav.push({ key: pageKey(ed), hash: ed, y: 0 });
+      location.hash = `#/report/new?cat=${encodeURIComponent(e.catId)}&date=${encodeURIComponent(e.date)}&visit=${encodeURIComponent(e.id)}`; return; }
+    if (fromView && dup === 'new') return goBackTo(backTo(`#/event/${e.id}`));   // v572 原本 history.back()：先新增過報告時，瀏覽器的上一筆是報告表單
     location.hash = dup === 'new' ? backTo(id ? `#/event/${e.id}` : catURL(e.catId, { tab: 'calendar', day: e.date })) : backTo(catURL(e.catId, { tab: 'calendar', day: e.date }), id);
   };
   if (id) $('#del').onclick = async () => {
@@ -470,6 +476,8 @@ async function viewEventDetail(id, q = new URLSearchParams()) {
 }
 
 /* ================= 報告表單 ================= */
+// v572 從看診新增報告：返回、儲存後回到來的看診編輯頁（網址含 from=view）；直接打開時回到看診詳情
+const visitRet = vid => prevNav(new RegExp('^#/event/' + vid.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '/edit\\b')) || `#/event/${vid}`;
 async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const r = id ? await dbGet('reports', id) : { id: uid(), catId, kind: REPORT_KINDS.some(k => k.k === q.get('kind')) ? q.get('kind') : 'blood', title: '', date: today(), clinic: '', note: '', values: {}, ranges: {}, extras: [], createdAt: new Date().toISOString() };
   if (!r) return (location.hash = '#/');
@@ -572,7 +580,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       ${id ? delBtnHTML('刪除這份報告', 'id="del"') : ''}
       <div class="savebar"><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary" id="savebtn">儲存</button></div></div>
     </section>
-  </form>`, { title: id ? '補上數值' : '新增檢查報告', back: id ? `#/report/${id}` : catURL(r.catId) });
+  </form>`, { title: id ? '補上數值' : '新增檢查報告', back: id ? `#/report/${id}` : r.visitId ? visitRet(r.visitId) : catURL(r.catId) });
   // 類型欄位：第一步放在最上面，第二步放回基本資料卡片（同一個欄位搬過去，選的值不會變）
   const kindF = $('#kindf'), kindHome = () => $('#knrow');
   const placeKind = n => { if (n === 1) $('#k1slot').append(kindF); else kindHome().before(kindF); };
@@ -1238,7 +1246,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     }
     toast(replaceOld ? '已取代舊的報告' : id ? '已儲存' : '報告已儲存');
     if (id) location.hash = backTo(`#/report/${r.id}`);
-    else if (r.visitId) location.hash = backTo(`#/event/${r.visitId}/edit`);   // v543 回到看診紀錄
+    else if (r.visitId) goBackTo(visitRet(r.visitId));   // v543 回到看診紀錄；v572 回到原本那一頁看診編輯（保留 from=view，之後返回才會到看診詳情、再到列表）
     else {
       window._hlReport = r.id;
       const list = catURL(r.catId, { tab: 'reports', view: 'list' }), b = backTo(list);

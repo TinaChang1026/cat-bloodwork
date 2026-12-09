@@ -259,7 +259,8 @@ async function viewHospImport(q) {
   const cats = sortCats(await dbAll('cats'));
   const catId0 = q.get('cat') || '';
   const fromQ = q && q.get ? q.get('from') || '' : '';
-  const back = /^#\/rec\?/.test(fromQ) ? fromQ : catId0 ? `#/report/new?cat=${encodeURIComponent(catId0)}` : '#/rec?sec=reports';
+  // v572 從新增看診（v538 起匯入放在這裡）或新增報告進來：返回到來的那個表單
+  const back = /^#\/rec\?/.test(fromQ) ? fromQ : prevNav(/^#\/(event|report)\/new\b/) || (catId0 ? `#/event/new?cat=${encodeURIComponent(catId0)}&type=visit` : '#/rec?sec=reports');
   render(`<div class="card">
       <label class="btn primary block hosp-pick">${ic('clip', 'ic-s')} 選擇 PDF 檔案<input type="file" accept="application/pdf,.pdf" multiple hidden></label>
     </div>
