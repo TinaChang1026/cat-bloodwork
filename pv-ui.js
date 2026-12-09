@@ -17,30 +17,43 @@
     ['一般內容', 'ui-t4', '16 / 400', '成功動物醫院'], ['次要資訊', 'ui-t5', '14 / 400 灰', '1.8 kg · 開封中 2 包'], ['小字、單位', 'ui-t6', '13 / 400 灰', '剩餘 10 天'], ['最小（標籤、角標）', 'ui-t7', '12 / 400', '共用']];
   const SIZES = [['頁面左右留白', '16'], ['卡片圓角', '14'], ['卡片內距（左右）', '16'], ['卡片 → 卡片', '12（v577）'], ['卡片 → 區塊標題', '22（v577）'], ['區塊標題 → 卡片', '8（v577）'],
     ['格子（輸入框、下拉、日期、加減格）高', '44'], ['格子圓角', '10'], ['名稱｜格子 列高', '64（v577）'], ['名稱｜格子｜小欄', '名稱自動｜148｜72（v570）'], ['列表列高（一行／兩行字）', '待選：52／64'], ['圖示底框', '34（清單）／36（紀錄）／40（快捷）'], ['分隔線', '1；多筆之間灰帶 6（v577）']];
+  let _di = 0;
   const body = () => `
     <div class="ui-top"><b>UI 元件總表（設計系統草稿）</b><small>用 App 現在的樣式畫的。${DONE}＝你已經選過的規則；${TODO}＝還沒定，要你選；${tag('目前 N 種', 'many')}＝全 App 現在有幾種寫法。</small></div>
     ${sec('c', '01 色彩', '只用這幾個顏色（深色模式自動換）。style.css 裡另外還寫死了 92 個色碼，之後要全部換成這些變數。')}
     <div class="card ui-pad"><div class="ui-sw">${COLORS.map(([k, n]) => `<div><i style="background:var(${k})"></i><b>${n}</b><small>${k} ${v(k)}</small></div>`).join('')}</div></div>
     ${sec('t', '02 字級與粗細', '粗字只用 500、一般 400（v207、v250）。style.css 現在用了 14 種字級，要收斂成下面 7 種。' + ' ' + MANY(14))}
     <div class="card ui-pad">${TYPE.map(([n, c, s, x]) => `<div class="ui-ty"><span class="${c}">${x}</span><small>${n}　${s}</small></div>`).join('')}</div>
-    ${sec('s', '03 尺寸與間距', 'style.css 現在有 14 種圓角、14 種列高，要收斂成下面這些。')}
-    <div class="card ui-pad">${SIZES.map(([n, x]) => `<div class="setkv"><span>${n}</span><b>${x}</b></div>`).join('')}</div>
-
+    ${sec('s', '03 尺寸與間距', '實際畫出來量給你看：橘色＝距離，藍色＝格子欄，綠色＝最右小欄。')}
+    <div class="ui-dg" id="dg1">${hd('區塊標題')}<div class="card ui-dgc" data-n="1"><div class="frow arow"><span>名字</span><input value="摩卡"></div></div><div class="card ui-dgc" data-n="2">${dateRow('生日', 'uibd' + (++_di), '2024-08-01')}</div>${hd('下一個區塊標題')}<div class="card ui-dgc"><div class="frow arow lcount ui-stepc"><span>數量</span>${stepHTML({ name: 'uiq0', val: 2, unit: '包', label: '數量' })}</div><div class="frow arow"><span>類別</span><select><option>飼料</option></select></div></div></div>
+    ${note('卡片之間 12 · 卡片到下一個區塊標題 22 · 區塊標題到卡片 8 · 每列 64（格子 44＋上下 10）· 格子欄 148＋小欄 72 · 卡片圓角 14、格子圓角 10 · 頁面左右留白 16' + DONE)}
     ${sec('k', '04 六種卡片', '每個功能從這六種選一種，不能自己發明。標題位置依卡片種類決定。')}
-    ${hd('A 設定卡片：名稱｜內容同一列')}<div class="card ui-a">
-      <div class="frow arow"><span>名字</span><input value="摩卡"></div>
+    ${hd('A 設定卡片：名稱｜內容同一列')}
+    <div class="ui-opt"><b>A1 現在：格子欄固定 220</b><small>每張卡片的格子都從同一個位置開始，上下頁面對齊；名稱很短時左邊空比較多。</small></div>
+    <div class="card ui-a"><div class="frow arow"><span>名字</span><input value="摩卡"></div>
       <div class="frow arow"><span>性別</span><select><option>公</option></select></div>
-      <div class="frow arow"><span>生日</span><input type="date" value="2024-08-01"></div>
+      ${dateRow('生日', 'uibd' + (++_di), '2024-08-01')}
       <div class="frow arow"><span>到期提醒</span><span class="ui-sw2"><label class="switch"><input type="checkbox" checked><span></span></label></span></div></div>
-    ${note('標題在卡片外 · 每列 64 · 列之間細線 · 格子欄 220（148＋72）' + DONE)}
+    <div class="ui-opt"><b>A2 名稱欄跟著這張卡片最長的名稱</b><small>名稱短的卡片，格子往左延伸；同一張卡片裡還是對齊，但不同卡片的格子起點不一樣。</small></div>
+    <div class="card ui-a ui-a2"><div class="frow arow"><span>名字</span><input value="摩卡"></div>
+      <div class="frow arow"><span>性別</span><select><option>公</option></select></div>
+      ${dateRow('生日', 'uibd' + (++_di), '2024-08-01')}
+      <div class="frow arow"><span>到期提醒</span><span class="ui-sw2"><label class="switch"><input type="checkbox" checked><span></span></label></span></div></div>
+    <div class="card ui-a ui-a2"><div class="frow arow"><span>開封後效期</span><input value="30 天"></div><div class="frow arow"><span>備註</span><input></div></div>
+    ${note('標題在卡片外 · 每列 64 · 列之間細線 · 格子欄寬度' + TODO + '（A1 或 A2）')}
     ${hd('B 表單卡片：名稱在上、格子在下')}<div class="card">
       <div class="grid2"><label class="field"><span>看診醫院</span><input placeholder="例如：〇〇動物醫院"></label><label class="field"><span>看診醫師</span><input placeholder="例如：王醫師"></label></div>
       <label class="field"><span>說明</span><textarea rows="3"></textarea></label></div>
     ${note('適合長文字、兩欄並排、多行說明 · 卡片裡沒有分隔線' + DONE)}
-    ${hd('C 多筆資料卡片')}<div class="card vfold open ui-c"><div class="vfbody" style="display:block;border-top:0"><div class="rents">
-      ${[1, 2].map(n => rentHTML(`<div class="rent-row u3"><span>日期</span><input type="date" value="${n === 1 ? '2026-10-30' : ''}"><span></span></div><div class="rent-row"><span>內容</span><input value="${n === 1 ? '眼睛分泌物多' : ''}"></div>`, 'vhedit').replace('<small></small>', `<small>第 ${n} 筆</small>`)).join('')}
+    ${hd('C 多筆資料卡片')}
+    <div class="ui-opt"><b>C1 現在：全部放同一張卡片，筆和筆之間灰帶</b></div>
+    <div class="card vfold open ui-c"><div class="vfbody" style="display:block;border-top:0"><div class="rents">
+      ${[1, 2].map(n => rentHTML(`<div class="rent-row u3"><span>日期</span><input type="date" value="${n === 1 ? '2026-10-30' : ''}"><span></span></div><div class="rent-row"><span>內容</span><input value="眼睛分泌物多"></div>`, 'vhedit').replace('<small></small>', `<small>第 ${n} 筆</small>`)).join('')}
       </div><button type="button" class="vfadd">＋ 新增疾病史</button></div></div>
-    ${note('每筆上面「第 N 筆｜刪除」· 筆和筆之間灰帶 · 新增位置' + TODO + '（區塊標題右邊 或 卡片最下面）')}
+    <div class="ui-opt"><b>C2 一筆一張卡片</b><small>每一筆自己一張白卡（上面「第 N 筆｜刪除」），卡片之間 12；新增是最下面一張淺藍虛線卡。</small></div>
+    ${[1, 2].map(n => `<div class="card ui-c2">${rentHTML(`<div class="rent-row u3"><span>日期</span><input type="date" value="${n === 1 ? '2026-10-30' : ''}"><span></span></div><div class="rent-row"><span>內容</span><input value="眼睛分泌物多"></div>`, 'vhedit').replace('<small></small>', `<small>第 ${n} 筆</small>`)}</div>`).join('')}
+    <button type="button" class="ui-c2add">${ic('plus')}新增疾病史</button>
+    ${note('每筆「第 N 筆｜刪除」· C1 或 C2' + TODO)}
     ${hd('D 列表卡片：一列一筆')}<div class="card listgrp">
       ${lrowHTML({ href: '#', icon: ic('scale'), title: '體重紀錄', chip: '<span class="ctag">暖暖</span>', sub: '4.2 kg' })}
       ${lrowHTML({ href: '#', icon: ic('bowl'), title: '飲食紀錄', chip: '<span class="ctag">摩卡</span>', sub: '罐頭 · 吃完' })}</div>
@@ -51,29 +64,42 @@
       <div class="card vfold ui-f"><button type="button" class="vfhd"><span class="vfl">收費</span><span class="vfs">1,200 元</span>${ic('chev', 'vfchev')}</button></div>
     ${note('收起來一列：名稱｜摘要｜⌄ · 打開後用 A 或 C 的列 · 前面要不要圖示' + TODO + '（看診沒有圖示、編輯品項有）')}
 
-    ${sec('i', '05 輸入元件', '卡片只是外框，裡面的格子全 App 共用同一種。')}
-    ${hd('日期＋清除')}<div class="card"><div class="frow arow"><span>有效期限</span><input type="date" value="2027-06-17"></div></div>
-    ${note('清除放在格子右邊的小欄（v537）· 必填的日期不放清除、格子延伸到最右（v538，例如看診日期）· 自己一列才放星期幾（v574）' + DONE)}
-    ${hd('加減格')}<div class="card ui-stepc"><div class="frow arow lcount">${'<span>數量</span>'}${stepHTML({ name: 'uiq', val: 2, unit: '包', label: '數量' })}</div></div>
-    ${note('− N ＋ 單位，格子 148（按鈕 36 圓形）＋單位 72（v574 A）' + DONE)}
-    ${hd('下拉選單')}<div class="card"><div class="frow arow"><span>類別</span><select><option>飼料</option></select></div></div>
-    ${note('選項多、或放不下一行時用下拉（v492）' + DONE)}
+    ${sec('i', '05 輸入元件', '平常是好幾列放在同一張卡片裡，這裡也照這樣放。上面可以切換列高比較。')}
+    <div class="seg segc ui-rh"><button type="button" data-rh="64" class="on">64（現在）</button><button type="button" data-rh="56">56</button><button type="button" data-rh="52">52</button></div>
+    <div class="card ui-in">
+      ${dateRow('有效期限', 'uiex' + (++_di), '2027-06-17')}
+      <div class="frow arow lcount ui-stepc"><span>數量</span>${stepHTML({ name: 'uiq', val: 2, unit: '包', label: '數量' })}</div>
+      <div class="frow arow"><span>類別</span><select><option>飼料</option></select></div>
+      <div class="frow arow"><span>品牌</span><input value="Orijen"></div>
+      <div class="frow arow"><span>到期提醒</span><span class="ui-sw2"><label class="switch"><input type="checkbox" checked><span></span></label></span></div></div>
+    ${note('日期＋清除（v537）· 加減格 − N ＋ 單位（v574 A）· 下拉（v492）· 開關' + DONE + ' · 列高' + TODO)}
     ${hd('分段切換（2–4 個選項）')}<div class="card ui-pad"><div class="seg segc"><button type="button" class="on">便便</button><button type="button">尿尿</button></div></div>
-    ${note('選中＝深色底。和紀錄頁上方的分頁（底線）不一樣' + MANY(3) + TODO)}
+    ${note('選中＝白底浮起。和紀錄頁上方的分頁（底線）不一樣' + MANY(3) + TODO)}
     ${hd('多選標籤＋新增')}<div class="card ui-pad"><div class="tags"><button type="button" class="tagbtn on">幼貓飼料</button><button type="button" class="tagbtn">無穀</button><button type="button" class="tagbtn add">＋ 新增</button></div></div>
-    ${note('新增＝藍色虛線框膠囊（v576 ⑤）' + DONE)}
     ${hd('可左右滑的建議')}<div class="card ui-pad"><div class="chips vreason">${['收據', '晶片登記', '疫苗證明', '健康證明', '保險理賠', '其他'].map(n => `<button type="button" class="chipbtn">${n}</button>`).join('')}</div></div>
-    ${note('點了填進格子；放不下就左右滑')}
-    ${hd('開關')}<div class="card"><div class="frow arow"><span>到期提醒</span><span class="ui-sw2"><label class="switch"><input type="checkbox" checked><span></span></label></span></div></div>
-    ${note('只有開／關的設定一律用開關，不用「是／否」兩顆按鈕')}
 
-    ${sec('b', '06 按鈕與位置', '同一種動作在全 App 放同一個位置。')}
-    <div class="card ui-pad">${[['返回', '左上角'], ['編輯整份資料', '詳情頁右上角'], ['新增整筆紀錄', '右下角藍色膠囊 ①' + DONE], ['區塊標題右邊的新增', '淺藍小膠囊 ②' + DONE], ['清單裡的新增', '淺藍方形圖示＋藍字 ④' + DONE], ['卡片最下面一列的新增', 'D／E／F／G ③' + TODO], ['標籤裡的新增', '虛線框膠囊 ⑤' + DONE], ['清除（清掉格子內容）', '格子右邊小欄，藍字' + DONE], ['刪除一筆（多筆裡的一筆）', '那一筆的右上方，紅字' + DONE], ['取消｜儲存', '畫面最下面固定一列，左取消右儲存' + DONE], ['刪除整份資料', '頁面最下面、卡片外，灰底紅字' + DONE]]
-      .map(([a, b]) => `<div class="ui-kv"><b>${a}</b><small>${b}</small></div>`).join('')}</div>
-    <div class="ui-btns"><button type="button" class="btn primary">主要</button><button type="button" class="btn tint">次要</button><button type="button" class="btn">取消</button></div>
-    <div class="sethd flact"><span>區塊標題</span><button type="button" class="flbtn">＋ 再加一批</button></div>
-    <div class="olist"><button type="button" class="orow vradd addli"><span class="seti">${ic('plus')}</span><span><b>新增檢查報告</b></span></button></div>
-    <button type="button" class="btn danger block delbtn">刪除這個品項</button>
+    ${sec('b', '06 按鈕與位置', '每一種按鈕實際畫出來，左邊是名稱和放的位置。')}
+    <div class="card ui-bl">
+      ${[['返回', '左上角', `<span class="ui-x ui-back">${ic('back')}</span>`],
+        ['編輯整份資料', '詳情頁右上角', `<span class="ui-x ui-edit">${ic('pencil')}編輯</span>`],
+        ['新增整筆紀錄 ①', '列表頁右下角', `<span class="ui-x ui-fab">${ic('plus')}新增紀錄</span>`],
+        ['區塊標題右邊的新增 ②', '標題右邊', `<button type="button" class="flbtn ui-x2">＋ 再加一批</button>`],
+        ['清單裡的新增 ④', '清單最後一列', `<span class="ui-x addli ui-li"><span class="seti">${ic('plus')}</span><b>新增檢查報告</b></span>`],
+        ['卡片最下面一列 ③', '待選', `<span class="ui-x ui-ctr">＋ 新增疾病史</span>`],
+        ['標籤裡的新增 ⑤', '標籤最後', `<button type="button" class="tagbtn add">＋ 新增</button>`],
+        ['清除', '格子右邊小欄', `<span class="ui-x ui-clr">清除</span>`],
+        ['刪除一筆', '那一筆右上方', `<span class="ui-x ui-del">刪除</span>`]]
+        .map(([a, b, x]) => `<div class="ui-brow"><span><b>${a}</b><small>${b}</small></span><span class="ui-bx">${x}</span></div>`).join('')}
+    </div>
+    ${hd('取消｜儲存（畫面最下面固定）')}<div class="ui-btns2"><button type="button" class="btn">取消</button><button type="button" class="btn primary">儲存</button></div>
+    ${hd('刪除整份資料（頁面最下面、卡片外）')}<button type="button" class="btn danger block delbtn">刪除這個品項</button>
+
+    ${sec('n', '07 新增按鈕重新設計', '你說新增的按鈕還不夠好。下面三套各自把 ②③④ 統一成同一種長相，選一套全 App 一起換。')}
+    ${['N1', 'N2', 'N3'].map((k, i) => `<div class="ui-opt"><b>${k} ${['藍色實心小圓＋白色加號＋藍字', '淺藍底整條按鈕（圓角 10）', '藍字＋右邊圓形加號'][i]}</b><small>${['小而清楚，加號一眼看得到；三個地方都是「圓＋字」。', '像一顆真的按鈕，點的範圍最大；區塊標題右邊用同樣的淺藍小膠囊。', '字在左、加號在右，和「›」進入下一頁的列對稱。'][i]}</small></div>
+      <div class="ui-n-set ui-${k}">${hd(`<span>庫存</span><button type="button" class="ui-nadd ui-nhd"><i>${ic('plus')}</i>再加一批</button>`)}
+        <div class="card"><div class="frow arow"><span>數量</span><input value="2 包"></div><button type="button" class="ui-nadd ui-nrow"><i>${ic('plus')}</i>新增疾病史</button></div>
+        <div class="card listgrp">${lrowHTML({ href: '#', icon: ic('drop'), title: '血液檢查', sub: '2026年12月5日' })}<button type="button" class="ui-nadd ui-nrow"><i>${ic('plus')}</i>新增檢查報告</button></div></div>`).join('')}
+    ${note('哪一套' + TODO + '（或維持現在的 ②淺藍小膠囊、④淺藍方形圖示）')}
     <div style="height:140px"></div>`;
   const st = document.createElement('style');
   st.textContent = `.pvbar{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 6px);z-index:100001;padding:6px;border-radius:14px;background:rgba(30,30,32,.9)}
@@ -95,18 +121,82 @@
     .ui-btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:12px 0}.ui-btns .btn{margin:0}
     .ui-stepc .frow.lcount > .fstep{grid-column:2/4;display:grid;grid-template-columns:36px minmax(0,1fr) 36px 72px;width:100%;margin:0;align-items:center}.ui-stepc .frow.lcount > .fstep > input{width:100%}.ui-stepc .frow.lcount > .fstep > .u{width:auto;padding-left:8px;text-align:center}
     .ui-kv{display:flex;flex-direction:column;padding:8px 0}.ui-kv+.ui-kv{border-top:1px solid var(--line)}.ui-kv b{font-weight:500;font-size:15px}.ui-kv small{font-size:13px;color:var(--text-2);margin-top:2px}
-    .ui-c .vfadd{margin:0 -16px;width:calc(100% + 32px)}`;
+    .ui-c .vfadd{margin:0 -16px;width:calc(100% + 32px)}
+    .ui-opt{margin:14px 4px 8px}.ui-opt b{display:block;font-size:15px;font-weight:500}.ui-opt small{display:block;font-size:13px;color:var(--text-2);margin-top:2px;line-height:1.5}
+    .ui-a2 .frow.arow{grid-template-columns:auto minmax(0,1fr) 72px !important}
+    .ui-a2 .frow.arow > span:first-child{min-width:var(--nw,0px)}
+    .ui-a2 .frow.arow > input:not([type=date]), .ui-a2 .frow.arow > select{grid-column:2/4 !important;width:100% !important}
+    .ui-a2 .frow.arow > .dcw{grid-column:2/4 !important;display:grid;grid-template-columns:minmax(0,1fr) 72px;width:100%}
+    .ui-c2{padding:0 16px}.ui-c2 .rent{border:0;margin:0;padding:0}
+    .ui-c2add{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;height:52px;border:1.5px dashed var(--accent-ink);border-radius:14px;background:var(--icon-bg);color:var(--accent-ink);font:inherit;font-size:16px;margin:0 0 12px}
+    .ui-c2add .ic{width:20px;height:20px}
+    #app.ui-on .ui-rh{margin:0 0 12px}
+    #app.rh56 .ui-in .frow{padding-top:6px !important;padding-bottom:6px !important}
+    #app.rh52 .ui-in .frow{padding-top:4px !important;padding-bottom:4px !important}
+    .ui-in .frow{min-height:44px;padding:10px 0;box-sizing:content-box}
+    .ui-bl{padding:0 16px}.ui-brow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;min-height:56px;padding:8px 0}.ui-brow+.ui-brow{border-top:1px solid var(--line)}
+    .ui-brow b{display:block;font-size:15px;font-weight:500}.ui-brow small{display:block;font-size:13px;color:var(--text-2)}
+    .ui-bx{display:flex;justify-content:flex-end}.ui-x{display:inline-flex;align-items:center;gap:6px;font-size:16px;color:var(--accent-ink)}.ui-x .ic{width:22px;height:22px}
+    .ui-fab{background:var(--accent);color:#fff;border-radius:999px;height:44px;padding:0 16px;box-shadow:0 4px 12px rgba(0,0,0,.18)}.ui-fab .ic{color:#fff}
+    .ui-li .seti{width:34px;height:34px;display:grid;place-items:center;border-radius:9px;background:var(--icon-bg)}
+    .ui-del{color:var(--critical)}.ui-clr{font-size:16px}
+    .ui-btns2{display:grid;grid-template-columns:1fr 1.8fr;gap:12px}.ui-btns2 .btn{margin:0}
+    .ui-n-set .sethd{display:flex;justify-content:space-between;align-items:center}
+    .ui-nadd{display:flex;align-items:center;gap:10px;border:0;background:none;font:inherit;font-size:16px;color:var(--accent-ink);cursor:pointer;padding:0}
+    .ui-nadd i{display:grid;place-items:center;flex:none}.ui-nadd .ic{width:16px;height:16px}
+    .ui-nrow{width:calc(100% + 32px);margin:0 -16px;min-height:44px;padding:10px 16px;box-sizing:content-box;border-top:1px solid var(--line)}
+    .listgrp .ui-nrow{width:100%;margin:0;padding:10px 16px;box-sizing:border-box;min-height:64px}
+    .ui-N1 .ui-nadd i{width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff}.ui-N1 .ui-nadd i .ic{color:#fff}
+    .ui-N1 .ui-nhd{font-size:14px}.ui-N1 .ui-nhd i{width:20px;height:20px}
+    .ui-N2 .ui-nadd{justify-content:center;background:var(--icon-bg);border-radius:10px;gap:6px}.ui-N2 .ui-nrow{width:100%;margin:12px 0;min-height:44px;padding:0;border-top:0;box-sizing:border-box}
+    .ui-N2 .listgrp .ui-nrow{width:calc(100% - 32px);margin:10px 16px 12px;min-height:44px;padding:0}
+    .ui-N2 .ui-nhd{height:32px;padding:0 12px;border-radius:999px;font-size:14px}
+    .ui-N2 .card:not(.listgrp) .ui-nrow{margin:10px 0 12px}
+    .ui-N3 .ui-nrow{flex-direction:row-reverse;justify-content:space-between}.ui-N3 .ui-nadd i{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--accent-ink)}
+    .ui-N3 .ui-nhd{flex-direction:row-reverse;font-size:14px;gap:6px}.ui-N3 .ui-nhd i{width:22px;height:22px}
+    #app.ui-on .ui-dg{position:relative}
+    .ui-mk{position:absolute;pointer-events:none;font-size:11px;line-height:1;color:#fff;display:flex;align-items:center;justify-content:center;z-index:5}
+    .ui-mk.o{background:rgba(245,140,35,.85)}.ui-mk.b{background:rgba(36,123,213,.22);outline:1px dashed #247bd5;color:#1b64be}.ui-mk.g{background:rgba(40,160,80,.22);outline:1px dashed #1f8a45;color:#1f6a35}
+    .ui-mk.v{width:14px;border-radius:3px;font-size:9px}.ui-mk.v span{padding:1px 2px}
+    .ui-stepc > span:first-child{font-size:16px !important;color:var(--text) !important}
+    .ui-nrow{box-sizing:border-box !important;min-height:64px}.ui-N2 .ui-nrow{min-height:44px}.ui-mk span{background:rgba(0,0,0,.6);color:#fff;padding:2px 4px;border-radius:4px;white-space:nowrap}
+`;
   document.head.append(st);
-  const SECS = [['', '跳到…'], ['c', '01 色彩'], ['t', '02 字級與粗細'], ['s', '03 尺寸與間距'], ['k', '04 六種卡片'], ['i', '05 輸入元件'], ['b', '06 按鈕與位置']];
+  const SECS = [['', '跳到…'], ['c', '01 色彩'], ['t', '02 字級與粗細'], ['s', '03 尺寸與間距'], ['k', '04 六種卡片'], ['i', '05 輸入元件'], ['b', '06 按鈕與位置'], ['n', '07 新增按鈕重新設計']];
   const bar = document.createElement('div'); bar.className = 'pvbar';
   bar.innerHTML = `<select id="pvj" aria-label="跳到">${SECS.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select>`;
   document.body.append(bar);
+
+  // 03：量實際距離畫標記（橘＝距離，藍＝格子欄，綠＝最右小欄）
+  const mark = () => {
+    const dg = document.getElementById('dg1'); if (!dg) return;
+    dg.querySelectorAll('.ui-mk').forEach(x => x.remove());
+    const base = dg.getBoundingClientRect();
+    const box = (cls, l, t, w, h, txt) => { const m = document.createElement('div'); m.className = 'ui-mk ' + cls; Object.assign(m.style, { left: (l - base.left) + 'px', top: (t - base.top) + 'px', width: w + 'px', height: h + 'px' }); if (txt) m.innerHTML = `<span>${txt}</span>`; dg.append(m); };
+    const kids = [...dg.children].filter(x => !x.classList.contains('ui-mk'));
+    for (let i = 0; i + 1 < kids.length; i++) { const a = kids[i].getBoundingClientRect(), b = kids[i + 1].getBoundingClientRect(), g = Math.round(b.top - a.bottom); if (g > 0) box('o v', base.left + 40, a.bottom, 22, g, String(g)); }
+    dg.querySelectorAll('.card').forEach((c, i) => {
+      const cr = c.getBoundingClientRect();
+      if (i === 0) { box('o', cr.left, cr.top + 4, 16, 14, '16'); }
+      c.querySelectorAll('.frow').forEach(r => {
+        const rr = r.getBoundingClientRect(), kids = [...r.children].filter(x => x.getClientRects().length);
+        box('o v', cr.left + 1, rr.top, 14, rr.height, String(Math.round(rr.height)));
+        const ctl = kids[1]; if (!ctl) return; const k = ctl.getBoundingClientRect();
+        if (ctl.classList.contains('fstep')) { box('b', k.left, k.top, 148, k.height, '148'); box('g', k.left + 148, k.top, k.width - 148, k.height, String(Math.round(k.width - 148))); }
+        else if (ctl.classList.contains('dcw')) { const d = ctl.firstElementChild.getBoundingClientRect(), c2 = ctl.lastElementChild.getBoundingClientRect(); box('b', d.left, d.top, d.width, d.height, `${Math.round(d.width)}×${Math.round(d.height)}`); box('g', c2.left, d.top, c2.width, d.height, String(Math.round(c2.width))); }
+        else box('b', k.left, k.top, k.width, k.height, `${Math.round(k.width)}×${Math.round(k.height)}`);
+      });
+    });
+  };
   const draw = async () => {
     if (location.hash !== '#/settings/lab') { location.hash = '#/settings/lab'; await wait(900); }
     const app = document.getElementById('app'); const sb = app.querySelector('.savebar');
-    app.innerHTML = body(); app.classList.add('ui-on'); if (sb) sb.remove();
+    app.innerHTML = `<div class="sform supf ui-wrap">${body()}</div>`; app.classList.add('ui-on'); if (sb) sb.remove();
     document.querySelector('#hdtitle, .hdtitle, header h1')?.replaceChildren(document.createTextNode('UI 元件總表'));
     app.querySelectorAll('.ui-f').forEach(f => f.querySelector('.vfhd').onclick = () => f.classList.toggle('open'));
+    app.querySelectorAll('.ui-rh button').forEach(b => b.onclick = () => { app.classList.remove('rh56', 'rh52'); if (b.dataset.rh !== '64') app.classList.add('rh' + b.dataset.rh); app.querySelectorAll('.ui-rh button').forEach(x => x.classList.toggle('on', x === b)); });
+    app.querySelectorAll('.ui-a2').forEach(c => { const w = Math.max(...[...c.querySelectorAll('.frow > span:first-child')].map(x => { x.style.whiteSpace = 'nowrap'; return x.scrollWidth; })); c.style.setProperty('--nw', (w + 16) + 'px'); });
+    await wait(300); mark();
   };
   bar.querySelector('#pvj').onchange = e => { const t = document.getElementById(e.target.value); if (t) t.scrollIntoView({ block: 'start' }); e.target.value = ''; };
   setTimeout(draw, 1200);
