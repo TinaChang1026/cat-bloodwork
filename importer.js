@@ -455,7 +455,14 @@ function normalizeLine(s) {
 }
 function findDate(text) {
   // 先找有標示的那一行（檢驗日期、ProCyte…），再找一般的行；生日、製造日期不算
-  const lines = String(text).split(/\r?\n/).filter(l => !/生日|出生|BIRTH|MFG|年齡/i.test(l));
+  // v593 建議 11：「生日：」和日期被分成上下兩行時，下一行也跳過（原本會把生日當成報告日期）
+  const BD = /生日|出生|BIRTH|MFG|年齡/i, DT = /(20\d{2}|1[01]\d)\s*[\/\-.年]\s*\d{1,2}|\d{1,2}\/\d{1,2}\/20\d{2}/;
+  const all = String(text).split(/\r?\n/), lines = [];
+  for (let i = 0; i < all.length; i++) {
+    const l = all[i];
+    if (BD.test(l)) { if (!DT.test(l) && /(生日|出生日期|出生|BIRTH\s*DATE|BIRTHDAY|BIRTH|DOB|MFG)\s*[:：]?\s*$/i.test(l) && i + 1 < all.length && !/檢驗日期|檢測日期|採檢|送檢日期|報告日期|病歷日期|就診日期|TEST\s*DATE/i.test(all[i + 1])) i++; continue; }
+    lines.push(l);
+  }
   const tagged = lines.filter(l => /檢驗日期|檢測日期|採檢|送檢日期|報告日期|病歷日期|就診日期|TEST\s*DATE|PROCYTE|CATALYST|SEDIVUE/i.test(l));
   return findDateIn(tagged.join('\n')) || findDateIn(lines.join('\n'));
 }
