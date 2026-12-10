@@ -37,7 +37,7 @@ function ageAt(bd, date, est) {
 
 function weightSeries(ctx) {
   return ctx.events.filter(e => e.type === 'weight' && numOf(e.value) != null)
-    .sort((a, b) => a.date.localeCompare(b.date));
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || ''));   // v588 同一天依時間
 }
 
 async function tabWeight(ctx, q) {
@@ -207,4 +207,5 @@ async function openWeightSheet(catId, existing, stay = false, { date, instant, t
     const target = catURL(cur, { tab: 'weight' });
     if (stay || location.hash === target) route(); else location.hash = target;
   };
+  guardSubmit(f);   // v588 連按兩次儲存只存一次
 }

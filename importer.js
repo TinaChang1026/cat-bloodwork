@@ -462,7 +462,7 @@ function findDate(text) {
 function findDateIn(text) {
   const t = normalizeLine(text), now = today(), c = [];
   for (const m of t.matchAll(/(20\d{2})\s*[\/\-.年]\s*(\d{1,2})\s*[\/\-.月]\s*(\d{1,2})/g)) c.push([+m[1], +m[2], +m[3]]);
-  for (const m of t.matchAll(/(?:^|\D)(1[01]\d)\s*[\/年]\s*(\d{1,2})\s*[\/月]\s*(\d{1,2})/g)) c.push([+m[1] + 1911, +m[2], +m[3]]);
+  for (const m of t.matchAll(/(?:^|\D)(1[01]\d)\s*[\/\-.年]\s*(\d{1,2})\s*[\/\-.月]\s*(\d{1,2})(?!\d)/g)   /* v588 民國年也接受 . 和 -（115.12.04） */) c.push([+m[1] + 1911, +m[2], +m[3]]);
   for (const m of t.matchAll(/(?:^|\D)(\d{1,2})\/(\d{1,2})\/(20\d{2})/g)) c.push([+m[3], +m[1], +m[2]]);
   for (const [y, mo, d] of c) {
     if (mo < 1 || mo > 12 || d < 1 || d > 31) continue;

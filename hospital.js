@@ -81,6 +81,7 @@ function hospKeyOf(code, map) {
 // 一列：「RBC  紅血球  6.55  M/μL  6.54~12.20  說明…」；「%NEU  嗜中性球%  *  47.4  %  ~」；「BAND  *  疑似  ~」
 // 名稱換行時（「Bile acids」「Preprandial」「2.7  μmol/L  0.0~6.9」）用前面幾行的英文當名稱
 function hospRow(cols, pend) {
+  cols = cols.map(c => c.replace(/(\d),(\d{3})(?!\d)/g, '$1$2'));   // v588 千分位（1,234）原本整列被略過
   let vi = -1;
   for (let i = 0; i < cols.length; i++) {
     const c = cols[i].replace(/^\*\s*/, '');
@@ -145,7 +146,7 @@ function hospLabReports(sessions, items) {
         if (pos.has(rk)) rows[pos.get(rk)] = row; else { pos.set(rk, rows.length); rows.push(row); }
         if (it) {
           values[k] = r.value;
-          ranges[k] = r.range || [it.lo ?? null, it.hi ?? null];
+          if (r.range) ranges[k] = r.range; else delete ranges[k];   // v588 報告沒寫範圍時不存預設範圍（單位不同會判錯），顯示時 rngOf 會自己用預設
           if (r.unit && unitDiffers(r.unit, it.unit)) units[k] = r.unit; else delete units[k];
         } else {
           const name = [r.code, r.zh].filter(Boolean).join(' ');

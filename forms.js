@@ -298,6 +298,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     if (fromView && dup === 'new') return goBackTo(backTo(`#/event/${e.id}`));   // v572 原本 history.back()：先新增過報告時，瀏覽器的上一筆是報告表單
     location.hash = dup === 'new' ? backTo(id ? `#/event/${e.id}` : catURL(e.catId, { tab: 'calendar', day: e.date })) : backTo(catURL(e.catId, { tab: 'calendar', day: e.date }), id);
   };
+  guardSubmit($('#f'));   // v588 連按兩次儲存只存一次
   if (id) $('#del').onclick = async () => {
     if (e.type === 'visit') {   // v550 看診：勾選要一起刪的（報告、體重、體溫、血壓）
       const r = await openVisitDel(e); if (!r.any) return;
@@ -1174,7 +1175,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     r.values = {}; r.ranges = {};
     const bad = [], units = {};
     $$('.irow').forEach(row => {
-      const v = $('.val', row).value.trim().replace(/[,，]/g, '.');
+      const v = $('.val', row).value.trim().replace(/(\d)[,，](\d{3})(?!\d)/g, '$1$2').replace(/(\d)[,，](\d{3})(?!\d)/g, '$1$2').replace(/(\d)[,，](\d)/g, '$1.$2');   // v588 1,234 是千分位（原本變成 1.234）；2,6 才是小數點
       if (!v) return;
       if (!/^[<>≤≥]?\s*-?\d+(\.\d+)?$/.test(v) && !isQualText(v)) bad.push(row.dataset.key);
       r.values[row.dataset.key] = v;

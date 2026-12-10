@@ -616,6 +616,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     if (!existing && !e.care) await askCareDone(e);
     route();
   };
+  guardSubmit(f);   // v588 連按兩次儲存只存一次
 }
 
 // v319 選項後面接上這筆紀錄裡、已不在選項中的舊值（才不會編輯時消失）

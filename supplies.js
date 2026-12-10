@@ -61,6 +61,12 @@ function fixOpenExps(s, oldKeys = []) {
   }
   setOpens(s, out);
 }
+// v588 庫存變少（定期事項完成扣掉、編輯改少、取消補貨）時，開封中的包不能比剩下的多：從最早開的拿掉
+function trimOpens(s) {
+  if (s.stock == null || s.stock === '') return;
+  const list = opensOf(s), cap = Math.max(0, Math.ceil(numOf(s.stock) - 1e-9));
+  if (list.length > cap) setOpens(s, list.slice(list.length - cap));
+}
 // 新開的這一包是哪一批：效期最早、還有沒開封的那一批
 function nextOpenExp(s, list) {
   for (const b of batchesOf(s)) { const used = list.filter(o => (o.exp || '') === (b.expiry || '')).length; if (b.qty > used) return b.expiry || ''; }
@@ -404,7 +410,7 @@ const supName = s => [s.brand, s.name].filter(Boolean).join(' ');
 // 其他程式照舊讀 stock／expiry。舊資料沒有 batches：把 stock＋expiry 當成一批。扣庫存一律先扣最早到期的那批。
 const byExp = (a, b) => (a.expiry || '9999').localeCompare(b.expiry || '9999');
 function batchesOf(s) {
-  if (Array.isArray(s.batches)) return s.batches.map(b => ({ ...b, qty: numOf(b.qty) })).filter(b => b.qty > 0).sort(byExp);
+  if (Array.isArray(s.batches)) return s.batches.map(b => ({ ...b, qty: numOf(b.qty) })).filter(b => b.qty >= 0.005).sort(byExp);   // v588 小數誤差留下的 0 批不算
   const n = numOf(s.stock);
   return n > 0 ? [{ id: 'b0', qty: n, expiry: s.expiry || '' }] : [];
 }
@@ -412,9 +418,9 @@ function batchesOf(s) {
 function setBatches(s, list) {
   const m = new Map();
   for (const b of list) {
-    const q = numOf(b.qty), k = b.expiry || '';
+    const q = Math.round(numOf(b.qty) * 100) / 100, k = b.expiry || '';   // v588 每批也取到小數 2 位（原本只有合計，會留下 0.0000…1 的批）
     if (!(q > 0)) continue;
-    if (m.has(k)) m.get(k).qty += q; else m.set(k, { id: b.id && b.id !== 'b0' ? b.id : uid(), qty: q, expiry: k });
+    if (m.has(k)) m.get(k).qty = Math.round((m.get(k).qty + q) * 100) / 100; else m.set(k, { id: b.id && b.id !== 'b0' ? b.id : uid(), qty: q, expiry: k });
   }
   s.batches = [...m.values()].sort(byExp);
   s.stock = Math.round(s.batches.reduce((t, b) => t + b.qty, 0) * 100) / 100;
@@ -463,6 +469,7 @@ function undoMove(s, m) {
   if (m.open) { const list = opensOf(s); if (m.oid ? !list.some(o => o.id === m.oid) : !list.length) setOpens(s, [...list, { id: m.oid, d: m.open, exp: m.openExp, note: m.openNote }]); }   // 用完的是開封的那份：改回開封中
   if (m.kind === 'restock' && s.buys) { const i = s.buys.map(b => b.at === m.date && numOf(b.qty) === m.qty).lastIndexOf(true); if (i >= 0) s.buys = s.buys.filter((_, j) => j !== i); }
   s.moves = (s.moves || []).filter(x => x.id !== m.id);
+  trimOpens(s);
 }
 function moveTxt(m, unit) {
   const n = fmtNum(Math.abs(m.qty || 0)) + ' ' + (unit || '');
@@ -957,10 +964,9 @@ function openUseSheet(s, after, lows = {}, bexp) {
 }
 // 用掉之後合計不足的提示（類別、標籤、品牌）
 async function lowToast(s, { catLow, tagLow, brandLow } = {}) {
-  if (!(s.stock > 0)) return;
   const all = await dbAll('supplies');
-  {   // v583 任何提醒方式的品項用掉都會讓類別合計變少
-    const t = catTotals(all, catLow || await getCatLow())[s.cat];
+  {   // v583 任何提醒方式的品項用掉都會讓類別合計變少（v588 這個品項自己用完時也要提醒、類別用 catKeyOf）
+    const t = catTotals(all, catLow || await getCatLow())[catKeyOf(s)];
     if (t && t.isLow) toast(`${supplyCat(s.cat).label}合計剩 ${fmtNum(t.total)}${t.unit ? ' ' + t.unit : ''}，該補貨`);
   }
   if (remTags(s).length) {
@@ -994,6 +1000,7 @@ function openNextOpen(s, after) {
   f.onsubmit = async e => {
     e.preventDefault();
     const d = el('openedAt').value; if (!d) return;
+    if (f._busy) return; f._busy = true;   // v588 連按兩次只算一次
     const cur = await dbGet('supplies', s.id);
     if (!cur) return close();
     const list = opensOf(cur), n = { id: uid(), d, exp: nextOpenExp(cur, list) };
@@ -1088,6 +1095,7 @@ async function openCareDone(s, after) {
   f.onsubmit = async e => {
     e.preventDefault();
     const d = f.elements.namedItem('date').value || today(), note = f.elements.namedItem('note').value.trim();
+    if (f._busy) return; f._busy = true;   // v588 連按兩次只算一次
     const cur = await dbGet('supplies', s.id);
     if (!cur) return close();
     const used = (ck ? stockOf(ck) : []).filter(x => qty[x.id] > 0).map(x => ({ id: x.id, name: supName(x), qty: qty[x.id], unit: x.unit || supplyCat(x.cat).unit }));
@@ -1107,11 +1115,11 @@ async function openCareDone(s, after) {
     if (ucats.length) cur.useCat = ck;
     if (used.length) cur.lastUsed = used.slice().sort((a, b) => b.qty - a.qty)[0];
     const useOwn = f.elements.namedItem('own')?.checked;
-    if (useOwn) cur.stock = Math.max(0, own - 1);
+    if (useOwn) cur.stock = Math.max(0, numOf(cur.stock) - 1);   // v588 用資料庫裡最新的數量
     await dbPut('supplies', cur);
     for (const u of used) {
       const x = await dbGet('supplies', u.id);
-      if (x) { const parts = takeParts(x, u.qty, bsel[u.id] ?? null); addMove(x, { kind: 'care', date: d, qty: -u.qty, parts, note: s.name }); await dbPut('supplies', x); }
+      if (x) { const parts = takeParts(x, u.qty, bsel[u.id] ?? null); addMove(x, { kind: 'care', date: d, qty: -u.qty, parts, note: s.name }); trimOpens(x); await dbPut('supplies', x); }
     }
     let msg = nextCycle(cur) ? `已完成，下次 ${sDate(nextCycle(cur))}` : '已完成';
     if (useOwn) msg += `，備品剩 ${fmtNum(cur.stock)} ${cur.unit || ''}`;
@@ -1157,6 +1165,7 @@ async function openRestock(s, after) {
     e.preventDefault();
     const q = numOf(el('qty').value);
     if (!(q > 0)) return;
+    if (f._busy) return; f._busy = true;   // v588 連按兩次只算一次
     const cur = await dbGet('supplies', s.id);
     if (!cur) return close();
     const exp = el('expiry').value;
@@ -1764,7 +1773,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     if (diff.length && (isNew || dq !== 0)) addMove(o, { kind: isNew ? 'add' : 'adjust', qty: dq, parts: diff });   // 只改效期不記（v222）
     { const old = opensOf(s), list = [];
       for (const x of eOpens) { if (!x.d) continue; const n = { id: x.id, d: x.d, note: x.note, exp: x.exp }; if (x.isNew || !old.some(y => y.id === x.id)) { n.exp = nextOpenExp(o, list); addMove(o, { kind: 'open', date: x.d, qty: 0, oid: x.id }); } list.push(n); }
-      setOpens(o, list); fixOpenExps(o, isNew ? [] : batchGroups(s).map(g => g[0])); }
+      setOpens(o, list); fixOpenExps(o, isNew ? [] : batchGroups(s).map(g => g[0])); trimOpens(o); }
     await dbPut('supplies', o); await saveCatLow(o); await saveTagLow(o); await saveBrandLow(o); await syncTwins(o);
     if (isNew) { try { localStorage.setItem('catlab-lastsupcat', JSON.stringify({ k: o.cat, at: Date.now() })); } catch (e) {} }
     const ld = await getLowDef(), nd = { lowBy: o.lowBy, lowAt: o.lowAt ?? null };

@@ -51,7 +51,7 @@ function qualOf(raw) {
   if (!t) return '';
   if (/弱陽|WEAK|LOW POS|^\+\s*\/\s*-$|^±$/.test(t)) return 'weak';
   if (/EQUIVOCAL|疑似|可疑|SUSPECT|不確定|INCONCLUSIVE|INDETERMINATE|BORDERLINE|灰區|待確認|再驗/.test(t)) return 'equiv';
-  if (/NON[- ]?REACTIVE|NOT DETECTED|UNDETECTED|NOT POSITIVE|NOT FOUND|NONE DETECTED|NO .*DETECTED|未檢出|未偵測|非陽性|陰性|NEGATIVE|^NEG\b|^[-－−]$|^ND$|^NORMAL|^WNL$|正常|無異常|未見/.test(t)) return 'neg';
+  if (/NO[NT][- ]?REACTIVE|NOT DETECTED|UNDETECTED|NOT POSITIVE|NOT FOUND|NONE DETECTED|NO .*DETECTED|未檢出|未偵測|非陽性|陰性|NEGATIVE|^NEG\b|^[-－−]$|^ND$|^NORMAL|^WNL$|正常|無異常|未見/.test(t)) return 'neg';
   if (/陽性|POSITIVE|^POS\b|REACTIVE|DETECTED|ABNORMAL|異常|^\++$/.test(t)) return 'pos';
   return 'unknown';
 }
@@ -832,7 +832,7 @@ async function loadCat(id) {
     dbGet('cats', id), dbByIdx('reports', 'catId', id), dbAll('events').then(l => l.filter(e => e.catId === id || e.shared)), getItems()]);
   if (!cat) return null;
   reports.sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.createdAt || '').localeCompare(b.createdAt || ''));
-  events.sort((a, b) => a.date.localeCompare(b.date));
+  events.sort((a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || ''));   // v588 同一天依時間
   // v344 文件（kind 'doc'）不算檢查報告：報告列表、圖表、歷次比較、日曆、總覽都不含
   return { cat, reports: reports.filter(r => r.kind !== 'doc'), docs: reports.filter(r => r.kind === 'doc'), events, items };
 }
@@ -2155,3 +2155,9 @@ const cwSoon = () => { if (!cwT) cwT = requestAnimationFrame(() => { cwT = 0; fi
 new MutationObserver(ms => { if (ms.some(m => m.type === 'childList' || m.attributeName === 'open' || m.attributeName === 'class' || m.attributeName === 'hidden')) cwSoon(); })
   .observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'class', 'hidden'] });
 addEventListener('resize', cwSoon);
+
+// v588 表單送出防連點：同一個表單的 onsubmit 還在跑時，再按一次不會再存一次
+function guardSubmit(f) {
+  const h = f && f.onsubmit; if (!h) return;
+  f.onsubmit = async e => { e.preventDefault(); if (f._busy) return; f._busy = true; try { return await h.call(f, e); } finally { f._busy = false; } };
+}
