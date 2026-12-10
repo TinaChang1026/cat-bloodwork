@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v592';
+const APP_VER = 'v593';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -130,6 +130,7 @@ function ageTxt(bd, est) {
   if (m < 0) return '';
   const y = Math.floor(m / 12), pre = p !== 'd' || est ? '約 ' : ''; m %= 12;
   if (p === 'y') return y ? `約 ${y} 歲` : '未滿 1 歲';   // 只有年：只講到歲
+  if (!y && !m) return '未滿 1 個月';   // v593 原本「0 個月」
   return pre + (y ? `${y} 歲${m ? ` ${m} 個月` : ''}` : `${m} 個月`);
 }
 const catAge = c => c ? ageTxt(c.birthday, c.birthdayEst) : '';
@@ -1785,6 +1786,8 @@ async function openImageEditor(blob) {
     if (!a) return;
     const h = location.hash || '#/', href = a.getAttribute('href') || a.dataset.lkh;
     const root = href === '#/' ? (h === '#/' || h === '#') : h === href;   // v343 只有已經在預設畫面才是「捲回最上面」，其他情況一律回預設畫面
+    // v593 日曆：點底部的日曆一律選今天（已經在日曆但選的不是今天，例如隔天才切回 App、或畫面還停在別天，就重畫）
+    if (root && href === '#/cal' && !document.querySelector('.cal .day.sel.today')) { e.preventDefault(); goReplace(href); toY(0); return; }
     if (root) { e.preventDefault(); if (scrollY > 0) scrollTo({ top: 0, behavior: 'smooth' }); }
   });
 

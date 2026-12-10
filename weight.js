@@ -27,11 +27,12 @@ function ageAt(bd, date, est) {
     const [a, b] = [f, date].map(x => x.split('-').map(Number)); let mo = (b[0] - a[0]) * 12 + b[1] - a[1]; if (b[2] < a[2]) mo--;
     const yy = Math.floor(mo / 12), mm = mo % 12;
     if (p === 'y') return yy ? `約 ${yy} 歲` : '未滿 1 歲';
+    if (!yy && !mm) return '未滿 1 個月';   // v593 原本「約 0 個月」
     return '約 ' + (yy ? `${yy} 歲${mm ? ` ${mm} 個月` : ''}` : `${mm} 個月`);
   }
   const [y1, m1, d1] = bd.split('-').map(Number), [y2, m2, d2] = date.split('-').map(Number);
   let months = (y2 - y1) * 12 + (m2 - m1), days = d2 - d1;
-  if (days < 0) { months--; days += new Date(Date.UTC(y2, m2 - 1, 0)).getUTCDate(); }
+  if (days < 0) { months--; days = daysBetween(addMonths(bd, months), date); }   // v593 生日在月底時原本會算出負的天數（1/31 → 3/1 顯示「1 個月 -2 天」）
   const y = Math.floor(months / 12), m = months % 12;
   if (y) return `${y} 歲${m ? ` ${m} 個月` : ''}`;
   if (m) return `${m} 個月${days ? ` ${days} 天` : ''}`;
