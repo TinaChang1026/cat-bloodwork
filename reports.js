@@ -600,7 +600,7 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
         nr.extraKinds = kindsOf(nr).slice(1); if (!nr.extraKinds.length) delete nr.extraKinds;
         saving = true; $('#esave').disabled = true;
         try { nr.updatedAt = new Date().toISOString(); await dbPut('reports', nr); }
-        catch (err) { saving = false; $('#esave').disabled = false; return alert('儲存失敗：' + err.message); }
+        catch (err) { saving = false; $('#esave').disabled = false; return saveFailAlert(err); }
         window._formDirty = false; toast('已儲存');
         // 日期改了順序會變：用報告 id 找回同一份
         navReplace(nr.date === r.date ? viewURL : `#/report/${encodeURIComponent(r.id)}${from ? '?from=' + encodeURIComponent(from) : ''}`);

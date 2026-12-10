@@ -16,7 +16,11 @@ function logIssue(kind, msg, detail = '') {
   } catch {}
 }
 window.addEventListener('error', e => { if (e.message) logIssue('js', e.message, `${(e.filename || '').split('/').pop()}:${e.lineno || ''}:${e.colno || ''}\n${e.error?.stack || ''}`); });
-window.addEventListener('unhandledrejection', e => { const r = e.reason; logIssue('js', r?.message || String(r), r?.stack || ''); });
+// v593 存不進去（手機空間不夠等）一律跳中文提示，填的內容留在畫面上（原本按儲存沒有任何反應，或顯示英文原文）
+const isQuotaErr = err => /QuotaExceeded|UnknownError/i.test(err?.name || '') || /quota|no space|disk is full/i.test(String(err?.message || ''));
+const saveFailMsg = (err, what = '儲存') => isQuotaErr(err) ? `沒有${what}成功：手機的儲存空間不夠。這次填的內容還在，可以到 設定 → 資料管理 → 儲存空間 清理照片或影片後，再試一次。` : `沒有${what}成功：${err?.message || err || '發生錯誤'}`;
+function saveFailAlert(err, what) { try { alert(saveFailMsg(err, what)); } catch {} }
+window.addEventListener('unhandledrejection', e => { const r = e.reason; logIssue('js', r?.message || String(r), r?.stack || ''); if (isQuotaErr(r)) saveFailAlert(r); });
 /* 共用小工具、判定、單隻貓的資料、附件顯示、路由（原本都在 app.js；依 index.html 的順序載入，共用全域函式） */
 
 /* ================= 小工具 ================= */
@@ -789,7 +793,13 @@ function busyWhy() {
 }
 // 一般表單（事件、物品、貓咪資料…）有改過還沒儲存：更新前要先問（新增報告另有草稿，不算）
 window._formDirty = false;
-document.addEventListener('input', e => { if (e.target.closest && e.target.closest('form#f:not(.rform), .sheet form')) window._formDirty = true; }, true);
+document.addEventListener('input', e => {
+  if (!e.target.closest) return;
+  if (e.target.closest('form#f:not(.rform)')) window._formDirty = true;
+  // v593 面板（<form class="sheet">）打過字：記住是哪個面板，面板關掉就不算（原本選擇器 .sheet form 對不到，更新時不會先問）
+  const sh = e.target.closest('form.sheet, .sheet form'); if (sh) window._sheetDirty = sh;
+}, true);
+const formDirtyNow = () => !!(window._formDirty || (window._sheetDirty && window._sheetDirty.isConnected));
 let _vaxPopRun = false;
 async function vaxDailyPopup(force = false) {
   if (!force && !popupOn()) return;
@@ -2180,5 +2190,5 @@ const attLabel = (p, i) => `${i != null ? `第 ${i + 1} 個` : ''}附件（${({ 
 // v588 表單送出防連點：同一個表單的 onsubmit 還在跑時，再按一次不會再存一次
 function guardSubmit(f) {
   const h = f && f.onsubmit; if (!h) return;
-  f.onsubmit = async e => { e.preventDefault(); if (f._busy) return; f._busy = true; try { return await h.call(f, e); } finally { f._busy = false; } };
+  f.onsubmit = async e => { e.preventDefault(); if (f._busy) return; f._busy = true; try { return await h.call(f, e); } catch (err) { logIssue('js', err?.message || String(err), err?.stack || ''); saveFailAlert(err); } finally { f._busy = false; } };   // v593 存失敗要讓使用者知道
 }

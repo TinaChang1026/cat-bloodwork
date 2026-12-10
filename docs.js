@@ -114,7 +114,7 @@ async function viewDocForm(id, q) {
         media.removed.forEach(pid => t.objectStore('photos').delete(pid));
         puts.forEach(p => t.objectStore('photos').put(p));
       });
-    } catch (e) { logIssue('error', '文件儲存失敗', String(e?.message || e)); return toast('儲存失敗：' + (e?.message || e)); }
+    } catch (e) { logIssue('error', '文件儲存失敗', String(e?.message || e)); return saveFailAlert(e); }
     toast('已儲存'); leave();
   };
   const del = $('#docdel');

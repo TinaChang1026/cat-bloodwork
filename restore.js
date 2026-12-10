@@ -466,7 +466,7 @@ async function rsViewConfirm() {
     const ld = $('#rsload'); setProgress(ld, '準備中…');
     $$('#app .rsbar .btn').forEach(b => { b.classList.add('disabled'); b.disabled = true; });
     try { RS.result = await rsApply(p, linked, msg => setProgress($('#rsload'), msg)); location.hash = '#/restore/done'; }
-    catch (e) { ld.hidden = true; $$('#app .rsbar .btn').forEach(b => { b.classList.remove('disabled'); b.disabled = false; }); alert('還原失敗：' + e.message + '\n\n手機上的資料沒有變動。'); }
+    catch (e) { ld.hidden = true; $$('#app .rsbar .btn').forEach(b => { b.classList.remove('disabled'); b.disabled = false; }); alert(saveFailMsg(e, '還原').replace('這次填的內容還在', '手機上的資料沒有變動') + (isQuotaErr(e) ? '' : '\n\n手機上的資料沒有變動。')); }
   };
 }
 

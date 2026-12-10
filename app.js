@@ -25,7 +25,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !win
     btn.onclick = async () => {
       const why = busyWhy();
       if (why) return alert(why);
-      if (window._formDirty && !await askConfirm('目前的編輯還沒儲存，更新後會遺失。', { ok: '確認更新', cancel: '取消' })) return;
+      if (formDirtyNow() && !await askConfirm('目前的編輯還沒儲存，更新後會遺失。', { ok: '確認更新', cancel: '取消' })) return;
       btn.disabled = true;
       try {
         if (window.flushDraft && (await window.flushDraft()) === false) throw new Error('報告草稿沒有存成功');

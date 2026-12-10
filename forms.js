@@ -492,6 +492,10 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   if (!id && !catId) { const c0 = (await dbAll('cats'))[0]; if (!c0) return (location.hash = '#/'); catId = c0.id; }   // v588 網址沒有 cat= 時原本顯示資料庫錯誤
   const r = id ? await dbGet('reports', id) : { id: uid(), catId, kind: REPORT_KINDS.some(k => k.k === q.get('kind')) ? q.get('kind') : 'blood', title: '', date: today(), clinic: '', note: '', values: {}, ranges: {}, extras: [], createdAt: new Date().toISOString() };
   if (!r) return (location.hash = '#/');
+  // v593 自查：舊報告（或從備份還原的）沒有 values／ranges 時，打開編輯會壞掉
+  r.values ||= {}; r.ranges ||= {}; if (!Array.isArray(r.extras)) r.extras = [];
+  // v593 存的時候用：原本有哪些數值、哪些範圍（表單上沒有的項目照原樣保留；原本沒有範圍、畫面上帶的是預設範圍的不存進報告）
+  const origV = id ? { ...r.values } : {}, origR = id ? { ...r.ranges } : {}, origU = id ? { ...(r.units || {}) } : {};
   if (!id && q.get('visit')) { r.visitId = q.get('visit'); if (/^\d{4}-\d\d-\d\d$/.test(q.get('date') || '')) r.date = q.get('date'); }   // v543 從看診紀錄新增
   const ctx = await loadCat(r.catId);
   if (!ctx) return (location.hash = '#/');
@@ -1175,13 +1179,18 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     r.kind = fd.get('kind') === '_custom' ? 'other' : fd.get('kind'); if (kn) r.kindName = kn; else delete r.kindName; r.title = String(fd.get('title') || '').trim(); if (r.title && r.title === autoT0 && r.kind !== 'imaging') r.title = '';   // v430 帶入的自動名稱沒改就不另外存
     r.date = fd.get('date'); r.clinic = String(fd.get('rep_lab') || '').trim(); r.note = String(fd.get('note') || '').trim();
     r.values = {}; r.ranges = {};
-    const bad = [], units = {};
+    const bad = [], units = {}, shown = new Set($$('.irow').map(row => row.dataset.key));
+    // v593 自查：項目清單裡沒有的數值（例如刪掉的自訂項目）原本一按儲存就被刪掉，改成照原樣保留
+    Object.keys(origV).filter(k => !shown.has(k)).forEach(k => { r.values[k] = origV[k]; if (origR[k]) r.ranges[k] = origR[k]; if (origU[k]) units[k] = origU[k]; });
     $$('.irow').forEach(row => {
       const v = $('.val', row).value.trim().replace(/(\d)[,，](\d{3})(?!\d)/g, '$1$2').replace(/(\d)[,，](\d{3})(?!\d)/g, '$1$2').replace(/(\d)[,，](\d)/g, '$1.$2');   // v588 1,234 是千分位（原本變成 1.234）；2,6 才是小數點
       if (!v) return;
       if (!/^[<>≤≥]?\s*-?\d+(\.\d+)?$/.test(v) && !isQualText(v)) bad.push(row.dataset.key);
       r.values[row.dataset.key] = v;
-      r.ranges[row.dataset.key] = [numOrNull($('.lo', row).value.trim()), numOrNull($('.hi', row).value.trim())];
+      const rg = [numOrNull($('.lo', row).value.trim()), numOrNull($('.hi', row).value.trim())], it = items.find(i => i.key === row.dataset.key);
+      // v593 自查：編輯舊報告時，原本沒有範圍、畫面上是預設範圍沒改 → 不存進報告（原本只要按儲存就把預設範圍寫進報告，「預設」標記不見、之後改預設也不會跟著變）
+      const defR = it ? (otherUnit(r, it) ? [null, null] : [it.lo ?? null, it.hi ?? null]) : null;
+      if (!(id && !(row.dataset.key in origR) && defR && rg[0] === defR[0] && rg[1] === defR[1])) r.ranges[row.dataset.key] = rg;
       if (row.dataset.unit) units[row.dataset.key] = row.dataset.unit;
     });
     {   // v591 建議 10：下限比上限大時先問要不要對調
@@ -1239,7 +1248,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
         clearTimeout(draftTimer); dirty = false; await clearDraft();
         toast(res.nAtt || res.nVal ? `已加入原報告：${[res.nAtt && `${res.nAtt} 個附件`, res.nVal && `${res.nVal} 個項目`].filter(Boolean).join('、')}` : '原報告已有這些附件和數值，沒有變動');
         location.hash = `#/report/${mergeInto.id}`;
-      } catch (err) { saving = false; $('#savebtn').disabled = false; alert('儲存失敗：' + err.message); }
+      } catch (err) { saving = false; $('#savebtn').disabled = false; saveFailAlert(err); }
       return;
     }
     saving = true; $('#savebtn').disabled = true;
@@ -1257,7 +1266,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       if (!id) await clearDraft();
     } catch (err) {
       saving = false; $('#savebtn').disabled = false;
-      return alert('儲存失敗：' + err.message);
+      return saveFailAlert(err);
     }
     toast(replaceOld ? '已取代舊的報告' : id ? '已儲存' : '報告已儲存');
     if (id) location.hash = backTo(`#/report/${r.id}`);
