@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v591';
+const APP_VER = 'v592';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -2139,14 +2139,15 @@ function fitCw() {
     if (!r.getClientRects().length || getComputedStyle(r).display !== 'grid') return;
     const l = r.firstElementChild; if (!l || l.matches('input, select, textarea, button, .fstep, .sdw, .dcw') || l.querySelector('input, select, textarea')) return;
     const box = r.closest('.card, .vfold, .sheet, .uslist') || r.parentElement;
-    rg.selectNodeContents(l); const w = rg.getBoundingClientRect().width;
+    rg.selectNodeContents(l); const w = [...rg.getClientRects()].reduce((t, q) => t + q.width, 0);   // v591 名稱換行時也量整行的寬度
     const cs = getComputedStyle(r), W = r.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     const b = boxes.get(box) || { w: 0, W }; b.w = Math.max(b.w, w); b.W = Math.min(b.W, W); boxes.set(box, b);
   });
   boxes.forEach(({ w, W }, box) => {
     // v580 使用者：原本（格子固定 148）太鬆散、v579（名稱＋16）太緊湊，取兩者平均
     const tight = W - 72 - Math.ceil(w) - 16;
-    const cw = Math.round(Math.max(148, Math.min(W - 72 - 40, (148 + tight) / 2)));
+    // v591 建議 1：窄螢幕（320 寬）名稱放不下一行時，格子讓出空間給名稱（最小 108），名稱不再被擠成一字一行
+    const cw = Math.round(Math.max(108, Math.min(Math.max(148, Math.min(W - 72 - 40, (148 + tight) / 2)), tight)));
     const v = cw + 'px'; if (box.style.getPropertyValue('--cw') !== v) box.style.setProperty('--cw', v);
   });
 }

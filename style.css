@@ -18,7 +18,7 @@
   --text-soft: #48484A;     /* v469 白色區塊裡的文字（使用者選 ③） */
   --text-2: #6E6E73;        /* 次要文字 */
   --muted: var(--text-2);   /* v589 補上：原本沒定義 */
-  --accent: #257de0;
+  --accent: #1f6fcc;   /* v592 建議 4：原本 #257de0（藍底白字對比 4.1 → 5.0） */
   --accent-ink: #1b64be;
   --series: #257de0;
   --band: #e8f1fc;
@@ -48,7 +48,7 @@
     --text: #F2F2F7;
     --text-soft: var(--text);
     --text-2: #A1A1AA;
-    --accent: #3089E5;
+    --accent: #2a74c9;   /* v592 建議 4：原本 #3089E5 */
     --accent-ink: #64AAF0;
     --series: #3089E5;
     --band: #1c2a3d;
@@ -4081,4 +4081,14 @@ details.card.opt[open] > summary + * , details.card.opt[open] > summary + input[
 .irow .nm b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* v591 建議 2：打字時格子不要躲在下方「取消｜儲存」後面（配合 core.js focusin） */
 html { scroll-padding-bottom: 90px; }
+/* v592 建議 1（使用者同意）：窄螢幕（iPhone SE、放大顯示，寬度 359 以下）卡片左右留白 16 → 12，加減格的按鈕 32、中間數字跟著縮，「名稱｜格子」列的名稱 15（配合 core.js fitCw 最小 108） */
+@media (max-width: 359px) {
+  .card, details.card.opt { padding-left: 12px; padding-right: 12px; }
+  .fstep { min-width: 0; gap: 4px; }
+  .fstep button { width: 32px; height: 32px; flex: none; }
+  .fstep input { width: auto; min-width: 0; flex: 1 1 28px; font-size: 16px; padding: 6px 0; }
+  :is(.arow, .frow, .xrow, .usdate, .lgrow, .bln, .bunitrow, .daterow) > :first-child { font-size: 15px; }
+}
+/* v592 建議 4（使用者同意）：文字對比——藍底白字 4.1 → 5.0，紀錄頁上方沒選到的分頁灰字 3.0 → 4.9（選到的分頁照舊藍色） */
+.mtabs a:not(.on) { color: var(--text-2); }
 }
