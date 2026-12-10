@@ -22,6 +22,7 @@
     { n: 16, t: 'GitHub Pages 同一個帳號的網站共用資料', text: ['同一個帳號如果放了其他網站，理論上讀得到這個 App 存在手機裡的資料。', '不要在同一個帳號放其他網站（不用改程式）；或改用自己的網域。'] },
     { n: 17, t: '「複製回報內容」會帶附件檔名', text: ['錯誤紀錄：「附件讀不出來：○○醫院_病歷12345.pdf」', '錯誤紀錄：「附件讀不出來：第 3 個附件（PDF）」'] },
     { n: 18, t: '示範資料的醫院名稱與看診內容', text: ['示範用「成功動物醫院」「王醫師」與一段看診說明，檔案是公開的。', '如果是真實的，換成虛構的名稱與內容。'] },
+    { n: 19, t: '日期格：寬度超過畫面一半就加星期幾', why: '現在只有「自己一列」的日期有星期幾。新增文件的日期後面有「清除」，所以沒有星期幾，但格子有 276 寬。', fix: '格子寬度超過畫面一半（195）就加星期幾。我量了全 App 37 個日期格（390 和 320 寬都量了）：現在有星期幾的格子都超過一半，照樣有；沒有星期幾的格子都不到一半，照樣沒有。只有這一格會改變。', w: 390, h: 520, go: '#/doc/new?cat=c1', wk: true },
   ];
 
   /* ───── iframe 裡：原本（sugb）或修改後（suga） ───── */
@@ -51,6 +52,12 @@
       }
       if (it.n === 3) css('.sbtns { gap: 16px !important; } .sbtns button, .cdbtn, .btn.sm, .calhead a.btn { position: relative; } .sbtns button::after, .cdbtn::after, .btn.sm::after, .calhead a.btn::after { content: ""; position: absolute; left: -2px; right: -2px; top: calc(50% - 22px); height: 44px; }');
       if (it.n === 4) css(':root { --accent: #1f6fcc !important; } .mtabs a { color: var(--text-2) !important; } @media (prefers-color-scheme: dark) { :root { --accent: #2a74c9 !important; } }');
+      if (it.wk) setInterval(() => document.querySelectorAll('.sdw').forEach(w => {   // 預覽：寬度超過畫面一半就加星期幾
+        const i = w.querySelector('input[type=date]'), t = w.querySelector('.sdv'); if (!i || !t || !i.value || !w.getClientRects().length) return;
+        if (w.getBoundingClientRect().width <= innerWidth / 2 || /（.）/.test(t.textContent)) return;
+        t.textContent = dateFaceTxt(i.value, true);
+        for (let fs = parseFloat(getComputedStyle(i).fontSize) - 1; t.scrollWidth > t.clientWidth + 1 && fs >= 12; fs--) t.style.fontSize = fs + 'px';
+      }), 300);
       if (it.n === 6) css('.irow .nm b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }');
     }
     (async () => {
