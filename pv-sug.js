@@ -37,21 +37,22 @@
           if (!r.getClientRects().length || getComputedStyle(r).display !== 'grid') return;
           const l = r.firstElementChild; if (!l || l.matches('input, select, textarea, button, .fstep, .sdw, .dcw') || l.querySelector('input, select, textarea')) return;
           const box = r.closest('.card, .vfold, .sheet, .uslist') || r.parentElement;
-          rg.selectNodeContents(l); const w = rg.getBoundingClientRect().width;
+          rg.selectNodeContents(l); const w = [...rg.getClientRects()].reduce((t, q) => t + q.width, 0);   // 換行時也量整行的寬度
           const cs = getComputedStyle(r), W = r.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
           const b = boxes.get(box) || { w: 0, W }; b.w = Math.max(b.w, w); b.W = Math.min(b.W, W); boxes.set(box, b);
         });
         boxes.forEach(({ w, W }, box) => {
-          const tight = W - 72 - Math.ceil(w) - 16, floor = Math.min(148, W - 72 - 16 - 4 * 15);   // 名稱至少 4 個字
-          box.style.setProperty('--cw', Math.round(Math.max(floor, Math.min(W - 72 - 40, (148 + tight) / 2))) + 'px');
+          const tight = W - 72 - Math.ceil(w) - 16, normal = Math.max(148, Math.min(W - 72 - 40, (148 + tight) / 2));
+          box.style.setProperty('--cw', Math.round(Math.max(108, Math.min(normal, tight))) + 'px');   // 窄螢幕：名稱放得下一行為止，格子最小 108
         });
       };
+      if (it.n === 1) css('@media (max-width: 359px) { .card { padding-left: 12px; padding-right: 12px; } .fstep { min-width: 0; gap: 4px; } .fstep button { width: 32px; height: 32px; flex: none; } .fstep input { width: auto; min-width: 0; flex: 1 1 28px; font-size: 15px; padding: 6px 0; } :is(.arow, .frow, .xrow, .usdate, .lgrow, .bln, .bunitrow, .daterow) > :first-child { font-size: 15px; } }');   // 窄螢幕：加減格中間的數字跟著縮
       if (it.n === 2) {
         css('html { scroll-padding-top: 64px; scroll-padding-bottom: 90px; } .sheet { scroll-padding-bottom: 90px; }');
         document.addEventListener('focusin', e => { const bar = document.querySelector('.savebar'); if (!bar) return; const r = e.target.getBoundingClientRect(); if (r.bottom > bar.getBoundingClientRect().top - 8) e.target.scrollIntoView({ block: 'center' }); });
       }
       if (it.n === 3) css('.sbtns { gap: 16px !important; } .sbtns button, .cdbtn, .btn.sm, .calhead a.btn { position: relative; } .sbtns button::after, .cdbtn::after, .btn.sm::after, .calhead a.btn::after { content: ""; position: absolute; left: -2px; right: -2px; top: calc(50% - 22px); height: 44px; }');
-      if (it.n === 4) css(':root { --accent: #1f6fcc !important; } .mtabs a { color: var(--text-2) !important; } @media (prefers-color-scheme: dark) { :root { --accent: #2a74c9 !important; } }');
+      if (it.n === 4) css(':root { --accent: #1f6fcc !important; } .mtabs a:not(.on) { color: var(--text-2) !important; } @media (prefers-color-scheme: dark) { :root { --accent: #2a74c9 !important; } }');
       if (it.wk) setInterval(() => document.querySelectorAll('.sdw').forEach(w => {   // 預覽：寬度超過畫面一半就加星期幾
         const i = w.querySelector('input[type=date]'), t = w.querySelector('.sdv'); if (!i || !t || !i.value || !w.getClientRects().length) return;
         if (w.getBoundingClientRect().width <= innerWidth / 2 || /（.）/.test(t.textContent)) return;
@@ -69,6 +70,12 @@
       if (it.scroll) { const r = document.querySelector(`.irow[data-key="${it.scroll}"]`); if (r) { r.closest('details')?.setAttribute('open', ''); await wait(200); r.scrollIntoView({ block: 'center' }); } }
       if (it.label) { const l = (document.querySelectorAll('#app details').forEach(d => d.open = true), [...document.querySelectorAll('#app *')].find(e => !e.childElementCount && e.textContent.trim() === it.label && e.getClientRects().length)); if (l) { l.closest('details')?.setAttribute('open', ''); await wait(200); l.scrollIntoView({ block: 'center' }); } }
       if (it.focus) { window.scrollTo(0, 0); await wait(200); const f = (document.querySelectorAll('#app details').forEach(d => d.open = true), [...document.querySelectorAll('#app textarea')].find(x => x.getClientRects().length)); if (f) { window.scrollBy(0, f.getBoundingClientRect().bottom - innerHeight + 4); await wait(150); f.style.outline = '3px solid #257de0'; f.focus({ preventScroll: true }); } }   // 模擬 iPhone：捲到格子剛好在畫面最下面（被按鈕列擋住）
+      if (it.n === 4) {   // 預覽：把藍底白字按鈕放到最上面，標出對比數字
+        const m = document.querySelector('#app .mtabs'); const box = document.createElement('div');
+        box.className = 'card'; box.style.cssText = 'margin: 12px 0';
+        box.innerHTML = `<button type="button" class="btn primary" style="width:100%">儲存（藍底白字）</button><div style="margin-top:10px;font-size:14px;color:var(--text-2)">藍底白字對比 ${after ? '5.0' : '4.1'}・上方沒選到的分頁灰字 ${after ? '4.9' : '3.0'}（標準 4.5 以上）</div>`;
+        if (m) m.after(box);
+      }
       if (it.n === 3) {
         await wait(300);
         const sel = '.sbtns button, .cdbtn, .btn.sm, .calhead a.btn';
