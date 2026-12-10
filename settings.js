@@ -383,7 +383,7 @@ async function viewLabSettings() {
   const eng = (PD && 'ocrEngine' in PD.kv ? PD.kv.ocrEngine : null) || (await dbGet('kv', 'ocrEngine').catch(() => null)) || 'p6s';
   render(`<div class="setlist" style="margin-top:14px">
       <div class="setrow"><span class="seti">${ic('viewfinder')}</span><span class="settx"><b>辨識引擎</b><small id="ocrCached">在手機上辨識，照片不會上傳</small></span></div>
-      <div class="setbtn" style="padding-top:0"><select id="ocrEng" class="kindsel" style="width:100%">${Object.entries(OCR_ENGINES).map(([k, l]) => `<option value="${k}" ${k === eng ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <div class="setbtn" style="padding-top:0"><select id="ocrEng" aria-label="辨識引擎" class="kindsel" style="width:100%">${Object.entries(OCR_ENGINES).map(([k, l]) => `<option value="${k}" ${k === eng ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     </div>${pdBar()}`, { title: '照片辨識', back: '#/settings' });
   pdWire();
   const showCached = async k => { const el = $('#ocrCached'); if (!el) return; el.textContent = k === 'tess' ? '在手機上辨識，照片不會上傳' : (await modelCached(k)) ? '模型已存在手機裡，可以離線辨識' : '第一次辨識時會下載模型'; };
@@ -829,15 +829,15 @@ async function viewCatReminders(id) {
     const left = d => { const n = daysBetween(t, d); return `<span class="${n < 0 ? 'bad' : n <= 3 ? 'warn' : ''}">${vaxDueTxt(d)}</span>`; };
     // v581 提醒設定改成 C（使用者選定）：分成「定期檢查｜下次日期｜自訂提醒」三張卡，區塊標題在卡片外面；每列「名稱｜格子｜最右小欄」64 高、不放圖示
     const row = (icon, title, sub, ctl) => `<div class="arow remc"><span class="settx"><b>${esc(title)}</b>${sub ? `<small>${sub}</small>` : ''}</span>${ctl}</div>`;   // v486 不提醒時不重複寫（下拉已經寫了）
-    const dateCtl = (eid, f, v) => `<input type="date" class="remdate" data-ev="${esc(eid)}" data-f="${f}" value="${esc(v)}"><button type="button" class="gclr remclr" data-stop="${esc(eid)}" data-f="${f}">清除</button>`;   // v580 使用者：為何是停止，應該是清除
+    const dateCtl = (eid, f, v) => `<input type="date" class="remdate" aria-label="日期" data-ev="${esc(eid)}" data-f="${f}" value="${esc(v)}"><button type="button" class="gclr remclr" data-stop="${esc(eid)}" data-f="${f}">清除</button>`;   // v580 使用者：為何是停止，應該是清除
     const due = nextDue({ cat: cv, reports }), rm = String(cv.recheckMonths || '');
     let rows = '', rows2 = '', rows3 = '';
     rows += row('drop', '定期血檢', due ? `下次 ${fmtDate(due)} · ${left(due)}` : rm ? '存第一份血液檢查後開始算' : '',
-      `<select class="remsel" data-rm>${[['', '不提醒'], ['1', '每 1 個月'], ['2', '每 2 個月'], ['3', '每 3 個月'], ['6', '每 6 個月'], ['12', '每年']]
+      `<select class="remsel" aria-label="提醒間隔" data-rm>${[['', '不提醒'], ['1', '每 1 個月'], ['2', '每 2 個月'], ['3', '每 3 個月'], ['6', '每 6 個月'], ['12', '每年']]
         .map(([v, l]) => `<option value="${v}" ${rm === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`);
     const ck = checkupDue(cv, evs), cm = String(cv.checkupMonths || '');
     rows += row('stetho', '定期健康檢查', ck ? `下次 ${fmtDate(ck)} · ${left(ck)}` : cm ? '記一筆事由「健康檢查」的看診後開始算' : '',
-      `<select class="remsel" data-cm>${CHECKUP_OPTS.map(([v, l]) => `<option value="${v}" ${cm === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`);
+      `<select class="remsel" aria-label="提醒間隔" data-cm>${CHECKUP_OPTS.map(([v, l]) => `<option value="${v}" ${cm === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`);
     vaxDue(evs).forEach(x => { rows2 += row(evType(x.e.type).icon, x.label, `${evType(x.e.type).label} · 下次 ${fmtDate(x.date)} · ${left(x.date)}`, dateCtl(x.e.id, 'nextDate', x.date)); });
     visitDue(evs).forEach(x => { rows2 += row('hospital', x.label, `${esc(visitName(x.e) || '看診')} · ${fmtDate(x.date)} · ${left(x.date)}`, dateCtl(x.e.id, 'nextVisit', x.date)); });
     remsOf(c).sort((a, b) => a.date.localeCompare(b.date)).forEach(r => { rows3 += row('bell', r.name, `${remEveryTxt(r)} · 下次 ${fmtDate(r.date)} · ${left(r.date)}`,

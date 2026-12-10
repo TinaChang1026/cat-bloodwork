@@ -125,6 +125,9 @@ async function openGlossary(key, catId) {
 }
 
 // 任何帶 data-gloss 的元素點了都會打開說明
+// v593 讀螢幕（VoiceOver）認得出可以點：沒有 role 的 data-gloss 自動補 role="button"、tabindex
+{ let q = 0; new MutationObserver(() => { if (q) return; q = requestAnimationFrame(() => { q = 0; document.querySelectorAll('[data-gloss]:not([role]):not(button):not(a)').forEach(el => { el.setAttribute('role', 'button'); el.tabIndex = 0; }); }); })
+  .observe(document.documentElement, { childList: true, subtree: true }); }
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-gloss]');
   if (!t) return;

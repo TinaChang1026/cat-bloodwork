@@ -83,8 +83,8 @@ async function viewCatForm(id, q = new URLSearchParams()) {
       <input name="sexTxt" class="othtxt" autocomplete="off" placeholder="請輸入性別" value="${esc(c.sexTxt || '')}" ${sx0.g === 'other' ? '' : 'hidden'}></div>
     <div class="field"><span>結紮</span>${pillsHTML('neut', [['yes', '已結紮'], ['no', '未結紮'], ['unk', '不確定'], ['other', '其他']], sx0.n)}
       <input name="neutTxt" class="othtxt" autocomplete="off" placeholder="請輸入結紮狀況" value="${esc(c.neutTxt || '')}" ${sx0.n === 'other' ? '' : 'hidden'}></div>
-    ${pvBreedOn() ? `<div class="field"><span>品種</span><div class="acwrap"><input name="breed" id="breed" value="${esc(c.breed)}" autocomplete="off" autocorrect="off" placeholder="點一下選擇，或輸入品種"><div class="aclist" id="breedac" hidden></div></div></div>`
-      : `<label class="field"><span>品種</span><input name="breed" id="breed" value="${esc(c.breed)}" autocomplete="off"></label>
+    ${pvBreedOn() ? `<div class="field"><span>品種</span><div class="acwrap"><input name="breed" id="breed" aria-label="品種" value="${esc(c.breed)}" autocomplete="off" autocorrect="off" placeholder="點一下選擇，或輸入品種"><div class="aclist" id="breedac" hidden></div></div></div>`
+      : `<label class="field"><span>品種</span><input name="breed" id="breed" aria-label="品種" value="${esc(c.breed)}" autocomplete="off"></label>
     <div class="breedchips" id="breeds">${breeds.map(b => `<button type="button" data-b="${esc(b)}" class="${b === c.breed ? 'on' : ''}">${esc(b)}</button>`).join('')}</div>`}
     <label class="field"><span>晶片號碼</span><input name="chip" inputmode="numeric" autocomplete="off" value="${esc(c.chip || '')}"></label>
     <div class="field"><span>血統證明（綠單）</span>${pillsHTML('pedigree', [['yes', '有'], ['no', '沒有']], c.pedigree || '')}</div>

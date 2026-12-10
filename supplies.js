@@ -1273,7 +1273,7 @@ const catsNoteHTML = (s, cats) => {
       <input type="hidden" name="catScope" value="${some ? 'some' : 'all'}">${cats.map(c => `<input type="checkbox" name="catIds" value="${esc(c.id)}" hidden ${some && ids.includes(c.id) ? 'checked' : ''}>`).join('')}
     </details>` : ''}
     <details class="card opt"><summary><span class="sumt">${ic('note')} 備註</span><small id="sum-note"></small></summary>
-      <textarea name="note" class="autogrow">${esc(s.note || '')}</textarea></details>`;
+      <textarea name="note" aria-label="備註" class="autogrow">${esc(s.note || '')}</textarea></details>`;
 };
 const catIdsOf = (fd, s) => fd.get('catScope') == null ? (s.catIds || []) : fd.get('catScope') === 'some' ? fd.getAll('catIds') : [];
 // 日期欄：整列寬、可以清除（iPhone 的日期欄自己清不掉）
@@ -1800,7 +1800,7 @@ function careForm(s, isNew, cats, q) {
     ${isNew ? `<div class="flabel" style="margin:2px 4px 6px">常用</div>
       <div class="chips-nav scroll" id="cprow" style="margin:0 0 12px">${presetChipsHTML(s.preset)}</div>` : ''}
     <div class="card">
-      ${photoPick(photo, tileIcon(), `<input name="care_nm" required value="${esc(s.name)}" placeholder="名\u200b稱，例如：全盆換砂" class="bigname" autocomplete="off" autocorrect="off" spellcheck="false">`)}
+      ${photoPick(photo, tileIcon(), `<input name="care_nm" aria-label="名稱" required value="${esc(s.name)}" placeholder="名\u200b稱，例如：全盆換砂" class="bigname" autocomplete="off" autocorrect="off" spellcheck="false">`)}
       <nav class="seg segc cfreq" style="margin-top:10px"><button type="button" data-fq="days">每隔幾天</button><button type="button" data-fq="day">每天多次</button></nav>
       <div id="fqdays">
         <div class="frow" style="margin-top:8px"><span>多久一次</span>${stepperHTML('cycleDays', careTimes(s) ? '' : s.cycleDays ?? '', '天', { label: '週期天數', fixed: 1 })}</div>

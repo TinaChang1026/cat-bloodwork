@@ -394,7 +394,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
       const items = symCat === '#r' ? rec : ((SYM_CATS.find(([n]) => n === symCat) || [, []])[1]).filter(t => !(existing && SYM_TO[t]));
       h += `<div class="field lpick symfield"><span class="muted small lphd">異常項目${optEditBtn('symptom.tags')}</span>
         ${sel.length ? `<div class="chips symsel">${sel.map(t => `<button type="button" class="chipbtn on" data-tag="${esc(t)}">${esc(t)}<span class="symx">×</span></button>`).join('')}</div>` : ''}
-        <div class="srbox symq">${ic('search', 'ic-s')}<input type="search" id="symq" placeholder="${sel.length ? '再加一項：搜尋或輸入' : '搜尋或輸入狀況，例如：嘔吐'}" autocomplete="off" enterkeyhint="done"></div>
+        <div class="srbox symq">${ic('search', 'ic-s')}<input type="search" id="symq" aria-label="搜尋狀況" placeholder="${sel.length ? '再加一項：搜尋或輸入' : '搜尋或輸入狀況，例如：嘔吐'}" autocomplete="off" enterkeyhint="done"></div>
         <div id="symhit"></div>
         <div id="symbrowse"><div class="symtabs scroll" id="symtabs">${tabs.map(([k, n]) => `<button type="button" class="${k === symCat ? 'on' : ''}" data-symcat="${esc(k)}">${esc(n)}</button>`).join('')}</div>
         <div class="chips symchips">${items.map(symChip).join('')}${items.length ? '' : '<span class="muted small" data-emoff>這個分類沒有項目</span>'}${emAddChip('og:symptom.tags')}</div></div></div>`;
@@ -762,7 +762,7 @@ function openSymEditor(done) {
   };
   const draw = () => {
     box.innerHTML = cats.map(c => `<div class="symedcat" data-id="${c.id}">
-      <div class="symedhd"><input class="symedname" value="${esc(c.n)}" maxlength="12" placeholder="分類名稱" autocomplete="off"><button type="button" class="optdel" data-x="delcat" aria-label="刪除分類">${ic('trash')}</button></div>
+      <div class="symedhd"><input class="symedname" aria-label="分類名稱" value="${esc(c.n)}" maxlength="12" placeholder="分類名稱" autocomplete="off"><button type="button" class="optdel" data-x="delcat" aria-label="刪除分類">${ic('trash')}</button></div>
       <div class="card optlist">${c.items.map(r => { const lk = !!SYM_TO[r.orig] && r.v === r.orig;
         return `<div class="optrow" data-id="${r.id}"><span class="grip" aria-hidden="true">${ic('grip')}</span><input value="${esc(r.v)}" maxlength="16" placeholder="項目名稱" autocomplete="off" ${lk ? 'readonly' : ''}>
           ${lk ? `<span class="muted small optfix">${evType(SYM_TO[r.orig][0]).label}</span>` : ''}<button type="button" class="optdel" data-x="del" aria-label="刪除">${ic('trash')}</button></div>`; }).join('')}</div>

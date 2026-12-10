@@ -708,7 +708,7 @@ function openRemSheet(catId, rem, after) {
   const ov = remSheet(`<div class="grab"></div><h2 style="margin:0 0 10px">${rem ? '編輯提醒' : '新增提醒'}</h2>
     <label class="field"><span>名​稱</span><input name="rem_nm" data-hist="remName" required maxlength="30" value="${esc(r.name)}" placeholder="例如：心臟超音波追蹤、換項圈" autocomplete="off"></label>
     <label class="field"><span>日期</span><input type="date" name="date" required value="${esc(r.date)}"></label>
-    <div class="field"><span>重複</span><div class="remrep"><select name="every">${['0', ...Array.from({ length: 12 }, (_, i) => String(i + 1))].map(v => `<option value="${v}" ${v === ev ? 'selected' : ''}>${v === '0' ? '不重複' : '每 ' + v}</option>`).join('')}</select>
+    <div class="field"><span>重複</span><div class="remrep"><select name="every" aria-label="重複">${['0', ...Array.from({ length: 12 }, (_, i) => String(i + 1))].map(v => `<option value="${v}" ${v === ev ? 'selected' : ''}>${v === '0' ? '不重複' : '每 ' + v}</option>`).join('')}</select>
       <select name="unit" ${ev === '0' ? 'disabled' : ''}>${REM_UNITS.map(([k, l]) => `<option value="${k}" ${k === (r.unit || 'm') ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
     <label class="field"><span>備註</span><textarea name="note" class="autogrow note1" rows="1">${esc(r.note || '')}</textarea></label>
     ${rem ? delBtnHTML('刪除這個提醒', 'data-x="del"') : ''}
@@ -954,7 +954,7 @@ function eventRowVax(e, t, attrs, sm, dt) {
 function attThumb(p, removable) {
   p.kind ||= 'image';
   const img = p.kind === 'pdf' || p.kind === 'video' ? p.previews?.[0] : p.kind === 'image' ? p.blob : null;
-  return `<div class="ph" data-id="${p.id}">
+  return `<div class="ph" data-id="${p.id}" role="button" aria-label="${esc(p.name || (p.kind === 'video' ? '影片' : p.kind === 'pdf' ? 'PDF' : '照片'))}">
     ${img ? `<img src="${blobURL(img)}" alt="">` : `<div class="fileic">${ic(p.kind === 'video' ? 'video' : 'doc')}<small>${esc(p.name || (p.kind === 'video' ? '影片' : '檔案'))}</small></div>`}
     ${p.kind === 'pdf' ? '<span class="tag">PDF</span>' : ''}
     ${p.kind === 'video' ? `<span class="playbadge">${ic('play')}</span>` : ''}
