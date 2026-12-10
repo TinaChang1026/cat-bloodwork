@@ -125,7 +125,19 @@ const TRASH_DAYS = 30;
 async function trashEntry(kind, data, photos, extra) {
   return freshBlobs({ id: 't' + uid(), kind, at: new Date().toISOString(), catId: data.catId || (kind === 'cat' ? data.id : ''), data, photos: photos || [], extra: extra || null });
 }
-async function deleteReport(id, opt = {}) {
+const deleteReport = (id, opt = {}) => trashOrPurge(deleteReport1, id, opt);
+// v593 手機空間滿：刪除要先寫進「最近刪除」也會失敗（沒辦法刪東西騰出空間）→ 問要不要直接永久刪除（還會再問一次「最後確認」）
+async function trashOrPurge(fn, id, opt) {
+  if (opt.purge) return fn(id, opt);
+  try { return await fn(id, opt); }
+  catch (e) {
+    if (opt.noAsk || !(typeof isQuotaErr === 'function' && isQuotaErr(e))) throw e;
+    if (!await askConfirm('手機的儲存空間不夠，沒辦法先放進「最近刪除」。\n要直接永久刪除嗎？刪除後不能還原。', { ok: '永久刪除', cancel: '取消', danger: true, twice: false })) { const c = new Error('已取消刪除'); c.name = 'CancelDelete'; throw c; }
+    window._purgedAt = Date.now();
+    return fn(id, { ...opt, purge: true });
+  }
+}
+async function deleteReport1(id, opt = {}) {
   const photos = await dbByIdx('photos', 'reportId', id), r = await dbGet('reports', id);
   const te = !opt.purge && r ? await trashEntry('report', r, photos) : null;
   await tx(['reports', 'photos', 'trash'], 'readwrite', t => {
@@ -155,13 +167,14 @@ async function mergeDupVitals() {
       if (o.time && keep.time && o.time !== keep.time) continue;   // 不同時間量的：兩筆都留
       if (o.visitId && keep.visitId && o.visitId !== keep.visitId) continue;   // 屬於不同看診：都留
       for (const f of ['time', 'temp', 'note', 'visitId']) if ((keep[f] == null || keep[f] === '') && o[f] != null && o[f] !== '') { keep[f] = o[f]; changed = true; }
-      await deleteEvent(o.id); n++;
+      await deleteEvent(o.id, { noAsk: true }); n++;
     }
     if (changed) await dbPut('events', keep);
   }
   return n;
 }
-async function deleteEvent(id, opt = {}) {
+const deleteEvent = (id, opt = {}) => trashOrPurge(deleteEvent1, id, opt);
+async function deleteEvent1(id, opt = {}) {
   const media = await dbByIdx('photos', 'reportId', id), ev = await dbGet('events', id);
   const te = !opt.purge && ev ? await trashEntry('event', ev, media) : null;
   await tx(['events', 'photos', 'trash'], 'readwrite', t => {
@@ -174,7 +187,8 @@ async function deleteEvent(id, opt = {}) {
     if (te && ent && ent.date) { te.extra = { ...(te.extra || {}), careLog: ent }; await tx('trash', 'readwrite', t => t.objectStore('trash').put(te)); }   // v591 從最近刪除拿回來時，把那次完成加回去
   }
 }
-async function deleteSupply(id, opt = {}) {
+const deleteSupply = (id, opt = {}) => trashOrPurge(deleteSupply1, id, opt);
+async function deleteSupply1(id, opt = {}) {
   const s = await dbGet('supplies', id);
   const te = !opt.purge && s ? await trashEntry('supply', s) : null;
   await tx(['supplies', 'trash'], 'readwrite', t => { t.objectStore('supplies').delete(id); if (te) t.objectStore('trash').put(te); });
@@ -185,7 +199,8 @@ async function catDeps(id) {
   const photos = (await Promise.all([...reports, ...events].map(x => dbByIdx('photos', 'reportId', x.id)))).flat();
   return { reports, events, photos };
 }
-async function deleteCat(id, opt = {}) {
+const deleteCat = (id, opt = {}) => trashOrPurge(deleteCat1, id, opt);
+async function deleteCat1(id, opt = {}) {
   const c = await dbGet('cats', id), { reports, events, photos } = await catDeps(id);
   const te = !opt.purge && c ? await trashEntry('cat', c, photos, { reports, events }) : null;
   // v588 共用的紀錄（其他貓咪也看得到）不跟著刪：改記在還在的第一隻貓

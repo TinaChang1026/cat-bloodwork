@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v593';
+const APP_VER = 'v594';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -20,7 +20,7 @@ window.addEventListener('error', e => { if (e.message) logIssue('js', e.message,
 const isQuotaErr = err => /QuotaExceeded|UnknownError/i.test(err?.name || '') || /quota|no space|disk is full/i.test(String(err?.message || ''));
 const saveFailMsg = (err, what = '儲存') => isQuotaErr(err) ? `沒有${what}成功：手機的儲存空間不夠。這次填的內容還在，可以到 設定 → 資料管理 → 儲存空間 清理照片或影片後，再試一次。` : `沒有${what}成功：${err?.message || err || '發生錯誤'}`;
 function saveFailAlert(err, what) { try { alert(saveFailMsg(err, what)); } catch {} }
-window.addEventListener('unhandledrejection', e => { const r = e.reason; logIssue('js', r?.message || String(r), r?.stack || ''); if (isQuotaErr(r)) saveFailAlert(r); });
+window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'CancelDelete') { e.preventDefault(); return; } logIssue('js', r?.message || String(r), r?.stack || ''); if (isQuotaErr(r)) saveFailAlert(r); });
 /* 共用小工具、判定、單隻貓的資料、附件顯示、路由（原本都在 app.js；依 index.html 的順序載入，共用全域函式） */
 
 /* ================= 小工具 ================= */
@@ -147,6 +147,7 @@ function bdTxt(c) {
 // 外觀設定（v196，index.html applyTheme）：'light'｜'dark'｜''（自動）
 const curTheme = () => { try { const t = localStorage.getItem('catlab-theme'); return t === 'light' || t === 'dark' ? t : ''; } catch { return ''; } };
 function toast(msg) {
+  if (msg === TRASH_TOAST && Date.now() - (window._purgedAt || 0) < 8000) msg = '已永久刪除';   // v593 空間不夠時改成直接永久刪除
   const t = $('#toast'); t.classList.remove('busy'); t.textContent = msg; t.classList.add('on');
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 2200);
 }
@@ -2190,5 +2191,5 @@ const attLabel = (p, i) => `${i != null ? `第 ${i + 1} 個` : ''}附件（${({ 
 // v588 表單送出防連點：同一個表單的 onsubmit 還在跑時，再按一次不會再存一次
 function guardSubmit(f) {
   const h = f && f.onsubmit; if (!h) return;
-  f.onsubmit = async e => { e.preventDefault(); if (f._busy) return; f._busy = true; try { return await h.call(f, e); } catch (err) { logIssue('js', err?.message || String(err), err?.stack || ''); saveFailAlert(err); } finally { f._busy = false; } };   // v593 存失敗要讓使用者知道
+  f.onsubmit = async e => { e.preventDefault(); if (f._busy) return; f._busy = true; try { return await h.call(f, e); } catch (err) { if (err?.name === 'CancelDelete') return; logIssue('js', err?.message || String(err), err?.stack || ''); saveFailAlert(err); } finally { f._busy = false; } };   // v593 存失敗要讓使用者知道
 }

@@ -309,6 +309,17 @@ function logOptGroups() {
 // 日曆偏好
 const lgGapOf = c => { const g = +(c && c.lgGap); return Number.isFinite(g) && c.lgGap != null ? Math.min(30, Math.max(14, g)) : 14; };
 // 管理偏好：物品庫存、定期事項
+// v593 隱私說明（使用者選定 pv=qa）：設定 → 其他 → 隱私說明
+const PRIVACY = [
+  ['資料存在哪裡', '貓咪資料、紀錄、報告、照片都只存在這支手機的 App 裡。這個 App 沒有自己的伺服器，不會把資料傳給任何人。'],
+  ['Dropbox 自動備份', '連結以後，備份只會上傳到你自己的 Dropbox 帳號裡本 App 的資料夾。可以隨時到「設定 → 自動備份」解除連結。'],
+  ['照片辨識', '報告照片在手機上辨識，照片不會上傳。第一次辨識時會從網路下載辨識模型（約 70 MB），之後沒有網路也能用。'],
+  ['刪除資料', '「設定」最下面的「清除所有資料」會刪除這支手機上的全部資料。Dropbox 裡的備份不會一起刪除，要到 Dropbox 刪除。'],
+  ['請用主畫面的 App', '從主畫面打開的 App 和 Safari 網頁的資料是分開的。Safari 網頁版很久沒打開時，資料可能被系統清除，請用主畫面的 App，並開啟自動備份。']
+];
+function viewPrivacy() {
+  render(PRIVACY.map(([h, t]) => `<div class="sethd">${h}</div><div class="card privtx">${t}</div>`).join(''), { title: '隱私說明', back: '#/settings' });
+}
 async function viewSettings(sub, q = new URLSearchParams()) {
   // v463 貓咪首頁、紀錄偏好、物品庫存、定期事項、類型與常用項目搬到各主選單右上角設定按鈕的編輯模式；舊網址轉過去
   if (sub === 'home') { const cs = sortCats(await dbAll('cats')); return goReplace(cs.length ? `#/cat/${cs[0].id}?edit=1` : '#/'); }
@@ -325,6 +336,7 @@ async function viewSettings(sub, q = new URLSearchParams()) {
   if (sub === 'data') return viewDataSettings();
   if (sub === 'ocrtest') return viewOcrTest();
   if (sub === 'diag') return viewDiag();
+  if (sub === 'privacy') return viewPrivacy();
   if (sub === 'reminders') return viewReminders();
   if (sub === 'trash') return viewTrash();
   const s = await dbxState();
@@ -369,6 +381,7 @@ async function viewSettings(sub, q = new URLSearchParams()) {
     <div class="sethd">其他</div>
     <div class="setlist">
       ${setRow({ href: '#/settings/diag', icon: 'alert', title: '問題回報與診斷', sub: (n => n ? `最近 7 天有 ${n} 筆問題紀錄` : '版本、錯誤紀錄、辨識測試')(diagAll().filter(x => Date.now() - x.at < 7 * 864e5).length), right: `<span class="setval">${APP_VER}</span>` })}
+      ${setRow({ href: '#/settings/privacy', icon: 'shield', title: '隱私說明', sub: '資料存在哪裡、Dropbox、照片辨識、怎麼刪除' })}   <!-- v593 使用者選定（pv=qa） -->
     </div>
     ${delBtnHTML('清除所有資料', 'id="wipe"')}   <!-- v389 放回設定頁最下方（使用者指定） -->
 

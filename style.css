@@ -4091,4 +4091,6 @@ html { scroll-padding-bottom: 90px; }
 }
 /* v592 建議 4（使用者同意）：文字對比——藍底白字 4.1 → 5.0，紀錄頁上方沒選到的分頁灰字 3.0 → 4.9（選到的分頁照舊藍色） */
 .mtabs a:not(.on) { color: var(--text-2); }
+  /* v593 隱私說明頁的說明文字 */
+  .privtx { font-size: 15px; line-height: 1.6; }
 }
