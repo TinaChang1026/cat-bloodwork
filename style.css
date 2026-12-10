@@ -4067,3 +4067,5 @@ details.card.opt[open] > summary + * , details.card.opt[open] > summary + input[
 /* v587 白色區塊一律有細框（使用者：都加細框；尚未設定自動備份沒有細框？）：貓咪首頁「編輯資料」、貓咪總覽「基本資料」、設定頁備份狀態卡；border.py 另外找到的：新增報告的匯入區（拍照／貼上文字）、看診的匯入 PDF 與檢查報告、紀錄類型清單。檢查用 tools/border.py */
 .addcat, .cathead.infolink, .bkstat { border: 1px solid var(--line); }
 .olist:not(:is(.card, .sheet, .setlist) .olist), .ipane, .quickrow.logpick { border: 1px solid var(--line); }
+/* v588 很長、沒有空格的名稱不能跑出卡片（全方位檢查：貓咪卡片、貓咪資料、報告標題） */
+.cr-name, .infohero b, .infonote, .rephd .evhead h2 { overflow-wrap: anywhere; min-width: 0; }

@@ -13,6 +13,7 @@ const EV_FIELDS = {
 const VISIT_REASONS = ['門診', '回診', '健康檢查', '疫苗', '洗牙', '結紮', '手術', '住院', '急診'];
 const evFields = ty => EV_FIELDS[ty] || ['標題', '例如：換新的貓砂', '備註', ''];
 async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchParams()) {
+  if (!id && !catId) { const c0 = (await dbAll('cats'))[0]; if (!c0) return (location.hash = '#/'); catId = c0.id; }   // v588 網址沒有 cat= 時原本顯示資料庫錯誤
   const e = id ? await dbGet('events', id) : { id: uid(), catId, date: date || today(), type: evType(type).k === type ? type : 'visit', title: '', note: '', value: null, isRange: isRange === '1', endDate: '' };
   // 從提醒按「已完成」進來：帶入同一個項目，日期預設今天
   const doneFlow = !id && q.get('done') === '1';
@@ -488,6 +489,7 @@ async function viewEventDetail(id, q = new URLSearchParams()) {
 // v572 從看診新增報告：返回、儲存後回到來的看診編輯頁（網址含 from=view）；直接打開時回到看診詳情
 const visitRet = vid => prevNav(new RegExp('^#/event/' + vid.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '/edit\\b')) || `#/event/${vid}`;
 async function viewReportForm(id, catId, q = new URLSearchParams()) {
+  if (!id && !catId) { const c0 = (await dbAll('cats'))[0]; if (!c0) return (location.hash = '#/'); catId = c0.id; }   // v588 網址沒有 cat= 時原本顯示資料庫錯誤
   const r = id ? await dbGet('reports', id) : { id: uid(), catId, kind: REPORT_KINDS.some(k => k.k === q.get('kind')) ? q.get('kind') : 'blood', title: '', date: today(), clinic: '', note: '', values: {}, ranges: {}, extras: [], createdAt: new Date().toISOString() };
   if (!r) return (location.hash = '#/');
   if (!id && q.get('visit')) { r.visitId = q.get('visit'); if (/^\d{4}-\d\d-\d\d$/.test(q.get('date') || '')) r.date = q.get('date'); }   // v543 從看診紀錄新增

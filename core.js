@@ -2047,7 +2047,6 @@ function dateFace(inp) {
     const al = dfAlone(inp); t.textContent = dateFaceTxt(v, al);
     const over = () => t.clientWidth && t.scrollWidth > t.clientWidth + 1;
     if (!over()) return;
-    if (!al) { t.textContent = dateFaceTxt(v, false); return; }
     // v574 日期自己一列一定要有星期幾（使用者：只有日期自己一列才放星期幾）：放不下就縮小左右留白、字距、字級，不拿掉星期
     if (cs.textAlign === 'center') { t.style.paddingLeft = t.style.paddingRight = '4px'; }
     if (over()) t.style.letterSpacing = '-0.02em';
