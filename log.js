@@ -241,7 +241,7 @@ function evRows(e) {
 function symDetail(e) {
   return [e.count ? `${fmtNum(e.count)} 次` : '', e.vomit, e.appetite, e.side, e.part, e.bleed, e.temp ? `${e.temp} °C` : '', e.dur ? `持續${e.dur}` : '', e.recover, e.status].filter(Boolean).join(' · ');
 }
-// v233 列表標題「看診紀錄（成功動物醫院 門診）」：自己填的名稱放進標題括號，第二行只留其他資訊
+// v233 列表標題「看診紀錄（星光動物醫院 門診）」：自己填的名稱放進標題括號，第二行只留其他資訊
 const OWN_SUM = ['bp', 'temp', 'weight', 'water', 'diet', 'stool', 'urine', 'symptom'];
 function evHead(e) {
   if (e.type === 'med' && !isFluid(e) && e.title) return { head: e.title, rest: [e.route && e.route !== '口服' ? e.route : '', e.dose].filter(Boolean).join(' · ') };
@@ -962,14 +962,10 @@ async function viewLog(q, wrap = {}) {
     ${custom ? dateRangeHTML('fd1', 'fd2', { v1: dFrom, v2: dTo, limit: true }) : ''}`;
   if (!list.length && type && !latest && (events.length || reports.length)) h += `<div class="empty"><div class="big">${ic('emptyrec')}</div>沒有符合的紀錄<br><a class="btn sm tint" style="margin-top:12px" href="${url({ type: '' })}">顯示全部類型</a></div>`;   // v528 選的類型沒有資料（例如舊網址）
   else if (!list.length) h += `<div class="empty"><div class="big">${ic('emptyrec')}</div>${latest ?`沒有符合的紀錄<br><a class="btn sm tint" style="margin-top:12px" href="${url({ range: 'all', from: '', to: '' })}">顯示全部日期</a>` : (range !== 'all' || custom) && (events.length || reports.length) ? '沒有符合的紀錄' : '還沒有紀錄'}</div>`;
-  let lastDate = '';
   // v458 所有紀錄列表統一（lrowHTML）：日期標題在卡片外，同一天的紀錄放在同一張卡片、細線分隔
-  for (const x of list) {
-    if (x.date !== lastDate) {
-      if (lastDate) h += '</div>';
-      lastDate = x.date;
-      h += `<div class="logdate">${x.date.slice(0, 4) === today().slice(0, 4) ? fmtMD(x.date) : fmtDate(x.date)}（${dow(x.date)}）</div><div class="card listgrp">`;
-    }
+  // v591 紀錄很多時先畫最近 100 筆，捲到下面再接著畫（3000 筆一次畫完約 2 秒）
+  const rowOf = x => {
+    let h = '';
     const c = catsById[(x.e || x.r).catId];
     const chip = x.e?.shared && cats.length > 1 ? `<span class="ctag sh">共用</span>`
       : !cat && cats.length > 1 ?   // v244 日常紀錄也可以選 All
@@ -990,10 +986,43 @@ async function viewLog(q, wrap = {}) {
       h += lrowHTML({ attrs, data: `data-sdel="e:${esc(e.id)}"`, icon: evIconHTML(e), title: e.type === 'custom' && hd.head ? esc(hd.head) : `${t.label}紀錄${hd.head ? `：${esc(hd.head)}` : ''}`, chip, sub: esc(sub),
         end: (abn && !isAbn && e.type !== 'symptom' ? '<span class="badge bad">異常</span>' : '') + (e.type === 'visit' ? '' : listThumb(md)) });
     }
-  }
-  if (lastDate) h += '</div>';
+    return h;
+  };
+  const dayHd = d => `<div class="logdate">${d.slice(0, 4) === today().slice(0, 4) ? fmtMD(d) : fmtDate(d)}（${dow(d)}）</div>`;
+  const LOG_PAGE = 100;
+  let shown = 0, lastDate = '';
+  const nextBatch = () => {   // 回傳 { cont：接在上一張卡片裡的列, html：新的日期＋卡片 }
+    let cont = '', html = '', open = false;
+    for (const x of list.slice(shown, shown + LOG_PAGE)) {
+      if (x.date === lastDate && !open) { cont += rowOf(x); continue; }
+      if (x.date !== lastDate) { if (open) html += '</div>'; html += dayHd(x.date) + '<div class="card listgrp">'; open = true; lastDate = x.date; }
+      html += rowOf(x);
+    }
+    if (open) html += '</div>';
+    shown = Math.min(list.length, shown + LOG_PAGE);
+    return { cont, html };
+  };
+  h += nextBatch().html;
+  if (shown < list.length) h += '<div id="logmore" style="height:1px"></div>';
   if (!isAll) h += `<button type="button" class="fab" id="logfab">＋ 新增${isAbn ? '異常' : '日常'}紀錄</button>`;
   render((wrap.head || '') + h, { title: '紀錄', em: !!wrap.head });
+  {
+    const more = $('#logmore');
+    let io = null;
+    const addMore = () => {   // 再畫 100 筆；全部畫完回傳 false（返回這一頁時 core.js toY 會一直叫，直到能捲到原本的位置）
+      if (!more.isConnected || shown >= list.length) return false;
+      const { cont, html } = nextBatch();
+      if (cont) { const grps = $$('#app .listgrp'); grps[grps.length - 1]?.insertAdjacentHTML('beforeend', cont); }
+      more.insertAdjacentHTML('beforebegin', html);
+      if (shown >= list.length) { io?.disconnect(); more.remove(); }
+      return true;
+    };
+    if (more) {
+      more._more = addMore;
+      if ('IntersectionObserver' in window) { io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) addMore(); }, { rootMargin: '800px 0px' }); io.observe(more); }
+      else while (addMore());   // 不支援時一次畫完
+    }
+  }
   if (!isAll) $('#logfab').onclick = () => isAbn ? openLogSheet({ catId: qcat || undefined, type: 'symptom' })
     : type && EVENT_TYPES.some(t => t.k === type && t.g === 'daily') && !FULL_TYPES.includes(type) && type !== 'custom' ? openLogSheet({ catId: qcat || undefined, type }) : openLogPicker(qcat, cats);   // 選了類型時直接開那個類型
   $$('.rfpills select').forEach(sel => { const l = sel.closest('.fpill'); l.querySelector('span').textContent = sel.selectedOptions[0]?.text || ''; l.classList.toggle('on', sel.id === 'fr' ? sel.value !== 'all' : !!sel.value); });

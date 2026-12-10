@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v590';
+const APP_VER = 'v591';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -124,6 +124,9 @@ function ageTxt(bd, est) {
   const [by, bm, bdd] = bdFull(bd).split('-').map(Number), n = new Date();
   let m = (n.getFullYear() - by) * 12 + n.getMonth() + 1 - bm;
   if (n.getDate() < bdd) m--;
+  // v591 建議 9：只填年份或年月、還在今年（這個月）的，用中間日期算會變成負的 → 寫「未滿 1 歲」「未滿 1 個月」
+  if (m < 0 && p === 'y' && by === n.getFullYear()) return '未滿 1 歲';
+  if (m < 0 && p === 'm' && by === n.getFullYear() && bm === n.getMonth() + 1) return '未滿 1 個月';
   if (m < 0) return '';
   const y = Math.floor(m / 12), pre = p !== 'd' || est ? '約 ' : ''; m %= 12;
   if (p === 'y') return y ? `約 ${y} 歲` : '未滿 1 歲';   // 只有年：只講到歲
@@ -902,7 +905,7 @@ function visitDue(events) {
   return vs.filter(v => v.nextVisit && !vs.some(o => o.id !== v.id && o.catId === v.catId && o.date > v.date && (!key(v) || key(o) === key(v))))
     .map(v => ({ e: v, date: v.nextVisit, label: key(v) ? `下次${key(v)}` : '下次回診' })).sort((a, b) => a.date.localeCompare(b.date));
 }
-// v320 看診名稱＝看診醫院＋事由（例如「成功動物醫院 回診」）
+// v320 看診名稱＝看診醫院＋事由（例如「星光動物醫院 回診」）
 const visitName = e => [e.clinic, e.title].map(s => String(s || '').trim()).filter(Boolean).join(' ');
 const noteLine = e => {
   const t = e.type === 'visit' && typeof visitSummary === 'function' ? visitSummary(e) || e.note : e.note;
@@ -1339,7 +1342,8 @@ function prevNav(re) {
 // v572 用「返回」的方式回到上一頁的表單（目標已在紀錄裡就回到那一筆，不會多一層）
 function goBackTo(h) { window._goBack = h; location.hash = h; }
 try { history.scrollRestoration = 'manual'; } catch {}   // 不讓瀏覽器自己還原位置（iOS 會和這裡的處理打架）
-const toY = y => { const go = () => { window.scrollTo(0, y); if (document.scrollingElement) document.scrollingElement.scrollTop = y; }; go(); requestAnimationFrame(go); setTimeout(go, 60); };
+const toY = y => { const go = () => { const m = document.getElementById('logmore'); while (m && m._more && document.documentElement.scrollHeight < y + innerHeight && m._more());   // v591 紀錄分批畫：先畫到能捲回原本的位置
+  window.scrollTo(0, y); if (document.scrollingElement) document.scrollingElement.scrollTop = y; }; go(); requestAnimationFrame(go); setTimeout(go, 60); };
 window.addEventListener('hashchange', async e => {
   const from = e.oldURL ? '#' + (e.oldURL.split('#')[1] || '') : '', to = location.hash || '#/';
   const y = scrollY;
@@ -2018,14 +2022,11 @@ const _dateValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, '
 const dateFaceTxt = (v, wk) => { const m = String(v || '').match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/); if (!m) return v || '';
   const s = `${m[1]}/${m[2].padStart(2, '0')}/${m[3].padStart(2, '0')}`; return wk ? `${s}（${'日一二三四五六'[new Date(+m[1], m[2] - 1, +m[3]).getDay()]}）` : s; };
 const _dfRO = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(es => es.forEach(e => e.target._dfUpd?.())) : null;
-// v571 星期幾只在日期自己一列時顯示（使用者：和別的格子並排時不需要）：同一高度、左右有別的輸入框／下拉＝並排
-// v574 自己一列＝這一列只有這個日期格：旁邊有別的格子或按鈕（清除、停止、現在）都不算（使用者：不是自己一列的不要放星期幾）
-const dfAlone = inp => { const r = inp.getBoundingClientRect(); if (!r.width) return true;
-  const root = inp.closest('form, .sheet, #app') || document;
-  return ![...root.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea, button')].some(o => { if (o === inp) return false;
-    const q = o.getBoundingClientRect(); if (!q.width || !q.height) return false;
-    const ov = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top);
-    return ov > Math.min(r.height, q.height) / 2 && (q.right <= r.left + 1 || q.left >= r.right - 1); }); };
+// v571／v574 舊規則：日期自己一列才放星期幾。
+// v591 改成用寬度判斷（使用者：格子長度超過畫面一半的日期都加上星期幾）：日期格比畫面寬度的一半寬就放星期幾，否則不放。
+// 量過全 app 37 個日期格（390、320 寬）：原本自己一列的都超過一半，並排的（日期｜時間、用品 148 格）都不到一半，只有新增文件的日期（後面有清除）多了星期幾
+const dfWide = inp => { const r = inp.getBoundingClientRect(); if (!r.width) return true;
+  return r.width > (document.documentElement.clientWidth || innerWidth) / 2; };
 // 畫面排好之後（換頁、面板打開、欄位顯示／隱藏）重新判斷一次：第一次畫的時候還沒排版，並排與否會算錯
 let _dfT = 0; const dfAll = () => { clearTimeout(_dfT); _dfT = setTimeout(() => document.querySelectorAll('.sdw').forEach(w => w._dfUpd?.()), 80); };
 new MutationObserver(ms => { if (ms.some(m => m.type === 'attributes' || [...m.addedNodes, ...m.removedNodes].some(n => n.nodeType === 1 && !n.matches?.('.sdv, .sugg')))) dfAll(); })
@@ -2044,10 +2045,10 @@ function dateFace(inp) {
     t.classList.toggle('ph', !v);
     if (!v) { t.textContent = '年 / 月 / 日'; return; }
     t.style.letterSpacing = '';
-    const al = dfAlone(inp); t.textContent = dateFaceTxt(v, al);
+    const al = dfWide(inp); t.textContent = dateFaceTxt(v, al);
     const over = () => t.clientWidth && t.scrollWidth > t.clientWidth + 1;
     if (!over()) return;
-    // v574 日期自己一列一定要有星期幾（使用者：只有日期自己一列才放星期幾）：放不下就縮小左右留白、字距、字級，不拿掉星期
+    // v574 要放星期幾的一定要有（v591 起＝寬度超過畫面一半）：放不下就縮小左右留白、字距、字級，不拿掉星期
     if (cs.textAlign === 'center') { t.style.paddingLeft = t.style.paddingRight = '4px'; }
     if (over()) t.style.letterSpacing = '-0.02em';
     for (let fs = parseFloat(cs.fontSize) - 1; over() && fs >= 12; fs--) t.style.fontSize = fs + 'px'; };
@@ -2154,6 +2155,23 @@ const cwSoon = () => { if (!cwT) cwT = requestAnimationFrame(() => { cwT = 0; fi
 new MutationObserver(ms => { if (ms.some(m => m.type === 'childList' || m.attributeName === 'open' || m.attributeName === 'class' || m.attributeName === 'hidden')) cwSoon(); })
   .observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'class', 'hidden'] });
 addEventListener('resize', cwSoon);
+
+// v591 建議 2：打字時格子不要躲在下方固定的按鈕列（整頁 .savebar、面板 .cbar）後面；iPhone 鍵盤跳出後畫面變矮，用 visualViewport 算
+document.addEventListener('focusin', e => {
+  const t = e.target; if (!t || !t.matches || !t.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea, select')) return;
+  setTimeout(() => {
+    if (document.activeElement !== t || !t.getClientRects().length) return;
+    const sh = t.closest('.sheet'), bar = sh ? sh.querySelector('.cbar') : document.querySelector('.savebar');
+    const vv = window.visualViewport, vh = vv ? vv.height + vv.offsetTop : innerHeight;
+    let lim = vh - 8;
+    if (bar && bar.getClientRects().length && !bar.contains(t)) lim = Math.min(lim, bar.getBoundingClientRect().top - 8);
+    const r = t.getBoundingClientRect();
+    if (r.bottom > lim) { const sc = sh && sh.scrollHeight > sh.clientHeight ? sh : null; const d = r.bottom - lim + 12; if (sc) sc.scrollTop += d; else window.scrollBy(0, d); }
+  }, 350);
+}, true);
+
+// v591 建議 17：錯誤紀錄（可能被「複製回報內容」貼出去）不寫附件檔名，只寫「第 N 個附件（PDF）」
+const attLabel = (p, i) => `${i != null ? `第 ${i + 1} 個` : ''}附件（${({ image: '照片', pdf: 'PDF', video: '影片' })[p && p.kind] || '檔案'}）`;
 
 // v588 表單送出防連點：同一個表單的 onsubmit 還在跑時，再按一次不會再存一次
 function guardSubmit(f) {

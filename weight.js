@@ -19,7 +19,10 @@ const wFmt = (kg, u) => W_UNITS[u].from(+kg).toFixed(W_UNITS[u].dp);
 // 指定日期時的年齡：1 歲 4 個月；未滿一歲顯示到天
 function ageAt(bd, date, est) {
   const p = bdPrec(bd); if (!p || !date) return '';
-  const f = bdFull(bd); if (date < f) return '';
+  const f = bdFull(bd);
+  if (date < f && p === 'y' && date.slice(0, 4) === bd) return '未滿 1 歲';   // v591 只填年份、同一年的紀錄
+  if (date < f && p === 'm' && date.slice(0, 7) === bd) return '未滿 1 個月';
+  if (date < f) return '';
   if (p !== 'd' || est) {   // v540 生日只有年／年月或預估：只講到月（只有年只講到歲），前面加「約」
     const [a, b] = [f, date].map(x => x.split('-').map(Number)); let mo = (b[0] - a[0]) * 12 + b[1] - a[1]; if (b[2] < a[2]) mo--;
     const yy = Math.floor(mo / 12), mm = mo % 12;
@@ -190,7 +193,8 @@ async function openWeightSheet(catId, existing, stay = false, { date, instant, t
     e.preventDefault();
     const n = numOf(vin.value.replace(/，/g, '.'));
     if (n == null || n <= 0) { vin.focus(); return toast('請輸入體重'); }
-    const kg = +U.to(n).toFixed(3);
+    // v591 建議 8：編輯時沒改數字就不寫回（例如存的是 4125 g，畫面顯示 4.13 kg，直接儲存不會變成 4130 g）
+    const kg = existing && existing.value != null && vin.value.trim() === wFmt(existing.value, u) ? +existing.value : +U.to(n).toFixed(3);
     if (kg > 15 && !await askConfirm(`${n} ${U.label} = ${kg} kg，確定沒有輸入錯嗎？`, { ok: '確認無誤' })) return;
     await saveWeightUnit(u);   // 這次選的單位，之後顯示與記錄都用它
     const ev = existing ? { ...existing } : { id: uid(), type: 'weight', title: '', catId: cur };

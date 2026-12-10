@@ -93,15 +93,22 @@ async function viewDups() {
     if (all.some(l => l.every(c => c.checked))) return alert('每一組至少要留一筆。請在全部打勾的那一組取消一個。');
     const chosen = all.flat().filter(c => c.checked).map(c => ({ id: c.dataset.id, s: c.dataset.s }));
     if (!chosen.length) return;
-    if (!await askConfirm(`要刪除 ${chosen.length} 筆重複的資料嗎？（連同它們的附件）\n${TRASH_NOTE}`, { ok: '刪除', danger: true })) return;
+    // v591 建議 13：看診和平常刪除一樣跳勾選面板（那次量的體重、體溫、血壓可以一起刪）；其他的照舊一次刪
+    const visits = (await Promise.all(chosen.filter(c => c.s !== 'reports').map(c => dbGet('events', c.id)))).filter(e => e && e.type === 'visit');
+    const vids = new Set(visits.map(v => v.id)), rest = chosen.filter(c => !vids.has(c.id));
+    if (rest.length && !await askConfirm(`要刪除 ${rest.length} 筆重複的資料嗎？（連同它們的附件）\n${TRASH_NOTE}`, { ok: '刪除', danger: true })) return;
     btn.disabled = true;
-    await withTask('刪除重複的資料', async () => { try {
-      for (const [i, c] of chosen.entries()) {
-        btnBusy(btn, `刪除中 ${i + 1} / ${chosen.length}…`);
+    let n = 0;
+    if (rest.length) await withTask('刪除重複的資料', async () => { try {
+      for (const [i, c] of rest.entries()) {
+        btnBusy(btn, `刪除中 ${i + 1} / ${rest.length}…`);
         if (c.s === 'reports') await deleteReport(c.id); else await deleteEvent(c.id);
+        n++;
       }
     } catch (e) { alert('刪除到一半失敗：' + e.message); } });
-    toast(`已刪除 ${chosen.length} 筆`);
+    for (const v of visits) if ((await openVisitDel(v)).any) n++;
+    if (!n) { viewDups(); return; }
+    toast(`已刪除 ${n} 筆`);
     viewDups();
   };
 }

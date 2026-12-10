@@ -4073,4 +4073,12 @@ details.card.opt[open] > summary + * , details.card.opt[open] > summary + input[
 /* v589 --card 補上定義後，排序清單的列有了白底：第一列、最後一列跟著卡片圓角，不讓直角露出來 */
 .ordrow:first-child { border-top-left-radius: var(--radius); border-top-right-radius: var(--radius); }
 .ordrow:last-child { border-bottom-left-radius: var(--radius); border-bottom-right-radius: var(--radius); }
+/* v591 建議 3（使用者同意）：使用／補貨、已完成等小按鈕看起來一樣大，可以點的範圍加大到 44 高；使用｜補貨中間拉開一點，兩個按鈕的點擊範圍不重疊 */
+.sbtns, .srow.scard .sbtns, .srow.scard > .sbtns { gap: 16px; }
+.sbtns button, .cdbtn, .btn.sm, .calhead a.btn { position: relative; }
+.sbtns button::after, .cdbtn::after, .btn.sm::after, .calhead a.btn::after { content: ""; position: absolute; left: -2px; right: -2px; top: calc(50% - 22px); height: 44px; }
+/* v591 建議 6：報告編輯的項目名稱太長用「…」，不壓到後面的格子 */
+.irow .nm b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* v591 建議 2：打字時格子不要躲在下方「取消｜儲存」後面（配合 core.js focusin） */
+html { scroll-padding-bottom: 90px; }
 }

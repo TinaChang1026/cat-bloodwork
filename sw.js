@@ -1,4 +1,4 @@
-const CACHE = 'catlab-v590';
+const CACHE = 'catlab-v591';
 // 辨識元件（pdf.js、Tesseract 與語言檔、PaddleOCR 與模型）放在獨立快取，改版時不刪，離線也能辨識
 const LIB_CACHE = 'catlab-libs-v1';
 // PaddleOCR 模型（paddle-model-ecology.bj.bcebos.com）由頁面自己存進同一個快取（importer.js modelFetch），這裡不重複存
@@ -33,9 +33,11 @@ self.addEventListener('fetch', e => {
       caches.open(LIB_CACHE).then(async cache => {
         const cached = await cache.match(req);
         if (cached) return cached;
-        const res = await fetch(req);
-        if (res.ok || res.type === 'opaque') cache.put(req, res.clone()).catch(() => {});
-        return res;
+        // v591 建議 15：只存下載成功的內容。<script> 載入的是看不到內容的 opaque 回應，改用 CORS 重新下載才知道成功沒有（jsDelivr 支援）；出錯的不存，下次重新下載
+        let res = null;
+        try { res = await fetch(req.url, { mode: 'cors', credentials: 'omit' }); } catch (_) { res = null; }
+        if (res && res.ok) { cache.put(req, res.clone()).catch(() => {}); return res; }
+        return fetch(req);
       })
     );
     return;

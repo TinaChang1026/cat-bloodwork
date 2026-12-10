@@ -7,7 +7,7 @@
     { k: 'sel', icon: 'drop', name: '定期血檢', sub: '下次 2027/06/05 · 剩餘 178 天', val: '每 6 個月' },
     { k: 'sel', icon: 'stetho', name: '定期健康檢查', sub: '', val: '不提醒' },
     { k: 'date', icon: 'dropper', name: '體外驅蟲', sub: '點藥 · 剩餘 10 天', val: '2026/12/19' },
-    { k: 'date', icon: 'hospital', name: '下次門診', sub: '成功動物醫院 門診 · 剩餘 10 天', val: '2026/12/19' },
+    { k: 'date', icon: 'hospital', name: '下次門診', sub: '星光動物醫院 門診 · 剩餘 10 天', val: '2026/12/19' },
     { k: 'own', icon: 'bell', name: '剪指甲', sub: '每 14 天 · 剩餘 6 天', val: '2026/12/15' }
   ];
   const V = [

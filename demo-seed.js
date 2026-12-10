@@ -26,7 +26,7 @@
   for (const [i, t] of [[1, 'ProCyte Dx'], [2, 'Catalyst One']]) await dbPut('photos', { id: 'p' + i, reportId: 'r1', kind: 'image', name: t + '.jpg', blob: await page(t, 24, i * 3), order: i });
   await dbPut('photos', { id: 'p3', reportId: 'd1', kind: 'image', name: 'doc.jpg', blob: await page('寵物登記', 10, 1), order: 1 });
   const E = (id, type, date, x) => dbPut('events', { id, catId: 'c1', type, date, time: '', title: '', tags: [], note: '', ...x });
-  await E('v1', 'visit', D(-4), { time: '20:06', clinic: '成功動物醫院', title: '門診', doctor: '王醫師', desc: 'PCV 降低，飼主想繼續停止鐵劑，下次回診看狀況看是否需要。', hist: [{ date: D(-40), text: '眼睛分泌物多，點眼藥一週。' }], cost: 1200, nextVisit: D(10) });
+  await E('v1', 'visit', D(-4), { time: '20:06', clinic: '星光動物醫院', title: '門診', doctor: '林醫師', desc: 'HCT 偏低，兩週後回診追蹤。', hist: [{ date: D(-40), text: '眼睛分泌物多，點眼藥一週。' }], cost: 1200, nextVisit: D(10) });
   await E('w1', 'weight', D(0), { time: '09:10', value: 4.55 });
   await E('w2', 'weight', D(-30), { time: '09:10', value: 4.62 });
   await E('s1', 'stool', D(0), { time: '08:30', tags: ['正常'] });
@@ -37,7 +37,7 @@
   await E('a1', 'symptom', D(-2), { time: '20:00', tags: ['癲癇發作'], dur: '不到1分鐘', recover: '很快恢復', severity: '輕微' });
   await E('a2', 'symptom', D(-6), { time: '18:00', tags: ['嘔吐'], count: 2, vomit: '白色泡沫', severity: '輕微' });
   await dbPut('events', { id: 'w3', catId: 'c2', type: 'weight', date: D(0), time: '09:15', title: '', tags: [], note: '', value: 4.2 });
-  await dbPut('events', { id: 'v2', catId: 'c2', type: 'visit', date: D(-4), time: '19:30', clinic: '成功動物醫院', title: '健康檢查', tags: [], note: '' });
+  await dbPut('events', { id: 'v2', catId: 'c2', type: 'visit', date: D(-4), time: '19:30', clinic: '星光動物醫院', title: '健康檢查', tags: [], note: '' });
   await E('dw', 'deworm', D(-20), { time: '10:00', vaxItem: 'dewormOut', route: '點在皮膚上', nextDate: D(10) });
   await dbPut('supplies', { id: 'k1', name: '室內成貓配方', brand: 'Orijen', cat: 'dry', mode: 'stock', stock: 2, unit: '包', lowAt: 1, lowBy: 'item', spec: 1.8, specUnit: 'kg', openedAt: D(-15), opens: [{ id: 'op1', d: D(-15), note: '放冰箱上層' }, { id: 'op2', d: D(-4) }], moves: [{ id: 'mv1', date: D(-1), time: '10:00', kind: 'use', qty: 1, parts: [] }] });
   await dbPut('supplies', { id: 'k2', name: '雞肉主食罐', brand: 'Ziwi', cat: 'can', mode: 'stock', stock: 12, unit: '罐', lowAt: 6, lowBy: 'item', spec: 85, specUnit: 'g' });

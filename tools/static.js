@@ -58,4 +58,16 @@ const imp = (css.match(/!important/g) || []).length;
 const sel = {}; css.replace(/([^{}]+)\{/g, (m, s) => { s.split(',').map(x => x.trim().replace(/\s+/g, ' ')).filter(x => x && !x.startsWith('@')).forEach(x => sel[x] = (sel[x] || 0) + 1); });
 const hard = (css.match(/\b(148|220)px/g) || []).length;
 console.log(`INFO 樣式 ${css.split('\n').length} 行、!important ${imp}、重複定義的選擇器 ${Object.values(sel).filter(n => n > 1).length}、寫死 148／220 ${hard} 處`);
+// v591 內容安全規則（CSP）：index.html 開頭那段 <script> 的雜湊要和 CSP 裡的一樣，否則 App 一打開就被擋
+{
+  const html = rd('index.html');
+  const m = /<script>([\s\S]*?)<\/script>/.exec(html), csp = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html);
+  if (!csp) err('index.html 沒有 Content-Security-Policy');
+  else if (m) {
+    const h = require('crypto').createHash('sha256').update(m[1], 'utf8').digest('base64');
+    if (!csp[1].includes(`'sha256-${h}'`)) err(`CSP 的雜湊和 index.html 開頭的 <script> 不一樣（應該是 sha256-${h}）`);
+    if ((html.match(/<script>/g) || []).length > 1) err('index.html 有一段以上的內嵌 <script>，CSP 只放了一個雜湊');
+  }
+  if (/ on[a-z]+=["']/.test(html.replace(/<!--[\s\S]*?-->/g, ''))) err('index.html 有 onclick 之類的內嵌事件（CSP 會擋）');
+}
 console.log('TOTAL', bad);

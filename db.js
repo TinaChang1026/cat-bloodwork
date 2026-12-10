@@ -52,7 +52,7 @@ function evTextFix(e) {
   if (e.type === 'treatment' && Array.isArray(e.tags) && e.tags.length === 1 && SPLIT_TAG[e.tags[0]]) { e.type = SPLIT_TAG[e.tags[0]]; Reflect.deleteProperty(e, 'tags'); ch = true; }
   const SYM_REN = { '食慾差': '食慾下降', '精神差': '精神不佳', '躲起來': '躲藏', '走路異常': '步態異常' };
   if (e.type === 'symptom' && Array.isArray(e.tags) && e.tags.some(t => SYM_REN[t])) { e.tags = [...new Set(e.tags.map(t => SYM_REN[t] || t))]; ch = true; }
-  // v320 看診的「看診醫院／事由」分成兩格：舊紀錄的標題「成功動物醫院 門診」拆成看診醫院＋事由
+  // v320 看診的「看診醫院／事由」分成兩格：舊紀錄的標題「星光動物醫院 門診」拆成看診醫院＋事由
   if (e.type === 'visit' && e.clinic == null && e.title) {
     const m = String(e.title).trim().match(VISIT_CLINIC_RE);
     if (m) { e.clinic = m[1].trim(); e.title = m[2].trim(); ch = true; }
@@ -169,7 +169,10 @@ async function deleteEvent(id, opt = {}) {
     media.forEach(p => t.objectStore('photos').delete(p.id));
     if (te) t.objectStore('trash').put(te);
   });
-  if (ev?.care) await careUndo(ev).catch(() => {});
+  if (ev?.care) {
+    const ent = await careUndo(ev).catch(() => null);
+    if (te && ent && ent.date) { te.extra = { ...(te.extra || {}), careLog: ent }; await tx('trash', 'readwrite', t => t.objectStore('trash').put(te)); }   // v591 從最近刪除拿回來時，把那次完成加回去
+  }
 }
 async function deleteSupply(id, opt = {}) {
   const s = await dbGet('supplies', id);
@@ -216,6 +219,7 @@ async function restoreTrash(tid) {
     (fr.photos || []).forEach(p => t.objectStore('photos').put(p));
     t.objectStore('trash').delete(tid);
   });
+  if (fr.kind === 'event' && fr.data && fr.data.care) await careRedo(fr.data, fr.extra?.careLog).catch(() => {});
   return true;
 }
 // 超過 30 天的自動永久刪除（打開 app 時）
@@ -241,6 +245,22 @@ async function careUndo(ev) {
   if (back) s.lastDone = prev;
   await dbPut('supplies', s);
   if (back && typeof toast === 'function') setTimeout(() => toast(`定期事項「${s.name}」的上次完成日期已改回 ${prev}`), 400);
+  return ent;
+}
+// v591 建議 12：定期事項完成的紀錄從最近刪除拿回來時，完成紀錄與上次完成日期也加回去（careUndo 的反向）
+async function careRedo(ev, ent) {
+  const s = ev && ev.care ? await dbGet('supplies', ev.care) : null;
+  if (!s) return;
+  s.log = Array.isArray(s.log) ? s.log.slice() : [];
+  const i = s.log.findIndex(x => x.date === ev.date && Array.isArray(x.evIds) && x.evIds.length);
+  if (i >= 0) { if (!s.log[i].evIds.includes(ev.id)) s.log[i] = { ...s.log[i], evIds: [...s.log[i].evIds, ev.id] }; }
+  else {
+    s.log.push({ ...(ent && ent.date === ev.date ? ent : { date: ev.date }), evIds: [ev.id] });
+    s.log.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    s.history = [...(s.history || []), ev.date];
+  }
+  if (ev.date && (!s.lastDone || ev.date > s.lastDone)) s.lastDone = ev.date;
+  await dbPut('supplies', s);
 }
 // 儲存紀錄與照片／影片的增減（同一個交易，避免只存一半）
 async function saveEventMedia(e, st, st2) {

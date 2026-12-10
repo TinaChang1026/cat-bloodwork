@@ -1,4 +1,5 @@
-"""全 app 每個日期格（v574）：自己一列＝這一列只有這個日期格（旁邊有別的格子、清除、停止等按鈕都不算），自己一列一定要有星期幾、並排的不能有星期、文字不能超出格子。BAD 0 才算通過"""
+"""全 app 每個日期格（v591 起用寬度判斷，使用者：格子長度超過畫面一半的日期都加上星期幾）：格子寬度超過畫面一半一定要有星期幾、不到一半不能有星期、文字不能超出格子。BAD 0 才算通過。
+（v574 的舊規則是「自己一列」，結果欄位「單獨」現在代表「寬度超過一半」）"""
 import time
 from playwright.sync_api import sync_playwright
 import os
@@ -6,7 +7,7 @@ T = os.path.dirname(os.path.abspath(__file__))
 src = open(T + '/align.py').read()
 PAGES = eval(src.split('PAGES = ', 1)[1].split('\nOPEN', 1)[0])
 sheets = eval(open(T + '/scan475.py').read().split('SHEETS = ', 1)[1].split('\n]\n', 1)[0] + '\n]')
-JS = r"""() => { const alone = inp => { const r = inp.getBoundingClientRect(); const root = inp.closest('form, .sheet, #app') || document;
+JS = r"""() => { const alone = inp => inp.getBoundingClientRect().width > document.documentElement.clientWidth / 2; const alone0 = inp => { const r = inp.getBoundingClientRect(); const root = inp.closest('form, .sheet, #app') || document;
   return ![...root.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea, button, a')].some(o => { if (o === inp || w0(o)) return false; const q = o.getBoundingClientRect();
     const ov = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top); return ov > Math.min(r.height, q.height) / 2 && (q.right <= r.left + 1 || q.left >= r.right - 1); }); };
   const w0 = o => { const q = o.getBoundingClientRect(); return !q.width || !q.height; };
@@ -26,8 +27,8 @@ with sync_playwright() as p:
         for lab, t, alone, wd, ov, fs in pg.evaluate(JS):
             wk = '（' in t
             flag = ''
-            if wk and not alone: flag = '  <<< 並排卻有星期'; bad += 1
-            if alone and t[:2]=='20' and not wk: flag = '  <<< 自己一列卻沒有星期'; bad += 1
+            if wk and not alone: flag = '  <<< 不到畫面一半卻有星期'; bad += 1
+            if alone and t[:2]=='20' and not wk: flag = '  <<< 超過畫面一半卻沒有星期'; bad += 1
             if ov: flag += '  <<< 超出格子'; bad += 1
             print(f'{where[:34]:34} {lab:10} {t:18} 單獨={alone} 寬={wd} 字={fs}{flag}')
     for h in PAGES + ['#/rec?sec=daily', '#/rec?sec=docs']:

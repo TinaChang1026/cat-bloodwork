@@ -2,6 +2,8 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
+<!-- v591 內容安全規則（CSP）：只允許 App 自己的程式、上面這段開頭程式（雜湊）與辨識用程式庫執行；改了 index.html 開頭那段內嵌程式要更新雜湊（tools/static.js 會檢查） -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Au0kajIaMKeW+SI5rq/CN3DviXgdS0TEjUGARptPZF0=' 'wasm-unsafe-eval' 'unsafe-eval' https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' blob: data: https://cdn.jsdelivr.net https://tessdata.projectnaptha.com https://paddle-model-ecology.bj.bcebos.com https://api.dropboxapi.com https://content.dropboxapi.com; img-src 'self' blob: data:; media-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; manifest-src 'self' data: blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>貓咪日記</title>
 <!-- v181：樣式表還沒載入前就先用系統的深淺色畫底色，打開 app 時不會先閃一下白色再變深色 -->

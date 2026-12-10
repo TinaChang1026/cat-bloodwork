@@ -184,7 +184,7 @@ async function dbxUploadPending(s, onProg) {
       await dbxUpload(`/files/${p.id}.json`, JSON.stringify({ id: p.id, reportId: p.reportId, kind: p.kind, name: p.name || '', ...photoMeta(p), type: p.blob.type || 'application/octet-stream', raw: true,
         previews: p.previews ? await Promise.all(p.previews.map(blobToDataURL)) : undefined }));
     } else await dbxUpload(`/files/${p.id}.json`, JSON.stringify(await photoToJSON(p)));
-    } catch (e) { if (!/讀不出來|NotReadable|NotFound/i.test((e && (e.message || e.name)) || '')) throw e; logIssue('backup', `附件讀不出來，已略過：${p.name || p.id}`, e.message || ''); continue; }
+    } catch (e) { if (!/讀不出來|NotReadable|NotFound/i.test((e && (e.message || e.name)) || '')) throw e; logIssue('backup', `附件讀不出來，已略過：${attLabel(p, i)}`, e.message || ''); continue; }
     [...uploaded].forEach(x => { if (x === p.id || x.startsWith(p.id + '@')) uploaded.delete(x); });
     uploaded.add(dbxSig(p));
     await dbxSave({ uploaded: [...uploaded] });

@@ -48,7 +48,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
         <label class="check" style="margin:0;flex:none"><input type="checkbox" name="ongoing" ${e.isRange && !e.endDate ? 'checked' : ''}> 還在持續</label></div></div></div>
     <label class="field" id="wf"><span>體重（kg）</span><input name="value" inputmode="decimal" value="${e.value ?? ''}"></label>
     <div id="vdocw" class="vcd" hidden><label class="field"><span>看診醫院</span><input name="vclinic" data-hist="clinic" autocomplete="off" placeholder="例如：○○動物醫院"></label>
-      <label class="field"><span>看診醫師</span><input name="vdoc" data-hist="doctor" autocomplete="off" placeholder="例如：王醫師"></label></div>
+      <label class="field"><span>看診醫師</span><input name="vdoc" data-hist="doctor" autocomplete="off" placeholder="例如：林醫師"></label></div>
     <label class="field"><span id="tlabel">標題</span><input name="title" data-hist="reason" value="${esc(e.title)}"></label>
     <div id="nhome" hidden></div>
     </div>
@@ -901,7 +901,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       }
     }
     const mode = blood() ? 'blood' : 'zh';
-    let found = [], exFound = [], dateFound = null, failed = [], srcEngine = '', errs = [], toPcr = false, vids = 0;
+    let found = [], exFound = [], dateFound = null, failed = [], failedLog = [], srcEngine = '', errs = [], toPcr = false, vids = 0;
     const lowMem = low;
     keepAwake(true);
     if (!id) { progMsg('保存草稿…'); pending = { files: files.map(f => ({ blob: new Blob([f], { type: f.type || '' }), name: f.name || '', type: f.type || '' })), auto, tries }; await saveNow(); }
@@ -949,7 +949,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
             if (pr.date) { setDate(pr.date, true); foundDate = true; }   // 讀到日期馬上填，中途被中斷也不會遺失
           }
         } catch (err) {
-          console.error(err); failed.push(`${f.name || '照片'}（${err.message}）`);
+          console.error(err); failed.push(`${f.name || '照片'}（${err.message}）`); failedLog.push(`${attLabel({ kind: /pdf/i.test(f.type || '') ? 'pdf' : /^video/.test(f.type || '') ? 'video' : 'image' }, fi)}（${err.message}）`);   // v591 錯誤紀錄不寫檔名
         }
         if (pending) { pending.files.shift(); if (!pending.files.length) pending = null; await saveNow(); }
       }
@@ -967,7 +967,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     if (failed.length) msg += `<div class="w">失敗：${failed.map(esc).join('、')}。可以再選一次重新辨識。</div>`;
     if (toPcr && $('select[name=kind]').value !== 'auto') { $('select[name=kind]').value = 'pcr'; onKind(); msg += `<div>內容像${repKind({ kind: 'pcr' }).label}檢驗，類型已改成「${repKind({ kind: 'pcr' }).label}」，如有錯誤，可於上方修改。</div>`; }
     const fellBack = srcEngine === 'tess' && ocrEngine !== 'tess';
-    if (failed.length || errs.length) logIssue('ocr', failed.length ? `辨識失敗：${failed.join('、')}` : '快速辨識引擎沒有成功，改用舊版', [...new Set(errs)].join('\n'));
+    if (failed.length || errs.length) logIssue('ocr', failed.length ? `辨識失敗：${failedLog.join('、')}` : '快速辨識引擎沒有成功，改用舊版', [...new Set(errs)].join('\n'));
     if (errs.length && fellBack) msg += `<details class="ocrerr"><summary>快速辨識引擎沒有成功，已改用舊版（點開看詳細）</summary><div class="muted small">${[...new Set(errs)].map(esc).join('<br>')}</div><div class="muted small">回報問題時請截圖這段。</div></details>`;
     if (fellBack || srcEngine === 'tess') { partialOcr = true; found.forEach(k => addReview(k, { type: 'check' })); }
     setStatus(msg);
@@ -1184,6 +1184,10 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       r.ranges[row.dataset.key] = [numOrNull($('.lo', row).value.trim()), numOrNull($('.hi', row).value.trim())];
       if (row.dataset.unit) units[row.dataset.key] = row.dataset.unit;
     });
+    {   // v591 建議 10：下限比上限大時先問要不要對調
+      const sw = Object.keys(r.ranges).filter(k => { const [lo, hi] = r.ranges[k]; return lo != null && hi != null && lo > hi; });
+      if (sw.length && await askConfirm(`${sw.map(k => (items.find(i => i.key === k) || {}).abbr || k).join('、')} 的下限比上限大，要對調嗎？`, { ok: '對調', cancel: '不用' })) sw.forEach(k => { r.ranges[k] = [r.ranges[k][1], r.ranges[k][0]]; const row = $(`.irow[data-key="${CSS.escape(k)}"]`); if (row) { $('.lo', row).value = fmtNum(r.ranges[k][0]); $('.hi', row).value = fmtNum(r.ranges[k][1]); } });
+    }
     if (Object.keys(units).length) r.units = units; else delete r.units;   // 新欄位：只有單位和平常不同時才存
     r.extras = extras.map(x => ({ name: x.name.trim(), result: String(x.result || '').trim(), detail: String(x.detail || '').trim() })).filter(x => x.name);
     const hasFile = added.length || oldPhotos.length > removed.size;

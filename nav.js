@@ -76,7 +76,7 @@ async function viewRecords(q) {
 const MED_EV = ['visit'];
 const MED_LIST = { visits: { t: 'visit', name: '看診紀錄', empty: '按右下角「＋ 新增看診紀錄」記下醫院與診斷；檢查報告在看診紀錄裡新增' },
 };
-// v528 看診紀錄的醫院與原因（篩選用）：舊資料醫院可能寫在標題前面（「成功動物醫院 門診」）
+// v528 看診紀錄的醫院與原因（篩選用）：舊資料醫院可能寫在標題前面（「星光動物醫院 門診」）
 const visitClinicOf = e => e.type !== 'visit' ? String(e.clinic || '').trim() : String(e.clinic || '').trim() || (String(e.title || '').trim().match(/^(\S*?(醫院|診所|醫療中心))(\s|$)/) || [])[1] || '';
 const visitReasonOf = e => {
   if (e.type === 'vaccine') return '疫苗';

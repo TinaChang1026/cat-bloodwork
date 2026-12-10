@@ -95,6 +95,9 @@ async function pdCommit() {   // 草稿寫入資料庫（設定頁與 v463 編�
   return p;
 }
 async function pdSave() {
+  // v591 建議 10：參考範圍的下限比上限大時先問要不要對調
+  const its = PD && PD.kv && Array.isArray(PD.kv.items) ? PD.kv.items : null, sw = its ? its.filter(i => i && i.lo != null && i.hi != null && +i.lo > +i.hi) : [];
+  if (sw.length && await askConfirm(`${sw.map(i => i.abbr || i.name).join('、')} 的下限比上限大，要對調嗎？`, { ok: '對調', cancel: '不用' })) PD.kv.items = its.map(i => sw.includes(i) ? { ...i, lo: i.hi, hi: i.lo } : i);
   const p = await pdCommit(); if (!p) return;
   toast('已儲存');
   location.hash = backTo(p.back);
@@ -576,7 +579,7 @@ async function viewRangeSettings(q) {
 
 const blobToDataURL = b => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = fr.onabort = () => rej(fr.error || new Error('附件讀不出來')); fr.readAsDataURL(b); });   // v588 讀不出來的附件不能讓備份一直卡住
 // v588 一個附件壞掉只略過那一個（記到錯誤紀錄），其他照常備份
-const photoToJSONSafe = p => photoToJSON(p).catch(e => { logIssue('backup', `附件讀不出來，已略過：${p.name || p.id}`, e && e.message || ''); return null; });
+const photoToJSONSafe = (p, i) => photoToJSON(p).catch(e => { logIssue('backup', `附件讀不出來，已略過：${attLabel(p, typeof i === 'number' ? i : null)}`, e && e.message || ''); return null; });
 const dataURLToBlob = async u => (await fetch(u)).blob();
 // 備份資料：inlinePhotos = true 時把報告照片一起放進檔案（手動匯出用）；false 時只放照片清單（Dropbox 照片另外上傳）
 // 附件的排列順序（v58）與編輯版本（v73）也要備份
@@ -614,7 +617,7 @@ async function buildBackupBlob(onProgress = () => {}) {
   let parts = [], wrote = 0;
   for (let i = 0; i < photos.length; i++) {
     onProgress(i + 1, photos.length);
-    const pj = await photoToJSONSafe(photos[i]); if (!pj) continue;
+    const pj = await photoToJSONSafe(photos[i], i); if (!pj) continue;
     parts.push((wrote++ ? ',' : '') + JSON.stringify(pj));
     if (parts.length >= 3) { blob = new Blob([blob, ...parts]); parts = []; }
   }
