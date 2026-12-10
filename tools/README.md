@@ -34,6 +34,6 @@ App 不會載入這個資料夾（沒有列在 `index.html`、`sw.js`），裡�
 
 ## v589 安全網（上線前檢查清單，見 CLAUDE.md）
 - `node tools/static.js`：不用瀏覽器。index.html 載入的 .js、sw.js ASSETS、CLAUDE.md 架構表三份一致；icons.js 最先、app.js 最後；預覽檔沒被 App 載入；兩個檔案定義同一個全域名稱；CSS 用了沒定義的變數。另外印出樣式統計（行數、!important、重複選擇器、寫死的 148／220）。TOTAL 0 才算過。
-- `python3 tools/shots.py base|cmp`：全部頁面（align.py PAGES，分類展開）＋全部面板（scan475.py SHEETS），淺色＋深色全頁截圖。base 存基準、cmp 截新圖逐像素比。時間固定在 2026-12-10 10:00、亂數固定，動畫關掉，同一版本比兩次是 DIFF 0。整理程式時 DIFF 0 才算畫面沒變。
+- `python3 tools/shots.py base|cmp`（改版號後設定頁、診斷頁的版本號一定不同，這兩張不算）：全部頁面（align.py PAGES，分類展開）＋全部面板（scan475.py SHEETS），淺色＋深色全頁截圖。base 存基準、cmp 截新圖逐像素比。時間固定在 2026-12-10 10:00、亂數固定，動畫關掉，同一版本比兩次是 DIFF 0。整理程式時 DIFF 0 才算畫面沒變。
 - `python3 tools/data.py`：A 被改過的備份檔（validateBackup 擋掉含程式碼的 id；所有文字欄位塞入程式碼掃全部頁面與面板）、B Dropbox 模擬（同時兩個備份只上傳一次、壞附件略過、沒有貓咪不上傳、新手機第一次備份先另存且不蓋掉月備份）、C 體重連按兩次只存一筆、D 很長的名稱不撐出畫面、空白資料沒有錯誤、3000 筆紀錄主要頁面 3 秒內畫完。TOTAL 0 才算過（用 v587 跑會抓到 6 個）。
 - **W=320**：所有 Playwright 檢查程式都認得環境變數 `W`（寬度，高度照 iPhone 13），例如 `W=320 python3 tools/align.py light`。
