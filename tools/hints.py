@@ -33,7 +33,7 @@ OPEN = "document.querySelectorAll('#app details').forEach(d=>d.open=true)"
 seen = {}
 with sync_playwright() as p:
     b = p.chromium.launch(**LAUNCH)
-    c = b.new_context(**p.devices['iPhone 13'], service_workers='block'); pg = c.new_page()
+    c = b.new_context(**(lambda d: {**d, 'viewport': {'width': int(__import__('os').environ['W']), 'height': d['viewport']['height']}} if __import__('os').environ.get('W') else d)(p.devices['iPhone 13']), service_workers='block'); pg = c.new_page()
     pg.goto(BASE + '/demo.html?pv=0#/'); time.sleep(2.5)
     for h in PAGES:
         pg.evaluate("document.querySelectorAll('.sheet-ov').forEach(x=>x.remove())")

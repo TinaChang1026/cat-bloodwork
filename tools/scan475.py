@@ -63,7 +63,7 @@ PAGES = [('新增物品', '#/supply/new', "document.querySelectorAll('details').
          ('編輯定期事項', '#/supply/c1x/edit', "document.querySelectorAll('details').forEach(d=>d.open=true)")]
 with sync_playwright() as p:
     b = p.chromium.launch(**LAUNCH)
-    c = b.new_context(**p.devices['iPhone 13'], service_workers='block')
+    c = b.new_context(**(lambda d: {**d, 'viewport': {'width': int(__import__('os').environ['W']), 'height': d['viewport']['height']}} if __import__('os').environ.get('W') else d)(p.devices['iPhone 13']), service_workers='block')
     pg = c.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)[:150]))
     pg.goto(BASE + '/demo.html?pv=0#/'); time.sleep(2.5)

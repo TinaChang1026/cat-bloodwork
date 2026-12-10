@@ -52,6 +52,7 @@
 | `restore.js` | 比對還原（Dropbox 還原與匯入資料共用）：`openRestore`、`rsBuild`、`rsApply` |
 | `dups.js` | 檢查重複（`#/dups`，設定頁「資料管理」）：用 core.js `dupReportWhy`／`dupEventWhy` 把重複的報告、紀錄、體重分組，勾選刪除 |
 | `hospital.js` | 匯入醫院匯出的 PDF（`#/import`）：檢驗紀錄依日期拆成報告、門診病歷變成看診紀錄＋體重；直接讀 PDF 文字層，不用 OCR |
+| `search.js` | 全 app 搜尋（v332，`#/search?q=&f=&c=&d=`）：只查這支手機的資料庫，附件只比對檔名。在 dups.js 之後、docs.js 之前載入 |
 | `docs.js` | 文件（v344）：紀錄 → 文件 `#/rec?sec=docs`、新增／查看編輯 `#/doc/new?cat=`、`#/doc/:id`；存成報告 kind `doc`（附件在 photos），`loadCat` 的 ctx.reports 不含文件（另有 ctx.docs），`gotoReport` 遇到文件轉到 `#/doc/:id`。在 search.js 之後載入 |
 | `brand.js` | App 圖示與名稱（v387）：第一次打開（沒有設定、手機上沒有貓咪資料）跳出「家裡是貓貓還是狗狗呢」選擇畫面 `openBrandSheet`，選圖示（貓貓／狗狗 `BRAND_ICONS`、自訂照片）與名稱（萌寵日記、貓咪日記、狗狗日記、自訂），存 localStorage `catlab-brand`（不備份）；`applyBrand` 改 title、apple-mobile-web-app-title、apple-touch-icon、manifest（data URL），並把選擇寫進網址 `?pet=&ic=&nm=`，主畫面 app 第一次打開時 `brandFromURL` 讀回來；app 裡顯示名稱用 `brandName()`。在 docs.js 之後、app.js 之前載入 |
 | `nav.js` | 導覽（v86）：紀錄頁 `viewRecords`（`#/rec?sec=reports|visits|daily|charts|weight&cat=`，v150 起：全部紀錄（預設）、日常紀錄、醫療紀錄＝報告｜看診（v213 只列看診）；v546 醫療只有一個列表（v547 分頁名稱改成「看診」）：看診下面縮排列出這次的檢查報告，沒有看診的報告單獨一列，sec=reports 沒有 view 時也到這裡、分析＝血檢｜體重）、就醫列表 `viewVisits`、日曆頁 `viewCalendarPage`（`#/cal?cat=`）；上方貓咪頭像列 `catStripHTML`，目前的貓存 localStorage `catlab-cur`／`catlab-cur1`（`curCatOf`、`rememberCat`）。在 restore.js 之後載入 |
@@ -132,6 +133,25 @@
 - 會寫很多資料、不能被打斷的流程用 `withTask` 包起來（v217）；值得記的失敗呼叫 `logIssue`（v225）；需要歷史清單的文字欄位加 `data-hist` 並在 `histVals` 加來源（v346）。
 - `APP_VER`（core.js）每次改版和 sw.js 的 `CACHE` 一起改。
 - 個資：使用者的報告照片、醫院 PDF、備份檔、證明照片只放暫存資料夾，絕不能放進專案或上傳；Dropbox App secret 絕不能放進專案；參考圖只用來描線或產生圖示，不存進專案。
+
+## 上線前檢查清單（2026/12/10 使用者同意：每次改版都做）
+
+工具說明見 `tools/README.md`。結果有一項不是 0 就不上線；有例外要逐一看截圖確認並寫進 CHANGELOG。
+
+**每次改版都做**
+1. `node tools/static.js`：三份檔案清單一致、沒有重複的全域名稱、沒有未定義的 CSS 變數（TOTAL 0）。
+2. 全 App 掃描（對齊、欄寬、清除、換行、列高、間距、細框、星期幾、閃畫面），淺色＋深色，全部 0。
+3. **320 寬也跑一次**：同一套掃描加環境變數 `W=320`。
+4. `python3 tools/data.py`：被改過的備份檔還原（資安）、Dropbox（新手機、同時兩個備份、壞附件、沒有貓咪不上傳）、連按兩次儲存只存一筆、很長的名稱、空白資料、3000 筆資料（TOTAL 0）。
+5. 改到的功能用示範資料跑一次完整流程。
+6. 整理程式（不該改變畫面）時：先 `tools/shots.py base` 存基準，改完 `tools/shots.py cmp`，DIFF 0 才算畫面沒變；有差異要逐張看、確認是刻意的才可以。
+7. 版本號（sw.js `CACHE`、core.js `APP_VER`）、CHANGELOG。
+
+**只有真機才能確認（每次回報都要列出來）**：鍵盤跳出時格子有沒有被擋、下拉選單文字置中、Dropbox 還原、照片辨識速度與準確度、從主畫面打開與更新版本。
+
+## 程式整理（2026/12/10 使用者同意照方案進行，由低風險到高風險，每一步掃描 0 才上線）
+
+0. 安全網（tools/static.js、shots.py、data.py、W=320）→ 1. 設計變數（淺色、深色各一份；補上未定義的變數；尺寸變數）→ 2. 樣式分層 → 3. 元件一個一個搬（同時刪掉沒用到的樣式）→ 4. 程式分層（先純搬移、共用 openSheet）→ 5. 拆大函式。不改成 ES 模組、不一次重寫。整理時畫面必須不變（shots.py DIFF 0），要改變外觀的一律先做預覽給使用者選。
 
 ## 版本紀錄
 

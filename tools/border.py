@@ -18,7 +18,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(**LAUNCH)
     total = 0
     for sc in ['light', 'dark']:
-        c = b.new_context(**p.devices['iPhone 13'], service_workers='block', color_scheme=sc); pg = c.new_page()
+        c = b.new_context(**(lambda d: {**d, 'viewport': {'width': int(__import__('os').environ['W']), 'height': d['viewport']['height']}} if __import__('os').environ.get('W') else d)(p.devices['iPhone 13']), service_workers='block', color_scheme=sc); pg = c.new_page()
         pg.goto(BASE + '/demo.html?pv=0#/'); time.sleep(2.5)
         for h in PAGES:
             pg.evaluate("window._formDirty=false;document.querySelectorAll('.sheet-ov').forEach(x=>x.remove());location.hash='#/settings/x'"); time.sleep(.15)
