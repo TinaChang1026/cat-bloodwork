@@ -776,7 +776,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const itemOf = k => items.find(i => i.key === k);
   const review = new Map();          // key → { type: 'conflict' | 'sug' | 'suspect' | 'check', ... }
   const foundKeys = new Set();
-  let pages = 0, srcName = '', dateNeedsCheck = false, partialOcr = false;
+  let pages = 0, srcName = '', dateNeedsCheck = false, partialOcr = false, failOcr = false;
   const RANK = { conflict: 5, unit: 4, sug: 3, suspect: 2, check: 1 };
   const addReview = (k, x) => {
     if (!rowOf(k)) return;
@@ -790,9 +790,10 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     $('#summary').hidden = !pages;
     $('#sEng').hidden = !/改用舊版/.test(srcName);
     // v213 改用舊版辨識、或內容像 PCR（讀不完整）：標成「部分辨識」黃色，不顯示成「完成」
-    $('#summary').classList.toggle('partial', partialOcr);
-    $('#summary .sumhead .ic')?.replaceWith(document.createRange().createContextualFragment(ic(partialOcr ? 'warn' : 'check')));
-    $('#sTitle').textContent = pages ? `${partialOcr ? '部分辨識，請逐項核對' : '辨識完成'} · ${srcName}${pages > 1 ? `（${pages} 次匯入）` : ''}` : '';
+    $('#summary').classList.toggle('partial', partialOcr || failOcr);
+    $('#summary .sumhead .ic')?.replaceWith(document.createRange().createContextualFragment(ic(partialOcr || failOcr ? 'warn' : 'check')));
+    // v593 自查：辨識全部失敗（例如沒有網路下載不到辨識元件）時原本寫「辨識完成 · OCR」，和下面的失敗訊息矛盾
+    $('#sTitle').textContent = failOcr ? '沒有辨識成功，檔案已附上' : pages ? `${partialOcr ? '部分辨識，請逐項核對' : '辨識完成'} · ${srcName}${pages > 1 ? `（${pages} 次匯入）` : ''}` : '';
     const list = [...review.entries()].filter(([k]) => rowOf(k));
     const anySug = list.some(([, x]) => x.type === 'sug' || x.type === 'conflict');
     $('#review').innerHTML = !list.length ? '' : `<div class="rvhead"><span>待核對 ${list.length} 項</span>${anySug ? '<button type="button" class="linkbtn" data-rvall>全部套用建議</button>' : ''}</div>
@@ -953,6 +954,13 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
             if (pr.date) { setDate(pr.date, true); foundDate = true; }   // 讀到日期馬上填，中途被中斷也不會遺失
           }
         } catch (err) {
+          // v593 自查：辨識失敗（例如沒有網路下載不到辨識元件）時檔案原本沒有附上，訊息卻寫「檔案已附上」→ 改成照樣附上原始檔案
+          if (!isVideoFile(f)) {
+            let att = null;
+            try { att = (await processFile(f, false, progMsg, mode, 'auto', low)).att; } catch {}
+            if (!att) att = { kind: isPdf(f) ? 'pdf' : /^image\//.test(f.type || '') ? 'image' : 'file', name: f.name || '', blob: new Blob([f], { type: f.type || '' }), previews: [] };
+            added.push({ id: uid(), ...att }); drawPhotos();
+          }
           console.error(err); failed.push(`${f.name || '照片'}（${err.message}）`); failedLog.push(`${attLabel({ kind: /pdf/i.test(f.type || '') ? 'pdf' : /^video/.test(f.type || '') ? 'video' : 'image' }, fi)}（${err.message}）`);   // v591 錯誤紀錄不寫檔名
         }
         if (pending) { pending.files.shift(); if (!pending.files.length) pending = null; await saveNow(); }
@@ -975,6 +983,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     if (errs.length && fellBack) msg += `<details class="ocrerr"><summary>快速辨識引擎沒有成功，已改用舊版（點開看詳細）</summary><div class="muted small">${[...new Set(errs)].map(esc).join('<br>')}</div><div class="muted small">回報問題時請截圖這段。</div></details>`;
     if (fellBack || srcEngine === 'tess') { partialOcr = true; found.forEach(k => addReview(k, { type: 'check' })); }
     setStatus(msg);
+    failOcr = !srcEngine && failed.length > 0 && !found.length && !exFound.length && !foundKeys.size;
     finishImport((srcEngine === 'tess' && ocrEngine !== 'tess' ? 'Tesseract（改用舊版）' : { p6s: 'PaddleOCR', p6t: 'PaddleOCR（快速）', tess: 'Tesseract' }[srcEngine] || 'OCR') + (low ? ' · 省記憶體模式' : ''), found.length);
   };
   // v568 選完檔案再問：自動辨識或僅儲存（只有影片時不能辨識，直接儲存）
