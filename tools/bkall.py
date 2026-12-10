@@ -12,7 +12,7 @@ PAGES = list(dict.fromkeys(PAGES))
 bad = 0
 with sync_playwright() as p:
     b = p.chromium.launch(**LAUNCH)
-    c = b.new_context(**p.devices['iPhone 13'], service_workers='block'); pg = c.new_page()
+    c = b.new_context(**(lambda d: {**d, 'viewport': {'width': int(__import__('os').environ['W']), 'height': d['viewport']['height']}} if __import__('os').environ.get('W') else d)(p.devices['iPhone 13']), service_workers='block'); pg = c.new_page()
     pg.on('dialog', lambda d: d.accept())
     for h in PAGES:
         pg.goto(BASE + '/demo.html?pv=0' + h); time.sleep(1.8)

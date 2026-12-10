@@ -77,7 +77,7 @@ OPEN += ";document.querySelector('#hdact.hdtune:not(.emon)')?.click()" if __impo
 SHEETS = [l.split(', ', 1) for l in []]
 with sync_playwright() as p:
     b = p.chromium.launch(**LAUNCH)
-    c = b.new_context(**p.devices['iPhone 13'], service_workers='block', color_scheme=SCHEME); pg = c.new_page(); errs = []
+    c = b.new_context(**(lambda d: {**d, 'viewport': {'width': int(__import__('os').environ['W']), 'height': d['viewport']['height']}} if __import__('os').environ.get('W') else d)(p.devices['iPhone 13']), service_workers='block', color_scheme=SCHEME); pg = c.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)[:150]))
     pg.goto(BASE + '/demo.html?pv=0#/'); time.sleep(2.5)
     total = 0

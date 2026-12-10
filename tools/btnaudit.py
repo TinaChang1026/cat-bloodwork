@@ -57,7 +57,7 @@ with sync_playwright() as p:
     navdone = False
     jobs = [('page', h, None) for h in PAGES[:LIMIT]] + [('sheet', n, js) for n, js in SHEETS[:LIMIT]]
     for kind, name, js in jobs:
-        c = b.new_context(**p.devices['iPhone 13'], service_workers='block'); pg = c.new_page()
+        c = b.new_context(**(lambda d: {**d, 'viewport': {'width': int(__import__('os').environ['W']), 'height': d['viewport']['height']}} if __import__('os').environ.get('W') else d)(p.devices['iPhone 13']), service_workers='block'); pg = c.new_page()
         st = {'err': [], 'dlg': [], 'fc': 0}
         pg.on('pageerror', lambda e: st['err'].append('pageerror ' + str(e)[:160]))
         pg.on('console', lambda m: m.type == 'error' and 'Failed to load resource' not in m.text and st['err'].append('console ' + m.text[:160]))

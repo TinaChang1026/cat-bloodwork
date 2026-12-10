@@ -50,7 +50,7 @@ OPEN = "document.querySelectorAll('#app details').forEach(d=>d.open=true); docum
 OPEN += ";document.querySelector('#hdact.hdtune:not(.emon)')?.click()" if __import__('os').environ.get('TUNE') else ''   # v531 TUNE=1：右上角編輯模式打開後再檢查一次
 with sync_playwright() as p:
     b = p.chromium.launch(**LAUNCH)
-    c = b.new_context(**p.devices['iPhone 13'], service_workers='block', color_scheme=SCHEME); pg = c.new_page(); errs = []
+    c = b.new_context(**(lambda d: {**d, 'viewport': {'width': int(__import__('os').environ['W']), 'height': d['viewport']['height']}} if __import__('os').environ.get('W') else d)(p.devices['iPhone 13']), service_workers='block', color_scheme=SCHEME); pg = c.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)[:150]))
     pg.goto(BASE + '/demo.html?pv=0#/'); time.sleep(2.5)
     total = 0
