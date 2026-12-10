@@ -122,18 +122,21 @@ function markDirty() {
   _dbxTimer = setTimeout(() => dbxAutoBackup().catch(() => {}), 15000);
 }
 async function dbxAutoBackup(force = false) {
-  const s = await dbxState();
-  if (!s.refresh || _dbxBusy || !navigator.onLine) return false;
-  const changed = +localStorage.getItem('catlab-changed') || 0;
-  if (!force && s.lastBackupAt && changed <= s.lastBackupAt) return false;
-  // 安全機制：手機上還沒有任何貓咪資料（例如新手機）時不上傳，避免空資料蓋掉 Dropbox 上的備份
-  if (!(await dbAll('cats')).length) return false;
-  _dbxBusy = true;
+  if (_dbxBusy) return false;
+  _dbxBusy = true;   // v588 先佔住，兩個觸發同時進來時只跑一次
+  let s;
+  try {
+    s = await dbxState();
+    const changed = +localStorage.getItem('catlab-changed') || 0;
+    // 安全機制：手機上還沒有任何貓咪資料（例如新手機）時不上傳，避免空資料蓋掉 Dropbox 上的備份
+    if (!s.refresh || !navigator.onLine || (!force && s.lastBackupAt && changed <= s.lastBackupAt) || !(await dbAll('cats')).length) { _dbxBusy = false; return false; }
+  } catch (e) { _dbxBusy = false; throw e; }
   const started = Date.now();
   try {
     const name = `/data/backup-${today()}.json`;
     // 安全機制：同一天的備份會被覆蓋；資料比上次備份少很多（例如不小心刪掉）時，先把今天原本的備份另存一份
     const counts = await dbxCounts(), drops = dbxDrops(s.lastCounts, counts);
+    if (!s.lastCounts) await dbxCall('/files/copy_v2', { from_path: name, to_path: `/data/safe-${today()}-first.json`, autorename: true }).catch(() => {});   // v588 這支手機第一次備份：今天已經有別的手機的備份時，先另存一份
     if (drops.length && s.lastBackupFile === name) {
       const d = new Date(), p2 = n => String(n).padStart(2, '0');
       const safe = `/data/safe-${today()}-${p2(d.getHours())}${p2(d.getMinutes())}.json`;
@@ -145,7 +148,12 @@ async function dbxAutoBackup(force = false) {
     await dbxUpload(name, json);
     // 每個月第一次備份另存一份長期保留
     const month = today().slice(0, 7);
-    if (s.monthFile !== month) { await dbxUpload(`/data/month-${month}.json`, json); await dbxSave({ monthFile: month }); }
+    if (s.monthFile !== month) {
+      // v588 這支手機第一次備份、這個月已經有月備份（別的手機傳的）時不覆蓋
+      const had = !s.monthFile && (await dbxList('/data').catch(() => [])).some(f => f.name === `month-${month}.json`);
+      if (!had) await dbxUpload(`/data/month-${month}.json`, json);
+      await dbxSave({ monthFile: month });
+    }
     await dbxUploadPending(s, (i, n) => dbxProgress(`備份中：上傳照片與附件 ${i} / ${n}（第一次需要較長時間；中斷後可再次點選「立即備份」繼續上傳）`));
     // 每天的保留 30 份、每月的 12 份、少很多時另存的 10 份
     dbxProgress('備份中：整理舊的備份…');
@@ -169,12 +177,14 @@ async function dbxUploadPending(s, onProg) {
   const todo = (await dbAll('photos')).filter(p => !dbxDone(uploaded, p));
   for (const [i, p] of todo.entries()) {
     onProg(i + 1, todo.length);
+    try {   // v588 一個附件讀不出來只略過那一個（記到錯誤紀錄），其他照常上傳
     if (p.kind && p.kind !== 'image') {
       // 影片、PDF、文件：原檔直接上傳（不轉成文字，省記憶體也省空間），另存一個說明檔（含縮圖）
       await dbxUpload(`/files/${p.id}.bin`, p.blob);
       await dbxUpload(`/files/${p.id}.json`, JSON.stringify({ id: p.id, reportId: p.reportId, kind: p.kind, name: p.name || '', ...photoMeta(p), type: p.blob.type || 'application/octet-stream', raw: true,
         previews: p.previews ? await Promise.all(p.previews.map(blobToDataURL)) : undefined }));
     } else await dbxUpload(`/files/${p.id}.json`, JSON.stringify(await photoToJSON(p)));
+    } catch (e) { if (!/讀不出來|NotReadable|NotFound/i.test((e && (e.message || e.name)) || '')) throw e; logIssue('backup', `附件讀不出來，已略過：${p.name || p.id}`, e.message || ''); continue; }
     [...uploaded].forEach(x => { if (x === p.id || x.startsWith(p.id + '@')) uploaded.delete(x); });
     uploaded.add(dbxSig(p));
     await dbxSave({ uploaded: [...uploaded] });

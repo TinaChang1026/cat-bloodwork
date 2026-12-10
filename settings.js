@@ -574,7 +574,9 @@ async function viewRangeSettings(q) {
   };
 }
 
-const blobToDataURL = b => new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); });
+const blobToDataURL = b => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = fr.onabort = () => rej(fr.error || new Error('附件讀不出來')); fr.readAsDataURL(b); });   // v588 讀不出來的附件不能讓備份一直卡住
+// v588 一個附件壞掉只略過那一個（記到錯誤紀錄），其他照常備份
+const photoToJSONSafe = p => photoToJSON(p).catch(e => { logIssue('backup', `附件讀不出來，已略過：${p.name || p.id}`, e && e.message || ''); return null; });
 const dataURLToBlob = async u => (await fetch(u)).blob();
 // 備份資料：inlinePhotos = true 時把報告照片一起放進檔案（手動匯出用）；false 時只放照片清單（Dropbox 照片另外上傳）
 // 附件的排列順序（v58）與編輯版本（v73）也要備份
@@ -593,13 +595,14 @@ async function buildBackupData(inlinePhotos = true) {
     supBrandLow: await dbGet('kv', 'supBrandLow').catch(() => null), supLowDef: await dbGet('kv', 'supLowDef').catch(() => null),
     carePresets: await dbGet('kv', 'carePresets').catch(() => null), evTypes: await dbGet('kv', 'evTypes').catch(() => null), icFav: await dbGet('kv', 'icFav').catch(() => null), logOpts: await dbGet('kv', 'logOpts').catch(() => null),
     homeCfg: await dbGet('kv', 'homeCfg').catch(() => null), calCfg: await dbGet('kv', 'calCfg').catch(() => null), careView: await dbGet('kv', 'careView').catch(() => null), supPrefs: await dbGet('kv', 'supPrefs').catch(() => null) };
-  const withPhoto = list => Promise.all(list.map(async o => ({ ...o, ...('photo' in o ? { photo: o.photo ? await blobToDataURL(o.photo) : null } : {}),
-    ...(o.photoSrc instanceof Blob ? { photoSrc: await blobToDataURL(o.photoSrc) } : { photoSrc: undefined }),
-    ...(o.pedPhoto instanceof Blob ? { pedPhoto: await blobToDataURL(o.pedPhoto) } : { pedPhoto: undefined }) })));
+  const b2u = b => blobToDataURL(b).catch(() => null);   // v588 照片壞掉時這張不備份，其他照常
+  const withPhoto = list => Promise.all(list.map(async o => ({ ...o, ...('photo' in o ? { photo: o.photo ? await b2u(o.photo) : null } : {}),
+    ...(o.photoSrc instanceof Blob ? { photoSrc: await b2u(o.photoSrc) } : { photoSrc: undefined }),
+    ...(o.pedPhoto instanceof Blob ? { pedPhoto: await b2u(o.pedPhoto) } : { pedPhoto: undefined }) })));
   const [cats, supplies] = await Promise.all([withPhoto(cats0), withPhoto(supplies0)]);
   return {
     app: 'catlab', version: 3, exportedAt: new Date().toISOString(), cats, reports, events, supplies, items: items || null, supCatLow: supCatLow || undefined, settings,
-    photos: inlinePhotos ? await Promise.all(photos.map(photoToJSON)) : photos.map(p => ({ id: p.id, reportId: p.reportId, ...photoMeta(p) })),
+    photos: inlinePhotos ? (await Promise.all(photos.map(photoToJSONSafe))).filter(Boolean) : photos.map(p => ({ id: p.id, reportId: p.reportId, ...photoMeta(p) })),
   };
 }
 // 手動匯出：照片一張一張轉成文字接進檔案，每幾張就併進 Blob 釋放記憶體，
@@ -608,10 +611,11 @@ async function buildBackupBlob(onProgress = () => {}) {
   const { photos: _refs, ...rest } = await buildBackupData(false);
   const photos = await dbAll('photos');
   let blob = new Blob([JSON.stringify(rest).slice(0, -1) + ',"photos":[']);
-  let parts = [];
+  let parts = [], wrote = 0;
   for (let i = 0; i < photos.length; i++) {
     onProgress(i + 1, photos.length);
-    parts.push((i ? ',' : '') + JSON.stringify(await photoToJSON(photos[i])));
+    const pj = await photoToJSONSafe(photos[i]); if (!pj) continue;
+    parts.push((wrote++ ? ',' : '') + JSON.stringify(pj));
     if (parts.length >= 3) { blob = new Blob([blob, ...parts]); parts = []; }
   }
   return new Blob([blob, ...parts, ']}'], { type: 'application/json' });
@@ -641,7 +645,7 @@ function validateBackup(data, existingCatIds = new Set()) {
   const isDate = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
   const cats = keep(data.cats, c => c && typeof c.id === 'string' && typeof c.name === 'string', '貓咪');
   const catIds = new Set([...existingCatIds, ...cats.map(c => c.id)]);
-  const reports = keep(data.reports, r => r && typeof r.id === 'string' && isDate(r.date) && catIds.has(r.catId)
+  const reports = keep(data.reports, r => r && typeof r.id === 'string' && (isDate(r.date) || (r.kind === 'doc' && !r.date)) && catIds.has(r.catId)   /* v588 沒有日期的文件也要還原 */
     && (r.values == null || typeof r.values === 'object') && (r.extras == null || Array.isArray(r.extras)), '報告');
   const events = keep(data.events, e => e && typeof e.id === 'string' && isDate(e.date) && catIds.has(e.catId), '紀錄');
   const supplies = keep(data.supplies, x => x && typeof x.id === 'string' && typeof x.name === 'string', '品項');

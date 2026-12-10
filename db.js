@@ -27,7 +27,8 @@ async function tx(stores, mode, fn, opts = {}) {
   const d = await db();
   const t = d.transaction(stores, mode);
   const done = new Promise((res, rej) => { t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); });
-  const out = fn(t);
+  let out;
+  try { out = fn(t); } catch (e) { done.catch(() => {}); try { t.abort(); } catch (_) {} throw e; }   // v588 寫到一半出錯整個不寫
   const val = out instanceof IDBRequest
     ? await new Promise((res, rej) => { out.onsuccess = () => res(out.result); out.onerror = () => rej(out.error); })
     : out;
@@ -184,11 +185,13 @@ async function catDeps(id) {
 async function deleteCat(id, opt = {}) {
   const c = await dbGet('cats', id), { reports, events, photos } = await catDeps(id);
   const te = !opt.purge && c ? await trashEntry('cat', c, photos, { reports, events }) : null;
+  // v588 共用的紀錄（其他貓咪也看得到）不跟著刪：改記在還在的第一隻貓
+  const other = (await dbAll('cats')).find(x => x.id !== id), keep = other ? events.filter(e => e.shared) : [], keepIds = new Set(keep.map(e => e.id));
   await tx(['cats', 'reports', 'events', 'photos', 'trash'], 'readwrite', t => {
     t.objectStore('cats').delete(id);
     reports.forEach(r => t.objectStore('reports').delete(r.id));
-    events.forEach(e => t.objectStore('events').delete(e.id));
-    photos.forEach(p => t.objectStore('photos').delete(p.id));
+    events.forEach(e => keepIds.has(e.id) ? t.objectStore('events').put({ ...e, catId: other.id }) : t.objectStore('events').delete(e.id));
+    photos.forEach(p => { if (!keepIds.has(p.reportId)) t.objectStore('photos').delete(p.id); });
     if (te) t.objectStore('trash').put(te);
   });
 }
