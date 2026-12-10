@@ -3,7 +3,7 @@
 
 // 「管理」頁裡的日期一律顯示成 2026/12/04（使用者指定，v117；其他頁仍用 fmtDate 的年月日）
 const sDate = d => { const m = String(d || '').match(/^(\d{4})-(\d{1,2})-(\d{1,2})(.*)$/);
-  return m ? `${m[1]}/${m[2].padStart(2, '0')}/${m[3].padStart(2, '0')}${m[4]}` : fmtDate(d); };
+  return m ? `${m[1]}/${m[2].padStart(2, '0')}/${m[3].padStart(2, '0')}${esc(m[4])}` : fmtDate(d); };   // v588 esc
 // 日期欄位的顯示（2026/12/04）改由 core.js dateFace 全 app 共用（v568）
 
 // v147 類別可自己編輯（名稱、圖案、預設單位、順序、新增、刪除），存在 kv supCats（完整清單、依順序）；沒改過就用內建的 BASE_CATS
@@ -568,7 +568,7 @@ function supplyStatus(s) {
   if (s.expiry && !usedUp) {
     const d = daysBetween(t, s.expiry), bl = batchesOf(s);
     // 分好幾批時，只有最早那批快到期：註明是幾份
-    const part = bl.length > 1 ? `（${fmtNum(bl.filter(b => b.expiry === s.expiry).reduce((n, b) => n + b.qty, 0))} ${s.unit || supplyCat(s.cat).unit}）` : '';
+    const part = bl.length > 1 ? `（${fmtNum(bl.filter(b => b.expiry === s.expiry).reduce((n, b) => n + b.qty, 0))} ${esc(s.unit || supplyCat(s.cat).unit)}）` : '';
     if (d < 0) out.push({ lv: 'bad', icon: 'alert', text: `已過期 ${-d} 天${part}` });
     else if (d <= expDaysPref()) out.push({ lv: 'warn', cls: 'bad', icon: 'clock', text: (d === 0 ? '今天過期' : `${d} 天後過期`) + part });
   }
@@ -588,7 +588,7 @@ function supplyStatus(s) {
   }
   const low = numOrNull(s.lowAt);
   if (lowByOf(s) === 'item' && low != null && stock != null && stock <= low && !(usedUp && !care))
-    out.push({ lv: 'warn', icon: 'warn', text: stock <= 0 ? (care ? '備品已用完，該補貨' : '已用完，該補貨') : `${!care && batchGroups(s).length > 1 ? '這款剩' : '剩'} ${fmtNum(stock)} ${s.unit || (care ? '' : supplyCat(s.cat).unit)}，該補貨` });
+    out.push({ lv: 'warn', icon: 'warn', text: stock <= 0 ? (care ? '備品已用完，該補貨' : '已用完，該補貨') : `${!care && batchGroups(s).length > 1 ? '這款剩' : '剩'} ${fmtNum(stock)} ${esc(s.unit || (care ? '' : supplyCat(s.cat).unit))}，該補貨` });
   return out;
 }
 const worstLv = s => Math.min(9, ...supplyStatus(s).map(x => LV_ORDER[x.lv]));
@@ -872,8 +872,8 @@ function openMoveSheet(s, m, after) {
   ov.innerHTML = `<div class="sheet rstock" role="dialog" aria-label="庫存異動"><div class="grab"></div>
     <h2 style="margin:0 0 4px">${esc(supName(s))}</h2>
     <p style="margin:0 0 4px"><b>${esc(moveTxt(m, unit))}</b></p>
-    <p class="muted small" style="margin:0 0 8px">${sDate(m.date)}${m.time ? ' ' + m.time : ''} · 目前 ${fmtNum(numOf(s.stock) || 0)} ${esc(unit)}</p>
-    <p class="muted small" style="margin:0 0 10px">${undoTxt}</p>
+    <p class="muted small" style="margin:0 0 8px">${sDate(m.date)}${m.time ? ' ' + esc(m.time) : ''} · 目前 ${fmtNum(numOf(s.stock) || 0)} ${esc(unit)}</p>
+    <p class="muted small" style="margin:0 0 10px">${esc(undoTxt)}</p>
     ${delBtnHTML('刪除這筆紀錄', 'data-a="del"', 'margin-top:10px')}
     ${cbarHTML('', { cancel: '關閉', okEl: `<a class="btn tint" href="#/supply/${s.id}/edit">編輯品項</a>` })}
   </div>`;
@@ -1377,7 +1377,7 @@ function openUnitPicker(k, onDone) {
     close(); toast('已更新單位'); onDone && onDone();
   };
 }
-const specTxt = s => numOf(s.spec) != null ? `${fmtNum(numOf(s.spec))} ${s.specUnit || specDef(s.cat)}` : '';
+const specTxt = s => numOf(s.spec) != null ? `${fmtNum(numOf(s.spec))} ${esc(s.specUnit || specDef(s.cat))}` : '';   // v588 esc
 // 範例不含容量（容量填在「規格」）
 const NAME_PH = { litter: '混合豆腐砂', dry: '室內成貓配方', can: '雞肉主食罐', wet: '鮪魚主食餐包', snack: '雞肉凍乾',
   supplement: '益生菌粉', medicine: '眼藥水', goods: '飲水機濾芯' };

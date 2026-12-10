@@ -383,7 +383,7 @@ async function tabOverview(ctx) {
       const t = todayTypeOf(k), list = todays.filter(e => todayMatch(k, e)).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
       const lt = list.length ? list[list.length - 1].time : '';
       return `<button type="button" class="tday ${list.length ? 'has' : ''}" data-logadd="${k}" data-cat="${cat.id}"><span class="evi">${icOf(t.icon)}</span>
-        <b>${t.label}</b><small>${list.length ? `${list.length} 次${lt ? ' · ' + lt : ''}` : '尚未記錄'}</small></button>`;
+        <b>${esc(t.label)}</b><small>${list.length ? `${list.length} 次${lt ? ' · ' + lt : ''}` : '尚未記錄'}</small></button>`;
     }).join('')}</div>`;
   put('today');
   // ③ 近期事項（v304 由「近期照護事項」改名）：下次血檢、疫苗／驅蟲、用品的定期照護（適用這隻貓或沒指定貓的）。每一項都有「已完成」，可以提早做

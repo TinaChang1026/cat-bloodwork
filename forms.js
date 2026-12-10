@@ -29,7 +29,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   // v543 看診紀錄最上面：匯入醫院 PDF（新增時）、檢查報告（這次看診的報告＋新增，新增會先存好看診再打開新增報告畫面）
   render(`${doneFlow ? `` : ''}<div class="olist vimp" id="vimpc" ${e.type === 'visit' ? '' : 'hidden'}><a class="orow" href="#/import?cat=${encodeURIComponent(e.catId)}">${ic('hospital')}<span><b>匯入醫院 PDF</b><small>直接匯入診所病歷紀錄</small></span>${ic('chev', 'ochev')}</a></div><div class="sethd" id="vrephd" ${e.type === 'visit' ? '' : 'hidden'}>檢查報告</div><div class="olist vimp" id="vimp" ${e.type === 'visit' ? '' : 'hidden'}><div id="vreps"></div><button type="button" class="orow vradd gadd" id="vradd">${gAddInner('新增檢查報告')}</button></div><form id="f"><div class="card" id="evmain">
     <div class="field" ${typeFixed ? 'hidden' : ''}><span class="muted small">類型</span><div class="typegrid">
-      ${shownEvTypes(e.type).map(t => `<label class="typebtn"><input type="radio" name="type" value="${t.k}" ${t.k === e.type ? 'checked' : ''}><span>${icOf(t.icon)}<br>${t.label}</span></label>`).join('')}
+      ${shownEvTypes(e.type).map(t => `<label class="typebtn"><input type="radio" name="type" value="${t.k}" ${t.k === e.type ? 'checked' : ''}><span>${icOf(t.icon)}<br>${esc(t.label)}</span></label>`).join('')}
     </div></div>
     <div class="grid2 evdt"><label class="field"><span id="dlabel">日期 *</span><input name="date" type="date" required value="${esc(e.date)}"></label>${timeFieldHTML(e.time || '')}</div>
     <div id="vaxbox">

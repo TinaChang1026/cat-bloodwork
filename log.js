@@ -299,7 +299,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     <div class="card fpcard">
     ${cats.length > 1 ? `<div class="sheetcats">${cats.map(c => `<button type="button" data-cat="${c.id}" class="${c.id === e.catId ? 'on' : ''}">${avatarHTML(c, 42)}<span>${esc(c.name)}</span></button>`).join('')}</div>` : ''}
     ${toilet && !existing ? `<div class="seg segc toiseg">${['stool', 'urine'].map(k => `<button type="button" data-toi="${k}" class="${k === e.type ? 'on' : ''}">${icOf(evType(k).icon, 'ic-s')} ${esc(evType(k).label)}</button>`).join('')}</div>` : ''}
-    <div class="ltabs scroll" hidden>${types.map(t => `<button type="button" data-t="${t.k}" class="${t.k === e.type ? 'on' : ''}">${icOf(t.icon, 'ic-s')}${t.label}</button>`).join('')}</div>
+    <div class="ltabs scroll" hidden>${types.map(t => `<button type="button" data-t="${t.k}" class="${t.k === e.type ? 'on' : ''}">${icOf(t.icon, 'ic-s')}${esc(t.label)}</button>`).join('')}</div>
     <div class="grid2" style="margin-top:10px">
       <label class="field" style="margin:0"><span>日期</span><input type="date" name="date" required value="${e.date}"></label>
       ${timeFieldHTML(e.time || '')}
@@ -953,7 +953,7 @@ async function viewLog(q, wrap = {}) {
   const qcat = cat || (cats.length === 1 ? cats[0].id : '');
   // v247 日常紀錄的類型格收進右下角「＋ 新增日常紀錄」的面板（和醫療紀錄一樣，頁面直接是篩選＋列表）
   const typeOpts = isAbn ? `<option value="">全部類型</option>${[...abnOpts, ...(type && !abnOpts.includes(type) ? [type] : [])].map(k => `<option value="${esc(k)}" ${k === type ? 'selected' : ''}>${esc(k)}</option>`).join('')}`
-    : `<option value="">全部類型</option>${(isAll ? [...EVENT_TYPES.filter(t => t.g !== 'legacy'), { k: 'report', label: '檢查報告' }, { k: 'doc', label: '文件' }] : EVENT_TYPES.filter(t => t.g === 'daily')).filter(t => hasT.has(t.k) || t.k === type).map(t => `<option value="${t.k}" ${t.k === type ? 'selected' : ''}>${t.label}</option>`).join('')}`;
+    : `<option value="">全部類型</option>${(isAll ? [...EVENT_TYPES.filter(t => t.g !== 'legacy'), { k: 'report', label: '檢查報告' }, { k: 'doc', label: '文件' }] : EVENT_TYPES.filter(t => t.g === 'daily')).filter(t => hasT.has(t.k) || t.k === type).map(t => `<option value="${t.k}" ${t.k === type ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}`;
   // v458 拿掉日常紀錄上方的「今天 · 飲食 1 次…」小計卡（使用者不需要；今天的次數在貓咪總覽的今日紀錄）
   // v494 篩選改成和庫存頁一樣的膠囊下拉（使用者要求檢查報告改成這種，同類畫面一起改）
   let h = `<div class="filters supfilt rfpills">${fpill('', `<select id="ft" aria-label="類型">${typeOpts}</select>`)}
@@ -1018,7 +1018,7 @@ function openLogPicker(qcat, cats) {
     ov.innerHTML = `<div class="sheet lpicker emlinks${ed ? ' optmode' : ''}" role="dialog" aria-label="新增日常紀錄"><div class="grab"></div>
     <div class="sheethd"><h2>新增日常紀錄</h2><button type="button" class="sheettune${ed ? ' emon' : ''}" data-a="tune" aria-label="${ed ? '結束編輯' : '編輯類型'}">${ic('tune')}</button></div>
     ${ed ? emBannerHTML('點格子修改') : ''}
-    <div class="quickrow logpick${ed ? ' evgrid' : ''}" id="lpg">${ed ? ctl.gridHTML() : pickTypes().filter(t => !t.hidden && t.k !== 'visit').map(t => `<button type="button" data-t="${t.k}"><span>${icOf(t.icon)}</span>${t.label}</button>`).join('')}</div>
+    <div class="quickrow logpick${ed ? ' evgrid' : ''}" id="lpg">${ed ? ctl.gridHTML() : pickTypes().filter(t => !t.hidden && t.k !== 'visit').map(t => `<button type="button" data-t="${t.k}"><span>${icOf(t.icon)}</span>${esc(t.label)}</button>`).join('')}</div>
     ${ed && ctl.canReset() ? '<div class="embtn"><button type="button" class="btn sm" data-a="reset">還原預設類型</button></div>' : ''}
     ${ed ? cbarHTML('儲存', { ox: ctl.dirty ? '' : 'disabled' }) : cbarHTML(null)}</div>`;
     const sh = ov.querySelector('.sheet'); sh.scrollTop = y;

@@ -643,17 +643,19 @@ function validateBackup(data, existingCatIds = new Set()) {
     return good;
   };
   const isDate = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
-  const cats = keep(data.cats, c => c && typeof c.id === 'string' && typeof c.name === 'string', '貓咪');
+  // v588 編號不能有 < > " ' & ` 或空白（被改過的備份檔可能藏程式碼）
+  const okId = v => typeof v === 'string' && /^[^<>"'&`\s]{1,100}$/.test(v);
+  const cats = keep(data.cats, c => c && okId(c.id) && typeof c.name === 'string', '貓咪');
   const catIds = new Set([...existingCatIds, ...cats.map(c => c.id)]);
-  const reports = keep(data.reports, r => r && typeof r.id === 'string' && (isDate(r.date) || (r.kind === 'doc' && !r.date)) && catIds.has(r.catId)   /* v588 沒有日期的文件也要還原 */
+  const reports = keep(data.reports, r => r && okId(r.id) && (isDate(r.date) || (r.kind === 'doc' && !r.date)) && catIds.has(r.catId)   /* v588 沒有日期的文件也要還原 */
     && (r.values == null || typeof r.values === 'object') && (r.extras == null || Array.isArray(r.extras)), '報告');
-  const events = keep(data.events, e => e && typeof e.id === 'string' && isDate(e.date) && catIds.has(e.catId), '紀錄');
-  const supplies = keep(data.supplies, x => x && typeof x.id === 'string' && typeof x.name === 'string', '品項');
+  const events = keep(data.events, e => e && okId(e.id) && isDate(e.date) && catIds.has(e.catId), '紀錄');
+  const supplies = keep(data.supplies, x => x && okId(x.id) && typeof x.name === 'string', '品項');
   // 附件屬於報告或日常紀錄（紀錄的照片／影片 reportId＝紀錄 id）
   const ownerIds = new Set([...reports.map(r => r.id), ...events.map(e => e.id)]);
   const allPhotos = data.photos || [];
   const hasData = p => (typeof p.data === 'string' && p.data.startsWith('data:')) || (typeof Blob !== 'undefined' && p.blob instanceof Blob);
-  const photos = allPhotos.filter(p => p && typeof p.id === 'string' && hasData(p) && ownerIds.has(p.reportId));
+  const photos = allPhotos.filter(p => p && okId(p.id) && hasData(p) && ownerIds.has(p.reportId));
   const refsOnly = allPhotos.filter(p => p && !p.data && !p.blob).length;
   if (refsOnly) notes.push(`${refsOnly} 個附件不在這個備份檔裡（例如 Dropbox 備份的照片另外存放）`);
   const broken = allPhotos.length - photos.length - refsOnly;

@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v587';
+const APP_VER = 'v588';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -30,7 +30,7 @@ const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getT
 const fmtDate = s => {
   if (!s) return '';
   const m = String(s).match(/^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?(.*)$/);
-  return m ? `${m[1]}年${+m[2]}月${m[3] ? +m[3] + '日' : ''}${m[4]}` : String(s);
+  return m ? `${m[1]}年${+m[2]}月${m[3] ? +m[3] + '日' : ''}${esc(m[4])}` : esc(String(s));   // v588 不是日期的文字要 esc（備份檔可能被改過）
 };
 const fmtMD = s => { const m = String(s || '').match(/^\d{4}-(\d{1,2})-(\d{1,2})/); return m ? `${+m[1]}月${+m[2]}日` : fmtDate(s); };
 const numOf = raw => { const n = parseFloat(String(raw ?? '').replace(/[<>≤≥,\s]/g, '')); return Number.isFinite(n) ? n : null; };

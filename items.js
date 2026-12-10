@@ -146,7 +146,7 @@ function applyEvTypes(cfg) {
   if (ord.length) { ins('temp', ['bp']); ins('bath', ['shave', 'train']);
     if (!ord.includes('toilet')) { const i = Math.min(...['urine', 'stool'].map(k => ord.indexOf(k)).filter(i => i >= 0)); if (isFinite(i)) ord.splice(i, 0, 'toilet'); } }
   if (ord.includes('treatment')) { const miss = SPLIT_TYPES.filter(k => !ord.includes(k)); if (miss.length) ord.splice(ord.indexOf('treatment') + 1, 0, ...miss); }
-  const list = BASE_EVENT_TYPES.map(t => ({ ...t, label: (c.label && typeof c.label[t.k] === 'string' && c.label[t.k].trim()) || t.label,
+  const list = BASE_EVENT_TYPES.map(t => ({ ...t, label: (c.label && typeof c.label[t.k] === 'string' && c.label[t.k].replace(/[<>&"'`]/g, '').trim()) || t.label,   /* v588 自訂名稱拿掉 < > & 引號（會破壞畫面或藏程式碼） */
     icon: (c.icon && typeof c.icon[t.k] === 'string' && c.icon[t.k]) || t.icon, hidden: Array.isArray(c.hidden) && c.hidden.includes(t.k),
     removed: Array.isArray(c.removed) && c.removed.includes(t.k) }));   // v327 刪除的內建類型：不出現在新增裡，已記的紀錄照常顯示
   const pos = k => { const i = ord.indexOf(k); return i < 0 ? 1e4 + BASE_EVENT_TYPES.findIndex(t => t.k === k) : i; };
@@ -154,7 +154,7 @@ function applyEvTypes(cfg) {
   EVENT_TYPES.splice(0, EVENT_TYPES.length, ...list);
   // v290 自己新增的類型（extra [{ k: 'u…', label, icon }]）：在「新增日常紀錄」裡是一格捷徑，點了開「自訂」紀錄並帶入名稱與圖案；不是新的紀錄類型
   EV_EXTRA = (Array.isArray(c.extra) ? c.extra : []).filter(x => x && typeof x.k === 'string' && /^u/.test(x.k) && typeof x.label === 'string' && x.label.trim())
-    .map(x => ({ k: x.k, label: x.label.trim().slice(0, 12), icon: typeof x.icon === 'string' && x.icon ? x.icon : 'compose', extra: true, hidden: Array.isArray(c.hidden) && c.hidden.includes(x.k) }));
+    .map(x => ({ k: x.k, label: x.label.replace(/[<>&"'`]/g, '').trim().slice(0, 12) || '自訂', icon: typeof x.icon === 'string' && x.icon ? x.icon : 'compose', extra: true, hidden: Array.isArray(c.hidden) && c.hidden.includes(x.k) }));
   EV_ORDER = ord;
 }
 let EV_EXTRA = [], EV_ORDER = [];
