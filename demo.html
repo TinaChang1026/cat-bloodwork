@@ -41,7 +41,12 @@ window.applyTheme = function () {
     window._darkRules = [];
     for (var i = 0; i < document.styleSheets.length; i++) {
       var rs; try { rs = document.styleSheets[i].cssRules; } catch (e) { continue; }
-      for (var j = 0; j < rs.length; j++) if (rs[j].media && /prefers-color-scheme:\s*dark/.test(rs[j].media.mediaText)) window._darkRules.push([rs[j], rs[j].media.mediaText]);
+      (function walk(rs) {   // v590 樣式分層（@layer）後，深色規則在分層裡面，要一層一層找
+        for (var j = 0; j < rs.length; j++) {
+          if (rs[j].media && /prefers-color-scheme:\s*dark/.test(rs[j].media.mediaText)) window._darkRules.push([rs[j], rs[j].media.mediaText]);
+          else if (rs[j].cssRules) walk(rs[j].cssRules);
+        }
+      })(rs);
     }
   }
   window._darkRules.forEach(function (x) { x[0].media.mediaText = t === 'dark' ? 'all' : t === 'light' ? 'not all' : x[1]; });

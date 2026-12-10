@@ -1,3 +1,9 @@
+/* ===== 樣式分層（v590 程式整理第 2 步）=====
+   tokens：設計變數（顏色、尺寸）；app：其他全部（照原本順序，畫面不變）。
+   之後整理元件時，共用元件會放進 tokens 和 app 之間的分層，頁面專用的樣式留在 app，後面的層自動蓋過前面的層，不用再靠 !important 或加長選擇器。
+   外觀切換（index.html applyTheme）會一層一層找深色規則。 */
+@layer tokens, app;
+@layer tokens {
 /* ===== 設計變數（v589 程式整理第 1 步）：全 App 的顏色與尺寸只在這裡定義，淺色一份、深色一份 =====
    以前分散在 v31（深色重新定義）、v34（圖示底色）、v454／v469（白底文字）好幾個地方，值以最後生效的為準併到這裡，畫面不變。 */
 :root { --fwb: 0px;   /* v250 粗字不再描邊（使用者選定範例風格：粗字＝蘋方中黑 500） */
@@ -57,6 +63,9 @@
   }
 }
 
+}
+
+@layer app {
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; }
 body {
@@ -4064,3 +4073,4 @@ details.card.opt[open] > summary + * , details.card.opt[open] > summary + input[
 /* v589 --card 補上定義後，排序清單的列有了白底：第一列、最後一列跟著卡片圓角，不讓直角露出來 */
 .ordrow:first-child { border-top-left-radius: var(--radius); border-top-right-radius: var(--radius); }
 .ordrow:last-child { border-bottom-left-radius: var(--radius); border-bottom-right-radius: var(--radius); }
+}
