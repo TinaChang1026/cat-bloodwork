@@ -94,9 +94,9 @@ async function viewVisits(cats, cur, head, sec = 'visits') {
   //   使用者選 E 醫院＋F 看診原因：原因包含疫苗、醫療處置（原本的「類型」併進原因，避免四個膠囊擠不下）
   const q = new URLSearchParams(location.hash.split('?')[1] || '');
   const oldT = { vaccine: '疫苗', proc: evType('proc').label }[q.get('type')] || '';   // 舊網址 type=
-  const reason = q.get('reason') || oldT, clinic = q.get('clinic') || '', range = q.get('range') || 'all', custom = range === 'custom';
+  const reason = q.get('reason') || oldT, rk = q.get('rk') || '', range = q.get('range') || 'all', custom = range === 'custom';
   const dFrom = custom ? q.get('from') || '' : dateSince(range), dTo = custom ? q.get('to') || '' : '';
-  const url = ch => '#/rec?' + new URLSearchParams(Object.entries({ sec: q.get('sec') || sec, cat: q.get('cat') || '', reason, clinic, range, ...(custom ? { from: dFrom, to: dTo } : {}), ...ch }).filter(([k, v]) => v && !(k === 'range' && v === 'all'))).toString();
+  const url = ch => '#/rec?' + new URLSearchParams(Object.entries({ sec: q.get('sec') || sec, cat: q.get('cat') || '', reason, rk, range, ...(custom ? { from: dFrom, to: dTo } : {}), ...ch }).filter(([k, v]) => v && !(k === 'range' && v === 'all'))).toString();
   const all = events.filter(e => (e.type === ty || (ty === 'visit' && ['vaccine', 'proc'].includes(e.type))) && byId[e.catId] && (cur === 'all' || e.catId === cur));
   // v546 檢查報告掛在看診底下：visitId 指到的看診；舊報告沒有 visitId 時照日期放到同一天的看診；都沒有的單獨列出
   const reps = (await dbAll('reports')).filter(r => r.kind !== 'doc' && r.date && byId[r.catId] && (cur === 'all' || r.catId === cur));
@@ -108,8 +108,11 @@ async function viewVisits(cats, cur, head, sec = 'visits') {
   });
   Object.values(repsOf).forEach(a => a.sort((x, y) => (x.createdAt || '').localeCompare(y.createdAt || '')));
   const inDate = d => (!dFrom || d >= dFrom) && (!dTo || d <= dTo);
-  const list = [...all.filter(e => (!reason || visitReasonOf(e) === reason) && (!clinic || visitClinicOf(e) === clinic) && inDate(e.date)),
-    ...solo.filter(r => !reason && (!clinic || String(r.clinic || '').trim() === clinic) && inDate(r.date)).map(r => ({ rep: r, date: r.date, time: '' }))]
+  // v595 第二個篩選從「醫院」改成「報告類型」（使用者：醫院分類改成不同類型報告的分類）：只列有這種報告的看診，底下也只列這種報告
+  const rkOk = r => !rk || repKind(r).k === rk;
+  if (rk) Object.keys(repsOf).forEach(id => { repsOf[id] = repsOf[id].filter(rkOk); });
+  const list = [...all.filter(e => (!reason || visitReasonOf(e) === reason) && (!rk || (repsOf[e.id] || []).length) && inDate(e.date)),
+    ...solo.filter(r => !reason && rkOk(r) && inDate(r.date)).map(r => ({ rep: r, date: r.date, time: '' }))]
     .sort((a, b) => b.date.localeCompare(a.date) || (b.time || '').localeCompare(a.time || ''));
   const total = all.length + solo.length;
   const self = location.hash;
@@ -118,11 +121,10 @@ async function viewVisits(cats, cur, head, sec = 'visits') {
   const repRow = (r, nested) => lrowHTML({ cls: nested ? 'vsub' : 'vsolo', data: `data-sdel="r:${esc(r.id)}"`, href: `#/report/${encodeURIComponent(r.id)}?from=${encodeURIComponent(self)}`, icon: icOf(repKind(r).icon),
     title: esc(repTitle(r)), chip: !nested && cur === 'all' ? ctagOf(byId[r.catId]) : '', sub: esc(repMeta(r, !nested)), end: badgeHTML(r) });
   let h = head, year = '';
-  const rsHave = new Set(all.map(visitReasonOf)), clHave = [...new Set([...all.map(visitClinicOf), ...solo.map(r => String(r.clinic || '').trim())].filter(Boolean))].sort((x, y) => x.localeCompare(y, 'zh-Hant'));
+  const rkHave = new Set(reps.map(r => repKind(r).k)), rkList = LAB_KINDS().filter(k => rkHave.has(k.k) || k.k === rk);
   const rsList = [...VISIT_REASONS, evType('proc').label, '其他'].filter((r, i, arr) => arr.indexOf(r) === i);   // v531 使用者選的 F：一直列出全部原因
-  if (clinic && !clHave.includes(clinic)) clHave.push(clinic);
-  const pRs = fpill('', `<select id="fvr" aria-label="看診原因"><option value="">全部原因</option>${rsList.map(r => `<option value="${esc(r)}" ${r === reason ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>`);
-  const pCl = clHave.length > 1 || clinic ? fpill('', `<select id="fcl" aria-label="醫院"><option value="">全部醫院</option>${clHave.map(c => `<option value="${esc(c)}" ${c === clinic ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>`) : '';
+  const pRs = fpill('', `<select id="fvr" aria-label="看診類型"><option value="">全部看診</option>${rsList.map(r => `<option value="${esc(r)}" ${r === reason ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>`);
+  const pCl = rkList.length ? fpill('', `<select id="fcl" aria-label="報告類型"><option value="">全部報告</option>${rkList.map(k => `<option value="${k.k}" ${k.k === rk ? 'selected' : ''}>${esc(k.label)}</option>`).join('')}</select>`) : '';
   if (reps.length) {   // 主動提醒：可能重複、類型可能不對（原本在檢查報告列表上方）
     const nd = dupGroups(reps, dupReportWhy).length, nk = reps.filter(r => kindMismatch(r)).length;
     if (nd || nk) h += `<a class="note warnnote rdupnote" href="#/dups">${ic('alert', 'ic-s')}<span>${[nd && `有 ${nd} 組報告可能重複`, nk && `${nk} 份報告的類型可能不對`].filter(Boolean).join('、')}，點這裡查看與整理</span><span class="chev">›</span></a>`;
@@ -130,7 +132,7 @@ async function viewVisits(cats, cur, head, sec = 'visits') {
   if (total) h += `<div class="filters supfilt rfpills">${pRs + pCl}
       ${fpill('', `<select id="fr" aria-label="日期">${dateOptsHTML(range)}</select>`).replace('class="fpill', 'class="fpill fright')}</div>
     ${custom ? dateRangeHTML('fd1', 'fd2', { v1: dFrom, v2: dTo, limit: true }) : ''}`;
-  if (total && !list.length) h += `<div class="empty"><div class="big">${icOf(evType(ty).icon)}</div>沒有符合的紀錄<br><a class="btn sm tint" style="margin-top:12px" href="${url({ reason: '', clinic: '', range: 'all', from: '', to: '' })}">顯示全部</a></div>`;
+  if (total && !list.length) h += `<div class="empty"><div class="big">${icOf(evType(ty).icon)}</div>沒有符合的紀錄<br><a class="btn sm tint" style="margin-top:12px" href="${url({ reason: '', rk: '', range: 'all', from: '', to: '' })}">顯示全部</a></div>`;
   else if (!list.length) h += `<div class="empty"><div class="big">${icOf(evType(ty).icon)}</div>還沒有紀錄</div>`;
   const cmp = cur !== 'all' && reps.filter(hasData).length > 1 ? `<a class="lgcmp" href="${catURL(cur, { tab: 'reports', view: 'all' })}">${ic('table', 'ic-s')}歷次比較 ›</a>` : '';
   for (const e of list) {
@@ -150,7 +152,7 @@ async function viewVisits(cats, cur, head, sec = 'visits') {
   render(h, { title: '紀錄', em: true });
   $$('.rfpills select').forEach(sel => { const l = sel.closest('.fpill'); l.querySelector('span').textContent = sel.selectedOptions[0]?.text || ''; l.classList.toggle('on', sel.id === 'fr' ? sel.value !== 'all' : !!sel.value); });
   if ($('#fvr')) $('#fvr').onchange = ev => navReplace(url({ reason: ev.target.value }));
-  if ($('#fcl')) $('#fcl').onchange = ev => navReplace(url({ clinic: ev.target.value }));
+  if ($('#fcl')) $('#fcl').onchange = ev => navReplace(url({ rk: ev.target.value }));
   if ($('#fr')) $('#fr').onchange = ev => navReplace(url(ev.target.value === 'custom' ? { range: 'custom', from: dFrom || addDays(today(), -29), to: dTo || today() } : { range: ev.target.value, from: '', to: '' }));
   if ($('#fd1')) { $('#fd1').onchange = ev => navReplace(url({ from: ev.target.value })); $('#fd2').onchange = ev => navReplace(url({ to: ev.target.value })); }
   $('#addvisit').onclick = async ev => {
