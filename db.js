@@ -333,3 +333,24 @@ async function mergeIntoReport(oldId, src, atts = []) {
   await tx(['reports', 'photos'], 'readwrite', t => { t.objectStore('reports').put(r); puts.forEach(p => t.objectStore('photos').put(p)); });
   return { nAtt: puts.length, nVal };
 }
+
+// v600 檢查報告一定放在看診紀錄裡（使用者：看診紀錄裡面包含報告，報告不能自己獨立存在；還沒填看診日期時，報告讀到日期就帶回看診）
+// 報告沒有連到看診：連到同一隻貓、同一天的看診（有好幾筆時取時間最早的），沒有就新增一筆看診（醫院照報告的）。
+// 連到的看診日期還是預設的（dateAuto，新增看診時沒有自己改過日期）而報告日期不同：看診（和它的體重、體溫、血壓）改成報告日期。
+async function ensureVisits(reps) {
+  const evs = await dbAll('events');
+  let made = 0;
+  for (const r of reps) {
+    if (!r || !r.date || r.kind === 'doc') continue;
+    let v = r.visitId && evs.find(x => x.id === r.visitId);
+    if (!v) {
+      v = evs.filter(x => x.type === 'visit' && x.catId === r.catId && x.date === r.date).sort((a, b) => (a.time || '').localeCompare(b.time || ''))[0];
+      if (!v) { v = { id: uid(), catId: r.catId, type: 'visit', date: r.date, time: '', title: '', note: '', clinic: String(r.clinic || '').trim(), tags: [], value: null, isRange: false, endDate: '' }; evs.push(v); await dbPut('events', v); made++; }
+      r.visitId = v.id; await dbPut('reports', r);
+    } else if (v.dateAuto && v.date !== r.date) {
+      const old = v.date; v.date = r.date; delete v.dateAuto; await dbPut('events', v);
+      for (const k of evs.filter(x => x.visitId === v.id && x.date === old && ['weight', 'temp', 'bp'].includes(x.type))) { k.date = r.date; await dbPut('events', k); }
+    }
+  }
+  return made;
+}

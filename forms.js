@@ -24,7 +24,8 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   if (!c) return (location.hash = '#/');
   const fromView = id && q.get('from') === 'view';
   // v599 新增看診時按「新增檢查報告」會先存好看診（報告才連得到）：這種看診網址帶 auto=1，之後按取消／返回就刪掉，當作沒存過（使用者：按取消還是儲存了？）
-  const autoNew = !!id && q.get('auto') === '1';   // 從詳情頁按「編輯」進來：返回與儲存後回到詳情頁
+  const autoNew = !!id && q.get('auto') === '1';
+  const date0 = e.date;   // v600 新增看診時日期是預設的今天，沒有自己改過就記 dateAuto，之後新增的報告讀到日期時帶回看診   // 從詳情頁按「編輯」進來：返回與儲存後回到詳情頁
   const back = fromView ? `#/event/${id}` : catURL(e.catId, { tab: 'calendar', day: e.date });
   // v213 編輯舊紀錄、或從特定入口（看診紀錄、日常紀錄的看診／疫苗／驅蟲）新增時，類型只顯示一行，要改再按「更改」
   const typeFixed = !!id || (evType(q.get('type')).k === q.get('type') && !['other', 'custom'].includes(q.get('type')));
@@ -222,6 +223,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     if (bcP) await bcP; else if (bTot.value !== bAck) await billCheck();
     const fd = new FormData(ev.target);
     e.date = fd.get('date'); e.type = fd.get('type'); if (!$('input[name=time]').closest('[hidden]')) e.time = String(fd.get('time') || '');   // v568（看診的日期和事由並排，沒有時間欄：保留原本的時間） 日期旁邊加時間（使用者要求日期不要自己一欄）
+    if (e.type === 'visit' && vrAdd && e.date === date0 && (!id || e.dateAuto)) e.dateAuto = true; else delete e.dateAuto;
     e.title = String(fd.get('title') || '').trim(); e.note = String(fd.get('note') || '').trim();
     const vclinic = String(fd.get('vclinic') || '').trim(), vdoc = String(fd.get('vdoc') || '').trim(), vdesc = String(fd.get('vdesc') || '').trim();
     const vhist = $$('#vhist .vhedit').map(r => ({ date: r.querySelector('.vhd').value, text: r.querySelector('.vht').value.trim() })).filter(h => h.text || h.date);
@@ -306,12 +308,17 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     ev.preventDefault?.(); ev.stopPropagation?.();
     const href = $('#back').getAttribute('href') || $('#back').dataset.lkh || '#/';
     const reps = (await dbByIdx('reports', 'catId', e.catId)).filter(r => r.visitId === e.id);
-    if (!reps.length || await askConfirm(`這次看診已經新增了 ${reps.length} 份檢查報告。要捨棄這筆看診紀錄嗎？檢查報告會保留。`, { ok: '捨棄看診', cancel: '保留看診', danger: true, twice: false })) {
+    // v600 報告不能自己存在（使用者：看診紀錄裡面包含報告）：已經存了報告時，只能整筆留著或整筆捨棄
+    const k = reps.length ? await askChoice(`這次看診已經有 ${reps.length} 份檢查報告`, '檢查報告要放在看診紀錄裡，不能單獨留著。', [
+      { k: 'keep', label: '儲存看診', sub: '看診和檢查報告都留著', cls: 'primary' },
+      { k: 'drop', label: '全部捨棄', sub: '看診和檢查報告一起刪除（30 天內可在「最近刪除」還原）' }]) : 'drop';
+    if (!k) return;
+    if (k === 'drop') {
       const kids = (await dbByIdx('events', 'catId', e.catId)).filter(x => x.visitId === e.id && ['weight', 'temp', 'bp'].includes(x.type));
-      for (const k of kids) await deleteEvent(k.id, { purge: true, noAsk: true });
-      await deleteEvent(e.id, { purge: true, noAsk: true });
-      if (reps.length) for (const r of reps) { delete r.visitId; await dbPut('reports', r); }
-    }
+      for (const x of kids) await deleteEvent(x.id, { purge: !reps.length, noAsk: true });
+      for (const r of reps) await deleteReport(r.id, { noAsk: true });
+      await deleteEvent(e.id, { purge: !reps.length, noAsk: true });
+    } else if (e.dateAuto) { delete e.dateAuto; await dbPut('events', e); }
     window._formDirty = false; goBackTo(href);
   };
   if (id) $('#del').onclick = async () => {
@@ -1284,6 +1291,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       return;
     }
     saving = true; $('#savebtn').disabled = true;
+    const fromVisit = !!r.visitId;
     try {
       r.updatedAt = new Date().toISOString();
       // 附件順序存在 order（舊資料沒有這個欄位，照原本順序顯示）；調整過順序才重寫舊的附件。照片另存一份新的（見 db.js freshBlobs）
@@ -1294,6 +1302,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
         puts.forEach(p => p && t.objectStore('photos').put(p));
       });
       if (replaceOld) await replaceOldReport(replaceOld.id, r.id, !hasFile);
+      if (!id) await ensureVisits([r]);   // v600 報告一定放在看診紀錄裡
       clearTimeout(draftTimer); dirty = false;
       if (!id) await clearDraft();
     } catch (err) {
@@ -1302,7 +1311,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     }
     toast(replaceOld ? '已取代舊的報告' : id ? '已儲存' : '報告已儲存');
     if (id) location.hash = backTo(`#/report/${r.id}`);
-    else if (r.visitId) goBackTo(visitRet(r.visitId));   // v543 回到看診紀錄；v572 回到原本那一頁看診編輯（保留 from=view，之後返回才會到看診詳情、再到列表）
+    else if (fromVisit) goBackTo(visitRet(r.visitId));   // v543 回到看診紀錄；v572 回到原本那一頁看診編輯（保留 from=view，之後返回才會到看診詳情、再到列表）
     else {
       window._hlReport = r.id;
       const list = catURL(r.catId, { tab: 'reports', view: 'list' }), b = backTo(list);

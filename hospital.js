@@ -327,6 +327,7 @@ async function viewHospImport(q) {
     const todo = [];
     state.groups.forEach((g, gi) => $$(`.hosp-grp[data-g="${gi}"] input[type=checkbox]:checked`).forEach(c => todo.push({ g, e: g.entries[+c.dataset.i] })));
     let nRep = 0, nVis = 0, nW = 0, nMerge = 0;
+    const newReps = [];   // v600 匯入完再幫沒有看診的報告連到同一天的看診（門診病歷可能排在後面）或新增一筆
     try {
       const allEv = await dbAll('events');
       for (const [i, { g, e }] of todo.entries()) {
@@ -347,6 +348,7 @@ async function viewHospImport(q) {
           for (const p of e.pages) imgs.push({ id: uid(), reportId: r.id, kind: 'image', name: `${e.file.name || 'PDF'} 第 ${p + 1} 頁`, blob: await pdfPageJpeg(e.doc, p + 1), order: imgs.length });
           await tx(['reports', 'photos'], 'readwrite', t => { t.objectStore('reports').put(r); imgs.forEach(p => t.objectStore('photos').put(p)); });
           nRep++;
+          newReps.push(r);
         } else {
           const ev = { id: uid(), catId: g.catId, type: 'visit', date: e.date, time: e.time, clinic: g.clinic || '', title: '門診', note: e.note, tags: [], value: null, isRange: false, endDate: '', src: e.src };
           { const v = splitVisitNote(e.note, e.date); Object.assign(ev, { doctor: v.doctor, desc: v.desc, hist: v.hist, note: v.rest }); }   // v208 看診分格
@@ -367,6 +369,7 @@ async function viewHospImport(q) {
       return alert(`匯入到一半失敗：${err.message}\n已匯入的不會重複，可以再按一次匯入剩下的。`);
     }
     prog('');
+    try { await ensureVisits(newReps); } catch (err) { logIssue('save', `匯入後連到看診失敗：${err.message}`); }
     toast(`已匯入 ${[nRep && `${nRep} 份報告`, nMerge && `${nMerge} 份補上新內容`, nVis && `${nVis} 次看診`, nW && `${nW} 筆體重`].filter(Boolean).join('、')}`);
     const ids = [...new Set(todo.map(x => x.g.catId))];
     location.hash = ids.length === 1 ? catURL(ids[0], { tab: nRep || nMerge ? 'reports' : 'overview' }) : '#/';
