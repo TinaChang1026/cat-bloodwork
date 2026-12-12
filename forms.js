@@ -735,7 +735,11 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     const m = pct == null && /辨識文字中… (\d+)%/.exec(msg);   // Tesseract 有百分比
     P.pct = pct != null && isFinite(pct) ? Math.max(0, Math.min(1, pct)) : m ? m[1] / 100 : null;
     P.msg = msg.replace(/…\s*\d+%$/, '…'); progTick();
+    // v598 記下正在做哪一步：App 辨識中被系統關掉，下次打開時看得到停在哪裡（數字變化不重寫，避免一直寫入）
+    if (runRec) { const st = `第 ${P.i + 1}/${P.n} 個檔案：${P.msg}`, k = st.replace(/[\d.]+/g, '#');
+      if (k !== runRec.k) { runRec.k = k; runRec.stage = st; lsSet(OCR_RUN, JSON.stringify(runRec)); } }
   };
+  let runRec = null;
   const progEnd = () => { P.on = false; clearInterval(P.timer); prog.hidden = true; prog.innerHTML = ''; };
   // 辨識時螢幕不自動鎖定（鎖定＝ app 進背景，iOS 會暫停甚至關掉 app）
   let wakeLock = null;
@@ -910,7 +914,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     const lowMem = low;
     keepAwake(true);
     if (!id) { progMsg('保存草稿…'); pending = { files: files.map(f => ({ blob: new Blob([f], { type: f.type || '' }), name: f.name || '', type: f.type || '' })), auto, tries }; await saveNow(); }
-    if (auto) lsSet(OCR_RUN, JSON.stringify({ cat: r.catId, at: Date.now(), low }));   // 辨識中：App 被系統關掉時，下次打開看得到
+    if (auto) { runRec = { cat: r.catId, at: Date.now(), low }; lsSet(OCR_RUN, JSON.stringify(runRec)); }   // 辨識中：App 被系統關掉時，下次打開看得到
 
     try {
       for (const [fi, f] of files.entries()) {
@@ -966,7 +970,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
         if (auto && low === 'lite') await releaseOcr();   // v597 輕量辨識：每個檔案做完就釋放模型
         if (pending) { pending.files.shift(); if (!pending.files.length) pending = null; await saveNow(); }
       }
-    } finally { if (auto) releaseOcr(); else progToast(''); setBusy(false); progEnd(); keepAwake(false); lsDel(OCR_RUN); if (pending) { pending = null; saveNow(); } }
+    } finally { if (auto) releaseOcr(); else progToast(''); setBusy(false); progEnd(); keepAwake(false); runRec = null; lsDel(OCR_RUN); if (pending) { pending = null; saveNow(); } }
     if (vids && vids === files.length) toast('影片無法辨識，已存成附件');
     // v476 只選了影片：不能辨識，照「僅儲存原始報告」一樣直接到下一步，不顯示「辨識完成」
     if (!auto || (vids && vids === files.length)) { setStatus(failed.length ? `<div class="w">失敗：${failed.map(esc).join('、')}</div>` : auto ? '影片無法辨識，已存成附件。可手動輸入，或直接儲存原始檔案。' : ''); drawReview(); goStep(2); saveDraft(); return; }
@@ -1110,6 +1114,8 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   $('#f').addEventListener('change', e => { if (!e.target.classList.contains('pick') && e.target.id !== 'pastetxt') saveDraft(); });
   let freshP = Promise.resolve();
   const restoreDraft = async (d, crashed = false) => {
+    const stage = crashed && crashed.stage ? String(crashed.stage) : '';
+    if (crashed) logIssue('ocr', `辨識中 App 被關掉${stage ? `（停在 ${stage}）` : ''}`, `${crashed.low === 'lite' ? '輕量辨識' : crashed.low ? '省記憶體模式' : '一般辨識'}`);
     // 草稿裡的附件是從資料庫讀出來的：先另存一份新的（見 db.js freshBlobs），之後自動存草稿、正式儲存都不會弄壞照片
     freshP = (async () => {
       for (const p of d.added || []) { p.blob = await freshBlobs(p.blob); if (p.previews) p.previews = await freshBlobs(p.previews); }
@@ -1145,7 +1151,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     if (pf.length) {
       pending = d.pending;
       const files = pf.map(x => new File([x.blob], x.name || '照片', { type: x.type || x.blob?.type || '' }));
-      const why = crashed ? '上次辨識沒有完成，app 意外中斷，可能與記憶體不足有關。' : '上次辨識沒有完成。';
+      const why = crashed ? `上次辨識沒有完成${stage ? `（停在 ${esc(stage)}）` : ''}，app 意外中斷，可能與記憶體不足有關。` : '上次辨識沒有完成。';
       setStatus(`<div class="w">${why}還有 ${files.length} 個檔案沒有辨識，已讀到的結果都留著。</div>
         <div class="recbtns">
           ${crashed ? '' : '<button type="button" class="btn primary" id="resGo">繼續辨識</button>'}
@@ -1168,7 +1174,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     if (crashed && (crashed.cat !== r.catId || Date.now() - crashed.at > 864e5)) crashed = crashed.cat === r.catId ? (lsDel(OCR_RUN), null) : null;
     if (crashed) lsDel(OCR_RUN);
     if (d && d.catId === r.catId) {
-      if (q.get('draft') === '1' || crashed) restoreDraft(d, !!crashed);
+      if (q.get('draft') === '1' || crashed) restoreDraft(d, crashed || false);
       else {
         const n = (d.rows || []).filter(x => x.v.trim()).length + (d.extras || []).length, a = (d.added || []).length;
         $('#draftbar').innerHTML = `<div class="draftbar"><div><b>有一份尚未完成的報告</b><small>${esc(REPORT_KINDS.find(k => k.k === d.kind)?.label || '')}${n ? ` · ${n} 項` : ''}${a ? ` · ${a} 個附件` : ''}${d.pending?.files?.length ? ' · 辨識未完成' : ''} · 最後編輯 ${draftTime(d.at)}</small></div>

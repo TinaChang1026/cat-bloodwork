@@ -125,11 +125,29 @@ function paddleRows(items) {
 }
 // 回傳排好的文字；信心分數低的文字框另外記下來，畫面上請使用者核對
 let _lowConf = [];
+// v598 照片上下切成 3 條（每條上下多留一點重疊），一條一條辨識再依位置拼回來（使用者：用原本的然後切成 3 條，試著讓它用更少記憶體）。
+// 每條用 960 的文字偵測尺寸：直式照片時和整張用 1280 的解析度一樣，但每次處理的畫素只有約 1/3。
+// 重疊處：每條只留中心點落在自己負責範圍（切線到切線）裡的文字框；切到一半的文字框中心會落在範圍外，由另一條的完整版本取代。
+const STRIPS = 3;
 async function paddleCanvas(canvas, model) {
-  const ocr = await getPaddle(model, _lowMem === 'lite');
-  _progress('辨識文字中…');
-  const [res] = await ocr.predict(canvas);
-  const rows = paddleRows(res.items);
+  const W = canvas.width, H = canvas.height, n = H >= 900 && H >= W * 0.9 ? STRIPS : 1;
+  const ocr = await getPaddle(model, n > 1 || _lowMem === 'lite');
+  const ov = Math.max(60, Math.round(H * 0.05)), cut = i => Math.round(H * i / n), items = [];
+  for (let i = 0; i < n; i++) {
+    _progress(n > 1 ? `辨識文字中（第 ${i + 1}/${n} 段）…` : '辨識文字中…', n > 1 ? i / n : undefined);
+    const y0 = Math.max(0, cut(i) - ov), y1 = Math.min(H, cut(i + 1) + ov);
+    const own0 = i ? cut(i) : -Infinity, own1 = i < n - 1 ? cut(i + 1) : Infinity;
+    let c = canvas;
+    if (n > 1) { c = document.createElement('canvas'); c.width = W; c.height = y1 - y0; c.getContext('2d').drawImage(canvas, 0, y0, W, y1 - y0, 0, 0, W, y1 - y0); }
+    try {
+      const [res] = await ocr.predict(c);
+      (res.items || []).forEach(it => {
+        const poly = it.poly.map(([x, y]) => [x, y + y0]), ys = poly.map(p => p[1]), cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+        if (cy >= own0 && cy < own1) items.push({ ...it, poly });
+      });
+    } finally { if (c !== canvas) freeCanvas(c); }
+  }
+  const rows = paddleRows(items);
   rows.flat().forEach(b => { if (b.s < 0.9 && /\d/.test(b.t)) _lowConf.push(b.t); });
   return rows.map(r => r.map(b => b.t).join('  ')).join('\n');
 }
