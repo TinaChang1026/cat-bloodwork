@@ -63,8 +63,10 @@ const PADDLE_LIMITS = {
   p5m: { textDetLimitSideLen: 960, textDetLimitType: 'max', textDetMaxSideLimit: 1600, textDetectionBatchSize: 1, textRecognitionBatchSize: 1 },
 };
 const _paddle = {};
-function getPaddle(model) {
-  return _paddle[model] ||= (async () => {
+// v597 輕量辨識（使用者：用原本的辨識模式但稍微減輕一點）：同一個 small 模型，文字偵測縮到 960（上限 1280）、照片縮到 1600 px
+const PADDLE_LITE = { textDetLimitSideLen: 960, textDetMaxSideLimit: 1280 };
+function getPaddle(model, lite = false) {
+  return _paddle[model + (lite ? 'L' : '')] ||= (async () => {
     _dl.clear();
     navigator.storage?.persist?.().catch(() => {});   // 請系統不要在空間不足時自動清掉模型
     const cached = await modelCached(model);
@@ -77,22 +79,21 @@ function getPaddle(model) {
         ortOptions: { backend: 'wasm', wasmPaths: LIB.ort, numThreads: self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1 },
         // v215：預設會把照片放大到長邊 4000 px 去找文字，記憶體跟著照片大小暴增（實測 2400 px 照片多用約 1.2 GB），
         // iPhone 上 App 直接被系統關掉。限制在 1280 px（快速模型 960 px）、一次認一個文字框：多用的記憶體少約 75%，結果相同、也比較快
-        ...PADDLE_LIMITS[model],
+        ...PADDLE_LIMITS[model], ...(lite ? PADDLE_LITE : {}),
       });
     } catch (e) {
       // 存在手機裡的模型載入失敗：多半是上次下載中斷、檔案不完整，清掉讓下次重新下載（v210）
       if (cached) { await dropModelCache(model); e.message = `${e.message || e}（已清除手機裡的模型，下次會重新下載）`; }
       throw e;
     }
-  })().catch(e => { delete _paddle[model]; throw e; });
+  })().catch(e => { delete _paddle[model + (lite ? 'L' : '')]; throw e; });
 }
 async function dropModelCache(model) {
   try { const c = await caches.open(MODEL_CACHE); await Promise.all(PADDLE_MODELS[model].map(n => c.delete(modelURL(n), { ignoreVary: true }))); } catch {}
 }
 // 辨識失敗後放掉這個引擎（釋放記憶體），換下一個引擎時才不會兩個模型同時佔著記憶體
 function dropPaddle(model) {
-  const p = _paddle[model]; delete _paddle[model];
-  p?.then(o => { try { o?.dispose?.(); } catch {} }).catch(() => {});
+  [model, model.replace(/L$/, '') + 'L'].forEach(k => { const p = _paddle[k]; delete _paddle[k]; p?.then(o => { try { o?.dispose?.(); } catch {} }).catch(() => {}); });
 }
 // v491 辨識完（整批照片做完）立刻釋放辨識模型與 Tesseract，下次辨識再從手機裡的快取載入
 async function releaseOcr() {
@@ -125,7 +126,7 @@ function paddleRows(items) {
 // 回傳排好的文字；信心分數低的文字框另外記下來，畫面上請使用者核對
 let _lowConf = [];
 async function paddleCanvas(canvas, model) {
-  const ocr = await getPaddle(model);
+  const ocr = await getPaddle(model, _lowMem === 'lite');
   _progress('辨識文字中…');
   const [res] = await ocr.predict(canvas);
   const rows = paddleRows(res.items);
@@ -140,7 +141,7 @@ const OCR_ENGINES = {
 };
 let ocrEngine = 'p6s', _usedEngine = '', _lowMem = false, _ocrErrs = [];   // _ocrErrs：這次各引擎失敗的原因（顯示在確認結果，方便找問題）   // _lowMem：省記憶體模式（v195，App 被系統關掉後重試用）
 async function ocrWithFallback(canvas, mode) {
-  const chain = ocrEngine === 'tess' ? ['tess'] : ocrEngine === 'p6t' || _lowMem ? ['p6t', 'tess'] : ['p6s', 'p6t', 'tess'];
+  const chain = ocrEngine === 'tess' ? ['tess'] : ocrEngine === 'p6t' || _lowMem === true ? ['p6t', 'tess'] : ['p6s', 'p6t', 'tess'];
   let lastErr;
   for (const eng of chain) {
     try { const t = await ocrCanvas(canvas, mode, eng); _usedEngine = eng; return t; }

@@ -963,6 +963,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
           }
           console.error(err); failed.push(`${f.name || '照片'}（${err.message}）`); failedLog.push(`${attLabel({ kind: /pdf/i.test(f.type || '') ? 'pdf' : /^video/.test(f.type || '') ? 'video' : 'image' }, fi)}（${err.message}）`);   // v591 錯誤紀錄不寫檔名
         }
+        if (auto && low === 'lite') await releaseOcr();   // v597 輕量辨識：每個檔案做完就釋放模型
         if (pending) { pending.files.shift(); if (!pending.files.length) pending = null; await saveNow(); }
       }
     } finally { if (auto) releaseOcr(); else progToast(''); setBusy(false); progEnd(); keepAwake(false); lsDel(OCR_RUN); if (pending) { pending = null; saveNow(); } }
@@ -984,7 +985,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     if (fellBack || srcEngine === 'tess') { partialOcr = true; found.forEach(k => addReview(k, { type: 'check' })); }
     setStatus(msg);
     failOcr = !srcEngine && failed.length > 0 && !found.length && !exFound.length && !foundKeys.size;
-    finishImport((srcEngine === 'tess' && ocrEngine !== 'tess' ? 'Tesseract（改用舊版）' : { p6s: 'PaddleOCR', p6t: 'PaddleOCR（快速）', tess: 'Tesseract' }[srcEngine] || 'OCR') + (low ? ' · 省記憶體模式' : ''), found.length);
+    finishImport((srcEngine === 'tess' && ocrEngine !== 'tess' ? 'Tesseract（改用舊版）' : { p6s: 'PaddleOCR', p6t: 'PaddleOCR（快速）', tess: 'Tesseract' }[srcEngine] || 'OCR') + (low === 'lite' ? ' · 輕量辨識' : low ? ' · 省記憶體模式' : ''), found.length);
   };
   // v568 選完檔案再問：自動辨識或僅儲存（只有影片時不能辨識，直接儲存）
   const onPick = async e => {
@@ -1147,13 +1148,15 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       const why = crashed ? '上次辨識沒有完成，app 意外中斷，可能與記憶體不足有關。' : '上次辨識沒有完成。';
       setStatus(`<div class="w">${why}還有 ${files.length} 個檔案沒有辨識，已讀到的結果都留著。</div>
         <div class="recbtns">
-          <button type="button" class="btn ${crashed ? 'primary' : 'tint'}" id="resLow">以省記憶體模式辨識</button>
           ${crashed ? '' : '<button type="button" class="btn primary" id="resGo">繼續辨識</button>'}
+          <button type="button" class="btn ${crashed ? 'primary' : 'tint'}" id="resLite">輕量辨識</button>
+          <button type="button" class="btn tint" id="resLow">省記憶體模式</button>
           <button type="button" class="btn tint" id="resAtt">只附加檔案，不辨識</button>
         </div>
-        <small class="muted">準確度較低，請逐項核對。</small>`);
+        <small class="muted">輕量辨識：用原本的辨識引擎，照片縮小一點。省記憶體模式：準確度較低，請逐項核對。</small>`);
       const go = (auto, low) => { setStatus(''); pending = null; runImport(files, auto, 1, low); };
       $('#resLow').onclick = () => go(d.pending.auto, true);
+      $('#resLite').onclick = () => go(d.pending.auto, 'lite');   // v597
       $('#resGo')?.addEventListener('click', () => go(d.pending.auto, false));
       $('#resAtt').onclick = () => go(false, false);
     }
