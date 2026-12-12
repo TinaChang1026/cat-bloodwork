@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v595';
+const APP_VER = 'v596';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -1337,7 +1337,7 @@ function backTo(def, skip) {
     const h = _nav[i].hash;
     if (h === cur || ALIAS_URL.test(h)) continue;   // v216：只會轉址的舊網址（#/report/:id 等）跳過，否則返回會轉回同一頁、像按了沒反應
     if (skip && h.includes(skip)) continue;   // v549 刪掉的那筆的詳情頁跳過，繼續往前找（使用者：刪除後要回到原本的紀錄列表，不是跳到日曆）
-    return FORMISH.test(h) ? def : h;
+    return FORMISH.test(h) ? def : (h === '#' || !h ? '#/' : h);   // v596 首頁網址是空的（主畫面 App 剛打開）時記成「#」，返回鍵 href="#" 會被當成不做事的按鈕，按了沒反應
   }
   return def;
 }
