@@ -307,9 +307,20 @@ function tplOf(r) {
   TPL_NOW.filter(x => REP_TPLS[x]?.fam === 'extra' && !got.includes(x)).forEach(x => got.push(x));
   return got;
 }
+// v602 辨識的文字裡有哪些儀器：照文字裡出現的先後（ProCyte 在上、Catalyst 在下 → CBC 先），沒有 CBC／生化 的補上平常用的那台；都沒有回傳 null
+function tplFromText(txt) {
+  const got = [...new Set(TPL_SNIFF.map(([re, id]) => [String(txt || '').search(re), id]).filter(x => x[0] >= 0).sort((a, b) => a[0] - b[0]).map(x => x[1]))];
+  if (!got.length) return null;
+  if (!got.some(x => REP_TPLS[x].fam === 'cbc')) { const d = TPL_NOW.find(x => REP_TPLS[x]?.fam === 'cbc'); if (d) got.splice(got.findIndex(x => REP_TPLS[x].fam === 'chem') < 0 ? 0 : got.findIndex(x => REP_TPLS[x].fam === 'chem'), 0, d); }
+  if (!got.some(x => REP_TPLS[x].fam === 'chem')) { const d = TPL_NOW.find(x => REP_TPLS[x]?.fam === 'chem'); if (d) got.splice(got.findIndex(x => REP_TPLS[x].fam === 'cbc') + 1, 0, d); }
+  TPL_NOW.filter(x => REP_TPLS[x]?.fam === 'extra' && !got.includes(x)).forEach(x => got.push(x));
+  return got;
+}
 const tplLabel = ids => ids.map(x => REP_TPLS[x]?.label).filter(Boolean).join('＋');
 // 這份報告要怎麼排：[{ name, ents: [{ k, code, zh, alts, unit, range }] }]
 //   醫院 PDF 匯入（有 rows）→ 照報告原本的順序與寫法；否則照格式範本（預設 IDEXX，使用者在設定拖曳改過順序就照那個）；剩下的項目接在後面
+// v602 報告依套組分類（使用者：依報告順序以及依分類（CBC、生化等等））：生化各分類與電解質＝生化、血球＝CBC，其他分類照原本名稱
+const panelOf = g => ['腎臟', '肝膽', '蛋白質', '血糖血脂', '胰臟／肌肉', '電解質／礦物質'].includes(g) ? '生化' : g === '血球' || g === '白血球比例' ? 'CBC' : g;
 function repSecs(r) {
   const secs = [], used = new Set(), push = (name, e) => { if (used.has(e.k)) return; used.add(e.k); let s = secs.find(x => x.name === name); if (!s) secs.push(s = { name, ents: [] }); s.ents.push(e); };
   const keys = new Set((ITEMS_NOW || DEFAULT_ITEMS).map(i => i.key)), ids = tplOf(r), look = {};
@@ -318,7 +329,7 @@ function repSecs(r) {
   if (r?.rows?.length) for (const w of r.rows) push(w.sec || '檢驗結果', { k: w.k, code: w.code, zh: w.zh, unit: w.unit, range: w.range });
   else if (ids.join() === TPL_DEF.join() && REP_CUSTOM) for (const s of orderSecs()) s.keys.forEach(k => push(s.name, ent(k)));
   else for (const id of ids) for (const [code, k, zh, alts] of REP_TPLS[id].rows) { if (k && !keys.has(k)) continue; push(REP_TPLS[id].sec, { k: k || 'x:' + code.toUpperCase(), code, zh, alts }); }
-  for (const s of orderSecs()) s.keys.forEach(k => push(s.name, ent(k)));   // 其他項目（SDMA、心臟、內分泌…）
+  for (const s of orderSecs()) s.keys.forEach(k => push(panelOf(s.name), ent(k)));   // 其他項目（SDMA、心臟、內分泌…）；v602 腎臟、肝膽、電解質這些併進「生化」，血球併進「CBC」
   return secs;
 }
 let REP_CUSTOM = false;   // 使用者在設定拖曳改過 IDEXX 的順序

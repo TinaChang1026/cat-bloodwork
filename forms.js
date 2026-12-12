@@ -536,11 +536,18 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const effKind = () => { const v = selKind(); return v === 'auto' ? (guessKind(formRep())?.k || 'blood') : v; };
   const blood = () => isNumKind(effKind());   // 血液、心臟：以數值項目為主
 
-  const groupsHTML = GROUPS.map(g => {
-    const gi = items.filter(i => i.group === g);
-    if (!gi.length) return '';
+  // v602 新增／編輯報告的項目依報告順序與套組分類（使用者：依報告順序以及依分類（CBC、生化等等））：和報告詳情頁同一套 repSecs（儀器範本的順序；辨識到別台儀器時換成那台的順序）
+  const secsOf = rr => {
+    const out = [], seen = new Set();
+    for (const s of repSecs(rr)) { const ks = s.ents.map(e => e.k).filter(k => !k.startsWith('x:') && !seen.has(k) && items.some(i => i.key === k)); ks.forEach(k => seen.add(k)); if (ks.length) out.push({ name: s.name, keys: ks }); }
+    const rest = items.filter(i => !seen.has(i.key)).map(i => i.key); if (rest.length) out.push({ name: '其他', keys: rest });
+    return out;
+  };
+  const gSum = (name, n) => `${esc(name)}${n ? `<span class="muted small">已填 ${n}</span>` : ''}`;
+  const groupsHTML = secsOf(r).map(sec => {
+    const gi = sec.keys.map(k => items.find(i => i.key === k)), g = sec.name;
     const filled = gi.filter(i => r.values[i.key] != null && r.values[i.key] !== '').length;
-    return `<details class="group" data-g="${g}" ${(!id && isBloodReport(r) && CORE_GROUPS.includes(g)) || filled ? 'open' : ''}><summary>${g}${filled ? `<span class="muted small">已填 ${filled}</span>` : ''}</summary><div class="items">
+    return `<details class="group" data-g="${esc(g)}" ${(!id && isBloodReport(r) && (g === 'CBC' || g === '生化')) || filled ? 'open' : ''}><summary>${gSum(g, filled)}</summary><div class="items">
       ${gi.map(i => {
         const rg = hasRng(r.ranges?.[i.key]) ? r.ranges[i.key] : otherUnit(r, i) ? [null, null] : [i.lo, i.hi], v = r.values[i.key] ?? '';
         const ou = otherUnit(r, i);
@@ -640,12 +647,33 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     $$('#exlist .exent').forEach(row => {
       const x = extras[+row.dataset.i];
       row.querySelector('.exn').oninput = e => { x.name = e.target.value; x.auto = false; row.classList.remove('auto'); };
+      row.querySelector('.exn').onchange = () => toBuiltin(x);
       row.querySelector('.exr').oninput = e => { x.result = e.target.value; x.auto = false; row.classList.remove('auto'); paintRes(row, x); };
       row.querySelector('.exd').oninput = e => { x.detail = e.target.value; };
       row.querySelector('.rent-del').onclick = async () => { const x = extras[+row.dataset.i]; if ((x.name || x.result || x.detail) && !await askConfirm('刪除這個其他項目？', { ok: '刪除', danger: true })) return; extras.splice(+row.dataset.i, 1); drawExtras(); saveDraft(); };
       paintRes(row, x);
     });
     try { updGuess(); } catch {}   // 第一次畫的時候 updGuess 還沒定義
+  };
+  // v602 其他項目選了 App 內建就有的項目（心臟病指標 proBNP、貓愛滋 FIV、或打了內建項目的縮寫）：移到內建那一列，才有參考範圍、比上次、趨勢圖（使用者：要）
+  const builtinOf = name => {
+    const n = String(name || '').trim(); if (!n) return null;
+    const pg = PATHOGENS.find(p => p.item && p.name === n), U = n.toUpperCase();
+    const it = pg ? itemOf(pg.item) : items.find(i => i.abbr.toUpperCase() === U || i.name === n || (ALIASES[i.key] || []).includes(U));
+    return it && rowOf(it.key) ? it : null;
+  };
+  const toBuiltin = x => {
+    const it = builtinOf(x.name); if (!it) return;
+    const row = rowOf(it.key), inp = $('.val', row), old = inp.value.trim(), res = String(x.result || '').trim();
+    if (old && res && old !== res) return toast(`${it.abbr} 已經有結果（${old}），這一筆留在其他項目`);
+    extras.splice(extras.indexOf(x), 1); drawExtras();
+    if (res) { inp.value = it.snap ? (res === '陰性' ? 'Normal' : res === '陽性' ? 'Abnormal' : res) : res; inp.dispatchEvent(new Event('input', { bubbles: true })); row.classList.add('filled'); }
+    const lo = String(x.detail || '').match(/(-?[\d.]+)\s*[–~-]\s*(-?[\d.]+)/); if (lo) { $('.lo', row).value = lo[1]; $('.hi', row).value = lo[2]; }
+    const d = row.closest('details'); d.hidden = false; d.open = true;
+    if ($('#groups').classList.contains('only-filled') && !res) { const of = $('#onlyFilled'); of.checked = false; of.onchange({ target: of }); }
+    window._formDirty = true;
+    toast(`已移到「${d.dataset.g}」的 ${it.abbr}`);
+    row.scrollIntoView({ block: 'center' }); if (!res) inp.focus();
   };
   const paintRes = (row, x) => row.querySelector('.exr').classList.toggle('pos', !!flagOf(x.result));
   const addExtra = (x, focus) => {
@@ -802,6 +830,19 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const review = new Map();          // key → { type: 'conflict' | 'sug' | 'suspect' | 'check', ... }
   const foundKeys = new Set();
   let pages = 0, srcName = '', dateNeedsCheck = false, partialOcr = false, failOcr = false;
+  // v602 辨識到的儀器（ProCyte、Catalyst、Vcheck、HM5…）：項目換成那台的順序；報告文字只留在記憶體，存的只有儀器代號 r.tpl
+  let tplTxt = '';
+  const sniffTpl = text => { tplTxt += '\n' + (text || ''); const t = tplFromText(tplTxt); if (t) r.tpl = t; };
+  const regroup = () => {
+    const box = $('#groups'); if (!box) return;
+    for (const sec of secsOf(r)) {
+      let d = [...box.children].find(x => x.dataset.g === sec.name);
+      if (!d) { d = document.createElement('details'); d.className = 'group'; d.dataset.g = sec.name; d.innerHTML = '<summary></summary><div class="items"></div>'; }
+      const it = $('.items', d); sec.keys.forEach(k => { const row = rowOf(k); if (row) it.appendChild(row); });
+      box.appendChild(d);
+    }
+    [...box.children].forEach(d => { if (!$('.irow', d)) return d.remove(); const n = $$('.irow.filled', d).length; $('summary', d).innerHTML = gSum(d.dataset.g, n); if (n) d.open = true; });
+  };
   const RANK = { conflict: 5, unit: 4, sug: 3, suspect: 2, check: 1 };
   const addReview = (k, x) => {
     if (!rowOf(k)) return;
@@ -897,6 +938,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   // 辨識完：只顯示讀到的項目（每次都重新套用，新讀到的分類才不會被藏起來）
   const finishImport = (src, n) => {
     pages++; srcName = src;
+    regroup();
     if (n) { const of = $('#onlyFilled'); of.checked = true; of.onchange({ target: of }); }
     // v429 沒有自己選過類型時，辨識完直接把類型選單切到判斷出的類型（附加類型一起帶入）
     if (!id && !kindTouched && !q.get('km')) {
@@ -948,6 +990,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
           errs.push(...(res.errs || []));
           if (res.text) {
             let pr = parseOcrText(res.text, items);
+            sniffTpl(res.text);
             if (res.engine) srcEngine = res.engine;
             // 選的是血液檢查，讀出來卻像 PCR／外送報告（v210）：舊版辨識只讀英文，改用中文辨識再讀一次；
             // 數值項目多半是誤讀（「Page 1/1」→ PHOS 1），只留陰性／陽性；使用者沒自己選過類型就改成 PCR
@@ -1067,6 +1110,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     });
     lastPasted = text;
     const found = applyParsed(res), date = findDate(text);
+    sniffTpl(text);
     reviewParsed(res);
     checkUnits(text, res);
     exFound.forEach(n => foundKeys.add('x:' + n));
@@ -1103,7 +1147,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       k: row.dataset.key, v: $('.val', row).value, lo: $('.lo', row).value, hi: $('.hi', row).value,
       auto: row.classList.contains('auto'), touched: row.dataset.touched || '', rtouched: row.dataset.rtouched || '', unit: row.dataset.unit || '' })),
     extras: extras.map(x => ({ ...x })), added: added.map(p => ({ ...p })),
-    review: [...review.entries()], foundKeys: [...foundKeys], pages, srcName, dateNeedsCheck, foundDate, shownum, pending,
+    review: [...review.entries()], foundKeys: [...foundKeys], pages, srcName, dateNeedsCheck, foundDate, shownum, pending, tpl: r.tpl || null,
   });
   const flushDraft = async () => {
     clearTimeout(draftTimer);
@@ -1163,6 +1207,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     (d.review || []).forEach(([k, x]) => { if (rowOf(k)) { review.set(k, x); rowOf(k).classList.add('warn'); } });
     (d.foundKeys || []).forEach(k => foundKeys.add(k));
     pages = d.pages || 0; srcName = d.srcName || ''; foundDate = !!d.foundDate; shownum = !!d.shownum;
+    if (Array.isArray(d.tpl) && d.tpl.length) { r.tpl = d.tpl; regroup(); }
     dateNeedsCheck = !!d.dateNeedsCheck; $('#datef').classList.toggle('warn', dateNeedsCheck); $('.dwarn').hidden = !dateNeedsCheck;
     r.id = d.id || r.id; dirty = true;
     placeExtras(); drawReview();
@@ -1330,14 +1375,14 @@ async function openVisitDel(e) {
   const kids = evs.filter(x => x.visitId === e.id && VT[x.type]).sort((a, b) => Object.keys(VT).indexOf(a.type) - Object.keys(VT).indexOf(b.type));
   const kidVal = x => x.type === 'weight' ? (x.value != null ? `${fmtNum(x.value)} kg` : '') : x.type === 'temp' ? (x.temp != null ? `${fmtNum(x.temp)} °C` : '') : x.sys != null ? `${fmtNum(x.sys)}${x.dia != null ? '/' + fmtNum(x.dia) : ''} mmHg` : '';
   const items = [{ k: 'v', label: '看診紀錄', sub: visitName(e) || '', on: true },
-    ...reps.filter(r => r.kind !== 'doc' && repOf(r)).map(r => ({ k: 'r:' + r.id, label: '報告', sub: repTitle(r), on: false })),
+    ...reps.filter(r => r.kind !== 'doc' && repOf(r)).map(r => ({ k: 'r:' + r.id, label: '報告', sub: repTitle(r), on: true, rep: true })),   // v602 檢查報告不能單獨留著（使用者：是）：刪除看診時一起刪除
     ...kids.map(x => ({ k: 'e:' + x.id, label: VT[x.type], sub: kidVal(x), on: true }))];
   return new Promise(res => {
     const ov = document.createElement('div'); ov.className = 'sheet-ov';
     const draw = () => {
       ov.innerHTML = `<div class="sheet vdel" role="dialog" aria-label="刪除看診"><div class="grab"></div><h2 style="margin:0 0 4px">要刪除哪些？</h2>
         <p class="muted small" style="margin:0 0 12px">${TRASH_NOTE}</p>
-        <div class="card ckcard">${items.map((it, i) => `<button type="button" class="ckrow${it.on ? ' on' : ''}" data-i="${i}"><i class="ckbox">${ic('check')}</i><span class="vdl"><b>${esc(it.label)}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</span></button>`).join('')}</div>
+        <div class="card ckcard">${items.map((it, i) => `<button type="button" class="ckrow${it.on ? ' on' : ''}${it.rep && items[0].on ? ' lock' : ''}" data-i="${i}"><i class="ckbox">${ic('check')}</i><span class="vdl"><b>${esc(it.label)}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</span></button>`).join('')}</div>
         ${cbarHTML('刪除', { cls: 'danger', ox: `type="button" data-a="ok"${items.some(x => x.on) ? '' : ' disabled'}` })}</div>`;
     };
     draw(); document.body.append(ov); requestAnimationFrame(() => ov.classList.add('on'));
@@ -1345,7 +1390,12 @@ async function openVisitDel(e) {
     ov.addEventListener('click', async ev => {
       if (ev.target === ov || ev.target.closest('[data-a="cancel"]')) return close({ any: false, visit: false });
       const row = ev.target.closest('[data-i]');
-      if (row) { const it = items[+row.dataset.i]; it.on = !it.on; draw(); return; }
+      if (row) {
+        const it = items[+row.dataset.i];
+        if (it.rep && items[0].on) return toast('檢查報告放在看診紀錄裡，刪除看診時會一起刪除');
+        it.on = !it.on; if (it.k === 'v' && it.on) items.forEach(x => { if (x.rep) x.on = true; });
+        draw(); return;
+      }
       if (!ev.target.closest('[data-a="ok"]')) return;
       const sel = items.filter(x => x.on); if (!sel.length) return;
       if (!await askConfirm('', { ok: '刪除', danger: true })) return;

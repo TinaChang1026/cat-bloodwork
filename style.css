@@ -4095,4 +4095,6 @@ html { scroll-padding-bottom: 90px; }
   .privtx { font-size: 15px; line-height: 1.6; }
   /* v601 其他項目「名稱」的輸入過的內容清單：v577 列高固定 44，清單擠在同一列裡往上蓋住「其他項目」「第 1 筆」；清單打開時這一列改成自動高度，清單接在格子下面 */
   .rent-row:not(.ta):has(> .sugg:not([hidden])) { height: auto; }
+  /* v602 刪除看診：看診要刪除時，檢查報告一定一起刪除（勾選框變淡、不能取消） */
+  .ckrow.lock .ckbox { opacity: .5; }
 }

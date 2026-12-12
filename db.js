@@ -337,6 +337,14 @@ async function mergeIntoReport(oldId, src, atts = []) {
 // v600 檢查報告一定放在看診紀錄裡（使用者：看診紀錄裡面包含報告，報告不能自己獨立存在；還沒填看診日期時，報告讀到日期就帶回看診）
 // 報告沒有連到看診：連到同一隻貓、同一天的看診（有好幾筆時取時間最早的），沒有就新增一筆看診（醫院照報告的）。
 // 連到的看診日期還是預設的（dateAuto，新增看診時沒有自己改過日期）而報告日期不同：看診（和它的體重、體溫、血壓）改成報告日期。
+// v602 沒有看診的舊報告（使用者：要）：每次打開 App 檢查一次，同一天有看診就放進去，沒有就新增一筆看診（從備份還原回來的舊報告也會在下次打開時放好）
+async function soloRepsToVisits() {
+  const vids = new Set((await dbAll('events')).filter(e => e.type === 'visit').map(e => e.id));
+  const reps = (await dbAll('reports')).filter(r => r.date && r.kind !== 'doc' && !(r.visitId && vids.has(r.visitId)));
+  if (!reps.length) return 0;
+  await ensureVisits(reps);
+  return reps.length;
+}
 async function ensureVisits(reps) {
   const evs = await dbAll('events');
   let made = 0;

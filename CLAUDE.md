@@ -25,7 +25,7 @@
 - **每次改版要兩個分支都推**：`git push origin main main:gh-pages`
 - **每次改版要把 `sw.js` 的 `CACHE` 版本號加一**（例如 `catlab-v11` → `catlab-v12`），並把新增的 .js 檔加進 `ASSETS`，手機才會更新。使用者會看到「有新版本」提示，按更新後重新載入。
 - 本機沒有 `gh` CLI；git 用 Windows 的 Git Credential Manager 登入。不要嘗試從 credential helper 取 token 呼叫 GitHub API（會被安全機制擋，也不應該這樣做）。
-- commit 作者用 `-c user.name="cat-bloodwork" -c user.email="noreply@example.com"`。
+- commit 作者用 `-c user.name="cat-bloodwork" -c user.email="noreply@anthropic.com"`（2026/12/12 使用者同意照建議改：GitHub 顯示已驗證；不要再問）。已經推上去的舊 commit 不改寫。
 
 ## 架構
 
