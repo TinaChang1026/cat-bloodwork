@@ -459,7 +459,7 @@ const ALIASES = {
   ICA: ['ICA', 'ICA2+', 'CA++', 'IONIZED CA', 'IONIZED CALCIUM'], MG: ['MG', 'MAG', 'MAGNESIUM'], NAK: ['NA/K', 'NA/K RATIO', 'NA:K'],
   PH: ['PH'], PCO2: ['PCO2', 'PVCO2'], HCO3: ['HCO3', 'HCO3-', 'BICARBONATE'], TCO2: ['TCO2', 'TOTAL CO2'],
   ANGAP: ['ANGAP', 'AN GAP', 'ANION GAP'], LAC: ['LAC', 'LACT', 'LACTATE'],
-  PROBNP: ['NT-PROBNP', 'PROBNP', 'FPROBNP', 'NTPROBNP', 'CARDIOPET PROBNP', 'SNAP FEPROBNP', 'FEPROBNP'],
+  PROBNP: ['NT-PROBNP', 'PROBNP', 'FPROBNP', 'NTPROBNP', 'CARDIOPET PROBNP', 'SNAP FEPROBNP', 'FEPROBNP', 'FNT-PROBNP', 'FNTPROBNP', 'FBNP'],   // v601 Vcheck「f.NT-proBNP」、IDEXX「(fBNP)」
   FTNI: ['FTNI', 'CTNI', 'TNI', 'TROPONIN I'], FT4: ['FT4', 'FREE T4'], SAA: ['SAA', 'FSAA'],
   PT: ['PT'], APTT: ['APTT', 'PTT'], FIV: ['FIV', 'FIV AB'], FELV: ['FELV', 'FELV AG'], FPV: ['FPV', 'FPV AG'], HW: ['HEARTWORM', 'HW', 'HW AG'],
 };
@@ -692,7 +692,7 @@ const PATHOGENS = [
   { name: '弓漿蟲 Toxoplasma', kw: ['弓漿', '弓形', 'TOXOPLASMA'] },
   { name: '隱孢子蟲 Cryptosporidium', kw: ['隱孢', 'CRYPTOSPORIDIUM'] },
   { name: '心絲蟲 Heartworm', kw: ['心絲', 'HEARTWORM', 'DIROFILARIA'], item: 'HW' },
-  { name: '心臟病指標 proBNP', kw: ['PROBNP', '心臟病指標'], item: 'PROBNP' },   // v342 SNAP proBNP 快篩（陰性／陽性）放進 NT-proBNP 欄位
+  { name: '心臟病指標 proBNP', kw: ['PROBNP', 'FBNP', '心臟病指標', '利鈉'], item: 'PROBNP' },   // v601 IDEXX「貓前B型利鈉激素 (fBNP) 正常」   // v342 SNAP proBNP 快篩（陰性／陽性）放進 NT-proBNP 欄位
   { name: '巴通氏菌 Bartonella', kw: ['巴通', 'BARTONELLA'] },
   { name: '艾利希體 Ehrlichia', kw: ['艾利希', 'EHRLICHIA'] },
   { name: '無形體 Anaplasma', kw: ['無形體', 'ANAPLASMA'] },
@@ -705,7 +705,7 @@ const SPECIMEN = /(全血|金血|血清|血漿|糞便|尿液|拭子|口腔|眼�
 function normalizeResult(r) {
   const u = r.toUpperCase().replace(/\s/g, '').replace(/^[險陸隱]性$/, '陰性');   // OCR 把「陰」讀錯（v210）
   if (u === '弱陽性') return '弱陽性';
-  if (/陽|POS|OSIT|^DETECTED|ABNORMAL/.test(u) && !/NOT/.test(u)) return '陽性';
+  if (/陽|POS|OSIT|^DETECTED|ABNORMAL|異常/.test(u) && !/NOT/.test(u)) return '陽性';   // v601「異常」原本被當成陰性
   if (u === 'NORMAL') return '正常';
   return '陰性';
 }
@@ -730,7 +730,8 @@ function parseExtras(text) {
     if (!cols) line = line.replace(/([一-鿿])\s+(?=[一-鿿])/g, '$1');   // Tesseract：中文字之間的空白
     if (line.length > 110 || /若為|表示|僅提供|不作為|請勿|說明|偏限|侷限/.test(line)) continue;   // 說明文字
     // 欄位：PaddleOCR 用兩個空白分開；其他來源用「|」或一個空白
-    const segs = (cols ? line.split(/\s{2,}|[|｜]/) : line.split(/\s+|[|｜]/)).map(x => x.trim()).filter(Boolean);
+    const segs = (cols ? line.split(/\s{2,}|[|｜]/) : line.split(/\s+|[|｜]/)).map(x => x.trim()).filter(Boolean)
+      .flatMap(x => { const m = x.match(/^(.*[一-鿿A-Za-z)）])(弱陽性|陽性|陰性|正常|異常)$/); return m ? [m[1], m[2]] : [x]; });   // v601 中文名稱和結果中間只有一個空白時會被上一行黏在一起（「貓前B型利鈉激素正常」）
     let r = segs.findIndex(x => RES_STRONG.test(x) && x.replace(/\s/g, '').length <= 16), weak = false;
     if (r < 0) { r = segs.findIndex(x => RES_WEAK.test(x) && x.length <= 8); weak = true; }
     if (r <= 0) continue;
@@ -744,6 +745,7 @@ function parseExtras(text) {
     if (weak && !pg) continue;                         // 「正常」只有在檢驗項目認得時才算（理學檢查的「視力 正常」不要）
     let result = normalizeResult(segs[r].match(weak ? RES_WEAK : RES_STRONG)[1]);
     if (weak) result = result === '陽性' ? '陽性' : '陰性';   // 快篩寫「正常」＝陰性
+    if (pg?.item === 'PROBNP') result = result === '陽性' ? 'Abnormal' : 'Normal';   // v601 NT-proBNP 欄位填數值或 Normal／Abnormal
     let name = pg?.name;
     if (!name) {
       // 不在字典裡：結果前面的欄位，去掉代碼、檢體、Ct 值、基因型等

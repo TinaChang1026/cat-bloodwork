@@ -4093,4 +4093,6 @@ html { scroll-padding-bottom: 90px; }
 .mtabs a:not(.on) { color: var(--text-2); }
   /* v593 隱私說明頁的說明文字 */
   .privtx { font-size: 15px; line-height: 1.6; }
+  /* v601 其他項目「名稱」的輸入過的內容清單：v577 列高固定 44，清單擠在同一列裡往上蓋住「其他項目」「第 1 筆」；清單打開時這一列改成自動高度，清單接在格子下面 */
+  .rent-row:not(.ta):has(> .sugg:not([hidden])) { height: auto; }
 }
