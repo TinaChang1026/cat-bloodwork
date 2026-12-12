@@ -22,7 +22,9 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
   if (!e) return (location.hash = '#/');
   const c = await dbGet('cats', e.catId);
   if (!c) return (location.hash = '#/');
-  const fromView = id && q.get('from') === 'view';   // 從詳情頁按「編輯」進來：返回與儲存後回到詳情頁
+  const fromView = id && q.get('from') === 'view';
+  // v599 新增看診時按「新增檢查報告」會先存好看診（報告才連得到）：這種看診網址帶 auto=1，之後按取消／返回就刪掉，當作沒存過（使用者：按取消還是儲存了？）
+  const autoNew = !!id && q.get('auto') === '1';   // 從詳情頁按「編輯」進來：返回與儲存後回到詳情頁
   const back = fromView ? `#/event/${id}` : catURL(e.catId, { tab: 'calendar', day: e.date });
   // v213 編輯舊紀錄、或從特定入口（看診紀錄、日常紀錄的看診／疫苗／驅蟲）新增時，類型只顯示一行，要改再按「更改」
   const typeFixed = !!id || (evType(q.get('type')).k === q.get('type') && !['other', 'custom'].includes(q.get('type')));
@@ -70,7 +72,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     <div class="field" id="emedia"></div></div>
     ${id ? delBtnHTML('刪除這筆紀錄', 'id="del"') : ''}
     <div class="savebar"><div class="sbbtns"><button type="button" class="btn" data-cancel>取消</button><button class="btn primary">儲存</button></div></div>
-  </form>`, { title: `${id ? '編輯' : '新增'}${typeFixed ? evType(e.type).label + '紀錄' : '紀錄'}`, back });
+  </form>`, { title: `${id && !autoNew ? '編輯' : '新增'}${typeFixed ? evType(e.type).label + '紀錄' : '紀錄'}`, back });
   wireTimeField($('#f'));   // v568
   const f0 = $('#f');
   // v549 血壓兩格（中間固定斜線）：收縮壓打滿 3 位數或打「/」就跳到舒張壓；舒張壓刪光再按刪除回到收縮壓
@@ -292,7 +294,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     if (vrAdd) {
       window._formDirty = false;
       // v572 這一頁改成這筆看診的編輯頁（原本 navReplace 後馬上換頁，換頁紀錄裡沒有編輯頁：新建看診時報告的返回到不了看診）
-      const ed = `#/event/${e.id}/edit${fromView ? '?from=view' : ''}`, cur = location.hash;
+      const ed = `#/event/${e.id}/edit${fromView ? '?from=view' : !id || autoNew ? '?auto=1' : ''}`, cur = location.hash;
       try { history.replaceState(history.state, '', ed); } catch {}
       if (_nav.length && _nav[_nav.length - 1].hash === cur) _nav[_nav.length - 1] = { key: pageKey(ed), hash: ed, y: 0 }; else _nav.push({ key: pageKey(ed), hash: ed, y: 0 });
       location.hash = `#/report/new?cat=${encodeURIComponent(e.catId)}&date=${encodeURIComponent(e.date)}&visit=${encodeURIComponent(e.id)}`; return; }
@@ -300,6 +302,18 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     location.hash = dup === 'new' ? backTo(id ? `#/event/${e.id}` : catURL(e.catId, { tab: 'calendar', day: e.date })) : backTo(catURL(e.catId, { tab: 'calendar', day: e.date }), id);
   };
   guardSubmit($('#f'));   // v588 連按兩次儲存只存一次
+  if (autoNew) $('#back').onclick = async ev => {   // v599 取消／返回／左邊緣滑動都會走這裡
+    ev.preventDefault?.(); ev.stopPropagation?.();
+    const href = $('#back').getAttribute('href') || $('#back').dataset.lkh || '#/';
+    const reps = (await dbByIdx('reports', 'catId', e.catId)).filter(r => r.visitId === e.id);
+    if (!reps.length || await askConfirm(`這次看診已經新增了 ${reps.length} 份檢查報告。要捨棄這筆看診紀錄嗎？檢查報告會保留。`, { ok: '捨棄看診', cancel: '保留看診', danger: true, twice: false })) {
+      const kids = (await dbByIdx('events', 'catId', e.catId)).filter(x => x.visitId === e.id && ['weight', 'temp', 'bp'].includes(x.type));
+      for (const k of kids) await deleteEvent(k.id, { purge: true, noAsk: true });
+      await deleteEvent(e.id, { purge: true, noAsk: true });
+      if (reps.length) for (const r of reps) { delete r.visitId; await dbPut('reports', r); }
+    }
+    window._formDirty = false; goBackTo(href);
+  };
   if (id) $('#del').onclick = async () => {
     if (e.type === 'visit') {   // v550 看診：勾選要一起刪的（報告、體重、體溫、血壓）
       const r = await openVisitDel(e); if (!r.any) return;
