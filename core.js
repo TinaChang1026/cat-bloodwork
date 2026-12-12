@@ -1337,7 +1337,7 @@ function backTo(def, skip) {
     const h = _nav[i].hash;
     if (h === cur || ALIAS_URL.test(h)) continue;   // v216：只會轉址的舊網址（#/report/:id 等）跳過，否則返回會轉回同一頁、像按了沒反應
     if (skip && h.includes(skip)) continue;   // v549 刪掉的那筆的詳情頁跳過，繼續往前找（使用者：刪除後要回到原本的紀錄列表，不是跳到日曆）
-    return FORMISH.test(h) ? def : (h === '#' || !h ? '#/' : h);   // v596 首頁網址是空的（主畫面 App 剛打開）時記成「#」，返回鍵 href="#" 會被當成不做事的按鈕，按了沒反應
+    return FORMISH.test(h) ? def : h;
   }
   return def;
 }
@@ -1357,7 +1357,8 @@ try { history.scrollRestoration = 'manual'; } catch {}   // 不讓瀏覽器自�
 const toY = y => { const go = () => { const m = document.getElementById('logmore'); while (m && m._more && document.documentElement.scrollHeight < y + innerHeight && m._more());   // v591 紀錄分批畫：先畫到能捲回原本的位置
   window.scrollTo(0, y); if (document.scrollingElement) document.scrollingElement.scrollTop = y; }; go(); requestAnimationFrame(go); setTimeout(go, 60); };
 window.addEventListener('hashchange', async e => {
-  const from = e.oldURL ? '#' + (e.oldURL.split('#')[1] || '') : '', to = location.hash || '#/';
+  // v596 離開的頁面網址沒有 # 後面的部分＝首頁（主畫面 App 剛打開時），記成 '#/'，和其他地方一致（原本記成 '#'，返回鍵 href="#" 按了沒反應）
+  const from = e.oldURL ? '#' + (e.oldURL.split('#')[1] || '/') : '', to = location.hash || '#/';
   const y = scrollY;
   if (window._tabTarget) { const h = window._tabTarget; window._tabTarget = null; _histD = history.state && typeof history.state.d === 'number' ? history.state.d : 0; window._tabNav = true; navReplace(h); return; }
   const st = history.state;
