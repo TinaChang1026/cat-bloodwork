@@ -310,7 +310,7 @@ select#item { margin-bottom: 4px; font-weight: 500; -webkit-text-stroke-width: v
 .viewer .vpages { padding: 8px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
 .viewer .vpages img { max-width: 100%; height: auto; max-height: none; }
 .irow.warn input.val { border: 2px solid var(--critical); }
-.only-filled .irow:not(.filled) { display: none; }
+.only-filled .irow:not(.filled):not(.pin) { display: none; }
 
 /* ===== v3 ===== */
 body { padding-bottom: calc(150px + var(--safe-b)); }

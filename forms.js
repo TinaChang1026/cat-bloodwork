@@ -674,7 +674,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     if (res) { inp.value = it.snap ? (res === '陰性' ? 'Normal' : res === '陽性' ? 'Abnormal' : res) : res; inp.dispatchEvent(new Event('input', { bubbles: true })); row.classList.add('filled'); }
     const lo = String(x.detail || '').match(/(-?[\d.]+)\s*[–~-]\s*(-?[\d.]+)/); if (lo) { $('.lo', row).value = lo[1]; $('.hi', row).value = lo[2]; }
     const d = row.closest('details'); d.hidden = false; d.open = true;
-    if ($('#groups').classList.contains('only-filled') && !res) { const of = $('#onlyFilled'); of.checked = false; of.onchange({ target: of }); }
+    if (!res) row.classList.add('pin');   // v605 還沒有結果：只顯示已填的時候這一列照樣看得到（原本會把「只顯示已填的」整個關掉，所有分類都跑出來）
     window._formDirty = true;
     toast(`已移到「${d.dataset.g}」的 ${it.abbr}`);
     row.scrollIntoView({ block: 'center' }); if (!res) inp.focus();
@@ -1132,7 +1132,8 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   $('#showR').onchange = e => $('#groups').classList.toggle('show-ranges', e.target.checked);
   $('#onlyFilled').onchange = e => {
     $('#groups').classList.toggle('only-filled', e.target.checked);
-    $$('#groups details').forEach(d => { d.hidden = e.target.checked && !d.querySelector('.irow.filled'); if (e.target.checked) d.open = true; });
+    // v605 取消「只顯示已填的」時，沒填的分類收起來（原本全部展開：使用者：為什麼其他沒有數值的項目都跑出來了）
+    $$('#groups details').forEach(d => { const has = !!d.querySelector('.irow.filled, .irow.pin'); d.hidden = e.target.checked && !has; d.open = e.target.checked || has; });
   };
   $$('.irow .val').forEach(inp => inp.oninput = inp.onchange = () => {
     const row = inp.closest('.irow');
@@ -1413,3 +1414,10 @@ async function openVisitDel(e) {
     });
   });
 }
+
+// v605 可填數值或 Normal／Abnormal 的項目（NT-proBNP 快篩等）：打「陰性／陽性」自動換成 Normal／Abnormal（使用者在 NT-proBNP 填了陰性）
+document.addEventListener('change', e => {
+  const t = e.target; if (!t.matches?.('.irow input.val[list="snapopts"]')) return;
+  const v = t.value.trim(), n = /^(陰性?|negative|neg|正常|-)$/i.test(v) ? 'Normal' : /^(陽性?|positive|pos|異常|\+)$/i.test(v) ? 'Abnormal' : null;
+  if (n && n !== v) { t.value = n; t.dispatchEvent(new Event('input', { bubbles: true })); }
+});
