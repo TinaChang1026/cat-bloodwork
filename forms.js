@@ -277,6 +277,9 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
       for (const p of rmedia.list) { const n = rmedia.added.includes(p) ? { ...p } : await freshBlobs({ ...p }); delete n.role; media.added.push(n); media.list.push(n); }
       rmedia.list = []; rmedia.added = [];
     }
+    // v604 按「新增檢查報告」時先存的看診（還沒按過儲存）記 draftNew：之後不靠換頁紀錄也認得出來（App 被關掉、重新打開後換頁紀錄不見，
+    // 原本取消報告會跳到看診詳情、空的看診留著）；按儲存（或選「儲存看診」）才拿掉
+    if (vrAdd && (!id || autoNew)) e.draftNew = true; else delete e.draftNew;
     await saveEventMedia(e, e.type === 'weight' ? null : media, e.type === 'visit' ? rmedia : null);
     if (e.type === 'visit' && vit) {   // v385 體重、體溫、血壓寫成各自的紀錄；清空就刪掉那筆
       const dayEv = (await dbByIdx('events', 'catId', e.catId)).filter(x => x.date === e.date && !x.visitId);
@@ -318,7 +321,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
       for (const x of kids) await deleteEvent(x.id, { purge: !reps.length, noAsk: true });
       for (const r of reps) await deleteReport(r.id, { noAsk: true });
       await deleteEvent(e.id, { purge: !reps.length, noAsk: true });
-    } else if (e.dateAuto) { delete e.dateAuto; await dbPut('events', e); }
+    } else { const o = await dbGet('events', e.id); if (o) { delete o.dateAuto; delete o.draftNew; await dbPut('events', o); } }   // v604 留著＝儲存，拿掉記號
     window._formDirty = false; goBackTo(href);
   };
   if (id) $('#del').onclick = async () => {
@@ -471,6 +474,7 @@ function visitDetailHTML(e, kids = [], receipts = []) {
 async function viewEventDetail(id, q = new URLSearchParams()) {
   const e = await dbGet('events', id);
   if (!e) return goReplace(backTo('#/rec'));   // v468 在詳情頁用面板刪除後回到上一頁
+  if (e.draftNew) return goReplace(`#/event/${e.id}/edit?auto=1`);   // v604 還沒按過儲存的看診：回到編輯頁，返回時捨棄或留著
   const sheet = usesSheet(e) || e.type === 'weight';   // v468 日常、異常、體重：先看詳情，按「編輯」才打開面板
   const c = await dbGet('cats', e.catId);
   if (!c) return goReplace('#/');
@@ -508,7 +512,7 @@ async function viewEventDetail(id, q = new URLSearchParams()) {
 
 /* ================= 報告表單 ================= */
 // v572 從看診新增報告：返回、儲存後回到來的看診編輯頁（網址含 from=view）；直接打開時回到看診詳情
-const visitRet = vid => prevNav(new RegExp('^#/event/' + vid.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '/edit\\b')) || `#/event/${vid}`;
+const visitRet = vid => prevNav(new RegExp('^#/event/' + vid.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '/edit\\b')) || `#/event/${vid}`;   // v604 看診還沒儲存過時，詳情頁會自動轉到編輯頁
 async function viewReportForm(id, catId, q = new URLSearchParams()) {
   if (!id && !catId) { const c0 = (await dbAll('cats'))[0]; if (!c0) return (location.hash = '#/'); catId = c0.id; }   // v588 網址沒有 cat= 時原本顯示資料庫錯誤
   const r = id ? await dbGet('reports', id) : { id: uid(), catId, kind: REPORT_KINDS.some(k => k.k === q.get('kind')) ? q.get('kind') : 'blood', title: '', date: today(), clinic: '', note: '', values: {}, ranges: {}, extras: [], createdAt: new Date().toISOString() };

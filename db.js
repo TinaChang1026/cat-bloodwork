@@ -345,6 +345,22 @@ async function soloRepsToVisits() {
   await ensureVisits(reps);
   return reps.length;
 }
+// v604 使用者：取消新增報告以後還是有新增看診紀錄（App 中途被關掉過，換頁紀錄不見）。打開 App 時把「按新增檢查報告時先存、之後沒按儲存、
+// 也沒有報告」的看診放進最近刪除（30 天內可還原）。v600–v603 先存的看診沒有 draftNew 記號：日期是預設的（dateAuto）而且什麼都沒填的也算。
+// 還有沒存完的報告草稿時不動（草稿存完會放進這筆看診）
+async function dropDraftVisits() {
+  if (await dbGet('kv', 'draft').catch(() => null)) return 0;
+  const evs = await dbAll('events'), reps = await dbAll('reports');
+  const empty = v => !v.title && !v.note && !v.clinic && !v.doctor && !v.desc && !(v.hist || []).length && v.cost == null && !(v.billItems || []).length && !v.nextVisit && !(v.tags || []).length;
+  let n = 0;
+  for (const v of evs.filter(x => x.type === 'visit' && (x.draftNew || (x.dateAuto && empty(x))))) {
+    if (reps.some(r => r.visitId === v.id) || location.hash.includes(v.id)) continue;   // 打開時正停在這筆看診或它的報告頁：不動
+    if (!v.draftNew && (evs.some(x => x.visitId === v.id) || (await dbByIdx('photos', 'reportId', v.id)).length)) continue;
+    for (const k of evs.filter(x => x.visitId === v.id && ['weight', 'temp', 'bp'].includes(x.type))) await deleteEvent(k.id, { noAsk: true });
+    await deleteEvent(v.id, { noAsk: true }); n++;
+  }
+  return n;
+}
 async function ensureVisits(reps) {
   const evs = await dbAll('events');
   let made = 0;
