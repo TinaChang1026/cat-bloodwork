@@ -554,7 +554,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
         return `<div class="irow ${v !== '' ? 'filled' : ''}" data-key="${esc(i.key)}" ${ou ? `data-unit="${esc(ou)}"` : ''}>
           <div class="nm"><b>${esc(i.abbr)}</b><small>${esc(i.name)}</small></div>
           ${i.qual ? `<select class="val" aria-label="${esc(i.abbr)} 結果">${['', '陰性', '陽性'].map(o => `<option value="${o}" ${o === v ? 'selected' : ''}>${o}</option>`).join('')}${v && !['陰性', '陽性'].includes(v) ? `<option selected>${esc(v)}</option>` : ''}</select>`
-            : `<input class="val" type="text" ${i.snap ? 'list="snapopts"' : 'inputmode="decimal"'} autocomplete="off" value="${esc(v)}" aria-label="${esc(i.abbr)} 數值" ${i.snap ? 'placeholder="數值或 Normal"' : ''}>`}
+            : `<input class="val" type="text" ${i.snap ? 'list="snapopts"' : 'inputmode="decimal"'} autocomplete="off" value="${esc(v)}" aria-label="${esc(i.abbr)} 數值">`}
           <span class="unit">${esc(ou || i.unit)}</span>
           <div class="rng">參考範圍 <input class="lo" type="text" inputmode="decimal" value="${fmtNum(rg[0])}" aria-label="下限"> – <input class="hi" type="text" inputmode="decimal" value="${fmtNum(rg[1])}" aria-label="上限"></div>
         </div>`;
@@ -1031,7 +1031,8 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
           }
           console.error(err); failed.push(`${f.name || '照片'}（${err.message}）`); failedLog.push(`${attLabel({ kind: /pdf/i.test(f.type || '') ? 'pdf' : /^video/.test(f.type || '') ? 'video' : 'image' }, fi)}（${err.message}）`);   // v591 錯誤紀錄不寫檔名
         }
-        if (auto && low === 'lite') await releaseOcr();   // v597 輕量辨識：每個檔案做完就釋放模型
+        // v603 每個檔案做完都釋放模型（原本只有輕量辨識才放；使用者手機第 2 個檔案辨識到一半 App 被關掉，記憶體沒放掉），下一個檔案再從手機裡的快取載入
+        if (auto && fi < files.length - 1) { await releaseOcr(); await new Promise(r => setTimeout(r, 300)); }
         if (pending) { pending.files.shift(); if (!pending.files.length) pending = null; await saveNow(); }
       }
     } finally { if (auto) releaseOcr(); else progToast(''); setBusy(false); progEnd(); keepAwake(false); runRec = null; lsDel(OCR_RUN); if (pending) { pending = null; saveNow(); } }

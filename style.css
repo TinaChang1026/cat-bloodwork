@@ -4097,4 +4097,6 @@ html { scroll-padding-bottom: 90px; }
   .rent-row:not(.ta):has(> .sugg:not([hidden])) { height: auto; }
   /* v602 刪除看診：看診要刪除時，檢查報告一定一起刪除（勾選框變淡、不能取消） */
   .ckrow.lock .ckbox { opacity: .5; }
+  /* v603 灰底提示框（.note，例如辨識沒有完成的「輕量辨識｜省記憶體模式｜只附加檔案」）裡的次要按鈕：淺藍底放在灰底上對比太低，改成白底＋細框＋藍字（使用者：說好的按鈕改成白底呢） */
+  .note .btn.tint { background: var(--surface); border: 1px solid var(--line); color: var(--accent-ink, var(--accent)); }
 }
