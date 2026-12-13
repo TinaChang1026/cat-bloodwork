@@ -78,6 +78,13 @@ function openLeftTxt(s, o) {
   const n = daysBetween(today(), periodEnd(o.d, p));
   return n < 0 ? `已超過 ${-n} 天` : n === 0 ? '今天要用完' : `剩下 ${n} 天`;
 }
+// v605 庫存卡片「開封中」那一行（使用者選 B）：寫要用完的日期「12/19 前用完」，快到了另外標「剩下 N 天」（原本「剩下 6 天」＋「開封後 6 天內要用完」，
+// 看起來像開封後只能放 6 天）
+function openDueTxt(s, o) {
+  const p = openPeriod(s); if (!p) return `已開封 ${daysBetween(o.d, today()) + 1} 天`;
+  const end = periodEnd(o.d, p), n = daysBetween(today(), end);
+  return n < 0 ? `${openMD(end)} 已到期` : n === 0 ? '今天要用完' : `${openMD(end)} 前用完`;
+}
 // 庫存列表：同樣到期日的合併一行，不同的分開（使用者 v494 指定）
 function openGroups(s) {
   const p = openPeriod(s), m = new Map();
@@ -576,7 +583,7 @@ function supplyStatus(s) {
   if (od) {
     const d = daysBetween(t, od), total = Math.max(1, daysBetween(s.openedAt, od));
     if (d < 0) out.push({ lv: 'bad', icon: 'alert', text: `開封已超過 ${periodTxt(openPeriod(s))}` });
-    else if (d <= Math.max(1, Math.round(total * 0.15))) out.push({ lv: 'warn', cls: 'bad', icon: 'clock', text: d === 0 ? '開封後今天要用完' : `開封後 ${d} 天內要用完` });
+    else if (d <= Math.max(1, Math.round(total * 0.15))) out.push({ lv: 'warn', cls: 'bad', icon: 'clock', text: d === 0 ? '今天要用完' : `剩下 ${d} 天` });
   }
   const nx = nextCycle(s), ct = careToday(s);
   if (ct && !careOff(s)) {
@@ -642,10 +649,10 @@ function stockRow(s, catsById, ttot = {}, btot = {}) {
     st.forEach(x => { if (/過期/.test(x.text)) x.text = x.text.replace(/（[^（）]*）$/, ''); });
     const per = opensByExp(s, bgs.map(g => g[0])), seg = a => a.filter(Boolean).map(x => `<span class="mseg">${x}</span>`).join(' · ');
     // v522 「開封後 N 天內要用完」放在最早開的那一包所在的那一批（可以從任何一張卡片開封，不一定是第一張）；其他提醒放第一張
-    const isOpenSt = x => /^開封/.test(x.text), firstOpen = opensOf(s)[0], openKey = firstOpen ? (Object.entries(per).find(([, l]) => l.includes(firstOpen)) || [bgs[0][0]])[0] : bgs[0][0];
+    const isOpenSt = x => /^開封|^剩下 \d+ 天$|^今天要用完$/.test(x.text), firstOpen = opensOf(s)[0], openKey = firstOpen ? (Object.entries(per).find(([, l]) => l.includes(firstOpen)) || [bgs[0][0]])[0] : bgs[0][0];
     const stOf = (e, i) => st.filter(x => isOpenSt(x) ? e === openKey : i === 0);
     return bgs.map(([e, q], i) => {
-      const cnt = new Map(); (per[e] || []).forEach(o => { const t = openLeftTxt(s, o); cnt.set(t, (cnt.get(t) || 0) + 1); });
+      const cnt = new Map(); (per[e] || []).forEach(o => { const t = openDueTxt(s, o); cnt.set(t, (cnt.get(t) || 0) + 1); });
       const opn = [...cnt.entries()].map(([t, n]) => `<div class="muted small opl ${openColorCls()}">${seg([`開封中 ${fmtNum(n)} ${esc(unit)}`, t])}</div>`).join('');
       const m2 = seg([meta, e ? `效期 ${sDate(e)}` : '']);
       return `<div class="sup srow stk scard" data-id="${s.id}" data-exp="${esc(e)}">
@@ -690,7 +697,7 @@ function stockBatchLines(s, unit) {
   const gs = [...m.entries()].sort((a, b) => (a[0] || '9').localeCompare(b[0] || '9')), keys = gs.map(x => x[0]), per = {};
   if (!isDone(s)) opensOf(s).forEach(o => { const k = keys.includes(o.exp) ? o.exp : keys[0] ?? ''; (per[k] = per[k] || []).push(o); });
   const seg = a => a.map(x => `<span class="mseg">${x}</span>`).join(' · ');
-  const opensOfKey = (k, sub = true) => { const c = new Map(); (per[k] || []).sort((a, b) => a.d.localeCompare(b.d)).forEach(o => { const t = openLeftTxt(s, o); c.set(t, (c.get(t) || 0) + 1); });
+  const opensOfKey = (k, sub = true) => { const c = new Map(); (per[k] || []).sort((a, b) => a.d.localeCompare(b.d)).forEach(o => { const t = openDueTxt(s, o); c.set(t, (c.get(t) || 0) + 1); });
     return [...c.entries()].map(([t, n]) => `<div class="muted small opl ${openColorCls()}${sub ? ' bopen' : ''}">${sub ? '<i>•</i>' : ''}${seg([`開封中 ${fmtNum(n)} ${esc(unit)}`, t])}</div>`).join(''); };
   const showBatch = gs.length > 1 || (gs.length === 1 && gs[0][0]);   // 只有一批又沒有效期：不用寫數量（右邊就有）
   if (!gs.length) return opensOfKey('', false);

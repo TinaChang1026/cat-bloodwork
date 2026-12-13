@@ -46,13 +46,18 @@ function abnCmp(ctx, q, from) {
   return { html, marks, wire, legend: () => want().map(k => [k, colOf(k)]) };
 }
 function tabCharts(ctx, q) {
-  const id = ctx.cat.id, mode = q.get('mode') || 'single', range = q.get('range') || 'all', from = rangeFrom(range);
+  const id = ctx.cat.id, mode = q.get('mode') || 'single', range = q.get('range') || 'all', from = rangeFrom(range), to = rangeTo(range);
+  // v605 自訂區間有結束日期：之後的報告、紀錄先拿掉（下面的圖、表、異常對照都跟著變）
+  if (to) ctx = { ...ctx, reports: ctx.reports.filter(r => !r.date || r.date <= to), events: ctx.events.filter(e => !e.date || e.date <= to) };
   // v506 圖上只畫期間（住院等色帶）；點狀的日曆事件改成「對照異常紀錄」（使用者選定 pv=ana P1）
   const all = itemsWithData(ctx);
   const keep = { range, item: q.get('item'), items: q.get('items'), abk: q.get('abk'), mi: q.get('mi') };
   const segH = seg([['single', '單項'], ['compare', '對照'], ['multi', '多項並列']], mode, v => catURL(id, { tab: 'charts', ...keep, mode: v }));
-  const rangeH = `<div class="chips-nav">${[['all', '全部'], ['3y', '近 3 年'], ['2y', '近 2 年'], ['1y', '近 1 年']]
-    .map(([k, l]) => `<a class="chipbtn ${k === range ? 'on' : ''}" href="${catURL(id, { tab: 'charts', ...keep, mode, range: k, abn: q.get('abn') })}">${l}</a>`).join('')}</div>`;
+  // v605 時間區間（使用者選 pv=rng B）：可左右滑的膠囊，近 1 個月～近 3 年、全部、自訂；自訂多一列「開始 ～ 結束」
+  const cus = rangeCustom(range);
+  const rangeH = `<div class="chips-nav scroll rngchips">${[['1m', '近 1 個月'], ['3m', '近 3 個月'], ['6m', '近半年'], ['1y', '近 1 年'], ['2y', '近 2 年'], ['3y', '近 3 年'], ['all', '全部'], ['c', '自訂']]
+    .map(([k, l]) => `<a class="chipbtn ${k === range || (k === 'c' && cus) ? 'on' : ''}" href="${catURL(id, { tab: 'charts', ...keep, mode, range: k === 'c' ? (cus ? range : `c:${addMonths(today(), -6)}~${today()}`) : k, abn: q.get('abn') })}">${l}</a>`).join('')}</div>`
+    + (cus ? `<div class="drange rngcus"><input type="date" id="rngf" value="${esc(cus.from || '')}" aria-label="開始日期"><span>～</span><input type="date" id="rngt" value="${esc(cus.to || '')}" aria-label="結束日期"></div>` : '');
   // v484 只有體重、沒有檢驗數值時不畫（原本會退回畫體重）；對照、多項並列仍可把體重和檢驗放在一起
   if (!all.some(i => i.key !== 'WEIGHT')) return { html: segH + `<div class="empty">還沒有紀錄</div>` };
   const evs = ctx.events.filter(e => e.isRange && e.type !== 'weight' && (!from || (e.endDate || today()) >= from));
@@ -102,7 +107,7 @@ function tabCharts(ctx, q) {
           <div class="muted small" style="margin-top:6px">淺藍＝參考範圍，紅點＝超出</div>
           ${saveChartBtn('cmpsave')}</div>${noRangeHint}`,
       after() {
-        const draw = () => drawCompare($('#cmp'), panels, evs, { from, marks: A.marks() });
+        const draw = () => drawCompare($('#cmp'), panels, evs, { from, to, marks: A.marks() });
         draw(); A.wire($('#cmp'), draw);
         $('#cmpsave').onclick = ev => saveChartPNG($('#cmp'), { title: '對照 ' + panels.map(p => p.item.abbr).join('、'), sub: `${ctx.cat.name} · 製圖 ${fmtDate(today())}`, legend: A.legend(), file: panels.map(p => p.item.abbr).join('-') }, ev.currentTarget);
         $$('[data-k]').forEach(b => b.onclick = () => {
@@ -162,7 +167,7 @@ function tabCharts(ctx, q) {
         }).join('')}
       </table></div>`,
     after() {
-      const draw = () => drawCompare($('#chart'), [{ item: sel, pts }], evs, { from, marks: A.marks() });
+      const draw = () => drawCompare($('#chart'), [{ item: sel, pts }], evs, { from, to, marks: A.marks() });
       draw(); A.wire($('#chart'), draw);
       $('#chartsave').onclick = ev => saveChartPNG($('#chart'), { title: `${sel.abbr}${sel.name !== sel.abbr ? ' ' + sel.name : ''}${sel.unit ? `（${sel.unit}）` : ''}`, sub: [ctx.cat.name, rangeTxt(lastRange) ? '參考範圍 ' + rangeTxt(lastRange) : '', '製圖 ' + fmtDate(today())].filter(Boolean).join(' · '), legend: A.legend(), file: sel.abbr }, ev.currentTarget);
       $('#item').onchange = e => navReplace(catURL(id, { tab: 'charts', ...keep, mode, item: e.target.value }));
@@ -401,3 +406,18 @@ function wireCalEdit() {
   gap.onchange = () => savePref('calCfg', { lgGap: 30 - gap.value });
   $('#ceReset').onclick = async () => { await resetPref('calCfg'); await emRerender(); };
 }
+
+// v605 自訂區間的日期格：改了就換網址（三種模式共用）
+document.addEventListener('change', e => {
+  if (!e.target.matches?.('#rngf, #rngt')) return;
+  const f = $('#rngf')?.value || '', t = $('#rngt')?.value || '';
+  const [h, qs] = location.hash.split('?'), u = new URLSearchParams(qs || '');
+  u.set('range', f && t && f > t ? `c:${t}~${f}` : `c:${f}~${t}`);
+  navReplace(`${h}?${u}`);
+});
+// v605 時間區間的膠囊列：選到後面的（近 3 年、全部、自訂）時，捲到看得到選取的那一個
+new MutationObserver(() => {
+  const n = document.querySelector('.rngchips:not([data-sc])'); if (!n) return;
+  n.dataset.sc = '1'; const on = n.querySelector('.on');
+  if (on) n.scrollLeft = Math.max(0, on.offsetLeft - n.offsetLeft - (n.clientWidth - on.offsetWidth) / 2);
+}).observe(document.body, { childList: true, subtree: true });

@@ -77,6 +77,7 @@ function drawCompare(el, panels, events = [], opts = {}) {
   if (!allT.length) { el.innerHTML = '<div class="muted" style="padding:16px 0;text-align:center">這段期間沒有數值</div>'; return; }
   let t0 = Math.min(...allT), t1 = Math.max(...allT);
   if (opts.from) t0 = Math.max(t0, T(opts.from));
+  if (opts.to) t1 = Math.min(t1, T(opts.to));   // v605 自訂區間的結束日期
   if (t1 - t0 < 20 * 864e5) { t0 -= 10 * 864e5; t1 += 10 * 864e5; }
   const W = Math.max(300, Math.round(el.clientWidth) || 320);
   const m = { l: 44, r: 50 };

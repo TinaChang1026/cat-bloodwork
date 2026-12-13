@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v604';
+const APP_VER = 'v605';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -896,10 +896,14 @@ function dueTxt(due) {
   const d = daysBetween(today(), due);
   return vaxDueTxt(due);
 }
+// v605 分析的時間區間（使用者選 pv=rng B）：1m／3m／6m／1y／2y／3y／all，自訂＝「c:起~迄」（起、迄都可以空）
+const rangeCustom = r => { const m = /^c:(\d{4}-\d\d-\d\d)?~(\d{4}-\d\d-\d\d)?$/.exec(r || ''); return m ? { from: m[1] || null, to: m[2] || null } : null; };
 function rangeFrom(range) {
-  const m = { '1y': 1, '2y': 2, '3y': 3 }[range];
-  return m ? addYears(today(), -m) : null;
+  const c = rangeCustom(range); if (c) return c.from;
+  const m = { '1m': 1, '3m': 3, '6m': 6, '1y': 12, '2y': 24, '3y': 36 }[range];
+  return m ? addMonths(today(), -m) : null;
 }
+const rangeTo = range => rangeCustom(range)?.to || null;
 // 列表裡的內容摘要：看診紀錄用整理過的一句話（v113，不顯示醫院原文裡的「看診醫師：」「2026/11/20：」），其他照原文
 // 醫療紀錄顯示醫院名稱：設定 → 其他，存在這支手機（預設不顯示，v222）
 const CLINIC_KEY = 'catlab-clinic', TIME_KEY = 'catlab-showtime', THUMB_KEY = 'catlab-thumbs';
