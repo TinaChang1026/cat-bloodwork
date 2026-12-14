@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v607';
+const APP_VER = 'v608';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -433,22 +433,25 @@ const repTitle = r => (n => repKind(r).label + (n ? `（${n}）` : ''))(repName(
 function guessKind(r) {
   const vals = Object.keys(r.values || {}).filter(k => k !== 'WEIGHT' && !dupBlank(r.values[k]));
   const items = ITEMS_NOW || DEFAULT_ITEMS, it = k => items.find(i => i.key === k);
-  const num = vals.filter(k => !it(k)?.qual && (!isQualText(r.values[k]) || it(k)?.group === '心臟'));   // v606 心臟指標寫 Normal／Abnormal 也是血液檢查，不是傳染病
-  const ex = (r.extras || []).filter(x => String(x.name || '').trim());
+  const num = vals.filter(k => it(k) ? !it(k).qual : !isQualText(r.values[k]));   // v606 心臟指標寫 Normal／Abnormal 也是血液檢查；v608 所有內建的數值項目（SNAP fPL 寫 Normal 也是）都算血液檢查，只有陰性／陽性項目（FIV、FeLV…）算傳染病
+  const exAll = (r.extras || []).filter(x => String(x.name || '').trim()), ex = exAll.filter(x => !exIsBlood(x.name));   // v608 庫姆氏、proBNP、fPL 這些寫在其他項目裡也是血液檢查
   const qual = ex.filter(x => isQualText(x.result) || /陰性|陽性|negative|positive|detected|reactive/i.test(x.result || '')).length + (vals.length - num.length);
   const exTxt = ex.map(x => x.name).join(' ');
   const grp = new Set(num.map(k => it(k)?.group));
   if (/基因|遺傳|HCM|PKD|MYBPC|DNA|GENE/i.test(exTxt)) return { k: 'gene', why: '有基因檢測項目', strong: num.length === 0 };
+  if (/尿(?!素)|糞|USG|比重|寄生蟲/.test(exTxt) && num.length < 3) return { k: 'urine', why: '有尿液或糞便項目', strong: false };   // v608 放在傳染病前面：尿蛋白、尿糖寫陰性也是尿液檢查
   if ((qual || ex.length) && num.length < 3) return { k: 'pcr', why: `${ex.length || qual} 項病原或陰性陽性結果，沒有血球數值`, strong: num.length === 0 && (qual >= 2 || ex.length >= 2) };
-  if (/尿(?!素)|糞|USG|比重|寄生蟲/.test(exTxt) && num.length < 3) return { k: 'urine', why: '有尿液或糞便項目', strong: false };
   if (num.length && num.every(k => it(k)?.key === 'UPC')) return { k: 'urine', why: '尿蛋白／肌酸酐比', strong: false };
-  if (num.length) return { k: 'blood', why: `${num.length} 項血球、生化數值`, strong: num.length >= 8 };
+  if (num.length || exAll.length > ex.length) return { k: 'blood', why: `${num.length + exAll.length - ex.length} 項血球、生化數值`, strong: num.length >= 8 };
   return null;
 }
 // v345 一份報告可以有附加類型（選填欄位 extraKinds）：主類型 kind 決定名稱、圖示與詳情怎麼排，附加類型只用來標示與篩選
 const kindsOf = r => { const m = (r && r.kind) || 'blood'; return [m, ...((r && r.extraKinds) || []).filter((k, i, a) => k !== m && a.indexOf(k) === i && REPORT_KINDS.some(x => x.k === k && !x.doc))]; };
 const kindsTxt = r => kindsOf(r).slice(1).map(k => '＋' + repKind({ kind: k }).label).join('');
 // 內容裡有哪些類型，依在報告上先出現的順序（報告原本的項目順序 rows ＞ 數值項目 ＞ 其他項目）
+// v608 其他項目裡屬於血液檢查的（寫陰性／正常也不算傳染病）：庫姆氏試驗、心臟指標、胰臟、SAA、SDMA、甲狀腺、血型、比值、網織球、滲透壓
+const BLOOD_EX = /COOMBS|庫姆|PRO-?BNP|FBNP|心臟病指標|利鈉|\bTNI\b|旋轉蛋白|\bFPL\b|胰臟炎|胰臟特異|\bSAA\b|澱粉樣|SDMA|\bT4\b|甲狀腺|血型|BLOOD\s*TYP|BUN\/CRE|尿素氮\/|%?RETIC|網織|OSM/i;
+const exIsBlood = n => BLOOD_EX.test(String(n || '')) && !KIND_KW.some(([, re]) => re.test(String(n || '')));
 const KIND_KW = [['gene', /基因|遺傳|HCM|PKD|MYBPC|DNA|GENE/i], ['path', /細胞學|病理|切片|細針|FNA|組織學/i], ['eye', /眼壓|淚液|STT|螢光染色|眼底|裂隙燈/i], ['dental', /牙周|牙齒|齒吸收|牙結石/], ['physio', /理學|身體檢查|聽診|觸診/i],
   ['imaging', /X光|X-?RAY|超音波|ECHO|電腦斷層|\bCT\b|MRI|影像|心電圖|ECG|EKG/i], ['urine', /尿(?!素)|糞|USG|比重|寄生蟲/]];   // v606「尿素氮」（BUN）是血液生化，不是尿液
 function guessKinds(r) {
@@ -459,6 +462,7 @@ function guessKinds(r) {
     if (seen.has(k)) return null; seen.add(k);
     const v = r.values?.[k]; if (k === 'WEIGHT' || v == null || dupBlank(v)) return null;
     const i = it(k);
+    if (i && !i.qual) return k === 'UPC' ? 'urine' : 'blood';   // v608 內建的數值項目（含 SNAP fPL 寫 Normal）一律照項目本身，不看寫的是不是文字
     if (['PROBNP', 'FTNI'].includes(k) || i?.group === '心臟') return 'blood';   // v606 心臟指標（含 Normal／Abnormal、快篩陰性）一律算血液檢查，不算傳染病（使用者：不要亂分類）
     if (k === 'UPC') return 'urine';
     return i?.qual || isQualText(v) ? 'pcr' : 'blood';
@@ -466,6 +470,7 @@ function guessKinds(r) {
   const exKind = x => {
     const n = String(x?.name || '').trim(); if (!n) return null;
     const kw = KIND_KW.find(([, re]) => re.test(n)); if (kw) return kw[0];
+    if (exIsBlood(n)) return 'blood';   // v608
     const res = String(x.result || '');
     if (isQualText(res) || /陰性|陽性|negative|positive|detected|reactive/i.test(res)) return 'pcr';
     return numOf(res) != null ? 'blood' : null;
@@ -480,7 +485,7 @@ function guessKinds(r) {
 function autoKinds(r) {
   const l = guessKinds(r);
   if (l.length >= 2) return { main: l[0], extra: l.slice(1), why: '報告同時有' + l.map(k => repKind({ kind: k }).label).join('、') };
-  if (l.length === 1 && ['physio', 'imaging'].includes(l[0])) return { main: l[0], extra: [], why: '有' + repKind({ kind: l[0] }).label + '項目' };
+  if (l.length === 1 && !['blood', 'pcr'].includes(l[0])) return { main: l[0], extra: [], why: '有' + repKind({ kind: l[0] }).label + '項目' };   // v608 尿液、糞便、病理、眼科、牙科、基因只有一種時直接用（原本尿蛋白寫陰性會被當成傳染病）
   const g = guessKind(r);
   return g ? { main: g.k, extra: [], why: g.why } : null;
 }
