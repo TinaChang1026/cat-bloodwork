@@ -692,7 +692,7 @@ const PATHOGENS = [
   { name: '弓漿蟲 Toxoplasma', kw: ['弓漿', '弓形', 'TOXOPLASMA'] },
   { name: '隱孢子蟲 Cryptosporidium', kw: ['隱孢', 'CRYPTOSPORIDIUM'] },
   { name: '心絲蟲 Heartworm', kw: ['心絲', 'HEARTWORM', 'DIROFILARIA'], item: 'HW' },
-  { name: '心臟病指標 proBNP', kw: ['PROBNP', 'FBNP', '心臟病指標', '利鈉'], item: 'PROBNP' },   // v601 IDEXX「貓前B型利鈉激素 (fBNP) 正常」   // v342 SNAP proBNP 快篩（陰性／陽性）放進 NT-proBNP 欄位
+  { name: '心臟病指標 proBNP', kw: ['PROBNP', 'FBNP', '心臟病指標', '利鈉', 'B型利'], item: 'PROBNP' },   // v601 IDEXX「貓前B型利鈉激素 (fBNP) 正常」   // v342 SNAP proBNP 快篩（陰性／陽性）放進 NT-proBNP 欄位
   { name: '巴通氏菌 Bartonella', kw: ['巴通', 'BARTONELLA'] },
   { name: '艾利希體 Ehrlichia', kw: ['艾利希', 'EHRLICHIA'] },
   { name: '無形體 Anaplasma', kw: ['無形體', 'ANAPLASMA'] },
@@ -741,7 +741,7 @@ function parseExtras(text) {
     const U2 = U.replace(/\s/g, '');
     let nx = '';
     for (let j = li + 1; j <= li + 3 && j < lines.length && !RES_STRONG.test(lines[j]); j++) nx += lines[j].toUpperCase().replace(/\s/g, '');
-    const pg = PATHOGENS.find(p => p.kw.some(k => kwHit(U, k) || kwHit(U2, k))) || (nx && PATHOGENS.find(p => p.kw.some(k => /^[A-Z0-9.\-]{6,}$/.test(k) && nx.includes(k))));
+    const pg = PATHOGENS.find(p => p.kw.some(k => kwHit(U, k) || kwHit(U2, k))) || (nx && PATHOGENS.find(p => p.kw.some(k => (/^[A-Z0-9.\-]{6,}$/.test(k) || /^F[A-Z]{3,}$/.test(k)) && nx.includes(k))));
     if (weak && !pg) continue;                         // 「正常」只有在檢驗項目認得時才算（理學檢查的「視力 正常」不要）
     let result = normalizeResult(segs[r].match(weak ? RES_WEAK : RES_STRONG)[1]);
     if (weak) result = result === '陽性' ? '陽性' : '陰性';   // 快篩寫「正常」＝陰性
@@ -864,11 +864,11 @@ function parseOcrText(text, items) {
   // 列裡看過這一項（例如寫「--.-」沒有結果）就不要用舊規則補
   for (const k of Object.keys(old.values)) if (values[k] == null && !rows.seen.has(k)) { values[k] = old.values[k]; if (old.ranges[k]) ranges[k] = old.ranges[k]; }
   applyBelowAbove(text, values, items);
-  return { values, ranges, warnings: old.warnings.filter(k => !(k in rows.values)), date: findDate(text) };
+  return { values, ranges, extras: rows.extras, warnings: old.warnings.filter(k => !(k in rows.values)), date: findDate(text) };
 }
 function parseRows(text, items) {
   const { re, lookup } = aliasMatcher(items);
-  const values = {}, ranges = {}, seen = new Set();
+  const values = {}, ranges = {}, seen = new Set(), extras = [];   // v606 extras：App 沒有欄位的 %RETIC、BUN/CREA 放進其他項目
   const prep = l => normalizeLine(l).toUpperCase()
     .replace(/([一-鿿)）])\s*(?=[<>≤≥*]?\d)/g, '$1 ')        // 「血紅素量13.6」「(PCT)0.60」
     .replace(/(^|\s)O(?=\s*(U\/L|MG|G\/|%))/g, '$10')                    // 「OU/L」＝ 0 U/L
@@ -888,6 +888,9 @@ function parseRows(text, items) {
   for (let i = 0; i < lines.length; i++) {
     const U = lines[i];
     if (/[:：]/.test(U) && !/\d\s*[:：]\s*\d/.test(U)) continue;                    // 表頭（飼主：…）
+    // v606 比值 BUN/CREA（「血中尿素氮/肌酸酐 19」＋下一行「(BUN/CREA)」）：App 沒有欄位，放進其他項目
+    const rt = U.match(/(?:尿素氮|BUN)\s*\/\s*(?:肌酸酐|CREA)\s*\)?\s*(\d+(?:\.\d+)?)(?!\s*[-–~～\d.])/);
+    if (rt) { if (!extras.some(x => x.name.startsWith('BUN/CREA'))) extras.push({ name: 'BUN/CREA 血中尿素氮/肌酸酐', result: rt[1], detail: '', auto: true }); continue; }
     if (abbrOnly(U)) continue;                                                     // 已經和上一行一起處理
     let key = null, pct = false, rest;
     const mm = re.exec(U);
@@ -907,10 +910,11 @@ function parseRows(text, items) {
       if (/\(\s*%|百分比/.test(name) && !nx) pct = true;
     }
     if (!key) continue;
-    if (pct && !key.endsWith('P')) { key = PCT_KEY[key]; if (!key) continue; }
+    let exName = null;
+    if (pct && !key.endsWith('P')) { const pk = PCT_KEY[key]; if (pk) key = pk; else if (key === 'RETIC') exName = '%RETIC 網織球百分比'; else continue; }   // v606 網織球百分比放進其他項目
     const itm = items.find(it => it.key === key);
-    if (!itm || itm.qual) continue;
-    seen.add(key);
+    if (!exName && (!itm || itm.qual)) continue;
+    if (!exName) seen.add(key);
     rest = rest.replace(/^[\s:：]+/, '').replace(/^[一-鿿\s]+(?=\d)/, '');   // 縮寫後面還有中文名稱（「fProBNP 前腦排鈉利尿胜肽 50.00」）
     if (/^-+\s*[.,]?\s*-*\s*(%|[A-Z]|$)/.test(rest)) continue;                                   // 「--.-」：沒有結果
     const vm = rest.match(NUM);
@@ -921,12 +925,13 @@ function parseRows(text, items) {
     const sp = !v.includes('.') && after.match(/^ (\d)(?=\s*(%|[A-Z]))/);
     if (sp) { v += '.' + sp[1]; after = after.slice(sp[0].length); }
     else if (/^0\d+$/.test(v)) v = '0.' + v.slice(1);
+    if (exName) { if (!extras.some(x => x.name === exName)) extras.push({ name: exName, result: vm[1] + v + (/^\s*%/.test(after) ? ' %' : ''), detail: '', auto: true }); continue; }
     if (values[key] == null) values[key] = vm[1] + v;
     // 範圍要緊接在數值（和單位、高低標記）後面，中間不能再有別的數字
     const rm = after.match(/^\s*[^\d\s]*(?:\s+[^\d\s]+)*?\s*(\d+(?:\.\d+)?)\s*[-–~～]\s*(\d+(?:\.\d+)?)/);
     if (rm && !ranges[key] && +rm[1] <= +rm[2]) ranges[key] = [+rm[1], +rm[2]];
   }
-  return { values, ranges, seen };
+  return { values, ranges, seen, extras };
 }
 
 /* ---------- iPhone「原況文字」等貼上的文字：一格一行 ----------

@@ -1013,6 +1013,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
               if (x.item && !x.detail) { if (!pr.values[x.item]) pr.values[x.item] = x.result; return; }   // FIV、FeLV、FPV、心絲蟲放進內建項目（有 Ct 等說明的留在其他項目）
               exFound.push(x.name); addExtra(x);
             });
+            (pr.extras || []).forEach(x => { exFound.push(x.name); addExtra(x); });   // v606 %RETIC、BUN/CREA
             found = found.concat(applyParsed(pr));
             reviewParsed(pr, pr.warnings);
             // 辨識信心較低的文字框裡的數值：列入待核對

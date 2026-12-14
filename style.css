@@ -4102,4 +4102,6 @@ html { scroll-padding-bottom: 90px; }
   /* v606 打字時（body.kbon）藏起下方的取消｜儲存與刪除按鈕；刪除按鈕保留位置，頁面不跳 */
   body.kbon .savebar { display: none; }
   body.kbon .delbtn { visibility: hidden; }
+  /* v606 報告詳情的表格可以長按選取、複製（使用者：長按都不能複製？；全 app 預設不能選取，避免拖曳、左滑時誤選） */
+  .rtable td, .rtable th { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 }
