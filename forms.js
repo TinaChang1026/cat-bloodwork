@@ -580,7 +580,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   const orow = (icon, t, attrs = '') => `<button type="button" class="orow" ${attrs}>${ic(icon)}<span><b>${t}</b></span>${ic('chev', 'ochev')}</button>`;
   const autoTtl0 = id ? repName({ ...r, title: '' }) : '';
   // v568 新增和編輯同一張基本資料卡片（reports.js repHeadHTML）；新增時第一步先選類型和檔案來源，選完檔案再問要辨識還是只儲存（使用者要求）
-  const pick3 = ocrPickHTML({ cls: 'pick', files: ACCEPT, video: true });
+  const pick3 = ocrPickHTML({ cls: 'pick', files: ACCEPT, video: repVideo(new URLSearchParams(location.hash.split('?')[1] || '').get('kind') || 'auto') });
   render(`<form id="f" class="rform">
     <section id="step1" ${id ? 'hidden' : ''}>
       <div id="draftbar"></div>

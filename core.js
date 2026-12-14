@@ -1105,7 +1105,7 @@ const CAM_ACCEPT = 'image/*,video/*', CAM_LABEL = '拍照或錄影';
 function ocrPickHTML({ cls = '', attrs = '', multiple = true, files = 'application/pdf,.pdf', btn = 'btn dpk', icCls = '', video = false } = {}) {
   const inp = (acc, extra = '') => `<input type="file" accept="${acc}" hidden${cls ? ` class="${cls}"` : ''} ${attrs} ${extra}>`;
   return `<label class="${btn} cam">${ic('camera', icCls)}<span class="camt">${video ? CAM_LABEL : '拍照'}</span>${inp(video ? CAM_ACCEPT : 'image/*', 'capture="environment"')}</label>`
-    + `<label class="${btn}">${ic('photo', icCls)}相簿${inp(video ? CAM_ACCEPT : 'image/*', multiple ? 'multiple' : '')}</label>`
+    + `<label class="${btn} alb">${ic('photo', icCls)}相簿${inp(video ? CAM_ACCEPT : 'image/*', multiple ? 'multiple' : '')}</label>`
     + `<label class="${btn}">${ic('folder', icCls)}檔案${inp(files, multiple ? 'multiple' : '')}</label>`;
 }
 // v568 表單裡可以一筆一筆新增的項目（疾病史起，使用者選 D1）：每筆上面一行「第 N 筆」＋右邊紅色「刪除」（和日期「清除」同一欄），筆和筆之間灰色粗帶。
@@ -1138,9 +1138,10 @@ const camInput = (extra = '', video = true) => `<input type="file" accept="${vid
 const camTile = (video = true, extra = '') => `<label class="ph addm cam">${ic('camera')}<small class="camt">${video ? CAM_LABEL : '拍照'}</small>${camInput(extra, video)}</label>`;
 const fileTile = (extra = '', accept = '') => `<label class="ph addm">${ic('clip')}<small>照片或檔案</small><input type="file"${accept ? ` accept="${accept}"` : ''} multiple hidden ${extra}></label>`;
 // 已經畫好的拍照按鈕改成可不可以錄影（例如報告類型改成影像檢查）
-function camVideo(root, video) { (root || document).querySelectorAll('.cam').forEach(l => { const t = l.querySelector('.camt'), i = l.querySelector('input[type=file]'); if (t) t.textContent = video ? CAM_LABEL : '拍照'; if (i) i.accept = video ? CAM_ACCEPT : 'image/*'; }); }
+function camVideo(root, video) { (root || document).querySelectorAll('.cam').forEach(l => { const t = l.querySelector('.camt'), i = l.querySelector('input[type=file]'); if (t) t.textContent = video ? CAM_LABEL : '拍照'; if (i) i.accept = video ? CAM_ACCEPT : 'image/*'; });
+  (root || document).querySelectorAll('.alb input[type=file]').forEach(i => { i.accept = video ? CAM_ACCEPT : 'image/*'; }); }   // v606 相簿也跟著：辨識用的只選照片
 // 報告：只有影像檢查可以錄影（超音波常錄一段），其他紙本報告只拍照（使用者指定）
-const repVideo = k => k === 'imaging' || k === 'auto';   // 自動判斷時還不知道是不是影像，先都可以
+const repVideo = k => k === 'imaging';   // v606 自動判斷要辨識（OCR），只能拍照（使用者：能做 OCR 的都只能拍照不能錄影）；選了影像檢查才可以錄影
 
 /* ---------- v484 共用按鈕（使用者同意統一寫法：改這裡就全部一起改） ---------- */
 // 面板底部按鈕列：左＝取消（灰）、右＝主要（藍）；ok 為 null 時只有一個全寬的取消／關閉。
