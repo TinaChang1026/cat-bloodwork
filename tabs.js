@@ -46,11 +46,12 @@ function abnCmp(ctx, q, from) {
   return { html, marks, wire, legend: () => want().map(k => [k, colOf(k)]) };
 }
 function tabCharts(ctx, q) {
-  const id = ctx.cat.id, mode = q.get('mode') || 'single', range = q.get('range') || 'all', from = rangeFrom(range), to = rangeTo(range);
+  const id = ctx.cat.id, mode = q.get('mode') || 'single', range = q.get('range') || window._rngMem || 'all', from = rangeFrom(range), to = rangeTo(range);
   // v605 自訂區間有結束日期：之後的報告、紀錄先拿掉（下面的圖、表、異常對照都跟著變）
   if (to) ctx = { ...ctx, reports: ctx.reports.filter(r => !r.date || r.date <= to), events: ctx.events.filter(e => !e.date || e.date <= to) };
   // v506 圖上只畫期間（住院等色帶）；點狀的日曆事件改成「對照異常紀錄」（使用者選定 pv=ana P1）
   const all = itemsWithData(ctx);
+  window._rngMem = range;   // v606 記住這次的區間（route() 離開分析時清掉）
   const keep = { range, item: q.get('item'), items: q.get('items'), abk: q.get('abk'), mi: q.get('mi') };
   const segH = seg([['single', '單項'], ['compare', '對照'], ['multi', '多項並列']], mode, v => catURL(id, { tab: 'charts', ...keep, mode: v }));
   // v605 時間區間（使用者選 pv=rng B）：可左右滑的膠囊，近 1 個月～近 3 年、全部、自訂；自訂多一列「開始 ～ 結束」

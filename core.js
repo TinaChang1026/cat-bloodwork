@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v605';
+const APP_VER = 'v606';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -1410,6 +1410,9 @@ async function route() {
   document.body.classList.remove('noscroll');
   const [path, qs] = (location.hash.slice(1) || '/').split('?');
   const p = path.split('/').filter(Boolean), q = new URLSearchParams(qs || '');
+  // v606 分析的時間區間：留在分析（血檢／體重）時記住上次選的，換到其他畫面就忘掉（使用者要求）
+  const anaSec = p[0] === 'rec' ? q.get('sec') : p[0] === 'cat' ? q.get('tab') : '';
+  if (!['charts', 'weight'].includes(anaSec)) window._rngMem = null;
   CAT_ORDER = await dbGet('kv', 'catOrder').catch(() => null) || [];
   await loadSupCats();
   await loadCustomLists();   // v277 定期事項常用項目、紀錄類型、常用圖案
