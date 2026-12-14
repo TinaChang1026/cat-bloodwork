@@ -4099,4 +4099,7 @@ html { scroll-padding-bottom: 90px; }
   .ckrow.lock .ckbox { opacity: .5; }
   /* v603 灰底提示框（.note，例如辨識沒有完成的「輕量辨識｜省記憶體模式｜只附加檔案」）裡的次要按鈕：淺藍底放在灰底上對比太低，改成白底＋細框＋藍字（使用者：說好的按鈕改成白底呢） */
   .note .btn.tint { background: var(--surface); border: 1px solid var(--line); color: var(--accent-ink, var(--accent)); }
+  /* v606 打字時（body.kbon）藏起下方的取消｜儲存與刪除按鈕；刪除按鈕保留位置，頁面不跳 */
+  body.kbon .savebar { display: none; }
+  body.kbon .delbtn { visibility: hidden; }
 }

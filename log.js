@@ -650,11 +650,16 @@ function wireHist(inp, getList, opt = {}) {
   };
   let hideT = 0;
   inp.addEventListener('input', () => { clearTimeout(hideT); show(false); });
-  inp.addEventListener('focus', () => { clearTimeout(hideT); show(true); setTimeout(() => { if (!box.hidden) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 350); });
+  // v606 點進去：整頁的格子捲到畫面上方（標題列下面），清單接在下面、不會被鍵盤擋住；面板裡照舊捲到看得到清單（使用者要求）
+  const lift = () => setTimeout(() => {
+    if (document.activeElement !== inp) return;
+    if (!inp.closest('.sheet')) { const tb = document.querySelector('.topbar'), top = tb ? tb.getBoundingClientRect().bottom : 0; const d = inp.getBoundingClientRect().top - top - 12; if (Math.abs(d) > 4) window.scrollBy(0, d); }
+    else if (!box.hidden) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 350);
+  inp.addEventListener('focus', () => { clearTimeout(hideT); show(true); lift(); });
   inp.addEventListener('blur', () => { hideT = setTimeout(() => { box.hidden = true; }, 150); });
   box.addEventListener('mousedown', ev => ev.preventDefault());
   box.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); const b = ev.target.closest('button[data-i]'); if (!b) return; inp.value = box._m[+b.dataset.i].v; box.hidden = true; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); box.hidden = true; });
-  return { show };
+  return { show, lift };
 }
 // 編輯一組標籤：改名、異常、刪除、新增、長按拖曳排序（v319）
 // v507 持續時間要顯示的單位：勾選（至少一個），按儲存才生效

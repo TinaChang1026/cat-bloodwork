@@ -46,10 +46,11 @@ function weightSeries(ctx) {
 
 async function tabWeight(ctx, q) {
   const id = ctx.cat.id, u = await weightUnit(), U = W_UNITS[u];
-  const range = q.get('range') || 'all';
-  const from = { '1y': addMonths(today(), -12), '6m': addMonths(today(), -6), '3m': addMonths(today(), -3) }[range] || null;
+  // v606 時間區間和血檢同一套（近 1 個月～近 3 年、全部、自訂），留在分析時記住上次選的
+  const range = q.get('range') || window._rngMem || 'all', from = rangeFrom(range), to = rangeTo(range);
+  window._rngMem = range;
   const all = weightSeries(ctx);
-  const list = from ? all.filter(e => e.date >= from) : all;
+  const list = all.filter(e => (!from || e.date >= from) && (!to || e.date <= to));
   const last = all[all.length - 1], prev = all[all.length - 2];
   // v467 近 30／90 天變化：和那段期間內最早的一筆比（期間內少於 2 筆時顯示「—」）
   const since = days => { if (!last) return null; const lim = new Date(Date.parse(last.date) - days * 864e5).toISOString().slice(0, 10);
@@ -76,8 +77,7 @@ async function tabWeight(ctx, q) {
   }
   const unitSeg = `<div class="unitseg" role="group" aria-label="單位">${Object.entries(W_UNITS).map(([k, v]) =>
     `<button type="button" data-u="${k}" class="${k === u ? 'on' : ''}">${v.label}</button>`).join('')}</div>`;
-  const rangeH = `<div class="chips-nav" style="margin:0">${[['all', '全部'], ['1y', '近 1 年'], ['6m', '近 6 個月'], ['3m', '近 3 個月']]
-    .map(([k, l]) => `<a class="chipbtn ${k === range ? 'on' : ''}" href="${catURL(id, { tab: 'weight', range: k })}">${l}</a>`).join('')}</div>`;
+  const rangeH = rangeChipsHTML(range, r => catURL(id, { tab: 'weight', range: r }));
   const desc = [...list].reverse();
   const rows = desc.map((e, i) => {
     const p = desc[i + 1] || all[all.indexOf(e) - 1];
@@ -93,7 +93,7 @@ async function tabWeight(ctx, q) {
   const pts = list.map(e => ({ date: e.date, raw: wFmt(e.value, u), num: +wFmt(e.value, u), range: null }));
   return {
     html: summary + (all.length ? `
-      <div class="wctrl">${rangeH}${unitSeg}</div>
+      <div class="wctrl">${rangeH.split(/(?=<div class="drange)/)[0]}${unitSeg}</div>${rangeH.split(/(?=<div class="drange)/)[1] || ''}
       <div class="card"><div class="chart-wrap" id="wchart"></div>${pts.length ? saveChartBtn('wsave') : ''}
 </div>
       <div class="card wlist">${rows || '<div class="muted">這段期間沒有紀錄</div>'}</div>` : ''),

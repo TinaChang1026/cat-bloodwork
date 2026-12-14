@@ -1489,7 +1489,8 @@ document.addEventListener('focusin', async e => {
   const first = !inp._hist; inp._hist = true; inp._hk = inp.dataset.hist;   // v568 同一格依報告類型換清單（影像檢查列出影像種類）
   inp._hl = await histVals(inp._hk).catch(() => []);
   if (first) inp._hw = wireHist(inp, () => inp._hl, { nowrap: true });
-  if (document.activeElement === inp) inp._hw.show(true);
+  if (document.activeElement === inp) { inp._hw.show(true); if (first) inp._hw.lift();   // v606 第一次點進去（清單是這時候才接上的）也要捲到上方
+  }
 });
 // 文字欄位一律關掉瀏覽器的自動填寫（iPhone 會把「醫院」「名稱」這類欄位當成聯絡人，跳出「自動填寫聯絡人」）
 const AC_SKIP = /^(date|time|checkbox|radio|file|range|hidden|color|button|submit)$/;
@@ -2179,6 +2180,11 @@ new MutationObserver(ms => { if (ms.some(m => m.type === 'childList' || m.attrib
   .observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'class', 'hidden'] });
 addEventListener('resize', cwSoon);
 
+// v606 打字時（整頁的文字格、說明格有焦點＝鍵盤開著）先藏起下方的「取消｜儲存」和「刪除這份…」，鍵盤收起來後再出現（使用者要求）
+const KB_INP = 'input:not([type]), input[type=text], input[type=search], input[type=number], input[type=tel], input[type=email], input[type=url], input[type=password], textarea';
+document.addEventListener('focusin', e => { const t = e.target; if (t && t.matches && t.matches(KB_INP) && !t.closest('.sheet')) document.body.classList.add('kbon'); });
+document.addEventListener('focusout', () => setTimeout(() => { const a = document.activeElement; if (!(a && a.matches && a.matches(KB_INP) && !a.closest('.sheet'))) document.body.classList.remove('kbon'); }, 120));
+addEventListener('hashchange', () => document.body.classList.remove('kbon'));
 // v591 建議 2：打字時格子不要躲在下方固定的按鈕列（整頁 .savebar、面板 .cbar）後面；iPhone 鍵盤跳出後畫面變矮，用 visualViewport 算
 document.addEventListener('focusin', e => {
   const t = e.target; if (!t || !t.matches || !t.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea, select')) return;

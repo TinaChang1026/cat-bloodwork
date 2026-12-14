@@ -55,10 +55,7 @@ function tabCharts(ctx, q) {
   const keep = { range, item: q.get('item'), items: q.get('items'), abk: q.get('abk'), mi: q.get('mi') };
   const segH = seg([['single', '單項'], ['compare', '對照'], ['multi', '多項並列']], mode, v => catURL(id, { tab: 'charts', ...keep, mode: v }));
   // v605 時間區間（使用者選 pv=rng B）：可左右滑的膠囊，近 1 個月～近 3 年、全部、自訂；自訂多一列「開始 ～ 結束」
-  const cus = rangeCustom(range);
-  const rangeH = `<div class="chips-nav scroll rngchips">${[['1m', '近 1 個月'], ['3m', '近 3 個月'], ['6m', '近半年'], ['1y', '近 1 年'], ['2y', '近 2 年'], ['3y', '近 3 年'], ['all', '全部'], ['c', '自訂']]
-    .map(([k, l]) => `<a class="chipbtn ${k === range || (k === 'c' && cus) ? 'on' : ''}" href="${catURL(id, { tab: 'charts', ...keep, mode, range: k === 'c' ? (cus ? range : `c:${addMonths(today(), -6)}~${today()}`) : k, abn: q.get('abn') })}">${l}</a>`).join('')}</div>`
-    + (cus ? `<div class="drange rngcus"><input type="date" id="rngf" value="${esc(cus.from || '')}" aria-label="開始日期"><span>～</span><input type="date" id="rngt" value="${esc(cus.to || '')}" aria-label="結束日期"></div>` : '');
+  const rangeH = rangeChipsHTML(range, r => catURL(id, { tab: 'charts', ...keep, mode, range: r, abn: q.get('abn') }));
   // v484 只有體重、沒有檢驗數值時不畫（原本會退回畫體重）；對照、多項並列仍可把體重和檢驗放在一起
   if (!all.some(i => i.key !== 'WEIGHT')) return { html: segH + `<div class="empty">還沒有紀錄</div>` };
   const evs = ctx.events.filter(e => e.isRange && e.type !== 'weight' && (!from || (e.endDate || today()) >= from));
@@ -408,6 +405,13 @@ function wireCalEdit() {
   $('#ceReset').onclick = async () => { await resetPref('calCfg'); await emRerender(); };
 }
 
+// v606 時間區間膠囊列＋自訂日期列（血檢、體重共用；體重 v606 起也用這一套，使用者：體重分頁也改）
+function rangeChipsHTML(range, urlOf) {
+  const cus = rangeCustom(range);
+  return `<div class="chips-nav scroll rngchips">${[['1m', '近 1 個月'], ['3m', '近 3 個月'], ['6m', '近半年'], ['1y', '近 1 年'], ['2y', '近 2 年'], ['3y', '近 3 年'], ['all', '全部'], ['c', '自訂']]
+    .map(([k, l]) => `<a class="chipbtn ${k === range || (k === 'c' && cus) ? 'on' : ''}" href="${urlOf(k === 'c' ? (cus ? range : `c:${addMonths(today(), -6)}~${today()}`) : k)}">${l}</a>`).join('')}</div>`
+    + (cus ? `<div class="drange rngcus"><input type="date" id="rngf" value="${esc(cus.from || '')}" aria-label="開始日期"><span>～</span><input type="date" id="rngt" value="${esc(cus.to || '')}" aria-label="結束日期"></div>` : '');
+}
 // v605 自訂區間的日期格：改了就換網址（三種模式共用）
 document.addEventListener('change', e => {
   if (!e.target.matches?.('#rngf, #rngt')) return;

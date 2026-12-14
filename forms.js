@@ -707,7 +707,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
     } else {
       // 內容裡還有沒選到的類型：提示可以加為附加類型
       const miss = guessKinds(formRep()).filter(k => k !== v && !xk.has(k));
-      d.innerHTML = (miss.length ? `<span class="xkhint">內容也有「${esc(miss.map(k => repKind({ kind: k }).label).join('、'))}」<button type="button" class="linkbtn" id="xkadd">加為附加類型</button></span>` : '');
+      d.innerHTML = (miss.length ? `<span class="xkhint">內容也有「${esc(miss.map(k => repKind({ kind: k }).label).join('、'))}」<button type="button" class="linkbtn" id="xkadd">加為其他檢查項目</button></span>` : '');
       const xa = $('#xkadd'); if (xa) xa.onclick = ev => { ev.preventDefault(); miss.forEach(k => xk.add(k)); window._formDirty = true; drawXk(); updGuess(); };
     }
     const n = blood(); if (n !== lastNum) { lastNum = n; placeExtras(); }

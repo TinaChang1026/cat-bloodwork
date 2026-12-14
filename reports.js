@@ -413,7 +413,7 @@ function drawXkBox(box, main, xk) {
   xk.delete(main); box.hidden = main === 'auto';
   if (main === 'auto') return;
   const open = box.querySelector('details')?.open || false, sel = LAB_KINDS().filter(k => xk.has(k.k)).map(k => k.label);
-  box.innerHTML = `<span>附加類型</span><details ${open ? 'open' : ''}><summary><em>${sel.length ? esc(sel.join('、')) : '無'}</em>${ic('chev')}</summary><div class="chips">${LAB_KINDS().filter(k => k.k !== main).map(k => `<button type="button" class="chipbtn ${xk.has(k.k) ? 'on' : ''}" data-xk="${k.k}">${esc(k.label)}</button>`).join('')}</div></details>`;
+  box.innerHTML = `<span>其他檢查項目</span><details ${open ? 'open' : ''}><summary><em>${sel.length ? esc(sel.join('、')) : '無'}</em>${ic('chev')}</summary><div class="chips">${LAB_KINDS().filter(k => k.k !== main).map(k => `<button type="button" class="chipbtn ${xk.has(k.k) ? 'on' : ''}" data-xk="${k.k}">${esc(k.label)}</button>`).join('')}</div></details>`;
 }
 // 名稱的建議清單跟著類型換（影像檢查列出影像種類）
 function repTitleHist(root, main) { const t = root.querySelector('input[name=title]'); if (t) t.dataset.hist = main === 'imaging' ? 'imgType' : 'repTitle'; }
