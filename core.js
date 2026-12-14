@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v606';
+const APP_VER = 'v607';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -433,14 +433,14 @@ const repTitle = r => (n => repKind(r).label + (n ? `（${n}）` : ''))(repName(
 function guessKind(r) {
   const vals = Object.keys(r.values || {}).filter(k => k !== 'WEIGHT' && !dupBlank(r.values[k]));
   const items = ITEMS_NOW || DEFAULT_ITEMS, it = k => items.find(i => i.key === k);
-  const num = vals.filter(k => !it(k)?.qual && !isQualText(r.values[k]));
+  const num = vals.filter(k => !it(k)?.qual && (!isQualText(r.values[k]) || it(k)?.group === '心臟'));   // v606 心臟指標寫 Normal／Abnormal 也是血液檢查，不是傳染病
   const ex = (r.extras || []).filter(x => String(x.name || '').trim());
   const qual = ex.filter(x => isQualText(x.result) || /陰性|陽性|negative|positive|detected|reactive/i.test(x.result || '')).length + (vals.length - num.length);
   const exTxt = ex.map(x => x.name).join(' ');
   const grp = new Set(num.map(k => it(k)?.group));
   if (/基因|遺傳|HCM|PKD|MYBPC|DNA|GENE/i.test(exTxt)) return { k: 'gene', why: '有基因檢測項目', strong: num.length === 0 };
   if ((qual || ex.length) && num.length < 3) return { k: 'pcr', why: `${ex.length || qual} 項病原或陰性陽性結果，沒有血球數值`, strong: num.length === 0 && (qual >= 2 || ex.length >= 2) };
-  if (/尿|糞|USG|比重|寄生蟲/.test(exTxt) && num.length < 3) return { k: 'urine', why: '有尿液或糞便項目', strong: false };
+  if (/尿(?!素)|糞|USG|比重|寄生蟲/.test(exTxt) && num.length < 3) return { k: 'urine', why: '有尿液或糞便項目', strong: false };
   if (num.length && num.every(k => it(k)?.key === 'UPC')) return { k: 'urine', why: '尿蛋白／肌酸酐比', strong: false };
   if (num.length) return { k: 'blood', why: `${num.length} 項血球、生化數值`, strong: num.length >= 8 };
   return null;
@@ -450,7 +450,7 @@ const kindsOf = r => { const m = (r && r.kind) || 'blood'; return [m, ...((r && 
 const kindsTxt = r => kindsOf(r).slice(1).map(k => '＋' + repKind({ kind: k }).label).join('');
 // 內容裡有哪些類型，依在報告上先出現的順序（報告原本的項目順序 rows ＞ 數值項目 ＞ 其他項目）
 const KIND_KW = [['gene', /基因|遺傳|HCM|PKD|MYBPC|DNA|GENE/i], ['path', /細胞學|病理|切片|細針|FNA|組織學/i], ['eye', /眼壓|淚液|STT|螢光染色|眼底|裂隙燈/i], ['dental', /牙周|牙齒|齒吸收|牙結石/], ['physio', /理學|身體檢查|聽診|觸診/i],
-  ['imaging', /X光|X-?RAY|超音波|ECHO|電腦斷層|\bCT\b|MRI|影像|心電圖|ECG|EKG/i], ['urine', /尿|糞|USG|比重|寄生蟲/]];
+  ['imaging', /X光|X-?RAY|超音波|ECHO|電腦斷層|\bCT\b|MRI|影像|心電圖|ECG|EKG/i], ['urine', /尿(?!素)|糞|USG|比重|寄生蟲/]];   // v606「尿素氮」（BUN）是血液生化，不是尿液
 function guessKinds(r) {
   const items = ITEMS_NOW || DEFAULT_ITEMS, it = k => items.find(i => i.key === k);
   const seq = [], cnt = {}, seen = new Set();
@@ -459,7 +459,7 @@ function guessKinds(r) {
     if (seen.has(k)) return null; seen.add(k);
     const v = r.values?.[k]; if (k === 'WEIGHT' || v == null || dupBlank(v)) return null;
     const i = it(k);
-    if (['PROBNP', 'FTNI'].includes(k) || i?.group === '心臟') return isQualText(v) ? 'pcr' : 'blood';   // 快篩的 proBNP 陰性算快篩
+    if (['PROBNP', 'FTNI'].includes(k) || i?.group === '心臟') return 'blood';   // v606 心臟指標（含 Normal／Abnormal、快篩陰性）一律算血液檢查，不算傳染病（使用者：不要亂分類）
     if (k === 'UPC') return 'urine';
     return i?.qual || isQualText(v) ? 'pcr' : 'blood';
   };
