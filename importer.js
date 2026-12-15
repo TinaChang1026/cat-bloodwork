@@ -693,6 +693,11 @@ const PATHOGENS = [
   { name: '隱孢子蟲 Cryptosporidium', kw: ['隱孢', 'CRYPTOSPORIDIUM'] },
   { name: '心絲蟲 Heartworm', kw: ['心絲', 'HEARTWORM', 'DIROFILARIA'], item: 'HW' },
   { name: '心臟病指標 proBNP', kw: ['PROBNP', 'FBNP', '心臟病指標', '利鈉', 'B型利'], item: 'PROBNP' },   // v601 IDEXX「貓前B型利鈉激素 (fBNP) 正常」   // v342 SNAP proBNP 快篩（陰性／陽性）放進 NT-proBNP 欄位
+  // v610 使用者同意補上（中興下痢套組、黴菌檢驗常見）
+  { name: '沙門氏菌 Salmonella', kw: ['沙門', '門氏菌', 'SALMONELLA'] },
+  { name: '產氣莢膜梭菌 C. perfringens', kw: ['產氣莢膜', '莢膜梭菌', 'PERFRINGENS'] },
+  { name: '隱球菌 Cryptococcus', kw: ['隱球菌', 'CRYPTOCOCC'] },
+  { name: '皮膚黴菌 Dermatophyte', kw: ['皮膚黴菌', '皮癬菌', 'DERMATOPHYT', 'MICROSPORUM', 'TRICHOPHYTON'] },
   { name: '巴通氏菌 Bartonella', kw: ['巴通', 'BARTONELLA'] },
   { name: '艾利希體 Ehrlichia', kw: ['艾利希', 'EHRLICHIA'] },
   { name: '無形體 Anaplasma', kw: ['無形體', 'ANAPLASMA'] },
