@@ -817,6 +817,7 @@ const ZH_ITEMS = {
 // v608 同一個項目的其他中文寫法（台灣報告常見）
 ZH_ITEMS.MCV.push('平均紅血球容積'); ZH_ITEMS.MCH.push('平均紅血球血紅素'); ZH_ITEMS.PCT.push('血小板比容'); ZH_ITEMS.CK.push('肌酸激酶');
 ZH_ITEMS.CA.push('總鈣'); ZH_ITEMS.PHOS.push('血磷'); ZH_ITEMS.CA.push('血鈣');
+const ZH_ONE = { 鈉: 'NA', 鉀: 'K', 氯: 'CL', 鈣: 'CA', 磷: 'PHOS', 鎂: 'MG', 氨: 'NH3' };
 // 兩個字串差幾個字（OCR 常錯一個字：單核球→軍核球）
 function editDist(a, b) {
   if (Math.abs(a.length - b.length) > 2) return 9;
@@ -833,7 +834,9 @@ const ZH_FIX = { 红: '紅', 杠: '紅', 钠: '鈉', 钾: '鉀', 总: '總', 单
 // 中文名稱查項目：差 1～2 個字也算（依名稱長度），同分時用單位決定；都對不上時，找單位相同、長度相近、有兩個字相同、還沒填的那一項
 function zhItem(name, unit, items, filled) {
   const n = name.replace(/[\s()（）:：.*·•\]|]/g, '').replace(/./g, c => ZH_FIX[c] || c);
-  if (!n || n.length < 2) return null;
+  // v608 只寫一個字的電解質（鈉、鉀、氯、鈣、磷、鎂、氨）：後面要有單位才算，避免醫院名稱、備註裡的字被讀成項目
+  if (n.length === 1) { const k = ZH_ONE[n]; return k && !filled?.[k] && /MMOL|MEQ|MG\/DL|[UΜµ]MOL/i.test(String(unit || '')) ? k : null; }
+  if (!n) return null;
   const normU = u => String(u || '').toUpperCase().replace(/[ΜµΜ]/g, 'U').replace(/\s/g, '');
   const U = normU(unit), unitOf = k => normU(items.find(i => i.key === k)?.unit);
   let best = null, bs = 9, tie = false;

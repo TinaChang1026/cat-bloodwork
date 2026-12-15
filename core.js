@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v608';
+const APP_VER = 'v609';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -452,7 +452,7 @@ const kindsTxt = r => kindsOf(r).slice(1).map(k => '＋' + repKind({ kind: k }).
 // v608 其他項目裡屬於血液檢查的（寫陰性／正常也不算傳染病）：庫姆氏試驗、心臟指標、胰臟、SAA、SDMA、甲狀腺、血型、比值、網織球、滲透壓
 const BLOOD_EX = /COOMBS|庫姆|PRO-?BNP|FBNP|心臟病指標|利鈉|\bTNI\b|旋轉蛋白|\bFPL\b|胰臟炎|胰臟特異|\bSAA\b|澱粉樣|SDMA|\bT4\b|甲狀腺|血型|BLOOD\s*TYP|BUN\/CRE|尿素氮\/|%?RETIC|網織|OSM/i;
 const exIsBlood = n => BLOOD_EX.test(String(n || '')) && !KIND_KW.some(([, re]) => re.test(String(n || '')));
-const KIND_KW = [['gene', /基因|遺傳|HCM|PKD|MYBPC|DNA|GENE/i], ['path', /細胞學|病理|切片|細針|FNA|組織學/i], ['eye', /眼壓|淚液|STT|螢光染色|眼底|裂隙燈/i], ['dental', /牙周|牙齒|齒吸收|牙結石/], ['physio', /理學|身體檢查|聽診|觸診/i],
+const KIND_KW = [['gene', /基因|遺傳|HCM|PKD|MYBPC|DNA|GENE/i], ['path', /細胞學|病理|切片|細針|FNA|組織學|李凡他|RIVALTA|積液分析|胸腹水分析/i]   /* v608 李凡他試驗是胸腹水檢查，不是病原 */, ['eye', /眼壓|淚液|STT|螢光染色|眼底|裂隙燈/i], ['dental', /牙周|牙齒|齒吸收|牙結石/], ['physio', /理學|身體檢查|聽診|觸診/i],
   ['imaging', /X光|X-?RAY|超音波|ECHO|電腦斷層|\bCT\b|MRI|影像|心電圖|ECG|EKG/i], ['urine', /尿(?!素)|糞|USG|比重|寄生蟲/]];   // v606「尿素氮」（BUN）是血液生化，不是尿液
 function guessKinds(r) {
   const items = ITEMS_NOW || DEFAULT_ITEMS, it = k => items.find(i => i.key === k);
