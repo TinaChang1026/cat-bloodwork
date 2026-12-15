@@ -464,7 +464,7 @@ const ALIASES = {
   PT: ['PT'], APTT: ['APTT', 'PTT'], FIV: ['FIV', 'FIV AB'], FELV: ['FELV', 'FELV AG'], FPV: ['FPV', 'FPV AG'], HW: ['HEARTWORM', 'HW', 'HW AG'],
 };
 // 白血球的百分比（%）放到另一個項目，和絕對數量（#）分開
-const PCT_KEY = { NEU: 'NEUP', LYM: 'LYMP', MONO: 'MONOP', EOS: 'EOSP', BASO: 'BASOP' };
+const PCT_KEY = { NEU: 'NEUP', LYM: 'LYMP', MONO: 'MONOP', EOS: 'EOSP', BASO: 'BASOP', RETIC: 'RETICP' };
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\\/-]/g, '\\$&');
 function normalizeLine(s) {
   return s.replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
@@ -818,6 +818,7 @@ const ZH_ITEMS = {
   FPL: ['胰臟特異性脂肪酶', '貓胰臟特異性脂肪酶'], PROBNP: ['貓心臟生物標記', '前B型利鈉激素', 'B型利鈉胜肽'], FTNI: ['心肌旋轉蛋白I', '心肌旋轉蛋白'],
   TLI: ['胰蛋白酶樣免疫反應物'], B12: ['維生素B12', '鈷胺素'], FOL: ['葉酸'], PCO2: ['二氧化碳分壓'], HCO3: ['碳酸氫根', '碳酸氫鹽'], TCO2: ['總二氧化碳'],
   ANGAP: ['陰離子間隙'], PH: ['酸鹼值'], PDW: ['血小板分布寬度'],
+  RETICP: ['網織球百分比', '網狀紅血球百分比'], OSM: ['估算滲透壓'],   // v611
 };
 // v608 同一個項目的其他中文寫法（台灣報告常見）
 ZH_ITEMS.MCV.push('平均紅血球容積'); ZH_ITEMS.MCH.push('平均紅血球血紅素'); ZH_ITEMS.PCT.push('血小板比容'); ZH_ITEMS.CK.push('肌酸激酶');
@@ -909,7 +910,7 @@ function parseRows(text, items) {
     if (/[:：]/.test(U) && !/\d\s*[:：]\s*\d/.test(U)) continue;                    // 表頭（飼主：…）
     // v606 比值 BUN/CREA（「血中尿素氮/肌酸酐 19」＋下一行「(BUN/CREA)」）：App 沒有欄位，放進其他項目
     const rt = U.match(/(?:尿素氮|BUN)\s*\/\s*(?:肌酸酐|CREA)\s*\)?\s*(\d+(?:\.\d+)?)(?!\s*[-–~～\d.])/);
-    if (rt) { if (!extras.some(x => x.name.startsWith('BUN/CREA'))) extras.push({ name: 'BUN/CREA 血中尿素氮/肌酸酐', result: rt[1], detail: '', auto: true }); continue; }
+    if (rt) { if (values.BUNCREA == null && items.some(it => it.key === 'BUNCREA')) { values.BUNCREA = rt[1]; seen.add('BUNCREA'); } continue; }   // v611 有自己的欄位
     if (abbrOnly(U)) continue;                                                     // 已經和上一行一起處理
     let key = null, pct = false, rest;
     const mm = re.exec(U);
@@ -930,7 +931,7 @@ function parseRows(text, items) {
     }
     if (!key) continue;
     let exName = null;
-    if (pct && !key.endsWith('P')) { const pk = PCT_KEY[key]; if (pk) key = pk; else if (key === 'RETIC') exName = '%RETIC 網織球百分比'; else continue; }   // v606 網織球百分比放進其他項目
+    if (pct && !key.endsWith('P')) { const pk = PCT_KEY[key]; if (pk) key = pk; else if (key === 'RETIC') key = 'RETICP'; else continue; }   // v611 網織球百分比有自己的欄位
     const itm = items.find(it => it.key === key);
     if (!exName && (!itm || itm.qual)) continue;
     if (!exName) seen.add(key);

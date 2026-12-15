@@ -97,6 +97,15 @@ const normRep = r => {
       r.values[p.item] = String(x.result).trim(); moved.push(p.item); return false;
     });
     // v345 記下原本的其他項目順序（不會存進資料庫），判斷「報告上先出現的類型」時用
+    // v611 %RETIC、BUN/CREA、Osm Calc 有自己的欄位了：舊報告存在其他項目裡的數值讀出時放進欄位
+    r.extras = r.extras.filter(x => {
+      const n = String(x?.name || '').toUpperCase().replace(/\s/g, ''), k = /^%RETIC|^RETIC%|網織球百分比/.test(n) ? 'RETICP' : /^(BUN\/CREA?|B\/C)|尿素氮\/肌酸酐/.test(n) ? 'BUNCREA' : /^OSM|估算滲透壓/.test(n) ? 'OSM' : '';
+      const v = k && String(x.result || '').trim().replace(/\s*%$/, '');
+      if (!k || x.detail || !/^[<>≤≥]?\d+(\.\d+)?$/.test(v)) return true;
+      r.values = r.values || {};
+      if (r.values[k] != null && r.values[k] !== '') return true;
+      r.values[k] = v; moved.push(k); return false;
+    });
     if (moved.length) try { Object.defineProperty(r, '_ex0', { value: ex0, enumerable: false }); Object.defineProperty(r, '_exk', { value: moved, enumerable: false }); } catch {}
   }
   return r;
