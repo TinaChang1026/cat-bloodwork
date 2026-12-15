@@ -436,6 +436,7 @@ function looksPcr(text, pr) {
 // 各檢驗所的寫法不同，這裡列出常見別名（大寫）
 const ALIASES = {
   // 後面幾個是 OCR 常見誤讀（MCT＝HCT、NCH＝MCH），都不是其他真正的檢驗項目
+  RDWSD: ['RDW-SD', 'RDWSD', 'RDWA'], GRA: ['GRA', 'GRA#'], MID: ['MID', 'MID#'], BE: ['BE', 'BEECF', 'BE(ECF)', 'BE-ECF'], SO2: ['SO2', 'CSO2'], PO2: ['PO2'],   // v611
   RBC: ['RBC'], HCT: ['HCT', 'PCV', 'MCT', 'HCI'], HGB: ['HGB', 'HB'], MCV: ['MCV'], MCH: ['MCH', 'NCH'], MCHC: ['MCHC', 'NCHC'],
   RETIC: ['RETIC', 'RETIC#', 'RET', 'RET#', 'RETICULOCYTES'], WBC: ['WBC'],
   RETHGB: ['RETIC-HGB', 'RETHGB', 'RET-HE', 'RET-HGB'], PCT: ['PCT', 'PLATELETCRIT'], PDW: ['PDW'],
@@ -464,7 +465,7 @@ const ALIASES = {
   PT: ['PT'], APTT: ['APTT', 'PTT'], FIV: ['FIV', 'FIV AB'], FELV: ['FELV', 'FELV AG'], FPV: ['FPV', 'FPV AG'], HW: ['HEARTWORM', 'HW', 'HW AG'],
 };
 // 白血球的百分比（%）放到另一個項目，和絕對數量（#）分開
-const PCT_KEY = { NEU: 'NEUP', LYM: 'LYMP', MONO: 'MONOP', EOS: 'EOSP', BASO: 'BASOP', RETIC: 'RETICP' };
+const PCT_KEY = { NEU: 'NEUP', LYM: 'LYMP', MONO: 'MONOP', EOS: 'EOSP', BASO: 'BASOP', RETIC: 'RETICP', GRA: 'GRAP', MID: 'MIDP' };
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\\/-]/g, '\\$&');
 function normalizeLine(s) {
   return s.replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
@@ -819,6 +820,7 @@ const ZH_ITEMS = {
   TLI: ['胰蛋白酶樣免疫反應物'], B12: ['維生素B12', '鈷胺素'], FOL: ['葉酸'], PCO2: ['二氧化碳分壓'], HCO3: ['碳酸氫根', '碳酸氫鹽'], TCO2: ['總二氧化碳'],
   ANGAP: ['陰離子間隙'], PH: ['酸鹼值'], PDW: ['血小板分布寬度'],
   RETICP: ['網織球百分比', '網狀紅血球百分比'], OSM: ['估算滲透壓'],   // v611
+  RDWSD: ['紅血球分布寬度標準差'], GRA: ['顆粒球'], MID: ['中間細胞'], IBIL: ['間接膽紅素'], PO2: ['氧分壓'], BE: ['鹼基過剩'], SO2: ['血氧飽和度'], FIB: ['纖維蛋白原'], DDIMER: ['D-二聚體'],
 };
 // v608 同一個項目的其他中文寫法（台灣報告常見）
 ZH_ITEMS.MCV.push('平均紅血球容積'); ZH_ITEMS.MCH.push('平均紅血球血紅素'); ZH_ITEMS.PCT.push('血小板比容'); ZH_ITEMS.CK.push('肌酸激酶');
@@ -936,6 +938,8 @@ function parseRows(text, items) {
     if (!exName && (!itm || itm.qual)) continue;
     if (!exName) seen.add(key);
     rest = rest.replace(/^[\s:：]+/, '').replace(/^[一-鿿\s]+(?=\d)/, '');   // 縮寫後面還有中文名稱（「fProBNP 前腦排鈉利尿胜肽 50.00」）
+    const neg = key === 'BE' && /^[-−]\s?\d/.test(rest) ? '-' : '';   // v611 鹼基過剩常是負數
+    if (neg) rest = rest.replace(/^[-−]\s?/, '');
     if (/^-+\s*[.,]?\s*-*\s*(%|[A-Z]|$)/.test(rest)) continue;                                   // 「--.-」：沒有結果
     const vm = rest.match(NUM);
     if (!vm) continue;
@@ -946,7 +950,7 @@ function parseRows(text, items) {
     if (sp) { v += '.' + sp[1]; after = after.slice(sp[0].length); }
     else if (/^0\d+$/.test(v)) v = '0.' + v.slice(1);
     if (exName) { if (!extras.some(x => x.name === exName)) extras.push({ name: exName, result: vm[1] + v + (/^\s*%/.test(after) ? ' %' : ''), detail: '', auto: true }); continue; }
-    if (values[key] == null) values[key] = vm[1] + v;
+    if (values[key] == null) values[key] = neg + vm[1] + v;
     // 範圍要緊接在數值（和單位、高低標記）後面，中間不能再有別的數字
     const rm = after.match(/^\s*[^\d\s]*(?:\s+[^\d\s]+)*?\s*(\d+(?:\.\d+)?)\s*[-–~～]\s*(\d+(?:\.\d+)?)/);
     if (rm && !ranges[key] && +rm[1] <= +rm[2]) ranges[key] = [+rm[1], +rm[2]];

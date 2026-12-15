@@ -97,11 +97,11 @@ const normRep = r => {
       r.values[p.item] = String(x.result).trim(); moved.push(p.item); return false;
     });
     // v345 記下原本的其他項目順序（不會存進資料庫），判斷「報告上先出現的類型」時用
-    // v611 %RETIC、BUN/CREA、Osm Calc 有自己的欄位了：舊報告存在其他項目裡的數值讀出時放進欄位
+    // v611 %RETIC、BUN/CREA、Osm Calc（以及其他儀器的 RDW-SD、顆粒球、中間細胞、間接膽紅素、氧分壓、鹼基過剩、血氧飽和度、纖維蛋白原、D-二聚體）有自己的欄位了：舊報告存在其他項目裡的數值讀出時放進欄位
     r.extras = r.extras.filter(x => {
-      const n = String(x?.name || '').toUpperCase().replace(/\s/g, ''), k = /^%RETIC|^RETIC%|網織球百分比/.test(n) ? 'RETICP' : /^(BUN\/CREA?|B\/C)|尿素氮\/肌酸酐/.test(n) ? 'BUNCREA' : /^OSM|估算滲透壓/.test(n) ? 'OSM' : '';
+      const n = String(x?.name || '').toUpperCase().replace(/\s/g, ''), hit = EX2KEY.find(([re]) => re.test(n)), k = hit ? hit[1] : '';
       const v = k && String(x.result || '').trim().replace(/\s*%$/, '');
-      if (!k || x.detail || !/^[<>≤≥]?\d+(\.\d+)?$/.test(v)) return true;
+      if (!k || x.detail || !/^[<>≤≥]?-?\d+(\.\d+)?$/.test(v)) return true;
       r.values = r.values || {};
       if (r.values[k] != null && r.values[k] !== '') return true;
       r.values[k] = v; moved.push(k); return false;
@@ -110,6 +110,13 @@ const normRep = r => {
   }
   return r;
 };
+// v611 舊報告「其他項目」名稱 → 內建欄位（名稱已轉大寫、去空白；順序重要：百分比先比）
+const EX2KEY = [
+  [/^%RETIC|^RETIC%|網織球百分比|網狀紅血球百分比/, 'RETICP'], [/^(BUN\/CREA?|B\/C)|尿素氮\/肌酸酐/, 'BUNCREA'], [/^OSM|估算滲透壓/, 'OSM'],
+  [/^(RDW-?SD|RDWA)(?![A-Z])|紅血球分布寬度標準差/, 'RDWSD'], [/^(GRA%|%GRA)|顆粒球百分比|顆粒球比例/, 'GRAP'], [/^(MID%|%MID)|中間細胞百分比|中間細胞比例/, 'MIDP'],
+  [/^GRA#?(?![A-Z%])|^顆粒球/, 'GRA'], [/^MID#?(?![A-Z%])|^中間細胞/, 'MID'], [/^IBIL|間接膽紅素/, 'IBIL'], [/^PO2|^氧分壓/, 'PO2'],
+  [/^BE(ECF|\(ECF\))?(?![A-Z])|鹼基過剩/, 'BE'], [/^C?SO2|血氧飽和度/, 'SO2'], [/^FIB|纖維蛋白原/, 'FIB'], [/^D-?DIMER|D-二聚體/, 'DDIMER'],
+];
 const normEvs = (s, v) => { const f = s === 'events' ? normEv : s === 'reports' ? normRep : null; return !f ? v : Array.isArray(v) ? v.map(f) : f(v); };
 const dbGet = (s, k) => tx(s, 'readonly', t => t.objectStore(s).get(k)).then(v => normEvs(s, v));
 const dbAll = s => tx(s, 'readonly', t => t.objectStore(s).getAll()).then(v => normEvs(s, v));

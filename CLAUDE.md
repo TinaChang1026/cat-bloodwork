@@ -76,7 +76,7 @@
 
 ### 檢驗項目
 
-`DEFAULT_ITEMS`（items.js）共 83 項（v342 加 FPV、心絲蟲 HW；v611 加 %RETIC `RETICP`、BUN/CREA `BUNCREA`、Osm Calc `OSM`，舊報告放在其他項目的由 db.js normRep 自動搬回）、16 個分類（GROUPS）。key 是縮寫大寫，特殊的有 `NEUP`（NEU%）、`AG`（A/G）、`NAK`（Na/K）、`HCO3`、`LAC`、`PROBNP`、`RETHGB`（RETIC-HGB）、`CORT`、`TLI`、`FOL`。`qual: true` 為陰性／陽性；`snap: true` 可填數值或 Normal／Abnormal。下限上限為 null 的項目是刻意不給預設（各儀器差很多），以報告上的範圍為準。`getItems()` 會把使用者存過的設定合併成最新的分類與順序，只保留其改過的範圍。
+`DEFAULT_ITEMS`（items.js）共 94 項（v342 加 FPV、心絲蟲 HW；v611 加 %RETIC `RETICP`、BUN/CREA `BUNCREA`、Osm Calc `OSM`，以及其他儀器的 RDW-SD `RDWSD`、顆粒球 `GRA`/`GRAP`、中間細胞 `MID`/`MIDP`、間接膽紅素 `IBIL`、氧分壓 `PO2`、鹼基過剩 `BE`（可負數，輸入框用文字鍵盤）、血氧飽和度 `SO2`、纖維蛋白原 `FIB`、D-二聚體 `DDIMER`；舊報告放在其他項目的由 db.js `EX2KEY`＋normRep 自動搬回。報告樣板每一列都要對到欄位，不要再讓 CBC、生化、血氣、凝血的項目落到其他項目）、16 個分類（GROUPS）。key 是縮寫大寫，特殊的有 `NEUP`（NEU%）、`AG`（A/G）、`NAK`（Na/K）、`HCO3`、`LAC`、`PROBNP`、`RETHGB`（RETIC-HGB）、`CORT`、`TLI`、`FOL`。`qual: true` 為陰性／陽性；`snap: true` 可填數值或 Normal／Abnormal。下限上限為 null 的項目是刻意不給預設（各儀器差很多），以報告上的範圍為準。`getItems()` 會把使用者存過的設定合併成最新的分類與順序，只保留其改過的範圍。
 
 `flagOf(raw, range)` 回傳 `H`／`L`／`P`（文字陽性、異常）／空字串。
 

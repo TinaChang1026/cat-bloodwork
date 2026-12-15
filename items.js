@@ -18,7 +18,8 @@ const DEFAULT_ITEMS = [
   ['MCH', '平均紅血球血紅素', 'pg', 11.8, 17.3, '血球'],
   ['MCHC', '平均紅血球血紅素濃度', 'g/dL', 28.1, 35.8, '血球'],
   ['RDW', '紅血球分布寬度', '%', 15, 27, '血球'],
-  ['%RETIC', '網織球百分比', '%', null, null, '血球', { key: 'RETICP' }],   // v611 使用者：%RETIC、BUN/CREA 明明是 CBC、生化的項目，不要放在其他項目
+  ['RDW-SD', '紅血球分布寬度（絕對值）', 'fL', null, null, '血球', { key: 'RDWSD' }],   // v611 其他儀器（Mindray、Boule）的項目也有自己的欄位
+  ['%RETIC', '網狀紅血球百分比', '%', null, null, '血球', { key: 'RETICP' }],   // v611 使用者：%RETIC、BUN/CREA 明明是 CBC、生化的項目，不要放在其他項目
   ['RETIC', '網狀紅血球', 'K/µL', 3, 50, '血球'],
   ['RETIC-HGB', '網狀紅血球血紅素', 'pg', 13.2, 20.8, '血球', { key: 'RETHGB' }],
   ['WBC', '白血球', 'K/µL', 2.87, 17.02, '血球'],
@@ -27,6 +28,8 @@ const DEFAULT_ITEMS = [
   ['MONO', '單核球', 'K/µL', 0.05, 0.67, '血球'],
   ['EOS', '嗜酸性球', 'K/µL', 0.17, 1.57, '血球'],
   ['BASO', '嗜鹼性球', 'K/µL', 0.01, 0.26, '血球'],
+  ['GRA', '顆粒球', 'K/µL', null, null, '血球'],   // v611 三分類血球機（Boule、Horiba）
+  ['MID', '中間細胞', 'K/µL', null, null, '血球'],
   ['PLT', '血小板', 'K/µL', 151, 600, '血球'],
   ['MPV', '平均血小板體積', 'fL', 11.4, 21.6, '血球'],
   ['PCT', '血小板容積比', '%', 0.17, 0.86, '血球'],
@@ -36,6 +39,8 @@ const DEFAULT_ITEMS = [
   ['MONO%', '單核球比例', '%', null, null, '白血球比例', { key: 'MONOP' }],
   ['EOS%', '嗜酸性球比例', '%', null, null, '白血球比例', { key: 'EOSP' }],
   ['BASO%', '嗜鹼性球比例', '%', null, null, '白血球比例', { key: 'BASOP' }],
+  ['GRA%', '顆粒球比例', '%', null, null, '白血球比例', { key: 'GRAP' }],   // v611
+  ['MID%', '中間細胞比例', '%', null, null, '白血球比例', { key: 'MIDP' }],
   ['BUN', '尿素氮', 'mg/dL', 16, 36, '腎臟'],
   ['CREA', '肌酸酐', 'mg/dL', 0.8, 2.4, '腎臟'],
   ['BUN/CREA', '尿素氮／肌酸酐比', '', null, null, '腎臟', { key: 'BUNCREA' }],
@@ -48,6 +53,7 @@ const DEFAULT_ITEMS = [
   ['GGT', 'γ-麩胺醯轉移酶', 'U/L', 0, 4, '肝膽'],
   ['TBIL', '總膽紅素', 'mg/dL', 0, 0.9, '肝膽'],
   ['DBIL', '直接膽紅素', 'mg/dL', null, null, '肝膽'],
+  ['IBIL', '間接膽紅素', 'mg/dL', null, null, '肝膽'],   // v611
   ['NH3', '血氨', 'µmol/L', 0, 95, '肝膽'],
   ['BA', '膽汁酸', 'µmol/L', null, null, '肝膽'],
   ['TP', '總蛋白', 'g/dL', 5.7, 8.9, '蛋白質'],
@@ -73,8 +79,11 @@ const DEFAULT_ITEMS = [
   ['Osm Calc', '估算滲透壓', 'mOsm/kg', null, null, '電解質／礦物質', { key: 'OSM' }],
   ['pH', '酸鹼值', '', 7.24, 7.4, '血氣分析'],
   ['pCO2', '二氧化碳分壓', 'mmHg', null, null, '血氣分析'],
+  ['pO2', '氧分壓', 'mmHg', null, null, '血氣分析', { key: 'PO2' }],   // v611
   ['HCO3-', '碳酸氫根', 'mmol/L', 16, 24, '血氣分析', { key: 'HCO3' }],
   ['tCO2', '總二氧化碳', 'mmol/L', 16, 25, '血氣分析'],
+  ['BE', '鹼基過剩', 'mmol/L', null, null, '血氣分析'],   // v611
+  ['sO2', '血氧飽和度', '%', null, null, '血氣分析', { key: 'SO2' }],
   ['AnGap', '陰離子間隙', 'mmol/L', null, null, '血氣分析'],
   ['Lactate', '乳酸', 'mmol/L', 0, 2.5, '血氣分析', { key: 'LAC' }],
   ['NT-proBNP', '貓心臟生物標記', 'pmol/L', 0, 100, '心臟', { key: 'PROBNP', snap: true }],
@@ -87,6 +96,8 @@ const DEFAULT_ITEMS = [
   ['AGP', 'α1-酸性糖蛋白', 'µg/mL', null, null, '發炎'],
   ['PT', '凝血酶原時間', '秒', null, null, '凝血'],
   ['aPTT', '部分凝血活酶時間', '秒', null, null, '凝血'],
+  ['FIB', '纖維蛋白原', 'mg/dL', null, null, '凝血'],   // v611
+  ['D-Dimer', 'D-二聚體', '', null, null, '凝血', { key: 'DDIMER' }],
   ['fTLI', '胰蛋白酶樣免疫反應物', 'µg/L', null, null, '腸胃吸收', { key: 'TLI' }],
   ['B12', '維生素 B12（鈷胺素）', '', null, null, '腸胃吸收'],
   ['Folate', '葉酸', 'µg/L', null, null, '腸胃吸收', { key: 'FOL' }],
@@ -176,7 +187,7 @@ const shownEvTypes = cur => EVENT_TYPES.filter(t => (!t.hidden && !t.removed && 
 const evType = k => EVENT_TYPES.find(t => t.k === k) || EVENT_TYPES.find(t => t.k === 'other');
 
 // v249 報告顯示順序（報告詳情、卡片、歷次比較）：預設照使用者的 IDEXX 報告（ProCyte＝CBC、Catalyst＝生化），
-// '#名稱'＝段落標題，'x:代碼'＝沒有欄位、存在其他項目裡的（%RETIC、BUN/CREA、Osm Calc）；設定 → 報告項目順序可以改（kv repOrder）
+// '#名稱'＝段落標題，'x:代碼'＝沒有欄位、存在其他項目裡的（v611 起 %RETIC、BUN/CREA、Osm Calc 都有欄位，x: 只剩舊的存檔順序會出現）；設定 → 報告項目順序可以改（kv repOrder）
 // 預設＝IDEXX 兩個範本（REP_TPLS 在檔案後面，用函式延後讀）
 const defOrder = () => ['procyte', 'catalyst'].flatMap(id => ['#' + REP_TPLS[id].sec, ...REP_TPLS[id].rows.map(([c, k]) => k || 'x:' + c.toUpperCase())]);
 const ORDER_X = { '%RETIC': '網織球百分比', 'BUN/CREA': '血中尿素氮/肌酸酐', 'OSM CALC': '估算滲透壓' };
@@ -240,7 +251,7 @@ const REP_TPLS = {
     ['WBC', 'WBC', '白血球總數'], ['Neu#', 'NEU', '嗜中性球'], ['Lym#', 'LYM', '淋巴球'], ['Mon#', 'MONO', '單核球'], ['Eos#', 'EOS', '嗜酸性球'], ['Bas#', 'BASO', '嗜鹼性球'],
     ['Neu%', 'NEUP', '嗜中性球百分比'], ['Lym%', 'LYMP', '淋巴球百分比'], ['Mon%', 'MONOP', '單核球百分比'], ['Eos%', 'EOSP', '嗜酸性球百分比'], ['Bas%', 'BASOP', '嗜鹼性球百分比'],
     ['RBC', 'RBC', '紅血球'], ['HGB', 'HGB', '血紅素'], ['HCT', 'HCT', '血容比'], ['MCV', 'MCV', '平均紅血球體積'], ['MCH', 'MCH', '平均紅血球血紅素量'],
-    ['MCHC', 'MCHC', '平均紅血球血紅素濃度'], ['RDW-CV', 'RDW', '紅血球分布寬度變異係數'], ['RDW-SD', '', '紅血球分布寬度標準差'], ['PLT', 'PLT', '血小板'],
+    ['MCHC', 'MCHC', '平均紅血球血紅素濃度'], ['RDW-CV', 'RDW', '紅血球分布寬度變異係數'], ['RDW-SD', 'RDWSD', '紅血球分布寬度標準差'], ['PLT', 'PLT', '血小板'],
     ['MPV', 'MPV', '平均血小板體積'], ['PDW', 'PDW', '血小板分布寬度'], ['PCT', 'PCT', '血小板容積比']] },
   heska: { fam: 'cbc', label: 'Heska Element HT5', sec: 'CBC', rows: [
     ['WBC', 'WBC', '白血球總數'], ['NEU', 'NEU', '嗜中性球'], ['LYM', 'LYM', '淋巴球'], ['MONO', 'MONO', '單核球'], ['EOS', 'EOS', '嗜酸性球'], ['BASO', 'BASO', '嗜鹼性球'],
@@ -250,13 +261,13 @@ const REP_TPLS = {
   boule: { fam: 'cbc', label: 'Boule Medonic（三分類）', sec: 'CBC', rows: [
     ['RBC', 'RBC', '紅血球'], ['MCV', 'MCV', '平均紅血球體積'], ['HCT', 'HCT', '血容比'], ['PLT', 'PLT', '血小板'], ['MPV', 'MPV', '平均血小板體積'], ['WBC', 'WBC', '白血球'],
     ['HGB', 'HGB', '血紅素'], ['MCH', 'MCH', '平均紅血球血紅素量'], ['MCHC', 'MCHC', '平均紅血球血紅素濃度'], ['LYM%', 'LYMP', '淋巴球百分比'],
-    ['MID%', '', '中間細胞百分比'], ['GRA%', '', '顆粒球百分比'], ['LYM#', 'LYM', '淋巴球'], ['MID#', '', '中間細胞'], ['GRA#', '', '顆粒球'],
-    ['RDW%', 'RDW', '紅血球分布寬度'], ['RDWa', '', '紅血球分布寬度（絕對值）'], ['PDW', 'PDW', '血小板分布寬度'], ['PCT', 'PCT', '血小板容積比']] },
+    ['MID%', 'MIDP', '中間細胞百分比'], ['GRA%', 'GRAP', '顆粒球百分比'], ['LYM#', 'LYM', '淋巴球'], ['MID#', 'MID', '中間細胞'], ['GRA#', 'GRA', '顆粒球'],
+    ['RDW%', 'RDW', '紅血球分布寬度'], ['RDWa', 'RDWSD', '紅血球分布寬度（絕對值）'], ['PDW', 'PDW', '血小板分布寬度'], ['PCT', 'PCT', '血小板容積比']] },
   horiba: { fam: 'cbc', label: 'Horiba ABX Micros ESV 60（三分類）', sec: 'CBC', rows: [
     ['WBC', 'WBC', '白血球'], ['RBC', 'RBC', '紅血球'], ['HGB', 'HGB', '血紅素'], ['HCT', 'HCT', '血容比'], ['MCV', 'MCV', '平均紅血球體積'], ['MCH', 'MCH', '平均紅血球血紅素量'],
     ['MCHC', 'MCHC', '平均紅血球血紅素濃度'], ['PLT', 'PLT', '血小板'], ['MPV', 'MPV', '平均血小板體積'], ['PCT', 'PCT', '血小板容積比'], ['PDW', 'PDW', '血小板分布寬度'],
     ['RDW', 'RDW', '紅血球分布寬度'], ['LYM%', 'LYMP', '淋巴球百分比'], ['LYM#', 'LYM', '淋巴球'], ['MON%', 'MONOP', '單核球百分比'], ['MON#', 'MONO', '單核球'],
-    ['GRA%', '', '顆粒球百分比'], ['GRA#', '', '顆粒球']] },
+    ['GRA%', 'GRAP', '顆粒球百分比'], ['GRA#', 'GRA', '顆粒球']] },
   catalyst: { fam: 'chem', label: 'IDEXX Catalyst One／Dx', sec: '生化', rows: [
     ['GLU', 'GLU', '血糖'], ['CREA', 'CREA', '肌酸酐'], ['BUN', 'BUN', '血中尿素氮'], ['BUN/CREA', 'BUNCREA', '血中尿素氮/肌酸酐', ['B/C', 'BUN/CRE']], ['PHOS', 'PHOS', '磷離子'],
     ['CA', 'CA', '鈣離子'], ['TP', 'TP', '總蛋白'], ['ALB', 'ALB', '白蛋白'], ['GLOB', 'GLOB', '球蛋白'], ['ALB/GLOB', 'AG', '白蛋白/球蛋白'], ['AST', 'AST', '天門冬胺酸轉胺酶'],
@@ -270,7 +281,7 @@ const REP_TPLS = {
     ['GLOB', 'GLOB', '球蛋白（計算值）']] },
   skyla: { fam: 'chem', label: 'Skyla VB1（天亮）', sec: '生化', rows: [
     ['ALB', 'ALB', '白蛋白'], ['ALP', 'ALKP', '鹼性磷酸酶'], ['ALT', 'ALT', '丙胺酸轉胺酶'], ['AST', 'AST', '天門冬胺酸轉胺酶'], ['GGT', 'GGT', 'γ-麩胺醯轉移酶'],
-    ['AMY', 'AMYL', '澱粉酶'], ['TBIL', 'TBIL', '總膽紅素'], ['DBIL', 'DBIL', '直接膽紅素'], ['IBIL', '', '間接膽紅素'], ['BUN', 'BUN', '血中尿素氮'], ['CA', 'CA', '血鈣'],
+    ['AMY', 'AMYL', '澱粉酶'], ['TBIL', 'TBIL', '總膽紅素'], ['DBIL', 'DBIL', '直接膽紅素'], ['IBIL', 'IBIL', '間接膽紅素'], ['BUN', 'BUN', '血中尿素氮'], ['CA', 'CA', '血鈣'],
     ['PHOS', 'PHOS', '血磷'], ['CRE', 'CREA', '肌酸酐'], ['GLU', 'GLU', '血糖'], ['NA+', 'NA', '鈉離子'], ['K+', 'K', '鉀離子'], ['CL-', 'CL', '氯離子'],
     ['CHOL', 'CHOL', '膽固醇'], ['TP', 'TP', '總蛋白'], ['GLOB', 'GLOB', '球蛋白'], ['A/G', 'AG', '白蛋白/球蛋白'], ['B/C', 'BUNCREA', '尿素氮/肌酸酐', ['BUN/CREA', 'BUN/CRE']]] },
   fuji: { fam: 'chem', label: 'Fujifilm DRI-CHEM／Heska Element DC', sec: '生化', rows: [
@@ -286,15 +297,15 @@ const REP_TPLS = {
     ['Na', 'NA', '鈉'], ['K', 'K', '鉀'], ['Cl', 'CL', '氯'], ['TCO2', 'TCO2', '總二氧化碳'], ['AnGap', 'ANGAP', '陰離子間隙'], ['iCa', 'ICA', '離子鈣'],
     ['Glu', 'GLU', '血糖'], ['BUN', 'BUN', '尿素氮'], ['Crea', 'CREA', '肌酸酐'], ['Hct', 'HCT', '血容比'], ['Hb', 'HGB', '血紅素']] },
   istat4: { fam: 'extra', label: 'Abbott i-STAT CG4+（血氣）', sec: '血氣分析', rows: [
-    ['pH', 'PH', '酸鹼值'], ['PCO2', 'PCO2', '二氧化碳分壓'], ['PO2', '', '氧分壓'], ['BEecf', '', '鹼基過剩', ['BE', 'BE(ECF)']], ['HCO3', 'HCO3', '碳酸氫根'],
-    ['TCO2', 'TCO2', '總二氧化碳'], ['sO2', '', '血氧飽和度', ['SO2']], ['Lac', 'LAC', '乳酸']] },
+    ['pH', 'PH', '酸鹼值'], ['PCO2', 'PCO2', '二氧化碳分壓'], ['PO2', 'PO2', '氧分壓'], ['BEecf', 'BE', '鹼基過剩', ['BE', 'BE(ECF)']], ['HCO3', 'HCO3', '碳酸氫根'],
+    ['TCO2', 'TCO2', '總二氧化碳'], ['sO2', 'SO2', '血氧飽和度', ['SO2']], ['Lac', 'LAC', '乳酸']] },
   epoc: { fam: 'extra', label: 'Siemens epoc（血氣電解質）', sec: '血氣電解質', rows: [
-    ['pH', 'PH', '酸鹼值'], ['pCO2', 'PCO2', '二氧化碳分壓'], ['pO2', '', '氧分壓', ['PO2']], ['cHCO3-', 'HCO3', '碳酸氫根'], ['BE(ecf)', '', '鹼基過剩', ['BEECF', 'BE']],
-    ['cSO2', '', '血氧飽和度', ['SO2']], ['Na+', 'NA', '鈉'], ['K+', 'K', '鉀'], ['Ca++', 'ICA', '離子鈣'], ['Cl-', 'CL', '氯'], ['AnGapK', 'ANGAP', '陰離子間隙'],
+    ['pH', 'PH', '酸鹼值'], ['pCO2', 'PCO2', '二氧化碳分壓'], ['pO2', 'PO2', '氧分壓', ['PO2']], ['cHCO3-', 'HCO3', '碳酸氫根'], ['BE(ecf)', 'BE', '鹼基過剩', ['BEECF', 'BE']],
+    ['cSO2', 'SO2', '血氧飽和度', ['SO2']], ['Na+', 'NA', '鈉'], ['K+', 'K', '鉀'], ['Ca++', 'ICA', '離子鈣'], ['Cl-', 'CL', '氯'], ['AnGapK', 'ANGAP', '陰離子間隙'],
     ['Hct', 'HCT', '血容比'], ['cHgb', 'HGB', '血紅素'], ['Glu', 'GLU', '血糖'], ['Lac', 'LAC', '乳酸'], ['Crea', 'CREA', '肌酸酐'], ['BUN', 'BUN', '尿素氮'],
     ['BUN/Crea', 'BUNCREA', '尿素氮/肌酸酐', ['BUN/CREA', 'B/C']]] },
   coag: { fam: 'extra', label: '凝血功能（Coag Dx 等）', sec: '凝血', rows: [
-    ['PT', 'PT', '凝血酶原時間'], ['aPTT', 'APTT', '活化部分凝血活酶時間'], ['FIB', '', '纖維蛋白原', ['FIBRINOGEN']], ['D-Dimer', '', 'D-二聚體', ['DDIMER', 'D-DIMER']]] },
+    ['PT', 'PT', '凝血酶原時間'], ['aPTT', 'APTT', '活化部分凝血活酶時間'], ['FIB', 'FIB', '纖維蛋白原', ['FIBRINOGEN']], ['D-Dimer', 'DDIMER', 'D-二聚體', ['DDIMER', 'D-DIMER']]] },
 };
 const TPL_DEF = ['procyte', 'catalyst'];
 let TPL_NOW = TPL_DEF;   // 新報告與沒選格式的報告用的預設（kv repTpl，getItems 時讀）
