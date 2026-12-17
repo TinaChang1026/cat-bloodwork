@@ -106,7 +106,8 @@ const canOpenCat = k => supplyCat(k).open !== false;
 // 新增物品的數量一律預設 1（v159）；low 是單品提醒門檻的預設
 const CAT_DEF = {};   // v523 使用者要求：要填的數字預設一律空白、0 或 1（原本貓砂 2、罐頭／餐包 6）
 // v584 使用者要求：補貨門檻預設一律 3（原本 1），新增品項預設「依類別合計」；這一類存過品項後照舊帶入上次的設定（supLowDef）
-const catDef = k => ({ stock: 1, low: 3, openDays: null, ...(CAT_DEF[k] || {}) });
+const LOW_DEF = 3;   // v612 門檻空白時帶入的預設（同 v584）
+const catDef = k => ({ stock: 1, low: LOW_DEF, openDays: null, ...(CAT_DEF[k] || {}) });
 
 // 定期照護的常用項目（疫苗、驅蟲在各隻貓咪的「疫苗／驅蟲」管理，不放在這裡）
 const BASE_CARE_PRESETS = [
@@ -1518,6 +1519,8 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     const c = supplyCat(f.querySelector('input[name=cat]:checked').value), unit = el('unit').value.trim(), by = f.elements.namedItem('lowBy').value;
     $$('.fstep .u:not([data-fixed])', f).forEach(u => { u.textContent = unit; });
     $$('.lowset', f).forEach(x => { x.hidden = x.dataset.for !== by; });
+    // v612 加減格中間不能是空白（使用者：預設是 0 或 1，除非空白比較合理；門檻照 v584 預設 3）：新增、或換了提醒方式時，空白的門檻帶入 3；舊品項沒換方式就照舊
+    if (isNew || by !== lowBy) $$(`.lowset[data-for="${by}"] .fstep input`, f).forEach(i => { if (!i.value.trim()) i.value = fmtNum(LOW_DEF); });
     $('#lowtxt').textContent = (LOWBY_OPTS.find(x => x[0] === by) || LOWBY_OPTS[2])[1];
     let note = '';
     const bk = curBK(), bname = el('sup_brand').value.trim();
@@ -1554,7 +1557,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
   // 依標籤提醒：每個選到的標籤一個門檻
   function drawThr() {
     const box = $('#tagthr'), unit = el('unit').value.trim();
-    curTags.forEach(t => { if (!(t in tlVals)) tlVals[t] = (lowBy === 'tag' ? tagLowFor(t) : tagLow[t]) ?? ''; });
+    curTags.forEach(t => { if (!(t in tlVals)) tlVals[t] = (lowBy === 'tag' ? tagLowFor(t) : tagLow[t]) ?? (isNew || lowBy !== 'tag' ? fmtNum(LOW_DEF) : ''); });   // v612 新的標籤門檻預設 3
     const key = curTags.join('\u0001') + '|' + unit;
     if (box.dataset.k === key) return;
     box.dataset.k = key;
@@ -1590,7 +1593,7 @@ function stockForm(s, isNew, cats, catLow, all, tags = DEF_TAGS.slice(), tagLow 
     if (!ref) return;
     const by = lowByOf(ref);
     f.elements.namedItem('lowBy').value = by;
-    if (by === 'tag') { if (!tlTouched.has(t)) tlVals[t] = tagLowFor(t) ?? ''; }
+    if (by === 'tag') { if (!tlTouched.has(t)) tlVals[t] = tagLowFor(t) ?? fmtNum(LOW_DEF); }
     else el('lowAt').value = fmtNum(numOrNull(ref.lowAt));
   }
   const addTag = async () => {
@@ -1810,7 +1813,7 @@ function careForm(s, isNew, cats, q) {
       ${photoPick(photo, tileIcon(), `<input name="care_nm" aria-label="名稱" required value="${esc(s.name)}" placeholder="名\u200b稱，例如：全盆換砂" class="bigname" autocomplete="off" autocorrect="off" spellcheck="false">`)}
       <nav class="seg segc cfreq" style="margin-top:10px"><button type="button" data-fq="days">每隔幾天</button><button type="button" data-fq="day">每天多次</button></nav>
       <div id="fqdays">
-        <div class="frow" style="margin-top:8px"><span>多久一次</span>${stepperHTML('cycleDays', careTimes(s) ? '' : s.cycleDays ?? '', '天', { label: '週期天數', fixed: 1 })}</div>
+        <div class="frow" style="margin-top:8px"><span>多久一次</span>${stepperHTML('cycleDays', careTimes(s) ? '' : s.cycleDays ?? (isNew ? 1 : ''), '天', { label: '週期天數', fixed: 1 })}</div>
         <div class="chips" style="margin:2px 0 10px">${[7, 14, 30, 35, 60, 90].map(n => `<button type="button" class="chipbtn" data-days="${n}">${n} 天</button>`).join('')}</div>
       </div>
       <div id="fqday" hidden>
@@ -1857,7 +1860,8 @@ function careForm(s, isNew, cats, q) {
   };
   wireForm(f, sync);
   $$('[data-days]', f).forEach(b => b.onclick = () => { el('cycleDays').value = b.dataset.days; sync(); });
-  $$('[data-fq]', f).forEach(b => b.onclick = () => { fq = b.dataset.fq; if (fq === 'day') drawTimes(); sync(); });
+  $$('[data-fq]', f).forEach(b => b.onclick = () => { fq = b.dataset.fq; if (fq === 'day') drawTimes(); else if (!el('cycleDays').value.trim()) el('cycleDays').value = 1;   // v612 加減格不留空白
+    sync(); });
   if (fq === 'day') drawTimes();
   const showTile = wirePhoto(() => photo, p => { photo = p; }, tileIcon);
   // v274 拿掉「圖案 · 更換」那一列：點大圖示（右下角小鉛筆）一律開圖案選擇，最後一格「自己的照片」開照片圖庫／拍照／選擇檔案；選系統圖案時換掉照片
