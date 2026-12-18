@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v612';
+const APP_VER = 'v613';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -1263,11 +1263,11 @@ function mediaField(box, existing, ownerId, opt = {}) {
 // 附件欄儲存時要寫入的附件：新加的，以及調整過順序時原本的附件（照片另做新 Blob，見 freshBlobs）
 async function mediaPuts(st, ownerId) {
   if (!st) return [];
-  const added = new Set(st.added);
-  if (st.reordered) return Promise.all(st.list.map(async (p, i) => added.has(p) ? { ...p, reportId: ownerId, order: i } : freshBlobs({ ...p, order: i })));
-  const base = st.list.filter(p => !added.has(p));
+  const added = new Set(st.added || []), list = st.list || st.added || [];   // v613 呼叫端沒給 list 也不會壞
+  if (st.reordered) return Promise.all(list.map(async (p, i) => added.has(p) ? { ...p, reportId: ownerId, order: i } : freshBlobs({ ...p, order: i })));
+  const base = list.filter(p => !added.has(p));
   let ord = base.reduce((m, p) => Math.max(m, Number.isFinite(p.order) ? p.order : -1), base.length - 1) + 1;
-  return st.added.map(p => ({ ...p, reportId: ownerId, order: ord++ }));
+  return (st.added || []).map(p => ({ ...p, reportId: ownerId, order: ord++ }));
 }
 
 // 整個 app 不能縮放（見 app.js），看照片時用這個自己的縮放：雙指縮放、點兩下放大／還原、放大後單指拖曳

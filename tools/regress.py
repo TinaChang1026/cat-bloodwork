@@ -7,6 +7,7 @@
 另外不用畫面的檢查：
   ITEMS  每個內建項目都有說明、報告樣板每一列都對到欄位、沒有重複的 key 或縮寫、下限 < 上限
   KIND   自動判斷報告類型（v606–v609 一再分錯）：18 種合成情境
+  MEDIA  存附件時只給新加的附件也不能壞（v613 匯入醫院 PDF 的門診病歷失敗）
 用法：python3 regress.py，印出每一項與 TOTAL。"""
 import time, os
 from playwright.sync_api import sync_playwright
@@ -96,6 +97,8 @@ KIND = r"""() => {
   ];
   return T.map(([n, r, e]) => k(r) === e ? null : 'KIND ' + n + ' → ' + k(r) + '（應該是 ' + e + '）').filter(Boolean);
 }"""
+# MEDIA：存附件時呼叫端只給 added（沒有 list）也不能壞（v613 匯入醫院 PDF 的門診病歷，v439 起一直失敗）
+MEDIA = r"""async () => { try { const r = await mediaPuts({ added: [{ id: 'x', kind: 'pdf' }], removed: [] }, 'e1'); return r.length === 1 ? [] : ['MEDIA 附件數量不對']; } catch (e) { return ['MEDIA ' + e.message]; } }"""
 src = open(T + '/align.py').read()
 PAGES = eval(src.split('PAGES = ', 1)[1].split('\nOPEN', 1)[0]) + ['#/supply/k1/edit', '#/supply/new']
 OPEN = "document.querySelectorAll('#app details').forEach(d=>d.open=true); document.querySelector('[data-other=manual]')?.click()"
@@ -114,7 +117,7 @@ with sync_playwright() as p:
             total += len(r)
             if r: print('BAD', scheme, name); [print('    ', x) for x in r]
         if scheme == 'light':
-            chk('ITEMS', pg.evaluate(ITEMS)); chk('KIND', pg.evaluate(KIND))
+            chk('ITEMS', pg.evaluate(ITEMS)); chk('KIND', pg.evaluate(KIND)); chk('MEDIA', pg.evaluate(MEDIA))
         else:
             pg.evaluate(ITEMS)
         for h in PAGES:

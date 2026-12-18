@@ -353,7 +353,7 @@ async function viewHospImport(q) {
           const ev = { id: uid(), catId: g.catId, type: 'visit', date: e.date, time: e.time, clinic: g.clinic || '', title: '門診', note: e.note, tags: [], value: null, isRange: false, endDate: '', src: e.src };
           { const v = splitVisitNote(e.note, e.date); Object.assign(ev, { doctor: v.doctor, desc: v.desc, hist: v.hist, note: v.rest }); }   // v208 看診分格
           const att = { id: uid(), kind: 'pdf', name: e.file.name || '門診病歷.pdf', blob: new Blob([e.file], { type: 'application/pdf' }), previews: [await pdfPageJpeg(e.doc, 1, 1000)] };
-          await saveEventMedia(ev, { added: [att], removed: [] });
+          await saveEventMedia(ev, { list: [att], added: [att], removed: [] });   // v613 要有 list（v612 以前少了，匯入門診病歷會失敗）
           nVis++;
           // 體重（含體溫）：同一天已經有差不多的體重就不重複
           if (e.weight && !allEv.some(o => o.catId === g.catId && o.type === 'weight' && o.date === e.date && Math.abs(+o.value - e.weight) < 0.01)) {
