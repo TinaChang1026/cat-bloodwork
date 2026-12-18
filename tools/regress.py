@@ -3,6 +3,7 @@
   LOOSE  卡片裡和「名稱｜控制項」列排在一起、卻沒有自己一列的小字（v612 補貨提醒的「請在上方「標籤」選一個或多個」）
   DASH   觀看畫面顯示「—」（CLAUDE.md：沒填的列不顯示；例外：體重頁上方三格、設定 → 參考範圍的輸入框）
   EMOJI  畫面上用 Emoji 當圖示（CLAUDE.md：不用 Emoji；App 圖示與名稱畫面的寵物類型是例外）
+  NAME1  報告數值列的項目名稱換成兩行（v614）
   OTHER  報告表單裡，內建項目落到「其他項目」（v611：%RETIC、BUN/CREA 一直被放到其他項目）
 另外不用畫面的檢查：
   ITEMS  每個內建項目都有說明、報告樣板每一列都對到欄位、沒有重複的 key 或縮寫、下限 < 上限
@@ -43,6 +44,8 @@ JS = r"""() => {
     if (blk.parentElement.matches('.field') && blk === blk.parentElement.firstElementChild) return;
     out.push('LOOSE 「' + txt(blk).slice(0, 24) + '」 高 ' + Math.round(h));
   });
+  // NAME1：報告數值列的項目名稱只能一行（v614「紅血球分布寬度（絕對值）」換成兩行）
+  root.querySelectorAll('.irow .nm b, .irow .nm small').forEach(e => { if (!vis(e)) return; const lh = parseFloat(getComputedStyle(e).lineHeight) || parseFloat(getComputedStyle(e).fontSize) * 1.5; if (e.getBoundingClientRect().height > lh * 1.4) out.push('NAME1 換行 「' + txt(e).slice(0, 16) + '」'); });
   // DASH：純文字「—」（輸入框的 placeholder 不算，另外由 ALLOW 管）
   const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let n; (n = tw.nextNode());) { const t = n.nodeValue.trim(); if ((t === '—' || t === '-' || t === '–') && vis(n.parentElement) && !n.parentElement.closest('.fstep, .stepper, button, svg, .pvbar')) out.push('DASH 「' + txt(n.parentElement.parentElement || n.parentElement).slice(0, 24) + '」'); }
@@ -94,6 +97,10 @@ KIND = r"""() => {
     ['李凡他', { extras: [{ name: '李凡他試驗 Rivalta', result: '陽性' }] }, 'path'],
     ['FIP 胸水 PCR', { extras: [{ name: '貓傳染性腹膜炎病毒 PCR（胸水）', result: '陰性' }] }, 'pcr'],
     ['X光', { extras: [{ name: '胸腔 X光', result: '無明顯異常' }] }, 'imaging'],
+    ['尿比重＋尿液 pH', { values: { USG: '1.045', UPH: '6.5' } }, 'urine'],
+    ['尿比重＋UPC', { values: { USG: '1.020', UPC: '0.3' } }, 'urine'],
+    ['尿液 pH 讀成血氣 pH', urinePh({ values: { USG: '1.030', PH: '6.0' } }), 'urine'],
+    ['血氣 pH 不能搬', urinePh({ values: { PH: '7.3', PCO2: '35', HCO3: '20', USG: '1.030' } }), 'blood+urine'],
   ];
   return T.map(([n, r, e]) => k(r) === e ? null : 'KIND ' + n + ' → ' + k(r) + '（應該是 ' + e + '）').filter(Boolean);
 }"""

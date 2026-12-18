@@ -651,10 +651,8 @@ function wireHist(inp, getList, opt = {}) {
   let hideT = 0;
   inp.addEventListener('input', () => { clearTimeout(hideT); show(false); });
   // v606 點進去：整頁的格子捲到畫面上方（標題列下面），清單接在下面、不會被鍵盤擋住；面板裡照舊捲到看得到清單（使用者要求）
-  const lift = () => setTimeout(() => {
-    if (document.activeElement !== inp) return;
-    if (!inp.closest('.sheet')) { const tb = document.querySelector('.topbar'), top = tb ? tb.getBoundingClientRect().bottom : 0; const d = inp.getBoundingClientRect().top - top - 12; if (Math.abs(d) > 4) window.scrollBy(0, d); }
-    else if (!box.hidden) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 350);
+  // v614 移到上方、清單高度：共用 core.js kbFocus（使用者選 pv=kb A）
+  const lift = () => { if (typeof kbFit === 'function') { kbFit(inp); if (document.activeElement === inp) kbFocus(inp); } };
   inp.addEventListener('focus', () => { clearTimeout(hideT); show(true); lift(); });
   inp.addEventListener('blur', () => { hideT = setTimeout(() => { box.hidden = true; }, 150); });
   box.addEventListener('mousedown', ev => ev.preventDefault());

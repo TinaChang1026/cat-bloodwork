@@ -8,7 +8,7 @@
     A: ['A 新增「尿液」分類（UPC 留在腎臟）', '報告多一個「尿液」分類：尿比重、尿液 pH。可以畫圖表；沒有預設參考範圍，以報告上的範圍為準。UPC 照舊在「生化」（腎臟）。'],
     B: ['B 新增「尿液」分類（UPC 也搬過來）', '和 A 一樣，另外把 UPC（尿蛋白／肌酸酐比）也放進「尿液」分類，尿液的數值都在同一區。舊資料不受影響，只是 UPC 顯示的位置改變。'],
   };
-  if (V !== 'now') {
+  if (V !== 'now' && !DEFAULT_ITEMS.some(i => i.key === 'USG')) {   // v614 App 已經有尿液分類就不再加
     GROUPS.push('尿液');
     DEFAULT_ITEMS.push({ key: 'USG', abbr: 'USG', name: '尿比重', unit: '', lo: null, hi: null, group: '尿液' },
       { key: 'UPH', abbr: '尿 pH', name: '尿液酸鹼值', unit: '', lo: null, hi: null, group: '尿液' });

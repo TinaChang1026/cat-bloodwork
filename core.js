@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v613';
+const APP_VER = 'v614';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -441,7 +441,7 @@ function guessKind(r) {
   if (/基因|遺傳|HCM|PKD|MYBPC|DNA|GENE/i.test(exTxt)) return { k: 'gene', why: '有基因檢測項目', strong: num.length === 0 };
   if (/尿(?!素)|糞|USG|比重|寄生蟲/.test(exTxt) && num.length < 3) return { k: 'urine', why: '有尿液或糞便項目', strong: false };   // v608 放在傳染病前面：尿蛋白、尿糖寫陰性也是尿液檢查
   if ((qual || ex.length) && num.length < 3) return { k: 'pcr', why: `${ex.length || qual} 項病原或陰性陽性結果，沒有血球數值`, strong: num.length === 0 && (qual >= 2 || ex.length >= 2) };
-  if (num.length && num.every(k => it(k)?.key === 'UPC')) return { k: 'urine', why: '尿蛋白／肌酸酐比', strong: false };
+  if (num.length && num.every(k => URINE_KEYS.includes(it(k)?.key))) return { k: 'urine', why: '尿液數值（尿比重、尿液 pH、UPC）', strong: false };
   if (num.length || exAll.length > ex.length) return { k: 'blood', why: `${num.length + exAll.length - ex.length} 項血球、生化數值`, strong: num.length >= 8 };
   return null;
 }
@@ -462,9 +462,9 @@ function guessKinds(r) {
     if (seen.has(k)) return null; seen.add(k);
     const v = r.values?.[k]; if (k === 'WEIGHT' || v == null || dupBlank(v)) return null;
     const i = it(k);
-    if (i && !i.qual) return k === 'UPC' ? 'urine' : 'blood';   // v608 內建的數值項目（含 SNAP fPL 寫 Normal）一律照項目本身，不看寫的是不是文字
+    if (i && !i.qual) return URINE_KEYS.includes(k) ? 'urine' : 'blood';   // v608 內建的數值項目（含 SNAP fPL 寫 Normal）一律照項目本身，不看寫的是不是文字
     if (['PROBNP', 'FTNI'].includes(k) || i?.group === '心臟') return 'blood';   // v606 心臟指標（含 Normal／Abnormal、快篩陰性）一律算血液檢查，不算傳染病（使用者：不要亂分類）
-    if (k === 'UPC') return 'urine';
+    if (URINE_KEYS.includes(k)) return 'urine';
     return i?.qual || isQualText(v) ? 'pcr' : 'blood';
   };
   const exKind = x => {
@@ -2204,6 +2204,73 @@ document.addEventListener('focusin', e => {
     if (r.bottom > lim) { const sc = sh && sh.scrollHeight > sh.clientHeight ? sh : null; const d = r.bottom - lim + 12; if (sc) sc.scrollTop += d; else window.scrollBy(0, d); }
   }, 350);
 }, true);
+
+// v614 點輸入框（使用者選 pv=kb A）：格子（連同上方的欄位名稱）移到畫面上方（整頁：標題列下面；面板：面板標題下面），
+// 輸入過的內容清單接在格子下面，高度剛好到鍵盤上緣（Safari 鍵盤上面還有網址列和自動填寫列，多留 56）。頁面下面不夠捲時先補空白。
+// iPhone 跳出鍵盤時系統會自己再捲一次，所以點下去 1.5 秒內每次畫面捲動或變矮都重新對齊。tools/kb.py 會把每一頁、每個面板的每個格子都點一次檢查。
+const KB_TXT = 'input:not([type]), input[type=text], input[type=search], textarea';
+const kbIs = t => !!(t && t.matches && t.matches(KB_TXT) && !t.readOnly && !t.disabled && t.getClientRects().length && !t.closest('.pvbar, .kbskip'));
+const kbVvTop = () => (window.visualViewport ? visualViewport.offsetTop : 0);
+const kbSafe = () => (navigator.standalone ? 8 : 64);
+// 鍵盤上緣（畫面座標）。測試程式設 window._kbH 模擬鍵盤高度（電腦瀏覽器不會有鍵盤）
+const kbTop = () => window._kbH ? innerHeight - window._kbH : (window.visualViewport ? visualViewport.offsetTop + visualViewport.height : innerHeight);
+const kbFixed = t => { for (let e = t.parentElement; e && e !== document.body; e = e.parentElement) { const p = getComputedStyle(e).position; if (p === 'fixed' || p === 'sticky') return true; } return false; };
+const kbBox = t => t.closest('label.field, .frow, .arow, .rent-row, .irow, .optrow') || t;   // 欄位名稱也要看得到
+let kbPad = null;
+function kbPadOn(t) {
+  const sh = t.closest('.sheet');
+  if (!kbPad) { kbPad = document.createElement('div'); kbPad.className = 'kbpad'; kbPad.setAttribute('aria-hidden', 'true'); }
+  kbPad.style.height = Math.round(innerHeight * (sh ? 0.6 : 1)) + 'px';
+  if (sh) { const host = t.closest('.sheet form') || sh, bar = [...host.children].find(x => x.classList?.contains('cbar')); if (kbPad.parentNode !== host || kbPad.nextSibling !== (bar || null)) host.insertBefore(kbPad, bar || null); }
+  else { const app = document.getElementById('app'); if (app && kbPad.parentNode !== app) app.append(kbPad); }
+}
+const kbPadOff = () => setTimeout(() => { if (!kbIs(document.activeElement)) { kbPad?.remove(); } }, 200);
+// 看得到的下緣：鍵盤上緣再往上 kbSafe；面板固定在下面的按鈕列（.cbar）在鍵盤上面時也不能蓋到
+function kbBottom(t) {
+  let b = kbTop() - kbSafe();
+  const sh = t.closest('.sheet'), bar = sh && sh.querySelector('.cbar');
+  if (bar && bar.getClientRects().length) { const bt = bar.getBoundingClientRect().top; if (bt < kbTop()) b = Math.min(b, bt - 8); }
+  return b;
+}
+// 面板上方固定的標題列（.fphd 這類 sticky）下緣；沒有固定的標題就用面板上緣
+function kbSheetHead(sh) {
+  const sr = sh.getBoundingClientRect();
+  for (const e of sh.querySelectorAll(':scope > *, :scope > form > *')) { if (getComputedStyle(e).position === 'sticky') { const r = e.getBoundingClientRect(); if (Math.abs(r.top - sr.top) <= 2 && r.height < 120) return r.bottom; /* 黏在面板最上面的才算（捲走的分類標題不算） */ } }
+  return sr.top;   // 標題不是固定的（會跟著捲走）就對齊面板上緣
+}
+function kbFit(t) {
+  const box = t.nextElementSibling;
+  if (!box || !box.classList.contains('sugg') || box.hidden) return;
+  const top = box.getBoundingClientRect().top;
+  box.style.maxHeight = Math.max(96, Math.floor(kbBottom(t) - top)) + 'px';
+}
+function kbAlign(t) {
+  if (document.activeElement !== t || !t.getClientRects().length) return;
+  const r = kbBox(t).getBoundingClientRect(), sh = t.closest('.sheet');
+  if (sh) {
+    const top = Math.max(kbSheetHead(sh), kbVvTop()) + 12;
+    const d = r.top - top; if (Math.abs(d) > 4) sh.scrollTop += d;
+  } else {
+    const tb = document.querySelector('.topbar'), vt = kbVvTop();
+    const tbB = tb && tb.getClientRects().length ? tb.getBoundingClientRect().bottom - vt : 0;
+    const d = (r.top - vt) - (Math.max(0, tbB) + 12); if (Math.abs(d) > 4) window.scrollBy(0, d);
+  }
+  kbFit(t);
+}
+function kbFocus(t) {
+  if (window._kbOff || !kbIs(t) || (!t.closest('.sheet') && kbFixed(t))) return;   // 固定在畫面上的搜尋列這類不用移；_kbOff：tools/kb.py 驗證用（關掉後要抓得到錯）
+  if (t._kbUntil && Date.now() < t._kbUntil) return;
+  t._kbUntil = Date.now() + 1500;
+  kbPadOn(t);
+  const again = () => { if (Date.now() < t._kbUntil) kbAlign(t); };
+  if (window.visualViewport) { visualViewport.addEventListener('resize', again); visualViewport.addEventListener('scroll', again); setTimeout(() => { visualViewport.removeEventListener('resize', again); visualViewport.removeEventListener('scroll', again); }, 1600); }
+  [0, 120, 360, 650, 1000, 1400].forEach(ms => setTimeout(again, ms));
+}
+document.addEventListener('focusin', e => kbFocus(e.target));
+document.addEventListener('focusout', e => { if (e.target) e.target._kbUntil = 0; kbPadOff(); });
+document.addEventListener('input', e => { if (kbIs(e.target)) kbFit(e.target); });
+if (window.visualViewport) visualViewport.addEventListener('resize', () => { const a = document.activeElement; if (kbIs(a)) kbFit(a); });
+addEventListener('hashchange', () => kbPad?.remove());
 
 // v591 建議 17：錯誤紀錄（可能被「複製回報內容」貼出去）不寫附件檔名，只寫「第 N 個附件（PDF）」
 const attLabel = (p, i) => `${i != null ? `第 ${i + 1} 個` : ''}附件（${({ image: '照片', pdf: 'PDF', video: '影片' })[p && p.kind] || '檔案'}）`;

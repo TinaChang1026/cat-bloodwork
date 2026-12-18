@@ -106,6 +106,7 @@ const normRep = r => {
       if (r.values[k] != null && r.values[k] !== '') return true;
       r.values[k] = v; moved.push(k); return false;
     });
+    urinePh(r, r.kind === 'urine');   // v614
     if (moved.length) try { Object.defineProperty(r, '_ex0', { value: ex0, enumerable: false }); Object.defineProperty(r, '_exk', { value: moved, enumerable: false }); } catch {}
   }
   return r;
@@ -115,6 +116,7 @@ const EX2KEY = [
   [/^%RETIC|^RETIC%|網織球百分比|網狀紅血球百分比/, 'RETICP'], [/^(BUN\/CREA?|B\/C)|尿素氮\/肌酸酐/, 'BUNCREA'], [/^OSM|估算滲透壓/, 'OSM'],
   [/^(RDW-?SD|RDWA)(?![A-Z])|紅血球分布寬度標準差/, 'RDWSD'], [/^(GRA%|%GRA)|顆粒球百分比|顆粒球比例/, 'GRAP'], [/^(MID%|%MID)|中間細胞百分比|中間細胞比例/, 'MIDP'],
   [/^GRA#?(?![A-Z%])|^顆粒球/, 'GRA'], [/^MID#?(?![A-Z%])|^中間細胞/, 'MID'], [/^IBIL|間接膽紅素/, 'IBIL'], [/^PO2|^氧分壓/, 'PO2'],
+  [/^U-?SG(?![A-Z])|尿比重/, 'USG'], [/^(U-?PH|URINEPH)(?![A-Z])|尿液?(PH|酸鹼)/, 'UPH'],   // v614 尿液（名稱已轉大寫、去掉空白）
   [/^BE(ECF|\(ECF\))?(?![A-Z])|鹼基過剩/, 'BE'], [/^C?SO2|血氧飽和度/, 'SO2'], [/^FIB|纖維蛋白原/, 'FIB'], [/^D-?DIMER|D-二聚體/, 'DDIMER'],
 ];
 const normEvs = (s, v) => { const f = s === 'events' ? normEv : s === 'reports' ? normRep : null; return !f ? v : Array.isArray(v) ? v.map(f) : f(v); };

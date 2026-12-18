@@ -446,6 +446,7 @@ const ALIASES = {
   LYM: ['LYM', 'LYM#', 'LYMPH', 'LYMPH#', 'LYMPHOCYTES'], MONO: ['MONO', 'MONO#', 'MON', 'MON#', 'MONOCYTES'],
   EOS: ['EOS', 'EOS#', 'EOSINOPHILS'], BASO: ['BASO', 'BASO#', 'BAS', 'BAS#', 'BASOPHILS', 'BASD'], PLT: ['PLT', 'PLATELETS'],
   BUN: ['BUN', 'UREA NITROGEN', 'UREA'], CREA: ['CREA', 'CRE', 'CREAT', 'CREATININE'], SDMA: ['SDMA'],
+  USG: ['USG', 'U-SG', 'URINE SG', 'SPECIFIC GRAVITY', 'SP.GR', 'SP GR'], UPH: ['URINE PH', 'U-PH', 'UPH'],   // v614
   UPC: ['UPC', 'UPCR', 'UP/C', 'U-P/C', 'UPC RATIO', 'UP/UC', 'UPRO/UCRE', 'UTP/UCRE', 'URINE PROTEIN/CREATININE', 'PROTEIN/CREATININE RATIO'],
   PHOS: ['PHOS', 'IP', 'PHOSPHORUS', 'P'], ALT: ['ALT', 'GPT', 'SGPT', 'ALT/GPT'], AST: ['AST', 'GOT', 'SGOT', 'AST/GOT'],
   ALKP: ['ALKP', 'ALP', 'ALK-P', 'ALK PHOS'], GGT: ['GGT', 'Γ-GT', 'GAMMA-GT', 'R-GT'],
@@ -582,7 +583,7 @@ function parseReportText(text, items) {
     res.values[k] = row.values[k];
     if (row.ranges[k]) res.ranges[k] = row.ranges[k]; else delete res.ranges[k];
   });
-  return res;
+  return urinePh(res);
 }
 function parseReport(text, items, opts = {}) {
   const { re, lookup } = aliasMatcher(items);
@@ -810,7 +811,7 @@ const ZH_ITEMS = {
   GLU: ['血糖'], CREA: ['肌酸酐'], BUN: ['血中尿素氮', '尿素氮'], PHOS: ['磷離子', '無機磷'], CA: ['鈣離子'], TP: ['總蛋白'],
   ALB: ['白蛋白'], GLOB: ['球蛋白'], AG: ['白蛋白/球蛋白'], ALT: ['丙胺酸轉胺酶'], AST: ['天門冬胺酸轉胺酶'], ALKP: ['鹼性磷酸酶'],
   TBIL: ['總膽紅素'], CHOL: ['膽固醇'], TRIG: ['三酸甘油酯'], CK: ['肌酸磷酸激酶'], NA: ['鈉離子'], K: ['鉀離子'], CL: ['氯離子'],
-  NAK: ['鈉離子/鉀離子'], UPC: ['尿蛋白/肌酸酐比', '尿蛋白肌酸酐比', '尿蛋白/肌酸酐比值'], NH3: ['氨', '血氨'], AMYL: ['澱粉酶'], LIPA: ['脂肪酶'],
+  NAK: ['鈉離子/鉀離子'], USG: ['尿比重'], UPH: ['尿液酸鹼值', '尿液酸鹼度', '尿液pH', '尿pH'], UPC: ['尿蛋白/肌酸酐比', '尿蛋白肌酸酐比', '尿蛋白/肌酸酐比值'], NH3: ['氨', '血氨'], AMYL: ['澱粉酶'], LIPA: ['脂肪酶'],
   // v608 補上只寫中文名稱的項目（原本找不到時會用「單位相同」猜，γ-麩胺醯轉移酶被猜成 AST、直接膽紅素被猜成總膽紅素）
   GGT: ['γ-麩胺醯轉移酶', '麩胺醯轉移酶', '加瑪麩氨酰轉換酶', '丙麩胺酸轉移酶'], DBIL: ['直接膽紅素'], BA: ['膽汁酸', '膽酸', '總膽酸'], FRU: ['果糖胺'],
   LDH: ['乳酸脫氫酶', '乳酸去氫酶'], LAC: ['乳酸'], ICA: ['離子鈣', '游離鈣'], MG: ['鎂離子'], T4: ['總甲狀腺素', '甲狀腺素'], FT4: ['游離甲狀腺素'],
@@ -886,7 +887,7 @@ function parseOcrText(text, items) {
   // 列裡看過這一項（例如寫「--.-」沒有結果）就不要用舊規則補
   for (const k of Object.keys(old.values)) if (values[k] == null && !rows.seen.has(k)) { values[k] = old.values[k]; if (old.ranges[k]) ranges[k] = old.ranges[k]; }
   applyBelowAbove(text, values, items);
-  return { values, ranges, extras: rows.extras, warnings: old.warnings.filter(k => !(k in rows.values)), date: findDate(text) };
+  return urinePh({ values, ranges, extras: rows.extras, warnings: old.warnings.filter(k => !(k in rows.values)), date: findDate(text) });
 }
 function parseRows(text, items) {
   const { re, lookup } = aliasMatcher(items);

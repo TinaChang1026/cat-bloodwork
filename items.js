@@ -4,7 +4,7 @@
 /* ================= 檢驗項目與預設參考範圍 ================= */
 // 參考範圍為常見貓用數值，各檢驗所不同，可在「設定」或每份報告裡修改
 const GROUPS = ['血球', '白血球比例', '腎臟', '肝膽', '蛋白質', '血糖血脂', '胰臟／肌肉', '電解質／礦物質',
-  '血氣分析', '心臟', '內分泌', '發炎', '凝血', '腸胃吸收', '傳染病快篩', '其他'];
+  '血氣分析', '心臟', '內分泌', '發炎', '凝血', '腸胃吸收', '傳染病快篩', '尿液', '其他'];   // v614 尿液（使用者選 pv=urine A：尿比重、尿液 pH；UPC 照舊在腎臟）
 // 新增報告時預設展開的分類（其他分類收合，有填才展開）
 const CORE_GROUPS = ['血球', '腎臟', '肝膽', '蛋白質', '血糖血脂', '電解質／礦物質'];
 // [縮寫, 名稱, 單位, 下限, 上限, 分類, 其他設定]
@@ -105,7 +105,20 @@ const DEFAULT_ITEMS = [
   ['FeLV', '貓白血病病毒抗原', '', null, null, '傳染病快篩', { qual: true }],
   ['FPV', '貓瘟病毒', '', null, null, '傳染病快篩', { qual: true }],   // v342 快篩、PCR 常見，和 FIV、FeLV 放在一起
   ['Heartworm', '心絲蟲', '', null, null, '傳染病快篩', { key: 'HW', qual: true }],
+  ['USG', '尿比重', '', null, null, '尿液'],   // v614 沒有預設參考範圍，以報告上的範圍為準
+  ['尿 pH', '尿液酸鹼值', '', null, null, '尿液', { key: 'UPH' }],
 ].map(([abbr, name, unit, lo, hi, group, x = {}]) => ({ key: x.key || abbr.toUpperCase(), abbr, name, unit, lo, hi, group, ...(x.qual ? { qual: true } : {}), ...(x.snap ? { snap: true } : {}) }));
+// v614 尿液的數值項目（自動判斷報告類型時算尿液）
+const URINE_KEYS = ['UPC', 'USG', 'UPH'];
+// v614 尿液報告上的「pH」是尿液 pH，不是血氣分析的 pH：有尿比重（或報告是尿液）、又沒有其他血氣項目時，把 pH 放到尿液 pH
+function urinePh(r, isUrine) {
+  const v = r && r.values; if (!v || v.PH == null || v.PH === '' || (v.UPH != null && v.UPH !== '')) return r;
+  if (!(isUrine || (v.USG != null && v.USG !== ''))) return r;
+  if (['PCO2', 'PO2', 'HCO3', 'TCO2', 'BE', 'SO2', 'ANGAP', 'LAC'].some(k => v[k] != null && v[k] !== '')) return r;
+  v.UPH = v.PH; delete v.PH;
+  if (r.ranges && r.ranges.PH) { r.ranges.UPH = r.ranges.PH; delete r.ranges.PH; }
+  return r;
+}
 const WEIGHT_ITEM = { key: 'WEIGHT', abbr: '體重', name: '體重', unit: 'kg', lo: null, hi: null, group: '體重' };
 const CHART_GROUPS = [...GROUPS, '體重'];
 
