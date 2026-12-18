@@ -27,7 +27,8 @@
     .pvbar select{height:36px;width:100%;border-radius:10px;border:0;background:#fff;color:#1b64be;font-size:14px;font-weight:500;padding:0 8px}
     .pvnote{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 56px);z-index:100002;padding:8px 12px;border-radius:12px;background:rgba(30,30,32,.9);color:#fff;font-size:13px;line-height:1.5}
     .pvnote b{color:#ffd60a;font-weight:500}
-    body.pvkbf .pvbar, body.pvkbf .pvnote{display:none}
+    body.pvkbf .pvbar, body.pvkbf .pvnote, body.pvtyping .pvbar, body.pvtyping .pvnote{display:none}
+    body.pvsafari .kbov .kbls{padding-bottom:64px}
     .fakekb{position:fixed;left:0;right:0;bottom:0;height:var(--fkb,300px);z-index:100005;background:#d1d3d9;border-top:1px solid #b9bcc3;display:flex;align-items:center;justify-content:center;color:#6b6e75;font-size:15px}
     @media (prefers-color-scheme: dark){.fakekb{background:#2c2c2e;border-color:#3a3a3c;color:#98989d}}
     /* B 輸入畫面 */
@@ -62,6 +63,11 @@
 
   /* ---------- 共用：鍵盤上緣、標題列下緣（畫面上的座標） ---------- */
   const KBH = 300;
+  // Safari（不是主畫面 App）鍵盤上方還有網址列和「自動填寫」列，會蓋住頁面下面約 56px
+  const SAFE = navigator.standalone ? 8 : 64;
+  if (!navigator.standalone) document.body.classList.add('pvsafari');
+  document.addEventListener('focusin', e => { if (e.target.matches && e.target.matches('input, textarea') && !e.target.closest('.pvbar')) document.body.classList.add('pvtyping'); });
+  document.addEventListener('focusout', () => setTimeout(() => { const a = document.activeElement; if (!(a && a.matches && a.matches('input, textarea'))) document.body.classList.remove('pvtyping'); }, 250));
   const vvTop = () => (window.visualViewport ? visualViewport.offsetTop : 0);
   const kbTop = () => FAKE && document.body.classList.contains('pvkbf') ? innerHeight - KBH : (window.visualViewport ? visualViewport.offsetTop + visualViewport.height : innerHeight);
   const headBottom = () => { const tb = document.querySelector('.topbar'); const b = tb && tb.getClientRects().length ? tb.getBoundingClientRect().bottom : 0; return Math.max(b, vvTop() + (b ? b - Math.min(b, vvTop()) : 0)); };
@@ -80,12 +86,18 @@
       if (document.activeElement !== t) return;
       const r = (t.closest('label.field') || t.closest('.frow, .rent-row, .arow') || t).getBoundingClientRect();   // 欄位名稱也要看得到
       if (sh) { const sr = sh.getBoundingClientRect(); const d = r.top - Math.max(sr.top, vvTop()) - 56; if (Math.abs(d) > 4) sh.scrollTop += d; return; }
-      const d = r.top - (headBottom() + 12); if (Math.abs(d) > 4) window.scrollBy(0, d);
+      // 標題列（固定在上方）有出現在看得到的範圍裡，就對齊到它下面；看不到就對齊到最上面
+      const tb = document.querySelector('.topbar'), vt = vvTop();
+      const tbB = tb && tb.getClientRects().length ? tb.getBoundingClientRect().bottom - vt : 0;
+      const d = (r.top - vt) - (Math.max(0, tbB) + 12); if (Math.abs(d) > 4) window.scrollBy(0, d);
     };
     ensurePad(); fakeKb(true);
-    [0, 120, 360, 650].forEach(ms => setTimeout(() => { align(); fitList(t); }, ms));   // iPhone 鍵盤動畫期間系統會再捲一次，分幾次對齊
+    const until = Date.now() + 1500;   // 點下去 1.5 秒內：iPhone 鍵盤動畫、系統自己捲動之後都再對齊一次
+    const again = () => { if (Date.now() < until && document.activeElement === t) { align(); fitList(t); } };
+    if (window.visualViewport) { visualViewport.addEventListener('resize', again); visualViewport.addEventListener('scroll', again); setTimeout(() => { visualViewport.removeEventListener('resize', again); visualViewport.removeEventListener('scroll', again); }, 1600); }
+    [0, 120, 360, 650, 1000, 1400].forEach(ms => setTimeout(() => { align(); fitList(t); }, ms));
   };
-  const fitList = t => { const box = t.nextElementSibling; if (!box || !box.classList.contains('sugg') || box.hidden) return; const top = box.getBoundingClientRect().top; box.style.maxHeight = Math.max(96, kbTop() - top - 8) + 'px'; };
+  const fitList = t => { const box = t.nextElementSibling; if (!box || !box.classList.contains('sugg') || box.hidden) return; const top = box.getBoundingClientRect().top; box.style.maxHeight = Math.max(96, kbTop() - top - SAFE) + 'px'; };
   if (window.visualViewport) { visualViewport.addEventListener('resize', () => { const a = document.activeElement; if (a && isTxt(a) && V !== 'now') fitList(a); }); }
 
   /* ---------- 清單資料（和正式版一樣：用過的內容＋預設） ---------- */
