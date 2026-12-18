@@ -2270,7 +2270,8 @@ document.addEventListener('focusin', e => kbFocus(e.target));
 document.addEventListener('focusout', e => { if (e.target) e.target._kbUntil = 0; kbPadOff(); });
 document.addEventListener('input', e => { if (kbIs(e.target)) kbFit(e.target); });
 if (window.visualViewport) visualViewport.addEventListener('resize', () => { const a = document.activeElement; if (kbIs(a)) kbFit(a); });
-addEventListener('hashchange', () => kbPad?.remove());
+// 換頁時 #app 的空白跟著新畫面一起換掉；先拿掉的話舊畫面會先跳一下（v614 flicker 抓到）。面板裡的照舊拿掉
+addEventListener('hashchange', () => { if (kbPad && kbPad.parentNode && kbPad.parentNode.id !== 'app') kbPad.remove(); });
 
 // v591 建議 17：錯誤紀錄（可能被「複製回報內容」貼出去）不寫附件檔名，只寫「第 N 個附件（PDF）」
 const attLabel = (p, i) => `${i != null ? `第 ${i + 1} 個` : ''}附件（${({ image: '照片', pdf: 'PDF', video: '影片' })[p && p.kind] || '檔案'}）`;
