@@ -46,7 +46,6 @@ const DEFAULT_ITEMS = [
   ['BUN/CREA', '尿素氮／肌酸酐比', '', null, null, '腎臟', { key: 'BUNCREA' }],
   ['SDMA', '對稱性二甲基精胺酸', 'µg/dL', 0, 14, '腎臟'],
   ['PHOS', '無機磷', 'mg/dL', 3.1, 7.5, '腎臟'],
-  ['UPC', '尿蛋白／肌酸酐比', '', 0, 0.4, '腎臟'],
   ['ALT', '丙胺酸轉胺酶', 'U/L', 12, 130, '肝膽'],
   ['AST', '天門冬胺酸轉胺酶', 'U/L', 0, 48, '肝膽'],
   ['ALKP', '鹼性磷酸酶', 'U/L', 14, 111, '肝膽'],
@@ -107,6 +106,7 @@ const DEFAULT_ITEMS = [
   ['Heartworm', '心絲蟲', '', null, null, '傳染病快篩', { key: 'HW', qual: true }],
   ['USG', '尿比重', '', null, null, '尿液'],   // v614 沒有預設參考範圍，以報告上的範圍為準
   ['尿 pH', '尿液酸鹼值', '', null, null, '尿液', { key: 'UPH' }],
+  ['UPC', '尿蛋白／肌酸酐比', '', 0, 0.4, '尿液'],   // v615 使用者選 B：UPC 只會出現在尿液檢查，放進尿液分類
 ].map(([abbr, name, unit, lo, hi, group, x = {}]) => ({ key: x.key || abbr.toUpperCase(), abbr, name, unit, lo, hi, group, ...(x.qual ? { qual: true } : {}), ...(x.snap ? { snap: true } : {}) }));
 // v614 尿液的數值項目（自動判斷報告類型時算尿液）
 const URINE_KEYS = ['UPC', 'USG', 'UPH'];
