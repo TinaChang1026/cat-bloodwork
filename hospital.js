@@ -372,7 +372,14 @@ async function viewHospImport(q) {
     try { await ensureVisits(newReps); } catch (err) { logIssue('save', `匯入後連到看診失敗：${err.message}`); }
     toast(`已匯入 ${[nRep && `${nRep} 份報告`, nMerge && `${nMerge} 份補上新內容`, nVis && `${nVis} 次看診`, nW && `${nW} 筆體重`].filter(Boolean).join('、')}`);
     const ids = [...new Set(todo.map(x => x.g.catId))];
-    location.hash = ids.length === 1 ? catURL(ids[0], { tab: nRep || nMerge ? 'reports' : 'overview' }) : '#/';
+    // v616 匯入後一律到「紀錄 › 看診」列表（原本只匯入看診時跳到貓咪總覽，使用者看不到剛匯入的看診）。
+    // 返回鍵跳過剛剛的表單（新增看診、新增報告）；原本就在看診列表的回到那一筆，不多一層
+    const cur = location.hash || '#/';
+    for (let i = _nav.length - 1; i >= 0; i--) { const h = _nav[i].hash; if (h === cur) continue; if (FORMISH.test(h)) { _nav.splice(i, 1); continue; } break; }
+    const prev = prevNav(/^#\/rec\?/), want = ids.length === 1 ? ids[0] : '';
+    const pq = prev && new URLSearchParams(prev.split('?')[1]);
+    const same = pq && MED_SECS.includes(pq.get('sec') || '') && !pq.get('view') && (pq.get('cat') || '') === want;
+    goBackTo(same ? prev : recURL({ sec: 'visits', cat: want }));
   };
   $('.hosp-pick input').onchange = e => run([...e.target.files]);
   if (hospPendingFiles) { const f = hospPendingFiles; hospPendingFiles = null; run(f); }
