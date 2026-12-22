@@ -52,8 +52,9 @@ async function viewRecords(q) {
   // v437 換貓時保留這頁的篩選（類型、日期、圖表項目與期間）
   // v464 換主分頁：手動選了某一隻貓就一直帶著那隻貓；選 All（或沒選）就回到各分頁的預設（全部＝All、其他＝第一隻貓）。離開紀錄後從底部選單進來＝預設
   const keepQ = {}; ['type', 'range', 'from', 'to', 'mode', 'item', 'items', 'ev', 'abn', 'mi', 'abk'].forEach(k => { if (q.get(k)) keepQ[k] = q.get(k); });
-  const head = catStripHTML(cats, cur, id => recURL({ sec, ...keepQ, cat: id }), allowAll)
-    + `<nav class="mtabs">${REC_MAIN.map(([k, l, s]) => `<a href="${recURL({ sec: s, cat: q.get('cat') && q.get('cat') !== 'all' && cur !== 'all' ? cur : '' })}" class="${main === k ? 'on' : ''}">${l}</a>`).join('')}</nav>`
+  // v617 使用者選 pv=stk A：貓咪頭像＋主分頁一直固定在上面
+  const head = '<div class="recstk">' + catStripHTML(cats, cur, id => recURL({ sec, ...keepQ, cat: id }), allowAll)
+    + `<nav class="mtabs">${REC_MAIN.map(([k, l, s]) => `<a href="${recURL({ sec: s, cat: q.get('cat') && q.get('cat') !== 'all' && cur !== 'all' ? cur : '' })}" class="${main === k ? 'on' : ''}">${l}</a>`).join('')}</nav></div>`
     + (main === 'ana' ? subTabs([['charts', '血檢'], ['weight', '體重']], sec, q.get('cat') ? cur : '') : '');
   if (sec === 'daily' || sec === 'all' || sec === 'abn') return viewLog(q, { head, cat: cur === 'all' ? '' : cur, base: { sec, cat: cur }, mode: sec });
   // v546 使用者選 A：看診紀錄和檢查報告合併成一個列表（報告掛在看診底下）；舊網址 sec=reports 的列表也到這裡，報告詳情、歷次比較（view=）照舊

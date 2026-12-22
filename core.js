@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v616';
+const APP_VER = 'v617';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -2050,6 +2050,10 @@ const DCLR_SKIP = '.dwrap, .bexp, .sdm, .usdate, .xrow, .uslist, .opc, .drange, 
 const _dateValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
 const dateFaceTxt = (v, wk) => { const m = String(v || '').match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/); if (!m) return v || '';
   const s = `${m[1]}/${m[2].padStart(2, '0')}/${m[3].padStart(2, '0')}`; return wk ? `${s}（${'日一二三四五六'[new Date(+m[1], m[2] - 1, +m[3]).getDay()]}）` : s; };
+// v617 頂列實際高度（含瀏海）放進 --tbh，紀錄頁的頭像＋分頁固定在它下面
+(() => { const tb = document.querySelector('.topbar'); if (!tb) return;
+  const set = () => { const h = tb.offsetHeight; if (h) document.documentElement.style.setProperty('--tbh', h + 'px'); };
+  set(); if (typeof ResizeObserver !== 'undefined') new ResizeObserver(set).observe(tb); else addEventListener('resize', set); })();
 const _dfRO = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(es => es.forEach(e => e.target._dfUpd?.())) : null;
 // v571／v574 舊規則：日期自己一列才放星期幾。
 // v591 改成用寬度判斷（使用者：格子長度超過畫面一半的日期都加上星期幾）：日期格比畫面寬度的一半寬就放星期幾，否則不放。
@@ -2253,7 +2257,8 @@ function kbAlign(t) {
   } else {
     const tb = document.querySelector('.topbar'), vt = kbVvTop();
     const tbB = tb && tb.getClientRects().length ? tb.getBoundingClientRect().bottom - vt : 0;
-    const d = (r.top - vt) - (Math.max(0, tbB) + 12); if (Math.abs(d) > 4) window.scrollBy(0, d);
+    const rs = document.querySelector('.recstk'), rsH = rs && !rs.contains(t) && getComputedStyle(rs).position === 'sticky' ? rs.offsetHeight : 0;   // v617 紀錄頁上方固定的頭像＋分頁也算進去
+    const d = (r.top - vt) - (Math.max(0, tbB) + rsH + 12); if (Math.abs(d) > 4) window.scrollBy(0, d);
   }
   kbFit(t);
 }

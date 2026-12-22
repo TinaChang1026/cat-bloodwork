@@ -337,7 +337,7 @@ async function tabReports(ctx, q) {
         <div class="unitseg"><a class="${style === 'table' ? 'on' : ''}" href="${pu({ style: '' })}">表格</a><a class="${style === 'card' ? 'on' : ''}" href="${pu({ style: 'card' })}">卡片</a></div>
         ${cards.abnTotal || onlyAbn ? `<div class="unitseg"><a class="${!onlyAbn ? 'on' : ''}" href="${pu({ only: '' })}">全部</a><a class="${onlyAbn ? 'on' : ''}" href="${pu({ only: '1' })}">需注意 ${cards.abnTotal}</a></div>` : ''}
       </div>
-      ${!r.rows?.length && !Object.entries(r.values || {}).some(([k, v]) => v !== '' && v != null && ctx.items.some(i => i.key === k && !i.qual && !i.snap)) ? '' : `<div class="tplbar">${r.rows?.length ? `<span>照醫院 PDF 的原始順序與名稱</span>` : `<span>報告格式：${esc(tplLabel(tplOf(r)) || '未指定')}</span>`}</div>`}` : ''}
+      ${!r.rows?.length && (r.kind === 'urine' || !Object.entries(r.values || {}).some(([k, v]) => v !== '' && v != null && ctx.items.some(i => i.key === k && !i.qual && !i.snap))) ? '' : `<div class="tplbar">${r.rows?.length ? `<span>照醫院 PDF 的原始順序與名稱</span>` : `<span>報告格式：${esc(tplLabel(tplOf(r)) || '未指定')}</span>`}</div>`}` : ''}
       ${style === 'table' ? reportTablesHTML(ctx, r, onlyAbn) : cards.html}
       ${cards.total ? `<p class="muted small" style="margin-top:14px">一般衛教資訊，請以報告參考範圍與獸醫判讀為準。</p>` : ''}
       ${delBtnHTML('刪除這份報告', 'id="repdel"')}
@@ -492,7 +492,7 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
     sub: { title: '編輯檢查報告', back: viewURL }, fab: '',
     html: `<div id="repedit">
       ${repHeadHTML({ ...d, sel: d.kind, title: d.title || autoTtl, ph: autoTtl })}
-      ${!r.rows?.length && Object.entries(r.values || {}).some(([k, v]) => v !== '' && v != null && ctx.items.some(i => i.key === k && !i.qual && !i.snap)) ? `<div class="tplbar"><span>報告格式：${esc(tplLabel(tplOf(r)) || '未指定')}</span><button type="button" class="linkbtn" id="tplch">更改</button></div>` : ''}
+      ${!r.rows?.length && r.kind !== 'urine' && Object.entries(r.values || {}).some(([k, v]) => v !== '' && v != null && ctx.items.some(i => i.key === k && !i.qual && !i.snap)) ? `<div class="tplbar"><span>報告格式：${esc(tplLabel(tplOf(r)) || '未指定')}</span><button type="button" class="linkbtn" id="tplch">更改</button></div>` : ''}
       ${repPhotosCard(photos)}
       <div class="card" id="enum"><div class="row-between"><h3 style="margin:0">數值項目</h3><span class="muted small">結果｜參考範圍</span></div>
         <div id="erows">${keys.map(vrow).join('')}</div>

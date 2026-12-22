@@ -110,9 +110,20 @@ function optSet(g, opts, abn) {
 // v512 使用者選 E1：可選的單位多了 年、個月、週；預設仍只顯示 天、小時、分鐘、秒（編輯裡可以自己勾）
 const DUR_ALL = ['年', '個月', '週', '天', '小時', '分鐘', '秒'], DUR_DEF = ['天', '小時', '分鐘', '秒'];
 let DUR_UNITS = null;
-const durUnits = () => DUR_UNITS || DUR_DEF;
+// v617 癲癇、抽搐、顫抖這類很短的，預設不顯示「天」（使用者要求）；自己在編輯模式改過單位的照自己的
+const DUR_DEF_S = ['小時', '分鐘', '秒'];
+const durDef = tags => durOpts(tags) === DUR_SHORT ? DUR_DEF_S : DUR_DEF;
+const durUnits = tags => DUR_UNITS || durDef(tags);
 const durParse = s => { const o = {}; DUR_ALL.forEach(u => { const m = String(s || '').match(new RegExp('(\\d+(?:\\.\\d+)?)\\s*' + u)); if (m) o[u] = m[1]; }); return o; };
 const durCompose = box => DUR_ALL.map(u => { const n = (box.querySelector(`[data-du="${u}"]`)?.value || '').trim(); return n ? n + u : ''; }).join('');
+// v617 持續時間也可以選起訖時間（選填欄位 durFrom、durTo：2026-12-22T23:56:10）；dur 照舊存算好的文字，舊資料沒有這兩個欄位
+const rgDate = (d, t, s) => { const a = String(d || '').match(/^(\d{4})-(\d\d)-(\d\d)$/), b = String(t || '').match(/^(\d\d):(\d\d)/); return a && b ? new Date(+a[1], a[2] - 1, +a[3], +b[1], +b[2], +s || 0) : null; };
+const rgParts = v => { const m = String(v || '').match(/^(\d{4}-\d\d-\d\d)T(\d\d:\d\d):(\d\d)$/); return m ? { d: m[1], t: m[2], s: String(+m[3]) } : null; };
+const rgOf = dt => { const p = n => String(n).padStart(2, '0'); return { d: `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())}`, t: `${p(dt.getHours())}:${p(dt.getMinutes())}`, s: String(dt.getSeconds()) }; };
+const rgStr = o => `${o.d}T${o.t}:${String(+o.s || 0).padStart(2, '0')}`;
+const secTxt = n => [['天', 86400], ['小時', 3600], ['分鐘', 60], ['秒', 1]].map(([u, k]) => { const x = Math.floor(n / k); n -= x * k; return x ? x + u : ''; }).join('');
+const durSecs = s => { const p = durParse(s), K = { '週': 604800, '天': 86400, '小時': 3600, '分鐘': 60, '秒': 1 }; return p['年'] || p['個月'] ? 0 : Math.round(Object.entries(p).reduce((a, [u, n]) => a + n * K[u], 0)); };
+const rgTxt = v => { const a = rgParts(v); return a ? `${fmtMD(a.d)} ${a.t}:${a.s.padStart(2, '0')}` : ''; };   // 詳情頁：12月22日 23:56:10
 function applyLogOpts(v) {
   for (const [t, b] of Object.entries(LOG_BASE)) {
     const c = LOG_CFG[t];
@@ -148,7 +159,7 @@ function applyLogOpts(v) {
 }
 // 這個值算不算異常：目前選項標了異常；或已不在目前選項裡、內建標了異常
 const abnOpt = (g, v) => { const c = optGet(g), b = optGet(g, true); return !!v && !!c && (c.abn.includes(v) || (!c.opts.includes(v) && !!b && b.abn.includes(v))); };
-const LOG_EXTRA = ['color', 'size', 'count', 'severity', 'route', 'site', 'reaction', 'kind', 'vomit', 'status', 'appetite', 'dur', 'recover', 'side', 'part', 'bleed'];
+const LOG_EXTRA = ['color', 'size', 'count', 'severity', 'route', 'site', 'reaction', 'kind', 'vomit', 'status', 'appetite', 'dur', 'durFrom', 'durTo', 'recover', 'side', 'part', 'bleed'];
 const isFluid = e => e.type === 'med' && e.route === '皮下輸液';
 const QUICK_TYPES = ['diet', 'water', 'stool', 'urine', 'weight', 'symptom', 'med'];
 // 要選項目、下次日期或分格填寫的類型，用完整表單（快速面板點了會轉過去）
@@ -214,7 +225,7 @@ function evRows(e) {
     case 'stool': add('型態', tags); add('顏色', e.color); break;
     case 'urine': add('狀況', tags); add('尿塊數量', num(e.count, '塊')); add('尿塊大小', e.size); add('尿液顏色', e.color); break;
     case 'symptom': add('異常項目', [...(e.tags || []), e.title].filter(Boolean).join('、'));
-      for (const k of SYM_KEYS) add(SYM_LBL[k], k === 'count' ? num(e.count, '次') : k === 'temp' ? num(e.temp, '°C') : e[k]);
+      for (const k of SYM_KEYS) { add(SYM_LBL[k], k === 'count' ? num(e.count, '次') : k === 'temp' ? num(e.temp, '°C') : e[k]); if (k === 'dur') { add('開始時間', rgTxt(e.durFrom)); add('結束時間', rgTxt(e.durTo)); } }
       add('嚴重程度', e.severity); break;
     case 'med': add('藥名', e.title); add('劑量', e.dose); add('給藥方式', e.route);
       if (isFluid(e)) { add('輸液量', num(e.value, 'ml')); add('輸液部位', e.site); }
@@ -305,7 +316,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
       ${timeFieldHTML(e.time || '')}
     </div>
     <div id="lfields"></div>
-    <label class="field" style="margin-top:10px"><span>備註</span><textarea name="note" class="autogrow note1" rows="1">${esc(e.note || '')}</textarea></label>
+    <label class="field" style="margin-top:10px"><span>備註</span><textarea name="note" class="autogrow lnote" rows="4">${esc(e.note || '')}</textarea></label>
     <div class="field" id="lmedia" style="margin-top:10px"></div>
     <div class="muted small" id="lmore"></div>
     </div>
@@ -324,7 +335,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
   wireTimeField(f);
   // v532 後台式編輯模式：選項點了直接打開這一組的編輯（不用再點藍色「編輯」）
   f._emEdit = (key, node) => {
-    if (key === 'du') { sync(); return openDurUnits(() => drawFields()); }
+    if (key === 'du') { sync(); return openDurUnits(() => drawFields(), e.tags); }
     const g = key.slice(3), lb = (node.closest('.field')?.querySelector('.lphd')?.firstChild?.textContent || '').replace(/（.*?）/g, '');
     return openOptEditor(g, lb, ren => {
       sync();
@@ -373,6 +384,28 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
   };
   const histOf = k => recent.filter(x => x.catId === e.catId && x.id !== e.id && x.type === e.type && (e.type !== 'med' || isFluid(x) === isFluid(e))).map(x => String(x[k] || '').trim()).filter(Boolean);
   const fillLists = () => { ['title', 'dose'].forEach(k => { const inp = el(k); if (inp) wireHist(inp, () => histOf(k)); }); };
+  // v617 持續時間兩種填法：直接填寫（選項或 小時／分鐘／秒）｜選起訖時間（開始就是這筆紀錄的日期、時間，兩邊一起變）
+  let durMode = rgParts(e.durFrom) && rgParts(e.durTo) ? 'range' : 'direct', durPrev = '', rg = durMode === 'range' ? { a: rgParts(e.durFrom), b: rgParts(e.durTo) } : null;
+  const durSeg = () => `<div class="seg segc durseg">${[['direct', '直接填寫'], ['range', '選起訖時間']].map(([k, l]) => `<button type="button" data-dm="${k}" class="${k === durMode ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const durRangeHTML = lb => `<div class="field lpick"><span class="muted small lphd">${lb}</span>${durSeg()}${[['a', '開始'], ['b', '結束']].map(([k, n]) => `
+    <div class="rghd"><span class="muted small">${n}</span><button type="button" class="gclr" data-rgn="${k}" tabindex="-1">${rg[k].t ? '清除' : '現在'}</button></div>
+    <div class="rgrow"><input type="date" required data-rg="${k}d" value="${esc(rg[k].d)}" aria-label="${n}日期"><input type="time" data-rg="${k}t" value="${esc(rg[k].t)}" aria-label="${n}時間"><label class="du"><input inputmode="numeric" data-rg="${k}s" value="${esc(rg[k].s)}" aria-label="${n}秒" autocomplete="off"><span>秒</span></label></div>`).join('')}
+    <div class="rgres small" id="rgres">${rgMsg()}</div></div>`;
+  const rgSecs = () => { const a = rgDate(rg.a.d, rg.a.t, rg.a.s), b = rgDate(rg.b.d, rg.b.t, rg.b.s); return a && b ? Math.round((b - a) / 1000) : null; };
+  const rgMsg = () => { const n = rgSecs(); return n == null ? '<span class="muted">選好開始和結束，會自動算出持續時間</span>' : n > 0 ? `持續 ${secTxt(n)}` : '<span class="rgbad">結束要比開始晚</span>'; };
+  const rgUpd = () => { const m = $('#rgres', ov); if (m) m.innerHTML = rgMsg(); ['a', 'b'].forEach(k => { const b = $(`[data-rgn="${k}"]`, ov); if (b) b.textContent = rg[k].t ? '清除' : '現在'; }); };
+  const rgSet = (k, o) => { Object.assign(rg[k], o); ['d', 't', 's'].forEach(x => { const i = $(`[data-rg="${k}${x}"]`, ov); if (i && i.value !== rg[k][x]) i.value = rg[k][x]; });
+    if (k === 'a') { if (rg.a.d) el('date').value = rg.a.d; el('time').value = rg.a.t; const b = $('[data-tclr]', ov); if (b) b.textContent = rg.a.t ? '清除' : '現在'; }
+    rgUpd(); };
+  const durTo = m => {   // 換填法時把已經填的帶過去
+    if (m === durMode) return; sync();
+    if (m === 'range') {
+      durPrev = e.dur || '';
+      const n = durSecs(e.dur && !durOpts(e.tags).includes(e.dur) ? e.dur : ''), a = { d: e.date || today(), t: e.time || '', s: '' }, st = rgDate(a.d, a.t, 0);
+      rg = { a, b: n && st ? rgOf(new Date(+st + n * 1000)) : { d: a.d, t: '', s: '' } };
+    } else { const n = rgSecs(); e.dur = n > 0 ? secTxt(n) : durPrev; rg = null; }
+    durMode = m; drawFields();
+  };
   const drawFields = () => {
     const c = LOG_CFG[e.type] || { title: '內容', titlePh: '例如：想記下的其他事情' }, fluid = isFluid(e), picks = c.picks || [];
     let h = '';
@@ -403,10 +436,11 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
         if (d.p) h += pickHTML({ k, label: d.p, opts: d.opts });
         else if (d.c) { if (!existing && e.count == null) e.count = 1;   // v472 新增時次數預設 1（使用者決定）；舊紀錄沒填的維持空白
           h += `<div class="frow lcount"><span>${d.c}</span>${stepHTML({ edit: false, d: 'data-cnt', bId: 'lcnt', val: e.count ?? '', unit: d.unit })}</div>`; }
-        else if (d.d) { const os = durOpts(e.tags), cus = e.dur && !os.includes(e.dur) ? e.dur : '', pv = durParse(cus), us = DUR_ALL.filter(u => durUnits().includes(u) || pv[u]);   // 原本存的單位現在沒勾也照樣顯示，才不會改一格就弄丟
+        else if (d.d) { const os = durOpts(e.tags), cus = e.dur && !os.includes(e.dur) ? e.dur : '', pv = durParse(cus), us = DUR_ALL.filter(u => durUnits(e.tags).includes(u) || pv[u]);   // 原本存的單位現在沒勾也照樣顯示，才不會改一格就弄丟
           // 舊資料自己打的文字（例如「半天」）分不成數字時，方框空白、下面寫原本的內容；沒改就照原本存
           const old = cus && !Object.keys(pv).length ? cus : '';
-          h += `<div class="field lpick"><span class="muted small lphd">${d.d}</span><div class="chips">${os.map(o => `<button type="button" class="chipbtn emchip ${e.dur === o ? 'on' : ''}" data-pk="dur" data-pv="${esc(o)}" data-emi="du">${esc(o)}</button>`).join('')}${emAddChip('du')}</div>
+          if (durMode === 'range') { h += durRangeHTML(d.d); continue; }
+          h += `<div class="field lpick"><span class="muted small lphd">${d.d}</span>${durSeg()}<div class="chips">${os.map(o => `<button type="button" class="chipbtn emchip ${e.dur === o ? 'on' : ''}" data-pk="dur" data-pv="${esc(o)}" data-emi="du">${esc(o)}</button>`).join('')}${emAddChip('du')}</div>
             <input type="hidden" name="durx" class="durx" value="${esc(cus)}"><div class="durbox" style="grid-template-columns:repeat(${Math.min(4, us.length)},minmax(0,1fr))">${us.map(u => `<label class="du"><input inputmode="numeric" data-du="${u}" value="${esc(pv[u] || '')}" aria-label="${u}" autocomplete="off"><span>${u}</span></label>`).join('')}</div>
             ${old ? `<div class="muted small durold">原本填的：${esc(old)}</div>` : ''}</div>`; }
         else if (d.t) h += `<label class="field" style="margin-top:10px"><span>${d.t}</span><input name="${k}" value="${esc(e[k] || '')}" placeholder="${d.ph}" autocomplete="off"></label>`;
@@ -453,6 +487,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     if (el('value')) e.value = numOf(el('value').value);
     if (el('nextDate')) e.nextDate = el('nextDate').value;
     ['part'].forEach(k => { if (el(k)) e[k] = el(k).value.trim(); });
+    if (rg && e.type === 'symptom') { const n = rgSecs(); e.dur = n > 0 ? secTxt(n) : durPrev; }   // 還沒選完就保留原本填的
     if (el('durx')) { const v = el('durx').value.trim(); if (v) e.dur = v; else if (!$(`[data-pk="dur"].on`, ov)) e.dur = ''; }
     if (el('temp') && (e.type === 'symptom' || e.type === 'temp')) e.temp = numOf(el('temp').value);
     if (el('place')) e.place = el('place').value.trim();
@@ -466,6 +501,18 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     if (ev.target.name === 'date' && isVaxType(e.type) && !nextTouched && el('nextDate')) { e.date = el('date').value; autoNext(); el('nextDate').value = e.nextDate; }
   };
   ov.addEventListener('input', onDate); ov.addEventListener('change', onDate);
+  // v617 起訖時間：開始和上面的日期、時間是同一個，改一邊另一邊跟著變
+  const onRg = ev => {
+    if (!rg) return;
+    const t = ev.target;
+    if (t.name === 'date' || t.name === 'time') { const same = rg.b.d === rg.a.d; rgSet('a', { d: el('date').value || rg.a.d, t: el('time').value }); if (same && t.name === 'date' && !rg.b.t) rgSet('b', { d: rg.a.d }); return; }
+    const k = t.dataset?.rg; if (!k) return;
+    let v = t.value; if (k[1] === 's') { v = v.replace(/\D/g, '').slice(0, 2); if (+v > 59) v = '59'; if (v !== t.value) t.value = v; }
+    const same = rg.b.d === rg.a.d;
+    rgSet(k[0], { [k[1]]: k[1] === 't' ? v.slice(0, 5) : v });
+    if (k === 'ad' && same && !rg.b.t && v) rgSet('b', { d: v });
+  };
+  ov.addEventListener('input', onRg); ov.addEventListener('change', onRg);
   // v507 持續時間方框：只留數字，組成「2分鐘30秒」放進 durx；有填就取消上面的快選
   ov.addEventListener('input', ev => {
     const i = ev.target.closest('.durbox input'); if (!i) return;
@@ -493,7 +540,10 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
       fm.classList.toggle('optmode', LOG_OPTMODE); b.classList.toggle('emon', LOG_OPTMODE); b.setAttribute('aria-label', LOG_OPTMODE ? '結束編輯選項' : '編輯選項');
       return;
     }
-    if (a === 'durunits') { sync(); return openDurUnits(() => drawFields()); }
+    const dm = ev.target.closest('[data-dm]'), rn = ev.target.closest('[data-rgn]');
+    if (dm) { durTo(dm.dataset.dm); return; }
+    if (rn && rg) { const k = rn.dataset.rgn; rgSet(k, rg[k].t ? { t: '', s: '' } : rgOf(new Date())); return; }
+    if (a === 'durunits') { sync(); return openDurUnits(() => drawFields(), e.tags); }
     if (a === 'optedit') {   // v319 編輯這一組標籤
       const g = ev.target.closest('[data-g]').dataset.g, lb = ev.target.closest('.lphd').firstChild.textContent.replace(/（.*?）/g, '');
       return openOptEditor(g, lb, ren => {
@@ -592,6 +642,12 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     } else { Reflect.deleteProperty(e, 'vaxItem'); Reflect.deleteProperty(e, 'nextDate'); }
     // 換過類型時，不屬於這個類型的細項不存
     const symK = e.type === 'symptom' ? symFieldsOf(e.tags).map(k => SYM_F[k].k || k) : [];
+    // v617 起訖時間：兩邊都有填才存；只填一邊就當沒選，結束比開始早不能存
+    Reflect.deleteProperty(e, 'durFrom'); Reflect.deleteProperty(e, 'durTo');
+    if (rg && symK.includes('dur')) { const n = rgSecs();
+      if (n != null && n <= 0) return toast('結束要比開始晚');
+      if (n == null && rg.b.t) return toast('請選開始時間');
+      if (n) { e.durFrom = rgStr(rg.a); e.durTo = rgStr(rg.b); symK.push('durFrom', 'durTo'); } }
     if (e.type === 'symptom' && !symK.includes('temp')) Reflect.deleteProperty(e, 'temp');
     const keep = new Set([...symK, ...(c?.picks || []).filter(p => !p.only || isFluid(e)).map(p => p.k), ...(c?.count ? ['count'] : []), ...(e.type === 'deworm' && (dwRoutes().includes(e.route) || DW_ROUTES.includes(e.route)) ? ['route'] : [])]);
     LOG_EXTRA.forEach(k => { if (!keep.has(k) || e[k] == null || e[k] === '') Reflect.deleteProperty(e, k); });
@@ -630,7 +686,7 @@ function wireTimeField(f) {
   const inp = f.elements ? f.elements.namedItem('time') : f.querySelector('input[name=time]'), b = f.querySelector('[data-tclr]');
   if (!inp || !b) return;
   const upd = () => { b.textContent = inp.value ? '清除' : '現在'; };
-  b.addEventListener('click', ev => { ev.stopPropagation(); inp.value = inp.value ? '' : nowTime(); upd(); });
+  b.addEventListener('click', ev => { ev.stopPropagation(); inp.value = inp.value ? '' : nowTime(); upd(); inp.dispatchEvent(new Event('change', { bubbles: true })); });
   inp.addEventListener('input', upd); inp.addEventListener('change', upd);
 }
 // 輸入框下方的歷史清單：點進去列出全部，打字時篩選（包含就列，開頭符合的排前面）
@@ -661,8 +717,8 @@ function wireHist(inp, getList, opt = {}) {
 }
 // 編輯一組標籤：改名、異常、刪除、新增、長按拖曳排序（v319）
 // v507 持續時間要顯示的單位：勾選（至少一個），按儲存才生效
-function openDurUnits(done) {
-  let sel = durUnits().slice();
+function openDurUnits(done, tags) {
+  const def = durDef(tags); let sel = durUnits(tags).slice();
   const ov = document.createElement('div'); ov.className = 'sheet-ov';
   const rows = () => DUR_ALL.map(u => `<button type="button" class="ckrow${sel.includes(u) ? ' on' : ''}" data-du="${u}"><i class="ckbox">${ic('check')}</i><span>${u}</span></button>`).join('');
   ov.innerHTML = `<div class="sheet" role="dialog" aria-label="持續時間的單位"><div class="grab"></div><h2 style="margin:0 0 12px">持續時間的單位</h2>
@@ -678,7 +734,7 @@ function openDurUnits(done) {
     }
     if (ev.target.closest('[data-a="ok"]')) {
       const all = { ...((await dbGet('kv', 'logOpts').catch(() => null)) || {}) };
-      if (sel.length === DUR_DEF.length && DUR_DEF.every(u => sel.includes(u))) Reflect.deleteProperty(all, 'symptom.durUnits'); else all['symptom.durUnits'] = sel;
+      if (sel.length === def.length && def.every(u => sel.includes(u))) Reflect.deleteProperty(all, 'symptom.durUnits'); else all['symptom.durUnits'] = sel;
       await dbPut('kv', all, 'logOpts');
       applyLogOpts(all); close(); done?.(); return;
     }
