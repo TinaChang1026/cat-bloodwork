@@ -4125,7 +4125,7 @@ html { scroll-padding-bottom: 90px; }
   .rgrow .du > span { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 14px; color: var(--text-2); pointer-events: none; }
   .rgres { margin-top: 10px; font-size: 14px; }
   .rgbad { color: var(--critical); }
-  .fpcard textarea.lnote { min-height: 120px; }
+  .fpcard textarea.lnote { min-height: 138px; }   /* v618 原本 46 的三倍（使用者指定） */
   @media (max-width: 350px) { .rgrow input[type=time], .rgrow input[type=date] { font-size: 14px; } }
   /* v617 紀錄頁上方的貓咪頭像＋主分頁一直固定（使用者選 pv=stk A）；橫放手機時畫面太矮，不固定 */
   .recstk { position: sticky; top: calc(var(--tbh, 59px) - 1px); z-index: 9; background: var(--bg); margin: 0 -14px 14px; padding: 0 14px; }

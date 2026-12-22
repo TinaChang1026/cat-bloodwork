@@ -137,6 +137,16 @@ async function loadCustomLists() {
     if (sc && Array.isArray(sc.opts)) { const i = sc.opts.indexOf('黃色'), j = sc.opts.indexOf('黑色'); if (i >= 0 && j > i) { sc.opts[i] = '黑色'; sc.opts[j] = '黃色'; } }
     lo.fix558 = 1; await dbPut('kv', lo, 'logOpts').catch(() => {});
   }
+  // v618 自己編輯過異常項目的，把新增的 7 項加到對應的分類（找不到分類就放最後一類；只加一次，之後刪掉不會再出現）
+  if (lo && typeof lo === 'object' && !Array.isArray(lo) && !lo.fix618) {
+    const sc = lo['symptom.cats'];
+    if (Array.isArray(sc) && sc.length && sc.every(c => Array.isArray(c) && Array.isArray(c[1]))) {
+      const has = new Set(sc.flatMap(c => c[1]));
+      for (const [n, l] of [['消化與排泄', ['腹部腫脹']], ['眼睛、耳朵與口鼻', ['甩頭抓耳', '口臭', '牙齦紅腫', '牙齦蒼白或變黃']], ['神經與活動', ['後肢無力', '昏倒']]]) (sc.find(c => c[0] === n) || sc[sc.length - 1])[1].push(...l.filter(x => !has.has(x)));
+    }
+    else if (Array.isArray(lo['symptom.tags']?.opts)) { const o = lo['symptom.tags'].opts; o.push(...['腹部腫脹', '甩頭抓耳', '口臭', '牙齦紅腫', '牙齦蒼白或變黃', '後肢無力', '昏倒'].filter(x => !o.includes(x))); }   // v319 的舊格式
+    lo.fix618 = 1; await dbPut('kv', lo, 'logOpts').catch(() => {});
+  }
   applyLogOpts(lo);
   CARE_PRESETS = (validPresets(cp) || BASE_CARE_PRESETS).map(p => ({ ...p }));
   applyEvTypes(et);

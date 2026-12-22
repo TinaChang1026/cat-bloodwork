@@ -23,15 +23,15 @@ const LOG_CFG = {
 // v321 異常的分類與項目（消化與排泄裡的軟便、水便、血便、便秘、血尿、排尿異常開便便／尿尿紀錄，SYM_TO）
 let SYM_CATS = [
   ['飲食與飲水', ['食慾下降', '不進食', '飲水增加', '飲水減少']],
-  ['消化與排泄', ['嘔吐', '吐毛球', '軟便', '水便', '血便', '便秘', '血尿', '排尿異常']],
-  ['眼睛、耳朵與口鼻', ['流眼淚', '眼睛紅腫', '眼部分泌物', '耳部分泌物', '打噴嚏', '流鼻水', '流口水']],
+  ['消化與排泄', ['嘔吐', '吐毛球', '軟便', '水便', '血便', '便秘', '血尿', '排尿異常', '腹部腫脹']],
+  ['眼睛、耳朵與口鼻', ['流眼淚', '眼睛紅腫', '眼部分泌物', '耳部分泌物', '打噴嚏', '流鼻水', '流口水', '甩頭抓耳', '口臭', '牙齦紅腫', '牙齦蒼白或變黃']],
   ['外傷與皮膚', ['受傷', '出血', '紅腫', '搔癢', '異常掉毛', '皮膚病灶']],
   ['精神與行為', ['精神不佳', '活動量下降', '躲藏', '異常叫聲', '行為改變']],
-  ['神經與活動', ['癲癇發作', '抽搐', '顫抖', '步態異常', '失去平衡']],
+  ['神經與活動', ['癲癇發作', '抽搐', '顫抖', '步態異常', '失去平衡', '後肢無力', '昏倒']],
   ['呼吸狀況', ['咳嗽', '呼吸急促', '張口呼吸', '呼吸困難', '呼吸聲異常']],
   ['其他異常', ['體溫異常', '疼痛', '身體不適']],
 ];
-const SYM_TO = { '軟便': ['stool', ['軟便']], '水便': ['stool', ['水便']], '血便': ['stool', ['帶血']], '便秘': ['stool', ['便秘']], '血尿': ['urine', ['血尿']], '排尿異常': ['urine', []] };
+const SYM_TO = { '軟便': ['stool', ['軟便']], '水便': ['stool', ['水便']], '血便': ['stool', ['帶血']], '便秘': ['stool', ['便秘']], '血尿': ['urine', ['血尿']], '排尿異常': ['urine', []], '體溫異常': ['temp', []] };   // v618 體溫異常改開「體溫」紀錄（原本兩邊都能記體溫）
 // v338 異常項目可以自己編輯（kv logOpts['symptom.cats'] [[分類, [項目…]]…]；改名的項目記在 'symptom.alias' {新名稱: 原本名稱}，專屬欄位照舊）
 const SYM_BASE = SYM_CATS.map(([n, l]) => [n, l.slice()]);
 let SYM_ALIAS = {};
@@ -46,22 +46,31 @@ const SYM_F = {
   count: { c: '次數', unit: '次' }, vomit: { p: '內容物', opts: ['未消化食物', '液體', '白色泡沫', '黃色液體', '毛球', '帶血', '其他', '無法判斷'] },
   status: { p: '目前狀況', opts: ['持續中', '已停止', '不確定'] }, appetite: { p: '食量', opts: ['比平常少', '吃不到一半', '完全不吃'] },
   dur: { d: '持續時間' }, recover: { p: '恢復狀況', opts: ['很快恢復', '恢復較慢', '尚未恢復'] },
+  
+  app2: { k: 'appetite', p: '食量', opts: ['比平常少', '吃不到一半'] },   // v618 完全不吃改選「不進食」（舊紀錄的照常顯示）
   eye: { k: 'side', p: '部位', opts: ['左眼', '右眼', '雙眼'] }, ear: { k: 'side', p: '部位', opts: ['左耳', '右耳', '雙耳'] },
-  part: { t: '部位', ph: '例如：左前腳、下巴' }, bleed: { p: '出血狀況', opts: ['沒有出血', '少量', '持續出血'] }, temp: { n: '體溫', unit: '°C' },
+  part: { t: '部位', ph: '例如：左前腳、下巴' }, bleed: { p: '出血狀況', opts: ['沒有出血', '少量', '持續出血'] }, bleed2: { k: 'bleed', p: '出血狀況', opts: ['少量', '持續出血', '已止血'] }, temp: { n: '體溫', unit: '°C' },
 };
 const SYM_FIELDS = {
-  '嘔吐': ['count', 'vomit', 'status'], '吐毛球': ['count'], '食慾下降': ['appetite', 'dur'], '不進食': ['dur'], '飲水增加': ['dur'], '飲水減少': ['dur'],
+  '嘔吐': ['count', 'vomit', 'status'], '吐毛球': ['count'], '食慾下降': ['app2', 'dur'], '不進食': ['dur'], '飲水增加': ['dur'], '飲水減少': ['dur'],
   '精神不佳': ['dur', 'status'], '活動量下降': ['dur'], '躲藏': ['dur'], '流眼淚': ['eye'], '眼睛紅腫': ['eye'], '眼部分泌物': ['eye'], '耳部分泌物': ['ear'],
   '咳嗽': ['count', 'status'], '打噴嚏': ['count'], '呼吸急促': ['status'], '張口呼吸': ['status'], '呼吸困難': ['status'],
-  '癲癇發作': ['dur', 'recover'], '抽搐': ['dur', 'recover'], '顫抖': ['dur'], '步態異常': ['dur'], '失去平衡': ['dur'],
-  '受傷': ['part', 'bleed'], '出血': ['part', 'bleed'], '紅腫': ['part'], '搔癢': ['part'], '異常掉毛': ['part'], '皮膚病灶': ['part'],
+  '癲癇發作': ['count', 'dur', 'recover'], '抽搐': ['count', 'dur', 'recover'], '昏倒': ['count', 'dur', 'recover'], '後肢無力': ['status'], '顫抖': ['dur'], '步態異常': ['dur'], '失去平衡': ['dur'],
+  '受傷': ['part', 'bleed'], '出血': ['part', 'bleed2'], '紅腫': ['part'], '搔癢': ['part'], '異常掉毛': ['part'], '皮膚病灶': ['part'],
+  '流鼻水': ['status'], '流口水': ['status'], '呼吸聲異常': ['status'], '異常叫聲': ['dur'], '行為改變': ['dur'], '甩頭抓耳': ['ear'],
   '體溫異常': ['temp'], '疼痛': ['part'],
 };
 // v348 持續時間改成點選（打字太多）：癲癇、抽搐、顫抖用分鐘，其他用天；選不到的可以在下面自己輸入
 const DUR_SHORT = ['不到1分鐘', '1–2分鐘', '2–5分鐘', '5分鐘以上'], DUR_LONG = ['不到1天', '1–2天', '3–6天', '1週以上'];
-const durOpts = tags => (tags || []).some(t => ['癲癇發作', '抽搐', '顫抖'].includes(SYM_ALIAS[t] || t)) ? DUR_SHORT : DUR_LONG;
+const durOpts = tags => (tags || []).some(t => ['癲癇發作', '抽搐', '顫抖', '昏倒'].includes(SYM_ALIAS[t] || t)) ? DUR_SHORT : DUR_LONG;
 const SYM_KEYS = ['count', 'vomit', 'status', 'appetite', 'dur', 'recover', 'side', 'part', 'bleed', 'temp'];
-const symFieldsOf = tags => [...new Set((tags || []).flatMap(t => SYM_FIELDS[t] || SYM_FIELDS[SYM_ALIAS[t]] || []))];
+// 同一格有兩種選項（受傷＋出血）時只留一個，以比較明確的（出血）為準
+const symFieldsOf = tags => { const l = [...new Set((tags || []).flatMap(t => SYM_FIELDS[t] || SYM_FIELDS[SYM_ALIAS[t]] || []))]; return l.includes('bleed2') ? l.filter(k => k !== 'bleed') : l; };
+// v618 選了要注意的項目就提醒（使用者確認；張口呼吸、昏倒使用者指定不提醒）
+const SYM_WARN = { '呼吸困難': '呼吸困難可能很快危及生命，請立即就醫！', '後肢無力': '後腳突然無力、拖行或冰冷，可能是血栓，請立即就醫！', '不進食': '貓超過 24 小時沒吃東西可能影響肝臟，建議盡快就醫。',
+  '牙齦蒼白或變黃': '牙齦蒼白或變黃可能是貧血或黃疸，建議盡快就醫。', '腹部腫脹': '腹部突然變大或變硬，建議盡快就醫。' };
+const SEIZE_WARN = '發作超過 5 分鐘屬於緊急狀況，請立即就醫！';
+const isSeize = tags => (tags || []).some(t => ['癲癇發作', '抽搐'].includes(SYM_ALIAS[t] || t));
 // v321 清潔：一次可以選好幾項（存在 tags）；v337 刷牙、剪指甲、梳毛、洗澡、鏟屎獨立成類型，拿掉點眼、全盆換砂、清洗飲水機（使用者指定）
 LOG_CFG.treatment = { tagLabel: '清潔項目（可複選）', tags: ['擦臉', '清潔眼睛', '清潔鼻子', '清潔嘴巴', '清潔下巴', '清潔耳朵', '清潔腳掌', '其他'], abn: [],
   title: '說明', titlePh: '例如：用的清潔用品', opt: true };
@@ -355,7 +364,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
   const wireSymSearch = () => {
     const q = $('#symq', ov), hit = $('#symhit', ov), br = $('#symbrowse', ov);
     const all = () => [...new Set([...SYM_CATS.flatMap(([, l]) => l), ...LOG_CFG.symptom.tags])].filter(t => !(existing && SYM_TO[t]));
-    const addTag = t => { sync(); if (!(e.tags || []).includes(t)) e.tags = [...(e.tags || []), t]; drawFields(); };
+    const addTag = t => { sync(); const nw = !(e.tags || []).includes(t); if (nw) e.tags = [...(e.tags || []), t]; drawFields(); if (nw) symWarn(t); };
     q.oninput = () => {
       const t = q.value.trim(), n = t.toLowerCase();
       br.hidden = !!t;
@@ -368,6 +377,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
       addTag(t); };
     hit.onclick = ev => { const b = ev.target.closest('[data-symadd]'); if (b) { ev.stopPropagation(); addTag(b.dataset.symadd); } };
   };
+  const symWarn = t => { const m = SYM_WARN[SYM_ALIAS[t] || t]; if (m && e.type === 'symptom') setTimeout(() => alert(m), 50); };
   let sharedOn = existing ? !!e.shared : true;
   // 共用的項目：清潔裡標了共用的項目；v337 鏟屎類型本身就是家裡共用的（有兩隻以上的貓時）
   const envOf = () => cats.length < 2 ? [] : e.type === 'treatment' ? (e.tags || []).filter(isEnvTag) : e.type === 'scoop' ? [evType('scoop').label] : [];
@@ -572,7 +582,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
       if (v === '正常') e.tags = e.tags.includes('正常') ? [] : ['正常'];
       else { e.tags = e.tags.filter(x => x !== '正常'); e.tags = e.tags.includes(v) ? e.tags.filter(x => x !== v) : e.tags.concat(v); }
       $$('[data-tag]', ov).forEach(b => b.classList.toggle('on', e.tags.includes(b.dataset.tag)));
-      if (e.type === 'symptom') { sync(); drawFields(); }
+      if (e.type === 'symptom') { sync(); drawFields(); if (e.tags.includes(v)) symWarn(v); }
       if (e.type === 'treatment') drawShared();
       if (v === '無法排尿' && e.tags.includes(v)) alert('貓（尤其公貓）頻繁進出貓砂盆卻無法排尿，可能是尿道阻塞，會在短時間內危及生命，請立即就醫！');
     }
@@ -585,6 +595,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
       if (k === 'route') { sync(); drawFields(); return; }
       if (k === 'vaxItem') { sync(); autoNext(); drawFields(); return; }
       $$(`[data-pk="${k}"]`, ov).forEach(b => b.classList.toggle('on', b.dataset.pv === e[k]));
+      if (k === 'dur' && e.dur === '5分鐘以上' && isSeize(e.tags)) setTimeout(() => alert(SEIZE_WARN), 50);
       if (k === 'dur' && el('durx')) el('durx').value = '';   // 點了選項就清掉自己輸入的
       if (k === 'size' && v === '沒有尿塊' && e[k]) alert('一整天都沒有尿塊，或頻繁進出貓砂盆卻無法排尿，可能是尿道阻塞，請盡快就醫！');
     }
@@ -651,6 +662,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     if (e.type === 'symptom' && !symK.includes('temp')) Reflect.deleteProperty(e, 'temp');
     const keep = new Set([...symK, ...(c?.picks || []).filter(p => !p.only || isFluid(e)).map(p => p.k), ...(c?.count ? ['count'] : []), ...(e.type === 'deworm' && (dwRoutes().includes(e.route) || DW_ROUTES.includes(e.route)) ? ['route'] : [])]);
     LOG_EXTRA.forEach(k => { if (!keep.has(k) || e[k] == null || e[k] === '') Reflect.deleteProperty(e, k); });
+    if (e.type === 'symptom' && isSeize(e.tags) && e.dur && !DUR_SHORT.includes(e.dur) && durSecs(e.dur) >= 300 && e.dur !== existing?.dur) alert(SEIZE_WARN);   // 自己填的或選起訖時間算出來的
     if (e.type !== 'custom') { Reflect.deleteProperty(e, 'icon'); Reflect.deleteProperty(e, 'iconImg'); }
     if (!c && !isVaxType(e.type) && !e.title && !e.note && !hasMedia) return toast('請填內容');
     // v325 共用環境的清潔項目：新增時有共用也有個別的項目，就拆成兩筆（共用一筆、這隻貓一筆）
