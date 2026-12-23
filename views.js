@@ -228,6 +228,7 @@ async function viewCatForm(id, q = new URLSearchParams()) {
       fd.set('birthday', bd);
       if (bd && fd.get('bdEst')) c.birthdayEst = true; else delete c.birthdayEst; }
     for (const k of ['name', 'birthday', 'breed', 'note', 'recheckMonths', 'checkupMonths', 'chip']) c[k] = String(fd.get(k === 'name' ? 'pet_nm' : k) || '').trim();   // v180：欄位不叫 name，iPhone 才不會跳出自動填寫聯絡人
+    c.breed = breedName(c.breed);   // v619 簡稱存成全名
     const g = String(fd.get('gender') || ''), n = String(fd.get('neut') || '');
     const gt = String(fd.get('sexTxt') || '').trim(), nt = String(fd.get('neutTxt') || '').trim();
     c.sex = g === '公' || g === '母' ? g + (n === 'yes' ? '（已結紮）' : '') : '';

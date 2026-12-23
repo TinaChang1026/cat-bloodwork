@@ -444,7 +444,8 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
       for (const fk of symFieldsOf(e.tags)) {
         const d = SYM_F[fk], k = d.k || fk;
         if (d.p) h += pickHTML({ k, label: d.p, opts: d.opts });
-        else if (d.c) { if (!existing && e.count == null) e.count = 1;   // v472 新增時次數預設 1（使用者決定）；舊紀錄沒填的維持空白
+        else if (d.c) { if (e.count == null && !(existing && symFieldsOf(existing.tags).includes('count'))) e.count = 1;   // v619 編輯舊紀錄時才加選的項目也預設 1
+            // v472 新增時次數預設 1（使用者決定）；舊紀錄沒填的維持空白
           h += `<div class="frow lcount"><span>${d.c}</span>${stepHTML({ edit: false, d: 'data-cnt', bId: 'lcnt', val: e.count ?? '', unit: d.unit })}</div>`; }
         else if (d.d) { const os = durOpts(e.tags), cus = e.dur && !os.includes(e.dur) ? e.dur : '', pv = durParse(cus), us = DUR_ALL.filter(u => durUnits(e.tags).includes(u) || pv[u]);   // 原本存的單位現在沒勾也照樣顯示，才不會改一格就弄丟
           // 舊資料自己打的文字（例如「半天」）分不成數字時，方框空白、下面寫原本的內容；沒改就照原本存

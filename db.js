@@ -119,7 +119,15 @@ const EX2KEY = [
   [/^U-?SG(?![A-Z])|尿比重/, 'USG'], [/^(U-?PH|URINEPH)(?![A-Z])|尿液?(PH|酸鹼)/, 'UPH'],   // v614 尿液（名稱已轉大寫、去掉空白）
   [/^BE(ECF|\(ECF\))?(?![A-Z])|鹼基過剩/, 'BE'], [/^C?SO2|血氧飽和度/, 'SO2'], [/^FIB|纖維蛋白原/, 'FIB'], [/^D-?DIMER|D-二聚體/, 'DDIMER'],
 ];
-const normEvs = (s, v) => { const f = s === 'events' ? normEv : s === 'reports' ? normRep : null; return !f ? v : Array.isArray(v) ? v.map(f) : f(v); };
+// v619 品種的簡稱、別名統一成清單上的全名（使用者：統一 英短／英國短毛貓）；整個名稱一樣才換，自己填的其他寫法不動
+const BREED_ALIAS = { '米克斯': ['混種', '混種貓', 'mix', '米克斯貓'], '英國短毛貓': ['英短', '英短貓', '英國短毛', 'british shorthair'], '美國短毛貓': ['美短', '美短貓', '美國短毛', 'american shorthair'],
+  '蘇格蘭摺耳貓': ['摺耳', '摺耳貓', '折耳', '折耳貓', '蘇格蘭摺耳', '蘇格蘭折耳', '蘇格蘭折耳貓', 'scottish fold'], '布偶貓': ['布偶', 'ragdoll'], '波斯貓': ['波斯', 'persian'],
+  '異國短毛貓': ['異短', '異國短毛', '加菲貓', 'exotic shorthair'], '緬因貓': ['緬因', 'maine coon'], '俄羅斯藍貓': ['俄藍', '俄羅斯藍', 'russian blue'], '曼赤肯': ['曼赤肯貓', '曼基康', '短腿貓', 'munchkin'],
+  '孟加拉貓': ['孟加拉', '豹貓', 'bengal'], '暹羅貓': ['暹羅', 'siamese'], '挪威森林貓': ['挪威森林', '森林貓', 'norwegian forest cat'], '阿比西尼亞貓': ['阿比西尼亞', 'abyssinian'],
+  '德文捲毛貓': ['德文', '德文貓', '德文捲毛', '德文卷毛貓', 'devon rex'], '斯芬克斯（無毛貓）': ['斯芬克斯', '斯芬克斯貓', '無毛貓', 'sphynx'] };
+const breedName = b => { const t = String(b || '').trim(), k = t.toLowerCase().replace(/\s+/g, ' '); return (Object.entries(BREED_ALIAS).find(([, l]) => l.includes(k)) || [t])[0]; };
+const normCat = c => { if (c && c.breed) c.breed = breedName(c.breed); return c; };
+const normEvs = (s, v) => { const f = s === 'events' ? normEv : s === 'reports' ? normRep : s === 'cats' ? normCat : null; return !f ? v : Array.isArray(v) ? v.map(f) : f(v); };
 const dbGet = (s, k) => tx(s, 'readonly', t => t.objectStore(s).get(k)).then(v => normEvs(s, v));
 const dbAll = s => tx(s, 'readonly', t => t.objectStore(s).getAll()).then(v => normEvs(s, v));
 const dbByIdx = (s, i, v) => tx(s, 'readonly', t => t.objectStore(s).index(i).getAll(v)).then(x => normEvs(s, x));
