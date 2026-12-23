@@ -124,6 +124,7 @@ async function viewSearch(q) {
     if (_nav.length && /^#\/search/.test(_nav[_nav.length - 1].hash)) _nav[_nav.length - 1].hash = h;
   };
   const draw = () => {
+    if (!inp.isConnected) return;   // v621 打字後馬上離開搜尋頁
     $$('#srf [data-f]').forEach(b => b.classList.toggle('on', b.dataset.f === st.f));
     $('#srx').hidden = !st.q;
     const toks = st.q.trim().split(/\s+/).filter(Boolean).map(srAlts).filter(a => a.length);
@@ -162,7 +163,7 @@ async function viewSearch(q) {
     });
   };
   let tm = 0;
-  inp.oninput = () => { st.q = inp.value; clearTimeout(tm); tm = setTimeout(() => { save(); draw(); }, 120); };
+  inp.oninput = () => { st.q = inp.value; clearTimeout(tm); tm = setTimeout(() => { if (!inp.isConnected) return; save(); draw(); }, 120); };
   inp.onkeydown = e => { if (e.key === 'Enter') { srRemember(st.q); inp.blur(); } };
   $('#srx').onclick = () => { inp.value = st.q = ''; save(); draw(); inp.focus(); };
   $('#srf').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; st.f = b.dataset.f; save(); draw(); };

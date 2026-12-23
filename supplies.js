@@ -1251,7 +1251,7 @@ const applyLowDef = (s, d) => {
 
 // 共用：步進鈕、照片
 function wireForm(f, sync0) {
-  const sync = () => { sync0(); updSums(f); };
+  const sync = () => { if (!f.isConnected) return; sync0(); updSums(f); };   // v621 打字到一半離開頁面，晚一步觸發時表單已經不在
   // v565 使用對象一排選項「共用｜貓咪…」（使用者要求）：點共用＝所有貓咪共用；點貓咪可以多選，全部取消時回到共用
   f.addEventListener('click', e => {
     const b = e.target.closest('.whochips [data-who]'); if (!b) return;
