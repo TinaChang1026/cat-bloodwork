@@ -520,8 +520,9 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   // v593 自查：舊報告（或從備份還原的）沒有 values／ranges 時，打開編輯會壞掉
   r.values ||= {}; r.ranges ||= {}; if (!Array.isArray(r.extras)) r.extras = [];
   // v593 存的時候用：原本有哪些數值、哪些範圍（表單上沒有的項目照原樣保留；原本沒有範圍、畫面上帶的是預設範圍的不存進報告）
+  const origDate = r.date;
   const origV = id ? { ...r.values } : {}, origR = id ? { ...r.ranges } : {}, origU = id ? { ...(r.units || {}) } : {};
-  if (!id && q.get('visit')) { r.visitId = q.get('visit'); if (/^\d{4}-\d\d-\d\d$/.test(q.get('date') || '')) r.date = q.get('date'); }   // v543 從看診紀錄新增
+  if (!id && q.get('visit')) { r.visitId = q.get('visit'); if (/^\d{4}-\d\d-\d\d$/.test(q.get('date') || '')) r.date = q.get('date'); const v0 = await dbGet('events', r.visitId); if (v0?.clinic) r.clinic = v0.clinic; }   // v543 從看診紀錄新增；v621 醫院一起帶入（原本空白，搜尋醫院找不到這份報告）
   const ctx = await loadCat(r.catId);
   if (!ctx) return (location.hash = '#/');
   const items = ctx.items, archive = q.get('archive') === '1';
@@ -1355,6 +1356,7 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
       });
       if (replaceOld) await replaceOldReport(replaceOld.id, r.id, !hasFile);
       if (!id) await ensureVisits([r]);   // v600 報告一定放在看診紀錄裡
+      else if (r.kind !== 'doc') await moveRepVisit(r, origDate);
       clearTimeout(draftTimer); dirty = false;
       if (!id) await clearDraft();
     } catch (err) {

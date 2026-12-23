@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v620';
+const APP_VER = 'v621';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -56,7 +56,7 @@ function qualOf(raw) {
   if (/弱陽|WEAK|LOW POS|^\+\s*\/\s*-$|^±$/.test(t)) return 'weak';
   if (/EQUIVOCAL|疑似|可疑|SUSPECT|不確定|INCONCLUSIVE|INDETERMINATE|BORDERLINE|灰區|待確認|再驗/.test(t)) return 'equiv';
   if (/NO[NT][- ]?REACTIVE|NOT DETECTED|UNDETECTED|NOT POSITIVE|NOT FOUND|NONE DETECTED|NO .*DETECTED|未檢出|未偵測|非陽性|陰性|NEGATIVE|^NEG\b|^[-－−]$|^ND$|^NORMAL|^WNL$|正常|無異常|未見/.test(t)) return 'neg';
-  if (/陽性|POSITIVE|^POS\b|REACTIVE|DETECTED|ABNORMAL|異常|^\++$/.test(t)) return 'pos';
+  if (/陽性|POSITIVE|^POS\b|REACTIVE|DETECTED|ABNORMAL|異常|^\++$|^[1-4]\+$|^\+[1-4]$/.test(t)) return 'pos';
   return 'unknown';
 }
 const isQualText = v => ['pos', 'neg', 'weak', 'equiv'].includes(qualOf(v));
@@ -470,6 +470,7 @@ function guessKinds(r) {
   const exKind = x => {
     const n = String(x?.name || '').trim(); if (!n) return null;
     const kw = KIND_KW.find(([, re]) => re.test(n)); if (kw) return kw[0];
+    if (/^(潛血|隱血|尿|酮體|亞硝酸)/.test(n)) return 'urine';   // v621 尿液試紙（+、2+）不算傳染病
     if (exIsBlood(n)) return 'blood';   // v608
     const res = String(x.result || '');
     if (isQualText(res) || /陰性|陽性|negative|positive|detected|reactive/i.test(res)) return 'pcr';
@@ -570,12 +571,13 @@ function seg(options, cur, hrefOf) {
 }
 async function shareOrDownload(file) {
   if (navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: file.name }); return; }
-    catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.share({ files: [file], title: file.name }); return true; }
+    catch (e) { if (e.name === 'AbortError') return false; }   // v621 按取消：回傳 false（備份不能當成已備份）
   }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(file); a.download = file.name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  return true;
 }
 const icsEsc = s => String(s || '').replace(/[\\;,]/g, m => '\\' + m).replace(/\n/g, '\\n');
 // items: [{ uid, title, date, desc, alarmDays }]
@@ -667,13 +669,15 @@ function vaxDueTxt(d) { const n = daysBetween(today(), d); return n > 0 ? `剩�
 const vaxDoneURL = (catId, e) => `#/event/new?cat=${catId}&type=${e.type === 'deworm' ? 'deworm' : 'vaccine'}&item=${e.vaxItem}&done=1${e.vaxItem === 'other' && e.title ? '&title=' + encodeURIComponent(e.title) : ''}`;
 async function vaxStopRemind(e) {
   const cur = await dbGet('events', e.id);
-  if (cur) { cur.nextDate = ''; await dbPut('events', cur); }
+  if (cur) { if (cur.type === 'visit') Reflect.deleteProperty(cur, 'nextVisit'); else cur.nextDate = ''; await dbPut('events', cur); }
 }
 // 所有貓咪今天到期或已過期的項目
 async function vaxOverdue() {
   const out = [], t = today();
   for (const c of await dbAll('cats')) {
-    vaxDue(await dbByIdx('events', 'catId', c.id)).filter(x => x.date <= t).forEach(x => out.push({ ...x, cat: c }));
+    const evs = await dbByIdx('events', 'catId', c.id);
+    vaxDue(evs).filter(x => x.date <= t).forEach(x => out.push({ ...x, cat: c }));
+    visitDue(evs).filter(x => x.date <= t).forEach(x => out.push({ ...x, cat: c, visit: true }));   // v621 下次回診到了也要提醒（原本漏掉）
     remsOf(c).filter(r => r.date <= t).forEach(r => out.push({ rem: r, label: r.name, date: r.date, cat: c }));   // v339 自訂提醒
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
@@ -837,7 +841,7 @@ async function vaxDailyPopup1(force) {
   ov.addEventListener('click', async ev => {
     const a = ev.target.closest('[data-a]')?.dataset.a, x = list[+ev.target.closest('[data-i]')?.dataset.i];
     if (ev.target === ov || a === 'later') return close();
-    if (a === 'done' && x) { close(); if (x.rem) return setTimeout(() => openRemDone(x.cat.id, x.rem, () => route()), 230); location.hash = vaxDoneURL(x.cat.id, x.e); }
+    if (a === 'done' && x) { close(); if (x.rem) return setTimeout(() => openRemDone(x.cat.id, x.rem, () => route()), 230); location.hash = x.visit ? visitDoneURL(x.e) : vaxDoneURL(x.cat.id, x.e); }
     if (a === 'stop' && x && await askConfirm(x.rem ? `刪除自訂提醒「${x.cat.name} · ${x.label}」？` : `「${x.cat.name} · ${x.label}」不再提醒？\n（之後記錄新的一筆並填下次日期，就會重新提醒）`, x.rem ? { ok: '刪除', danger: true } : { ok: '不再提醒' })) {
       if (x.rem) await saveRems(x.cat.id, l => l.filter(r => r.id !== x.rem.id)); else await vaxStopRemind(x.e);
       list.splice(list.indexOf(x), 1);
@@ -922,10 +926,12 @@ function clinicOf(r) { return r && r.clinic && lsGet(CLINIC_KEY) === '1' ? r.cli
 // 之後再記一筆「事由」相同的看診（事由空白的：之後任何一筆看診）就算完成
 function visitDue(events) {
   const vs = events.filter(e => e.type === 'visit');
-  const key = e => String(e.title || '').trim();
-  return vs.filter(v => v.nextVisit && !vs.some(o => o.id !== v.id && o.catId === v.catId && o.date > v.date && (!key(v) || key(o) === key(v))))
+  const key = e => String(e.title || '').trim(), cl = e => String(e.clinic || '').trim();
+  // v621 醫院不一樣的不算完成（匯入另一家醫院同樣寫「門診」的紀錄時，原本的回診提醒會不見）；有一邊沒填醫院照舊
+  return vs.filter(v => v.nextVisit && !vs.some(o => o.id !== v.id && o.catId === v.catId && o.date > v.date && (!cl(v) || !cl(o) || cl(v) === cl(o)) && (!key(v) || key(o) === key(v))))
     .map(v => ({ e: v, date: v.nextVisit, label: key(v) ? `下次${key(v)}` : '下次回診' })).sort((a, b) => a.date.localeCompare(b.date));
 }
+const visitDoneURL = e => `#/event/new?cat=${e.catId}&type=visit&reason=${encodeURIComponent(e.title || '')}&clinic=${encodeURIComponent(e.clinic || '')}`;
 // v320 看診名稱＝看診醫院＋事由（例如「星光動物醫院 回診」）
 const visitName = e => [e.clinic, e.title].map(s => String(s || '').trim()).filter(Boolean).join(' ');
 const noteLine = e => {
@@ -2282,7 +2288,10 @@ addEventListener('hashchange', () => { if (kbPad && kbPad.parentNode && kbPad.pa
 const attLabel = (p, i) => `${i != null ? `第 ${i + 1} 個` : ''}附件（${({ image: '照片', pdf: 'PDF', video: '影片' })[p && p.kind] || '檔案'}）`;
 
 // v588 表單送出防連點：同一個表單的 onsubmit 還在跑時，再按一次不會再存一次
+// v621 存完換頁後，底部選單剛好在儲存按鈕下面：連點時第二下會按到「提醒」「庫存」而跳走，存完 0.7 秒內不接受
+let _savedAt = 0;
+document.addEventListener('click', e => { if (Date.now() - _savedAt < 700 && e.target.closest('.bottomnav')) { e.preventDefault(); e.stopPropagation(); } }, true);
 function guardSubmit(f) {
   const h = f && f.onsubmit; if (!h) return;
-  f.onsubmit = async e => { e.preventDefault(); if (f._busy) return; f._busy = true; try { return await h.call(f, e); } catch (err) { if (err?.name === 'CancelDelete') return; logIssue('js', err?.message || String(err), err?.stack || ''); saveFailAlert(err); } finally { f._busy = false; } };   // v593 存失敗要讓使用者知道
+  f.onsubmit = async e => { e.preventDefault(); if (f._busy) return; f._busy = true; try { const r = await h.call(f, e); _savedAt = Date.now(); return r; } catch (err) { if (err?.name === 'CancelDelete') return; logIssue('js', err?.message || String(err), err?.stack || ''); saveFailAlert(err); } finally { f._busy = false; } };   // v593 存失敗要讓使用者知道
 }

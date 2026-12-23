@@ -387,6 +387,20 @@ async function dropDraftVisits() {
   }
   return n;
 }
+// v621 改了報告日期：報告跟著換到那一天的看診（原本列表還掛在舊日期的看診下面）。這筆看診是自動新增、什麼都沒填的就直接改它的日期；
+// 其他的先問（外送檢驗的報告日期本來就可能比看診晚）
+const visitBare = v => ['title', 'note', 'clinic', 'doctor', 'desc', 'nextVisit'].every(k => !v[k]) && !(v.hist || []).length && v.cost == null && !(v.billItems || []).length && !(v.tags || []).length;
+async function moveRepVisit(r, oldDate) {
+  const v = r.visitId && await dbGet('events', r.visitId);
+  if (!v || r.date === oldDate || v.date !== oldDate) return;
+  const kin = (await dbByIdx('events', 'catId', r.catId)).filter(x => x.id !== v.id), pics = await dbByIdx('photos', 'reportId', v.id);
+  const alone = !(await dbByIdx('reports', 'catId', r.catId)).some(o => o.id !== r.id && o.visitId === v.id) && !kin.some(x => x.visitId === v.id) && !pics.length;
+  const there = kin.some(x => x.type === 'visit' && x.date === r.date);
+  if (alone && !there && visitBare({ ...v, clinic: v.clinic === r.clinic ? '' : v.clinic })) { v.date = r.date; await dbPut('events', v); return; }
+  const k = await askChoice(`報告日期改成 ${fmtDate(r.date)}`, `目前放在 ${fmtDate(v.date)} 的看診裡`, [{ k: 'move', label: `移到 ${fmtMD(r.date)} 的看診`, sub: there ? '' : '這天還沒有看診，會新增一筆', cls: 'primary' }, { k: 'keep', label: '留在原本的看診' }]);
+  if (k !== 'move') return;
+  delete r.visitId; await ensureVisits([r]);
+}
 async function ensureVisits(reps) {
   const evs = await dbAll('events');
   let made = 0;

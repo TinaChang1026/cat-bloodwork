@@ -102,7 +102,7 @@ function tabCharts(ctx, q) {
         <div class="chips-nav wrap">${all.map(i => `<button type="button" class="chipbtn ${keys.includes(i.key) ? 'on' : ''}" data-k="${esc(i.key)}">${esc(i.abbr)}</button>`).join('')}</div>`
         + rangeH + `<div class="card">
           <div class="chart-wrap" id="cmp"></div>${A.html}
-          <div class="muted small" style="margin-top:6px">淺藍＝參考範圍，紅點＝超出</div>
+          <div class="muted small" style="margin-top:6px">淺藍＝參考範圍，紅點＝偏高，深藍點＝偏低</div>
           ${saveChartBtn('cmpsave')}</div>${noRangeHint}`,
       after() {
         const draw = () => drawCompare($('#cmp'), panels, evs, { from, to, marks: A.marks() });
@@ -148,7 +148,7 @@ function tabCharts(ctx, q) {
           ${rangeTxt(lastRange) ? `<br><span class="small" style="font-weight:400;-webkit-text-stroke-width:0">參考範圍 ${rangeTxt(lastRange)}</span>` : ''}</h3>
 </div>   <!-- v511 使用者要求：分析不放衛教說明，拿掉「ⓘ 說明」 -->
         <div class="chart-wrap" id="chart"></div>${A.html}
-        <div class="muted small" style="margin-top:6px">淺藍＝參考範圍，紅點＝超出</div>
+        <div class="muted small" style="margin-top:6px">淺藍＝參考範圍，紅點＝偏高，深藍點＝偏低</div>
         ${saveChartBtn('chartsave')}
       </div>
       ${pts.length ? `<div class="stats">
@@ -210,6 +210,8 @@ async function tabCalendar(ctx, q) {
   // v213 已過期的預定也列在今天，不會藏在過去的日期
   const putDue = (by, d, x) => { (by[d] ||= []).push(x); if (d < t) (by[t] ||= []).push(x); };
   vx.forEach(x => putDue(vxBy, x.date, x));
+  const vdBy = {};   // v621 看診填的「下次回診」原本只有貓咪頁有，日曆漏掉
+  visitDue(ctx.events).forEach(x => putDue(vdBy, x.date, x));
   // 定期事項的下次日期（v209），和疫苗／驅蟲一樣標鈴鐺、可以按已完成
   const allSup = await dbAll('supplies');
   const cares = allSup.filter(s => isCare(s) && nextCycle(s) && (allCats || careFor(s, id))), careBy = {};
@@ -225,7 +227,7 @@ async function tabCalendar(ctx, q) {
     const g = new Set();
     x?.r.forEach(r => { g.add('med'); if (abnormalKeys(r).length) g.add('abn'); });
     x?.e.forEach(e => g.add(isAbnEvent(e) ? 'abn' : evGroup(e.type) === 'med' ? 'med' : 'daily'));
-    if (dueBy[ds] || vxBy[ds] || careBy[ds] || ckBy[ds] || remBy[ds]) g.add('plan');
+    if (dueBy[ds] || vdBy[ds] || vxBy[ds] || careBy[ds] || ckBy[ds] || remBy[ds]) g.add('plan');
     if (mvBy[ds]) g.add('item');
     const dots = CAL_GROUPS.filter(c => g.has(c.k) && showG(c.k));
     // v330 標記方式：圖示（最多 3 個，只列顯示中的分類）
@@ -235,6 +237,7 @@ async function tabCalendar(ctx, q) {
       x?.e.forEach(e => { if (showG(evCalG(e))) icons.push(evIcon(e)); });
       if (showG('plan') && dueBy[ds]) icons.push('clock');
       if (showG('plan') && (vxBy[ds] || careBy[ds] || remBy[ds])) icons.push('bell');
+      if (showG('plan') && vdBy[ds]) icons.push('hospital');
       if (showG('plan') && ckBy[ds]) icons.push('stetho');
       if (showG('item') && mvBy[ds]) icons.push('parcel');
     }
@@ -255,6 +258,8 @@ async function tabCalendar(ctx, q) {
       .sort((a, b) => (a.time || '').localeCompare(b.time || ''))
       .map(e => withChip(e.isRange && e.date !== sel ? eventRow(e).replace('</b>', `</b> <span class="badge muted">第 ${daysBetween(e.date, sel) + 1} 天</span>`) : eventRow(e, { day: 1 }), e.catId, e)).join('')
     + (showG('plan') ? dueBy[sel] || [] : []).map(c => `<div class="evrow"><span class="evi">${ic('clock')}</span><div><div class="vttl"><b>建議血檢日</b>${chipFor(c.id)}</div><div class="muted">依每 ${c.recheckMonths} 個月計算</div></div></div>`).join('')
+    + pl(vdBy).map(x => `<div class="evrow"><span class="evi">${ic('hospital')}</span><div style="flex:1"><div class="vttl"><b>預定：${esc(x.label)}</b>${chipFor(x.e.catId)}</div>
+        <div class="muted">${[esc(visitName(x.e)), vaxDueTxt(x.date)].filter(Boolean).join(' · ')}</div></div><a class="btn ${daysBetween(t, sel) <= 3 ? 'primary' : 'tint'} sm" href="${visitDoneURL(x.e)}">已完成</a></div>`).join('')
     + pl(ckBy).map(c => `<div class="evrow"><span class="evi">${ic('stetho')}</span><div style="flex:1"><div class="vttl"><b>預定：定期健康檢查</b>${chipFor(c.id)}</div>
         <div class="muted">${checkupTxt(c.checkupMonths)} · ${vaxDueTxt(checkupDue(c, ctx.events))}</div></div><a class="btn ${daysBetween(t, sel) <= 3 ? 'primary' : 'tint'} sm" href="${checkupURL(c.id)}">已完成</a></div>`).join('')
     + pl(remBy).map(({ c, r }) => `<div class="evrow"><span class="evi">${ic('bell')}</span><div style="flex:1"><div class="vttl"><b>預定：${esc(r.name)}</b>${chipFor(c.id)}</div>

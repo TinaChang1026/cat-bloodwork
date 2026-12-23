@@ -164,12 +164,12 @@ async function openWeightSheet(catId, existing, stay = false, { date, instant, t
   };
   drawUnits();
   const tab0 = $('.ltabs .on', ov); if (tab0) $('.ltabs', ov).scrollLeft = tabX != null ? tabX : tab0.offsetLeft - 60;
-  setTimeout(() => vin.focus(), 250);
+  setTimeout(() => { vin._kbUntil = Date.now() + 1500; vin.focus(); }, 250);   // v621 剛打開時不往下捲（原本貓咪、日期會被捲走，看不出記的是哪隻）
   const close = () => { ov.classList.remove('on'); document.body.classList.remove('noscroll'); setTimeout(() => ov.remove(), 220); };
   // 提示上一次的體重，方便發現輸入錯誤
   const hint = async () => {
     const evs = (await dbByIdx('events', 'catId', cur)).filter(e => e.type === 'weight' && e.id !== existing?.id && e.value != null)
-      .sort((a, b) => a.date.localeCompare(b.date));
+      .sort((a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || ''));   // v621 同一天兩筆要比時間
     const p = evs[evs.length - 1];
     $('#whint', ov).textContent = p ? `上一次：${wFmt(p.value, u)} ${U.label}（${fmtDate(p.date)}）` : '';
   };
@@ -196,7 +196,7 @@ async function openWeightSheet(catId, existing, stay = false, { date, instant, t
     if (n == null || n <= 0) { vin.focus(); return toast('請輸入體重'); }
     // v591 建議 8：編輯時沒改數字就不寫回（例如存的是 4125 g，畫面顯示 4.13 kg，直接儲存不會變成 4130 g）
     const kg = existing && existing.value != null && vin.value.trim() === wFmt(existing.value, u) ? +existing.value : +U.to(n).toFixed(3);
-    if (kg > 15 && !await askConfirm(`${n} ${U.label} = ${kg} kg，確定沒有輸入錯嗎？`, { ok: '確認無誤' })) return;
+    if (kg > 15 && !await askConfirm(`體重 ${n} ${U.label}${u === 'kg' ? '' : `（${kg} kg）`} 可能有誤，請確認是否正確`, { ok: '確認無誤' })) return;
     await saveWeightUnit(u);   // 這次選的單位，之後顯示與記錄都用它
     const ev = existing ? { ...existing } : { id: uid(), type: 'weight', title: '', catId: cur };
     ev.catId = cur; ev.date = f.elements.date.value; ev.time = f.elements.time.value; ev.value = kg; ev.note = f.elements.note.value.trim();

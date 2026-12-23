@@ -728,6 +728,20 @@ const RES_STRONG = /(弱陽性|陽性|陰性|[險陸隱]性|NOT\s*DETECTED|DETEC
 const RES_WEAK = /(異常|正常|ABNORMAL|NORMAL)(?![A-Z])/i;
 const EX_JUNK = s => /[:：]/.test(s) || /^\d/.test(s) || /^[<>≤≥]?\s*[\d.,]+\s*([xX×*]\s*10\S*)?\s*%?$/.test(s) || /^[ACGT]\s*\/\s*[ACGT]$/.test(s)
   || /^(抗原|抗體|全血|血清|血漿|糞便|尿液|N|Z|CT|單位|結果|參考值)$/i.test(s) || /^[<>≤≥]\s*\d/.test(s) || SPECIMEN.test(s) && s.length <= 4;
+// v621 尿液試紙：結果寫成 +、2+、±、trace（潛血、尿糖、酮體…），原本整列漏掉、畫面卻寫辨識完成
+const DIP_NAME = /潛血|隱血|尿糖|尿蛋白|葡萄糖|蛋白質?$|酮體|膽紅素|尿膽素原|亞硝酸|白血球|紅血球|OCCULT|KETONE|NITRITE|UROBIL|BILIRUBIN|GLUCOSE|PROTEIN|LEUKO/i;
+const DIP_RES = /^(?:[+＋]{1,4}|[1-4]\s*[+＋]|[+＋]\s*[1-4]|[±]|[+＋]\s*[\/／]\s*[-−–]|[-−–]|TRACE|NEG(?:ATIVE)?)$/i;
+function parseDips(text) {
+  if (!/尿|URIN/i.test(text)) return [];   // 只有尿液報告才用
+  const out = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const seg = raw.split(/\s{2,}|[|｜]|\s+(?=[+＋±\-−–])|\s+(?=[1-4]\s*[+＋])/).map(x => x.trim()).filter(Boolean);
+    if (seg.length < 2 || seg[0].length > 16 || !DIP_NAME.test(seg[0]) || !DIP_RES.test(seg[1])) continue;
+    const nm = seg[0].replace(/^葡萄糖/, '尿糖').replace(/^蛋白質?$/, '尿蛋白').replace(/^(膽紅素|白血球|紅血球)/, '尿中$1');   // 和血液同名的加上「尿」，不會被當成血檢項目
+    out.push({ name: nm, result: seg[1].replace(/＋/g, '+').replace(/[−–]/g, '-').replace(/\s/g, ''), detail: '', auto: true });
+  }
+  return out;
+}
 function parseExtras(text) {
   const out = [], seen = new Set(), lines = text.split(/\r?\n/);
   for (const [li, raw] of lines.entries()) {
@@ -766,6 +780,7 @@ function parseExtras(text) {
       || !cols && before.match(/(?:^|\s|\|)([<>≤≥]\s*\d{1,2}(?:\.\d+)?|\d{1,2}\.\d{1,2})(?=\s|\||$)/);
     out.push({ name, result, detail: ct ? `Ct ${ct[1].replace(/\s/g, '')}` : '', item: pg?.item, auto: true });
   }
+  parseDips(text).forEach(d => { if (!out.some(x => x.name === d.name)) out.push(d); });
   return out;
 }
 

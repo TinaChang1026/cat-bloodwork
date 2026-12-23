@@ -641,8 +641,10 @@ async function exportBackup() {
   let blob;
   try { blob = await buildBackupBlob((i, n) => progToast(`準備備份檔：報告檔案 ${i} / ${n}`)); } finally { progToast(''); }
   const stamp = new Date().toTimeString().slice(0, 5).replace(':', '');
-  await shareOrDownload(new File([blob], `${brandName()}備份-${today()}-${stamp}.json`, { type: 'application/json' }));
+  const done = await shareOrDownload(new File([blob], `${brandName()}備份-${today()}-${stamp}.json`, { type: 'application/json' }));
+  if (!done) return toast('沒有備份');   // v621 原本按取消也記成已備份，首頁的備份提醒會消失
   await tx('kv', 'readwrite', t => t.objectStore('kv').put(Date.now(), 'lastExport'), { quiet: true }).catch(() => {});
+  toast('已備份'); if (/^#\/settings/.test(location.hash)) route();   // 重畫，「上次」時間馬上更新
 }
 // 檢查備份檔：格式、版本、每筆資料的必要欄位、報告和附件是否對得上。回傳 { fatal, notes, data }
 const BACKUP_VERSION = 3;
@@ -851,8 +853,8 @@ async function viewCatReminders(id) {
     const ck = checkupDue(cv, evs), cm = String(cv.checkupMonths || '');
     rows += row('stetho', '定期健康檢查', ck ? `下次 ${fmtDate(ck)} · ${left(ck)}` : cm ? '記一筆事由「健康檢查」的看診後開始算' : '',
       `<select class="remsel" aria-label="提醒間隔" data-cm>${CHECKUP_OPTS.map(([v, l]) => `<option value="${v}" ${cm === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`);
-    vaxDue(evs).forEach(x => { rows2 += row(evType(x.e.type).icon, x.label, `${evType(x.e.type).label} · 下次 ${fmtDate(x.date)} · ${left(x.date)}`, dateCtl(x.e.id, 'nextDate', x.date)); });
-    visitDue(evs).forEach(x => { rows2 += row('hospital', x.label, `${esc(visitName(x.e) || '看診')} · ${fmtDate(x.date)} · ${left(x.date)}`, dateCtl(x.e.id, 'nextVisit', x.date)); });
+    vaxDue(evs).forEach(x => { rows2 += row(evType(x.e.type).icon, x.label, `${evType(x.e.type).label} · ${left(x.date)}`, dateCtl(x.e.id, 'nextDate', x.date)); });
+    visitDue(evs).forEach(x => { rows2 += row('hospital', x.label, `${esc(visitName(x.e) || '看診')} · ${left(x.date)}`, dateCtl(x.e.id, 'nextVisit', x.date)); });
     remsOf(c).sort((a, b) => a.date.localeCompare(b.date)).forEach(r => { rows3 += row('bell', r.name, `${remEveryTxt(r)} · 下次 ${fmtDate(r.date)} · ${left(r.date)}`,
       `<span class="remtwo"><button type="button" class="btn sm tint" data-rmedit="${esc(r.id)}">編輯</button><button type="button" class="btn sm primary" data-rmdone="${esc(r.id)}">已完成</button></span>`); });
     render(`

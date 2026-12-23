@@ -91,7 +91,9 @@ function openGroups(s) {
   for (const o of opensOf(s)) { const k = p ? periodEnd(o.d, p) : o.d, g = m.get(k) || { k, n: 0, o }; g.n++; m.set(k, g); }
   return [...m.values()].sort((a, b) => a.k.localeCompare(b.k));
 }
-const openMD = d => d === today() ? '今天' : d.slice(0, 4) !== today().slice(0, 4) ? sDate(d) : sDate(d).slice(5);
+// v621 跨年但在 10 個月內的也不寫年份（原本每到年底「2027/01/22 前用完」「下次 2027/01/…」後面會被切掉，看不到最重要的日期）
+const noYr = d => { const n = daysBetween(today(), d); return d.slice(0, 4) === today().slice(0, 4) || (n > 0 && n <= 300); };
+const openMD = d => d === today() ? '今天' : noYr(d) ? sDate(d).slice(5) : sDate(d);
 async function loadSupCats() {
   SUPPLY_CATS = validSupCats(await dbGet('kv', 'supCats').catch(() => null)) || BASE_CATS.map(c => withOpenDef({ ...c }));
   const sp = SUPPLY_CATS.find(c => c.k === 'supplement'); if (sp && sp.unit === '瓶') sp.unit = '盒';   // v191 保健品預設單位瓶→盒（只影響之後新增的）
@@ -726,7 +728,7 @@ function careTitle(s) {
 }
 // v408 定期事項排版（使用者從預覽選 1）：一張大卡片＋細分隔線，和物品庫存同一個風格。
 // 每一項：第一列 圖示｜名稱＋貓咪、「每 N 天 · 下次 12/15」｜剩餘天數（左邊細線）；第二列 進度條（從文字下方開始）｜已完成
-const careMD = d => !d ? '' : (typeof PREFS !== 'undefined' && PREFS.careView?.fullDate) || d.slice(0, 4) !== today().slice(0, 4) ? d.replace(/-/g, '/') : d.slice(5).replace('-', '/');   // v493 右上角設定可改成一律完整日期（預設今年只寫月日）   // v484 不是今年才加年份
+const careMD = d => !d ? '' : (typeof PREFS !== 'undefined' && PREFS.careView?.fullDate) || !noYr(d) ? d.replace(/-/g, '/') : d.slice(5).replace('-', '/');   // v493 右上角設定可改成一律完整日期（預設今年只寫月日）   // v484 不是今年才加年份
 function careRow(s) {
   const cv = typeof PREFS !== 'undefined' ? PREFS.careView : { prog: true, last: false, next: true, days: true };
   const st = supplyStatus(s), off = careOff(s), ct = careTimes(s) && !off ? careToday(s) : null;

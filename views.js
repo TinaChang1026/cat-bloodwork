@@ -375,7 +375,7 @@ async function tabOverview(ctx) {
       return `<span class="chip flag-${f}" data-gloss="${esc(i.key)}">${esc(i.abbr)} ${esc(last.values[i.key])}${flagMark(f)}${d ? `<small>${d}</small>` : ''}</span>`;
     }).join('')}</div></div>`;
     else h += ovLine('最近一次檢驗沒有需注意的項目');   // v410 打開了就一定看得到這一區
-  } else h += ovLine('還沒有紀錄');
+  } else h += ovLine('還沒有檢驗報告');   // v621 沒有標題的框寫「還沒有紀錄」，記過體重、飲食的人會看不懂
   put('attn');
   // ② 今日紀錄：點一下直接開快速記錄
   const todays = events.filter(e => e.date === t0);
@@ -390,7 +390,7 @@ async function tabOverview(ctx) {
   // ③ 近期事項（v304 由「近期照護事項」改名）：下次血檢、疫苗／驅蟲、用品的定期照護（適用這隻貓或沒指定貓的）。每一項都有「已完成」，可以提早做
   const todo = [];
   // v213 下次回診：最近一次看診有填下次回診才列出；之後再記一筆看診就算完成
-  visitDue(events).forEach(x => todo.push({ date: x.date, icon: 'hospital', title: x.label, sub: visitName(x.e) || '看診', done: c => `<a class="btn ${c} sm" href="#/event/new?cat=${cat.id}&type=visit&reason=${encodeURIComponent(x.e.title || '')}&clinic=${encodeURIComponent(x.e.clinic || '')}">已完成</a>` }));
+  visitDue(events).forEach(x => todo.push({ date: x.date, icon: 'hospital', title: x.label, sub: visitName(x.e) || '看診', done: c => `<a class="btn ${c} sm" href="${visitDoneURL(x.e)}">已完成</a>` }));
   const due = nextDue(ctx);
   if (due) todo.push({ date: due, icon: 'drop', title: '定期血檢', sub: `每 ${cat.recheckMonths} 個月`, done: c => `<a class="btn ${c} sm" href="#/report/new?cat=${cat.id}">已完成</a>` });
   const ckd = checkupDue(cat, events);   // v339 定期健康檢查、自訂提醒
@@ -418,7 +418,7 @@ async function tabOverview(ctx) {
   // ⑤ 最近紀錄（今天的飲食、飲水、尿尿、便便已經在上面）
   const recent = events.filter(e => e.date <= t0 && !(e.date === t0 && !cfg.hidden.includes('today') && todayKeys(cfg.today).some(k => todayMatch(k, e)))).slice(-(cfg.recentN || 3)).reverse();
   h += `<div class="sec row-between"><span>最近紀錄</span><a href="#/rec?cat=${cat.id}">全部 ›</a></div>
-    ${recent.length ? `<div class="card ovlist">${recent.map(eventRow).join('')}</div>` : ovLine('還沒有紀錄')}`;
+    ${recent.length ? `<div class="card ovlist">${recent.map(eventRow).join('')}</div>` : ovLine(events.some(e => e.date === t0) ? '沒有更早的紀錄' : '還沒有紀錄')}`;   // v621 今天記的在上面「今日紀錄」
   put('recent');
   const edit = emOn();
   // v463 編輯模式：所有區塊都列出（隱藏的變淡），每一區上方一條設定列：拖曳把手、名稱、顯示開關；今日紀錄可改類型、近期事項與最近紀錄可改筆數

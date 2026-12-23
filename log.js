@@ -299,12 +299,12 @@ const usesSheet = e => !e.isRange && ['temp', 'bp', 'train', 'shave', 'diet', 'w
 
 /* ---------- 快速記錄面板 ---------- */
 let LOG_OPTMODE = false;   // v530 選項編輯模式（右上角按鈕）：便便／尿尿切換、改完選項重畫面板時保留，關掉面板就結束
-async function openLogSheet({ catId, type = 'diet', date, existing, preset, instant, tabX } = {}) {
+async function openLogSheet({ catId, type = 'diet', date, time, existing, preset, instant, tabX } = {}) {
   let toilet = false; if (type === 'toilet') { type = 'stool'; toilet = true; }   // v385 上廁所：上方切換便便／尿尿   // instant、tabX：從體重面板換過來時不播放滑入動畫、標籤列停在同一個位置（v316）
   if (type === 'weight') return openWeightSheet(catId, null, true, { date, instant, tabX });   // v528 和其他日常紀錄一樣，存完留在原頁（原本跳到分析 → 體重）
   const cats = sortCats(await dbAll('cats'));
   if (!cats.length) return alert('請先新增貓咪');
-  const e = existing ? { ...existing } : { id: uid(), catId: catId || lastLogCat(cats), type, date: date || today(), time: nowTime(), title: '', tags: [], value: null, dose: '', note: '' };
+  const e = existing ? { ...existing } : { id: uid(), catId: catId || lastLogCat(cats), type, date: date || today(), time: time || nowTime(), title: '', tags: [], value: null, dose: '', note: '' };
   if (!existing && type === 'urine') e.count = 0;   // v319 尿塊數量預設 0
   if (!existing && preset) { e.title = preset.title || ''; if (preset.icon && /^data:image\//.test(preset.icon)) e.iconImg = preset.icon; else if (preset.icon) e.icon = preset.icon; if (preset.tags) e.tags = preset.tags.slice(); }
   // 輸入過的內容（名稱、劑量），點輸入框時列出、打字時篩選（v319）
@@ -508,6 +508,14 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     if (el('sys')) { e.sys = numOf(el('sys').value); e.dia = numOf(el('dia').value); }
     if (el('cost')) e.cost = numOf(el('cost').value.replace(/[,，元\s]/g, ''));
   };
+  // v621 上廁所：便便、尿尿各自保留填過的內容（原本切換就清空，先填的那邊不會存到也沒提示）；儲存時兩邊都有填就存兩筆
+  const TOI_K = ['tags', 'color', 'size', 'count'];
+  let toiOther = { type: 'urine', tags: [] };   // 目前沒顯示的那一邊
+  const toiHas = o => !!((o.tags || []).length || o.color || o.size || o.count > 0);
+  const toiSwap = () => {
+    const cur = { type: e.type }; TOI_K.forEach(k => { cur[k] = e[k]; Reflect.deleteProperty(e, k); });
+    e.type = toiOther.type; TOI_K.forEach(k => { if (toiOther[k] != null) e[k] = toiOther[k]; }); e.tags = e.tags || []; toiOther = cur;
+  };
   let nextTouched = !!(existing && existing.nextDate);
   const autoNext = () => { const it = vaxItem(e.vaxItem); if (!nextTouched) e.nextDate = it?.months && e.date ? addMonths(e.date, it.months) : ''; };
   const onDate = ev => {
@@ -550,10 +558,21 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     const sc = ev.target.closest('[data-symcat]'), sto = ev.target.closest('[data-symto]');
     if (sc) { sync(); symCat = sc.dataset.symcat; drawFields(); return; }
     if (sto) {   // 軟便、血尿這類：改用便便／尿尿紀錄（選了水便、血尿也會出現在異常分頁）
-      sync(); const to = SYM_TO[sto.dataset.symto];
+      sync(); const to = SYM_TO[sto.dataset.symto], nx = evType(to[0]).label, tm = e.time;
+      // v621 已經選了別的異常（例如又吐又拉）：先問要不要儲存，原本直接換掉、填過的全部不見
+      const had = [...(e.tags || []), e.title].filter(Boolean).join('、') || e.note || (media.list.length ? '附件' : '');
+      if (had) {
+        const k = await askChoice(`先儲存「${had.slice(0, 12)}${had.length > 12 ? '…' : ''}」？`, '', [{ k: 'save', label: `儲存，再記${nx}`, cls: 'primary' }, { k: 'drop', label: `不儲存，直接記${nx}` }]);
+        if (!k) return;
+        if (k === 'save') {
+          await f.onsubmit(new Event('submit', { cancelable: true }));
+          if (ov.classList.contains('on')) return;   // 沒存成功（例如還缺內容）：留在原本的畫面
+          return openLogSheet({ catId: e.catId, type: to[0], date: e.date, preset: { tags: to[1] }, time: tm, instant: true });
+        }
+      }
       ov.remove(); document.body.classList.remove('noscroll');
       toast(`改用${evType(to[0]).label}紀錄`);
-      return openLogSheet({ catId: e.catId, type: to[0], date: e.date, preset: { tags: to[1] }, instant: true });
+      return openLogSheet({ catId: e.catId, type: to[0], date: e.date, preset: { tags: to[1] }, time: tm, instant: true });
     }
     if (a === 'optmode') {   // v530 使用者要求：每組選項的藍色「編輯」收起來，改由右上角按鈕切換編輯模式（和主選單右上角同一個圖示）
       LOG_OPTMODE = !LOG_OPTMODE; const fm = ev.target.closest('form'), b = ev.target.closest('[data-a]');
@@ -575,7 +594,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     }
     if (a === 'del' && await askConfirm((media.list.length ? '刪除這筆紀錄和它的附件？' : '刪除這筆紀錄？') + '\n' + TRASH_NOTE, { ok: '刪除', danger: true })) { await deleteEvent(e.id); close(); toast(TRASH_TOAST); route(); return; }
     const toi = ev.target.closest('[data-toi]');
-    if (toi && toi.dataset.toi !== e.type) { sync(); e.type = toi.dataset.toi; e.tags = []; Reflect.deleteProperty(e, 'color'); Reflect.deleteProperty(e, 'size'); if (e.type === 'urine' && e.count == null) e.count = 0; $$('[data-toi]', ov).forEach(b => b.classList.toggle('on', b === toi)); drawFields(); return; }
+    if (toi && toi.dataset.toi !== e.type) { sync(); toiSwap(); if (e.type === 'urine' && e.count == null) e.count = 0; $$('[data-toi]', ov).forEach(b => b.classList.toggle('on', b === toi)); drawFields(); return; }
     if (cb) { e.catId = cb.dataset.cat; $$('.sheetcats button', ov).forEach(b => b.classList.toggle('on', b === cb)); fillLists(); }
     if (t) {
       sync();
@@ -633,6 +652,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
   f.onsubmit = async ev => {
     ev.preventDefault(); sync();
     if (media.busy) return toast('附件還在處理中');
+    if (toilet && !existing && !toiHas(e) && toiHas(toiOther)) toiSwap();   // v621 只填了另一邊
     const c = LOG_CFG[e.type], hasMedia = media.list.length > 0;
     if (e.type === 'symptom') { if (!e.tags.length && !e.title) return toast('請選擇或輸入異常項目'); }
     else if (e.type === 'treatment') { if (!e.tags.length && !e.title && !e.note && !hasMedia) return toast('請選擇清潔項目'); }
@@ -682,8 +702,14 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
       if (mine.length && !existing) { extraEv = { ...e, id: uid(), tags: envT, title: '', note: '', shared: true }; e.tags = mine; Reflect.deleteProperty(e, 'shared'); }
       else e.shared = true;
     } else Reflect.deleteProperty(e, 'shared');
+    let toiEv = null;
+    if (toilet && !existing && toiHas(toiOther)) {
+      toiEv = { ...e, id: uid(), note: '' }; TOI_K.forEach(k => { if (toiOther[k] != null) toiEv[k] = toiOther[k]; else Reflect.deleteProperty(toiEv, k); });
+      toiEv.type = toiOther.type; toiEv.tags = toiEv.tags || [];
+    }
     const dup = await checkDupEvent(e);
     if (!dup) return;
+    if (toiEv) { const d2 = await checkDupEvent(toiEv); if (!d2) return; await dbPut('events', toiEv); if (d2 !== 'new') await replaceOldEvent(d2.id, toiEv.id, true); }
     await saveEventMedia(e, media);
     if (!existing) rememberLogCat(e.catId);
     if (extraEv) await dbPut('events', extraEv);
@@ -972,6 +998,7 @@ document.addEventListener('click', async ev => {
   if (ed) { const e = await dbGet('events', ed.dataset.logedit); if (!e) return;
     if (e.type === 'weight') return openWeightSheet(e.catId, e, true);   // v426 體重在原頁打開面板，關掉／存完留在原頁（原本跳到分析 → 體重，返回停在分析）
     openLogSheet({ existing: e }); }
+  else if (ad.dataset.logadd === 'any') openLogPicker(ad.dataset.cat || '', sortCats(await dbAll('cats')), { any: true, date: ad.dataset.date });
   else { const ex = EV_EXTRA.find(x => x.k === ad.dataset.logadd);   // v406 自己新增的格子＝自訂紀錄帶入名稱與圖案
     if (ex) openLogSheet({ catId: ad.dataset.cat || undefined, type: 'custom', preset: { title: ex.label, icon: ex.icon } });
     else openLogSheet({ catId: ad.dataset.cat || undefined, type: ad.dataset.logadd || 'diet', date: ad.dataset.date || undefined }); }
@@ -1117,17 +1144,18 @@ async function viewLog(q, wrap = {}) {
 }
 
 // v247 「＋ 新增日常紀錄」：先選類型（所有類型的圖示都在這裡），再開快速面板或完整表單
-function openLogPicker(qcat, cats) {
+function openLogPicker(qcat, cats, { date, any } = {}) {   // v621 any＝日曆的「新增紀錄」：也能選異常、看診，日期用日曆選的那天
+  const ttl = any ? '新增紀錄' : '新增日常紀錄', more = any ? [evType('symptom'), evType('visit')] : [];
   const ov = document.createElement('div');
   ov.className = 'sheet-ov';
   // v532 右上角按鈕＝在這個面板裡直接切換編輯模式（標題、按鈕都留著）：格子有虛線框＋鉛筆，點了改名稱、圖案、隱藏或刪除，長按拖曳排序，按「儲存」才寫入
   let ctl = null;
   const draw = () => {
     const y = ov.querySelector('.sheet')?.scrollTop || 0, ed = !!ctl;
-    ov.innerHTML = `<div class="sheet lpicker emlinks${ed ? ' optmode' : ''}" role="dialog" aria-label="新增日常紀錄"><div class="grab"></div>
-    <div class="sheethd"><h2>新增日常紀錄</h2><button type="button" class="sheettune${ed ? ' emon' : ''}" data-a="tune" aria-label="${ed ? '結束編輯' : '編輯類型'}">${ic('tune')}</button></div>
+    ov.innerHTML = `<div class="sheet lpicker emlinks${ed ? ' optmode' : ''}" role="dialog" aria-label="${ttl}"><div class="grab"></div>
+    <div class="sheethd"><h2>${ttl}</h2><button type="button" class="sheettune${ed ? ' emon' : ''}" data-a="tune" aria-label="${ed ? '結束編輯' : '編輯類型'}">${ic('tune')}</button></div>
     ${ed ? emBannerHTML('點格子修改') : ''}
-    <div class="quickrow logpick${ed ? ' evgrid' : ''}" id="lpg">${ed ? ctl.gridHTML() : pickTypes().filter(t => !t.hidden && t.k !== 'visit').map(t => `<button type="button" data-t="${t.k}"><span>${icOf(t.icon)}</span>${esc(t.label)}</button>`).join('')}</div>
+    <div class="quickrow logpick${ed ? ' evgrid' : ''}" id="lpg">${ed ? ctl.gridHTML() : [...more, ...pickTypes().filter(t => !t.hidden && t.k !== 'visit')].map(t => `<button type="button" data-t="${t.k}"><span>${icOf(t.icon)}</span>${esc(t.label)}</button>`).join('')}</div>
     ${ed && ctl.canReset() ? '<div class="embtn"><button type="button" class="btn sm" data-a="reset">還原預設類型</button></div>' : ''}
     ${ed ? cbarHTML('儲存', { ox: ctl.dirty ? '' : 'disabled' }) : cbarHTML(null)}</div>`;
     const sh = ov.querySelector('.sheet'); sh.scrollTop = y;
@@ -1155,12 +1183,12 @@ function openLogPicker(qcat, cats) {
     const type = b.dataset.t;
     close();
     const ex = EV_EXTRA.find(x => x.k === type);
-    if (ex) return openLogSheet({ catId: qcat || undefined, type: 'custom', preset: { title: ex.label, icon: ex.icon } });
+    if (ex) return openLogSheet({ catId: qcat || undefined, type: 'custom', date, preset: { title: ex.label, icon: ex.icon } });
     if (FULL_TYPES.includes(type)) {
       const id = qcat || (cats.length === 1 ? cats[0].id : await askChoice('新增' + evType(type).label, '是哪一隻貓咪？', cats.map(c => ({ k: c.id, label: c.name }))));
-      if (id) location.hash = `#/event/new?cat=${id}&type=${type}`;
+      if (id) location.hash = `#/event/new?cat=${id}&type=${type}${date ? '&date=' + date : ''}`;
       return;
     }
-    openLogSheet({ catId: qcat || undefined, type });
+    openLogSheet({ catId: qcat || undefined, type, date });
   });
 }

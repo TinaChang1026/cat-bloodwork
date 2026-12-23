@@ -138,13 +138,15 @@ function drawCompare(el, panels, events = [], opts = {}) {
   tm = Math.ceil(tm / stepM) * stepM; if (tm > 12) { ty += Math.floor((tm - 1) / 12); tm = ((tm - 1) % 12) + 1; }
   const axisY = lanesTop + 4;
   s += `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${axisY}" y2="${axisY}"/>`;
+  let nT = 0;   // v621 早於左邊界的月份不畫（原本被擠到最左邊，和下一個月份疊在一起）；整段都在同一個月裡時才在左邊寫一次
   for (let k = 0; k < 40; k++) {
     const t = Date.UTC(ty, tm - 1 + k * stepM, 1);
     if (t > t1) break;
+    if (t < t0 && Date.UTC(ty, tm - 1 + (k + 1) * stepM, 1) <= t1) continue;
     const dd = new Date(t), x = X(t);
     s += `<line class="grid" x1="${x}" x2="${x}" y1="${titleH - 4}" y2="${axisY + 4}" stroke-dasharray="0"/>`;
     // 第一個刻度與一月寫年份，其他只寫月份（「2026年4月」並排會擠在一起）
-    s += `<text class="ax" x="${x}" y="${axisY + 16}" text-anchor="middle">${!k || dd.getUTCMonth() === 0 ? dd.getUTCFullYear() + '年' : ''}${dd.getUTCMonth() + 1}月</text>`;
+    s += `<text class="ax" x="${x}" y="${axisY + 16}" text-anchor="middle">${!nT++ || dd.getUTCMonth() === 0 ? dd.getUTCFullYear() + '年' : ''}${dd.getUTCMonth() + 1}月</text>`;
   }
   // 期間的長條與名稱
   ranges.forEach((e, j) => {

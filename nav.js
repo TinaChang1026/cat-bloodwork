@@ -186,7 +186,7 @@ async function viewCalendarPage(q) {
   } else ctx = await loadCat(cur);
   if (!ctx) return goReplace('#/');
   const body = await tabCalendar(ctx, q);
-  const fab = `<a class="fab" href="#" data-logadd="diet" data-cat="${cur === 'all' ? '' : cur}" data-date="${q.get('day') || today()}">＋ 新增紀錄</a>`;
+  const fab = `<a class="fab" href="#" data-logadd="any" data-cat="${cur === 'all' ? '' : cur}" data-date="${q.get('day') || today()}">＋ 新增紀錄</a>`;
   // v460 右上角齒輪＝日曆的編輯模式（在日曆畫面插入設定，底部取消｜儲存）
   render(head + body.html + (body.edit ? '' : body.fab ?? fab), { title: '日曆', em: true });   // v463 右上角設定按鈕＝編輯模式（共用 emDecorate）
   body.after?.();
