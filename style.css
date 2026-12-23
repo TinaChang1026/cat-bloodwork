@@ -4113,20 +4113,17 @@ html { scroll-padding-bottom: 90px; }
   .irow .nm b, .irow .nm small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* v614 點輸入框時頁面下面補的空白（core.js kbPadOn） */
   .kbpad { display: block; flex: none; pointer-events: none; }
-  /* v617 異常的持續時間：直接填寫｜選起訖時間（日期｜時間｜秒 一列，兩列上下對齊）；備註格子一開始就大一點 */
-  .durseg { margin: 6px 0 10px; }
-  .rghd { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
-  .rghd > .gclr { height: 32px; padding: 0 0 0 16px; border: 0; background: none; color: var(--accent-ink); font: inherit; font-size: 14px; cursor: pointer; }
-  .rgrow { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.1fr) minmax(0, .7fr); gap: 8px; }
-  .rgrow > * { min-width: 0; }
-  .rgrow input { width: 100%; height: 44px; min-width: 0; padding-left: 4px; padding-right: 4px; font-size: 16px; }
-  .rgrow .du { position: relative; display: block; }
-  .rgrow .du input { padding: 0 26px 0 6px; }
-  .rgrow .du > span { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 14px; color: var(--text-2); pointer-events: none; }
-  .rgres { margin-top: 10px; font-size: 14px; }
+  /* v620 異常的持續時間（使用者選 pv=dur E）：標題右邊「用起訖時間算」切換；起訖＝日期一列＋時｜分｜秒 三格 */
+  .durhd { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+  .durlk, .rgnow { height: 44px; border: 0; background: none; color: var(--accent-ink); font: inherit; font-size: 14px; cursor: pointer; }
+  .durlk { padding: 0 0 0 16px; } .rgnow { width: 100%; padding: 0; text-align: center; }
+  .rgarow { min-height: 64px; border-top: 1px solid var(--line); }
+  .rgarow > span:first-child { font-size: 13px; color: var(--text-2); }
+  .rgarow input[type=date] { width: 100%; min-width: 0; height: 44px; }
+  .durbox.rgbox { margin: 0 0 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rgres { display: flex; align-items: center; min-height: 44px; border-top: 1px solid var(--line); font-size: 14px; }
   .rgbad { color: var(--critical); }
   .fpcard textarea.lnote { min-height: 138px; }   /* v618 原本 46 的三倍（使用者指定） */
-  @media (max-width: 350px) { .rgrow input[type=time], .rgrow input[type=date] { font-size: 14px; } }
   /* v617 紀錄頁上方的貓咪頭像＋主分頁一直固定（使用者選 pv=stk A）；橫放手機時畫面太矮，不固定 */
   .recstk { position: sticky; top: calc(var(--tbh, 59px) - 1px); z-index: 9; background: var(--bg); margin: 0 -14px 14px; padding: 0 14px; }
   .recstk > .mtabs { margin-bottom: 0; }

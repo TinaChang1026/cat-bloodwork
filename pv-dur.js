@@ -92,7 +92,7 @@
       else return; draw(); });
     h.addEventListener('input', e => { e.stopPropagation(); if ('free' in e.target.dataset) { S.txt = e.target.value; const n = parse(S.txt); host.querySelector('.sum span').textContent = S.txt ? (n ? '持續 ' + txt(n) : '看不懂，請寫成像「1分12秒」') : ''; } });
   };
-  const swap = () => { const f = document.querySelector('.sheet-ov .durseg:not(.pd *)')?.closest('.lpick'); if (!f || f.style.display === 'none') return; f.style.display = 'none'; host = document.createElement('div'); host.className = 'pd'; f.after(host); wire(host); draw(); };
+  const swap = () => { const f = document.querySelector('.sheet-ov .durhd:not(.pd *)')?.closest('.lpick'); if (!f || f.style.display === 'none') return; f.style.display = 'none'; host = document.createElement('div'); host.className = 'pd'; f.after(host); wire(host); draw(); };
   new MutationObserver(swap).observe(document.body, { childList: true, subtree: true });
   open();
   async function open() {
@@ -101,6 +101,6 @@
     if (!location.hash.includes('sec=abn')) location.hash = '#/rec?sec=abn&cat=c1';
     await new Promise(r => setTimeout(r, 500));
     await openLogSheet({ catId: 'c1', type: 'symptom', preset: { tags: [I] } });
-    setTimeout(() => { const o = [...document.querySelectorAll('.sheet-ov.on')].pop(), sh = o?.querySelector('.sheet'); if (!sh) return; const cd = o.querySelector('.fpcard'); if (cd) cd.style.marginBottom = '240px'; const x = o.querySelector('#lfields .lcount') || o.querySelector('.pd') || o.querySelector('.durseg'); if (x) sh.scrollTop += x.getBoundingClientRect().top - 90; }, 500);
+    setTimeout(() => { const o = [...document.querySelectorAll('.sheet-ov.on')].pop(), sh = o?.querySelector('.sheet'); if (!sh) return; const cd = o.querySelector('.fpcard'); if (cd) cd.style.marginBottom = '240px'; const x = o.querySelector('#lfields .lcount') || o.querySelector('.pd') || o.querySelector('.durhd'); if (x) sh.scrollTop += x.getBoundingClientRect().top - 90; }, 500);
   }
 })();

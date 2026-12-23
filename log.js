@@ -394,25 +394,28 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
   };
   const histOf = k => recent.filter(x => x.catId === e.catId && x.id !== e.id && x.type === e.type && (e.type !== 'med' || isFluid(x) === isFluid(e))).map(x => String(x[k] || '').trim()).filter(Boolean);
   const fillLists = () => { ['title', 'dose'].forEach(k => { const inp = el(k); if (inp) wireHist(inp, () => histOf(k)); }); };
-  // v617 持續時間兩種填法：直接填寫（選項或 小時／分鐘／秒）｜選起訖時間（開始就是這筆紀錄的日期、時間，兩邊一起變）
-  let durMode = rgParts(e.durFrom) && rgParts(e.durTo) ? 'range' : 'direct', durPrev = '', rg = durMode === 'range' ? { a: rgParts(e.durFrom), b: rgParts(e.durTo) } : null;
-  const durSeg = () => `<div class="seg segc durseg">${[['direct', '直接填寫'], ['range', '選起訖時間']].map(([k, l]) => `<button type="button" data-dm="${k}" class="${k === durMode ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-  const durRangeHTML = lb => `<div class="field lpick"><span class="muted small lphd">${lb}</span>${durSeg()}${[['a', '開始'], ['b', '結束']].map(([k, n]) => `
-    <div class="rghd"><span class="muted small">${n}</span><button type="button" class="gclr" data-rgn="${k}" tabindex="-1">${rg[k].t ? '清除' : '現在'}</button></div>
-    <div class="rgrow"><input type="date" required data-rg="${k}d" value="${esc(rg[k].d)}" aria-label="${n}日期"><input type="time" data-rg="${k}t" value="${esc(rg[k].t)}" aria-label="${n}時間"><label class="du"><input inputmode="numeric" data-rg="${k}s" value="${esc(rg[k].s)}" aria-label="${n}秒" autocomplete="off"><span>秒</span></label></div>`).join('')}
+  // v617 持續時間兩種填法；v620 使用者選 E：平常是快選＋格子，右邊「用起訖時間算」切換。起訖時間的時、分、秒用可以直接打的格子，預設帶入紀錄的日期、時間（開始就是這筆紀錄的日期、時間，兩邊一起變）
+  const rgIn = p => { const [h = '', m = ''] = p.t.split(':'); return { d: p.d, h, m, s: p.s === '' ? '' : String(p.s).padStart(2, '0') }; };   // 存的格式 → 四格
+  const rgVal = o => ({ d: o.d, t: o.h !== '' && o.m !== '' && +o.h < 24 && +o.m < 60 ? `${o.h.padStart(2, '0')}:${o.m.padStart(2, '0')}` : '', s: +o.s < 60 ? o.s : '59' });
+  let durMode = rgParts(e.durFrom) && rgParts(e.durTo) ? 'range' : 'direct', durPrev = '', rg = durMode === 'range' ? { a: rgIn(rgParts(e.durFrom)), b: rgIn(rgParts(e.durTo)) } : null;
+  const durHead = lb => `<div class="durhd"><span class="muted small">${lb}</span><button type="button" class="durlk" data-dm="${durMode === 'range' ? 'direct' : 'range'}">${durMode === 'range' ? '改成直接填' : '用起訖時間算'}</button></div>`;
+  const durRangeHTML = lb => `<div class="field lpick">${durHead(lb)}${[['a', '開始'], ['b', '結束']].map(([k, n]) => `
+    <div class="arow rgarow"><span>${n}</span><input type="date" required data-rg="${k}d" value="${esc(rg[k].d)}" aria-label="${n}日期"><button type="button" class="rgnow" data-rgn="${k}">現在</button></div>
+    <div class="durbox rgbox">${[['h', '時'], ['m', '分'], ['s', '秒']].map(([x, u]) => `<label class="du"><input inputmode="numeric" maxlength="2" data-rg="${k}${x}" value="${esc(rg[k][x])}" aria-label="${n}${u}" autocomplete="off"><span>${u}</span></label>`).join('')}</div>`).join('')}
     <div class="rgres small" id="rgres">${rgMsg()}</div></div>`;
-  const rgSecs = () => { const a = rgDate(rg.a.d, rg.a.t, rg.a.s), b = rgDate(rg.b.d, rg.b.t, rg.b.s); return a && b ? Math.round((b - a) / 1000) : null; };
-  const rgMsg = () => { const n = rgSecs(); return n == null ? '<span class="muted">選好開始和結束，會自動算出持續時間</span>' : n > 0 ? `持續 ${secTxt(n)}` : '<span class="rgbad">結束要比開始晚</span>'; };
-  const rgUpd = () => { const m = $('#rgres', ov); if (m) m.innerHTML = rgMsg(); ['a', 'b'].forEach(k => { const b = $(`[data-rgn="${k}"]`, ov); if (b) b.textContent = rg[k].t ? '清除' : '現在'; }); };
-  const rgSet = (k, o) => { Object.assign(rg[k], o); ['d', 't', 's'].forEach(x => { const i = $(`[data-rg="${k}${x}"]`, ov); if (i && i.value !== rg[k][x]) i.value = rg[k][x]; });
-    if (k === 'a') { if (rg.a.d) el('date').value = rg.a.d; el('time').value = rg.a.t; const b = $('[data-tclr]', ov); if (b) b.textContent = rg.a.t ? '清除' : '現在'; }
+  const rgSecs = () => { const [a, b] = [rgVal(rg.a), rgVal(rg.b)].map(o => rgDate(o.d, o.t, o.s)); return a && b ? Math.round((b - a) / 1000) : null; };
+  const rgMsg = () => { const n = rgSecs(); return n == null || n === 0 ? '<span class="muted">改成實際的時間，會自動算出持續多久</span>' : n > 0 ? `持續 ${secTxt(n)}` : '<span class="rgbad">結束要比開始晚</span>'; };
+  const rgUpd = () => { const m = $('#rgres', ov); if (m) m.innerHTML = rgMsg(); };
+  const rgSet = (k, o) => { Object.assign(rg[k], o); ['d', 'h', 'm', 's'].forEach(x => { const i = $(`[data-rg="${k}${x}"]`, ov); if (i && i.value !== rg[k][x]) i.value = rg[k][x]; });
+    const t = rgVal(rg.a).t;
+    if (k === 'a') { if (rg.a.d) el('date').value = rg.a.d; if (t) { el('time').value = t; const b = $('[data-tclr]', ov); if (b) b.textContent = '清除'; } }
     rgUpd(); };
   const durTo = m => {   // 換填法時把已經填的帶過去
     if (m === durMode) return; sync();
     if (m === 'range') {
       durPrev = e.dur || '';
-      const n = durSecs(e.dur && !durOpts(e.tags).includes(e.dur) ? e.dur : ''), a = { d: e.date || today(), t: e.time || '', s: '' }, st = rgDate(a.d, a.t, 0);
-      rg = { a, b: n && st ? rgOf(new Date(+st + n * 1000)) : { d: a.d, t: '', s: '' } };
+      const n = durSecs(e.dur && !durOpts(e.tags).includes(e.dur) ? e.dur : ''), a = { d: e.date || today(), t: e.time || '', s: '0' }, st = rgDate(a.d, a.t, 0);
+      rg = { a: rgIn(a), b: rgIn(n && st ? rgOf(new Date(+st + n * 1000)) : a) };
     } else { const n = rgSecs(); e.dur = n > 0 ? secTxt(n) : durPrev; rg = null; }
     durMode = m; drawFields();
   };
@@ -451,7 +454,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
           // 舊資料自己打的文字（例如「半天」）分不成數字時，方框空白、下面寫原本的內容；沒改就照原本存
           const old = cus && !Object.keys(pv).length ? cus : '';
           if (durMode === 'range') { h += durRangeHTML(d.d); continue; }
-          h += `<div class="field lpick"><span class="muted small lphd">${d.d}</span>${durSeg()}<div class="chips">${os.map(o => `<button type="button" class="chipbtn emchip ${e.dur === o ? 'on' : ''}" data-pk="dur" data-pv="${esc(o)}" data-emi="du">${esc(o)}</button>`).join('')}${emAddChip('du')}</div>
+          h += `<div class="field lpick">${durHead(d.d)}<div class="chips">${os.map(o => `<button type="button" class="chipbtn emchip ${e.dur === o ? 'on' : ''}" data-pk="dur" data-pv="${esc(o)}" data-emi="du">${esc(o)}</button>`).join('')}${emAddChip('du')}</div>
             <input type="hidden" name="durx" class="durx" value="${esc(cus)}"><div class="durbox" style="grid-template-columns:repeat(${Math.min(4, us.length)},minmax(0,1fr))">${us.map(u => `<label class="du"><input inputmode="numeric" data-du="${u}" value="${esc(pv[u] || '')}" aria-label="${u}" autocomplete="off"><span>${u}</span></label>`).join('')}</div>
             ${old ? `<div class="muted small durold">原本填的：${esc(old)}</div>` : ''}</div>`; }
         else if (d.t) h += `<label class="field" style="margin-top:10px"><span>${d.t}</span><input name="${k}" value="${esc(e[k] || '')}" placeholder="${d.ph}" autocomplete="off"></label>`;
@@ -516,17 +519,23 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
   const onRg = ev => {
     if (!rg) return;
     const t = ev.target;
-    if (t.name === 'date' || t.name === 'time') { const same = rg.b.d === rg.a.d; rgSet('a', { d: el('date').value || rg.a.d, t: el('time').value }); if (same && t.name === 'date' && !rg.b.t) rgSet('b', { d: rg.a.d }); return; }
+    if (t.name === 'date' || t.name === 'time') {   // 改上面的日期、時間：結束還沒改過（和開始一樣）就一起變；同一天的換日期也一起換
+      const eq = ['d', 'h', 'm', 's'].every(x => rg.a[x] === rg.b[x]), sd = rg.a.d === rg.b.d, [h = '', m = ''] = el('time').value.split(':'), d = el('date').value || rg.a.d;
+      rgSet('a', { d, h, m }); if (eq) rgSet('b', { d, h, m }); else if (sd) rgSet('b', { d }); return;
+    }
     const k = t.dataset?.rg; if (!k) return;
-    let v = t.value; if (k[1] === 's') { v = v.replace(/\D/g, '').slice(0, 2); if (+v > 59) v = '59'; if (v !== t.value) t.value = v; }
-    const same = rg.b.d === rg.a.d;
-    rgSet(k[0], { [k[1]]: k[1] === 't' ? v.slice(0, 5) : v });
-    if (k === 'ad' && same && !rg.b.t && v) rgSet('b', { d: v });
+    let v = t.value;
+    if (k[1] === 'd') { if (!v) return; const sd = rg.a.d === rg.b.d; rgSet(k[0], { d: v }); if (k === 'ad' && sd) rgSet('b', { d: v }); return; }
+    v = v.replace(/\D/g, '').slice(0, 2); if (v && +v > (k[1] === 'h' ? 23 : 59)) v = k[1] === 'h' ? '23' : '59';
+    if (ev.type === 'change') v = k[1] === 's' ? (v || '0').padStart(2, '0') : v && v.padStart(2, '0');
+    if (v !== t.value) t.value = v;
+    rgSet(k[0], { [k[1]]: v });
   };
   ov.addEventListener('input', onRg); ov.addEventListener('change', onRg);
+  ov.addEventListener('focusin', ev => { const t = ev.target; if (t.matches?.('.rgbox input')) setTimeout(() => t.select(), 0); });   // 點進去就全選，直接打新的數字
   // v507 持續時間方框：只留數字，組成「2分鐘30秒」放進 durx；有填就取消上面的快選
   ov.addEventListener('input', ev => {
-    const i = ev.target.closest('.durbox input'); if (!i) return;
+    const i = ev.target.closest('.durbox:not(.rgbox) input'); if (!i) return;
     i.value = i.value.replace(/[^\d.]/g, '');
     const v = durCompose(i.closest('.durbox'));
     if (el('durx')) el('durx').value = v || ($('.durold', ov) ? el('durx').value : '');
@@ -553,7 +562,7 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     }
     const dm = ev.target.closest('[data-dm]'), rn = ev.target.closest('[data-rgn]');
     if (dm) { durTo(dm.dataset.dm); return; }
-    if (rn && rg) { const k = rn.dataset.rgn; rgSet(k, rg[k].t ? { t: '', s: '' } : rgOf(new Date())); return; }
+    if (rn && rg) { const k = rn.dataset.rgn; rgSet(k, rgIn(rgOf(new Date()))); return; }
     if (a === 'durunits') { sync(); return openDurUnits(() => drawFields(), e.tags); }
     if (a === 'optedit') {   // v319 編輯這一組標籤
       const g = ev.target.closest('[data-g]').dataset.g, lb = ev.target.closest('.lphd').firstChild.textContent.replace(/（.*?）/g, '');
@@ -657,9 +666,8 @@ async function openLogSheet({ catId, type = 'diet', date, existing, preset, inst
     // v617 起訖時間：兩邊都有填才存；只填一邊就當沒選，結束比開始早不能存
     Reflect.deleteProperty(e, 'durFrom'); Reflect.deleteProperty(e, 'durTo');
     if (rg && symK.includes('dur')) { const n = rgSecs();
-      if (n != null && n <= 0) return toast('結束要比開始晚');
-      if (n == null && rg.b.t) return toast('請選開始時間');
-      if (n) { e.durFrom = rgStr(rg.a); e.durTo = rgStr(rg.b); symK.push('durFrom', 'durTo'); } }
+      if (n != null && n < 0) return toast('結束要比開始晚');   // 一樣（還沒改）或沒填完就當沒選
+      if (n) { e.durFrom = rgStr(rgVal(rg.a)); e.durTo = rgStr(rgVal(rg.b)); symK.push('durFrom', 'durTo'); } }
     if (e.type === 'symptom' && !symK.includes('temp')) Reflect.deleteProperty(e, 'temp');
     const keep = new Set([...symK, ...(c?.picks || []).filter(p => !p.only || isFluid(e)).map(p => p.k), ...(c?.count ? ['count'] : []), ...(e.type === 'deworm' && (dwRoutes().includes(e.route) || DW_ROUTES.includes(e.route)) ? ['route'] : [])]);
     LOG_EXTRA.forEach(k => { if (!keep.has(k) || e[k] == null || e[k] === '') Reflect.deleteProperty(e, k); });
