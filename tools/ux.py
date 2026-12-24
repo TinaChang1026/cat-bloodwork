@@ -44,4 +44,12 @@ with sync_playwright() as p:
     # 手指放在卡片上可以捲動
     for h, s in (('#/rec?sec=daily&cat=c1', '.lrow'), ('#/rec?cat=c1', '.catstrip')):
         go(h); ev("scrollTo(0,0)"); r = ev("s=>{const b=document.querySelector(s).getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]}", s); pg.mouse.move(*r); pg.mouse.wheel(0, 200); time.sleep(.4); ok('在 ' + s + ' 上可以捲動', ev("scrollY") > 0)
+    # v622 紀錄頁上方固定的部分：捲動前後位置要完全一樣（原本一捲就先往上跳 15px）
+    for sec in ('all', 'daily', 'abn', 'visits', 'docs', 'charts', 'weight'):
+        go('#/rec?cat=c1' + ('' if sec == 'all' else '&sec=' + sec)); ev("()=>{const r=document.querySelector('.recstk'),d=document.createElement('div');d.style.height='1200px';r.parentElement.append(d)}")
+        P = "()=>[...document.querySelectorAll('.recstk .avatar,.recstk .mtabs a,.recstk .mtabs button')].map(e=>Math.round(e.getBoundingClientRect().top*10)/10)"
+        a = None; mv = []
+        for y in (0, 3, 10, 40, 300, 9999, 0):
+            ev("y=>scrollTo(0,y)", y); time.sleep(.12); n = ev(P); a = a or n; mv.append(max(abs(i - j) for i, j in zip(a, n)))
+        ok('紀錄頁上方不會動 ' + sec, max(mv) < .6, mv)
     ok('沒有程式錯誤', not E, E); print('TOTAL', len(bad)); b.close()

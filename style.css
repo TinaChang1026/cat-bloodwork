@@ -4128,7 +4128,8 @@ html { scroll-padding-bottom: 90px; }
   .rgbad { color: var(--critical); }
   .fpcard textarea.lnote { min-height: 138px; }   /* v618 原本 46 的三倍（使用者指定） */
   /* v617 紀錄頁上方的貓咪頭像＋主分頁一直固定（使用者選 pv=stk A）；橫放手機時畫面太矮，不固定 */
-  .recstk { position: sticky; top: calc(var(--tbh, 59px) - 1px); z-index: 9; background: var(--bg); margin: 0 -14px 14px; padding: 0 14px; }
+  /* v622 上面 14px 的留白包進來，一開始的位置＝固定的位置，捲動時完全不動（原本會先往上跳 15px） */
+  .recstk { position: sticky; top: calc(var(--tbh, 59px) - 1px); z-index: 9; background: var(--bg); margin: -15px -14px 14px; padding: 15px 14px 0; }
   .recstk > .mtabs { margin-bottom: 0; }
-  @media (max-height: 480px) { .recstk { position: static; } }
+  @media (max-height: 480px) { .recstk { position: static; margin-top: 0; padding-top: 0; } }
 }
