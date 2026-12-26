@@ -3,7 +3,7 @@ import os, sys, time
 from playwright.sync_api import sync_playwright
 BASE = os.environ.get('BASE', 'http://localhost:8765'); W = int(os.environ.get('W', 390)); bad = []
 A = next((x for x in sys.argv[1:] if x in '123'), '')
-FORMS = (('看診', '#/event/v1/edit', '#f textarea[name=note]'), ('貓咪', '#/cat/c1/edit', '#f textarea[name=note]'), ('新增用品', '#/supply/new', '#f input[name=sup_item]'), ('新增提醒', '#/supply/new?t=care', '#f input[name=care_nm]'), ('文件', '#/doc/new', '#docf input[name=doc_ttl]'), ('新增報告', '#/report/new?cat=c1&date=2026-11-06', '.rform .irow .val'))
+FORMS = (('看診', '#/event/v1/edit', '#f textarea[name=note]'), ('貓咪', '#/cat/c1/edit', '#f textarea[name=note]'), ('新增用品', '#/supply/new', '#f input[name=sup_item]'), ('新增提醒', '#/supply/new?t=care', '#f input[name=care_nm]'), ('編輯報告', '#/report/r1/edit', '.rform input[name=title]'), ('文件', '#/doc/new', '#docf input[name=doc_ttl]'), ('新增報告', '#/report/new?cat=c1&date=2026-11-06', '.rform .irow .val'))
 def ok(n, v, got=''):
     print('OK ' if v else 'BAD', n, '' if v else got)
     if not v: bad.append(n)
@@ -46,11 +46,16 @@ with sync_playwright() as p:
         go('#/'); t = ev("document.querySelector('#app').innerText"); ok('首頁寫今天到期', '項今天到期' in t, t[:200])
     man = lambda nm: nm == '新增報告' and (ev("()=>[...document.querySelectorAll('#f button')].find(x=>x.textContent.trim()==='手動輸入').click()"), time.sleep(.8))
     if A != '1':
-        for nm, h, fld in FORMS[(0 if A in ('', '2') else 4):(4 if A == '2' else 9)]:
+        for nm, h, fld in FORMS[(0 if A in ('', '2') else 4):(4 if A == '2' else 10)]:
             for btn in ('[data-cancel]',) if nm == '新增報告' else ('#back', '[data-cancel]'):   # 新增報告第二步的返回是回上一步
                 go('#/rec?cat=c1'); go(h); u = ev('location.hash'); man(nm)
                 if not pg.locator(fld).count(): ok(nm + ' 找得到欄位', False, u); continue
                 pg.locator(fld).first.click(); real('#doccancel' if nm == '文件' and btn != '#back' else btn); ok(nm + btn + ' 沒改就直接離開', ev('location.hash') != u and ttl() != LV, ev('location.hash')); clr()
                 go(h); man(nm); pg.locator(fld).first.fill('8.8' if nm == '新增報告' else '測試內容'); btn = '#doccancel' if nm == '文件' and btn != '#back' else btn; real(btn); q = ttl() == LV; ok(nm + btn + ' 改過離開先問', q)
                 if q: real('.choice [data-k=drop]'); time.sleep(.6); ok(nm + btn + ' 不儲存就離開', ev('location.hash') != u)
+            go('#/rec?cat=c1'); go(h); man(nm); pg.locator(fld).first.fill('9.1' if nm == '新增報告' else '儲存測試'); real('#doccancel' if nm == '文件' else '[data-cancel]')
+            if ttl() == LV: real('.choice [data-k=save]'); time.sleep(.6)
+            for _ in range(2):   # 重複、日期之類的確認一律按同意
+                if ev("()=>!!%s" % T): ev("()=>%s.querySelector('.btn.primary,[data-k=new]')?.click()" % T); time.sleep(.7)
+            ok(nm + ' 選儲存會存好並離開', ev('location.hash') != u, ev("()=>location.hash+(document.querySelector('.toast')?.innerText||'')")); clr()
     ok('沒有程式錯誤', not E, E); print('TOTAL', len(bad)); b.close()

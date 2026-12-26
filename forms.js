@@ -317,8 +317,8 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
       { k: 'keep', label: '儲存看診', sub: '看診和檢查報告都留著', cls: 'primary' },
       { k: 'drop', label: '全部捨棄', sub: '看診和檢查報告一起刪除（30 天內可在「最近刪除」還原）' }]) : formChanged($('#f')) || e.clinic || e.vet || e.note || e.title || e.cost != null || e.nextVisit ? await askLeave() : 'drop';
     if (!k) return;
-    if (k === 'save') return $('.savebar .primary', $('#f')).click();   // v624 還沒有報告、但填過內容
-    if (k === 'keep' && formChanged($('#f'))) return $('.savebar .primary', $('#f')).click();   // v624 又改過的內容也要存
+    if (k === 'save') return $('.sbbtns .primary', $('#f')).click();   // v624 還沒有報告、但填過內容
+    if (k === 'keep' && formChanged($('#f'))) return $('.sbbtns .primary', $('#f')).click();   // v624 又改過的內容也要存
     if (k === 'drop') {
       const kids = (await dbByIdx('events', 'catId', e.catId)).filter(x => x.visitId === e.id && ['weight', 'temp', 'bp'].includes(x.type));
       for (const x of kids) await deleteEvent(x.id, { purge: !reps.length, noAsk: true });

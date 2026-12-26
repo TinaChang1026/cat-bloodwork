@@ -1944,7 +1944,7 @@ function pageLeaveAsk() {
   const f = $('#f');
   if (!f || f._ownLeave || f._leaveOK || !formChanged(f)) return false;
   askLeave().then(k => {
-    if (k === 'save') $('.savebar .primary', f)?.click();
+    if (k === 'save') { const b = $('.sbbtns .primary', f); if (b && b.disabled) toast($('#savehint')?.textContent || '還有必填的內容沒填'); else b?.click(); }
     if (k === 'drop') { f._leaveOK = true; window._formDirty = false; $('#back')?.click(); }
   });
   return true;
