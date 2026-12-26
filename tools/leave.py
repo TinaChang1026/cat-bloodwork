@@ -42,7 +42,7 @@ with sync_playwright() as p:
             pg.locator('#symq').fill(w); time.sleep(.1); t = ev("document.querySelector('#symhit').innerText"); ok('口語搜尋 ' + w, want in t, t[:80])
         ok('口語表的項目都存在', ev("typeof SYM_SAY!=='undefined'&&Object.keys(SYM_SAY).every(k=>SYM_BASE.some(([,l])=>l.includes(k)))")); clr()
         ok('便便型態順序', ev("LOG_CFG.stool.tags.join()") == '正常,軟便,水便,帶血,黏液,乾硬,便秘,有毛球')
-        ev("dbPut('supplies',{id:'zz1',name:'測試今天',cat:'other',mode:'cycle',care:true,cycleDays:7,lastDone:addDays(today(),-7),unit:''})"); go('#/supplies?tab=care'); t = ev("()=>document.querySelector('.crow[data-id=zz1]')?.innerText||'沒有'"); ok('提醒頁寫今天', '今天' in t and '剩餘' not in t, t)
+        ev("dbPut('supplies',{id:'zz1',name:'測試今天',cat:'other',mode:'cycle',care:true,cycleDays:7,lastDone:addDays(today(),-7),unit:''})"); go('#/supplies?tab=care'); t = ev("()=>document.querySelector('.crow[data-id=zz1]')?.innerText||'沒有'"); ok('提醒頁今天到期寫剩餘 0 天', '剩餘' in t and '0天' in t.replace('\n', '').replace(' ', ''), t)
         go('#/'); t = ev("document.querySelector('#app').innerText"); ok('首頁寫今天到期', '項今天到期' in t, t[:200])
     man = lambda nm: nm == '新增報告' and (ev("()=>[...document.querySelectorAll('#f button')].find(x=>x.textContent.trim()==='手動輸入').click()"), time.sleep(.8))
     if A != '1':
