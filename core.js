@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v623';
+const APP_VER = 'v624';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -1770,6 +1770,7 @@ async function openImageEditor(blob) {
     if (go) {
       s.app.style.transform = `translateX(${innerWidth}px)`;
       setTimeout(() => { s.app.style.transition = 'none'; s.app.style.transform = ''; s.app.style.opacity = ''; const bk = $('#back');
+        if (pageLeaveAsk()) return;   // v624
         // v451 返回鍵被頁面接手時（有未儲存修改的設定、日常紀錄類型、報告編輯）照返回鍵的處理，會先問要不要放棄
         if (bk.onclick) return bk.onclick({ preventDefault() {}, stopPropagation() {} });
         window._goBack = bk.getAttribute('href') || bk.dataset.lkh || '#/'; location.hash = window._goBack; }, 180);
@@ -1925,6 +1926,32 @@ function openDatePicker(inp) {
 })();
 
 // v482 左上角返回：記下要去的網址，換頁時當成「返回」處理（見 hashchange）
+/* ---------- v624 填到一半離開：先問要不要儲存（使用者同意） ----------
+   比「第一次碰到表單之前」和「現在」的內容：打字、選項、加減、照片都算；改了又改回來不算。搜尋格、上方換貓咪和分頁不算。 */
+function formSnap(f) {
+  const v = $$('input, select, textarea', f).filter(i => i.id !== 'symq' && i.type !== 'file' && !i.closest('[hidden] .tagadd')).map(i => i.type === 'checkbox' || i.type === 'radio' ? (i.checked ? '✓' + (i.name || i.className) : '') : i.value.trim());
+  const c = $$('.on', f).filter(x => x.matches('button, a') && !x.closest('.sheetcats, .toiseg, .ltabs, [data-wu], .wunits, .chart')).map(x => x.textContent.trim());
+  const n = $$('.step b, .stepper b, #lcnt, #sxcnt', f).map(x => x.textContent.trim());
+  return [...v, ...c, ...n, $$('.photos img, .photos video, .photos .ph:not(.addm)', f).length, f._extra ? f._extra() : ''].map(String).filter(x => x && x !== '0').join('\n');
+}
+['pointerdown', 'touchstart', 'mousedown', 'keydown', 'focusin', 'click'].forEach(t => document.addEventListener(t, e => {
+  const f = e.target.closest && e.target.closest('form'); if (f && f._snap == null) f._snap = formSnap(f);
+}, { capture: true, passive: true }));
+const formChanged = f => !!f && f._snap != null && formSnap(f) !== f._snap;
+const askLeave = () => askChoice('內容還沒儲存', '', [{ k: 'save', label: '儲存', cls: 'primary' }, { k: 'drop', label: '不儲存，直接離開' }]);
+// 整頁表單（看診、用品、貓咪資料…）的「取消」、左上角返回、左邊緣滑動；回傳 true＝這裡接手
+function pageLeaveAsk() {
+  const f = $('#f');
+  if (!f || f._ownLeave || f._leaveOK || !formChanged(f)) return false;
+  askLeave().then(k => {
+    if (k === 'save') $('.savebar .primary', f)?.click();
+    if (k === 'drop') { f._leaveOK = true; window._formDirty = false; $('#back')?.click(); }
+  });
+  return true;
+}
+document.addEventListener('click', ev => {
+  if (ev.target.closest && ev.target.closest('#back, [data-cancel]') && pageLeaveAsk()) { ev.preventDefault(); ev.stopImmediatePropagation(); }
+}, true);
 document.addEventListener('click', ev => {
   const b = ev.target.closest && ev.target.closest('#back');
   if (b && !b.hidden) window._goBack = b.getAttribute('href') || b.dataset.lkh || null;

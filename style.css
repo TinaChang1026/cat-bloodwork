@@ -4132,4 +4132,6 @@ html { scroll-padding-bottom: 90px; }
   .recstk { position: sticky; top: calc(var(--tbh, 59px) - 1px); z-index: 9; background: var(--bg); margin: -15px -14px 14px; padding: 15px 14px 0; }
   .recstk > .mtabs { margin-bottom: 0; }
   @media (max-height: 480px) { .recstk { position: static; margin-top: 0; padding-top: 0; } }
+/* v624 提醒頁：今天到期 */
+.caregrp .crdays b.tdy { font-size: 18px; line-height: 28px; }
 }

@@ -176,7 +176,10 @@ async function openWeightSheet(catId, existing, stay = false, { date, instant, t
   hint();
   ov.addEventListener('click', async e => {
     const a = e.target.closest('[data-a]')?.dataset.a, cb = e.target.closest('[data-cat]');
-    if (e.target === ov || a === 'cancel') return close();
+    if (e.target === ov || a === 'cancel') {   // v624
+      if (formChanged(f)) { const k = await askLeave(); if (!k) return; if (k === 'save') return $('.cbar .primary', f).click(); }
+      return close();
+    }
     const tb = e.target.closest('[data-t]');
     if (tb && tb.dataset.t !== 'weight') {   // v314 換到其他類型：開同樣格式的紀錄面板
       const ty = tb.dataset.t, d = f.elements.date.value, x = $('.ltabs', ov).scrollLeft;

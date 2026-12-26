@@ -38,9 +38,9 @@ async function viewHome(q = new URLSearchParams()) {
   const al = await supplyAlerts();
   // v486 庫存與定期事項分成兩張卡（使用者選 A），標題「庫存」「提醒」，各自連到自己的頁面
   const isC = x => !x.catLow && !!isCare(x);
-  const sb = al.bad.filter(x => !isC(x)).length, sw = al.warn.filter(x => !isC(x)).length, cb = al.bad.filter(isC).length, cw = al.warn.filter(isC).length;
+  const sb = al.bad.filter(x => !isC(x)).length, sw = al.warn.filter(x => !isC(x)).length, cb = al.bad.filter(isC).length, cw0 = al.warn.filter(isC), cd = cw0.filter(x => !careToday(x) && nextCycle(x) === today()).length, cw = cw0.length - cd;   // v624 今天到期另外算
   const alertCard = (sb || sw ? acard('#/supplies', 'box', '庫存', [sb ? `${sb} 項過期或開封太久` : '', sw ? `${sw} 項快過期或該補貨` : ''].filter(Boolean).join('、')) : '')
-    + (cb || cw ? acard('#/supplies?tab=care', 'cycle', '提醒', [cb ? `${cb} 項已到期` : '', cw ? `${cw} 項快到期` : ''].filter(Boolean).join('、')) : '');
+    + (cb || cd || cw ? acard('#/supplies?tab=care', 'cycle', '提醒', [cb ? `${cb} 項已到期` : '', cd ? `${cd} 項今天到期` : '', cw ? `${cw} 項快到期` : ''].filter(Boolean).join('、')) : '');
   // 列表下方：編輯資料／完成；新增貓咪改成右下角的藍色浮動按鈕（和「新增報告」一樣）
   const srch = !editing && cats.length ? `<a class="srentry" href="#/search">${ic('search', 'ic-s')}<span>搜尋</span></a>` : '';   // v332 全 app 搜尋入口
   const top = editing ? '' : await draftBannerHTML() + dbxCard + alertCard;

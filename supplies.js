@@ -743,7 +743,7 @@ function careRow(s) {
     const nx = nextCycle(s), d = nx ? daysBetween(today(), nx) : null, cyc = +s.cycleDays || 0;
     lv = d == null ? '' : d < 0 ? 'bad' : d <= 3 ? 'warn' : '';
     sub = [`每 ${fmtNum(s.cycleDays)} 天`, nx && cv.next ? `下次 ${careMD(nx)}` : '', s.endDate ? `到 ${careMD(s.endDate)}` : ''].filter(Boolean).join(' · ');
-    if (d != null) right = d < 0 ? `<small>超過</small><b>${-d}<em>天</em></b>` : `<small>剩餘</small><b>${d}<em>天</em></b>`;
+    if (d != null) right = d < 0 ? `<small>超過</small><b>${-d}<em>天</em></b>` : d === 0 ? '<small>到期</small><b class="tdy">今天</b>' : `<small>剩餘</small><b>${d}<em>天</em></b>`;   // v624 今天到期不寫「剩餘 0 天」
     if (cyc) pct = Math.min(100, Math.max(0, daysBetween(s.lastDone || s.date || today(), today())) / cyc * 100);
     if (cv.last && s.lastDone) last = `上次 ${sDate(s.lastDone)}${s.lastUsed ? ` · 用了 ${esc(s.lastUsed.name)} ${fmtNum(s.lastUsed.qty)}${s.lastUsed.unit ? ' ' + esc(s.lastUsed.unit) : ''}` : ''}`;
     btn = `<button type="button" class="cdbtn ${lv ? 'due' : ''}" data-act="done">已完成</button>`;

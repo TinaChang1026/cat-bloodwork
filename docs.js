@@ -99,9 +99,10 @@ async function viewDocForm(id, q) {
   const leave = () => { window._formDirty = false; location.hash = viewURL ? backTo(viewURL) : backTo(listURL); };
   const gone = () => { window._formDirty = false; location.hash = backTo(listURL, `/doc/${id}`); };
   $('#doccancel').onclick = async () => {
-    if ((dirty || media.added.length || media.removed.size || media.reordered) && !await askConfirm('放棄這次的修改？', { ok: '放棄修改', cancel: '取消', danger: true })) return;
+    if ((dirty || media.added.length || media.removed.size || media.reordered)) { const k = await askLeave(); if (!k) return; if (k === 'save') return $('#docsave').click(); }   // v624
     leave();
   };
+  { const bk = $('#back'); if (bk) bk.onclick = e => { e.preventDefault(); e.stopPropagation(); $('#doccancel').click(); }; }   // v624 左上角返回、左邊緣滑動也會先問（原本直接離開）
   $('#docsave').onclick = async () => {
     const title = el('doc_ttl').value.trim();
     if (!title) { el('doc_ttl').focus(); return toast('請填文件名稱'); }

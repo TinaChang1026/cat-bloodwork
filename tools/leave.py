@@ -1,0 +1,56 @@
+# v624 填到一半離開先問要不要儲存、口語搜尋、今天到期（python3 tools/leave.py [dark] [1|2|3]，W=320 可用；1＝面板與文字、2 和 3＝整頁表單，不寫就全部）
+import os, sys, time
+from playwright.sync_api import sync_playwright
+BASE = os.environ.get('BASE', 'http://localhost:8765'); W = int(os.environ.get('W', 390)); bad = []
+A = next((x for x in sys.argv[1:] if x in '123'), '')
+FORMS = (('看診', '#/event/v1/edit', '#f textarea[name=note]'), ('貓咪', '#/cat/c1/edit', '#f textarea[name=note]'), ('新增用品', '#/supply/new', '#f input[name=sup_item]'), ('新增提醒', '#/supply/new?t=care', '#f input[name=care_nm]'), ('文件', '#/doc/new', '#docf input[name=doc_ttl]'), ('新增報告', '#/report/new?cat=c1&date=2026-11-06', '.rform .irow .val'))
+def ok(n, v, got=''):
+    print('OK ' if v else 'BAD', n, '' if v else got)
+    if not v: bad.append(n)
+T = "[...document.querySelectorAll('.sheet-ov.on')].pop()"
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+    c = b.new_context(viewport={'width': W, 'height': 760}, has_touch=True, service_workers='block', locale='zh-TW', timezone_id='Asia/Taipei', color_scheme='dark' if 'dark' in sys.argv else 'light')
+    pg = c.new_page(); pg.set_default_timeout(5000); E = []; pg.on('pageerror', lambda e: E.append(str(e)[:160])); pg.on('dialog', lambda d: d.accept())
+    pg.goto(BASE + '/demo.html'); pg.wait_for_selector('#app .card'); time.sleep(2); ev = pg.evaluate
+    clr = lambda: ev("document.querySelectorAll('.sheet-ov').forEach(x=>x.remove());document.body.classList.remove('noscroll')")
+    def go(h): clr(); ev("h=>{location.hash=h}", h); time.sleep(1)
+    def wait(): pg.wait_for_selector('.sheet-ov.on'); time.sleep(.35)
+    clk = lambda s: (ev("s=>{%s.querySelector(s).click()}" % T, s), time.sleep(.25))
+    ids = lambda: ev("dbAll('events').then(a=>a.map(x=>x.id))")
+    new = lambda i: ev("i=>dbAll('events').then(a=>a.filter(x=>!i.includes(x.id)).map(x=>x.type+':'+(x.tags||[]).join('')+(x.count||'')).sort().join())", i)
+    # v624 填到一半離開先問、口語搜尋、便便順序、今天到期
+    ttl = lambda: ev("()=>%s?.querySelector('h2')?.textContent||''" % T); real = lambda s: (ev('document.activeElement.blur()'), time.sleep(.3), pg.locator(s).last.click(), time.sleep(.6)); LV = '內容還沒儲存'
+    if A in ('', '1'):
+        for nm, js, touch in (('便便', "openLogSheet({catId:'c1',type:'stool',date:'2026-11-03'})", '[data-tag=軟便]'), ('尿塊', "openLogSheet({catId:'c1',type:'urine',date:'2026-11-04'})", '[data-cnt="1"]'), ('上廁所另一邊', "openLogSheet({catId:'c1',type:'toilet',date:'2026-11-05'})", '[data-tag=軟便]')):
+            i = ids(); ev(js); wait(); real('.sheet-ov.on .fpback'); ok(nm + ' 沒填就直接離開', ttl() != LV); time.sleep(.4); clr()
+            ev(js); wait(); real('.sheet-ov.on ' + touch)
+            if nm == '上廁所另一邊': real('.sheet-ov.on [data-toi=urine]')
+            real('.sheet-ov.on .fpback'); q = ttl() == LV; ok(nm + ' 填過離開先問', q)
+            if q:
+                real('.choice [data-k=""]'); ok(nm + ' 取消留在原畫面', ev("()=>!!%s.querySelector('.fpback')" % T)); real('.sheet-ov.on .fpback'); real('.choice [data-k=save]'); time.sleep(.8); ok(nm + ' 選儲存有存到', len(ids()) == len(i) + 1)
+            clr()
+        i = ids(); ev("openWeightSheet('c1',null,true,{})"); wait(); time.sleep(.5); real('.sheet-ov.on .cbar [data-a=cancel]'); ok('體重 沒填就直接離開', ttl() != LV); time.sleep(.4); clr()
+        ev("openWeightSheet('c1',null,true,{})"); wait(); time.sleep(.5); pg.keyboard.type('4.6'); real('.sheet-ov.on .cbar [data-a=cancel]'); q = ttl() == LV; ok('體重 填過離開先問', q)
+        if q: real('.choice [data-k=drop]'); ok('體重 不儲存就沒有存', len(ids()) == len(i) and not ev("()=>!!document.querySelector('.sheet-ov.on')"))
+        clr()
+        go('#/cat/c1/edit'); pg.locator('#f textarea[name=note]').first.fill('有存到'); real('#back')
+        if ttl() == LV: real('.choice [data-k=save]'); time.sleep(.8)
+        ok('貓咪 選儲存有存到', ev("dbGet('cats','c1').then(c=>c.note)") == '有存到')
+        ev("openLogSheet({catId:'c2',type:'symptom'})"); wait()
+        for w, want in (('不吃', '不進食'), ('拉肚子', '水便'), ('腹瀉', '軟便'), ('發燒', '體溫異常'), ('沒精神', '精神不佳'), ('喘', '呼吸急促'), ('後腳', '後肢無力'), ('貓咪不吃東西', '不進食'), ('嘔', '嘔吐')):
+            pg.locator('#symq').fill(w); time.sleep(.1); t = ev("document.querySelector('#symhit').innerText"); ok('口語搜尋 ' + w, want in t, t[:80])
+        ok('口語表的項目都存在', ev("typeof SYM_SAY!=='undefined'&&Object.keys(SYM_SAY).every(k=>SYM_BASE.some(([,l])=>l.includes(k)))")); clr()
+        ok('便便型態順序', ev("LOG_CFG.stool.tags.join()") == '正常,軟便,水便,帶血,黏液,乾硬,便秘,有毛球')
+        ev("dbPut('supplies',{id:'zz1',name:'測試今天',cat:'other',mode:'cycle',care:true,cycleDays:7,lastDone:addDays(today(),-7),unit:''})"); go('#/supplies?tab=care'); t = ev("()=>document.querySelector('.crow[data-id=zz1]')?.innerText||'沒有'"); ok('提醒頁寫今天', '今天' in t and '剩餘' not in t, t)
+        go('#/'); t = ev("document.querySelector('#app').innerText"); ok('首頁寫今天到期', '項今天到期' in t, t[:200])
+    man = lambda nm: nm == '新增報告' and (ev("()=>[...document.querySelectorAll('#f button')].find(x=>x.textContent.trim()==='手動輸入').click()"), time.sleep(.8))
+    if A != '1':
+        for nm, h, fld in FORMS[(0 if A in ('', '2') else 4):(4 if A == '2' else 9)]:
+            for btn in ('[data-cancel]',) if nm == '新增報告' else ('#back', '[data-cancel]'):   # 新增報告第二步的返回是回上一步
+                go('#/rec?cat=c1'); go(h); u = ev('location.hash'); man(nm)
+                if not pg.locator(fld).count(): ok(nm + ' 找得到欄位', False, u); continue
+                pg.locator(fld).first.click(); real('#doccancel' if nm == '文件' and btn != '#back' else btn); ok(nm + btn + ' 沒改就直接離開', ev('location.hash') != u and ttl() != LV, ev('location.hash')); clr()
+                go(h); man(nm); pg.locator(fld).first.fill('8.8' if nm == '新增報告' else '測試內容'); btn = '#doccancel' if nm == '文件' and btn != '#back' else btn; real(btn); q = ttl() == LV; ok(nm + btn + ' 改過離開先問', q)
+                if q: real('.choice [data-k=drop]'); time.sleep(.6); ok(nm + btn + ' 不儲存就離開', ev('location.hash') != u)
+    ok('沒有程式錯誤', not E, E); print('TOTAL', len(bad)); b.close()

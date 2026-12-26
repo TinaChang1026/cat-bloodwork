@@ -307,6 +307,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     location.hash = dup === 'new' ? backTo(id ? `#/event/${e.id}` : catURL(e.catId, { tab: 'calendar', day: e.date })) : backTo(catURL(e.catId, { tab: 'calendar', day: e.date }), id);
   };
   guardSubmit($('#f'));   // v588 連按兩次儲存只存一次
+  if (autoNew) $('#f')._ownLeave = true;
   if (autoNew) $('#back').onclick = async ev => {   // v599 取消／返回／左邊緣滑動都會走這裡
     ev.preventDefault?.(); ev.stopPropagation?.();
     const href = $('#back').getAttribute('href') || $('#back').dataset.lkh || '#/';
@@ -314,8 +315,10 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     // v600 報告不能自己存在（使用者：看診紀錄裡面包含報告）：已經存了報告時，只能整筆留著或整筆捨棄
     const k = reps.length ? await askChoice(`這次看診已經有 ${reps.length} 份檢查報告`, '檢查報告要放在看診紀錄裡，不能單獨留著。', [
       { k: 'keep', label: '儲存看診', sub: '看診和檢查報告都留著', cls: 'primary' },
-      { k: 'drop', label: '全部捨棄', sub: '看診和檢查報告一起刪除（30 天內可在「最近刪除」還原）' }]) : 'drop';
+      { k: 'drop', label: '全部捨棄', sub: '看診和檢查報告一起刪除（30 天內可在「最近刪除」還原）' }]) : formChanged($('#f')) || e.clinic || e.vet || e.note || e.title || e.cost != null || e.nextVisit ? await askLeave() : 'drop';
     if (!k) return;
+    if (k === 'save') return $('.savebar .primary', $('#f')).click();   // v624 還沒有報告、但填過內容
+    if (k === 'keep' && formChanged($('#f'))) return $('.savebar .primary', $('#f')).click();   // v624 又改過的內容也要存
     if (k === 'drop') {
       const kids = (await dbByIdx('events', 'catId', e.catId)).filter(x => x.visitId === e.id && ['weight', 'temp', 'bp'].includes(x.type));
       for (const x of kids) await deleteEvent(x.id, { purge: !reps.length, noAsk: true });
@@ -1168,13 +1171,14 @@ async function viewReportForm(id, catId, q = new URLSearchParams()) {
   // v215 使用者自己按「取消」或左上角返回＝不要這份報告：清掉草稿，不再出現「有一份尚未完成的報告」。
   // 已經有附件或填了數值時先確認，避免誤按丟掉辨識結果（App 被系統關掉時草稿照樣保留）
   let leaving = false;
+  if (!id) $('#f')._ownLeave = true;
   const onLeave = async ev => {
     if (id || leaving || !$('#f.rform')) return;
     const t = ev.target.closest('[data-cancel], #back');
     if (!t) return;
     ev.preventDefault(); ev.stopImmediatePropagation();
     const has = added.length || extras.length || $$('.irow').some(row => $('.val', row).value.trim());
-    if (has && !await askConfirm('放棄這份報告？已加入的檔案和填寫的內容都不會保留。', { ok: '放棄報告', cancel: '取消', danger: true })) return;
+    if (has) { const k = await askLeave(); if (!k) return; if (k === 'save') return $('#savebtn')?.click(); }   // v624 可以直接儲存
     leaving = true; dirty = false; clearTimeout(draftTimer); pending = null;
     document.removeEventListener('click', onLeave, true);
     await clearDraft(); lsDel(OCR_RUN);

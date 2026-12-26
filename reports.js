@@ -567,7 +567,7 @@ function repEditPage(ctx, r, photos, { viewURL, from, listURL }) {
         });
       };
       const leave = () => { window._formDirty = false; navReplace(viewURL); };
-      const cancel = async () => { if (dirty && !await askConfirm('放棄這次的修改？', { ok: '放棄修改', cancel: '取消', danger: true })) return; leave(); };
+      const cancel = async () => { if (dirty) { const k = await askLeave(); if (!k) return; if (k === 'save') return $('#esave').click(); } leave(); };   // v624
       $('#ecancel').onclick = cancel;
       const bk = $('#back'); if (bk) bk.onclick = e => { e.preventDefault(); e.stopPropagation(); cancel(); };
       $('#repdel').onclick = async () => {

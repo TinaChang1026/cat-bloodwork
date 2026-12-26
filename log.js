@@ -6,7 +6,7 @@
 const LOG_CFG = {
   diet: { title: '食物', titlePh: '例如：主食罐、乾糧、肉泥', amount: 'g' },
   water: { amount: 'ml', quick: [30, 50, 100, 150] },
-  stool: { tagLabel: '便便型態（可複選）', tags: ['正常', '乾硬', '軟便', '水便', '便秘', '帶血', '黏液', '有毛球'], abn: ['水便', '腹瀉', '便秘', '帶血', '黏液', '有毛球'],
+  stool: { tagLabel: '便便型態（可複選）', tags: ['正常', '軟便', '水便', '帶血', '黏液', '乾硬', '便秘', '有毛球'], abn: ['水便', '腹瀉', '便秘', '帶血', '黏液', '有毛球'],
     picks: [{ k: 'color', label: '顏色', opts: ['棕色', '深棕', '黑色', '黃色', '紅色', '綠色', '其他'], abn: ['黃色', '紅色', '綠色'] }] },
   urine: { tagLabel: '狀況（可複選）', tags: ['正常', '量多', '量少', '頻尿', '血尿', '無法排尿'], abn: ['頻尿', '努責', '盆外排尿', '血尿', '無法排尿'],
     count: { label: '尿塊數量', unit: '塊' },
@@ -35,6 +35,18 @@ const SYM_TO = { '軟便': ['stool', ['軟便']], '水便': ['stool', ['水便']
 // v338 異常項目可以自己編輯（kv logOpts['symptom.cats'] [[分類, [項目…]]…]；改名的項目記在 'symptom.alias' {新名稱: 原本名稱}，專屬欄位照舊）
 const SYM_BASE = SYM_CATS.map(([n, l]) => [n, l.slice()]);
 let SYM_ALIAS = {};
+// v624 搜尋異常時聽得懂的口語（只用來找項目，不會存進紀錄）
+const SYM_SAY = {
+  '不進食': '不吃 沒吃 拒食 絕食 吃不下 都不吃', '食慾下降': '不吃 沒吃 吃很少 吃比較少 吃得少 胃口 沒食慾 食慾不好 食慾差 挑食', '飲水增加': '喝很多 一直喝 多喝 喝水 口渴', '飲水減少': '不喝 沒喝 喝很少 喝水',
+  '嘔吐': '吐 噁心 反胃 想吐', '吐毛球': '吐毛 毛球', '軟便': '拉肚子 腹瀉 拉稀 大便 便便', '水便': '拉肚子 腹瀉 拉稀 大便 便便', '血便': '大便有血 大便 便便 流血', '便秘': '大不出來 沒大便 沒便便 大便 便便 嗯不出來',
+  '血尿': '尿血 尿有血 尿紅 流血 尿尿', '排尿異常': '尿不出來 沒尿 頻尿 一直尿 亂尿 尿尿 漏尿', '腹部腫脹': '肚子大 肚子腫 肚子脹 腹脹 腹水 肚子',
+  '流眼淚': '眼淚 淚痕 眼睛', '眼睛紅腫': '眼睛紅 眼睛腫 紅眼 結膜炎 眼睛', '眼部分泌物': '眼屎 眼睛', '耳部分泌物': '耳垢 耳屎 耳朵髒 耳朵', '打噴嚏': '噴嚏 哈啾 感冒', '流鼻水': '鼻涕 鼻水 鼻子 感冒', '流口水': '口水 嘴巴', '甩頭抓耳': '甩頭 抓耳朵 耳朵癢 耳朵', '口臭': '嘴巴臭 嘴臭 嘴巴', '牙齦紅腫': '牙齦 牙肉 牙齒 牙痛 口炎 嘴巴', '牙齦蒼白或變黃': '牙齦白 牙齦黃 黃疸 貧血 牙齦 牙肉 嘴巴',
+  '受傷': '傷口 咬傷 抓傷 摔', '出血': '流血', '紅腫': '腫 腫起來 腫塊', '搔癢': '癢 一直抓 抓癢 一直舔', '異常掉毛': '掉毛 禿 脫毛', '皮膚病灶': '皮膚 黴菌 結痂 疹子 皮屑 粉刺',
+  '精神不佳': '沒精神 沒力 懶懶 無力 一直睡 昏睡 嗜睡 虛弱', '活動量下降': '不動 不愛動 不玩 一直睡', '躲藏': '躲 躲起來', '異常叫聲': '一直叫 亂叫 哀嚎 叫聲', '行為改變': '怪怪的 攻擊 咬人 哈氣 兇 亂尿',
+  '癲癇發作': '羊癲瘋 發作 口吐白沫 抽筋', '抽搐': '抽筋 發作 痙攣', '顫抖': '發抖 抖', '步態異常': '跛 跛腳 一拐一拐 走路怪 走路', '失去平衡': '站不穩 走不穩 歪頭 跌倒 走路', '後肢無力': '後腳 後腿 癱瘓 腳沒力 拖腳 走路 站不起來', '昏倒': '暈倒 昏迷 沒意識 倒下',
+  '咳嗽': '咳 乾嘔', '呼吸急促': '喘 呼吸快 呼吸很快', '張口呼吸': '喘 嘴巴呼吸 開口呼吸 伸舌頭', '呼吸困難': '喘 喘不過氣 吸不到氣', '呼吸聲異常': '打呼 呼嚕聲 喘鳴 呼吸聲', '體溫異常': '發燒 發熱 燙 低溫 體溫', '疼痛': '痛 不給摸 不給碰', '身體不適': '不舒服 生病 怪怪的',
+};
+const symSaid = (x, n) => (SYM_SAY[SYM_ALIAS[x] || x] || '').split(' ').some(w => w && (w.includes(n) || (w.length > 1 && n.includes(w))));
 function setSymCats(cats) {
   SYM_CATS = cats.map(([n, l]) => [n, l.slice()]);
   const it = [...new Set(SYM_CATS.flatMap(([, l]) => l))].filter(x => !SYM_TO[x]);
@@ -369,11 +381,13 @@ async function openLogSheet({ catId, type = 'diet', date, time, existing, preset
       const t = q.value.trim(), n = t.toLowerCase();
       br.hidden = !!t;
       if (!t) { hit.innerHTML = ''; return; }
-      const m = all().filter(x => x.toLowerCase().includes(n)).sort((a, b) => (b.toLowerCase().startsWith(n) ? 1 : 0) - (a.toLowerCase().startsWith(n) ? 1 : 0)).slice(0, 12);
+      const rk = x => { const l = x.toLowerCase(); return l.startsWith(n) ? 3 : l.includes(n) ? 2 : symSaid(x, n) ? 1 : 0; };   // v624 口語排在名稱符合的後面
+      const m = all().filter(rk).sort((a, b) => rk(b) - rk(a)).slice(0, 12);
       hit.innerHTML = `<div class="chips symchips">${m.map(symChip).join('')}${all().includes(t) ? '' : `<button type="button" class="chipbtn addchip" data-symadd="${esc(t)}">＋ 新增「${esc(t)}」</button>`}</div>`;
     };
     q.onkeydown = ev => { if (ev.key !== 'Enter') return; ev.preventDefault(); const t = q.value.trim(); if (!t) return;
       if (SYM_TO[t] && !existing) return $(`[data-symto="${CSS.escape(t)}"]`, ov)?.click();
+      if (!all().includes(t) && all().some(x => symSaid(x, t))) return q.blur();   // v624 口語有對到項目：收鍵盤讓使用者點，不要直接加成新的名稱
       addTag(t); };
     hit.onclick = ev => { const b = ev.target.closest('[data-symadd]'); if (b) { ev.stopPropagation(); addTag(b.dataset.symadd); } };
   };
@@ -512,6 +526,7 @@ async function openLogSheet({ catId, type = 'diet', date, time, existing, preset
   const TOI_K = ['tags', 'color', 'size', 'count'];
   let toiOther = { type: 'urine', tags: [] };   // 目前沒顯示的那一邊
   const toiHas = o => !!((o.tags || []).length || o.color || o.size || o.count > 0);
+  f._extra = () => toiHas(toiOther) ? toiOther.type : '';   // v624 沒顯示的那一邊也算填過
   const toiSwap = () => {
     const cur = { type: e.type }; TOI_K.forEach(k => { cur[k] = e[k]; Reflect.deleteProperty(e, k); });
     e.type = toiOther.type; TOI_K.forEach(k => { if (toiOther[k] != null) e[k] = toiOther[k]; }); e.tags = e.tags || []; toiOther = cur;
@@ -553,7 +568,10 @@ async function openLogSheet({ catId, type = 'diet', date, time, existing, preset
   ov.addEventListener('click', async ev => {
     const t = ev.target.closest('[data-t]'), cb = ev.target.closest('[data-cat]'), tag = ev.target.closest('[data-tag]'), qk = ev.target.closest('[data-q]');
     const a = ev.target.closest('[data-a]')?.dataset.a;
-    if (ev.target === ov || a === 'cancel') return close();
+    if (ev.target === ov || a === 'cancel') {   // v624
+      if (formChanged(f)) { const k = await askLeave(); if (!k) return; if (k === 'save') return $('.cbar .primary', f).click(); }
+      return close();
+    }
     if (a === 'full') { close(); return; }
     const sc = ev.target.closest('[data-symcat]'), sto = ev.target.closest('[data-symto]');
     if (sc) { sync(); symCat = sc.dataset.symcat; drawFields(); return; }
