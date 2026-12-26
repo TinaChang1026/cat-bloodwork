@@ -2034,16 +2034,9 @@ function wireSuggest(f, pool, after) {
       box.innerHTML = m.map((x, i) => `<button type="button" data-i="${i}">${esc(x.v)}${k === 'name' && x.brand && !norm(el('sup_brand').value) ? `<small>${esc(x.brand)}</small>` : ''}</button>`).join('');
       box._m = m; box.scrollTop = 0;
     };
-    // v185：清單在欄位下方，iPhone 跳出鍵盤後常被鍵盤或底部儲存列擋住，看起來像沒有列出：等鍵盤出來後把清單捲進看得到的範圍
-    const reveal = () => setTimeout(() => {
-      if (box.hidden || document.activeElement !== inp) return;
-      const vh = window.visualViewport ? visualViewport.height : innerHeight, bar = document.querySelector('.savebar');
-      const bottom = vh - (bar && getComputedStyle(bar).position === 'fixed' && bar.getBoundingClientRect().top < vh ? vh - bar.getBoundingClientRect().top : 0) - 8;
-      const r = box.getBoundingClientRect(), need = Math.min(r.bottom - bottom, inp.getBoundingClientRect().top - 70);
-      if (need > 0) window.scrollBy({ top: need, behavior: 'smooth' });
-    }, 350);
+    // v623 位置與清單高度由 core.js kbFocus 統一處理（原本這裡 350ms 後自己再捲一次，和 kbFocus 互相拉扯）
     inp.addEventListener('input', () => { clearTimeout(hideT); show(false); });
-    inp.addEventListener('focus', () => { clearTimeout(hideT); show(true); reveal(); });
+    inp.addEventListener('focus', () => { clearTimeout(hideT); show(true); kbFit(inp); });
     inp.addEventListener('blur', () => { hideT = setTimeout(() => { box.hidden = true; }, 150); });
     // 按下時不讓輸入框失去焦點，鍵盤不會收起又跳出（清單可以上下捲）
     box.addEventListener('mousedown', e => e.preventDefault());

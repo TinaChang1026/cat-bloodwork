@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v622';
+const APP_VER = 'v623';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -2203,6 +2203,7 @@ document.addEventListener('focusout', () => setTimeout(() => { const a = documen
 addEventListener('hashchange', () => document.body.classList.remove('kbon'));
 // v591 建議 2：打字時格子不要躲在下方固定的按鈕列（整頁 .savebar、面板 .cbar）後面；iPhone 鍵盤跳出後畫面變矮，用 visualViewport 算
 document.addEventListener('focusin', e => {
+  if (e.target && kbIs(e.target) && !window._kbOff) return;   // v623 文字格由下面的 kbFocus 處理，不要兩邊都捲
   const t = e.target; if (!t || !t.matches || !t.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea, select')) return;
   setTimeout(() => {
     if (document.activeElement !== t || !t.getClientRects().length) return;
@@ -2268,14 +2269,26 @@ function kbAlign(t) {
   }
   kbFit(t);
 }
+// v623 點一次最多捲兩次（使用者：點輸入框畫面瘋狂跳、像在閃爍）：原本 1.5 秒內系統每移動一次畫面就再拉回上方一次，
+// 和 iPhone 跳鍵盤時自己的移動互相拉扯，一直跳。現在：①點下去當下（鍵盤還沒出來）先移到上方，系統就不用再移；
+// ②等畫面 250ms 都沒有動了，格子真的看不到才再移一次。中間完全不碰捲動。tools/kbios.py 會模擬系統移動檢查
+function kbSeen(t) {
+  const r = t.getBoundingClientRect(), sh = t.closest('.sheet'), tb = document.querySelector('.topbar');
+  const top = sh ? kbSheetHead(sh) : tb && tb.getClientRects().length ? tb.getBoundingClientRect().bottom : 0;
+  return r.top >= Math.max(top, kbVvTop()) - 2 && r.top + Math.min(r.height, 60) <= kbTop() + 2;
+}
 function kbFocus(t) {
   if (window._kbOff || !kbIs(t) || (!t.closest('.sheet') && kbFixed(t))) return;   // 固定在畫面上的搜尋列這類不用移；_kbOff：tools/kb.py 驗證用（關掉後要抓得到錯）
   if (t._kbUntil && Date.now() < t._kbUntil) return;
   t._kbUntil = Date.now() + 1500;
-  kbPadOn(t);
-  const again = () => { if (Date.now() < t._kbUntil) kbAlign(t); };
-  if (window.visualViewport) { visualViewport.addEventListener('resize', again); visualViewport.addEventListener('scroll', again); setTimeout(() => { visualViewport.removeEventListener('resize', again); visualViewport.removeEventListener('scroll', again); }, 1600); }
-  [0, 120, 360, 650, 1000, 1400].forEach(ms => setTimeout(again, ms));
+  kbPadOn(t); kbAlign(t);
+  const vv = window.visualViewport; let tm = 0;
+  const off = () => { clearTimeout(tm); if (vv) { vv.removeEventListener('resize', wait); vv.removeEventListener('scroll', wait); } };
+  const end = () => { off(); if (document.activeElement !== t) return; if (!kbSeen(t)) kbAlign(t); else kbFit(t); };
+  function wait() { clearTimeout(tm); tm = setTimeout(end, 250); }
+  if (vv) { vv.addEventListener('resize', wait); vv.addEventListener('scroll', wait); }
+  tm = setTimeout(end, 700);   // 鍵盤沒有觸發任何事件（已經開著）時
+  setTimeout(off, 2000);
 }
 document.addEventListener('focusin', e => kbFocus(e.target));
 document.addEventListener('focusout', e => { if (e.target) e.target._kbUntil = 0; kbPadOff(); });
