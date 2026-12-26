@@ -117,6 +117,14 @@ async function tabWeight(ctx, q) {
 }
 
 /* ---------- 從下方滑出的快速記錄面板 ---------- */
+// v626 和這天之前最近一次的體重差超過 20%：先問數字對不對（使用者同意）
+async function weightOK(catId, date, kg, exId, u = 'kg') {
+  const p = (await dbByIdx('events', 'catId', catId)).filter(x => x.type === 'weight' && x.id !== exId && +x.value > 0 && x.date <= date)
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || '')).pop();
+  if (!p || Math.abs(kg - p.value) / p.value <= 0.2) return true;
+  const t = v => `${wFmt(v, u)} ${W_UNITS[u].label}`;
+  return askConfirm(`上次 ${t(p.value)}，這次 ${t(kg)}，差很多，請確認是否正確`, { ok: '正確，儲存', cancel: '回去修改' });
+}
 async function openWeightSheet(catId, existing, stay = false, { date, instant, tabX } = {}) {   // stay：存完留在原頁（日曆裡直接改）
   const cats = sortCats(await dbAll('cats'));
   let u = await weightUnit(), U = W_UNITS[u];
@@ -200,6 +208,7 @@ async function openWeightSheet(catId, existing, stay = false, { date, instant, t
     // v591 建議 8：編輯時沒改數字就不寫回（例如存的是 4125 g，畫面顯示 4.13 kg，直接儲存不會變成 4130 g）
     const kg = existing && existing.value != null && vin.value.trim() === wFmt(existing.value, u) ? +existing.value : +U.to(n).toFixed(3);
     if (kg > 15 && !await askConfirm(`體重 ${n} ${U.label}${u === 'kg' ? '' : `（${kg} kg）`} 可能有誤，請確認是否正確`, { ok: '確認無誤' })) return;
+    if (kg <= 15 && !(existing && kg === +existing.value && cur === existing.catId) && !await weightOK(cur, f.elements.date.value, kg, existing?.id, u)) return;   // v626
     await saveWeightUnit(u);   // 這次選的單位，之後顯示與記錄都用它
     const ev = existing ? { ...existing } : { id: uid(), type: 'weight', title: '', catId: cur };
     ev.catId = cur; ev.date = f.elements.date.value; ev.time = f.elements.time.value; ev.value = kg; ev.note = f.elements.note.value.trim();
@@ -209,9 +218,10 @@ async function openWeightSheet(catId, existing, stay = false, { date, instant, t
     const dup = await checkDupEvent(ev);
     if (!dup) return;
     await dbPut('events', ev);
+    const okTxt = await savedTxt([ev.catId]);
     if (!existing) rememberLogCat(ev.catId);
     if (dup !== 'new') await replaceOldEvent(dup.id, ev.id, true);
-    close(); toast(dup !== 'new' ? '已取代舊紀錄' : '已儲存');
+    close(); toast(dup !== 'new' ? '已取代舊紀錄' : okTxt);
     const target = catURL(cur, { tab: 'weight' });
     if (stay || location.hash === target) route(); else location.hash = target;
   };

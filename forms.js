@@ -249,6 +249,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
       if (nv) e.nextVisit = nv; else delete e.nextVisit;
       var vit = { w: numOf(String(fd.get('vw') || '').replace(/kg/i, '')), t: numOf(String(fd.get('vt') || '').replace(/°?c/i, '')), bp: (() => { const s = String(fd.get('vbps') || '').replace(/\D/g, ''), d = String(fd.get('vbpd') || '').replace(/\D/g, ''); return s ? s + (d ? '/' + d : '') : ''; })() };
       if (vit.w != null && !(vit.w > 0 && vit.w < 30)) return alert('體重請填公斤（kg），例如 4.5');
+      { const w0 = vkids.find(x => x.type === 'weight'); if (vit.w != null && !(w0 && +w0.value === vit.w) && !await weightOK(e.catId, e.date, vit.w, w0?.id)) return; }   // v626
       if (vit.t != null && !(vit.t >= 30 && vit.t <= 45)) return alert('體溫請填攝氏（°C），例如 38.5');
       if (vit.bp) { const m = vit.bp.match(/^(\d{2,3})(?:[/／](\d{2,3}))?$/); if (!m) return alert('血壓請填收縮壓，例如 150，或 150/90'); vit.sys = +m[1]; vit.dia = m[2] ? +m[2] : null; }
     } else {
@@ -315,7 +316,7 @@ async function viewEventForm(id, catId, date, type, isRange, q = new URLSearchPa
     // v600 報告不能自己存在（使用者：看診紀錄裡面包含報告）：已經存了報告時，只能整筆留著或整筆捨棄
     const k = reps.length ? await askChoice(`這次看診已經有 ${reps.length} 份檢查報告`, '檢查報告要放在看診紀錄裡，不能單獨留著。', [
       { k: 'keep', label: '儲存看診', sub: '看診和檢查報告都留著', cls: 'primary' },
-      { k: 'drop', label: '全部捨棄', sub: '看診和檢查報告一起刪除（30 天內可在「最近刪除」還原）' }]) : formChanged($('#f')) || e.clinic || e.vet || e.note || e.title || e.cost != null || e.nextVisit ? await askLeave() : 'drop';
+      { k: 'drop', label: '全部捨棄', sub: '看診和檢查報告一起刪除（30 天內可在「最近刪除」還原）' }]) : formChanged($('#f')) || e.clinic || e.doctor || e.desc || (e.hist || []).length || e.note || e.title || e.cost != null || (e.billItems || []).length || e.nextVisit || vkids.length ? await askLeave() : 'drop';
     if (!k) return;
     if (k === 'save') return $('.sbbtns .primary', $('#f')).click();   // v624 還沒有報告、但填過內容
     if (k === 'keep' && formChanged($('#f'))) return $('.sbbtns .primary', $('#f')).click();   // v624 又改過的內容也要存

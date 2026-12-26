@@ -4132,4 +4132,9 @@ html { scroll-padding-bottom: 90px; }
   .recstk { position: sticky; top: calc(var(--tbh, 59px) - 1px); z-index: 9; background: var(--bg); margin: -15px -14px 14px; padding: 15px 14px 0; }
   .recstk > .mtabs { margin-bottom: 0; }
   @media (max-height: 480px) { .recstk { position: static; margin-top: 0; padding-top: 0; } }
+/* v626 一次選好幾隻貓：選到的右下角打勾 */
+.sheetcats.multi button { position: relative; }
+.sheetcats .cpck { display: none; position: absolute; right: -4px; top: 28px; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: #fff; border: 2px solid var(--surface); align-items: center; justify-content: center; }
+.sheetcats .cpck .ic { width: 12px; height: 12px; stroke-width: 3; }
+.sheetcats.multi button.on .cpck { display: flex; }
 }
