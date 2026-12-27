@@ -329,7 +329,7 @@ async function tabReports(ctx, q) {
     sub: { title: '檢查報告', back: from || listURL, action: { href: pu({ edit: '1' }), label: '編輯', icon: 'pencil' } }, fab: '',
     html: nav + `<div id="page">
       <div class="card rephd"><div class="evhead"><span class="evi" aria-hidden="true">${icOf(repKind(r).icon)}</span>
-        <div><h2>${esc(repTitle(r))}</h2><div class="muted">${[fmtDate(r.date) + (r.time ? ' ' + esc(r.time) : ''), clinicOf(r) ? esc(clinicOf(r)) : '', kindsTxt(r) ? `<span class="xktag">${esc(kindsTxt(r))}</span>` : '', flagHTML(r)].filter(Boolean).join(' · ')}</div></div></div>
+        <div>${await headTtl(esc(repTitle(r)), ctx.cat)}<div class="muted">${[fmtDate(r.date) + (r.time ? ' ' + esc(r.time) : ''), clinicOf(r) ? esc(clinicOf(r)) : '', kindsTxt(r) ? `<span class="xktag">${esc(kindsTxt(r))}</span>` : '', flagHTML(r)].filter(Boolean).join(' · ')}</div></div></div>
       </div>
       ${r.note ? `<div class="sethd">備註</div><div class="card"><div class="evnote">${esc(r.note)}</div></div>` : ''}
       ${repPhotosView(photos, '原始報告')}

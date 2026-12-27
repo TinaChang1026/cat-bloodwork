@@ -18,7 +18,7 @@ JS = r"""() => {
   const out = [];
   document.querySelectorAll('.ctag').forEach(t => {
     if (!vis(t) || t.closest('.pvbar')) return;
-    const b = [...t.parentElement.children].filter(x => x.tagName === 'B' && vis(x)).pop() || t.parentElement.querySelector('b, .ctitle > span, .vttl > span');
+    const b = [...t.parentElement.children].filter(x => /^(B|H2)$/.test(x.tagName) && vis(x)).pop() || t.parentElement.querySelector('b, .ctitle > span, .vttl > span');
     if (!b || !vis(b)) return;
     const rb = b.getBoundingClientRect(), rt = t.getBoundingClientRect();
     const lh = parseFloat(getComputedStyle(b).lineHeight) || parseFloat(getComputedStyle(b).fontSize) * 1.4;
@@ -29,7 +29,7 @@ JS = r"""() => {
 }"""
 src = open(T + '/align.py').read()
 PAGES = eval(src.split('PAGES = ', 1)[1].split('\nOPEN', 1)[0])
-PAGES += ['#/cal?cat=all', '#/rec?cat=all', '#/rec?sec=daily&cat=all', '#/rec?sec=med&cat=all', '#/rec?sec=docs&cat=all', '#/supplies?tab=care']
+PAGES += ['#/event/v1', '#/cal?cat=all', '#/rec?cat=all', '#/rec?sec=daily&cat=all', '#/rec?sec=med&cat=all', '#/rec?sec=docs&cat=all', '#/supplies?tab=care']
 with sync_playwright() as p:
     b = p.chromium.launch(**LAUNCH)
     c = b.new_context(**(lambda d: {**d, 'viewport': {'width': int(__import__('os').environ['W']), 'height': d['viewport']['height']}} if __import__('os').environ.get('W') else d)(p.devices['iPhone 13']), service_workers='block', color_scheme=SCHEME); pg = c.new_page(); errs = []

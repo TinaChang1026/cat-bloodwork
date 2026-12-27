@@ -496,7 +496,7 @@ async function viewEventDetail(id, q = new URLSearchParams()) {
   const title = isVaxType(e.type) && e.vaxItem ? vaxLabel(e) : (e.type === 'visit' ? visitName(e) : e.title) || t.label;
   const sm = evSummary(e);
   render(`<div class="card evhead"><span class="evi" aria-hidden="true">${evIconHTML(e)}</span>
-      <div><h2>${esc(title)}</h2><div class="muted">${esc(when)}${isAbnEvent(e) ? ' <span class="badge bad">異常</span>' : ''}</div>
+      <div>${e.type === 'visit' ? await headTtl(esc(title), c) : `<h2>${esc(title)}</h2>`}<div class="muted">${esc(when)}${isAbnEvent(e) ? ' <span class="badge bad">異常</span>' : ''}</div>
       ${isVaxType(e.type) && e.nextDate ? `<div class="muted">下次 ${fmtDate(e.nextDate)}</div>` : ''}
       ${sm && sm !== e.title && e.type !== 'visit' && !sheet ? `<div class="muted">${esc(sm)}</div>` : ''}</div></div>
     ${sheet && evRows(e).length ? `<div class="card"><h3>內容</h3><div class="evrows">${evRows(e).map(([k, v]) => `<div class="evk">${esc(k)}</div><div class="evv">${esc(v)}</div>`).join('')}</div></div>` : ''}

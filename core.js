@@ -1,6 +1,6 @@
 'use strict';
 /* v225 問題紀錄（設定 → 問題回報與診斷）：程式錯誤、辨識失敗、備份失敗記在這支手機（localStorage，最多 80 筆，不備份、不上傳） */
-const APP_VER = 'v626';
+const APP_VER = 'v627';
 const DIAG_KEY = 'catlab-diag';
 const DIAG_KINDS = { js: '程式錯誤', ocr: '照片辨識', backup: 'Dropbox 備份', restore: '還原', other: '其他' };
 function diagAll() { try { return JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch { return []; } }
@@ -13,6 +13,8 @@ async function savedTxt(ids) {
   const cats = await dbAll('cats'), n = ids.map(i => cats.find(c => c.id === i)?.name).filter(Boolean).join('、');
   return n ? '已儲存到 ' + n : '已儲存';
 }
+// v627 看診、檢查報告詳情的標題後面寫出是哪一隻貓（使用者選 pv=who B）；只有一隻貓時不用寫
+const headTtl = async (t, c) => (await dbAll('cats')).length < 2 ? `<h2>${t}</h2>` : `<div class="vttl"><h2>${t}</h2><span class="ctag">${avatarHTML(c, 18)}${esc(c.name)}</span></div>`;
 function rememberLogCat(id) { try { if (id) localStorage.setItem('catlab-logcat', id); } catch {} }
 function logIssue(kind, msg, detail = '') {
   try {

@@ -4137,4 +4137,9 @@ html { scroll-padding-bottom: 90px; }
 .sheetcats .cpck { display: none; position: absolute; right: -4px; top: 28px; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: #fff; border: 2px solid var(--surface); align-items: center; justify-content: center; }
 .sheetcats .cpck .ic { width: 12px; height: 12px; stroke-width: 3; }
 .sheetcats.multi button.on .cpck { display: flex; }
+/* v627 詳情頁標題＋貓咪標籤：一行，標題太長用「…」 */
+.evhead > div:has(> .vttl) { flex: 1; min-width: 0; }
+.evhead .vttl { margin: 0 0 4px; }
+.rephd .evhead .vttl { margin: 0; }
+.evhead .vttl > h2 { flex: 0 1 auto; min-width: 2.5em; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }

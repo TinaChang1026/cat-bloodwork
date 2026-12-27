@@ -44,7 +44,9 @@ with sync_playwright() as p:
         ok('口語表的項目都存在', ev("typeof SYM_SAY!=='undefined'&&Object.keys(SYM_SAY).every(k=>SYM_BASE.some(([,l])=>l.includes(k)))")); clr()
         ok('便便型態順序', ev("LOG_CFG.stool.tags.join()") == '正常,軟便,水便,帶血,黏液,乾硬,便秘,有毛球')
         ev("dbPut('supplies',{id:'zz1',name:'測試今天',cat:'other',mode:'cycle',care:true,cycleDays:7,lastDone:addDays(today(),-7),unit:''})"); go('#/supplies?tab=care'); t = ev("()=>document.querySelector('.crow[data-id=zz1]')?.innerText||'沒有'"); ok('提醒頁今天到期寫剩餘 0 天', '剩餘' in t and '0天' in t.replace('\n', '').replace(' ', ''), t)
-        go('#/'); t = ev("document.querySelector('#app').innerText"); ok('首頁寫今天到期', '項今天到期' in t, t[:200])
+        go('#/'); t = ev("document.querySelector('#app').innerText"); ok('首頁寫快到期', '項快到期' in t and '今天到期' not in t, t[:200])
+        for h in ('#/event/v1', '#/report/r1'):
+            go(h); ok('詳情頁標題後面有貓咪名字 ' + h, ev("document.querySelector('.evhead .vttl .ctag')?.innerText||''").strip().endswith('摩卡'))
         # v626 全部也能新增、一次選好幾隻、存到哪一隻、24 小時內多次癲癇、體重差太多
         tst = lambda: ev("()=>document.querySelector('#toast')?.innerText||''"); body = lambda: ev("()=>[...document.querySelectorAll('.sheet-ov.on')].pop()?.innerText||''")
         go('#/rec?cat=all'); real('.fab'); real('.sheetcats [data-cat]:not(.on)'); ok('新增可以選兩隻貓', ev("document.querySelectorAll('.sheetcats .on').length") == 2)
